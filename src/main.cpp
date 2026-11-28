@@ -2323,8 +2323,20 @@ static int RunApp(bool useEmulator) {
             p.name.c_str(), targetName.c_str());
         slog.Profile("Auto: %s → %s", targetName.c_str(), p.name.c_str());
         profiles.SetActive(idx);
+        // 2026-11-28, the owner: stop GoTo moving the focuser. A profile's
+        // saved position is a number from another night (Saturn 168,665,
+        // the Moon 179,746, against a real focus near 170,923 on
+        // 2026-11-23), and every optical target focuses at the same place
+        // on this train. A GoTo now leaves the focuser where it is; LOAD
+        // still applies the saved position. rig.ini GoToMovesFocuser=1
+        // restores the old behaviour.
+        const bool moveFocus = GetPrivateProfileIntA("Rig", "GoToMovesFocuser", 0,
+                                   raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+        if (!moveFocus && focuser.IsOpen())
+            Log("[PROFILE] '%s': focuser left at %d (a GoTo does not move it; GoToMovesFocuser=0)\n",
+                p.name.c_str(), focuser.GetPosition());
         ApplyProfile(p, &cam,
-            focuser.IsOpen() ? &focuser : nullptr,
+            (moveFocus && focuser.IsOpen()) ? &focuser : nullptr,
             mount, slog, profileHooks);
         controls.SetActiveProfile(idx);
         CaptureConfig cfg = capturer.Config();
