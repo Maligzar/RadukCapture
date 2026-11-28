@@ -1466,3 +1466,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     wants changing. After any "guiding abandoned", the log should have
     `both axes stopped before the hand-back: confirmed`, and the mount's
     RA/Dec should then hold.
+
+68. **A slew away and back, recorded** (176.0, added 2026-11-28). GoTo a
+    bright planet, let PLANET LOCK centre it, then ALIGN. GoTo something
+    on the other side of the sky, image it for about two hours, then GoTo
+    the first planet again and let PLANET LOCK centre it (LOCATE once it
+    exists, or by hand). Then send `data\pointing_log.csv`. The two
+    `locked` rows for the first planet give the true pointing error at
+    each time, in altitude and azimuth. If the error is small at first and
+    large two hours later, the single-sync model is the cause and 176.2
+    is the fix. If the second `arrive` row's app alt/az is already far from
+    where the target was found, the time or site is.
