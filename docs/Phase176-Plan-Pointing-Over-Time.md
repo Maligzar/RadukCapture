@@ -174,11 +174,20 @@ addition, 2026-11-28).**
     when its row comes up.
   - **Bounds.** The spiral needs no box chosen in advance: it stops at a
     radius instead.
+- **Always at FULL resolution (the owner, 2026-11-28).** Pressing LOCATE
+  switches the camera to the whole sensor, the same as the toolbar's FULL,
+  whatever `AcquireWideMaxW`/`AcquireWideMaxH` would otherwise cap
+  acquisition's wide frame at.
+  - **Why.** Each look then covers the largest field the camera has,
+    which sets the step size and so how fast the search finds anything.
+  - **Afterwards.** The frame the owner had comes back when the search
+    ends, for any reason. On a find, the frame comes back once PLANET
+    LOCK has the target, as acquisition already does.
 - **Step and look, not a continuous sweep.** A planet blurs into a streak
   while the mount moves at search speed and the centroid will not find
-  it. So each step moves, settles about 1 s, takes two or three frames on
-  the whole sensor (`AcquireWide` already widens it), and looks.
-- **Step size.** About 80% of the whole sensor's field, from the plate
+  it. So each step moves, settles about 1 s, takes two or three frames,
+  and looks.
+- **Step size.** About 80% of the full-resolution field, from the plate
   scale in `rig.ini`, so neighbouring looks overlap.
 - **Speed.** Each move is a short slew at a medium rate: NexStar rate 6,
   chosen to stay well under the hand control's GoTo speed, is a starting
