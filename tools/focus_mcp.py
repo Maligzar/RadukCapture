@@ -15,7 +15,7 @@ Tools, all read-only except the last:
   get_sweep(id)                         the sweep line and its followup, whole
   failure_summary()                     each failed or hand-corrected sweep, classified
   temperature_model(target?, filter?)   settled focus against focuser temperature
-  replay()                              today's rules over the history (runs focus_replay.exe)
+  replay()                              today's rules over the history (RadukCapture.exe --tool focus_replay)
   propose(change, why)                  appends to focus_proposals.md beside the history
 
 Claude Code, in .mcp.json or `claude mcp add`:
@@ -227,17 +227,21 @@ class Tools:
                 "fits": [fit(pts, k) for k in keys]}
 
     def replay(self):
-        exe = self.replay_exe or shutil.which("focus_replay") or shutil.which("focus_replay.exe")
+        # 2026-11-28: focus_replay lives inside RadukCapture.exe now
+        # (RadukCapture.exe --tool focus_replay <history>); there is no
+        # separate exe. replay_exe still overrides, e.g. for a test stub.
+        exe = self.replay_exe
         if not exe:
             here = os.path.dirname(os.path.abspath(__file__))
-            for cand in ("../build/Release/focus_replay.exe", "../build/focus_replay", "../build/Release/focus_replay"):
+            for cand in ("../build/Release/RadukCapture.exe", "../build_emu/Release/RadukCapture.exe"):
                 p = os.path.normpath(os.path.join(here, cand))
                 if os.path.exists(p):
                     exe = p
                     break
         if not exe:
-            raise ValueError("focus_replay is not built (build_all.bat builds it as build\\Release\\focus_replay.exe)")
-        r = subprocess.run([exe, self.history], capture_output=True, text=True, timeout=120)
+            raise ValueError("RadukCapture.exe is not built (build_all.bat builds build\\Release\\RadukCapture.exe)")
+        cmd = [exe, self.history] if self.replay_exe else [exe, "--tool", "focus_replay", self.history]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
         return {"exit_code": r.returncode, "regression": r.returncode == 1, "report": r.stdout + r.stderr,
                 "note": "Replays the rules compiled into this build. A rule change is a code change: rebuild, then replay."}
 
@@ -415,7 +419,7 @@ def self_test():
     ok(not tm["fits"][0]["confident"] and "points" in tm["fits"][0]["why_not"], "Saturn: two points, not confident")
 
     err, msg = call("replay")
-    ok(("not built" in msg) if err else ("report" in msg), "replay runs focus_replay, or says it is not built")
+    ok(("not built" in msg) if err else ("report" in msg), "replay runs the app's focus_replay, or says it is not built")
 
     err, p = call("propose", change="Narrow the sweep to 1500 steps on Jupiter", why="six sweeps settled within 300 steps of the model")
     ok(not err and os.path.exists(p["written_to"]), "propose writes focus_proposals.md")

@@ -173,29 +173,11 @@ add_executable(RadukCapture WIN32
     src/net/PreviewStreamer.cpp
 )
 
-# fits2ser (2026-11-09): converts a FITS cube to SER, recovering the
-# frame count from the file size when a recording was never closed.
-# Built beside the app: build\Release\fits2ser.exe.
-add_executable(fits2ser tools/fits2ser.cpp)
-target_include_directories(fits2ser PRIVATE ${CMAKE_SOURCE_DIR}/src)
-
-# phemu_lightcurve (phase 141.2): a mutual event's light curve from its
-# SER, written as IMCCE's .dat beside the observation sheet Shift+J
-# wrote. Built beside the app: build\Release\phemu_lightcurve.exe.
-add_executable(phemu_lightcurve tools/phemu_lightcurve.cpp)
-target_include_directories(phemu_lightcurve PRIVATE ${CMAKE_SOURCE_DIR}/src)
-
-# ser_drop_audit (phase 146.1): the drop ledger from a finished SER's
-# timestamps, with the run's observation record when it is beside it.
-# Built beside the app: build\Release\ser_drop_audit.exe.
-add_executable(ser_drop_audit tools/ser_drop_audit.cpp)
-target_include_directories(ser_drop_audit PRIVATE ${CMAKE_SOURCE_DIR}/src)
-
-# focus_replay (phase 174.2): recorded autofocus sweeps through today's
-# rules, scored against where the owner settled; exit 1 on a regression.
-# Built beside the app: build\Release\focus_replay.exe.
-add_executable(focus_replay tools/focus_replay.cpp)
-target_include_directories(focus_replay PRIVATE ${CMAKE_SOURCE_DIR}/src)
+# 2026-11-28: fits2ser, phemu_lightcurve, ser_drop_audit and focus_replay
+# are no longer separate executables. Their code is core/ToolRunner.h, run
+# by RadukCapture.exe from the TOOLS button or as
+# RadukCapture.exe --tool <name> [args] (the owner: everything launches
+# from RadukCapture.exe).
 
 # ── Include directories ────────────────────────────────────────
 
