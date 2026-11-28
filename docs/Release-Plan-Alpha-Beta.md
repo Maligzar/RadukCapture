@@ -11,7 +11,9 @@ looks and cannot be undone.
    has been tested on the sky. The clear-night checklist and
    `docs/UNVERIFIED.md` list what has not.
 2. **The old releases go.** v1.1.2 ("First public release", a
-   pre-release), v2.0 and v3.0 described a stage this was never at.
+   pre-release), v2.0 and v3.0 advertise features as working that still
+   need testing before they can be signed off. Anyone may have the code;
+   no one should be misled about its state.
 3. **Beta is when it opens to testers.** That means a post on a social
    page, an official call for testers, and GitHub set up to take their
    feedback first.
@@ -34,14 +36,11 @@ looks and cannot be undone.
 
 ## Alpha
 
-**A0: check nobody depends on the old releases (the owner, 5 minutes).**
-- **Where to look:**
-  - Insights → Traffic: clones and unique cloners in the last 14 days.
-  - The fork count and stars on the repository page.
-  - The download count on any release asset.
-- **If someone has cloned or forked:** deleting releases does not take the
-  code back from them. Note who it was, and decide whether they need
-  telling.
+**A0: dropped (the owner, 2026-11-28).** "It's fine if someone pulls the
+release; I just do not want to mislead them." The problem is the claim, not
+the copies. The releases advertise features as working that have not been
+signed off on the sky. So there is nothing to check first, and A1 is what
+fixes it.
 
 **A1: remove the old releases and tags (Claude, on the owner's go).**
 - **What goes:** the three releases, then the three tags `v1.1.2`, `v2.0`
@@ -141,5 +140,5 @@ looks and cannot be undone.
 
 ## Order
 
-A0 → A1 → A2 → A3, with A4's settings any time. A1 and A3 run on the
+A1 → A2 → A3, with A4's settings any time. A1 and A3 run on the
 owner's go. The Beta list waits until the owner calls it.
