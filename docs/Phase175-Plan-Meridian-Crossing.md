@@ -33,10 +33,15 @@ night-to-night problem.
   `CentroidTracker.cpp`, the direction check) and holds it. After that
   only the integral absorbs change, and `FoldIntegralIntoBase` (3.3.65)
   moves the integral into the base only after 60 s of calm lock.
-- **Near the meridian that base is wrong by construction.** It was
-  measured while altitude was rising at one rate and is applied while
-  the true rate is falling through zero. The 2026-11-24 log shows the
-  result: base alt -3.19 "/s, the planet drifting off at 8 "/s.
+- **The base was wrong from the start, not stale.** (Corrected 2026-11-28
+  while building 175.0; the first draft said the base went stale through
+  the crossing.) At 56 degrees the altitude rate changes by well under
+  1 "/s in ten minutes, so a correct base would have held. On 2026-11-24
+  calibration measured +1.3 "/s, which agrees with the sky model, and the
+  "drift taken out" step, working through a poor response matrix (axes
+  74 degrees apart, alt response 59 % of expected), turned it into
+  -3.19 "/s. The planet drifted off at 8 "/s. Feed-forward fixes this by
+  not depending on that measurement at all.
 - **3.3.84 removed the cap that made it fatal.** The never-reverse rule
   no longer applies to an axis slower than 5 "/s
   (`reverseGuardMinBase`), so the loop can now chase the sign change.

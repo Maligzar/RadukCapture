@@ -235,6 +235,12 @@ public:
     // Phase 172 finding 11: a lock may keep the last calibration's response
     // and re-measure only the rates (GuideSolve.h CanReuseGeometry). Off =
     // a full calibration every time (rig.ini QuickRecalibrate=0).
+    // Phase 175.0: the lock's base rates from the sky model (core/SkyRates.h)
+    // every tick, at the mount's own alt/az and this latitude, instead of
+    // the rate measured once at calibration. rig.ini LockFeedForward=0 is
+    // the old behaviour.
+    void SetFeedForward(bool on, double latDeg) { m_ffOn.store(on); m_ffLatDeg.store(latDeg); }
+    bool FeedForward() const          { return m_ffOn.load(); }
     void SetQuickRecalibrate(bool on) { m_quickRecal.store(on); }
     bool QuickRecalibrate() const     { return m_quickRecal.load(); }
     void SetCalibrationCallback(std::function<void(bool, const std::string&)> cb) {
@@ -457,6 +463,10 @@ private:
     std::atomic<bool>            m_autoAdvance{false};
     std::atomic<bool>            m_calPending{false};
     std::atomic<bool>            m_quickRecal{true};   // finding 11
+    std::atomic<bool>            m_ffOn{false};         // phase 175.0: main.cpp turns it on with the latitude
+    std::atomic<double>          m_ffLatDeg{0.0};
+    float                        m_ffOffset[2] = { 0.0f, 0.0f };   // learned on top of the model, under m_mutex
+    bool                         m_ffLogged = false;    // the model against the calibration, once per calibration
     std::atomic<bool>            m_calSuccess{false};
     std::atomic<float>           m_driftRA{0.0f};
     std::atomic<float>           m_driftDec{0.0f};

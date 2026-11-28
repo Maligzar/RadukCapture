@@ -5678,6 +5678,14 @@ static int RunApp(bool useEmulator) {
     // re-measures only the rates (rig.ini QuickRecalibrate, 1; 0 = full).
     tracker.SetQuickRecalibrate(GetPrivateProfileIntA("Rig", "QuickRecalibrate", 1,
                                                       raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
+    // Phase 175.0: the lock's base rates from the sky model. 0 measures
+    // them once at calibration, as before.
+    tracker.SetFeedForward(GetPrivateProfileIntA("Rig", "LockFeedForward", 1,
+                               raduk::core::RigConfig::PublicIniPath().c_str()) != 0 &&
+                               raduk::core::RigConfig::Get().SiteIsSet(),   // no site, no model
+                           raduk::core::RigConfig::Get().siteLatDeg);
+    Log("[GUIDE] base rates: %s\n", tracker.FeedForward() ? "from the sky model (LockFeedForward=1)"
+                                                           : "measured at calibration (LockFeedForward=0)");
     tracker.SetCalibrationCallback([&](bool ok, const std::string& msg) {
         ++skyCalSeq; skyCalOk = ok; skyCalMsg = msg;
         if (ok) {
