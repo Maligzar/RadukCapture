@@ -80,6 +80,14 @@ decide which.
   scale.
 - **Outcome.** The list of what to fix comes from the pictures, not from
   memory.
+- **As built (3.3.103).** It extends Phase 132.0's `ui-baseline` (which
+  already shot every window day and night for before/after diffs) rather
+  than replacing it: `ui-tour.scn` adds the four tabs, the maps, TOOLS, Sky
+  Run and Weather, and `ui-tour.ps1` writes a plain HTML contact sheet with
+  no extra program. **Not covered:** the modal dialogs (rig setup, site,
+  readiness, the align helper), because a modal stops the scenario; they
+  are photographed by hand on StarMachine. Whether a hosted CI runner draws
+  the windows at all is UNVERIFIED, which is why the CI step is not a gate.
 
 **178.1: a text-fit check (size M, the gate).**
 - **The check.** A scenario step, `fit`, walks every child control of every
