@@ -5686,6 +5686,18 @@ static int RunApp(bool useEmulator) {
                            raduk::core::RigConfig::Get().siteLatDeg);
     Log("[GUIDE] base rates: %s\n", tracker.FeedForward() ? "from the sky model (LockFeedForward=1)"
                                                            : "measured at calibration (LockFeedForward=0)");
+    {
+        // Phase 175.2/175.3: the reversal hold and the zenith lockout.
+        auto iniF = [](const char* key, float def) {
+            char b[32] = {};
+            GetPrivateProfileStringA("Rig", key, "", b, sizeof(b),
+                                     raduk::core::RigConfig::PublicIniPath().c_str());
+            const float v = b[0] ? (float)atof(b) : def;
+            return std::isfinite(v) ? v : def;
+        };
+        tracker.SetReversalHoldSec(iniF("LockReversalHoldSec", 3.0f));
+        tracker.SetZenithLockoutDeg(iniF("LockZenithLockoutDeg", 87.0f));
+    }
     tracker.SetCalibrationCallback([&](bool ok, const std::string& msg) {
         ++skyCalSeq; skyCalOk = ok; skyCalMsg = msg;
         if (ok) {

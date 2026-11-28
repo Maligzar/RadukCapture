@@ -1303,7 +1303,11 @@ private:
             SendMessageW(m_listTonight, LVM_SETITEMW, 0, (LPARAM)&sub);
 
             // Col 4: Peak alt
-            wchar_t peak[12]; swprintf(peak, 12, L"%d°", (int)e.peakAlt);
+            // Phase 175.3: a target that passes within 3 degrees of the
+            // zenith, where PLANET LOCK stops making image corrections.
+            wchar_t peak[24];
+            if (e.peakAlt >= 87.0) swprintf(peak, 24, L"%d° ZENITH", (int)e.peakAlt);
+            else                   swprintf(peak, 24, L"%d°", (int)e.peakAlt);
             sub.iSubItem = 4; sub.pszText = peak;
             SendMessageW(m_listTonight, LVM_SETITEMW, 0, (LPARAM)&sub);
 

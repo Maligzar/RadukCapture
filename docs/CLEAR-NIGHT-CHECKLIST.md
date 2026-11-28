@@ -1460,4 +1460,9 @@ the bench already showed, so the night only has to confirm it. The plan is
     in the `[GUIDE]` lines passes through zero by itself and the error
     stays a few arcseconds, with no "guiding abandoned". If it does not
     hold, set `LockFeedForward=0` in rig.ini to compare against the old
-    behaviour, and keep both logs.
+    behaviour, and keep both logs. Also check, at the crossing, the line
+    `the altitude axis reverses here`: if the error jumps by more than a few
+    arcseconds just after it, `LockReversalHoldSec` (3, a starting figure)
+    wants changing. After any "guiding abandoned", the log should have
+    `both axes stopped before the hand-back: confirmed`, and the mount's
+    RA/Dec should then hold.

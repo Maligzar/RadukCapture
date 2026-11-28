@@ -58,6 +58,7 @@ $Tests = @(
     @{ Name = "af_controller";     Sources = @() }
     @{ Name = "rec_controller";    Sources = @() }
     @{ Name = "autorun_controller"; Sources = @() }
+    @{ Name = "centroid_bias";   Sources = @() }
     @{ Name = "sky_rates";       Sources = @() }
     @{ Name = "status_fit";      Sources = @() }
     @{ Name = "runs_baseline"; Sources = @() }
