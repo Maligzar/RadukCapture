@@ -740,8 +740,26 @@ private:
                 Emit("[AF] Fine pass: %d (coarse %d, %+d)\n", fine, bestPos, fine - bestPos);
                 bestPos = fine;
                 fineUsed = true;
+            } else if (!KeepCoarseWithoutFine(m_diag.dirOutward, m_diag.dirInward)) {
+                // 2026-11-28: no fine result, and only one pass of the coarse
+                // sweep saw a peak. Nothing has confirmed focus: fail and go
+                // back, rather than keep a one-sided peak and call it SUCCESS.
+                Emit("[AF] Fine pass gave no result and the coarse peak was seen on one pass only "
+                     "(outward %d, inward %d): focus not found, returning to start\n",
+                     m_diag.dirOutward, m_diag.dirInward);
+                SetStatus("Focus not found - returning to start");
+                if (!GoOneSided(m_startPosition)) {
+                    Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                    return;
+                }
+                m_bestPosition.store(m_startPosition);
+                m_bestSharpness.store(startSharpness);
+                Finish(false, m_startPosition, startSharpness, startSharpness,
+                       "Focus not found: only one pass of the sweep saw a peak and the fine pass "
+                       "could not confirm it. Back at the start; focus by hand, or sweep from closer to focus");
+                return;
             } else {
-                Emit("[AF] Fine pass gave no result; keeping the coarse %d\n", bestPos);
+                Emit("[AF] Fine pass gave no result; keeping the coarse %d (both passes saw it)\n", bestPos);
             }
         }
 

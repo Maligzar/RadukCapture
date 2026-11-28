@@ -114,6 +114,15 @@ int main() {
         CHECK(!PassHasPeak({4.0f, 4.1f}));
     }
 
+    // 2026-11-28: the false SUCCESS of 2026-11-23. The fine pass gave no
+    // result; the coarse peak was on the outward pass only. It must not be kept.
+    {
+        CHECK(!KeepCoarseWithoutFine(181884, -1));   // the night: outward only
+        CHECK(!KeepCoarseWithoutFine(-1, 179368));   // the first sweep: inward only
+        CHECK(!KeepCoarseWithoutFine(-1, -1));
+        CHECK(KeepCoarseWithoutFine(181884, 181700));  // both passes saw it: kept
+    }
+
     std::printf("af_sweep_judge: %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }
