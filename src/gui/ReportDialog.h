@@ -113,7 +113,7 @@ public:
             const int widths[4] = {50, 330, 120, 110};
             for (int i = 0; i < 4; ++i) {
                 LVCOLUMNW c{}; c.mask = LVCF_TEXT | LVCF_WIDTH; c.pszText = (LPWSTR)heads[i]; c.cx = widths[i];
-                ListView_InsertColumn(m_list, i, &c);
+                SendMessageW(m_list, LVM_INSERTCOLUMNW, (WPARAM)i, (LPARAM)&c);
             }
         }
         FillList();
@@ -304,6 +304,14 @@ private:
         if (n > 1) { w.resize((size_t)n - 1); MultiByteToWideChar(CP_UTF8, 0, s, -1, w.data(), n); }
         return w;
     }
+    // The app is not built with UNICODE, so the ListView_* text macros take
+    // char*; these say W explicitly (the first CI build caught it).
+    void SetCell(int row, int col, std::wstring& text) {
+        LVITEMW it{};
+        it.iSubItem = col;
+        it.pszText = text.data();
+        SendMessageW(m_list, LVM_SETITEMTEXTW, (WPARAM)row, (LPARAM)&it);
+    }
     void FillList() {
         namespace fs = raduk::core::features;
         m_marks.clear();
@@ -314,9 +322,9 @@ private:
             std::wstring ph = W(r->phase), ti = W(r->title);
             std::wstring st = W(r->status) + (r->isNew ? L"  NEW" : L"");
             LVITEMW it{}; it.mask = LVIF_TEXT; it.iItem = i; it.pszText = ph.data();
-            ListView_InsertItem(m_list, &it);
-            ListView_SetItemText(m_list, i, 1, ti.data());
-            ListView_SetItemText(m_list, i, 2, st.data());
+            SendMessageW(m_list, LVM_INSERTITEMW, 0, (LPARAM)&it);
+            SetCell(i, 1, ti);
+            SetCell(i, 2, st);
             ++i;
         }
         RefreshMarks();
@@ -325,7 +333,7 @@ private:
         if (!m_list) return;
         for (size_t i = 0; i < m_marks.size(); ++i) {
             std::wstring t = W(raduk::core::features::ResultText(m_marks[i].second));
-            ListView_SetItemText(m_list, (int)i, 3, t.data());
+            SetCell((int)i, 3, t);
         }
     }
     SendFn m_onSend;
