@@ -1,6 +1,6 @@
 # Phase 176 plan: GoTo that is still right two hours later
 
-Status: IN PROGRESS. 176.0, 176.1, 176.3 and 176.5 written (3.3.94 to 3.3.97); 176.2 and 176.4 to come.
+Status: IN PROGRESS. 176.0 to 176.3 and 176.5 written (3.3.94 to 3.3.98); 176.4 to come.
 
 ## The owner's report
 
@@ -148,6 +148,26 @@ first).**
     degrees.
 - **Owes.** A night of six or more well-spread aligns, then a slew back
   two hours later.
+- **As built (3.3.98).**
+  - **Syncs stop while the model is on.** A hand-control sync changes the
+    hand control's model, so a point measured before it no longer means
+    what it did. With `AltAzModel=1` an ALIGN or a plate solve is kept as
+    a point and the hand control is not synced; it keeps its Quick Align
+    as a fixed frame. One point gives the two zero points, which behaves
+    like a sync locally.
+  - **The "mount" side of a point** is the hand control's own alt/az
+    (`z`), read at the moment of the align, solve or lock. That a GoTo to
+    the RA/Dec the app computes from the corrected alt/az lands at that
+    alt/az in `z` depends on the hand control's clock and site agreeing
+    with the app's (176.3 checks them).
+  - **Fallbacks.** Under three points, two terms; when the points are too
+    bunched to separate six terms (the elimination's pivot falls below
+    1e-6 of the matrix's scale), four, then two. At most the newest 40
+    points are kept.
+  - **The map is not deleted.** `sky/PointingModel.h` still records and
+    scores solves; it is simply never applied while the alt-az model has
+    points.
+  - **The sky map still shows the hand control's position;** 176.4.
 
 **176.3: the hand control's clock and site, checked (size S).**
 - **Check.** At connect, compare the hand control's date, time and site

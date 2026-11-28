@@ -62,6 +62,7 @@ $Tests = @(
     @{ Name = "pointing_record"; Sources = @() }
     @{ Name = "hand_control_check"; Sources = @() }
     @{ Name = "locate_search";   Sources = @() }
+    @{ Name = "altaz_pointing_model"; Sources = @() }
     @{ Name = "handback_watch";  Sources = @() }
     @{ Name = "follow_crossing"; Sources = @() }
     @{ Name = "centroid_bias";   Sources = @() }
