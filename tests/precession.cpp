@@ -23,6 +23,19 @@ int main() {
     const double sep = std::hypot(ra - 8.0, dec - 0.5);
     std::printf("  near RA 8 deg, Dec 0.5, 2026-11-28: moved %.3f deg\n", sep);
     CHECK(sep > 0.3 && sep < 0.42);
+    // The inverse brings it back, everywhere on the sky, to well under 0.1".
+    double worst = 0;
+    for (double r0 = 0; r0 < 360; r0 += 30)
+        for (double d0 = -80; d0 <= 80; d0 += 20) {
+            double r1, d1, r2, d2;
+            PrecessJ2000ToDate(r0, d0, 2461373.5, r1, d1);
+            PrecessDateToJ2000(r1, d1, 2461373.5, r2, d2);
+            double dr = std::fabs(r2 - r0); if (dr > 180) dr = 360 - dr;
+            const double e = std::hypot(dr * std::cos(d0 * 3.14159265 / 180.0), d2 - d0) * 3600.0;
+            if (e > worst) worst = e;
+        }
+    std::printf("  round trip worst: %.4f\"\n", worst);
+    CHECK(worst < 0.1);
     std::printf("precession: %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

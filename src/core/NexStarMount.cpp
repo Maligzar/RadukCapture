@@ -4,6 +4,8 @@
 // ============================================================
 
 #include "NexStarMount.h"
+#include "Precession.h"   // phase 176.1
+#include "SkyMath.h"
 #include "CoreLog.h"
 #include "RigConfig.h"
 #include <ctime>
@@ -258,12 +260,37 @@ void NexStarMount::DrainPendingAcks() {
 
 // ── Position readout ───────────────────────────────────────────
 
+// Phase 176.1: the app works in J2000 (the catalogue, and the planets
+// after SkyObject.h's PrecessDateToJ2000); the hand control works in the
+// equinox of date, about 0.37 degrees away in 2026. Converted here, the one
+// place the app talks to the hand control in RA/Dec, so everything else
+// stays in J2000 and the emulator (which models the sky in J2000) is
+// unaffected. rig.ini MountEquinoxOfDate=0 sends J2000 as before.
+static bool MountUsesDate() {
+    static const bool on = GetPrivateProfileIntA("Rig", "MountEquinoxOfDate", 1,
+                               raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+    return on;
+}
+static void J2000ToMount(double& raH, double& decDeg) {
+    if (!MountUsesDate()) return;
+    double r, d;
+    raduk::core::PrecessJ2000ToDate(raH * 15.0, decDeg, raduk::core::CurrentJulianDate(), r, d);
+    raH = r / 15.0; decDeg = d;
+}
+static void MountToJ2000(double& raH, double& decDeg) {
+    if (!MountUsesDate()) return;
+    double r, d;
+    raduk::core::PrecessDateToJ2000(raH * 15.0, decDeg, raduk::core::CurrentJulianDate(), r, d);
+    raH = r / 15.0; decDeg = d;
+}
+
 bool NexStarMount::GetRADec(double& raHours, double& decDegrees) {
     // Returns cached value from poll thread — instant, never blocks UI
     std::lock_guard<std::mutex> lk(m_cacheMutex);
     if (!m_cacheValid) return false;
     raHours    = m_cachedRA;
     decDegrees = m_cachedDec;
+    MountToJ2000(raHours, decDegrees);   // phase 176.1
     return true;
 }
 bool NexStarMount::GetAltAz(double& altDegrees, double& azDegrees) {
@@ -283,6 +310,7 @@ bool NexStarMount::GetAltAz(double& altDegrees, double& azDegrees) {
 // ── GoTo ───────────────────────────────────────────────────────
 
 bool NexStarMount::GoToRADec(double raHours, double decDegrees) {
+    J2000ToMount(raHours, decDegrees);   // phase 176.1
     // 'r' + RA(8hex) + ',' + DEC(8hex)
     char cmd[19];
     cmd[0] = 'r';
@@ -609,6 +637,7 @@ bool NexStarMount::StopAxesAndWait(int timeoutMs) {
 // ── Sync ───────────────────────────────────────────────────────
 
 bool NexStarMount::SyncRADec(double raHours, double decDegrees) {
+    J2000ToMount(raHours, decDegrees);   // phase 176.1
     char cmd[19];
     cmd[0] = 's';
 
