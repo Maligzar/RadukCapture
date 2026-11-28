@@ -90,4 +90,12 @@ inline bool HandleMessage(HWND, UINT msg, WPARAM wp, LPARAM lp, LRESULT& out) {
     return false;
 }
 
+// For a window that already colours its own labels (and may sit on a
+// different background): only the buttons' faces and the fields.
+inline bool HandleButtonsAndFields(UINT msg, WPARAM wp, LPARAM lp, LRESULT& out) {
+    if (msg == WM_DRAWITEM || msg == WM_CTLCOLOREDIT || msg == WM_CTLCOLORLISTBOX)
+        return HandleMessage(nullptr, msg, wp, lp, out);
+    return false;
+}
+
 } // namespace raduk::gui::flat

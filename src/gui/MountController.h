@@ -10,6 +10,7 @@
 #endif
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
 #include "core/SkyConditions.h"
 #include <windows.h>
 #include <uxtheme.h>
@@ -607,12 +608,12 @@ private:
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
         HWND ok = CreateWindowExW(0, L"BUTTON", L"\u2713  Align Here",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             6, ph - 34, 134, 26,
             popup, (HMENU)(INT_PTR)ID_ALIGN_OK,
             GetModuleHandle(nullptr), nullptr);
         HWND can = CreateWindowExW(0, L"BUTTON", L"\u2716  Cancel",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             144, ph - 34, 134, 26,
             popup, (HMENU)(INT_PTR)ID_ALIGN_CANCEL,
             GetModuleHandle(nullptr), nullptr);
@@ -663,6 +664,11 @@ private:
         case WM_CLOSE:
             DestroyWindow(hwnd);
             return 0;
+        case WM_DRAWITEM: {   // phase 178.3b: the popup's two buttons
+            auto* dis = reinterpret_cast<const DRAWITEMSTRUCT*>(lp);
+            if (dis && dis->CtlType == ODT_BUTTON) { DrawFlatButton(dis); return TRUE; }
+            break;
+        }
         case WM_CTLCOLORLISTBOX:
         case WM_CTLCOLORBTN:
         case WM_CTLCOLORSTATIC: {

@@ -21,6 +21,7 @@
 #include <windows.h>
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
 #include <commctrl.h>
 #include <string>
 #include "core/RigConfig.h"
@@ -104,8 +105,8 @@ inline bool ShowQuickAlignHelper(HWND owner, HWND panel) {
     HWND guide = mk(L"STATIC", L"", 0, 14, y, DW - 34, 110, ID_GUIDE);
     y += 114;
 
-    mk(L"BUTTON", L"Got it", BS_DEFPUSHBUTTON, DW - 230, y, 100, 26, ID_DONE);
-    mk(L"BUTTON", L"Don't show again", BS_PUSHBUTTON, DW - 122, y, 110, 26, ID_NEVER);
+    mk(L"BUTTON", L"Got it", BS_OWNERDRAW, DW - 230, y, 100, 26, ID_DONE);
+    mk(L"BUTTON", L"Don't show again", BS_OWNERDRAW, DW - 122, y, 110, 26, ID_NEVER);
 
     struct State { bool done = false; bool never = false; HWND guide = nullptr;
                    HWND combo = nullptr; };
@@ -137,6 +138,10 @@ inline bool ShowQuickAlignHelper(HWND owner, HWND panel) {
             auto* s = (State*)GetWindowLongPtrW(h, GWLP_USERDATA);
             auto* fn = (std::function<void()>*)ref;
             if (!s) return DefSubclassProc(h, m, wp, lp);
+            {   // phase 178.3b: buttons, fields and labels on the tokens
+                LRESULT fr = 0;
+                if (raduk::gui::flat::HandleMessage(h, m, wp, lp, fr)) return fr;
+            }
             if (m == WM_COMMAND) {
                 int id = LOWORD(wp);
                 if (id == ID_DIR && HIWORD(wp) == CBN_SELCHANGE) {

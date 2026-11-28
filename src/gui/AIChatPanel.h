@@ -19,6 +19,7 @@
 #include <windows.h>
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
 #include <string>
 #include <vector>
 #include <functional>
@@ -200,11 +201,11 @@ private:
         int sendW = (cw - PAD*3) * 3 / 4;
         int clearW = cw - PAD*3 - sendW;
         m_btnSend = CreateWindowExW(0, L"BUTTON", L"Send (Enter)",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             PAD, btnY, sendW, BH,
             m_hwnd, (HMENU)ID_BTN_SEND, GetModuleHandle(nullptr), nullptr);
         m_btnClear = CreateWindowExW(0, L"BUTTON", L"Clear",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             PAD + sendW + PAD, btnY, clearW, BH,
             m_hwnd, (HMENU)ID_BTN_CLEAR, GetModuleHandle(nullptr), nullptr);
 
@@ -379,6 +380,10 @@ private:
                 GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         }
 
+        {   // phase 178.3b: flat button faces and fields
+            LRESULT fr = 0;
+            if (raduk::gui::flat::HandleButtonsAndFields(msg, wp, lp, fr)) return fr;
+        }
         switch (msg) {
             case WM_SIZE:
                 if (self) self->OnResize(LOWORD(lp), HIWORD(lp));

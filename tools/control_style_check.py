@@ -41,6 +41,7 @@ def count(text):
     code = strip_comments(text)
     colours_static = "WM_CTLCOLORSTATIC" in code or "WM_CTLCOLORBTN" in code or "FlatControls.h" in text
     colours_edit = "WM_CTLCOLOREDIT" in code or "FlatControls.h" in text
+    colours_list = "WM_CTLCOLORLISTBOX" in code or "FlatControls.h" in text
     buttons = fields = 0
     for m in CREATE.finditer(code):
         # Only a creation counts: the class name as an argument of a call that
@@ -57,6 +58,11 @@ def count(text):
             if CHECKLIKE.search(stmt) and colours_static:
                 continue
             buttons += 1
+        elif kind == "LISTBOX" and not colours_list:
+            fields += 1
+        elif kind == "COMBOBOX" and not (colours_list or colours_edit):
+            fields += 1
+        elif kind == "EDIT" and not colours_edit:
         elif not colours_edit:
             fields += 1
     return buttons, fields
@@ -117,6 +123,8 @@ def self_test():
        "a check box in a window that colours statics does not")
     ok(count('mk(L"EDIT", L"", ES_MULTILINE, 4);') == (0, 1), "an edit with no WM_CTLCOLOREDIT counts")
     ok(count('#include "FlatControls.h"\nmk(L"EDIT", L"", 0, 4);') == (0, 0), "an edit beside FlatControls does not")
+    ok(count('case WM_CTLCOLORLISTBOX: mk(L"LISTBOX", L"", 0, 4);') == (0, 0), "a list in a window that colours lists does not")
+    ok(count('case WM_CTLCOLORLISTBOX: mk(L"EDIT", L"", 0, 4);') == (0, 1), "an edit needs WM_CTLCOLOREDIT, not the list colour")
     ok(count('// mk(L"BUTTON", L"x", BS_PUSHBUTTON, 1);') == (0, 0), "comments are ignored")
     ok(count('if (_wcsicmp(cls, L"Button") == 0) return;') == (0, 0), "a class-name comparison is not a creation")
     ok(count('static const T k[] = {{L"EDIT", 1}, {L"BUTTON", 2}};') == (0, 0), "a table of class names is not a creation")

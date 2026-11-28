@@ -27,6 +27,7 @@
 #endif
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
 #include <windows.h>
 #include <commctrl.h>
 #include <cmath>
@@ -282,8 +283,8 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
     }
     fy += 10;
 
-    mk(L"BUTTON", L"Save", BS_DEFPUSHBUTTON, DW - 230, DH - 70, 100, 26, ID_SAVE);
-    mk(L"BUTTON", L"Cancel", BS_PUSHBUTTON,  DW - 122, DH - 70, 100, 26, ID_CANCEL);
+    mk(L"BUTTON", L"Save", BS_OWNERDRAW, DW - 230, DH - 70, 100, 26, ID_SAVE);
+    mk(L"BUTTON", L"Cancel", BS_OWNERDRAW,  DW - 122, DH - 70, 100, 26, ID_CANCEL);
 
     SetWindowLongPtrW(dlg, GWLP_USERDATA, (LONG_PTR)&st);
 
@@ -292,6 +293,10 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
                                      UINT_PTR, DWORD_PTR) {
             auto* s = (State*)GetWindowLongPtrW(h, GWLP_USERDATA);
             if (!s) return DefSubclassProc(h, m, wp, lp);
+            {   // phase 178.3b: flat button faces and fields
+                LRESULT fr = 0;
+                if (raduk::gui::flat::HandleButtonsAndFields(m, wp, lp, fr)) return fr;
+            }
 
             auto readD = [&](int id, double& v) {
                 wchar_t buf[64] = {};
