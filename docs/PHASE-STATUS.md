@@ -170,6 +170,7 @@ fixed. What each test does not cover is stated in its row.
 | P4.1 | Xbox controller input | `BACKLOGGED` — no controller, no receiver and no Bluetooth in this machine. Feasibility proven (`8fed05a`); returns when the hardware does |
 | 16 | Polar alignment assistant | `BACKLOGGED` — the mount is alt-az and there is no wedge, so the procedure does not apply. Returns with a wedge, and probably a new mount, which makes it a different project |
 | 17 | Live stacking preview | `DROPPED` — superseded by the quick-look stacker (phase 74), which answers the question this was for |
+| 175 | PLANET LOCK through the meridian (feed-forward sky rates) | `PLANNED` 2026-11-28: plan in [`Phase175-Plan-Meridian-Crossing.md`](Phase175-Plan-Meridian-Crossing.md). The lock's base rate is computed from the ephemeris every tick, as the satellite tracker already does, instead of measured once at calibration; the hand-back, the altitude reversal, a zenith guard, FOLLOW and the centroid follow. Gemini's review judged in the plan (parallactic rotation of the guide matrix rejected for an alt-az-driven loop). |
 | 7 | OBS / RTSP streaming | `DROPPED` |
 
 ## Recently shipped, where the status was contested
