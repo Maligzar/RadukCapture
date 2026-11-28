@@ -138,3 +138,22 @@ jobs:
         run: |
           python -m pip install --quiet --disable-pip-version-check astropy
           ./tests/run-file-checks.ps1
+
+      # Phase 178.0: the UI tour. Every window and tab photographed, day and
+      # night, into one contact sheet. Not a gate: a hosted runner's desktop
+      # may not draw windows the way a real one does. The pictures are the
+      # "ui-tour" artifact either way.
+      - name: UI tour (pictures, not a gate)
+        continue-on-error: true
+        timeout-minutes: 12
+        shell: pwsh
+        run: ./tests/ui-tour.ps1
+
+      - name: Upload the UI tour
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tour
+          path: test_runs/ui_tour
+          if-no-files-found: ignore
