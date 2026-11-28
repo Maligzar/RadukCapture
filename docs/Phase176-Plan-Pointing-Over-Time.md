@@ -181,6 +181,13 @@ first).**
   given the PC's clock and site anyway (phase 62). A difference of 12
   hours or more is reported as a wrong date rather than a slow clock. The
   log line carries the differences, not the coordinates.
+- **Revised 3.3.100 (the owner, 2026-11-28).** "The computer will always
+  be more correct": the PC clock is now pushed on every connect, aligned
+  or not, and the alignment is read back afterwards. The site stays
+  read-only on an aligned mount. Whether a clock push ever costs this
+  hand control its alignment is UNVERIFIED; phase 64's October loss
+  followed a push of both site and clock, and which one did it was not
+  separated. The read-back answers it on the first connect.
 
 **176.4: the sky map shows the model (size S).**
 - **Display.** The map marks the points the model was fitted from, with

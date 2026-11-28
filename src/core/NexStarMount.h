@@ -174,6 +174,7 @@ public:
                      int utcOffsetHours, bool dst);
     // Pushes RigConfig's site and the PC clock in one call.
     bool PushSiteAndTime();
+    bool PushClock();   // 2026-11-28: the PC clock, also on an aligned mount
 
     // 2026-11-07, the viewfinder froze at times while slewing. The UI
     // thread asked the mount these two over serial: IsAligned on every
