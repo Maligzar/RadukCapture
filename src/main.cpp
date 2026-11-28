@@ -154,6 +154,9 @@
 #include "core/ADCAssistant.h"
 #include "core/DerotationLimit.h"
 #include "core/AutorunRunner.h"
+#include "core/PointingRecord.h"
+#include "core/Precession.h"
+#include "core/SkyMath.h"
 #include "core/HandBackWatch.h"
 #include "core/FlushStatus.h"
 #include "core/RunsBaseline.h"
@@ -2080,6 +2083,48 @@ static int RunApp(bool useEmulator) {
     // for the click-to-confirm first -- that guard is the reason a map
     // is safe to leave on a screen at an event, and it does not become
     // optional just because there are two of them now.
+    // ── Phase 176.0: a pointing record on every GoTo, sync and lock ──
+    // One row per event in data\pointing_log.csv and a [POINT] log line:
+    // the measurement behind "after an ALIGN, a slew back two hours later
+    // misses by several degrees" (core/PointingRecord.h).
+    struct { std::string name; double raH = 0, decDeg = 0; bool valid = false; } lastGoTo;
+    static std::mutex pointingMx;
+    auto recordPointing = [&](const char* kind, const std::string& target, double raH, double decDeg) {
+        std::lock_guard<std::mutex> lk(pointingMx);
+        raduk::core::PointingRecord r;
+        r.kind = kind; r.target = target;
+        {
+            std::time_t t = std::time(nullptr); std::tm g{}; gmtime_s(&g, &t);
+            char b[32]; std::strftime(b, sizeof(b), "%Y-%m-%dT%H:%M:%SZ", &g); r.utc = b;
+        }
+        const auto& rig = raduk::core::RigConfig::Get();
+        r.lstHours = raduk::core::LocalSiderealHours();
+        r.latDeg = rig.siteLatDeg; r.lonDeg = rig.siteLonDeg;
+        r.raJ2000H = raH; r.decJ2000 = decDeg;
+        double raD = 0, decD = 0;
+        raduk::core::PrecessJ2000ToDate(raH * 15.0, decDeg, raduk::core::CurrentJulianDate(), raD, decD);
+        r.raDateH = raD / 15.0; r.decDate = decD;
+        raduk::core::RADecToAltAzNow(r.raDateH, r.decDate, r.appAlt, r.appAz);
+        if (mount && mount->IsConnected()) {
+            double mr = 0, md = 0, ma = 0, mz = 0;
+            if (mount->GetRADec(mr, md)) { r.mountRaH = mr; r.mountDec = md; }
+            if (mount->GetAltAz(ma, mz)) { r.mountAlt = ma; r.mountAz = mz; }
+        }
+        Log("%s", raduk::core::PointingLogLine(r).c_str());
+        const std::string path = raduk::core::Paths::Data() + "\\pointing_log.csv";
+        const bool fresh = GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES;
+        FILE* f = nullptr;
+        if (fopen_s(&f, path.c_str(), "a") == 0 && f) {
+            if (fresh) fputs(raduk::core::PointingCsvHeader().c_str(), f);
+            fputs(raduk::core::PointingCsvLine(r).c_str(), f);
+            fclose(f);
+        }
+    };
+    gotoPanel.SetGoToStartCallback([&](double ra, double dec, const std::string& name) {
+        lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
+        recordPointing("goto", name, ra, dec);
+    });
+
     for (auto* m : kMaps)
         m->SetGoToCallback([&](double ra, double dec, const std::string& name) {
             Log("[SKYMAP] GoTo: %s (%.4fh, %.4f\u00B0)\n", name.c_str(), ra, dec);
@@ -2118,6 +2163,7 @@ static int RunApp(bool useEmulator) {
     gotoPanel.SetGoToCompleteCallback([&](const std::string& target) {
         Log("[GOTO] Slew to '%s' complete — starting acquisition in 3s\n",
             target.c_str());
+        if (lastGoTo.valid) recordPointing("arrive", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);   // 176.0
         { std::lock_guard<std::mutex> lk(gotoMissMx); gotoMiss.GoToComplete(target, gotoMissNow()); }
         slog.Mount("GoTo complete: %s — acquisition armed", target.c_str());
 
@@ -2346,6 +2392,7 @@ static int RunApp(bool useEmulator) {
     gotoPanel.SetProfileAutoLoadCallback(profileForTarget);
     gotoPanel.SetSyncCallback([&](double ra, double dec) {
         Log("[GOTO] Sync: RA=%.4fh Dec=%.4f\u00B0\n", ra, dec);
+        recordPointing("sync", lastGoTo.valid ? lastGoTo.name : std::string("sync"), ra, dec);   // 176.0
         slog.Mount("Sync: RA=%.4fh Dec=%.4f\u00B0", ra, dec);
     });
     Log("[INIT] GoTo panel ready (G key to toggle)\n");
@@ -5679,6 +5726,9 @@ static int RunApp(bool useEmulator) {
     // left to the user because it changes capture resolution.
     tracker.SetAutoLockedCallback([&]() {
         Log("[ACQ] Auto-acquire complete - LOCKED, guiding active\n");
+        // Phase 176.0: centred on a known target, the mount's readout against
+        // where the target really is: the true pointing error.
+        if (lastGoTo.valid) recordPointing("locked", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);
         slog.Mount("Acquisition: Locked (auto) - guiding active");
         notifBar.NotifyInfo(L"Planet locked - guiding active. [ROI] to crop.");
     });

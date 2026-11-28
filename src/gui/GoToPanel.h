@@ -112,6 +112,9 @@ public:
     // Called when GoTo completes (to trigger plate solve)
     void SetGoToCompleteCallback(std::function<void(const std::string&)> cb)
         { m_onGoToComplete = cb; }
+    // Phase 176.0: every GoTo as it is sent, with the coordinates asked for.
+    void SetGoToStartCallback(std::function<void(double raH, double decDeg, const std::string&)> cb)
+        { m_onGoToStart = std::move(cb); }
 
     // Called when sync is performed (notify status bar etc.)
     // Phase 67 step 5: asked before a user-initiated slew. Return
@@ -3048,6 +3051,7 @@ private:
         InvalidateWcs();
         m_currentTarget = name;
         if (m_onTargetChanged) m_onTargetChanged(name);
+        if (m_onGoToStart) m_onGoToStart(ra_h, dec_deg, name);   // phase 176.0
 
         // Auto-load matching camera profile before slewing
         // e.g. "Jupiter" → loads Jupiter preset (gain, exp, ROI, WB)
@@ -3895,6 +3899,7 @@ private:
     int         m_alignPoints   = 0;
     std::string m_currentTarget;
     std::function<void(const std::string&)> m_onTargetChanged;
+    std::function<void(double, double, const std::string&)> m_onGoToStart;   // phase 176.0
 
     // Observer location — 0,0 until SetLocation() wires in RigConfig
     double m_lat = 0.0;
