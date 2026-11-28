@@ -1,2 +1,11 @@
 # Phase 178.3: stock controls still to sweep, per file: stock-buttons bare-fields.
 # tools/control_style_check.py fails if a count rises or a new file appears.
+src/gui/AIChatPanel.h 2 0
+src/gui/AlignHelperDialog.h 2 1
+src/gui/HelpWindow.h 1 0
+src/gui/MountController.h 2 1
+src/gui/ObjectInfoPanel.h 2 0
+src/gui/ReadinessDialog.h 5 1
+src/gui/RigSetupDialog.h 2 0
+src/gui/SiteDialog.h 2 3
+src/main.cpp 6 1

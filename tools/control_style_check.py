@@ -63,6 +63,7 @@ def count(text):
         elif kind == "COMBOBOX" and not (colours_list or colours_edit):
             fields += 1
         elif kind == "EDIT" and not colours_edit:
+        elif not colours_edit:
             fields += 1
     return buttons, fields
 
