@@ -241,6 +241,11 @@ public:
     // the old behaviour.
     void SetFeedForward(bool on, double latDeg) { m_ffOn.store(on); m_ffLatDeg.store(latDeg); }
     bool FeedForward() const          { return m_ffOn.load(); }
+    // Phase 175.2: seconds the integral is held when the sky model's alt
+    // rate changes sign (the gears take up their slack). Phase 175.3: above
+    // this altitude the lock makes no image corrections (the zenith).
+    void SetReversalHoldSec(float s)  { m_revHoldSec.store(s > 0.0f ? s : 0.0f); }
+    void SetZenithLockoutDeg(float d) { m_zenithDeg.store(d); }
     void SetQuickRecalibrate(bool on) { m_quickRecal.store(on); }
     bool QuickRecalibrate() const     { return m_quickRecal.load(); }
     void SetCalibrationCallback(std::function<void(bool, const std::string&)> cb) {
@@ -466,7 +471,9 @@ private:
     std::atomic<bool>            m_ffOn{false};         // phase 175.0: main.cpp turns it on with the latitude
     std::atomic<double>          m_ffLatDeg{0.0};
     float                        m_ffOffset[2] = { 0.0f, 0.0f };   // learned on top of the model, under m_mutex
-    bool                         m_ffLogged = false;    // the model against the calibration, once per calibration
+    bool                         m_ffLogged = false;
+    std::atomic<float>           m_revHoldSec{3.0f};    // phase 175.2
+    std::atomic<float>           m_zenithDeg{87.0f};    // phase 175.3    // the model against the calibration, once per calibration
     std::atomic<bool>            m_calSuccess{false};
     std::atomic<float>           m_driftRA{0.0f};
     std::atomic<float>           m_driftDec{0.0f};

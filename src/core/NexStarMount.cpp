@@ -586,6 +586,26 @@ void NexStarMount::StopSlew(int axis) {
     SlewFixed(axis, 0, 0);
 }
 
+// Phase 175.1, 2026-11-24 at the scope: guiding gave up, the hand-back
+// queued both stops and sent "tracking ALT-AZ" at once. That readback
+// fails on this hand control, which marks the mode unknown; the sender
+// then sent the queued stops, and a rate-0 stop zeroes the axis's tracking
+// and is only followed by "tracking on" when the mode is known. So the
+// panel said TRACKING while an axis was not, and the mount's Dec walked
+// 6.4' in a few minutes. Now the stops go first and are waited for, so the
+// caller's tracking command is the last thing the mount hears.
+bool NexStarMount::StopAxesAndWait(int timeoutMs) {
+    if (!m_connected || !m_cmdRunning.load()) return false;
+    const char s0[8] = { 'P', 2, 16, 36, 0, 0, 0, 0 };
+    const char s1[8] = { 'P', 2, 17, 36, 0, 0, 0, 0 };
+    const uint64_t q0 = QueueMotion(0, s0, true);
+    const uint64_t q1 = QueueMotion(1, s1, true);
+    const bool ok = WaitMotionSent(0, q0, timeoutMs) && WaitMotionSent(1, q1, timeoutMs);
+    CoreLog("[NexStarMount] both axes stopped before the hand-back: %s\n",
+            ok ? "confirmed" : "NOT confirmed within the wait");
+    return ok;
+}
+
 // ── Sync ───────────────────────────────────────────────────────
 
 bool NexStarMount::SyncRADec(double raHours, double decDegrees) {

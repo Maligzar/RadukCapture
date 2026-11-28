@@ -410,9 +410,13 @@ void CentroidTracker::_HandBack(IMount* mount, const char* why) {
     // the offset (about 26 and 15 "/s), the planet ran off the sensor and
     // nothing could find it again (2026-11-11, Venus in the emulator;
     // tests/rate_guide.cpp section 5).
-    mount->StopSlew(0);
-    mount->StopSlew(1);
+    // Phase 175.1: the stops must have gone out before the tracking command,
+    // or a queued stop lands after it and switches tracking off again.
+    const bool stopped = mount->StopAxesAndWait(1500);
     mount->SetTrackingMode(mode);
+    if (!stopped)
+        CoreLog("[GUIDE] the axes' stops were not confirmed before tracking was handed back: "
+                "check that the mount is tracking\n");
     CoreLog("[GUIDE] hand control tracking restored (%s): %s\n",
             IMount::TrackingModeName(mode), why);
 }
@@ -797,6 +801,10 @@ void CentroidTracker::Run() {
     float lastAltDeg = -1.0f;
     double lastAzDeg = 0.0;        // phase 175.0
     bool   havePointing = false;
+    double prevPAlt = 0.0;         // phase 175.2: last tick's model alt rate
+    bool   havePrevPAlt = false;
+    auto   reversalUntil = std::chrono::steady_clock::now();
+    bool   zenithNoted = false;    // phase 175.3
     // Runaway watch (RUNAWAY_*): the closest to centre seen since this
     // run of corrections began, and how many cycles in a row the planet
     // has been well beyond it.
@@ -982,6 +990,21 @@ void CentroidTracker::Run() {
         float aAz  = g.eastMs  * GUIDE_OFFSET_AS / 1000.0f;   // axis arcsec to centre
         float aAlt = g.northMs * GUIDE_OFFSET_AS / 1000.0f;
         if (errAs <= deadband) { aAz = 0.0f; aAlt = 0.0f; }
+        // Phase 175.3: near the zenith the azimuth an image error needs
+        // grows without bound; the model's rates carry the mount through and
+        // the image corrections stop until it is lower again.
+        const bool zenith = havePointing && lastAltDeg >= m_zenithDeg.load();
+        if (zenith) {
+            aAz = 0.0f; aAlt = 0.0f;
+            if (!zenithNoted) {
+                zenithNoted = true;
+                CoreLog("[GUIDE] altitude %.1f deg, above %.1f: no image corrections until it is lower; "
+                        "the sky model's rates carry the mount\n", lastAltDeg, m_zenithDeg.load());
+            }
+        } else if (zenithNoted && lastAltDeg < m_zenithDeg.load() - 0.5f) {
+            zenithNoted = false;
+            CoreLog("[GUIDE] altitude %.1f deg: image corrections resume\n", lastAltDeg);
+        }
 
         const auto tNow = std::chrono::steady_clock::now();
         float dtc = std::chrono::duration<float>(tNow - lastControl).count();
@@ -1015,10 +1038,24 @@ void CentroidTracker::Run() {
                 m_baseRateAs[0] = (float)pAz  + m_ffOffset[0];
                 m_baseRateAs[1] = (float)pAlt + m_ffOffset[1];
             }
+            // Phase 175.2: the model says when the altitude axis reverses;
+            // the integral is held for a few seconds then, so the gears'
+            // slack is not taken for a rate error and integrated.
+            if (ff) {
+                if (havePrevPAlt && ((pAlt > 0.0) != (prevPAlt > 0.0)) && m_revHoldSec.load() > 0.0f) {
+                    reversalUntil = tNow + std::chrono::milliseconds((int)(m_revHoldSec.load() * 1000.0f));
+                    CoreLog("[GUIDE] the altitude axis reverses here (model %.2f -> %.2f \"/s): "
+                            "integral held %.1f s for the backlash\n", prevPAlt, pAlt, m_revHoldSec.load());
+                }
+                prevPAlt = pAlt; havePrevPAlt = true;
+            }
+            const bool holding = tNow < reversalUntil;
+            GuideLawParams gpAlt = gp;
+            if (holding) gpAlt.ki = 0.0f;
             base[0] = m_baseRateAs[0]; base[1] = m_baseRateAs[1];
             GuideAxisState sa{ m_integAs[0] }, sb{ m_integAs[1] };
             corr[0] = GuideAxisStep(aAz,  base[0], dtc, gp, sa);
-            corr[1] = GuideAxisStep(aAlt, base[1], dtc, gp, sb);
+            corr[1] = GuideAxisStep(aAlt, base[1], dtc, gpAlt, sb);
             m_integAs[0] = sa.integ; m_integAs[1] = sb.integ;
             // Phase 172 finding 4: a calm lock moves its integral into the
             // base rate, so the base follows the target across the sky and

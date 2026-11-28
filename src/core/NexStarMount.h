@@ -127,6 +127,7 @@ public:
     bool SlewVariable(int axis, int direction, double arcsecPerSec) override;
     bool SupportsVariableRate() const override { return true; }
     void StopSlew(int axis) override;
+    bool StopAxesAndWait(int timeoutMs) override;   // phase 175.1
 
     // ── Sync ───────────────────────────────────────────────────
     bool SyncRADec(double raHours, double decDegrees) override;
