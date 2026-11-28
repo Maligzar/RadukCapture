@@ -41,6 +41,7 @@
 #include <windows.h>
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
 #include <string>
 #include <functional>
 #include <sstream>
@@ -170,12 +171,12 @@ private:
         int btnY = ch - BH - PAD;
         int bw   = (cw - PAD*3) / 2;
         m_btnGoTo  = CreateWindowExW(0, L"BUTTON", L"GoTo Object",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             PAD, btnY, bw, BH,
             m_hwnd, (HMENU)ID_BTN_GOTO,
             GetModuleHandle(nullptr), nullptr);
         m_btnClose = CreateWindowExW(0, L"BUTTON", L"Close",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             PAD*2 + bw, btnY, bw, BH,
             m_hwnd, (HMENU)ID_BTN_CLOSE,
             GetModuleHandle(nullptr), nullptr);
@@ -292,6 +293,10 @@ private:
                 GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         }
 
+        {   // phase 178.3b: flat button faces and fields
+            LRESULT fr = 0;
+            if (raduk::gui::flat::HandleButtonsAndFields(msg, wp, lp, fr)) return fr;
+        }
         switch (msg) {
             case WM_COMMAND: {
                 int id = LOWORD(wp);

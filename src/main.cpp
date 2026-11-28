@@ -56,6 +56,7 @@
 #include "core/AltAzPointingModel.h"   // phase 176.2
 #include "gui/ToolsWindow.h"           // 2026-11-28: the tools, inside the app
 #include "gui/TextFitCheck.h"          // phase 178.1: the scenario step `fit`
+#include "gui/FlatControls.h"          // phase 178.3b
 #include "core/SkyMath.h"
 #include "core/TextConv.h"
 #include "core/Paths.h"
@@ -428,6 +429,10 @@ static LRESULT CALLBACK StartupDlgProc(HWND hDlg, UINT msg,
             GetWindowLongPtrW(hDlg, GWLP_USERDATA));
     }
     if (!s) return DefWindowProcW(hDlg, msg, wp, lp);
+    {   // phase 178.3b: flat button faces and fields
+        LRESULT fr = 0;
+        if (raduk::gui::flat::HandleButtonsAndFields(msg, wp, lp, fr)) return fr;
+    }
 
     switch (msg) {
         case WM_COMMAND: {
@@ -623,16 +628,16 @@ static bool ShowStartupDialog(HardwareStatus& hwOut) {
     // Buttons
     const int BH = 30, BY = DH - 70, BW = 120;
     HWND hRetry = CreateWindowExW(0, L"BUTTON", L"\u21BA  Retry",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         16, BY, BW, BH, hDlg, (HMENU)1001, GetModuleHandle(nullptr), nullptr);
     HWND hEmu = CreateWindowExW(0, L"BUTTON", L"\u25B6  Start Emulators",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         144, BY, 140, BH, hDlg, (HMENU)1002, GetModuleHandle(nullptr), nullptr);
     HWND hHW = CreateWindowExW(0, L"BUTTON", L"\u2705  Launch Hardware",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         292, BY, 112, BH, hDlg, (HMENU)1003, GetModuleHandle(nullptr), nullptr);
     HWND hExit = CreateWindowExW(0, L"BUTTON", L"\u2716  Exit",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         DW - 80, BY + 36, 64, 22, hDlg, (HMENU)1004, GetModuleHandle(nullptr), nullptr);
 
     SendMessage(hRetry, WM_SETFONT, (WPARAM)fBody, TRUE);
@@ -3830,11 +3835,11 @@ static int RunApp(bool useEmulator) {
         // ── Buttons ───────────────────────────────────────────
         const int BW = 120, BH2 = 28;
         CreateWindowExW(0, L"BUTTON", L"SAVE && CLOSE",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_TABSTOP,
             PX, y, BW, BH2, hDlg,
             (HMENU)(INT_PTR)BTN_SAVE, GetModuleHandle(nullptr), nullptr);
         CreateWindowExW(0, L"BUTTON", L"CANCEL",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_TABSTOP,
             PX + BW + 12, y, BW, BH2, hDlg,
             (HMENU)(INT_PTR)BTN_CANCEL, GetModuleHandle(nullptr), nullptr);
 
@@ -3869,6 +3874,10 @@ static int RunApp(bool useEmulator) {
                                          UINT_PTR, DWORD_PTR) {
                 auto* st = reinterpret_cast<DlgState*>(
                                GetWindowLongPtrW(hw, GWLP_USERDATA));
+                {   // phase 178.3b: flat button faces and fields
+                    LRESULT fr = 0;
+                    if (raduk::gui::flat::HandleButtonsAndFields(m, wp, lp, fr)) return fr;
+                }
                 if (m == WM_COMMAND) {
                     int id   = LOWORD(wp);
                     int note = HIWORD(wp);
