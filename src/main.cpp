@@ -53,6 +53,7 @@
 #include "core/SiteLocator.h"
 #include "core/CordWrap.h"
 #include "core/LocateSearch.h"   // phase 176.5
+#include "core/AltAzPointingModel.h"   // phase 176.2
 #include "core/SkyMath.h"
 #include "core/TextConv.h"
 #include "core/Paths.h"
@@ -2128,6 +2129,122 @@ static int RunApp(bool useEmulator) {
             fclose(f);
         }
     };
+    // ── Phase 176.2: the alt-az pointing model ───────────────
+    // Fitted in the mount's own frame from points where the app knows both
+    // where the tube really points and where the mount says it does: an
+    // ALIGN, a plate solve, and PLANET LOCK centred on the GoTo target.
+    // With it on (rig.ini AltAzModel=1, the default) those no longer sync
+    // the hand control: a sync changes the hand control's model under the
+    // points already fitted. The hand control keeps its Quick Align as a
+    // fixed frame and the app corrects every GoTo instead.
+    const bool altAzModelOn = GetPrivateProfileIntA("Rig", "AltAzModel", 1,
+                                  raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+    raduk::core::AltAzPointingModel altAzModel;
+    std::mutex altAzMx;   // the solve worker queues points
+    struct AltAzPending { double raJ, decJ, mAlt, mAz; std::string src; };
+    std::vector<AltAzPending> altAzQueue;
+    const std::string altAzPath = raduk::core::Paths::Data() + "\\pointing_model.csv";
+    auto altAzTrueNow = [](double raJ, double decJ, double& alt, double& az) {
+        double raD = 0, decD = 0;
+        raduk::core::PrecessJ2000ToDate(raJ * 15.0, decJ, raduk::core::CurrentJulianDate(), raD, decD);
+        raduk::core::RADecToAltAzNow(raD / 15.0, decD, alt, az);
+    };
+    auto altAzSave = [&]() {
+        FILE* f = nullptr;
+        if (fopen_s(&f, altAzPath.c_str(), "w") == 0 && f) {
+            fputs(altAzModel.ToCsv().c_str(), f);
+            fclose(f);
+        }
+    };
+    if (altAzModelOn) {
+        if (alignedAtStart) {
+            // The hand control kept its alignment, so its frame is the one
+            // the saved points were measured in.
+            FILE* f = nullptr; std::string text;
+            if (fopen_s(&f, altAzPath.c_str(), "r") == 0 && f) {
+                char buf[512];
+                while (fgets(buf, sizeof buf, f)) text += buf;
+                fclose(f);
+            }
+            if (altAzModel.FromCsv(text) > 0) {
+                altAzModel.Fit();
+                Log("%s (loaded)\n", altAzModel.Summary().c_str());
+            }
+        } else if (GetFileAttributesA(altAzPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            // Not aligned at start: re-aligned or power-cycled since, so the
+            // old points describe a frame that no longer exists.
+            altAzSave();   // writes an empty model
+            Log("[POINT] model: the mount was not aligned at start - previous points dropped\n");
+        }
+    }
+    // Capture where the mount says it is now, and queue the point; the
+    // 500 ms tick fits it (Log and the file are main-thread only).
+    auto altAzQueuePoint = [&](double raJ, double decJ, const char* src) -> bool {
+        if (!altAzModelOn || !mount || !mount->IsConnected()
+            || !raduk::core::RigConfig::Get().SiteIsSet()) return false;
+        double ma = 0, mz = 0;
+        if (!mount->GetAltAz(ma, mz)) return false;
+        std::lock_guard<std::mutex> lk(altAzMx);
+        altAzQueue.push_back({raJ, decJ, ma, mz, src});
+        return true;
+    };
+    auto altAzDrain = [&]() {
+        std::vector<AltAzPending> q;
+        { std::lock_guard<std::mutex> lk(altAzMx); q.swap(altAzQueue); }
+        for (const auto& p : q) {
+            raduk::core::AltAzPoint pt;
+            pt.mAlt = p.mAlt; pt.mAz = p.mAz; pt.src = p.src;
+            pt.t = (double)std::time(nullptr);
+            altAzTrueNow(p.raJ, p.decJ, pt.tAlt, pt.tAz);
+            const double sep = std::hypot(pt.tAlt - pt.mAlt,
+                raduk::core::AltAzPointingModel::Wrap180(pt.tAz - pt.mAz)
+                    * std::cos(pt.tAlt * 3.14159265358979 / 180.0));
+            // More than 10 degrees is a misidentified target, not pointing.
+            if (sep > 10.0) {
+                Log("[POINT] model: %s point refused - %.1f deg from where the mount says it is\n",
+                    p.src.c_str(), sep);
+                continue;
+            }
+            std::lock_guard<std::mutex> lk(altAzMx);
+            altAzModel.Add(pt);
+            altAzModel.Trim(40);
+            altAzModel.Fit();
+            altAzSave();
+            Log("[POINT] model: + %s point, %.1f' off before\n", p.src.c_str(), sep * 60.0);
+            Log("%s\n", altAzModel.Summary().c_str());
+            slog.Mount("Pointing model: %zu points, %d terms, rms %.1f'",
+                       altAzModel.Points().size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin());
+        }
+    };
+    gotoPanel.SetSyncOverride([&](double ra, double dec, const char* src) {
+        return altAzQueuePoint(ra, dec, src);
+    });
+    gotoPanel.SetAltAzGoTo([&](double& ra, double& dec) -> bool {
+        if (!altAzModelOn) return false;
+        std::lock_guard<std::mutex> lk(altAzMx);
+        if (!altAzModel.Active()) return false;
+        double ta = 0, tz = 0;
+        altAzTrueNow(ra, dec, ta, tz);
+        if (ta < 0) return false;
+        double ma = 0, mz = 0;
+        altAzModel.MountForTrue(ta, tz, ma, mz);
+        const double dAlt = ma - ta;
+        const double dAz  = raduk::core::AltAzPointingModel::Wrap180(mz - tz);
+        // A correction of more than 5 degrees means the model is wrong, not
+        // the mount; send the plain GoTo and say so.
+        if (std::hypot(dAlt, dAz * std::cos(ta * 3.14159265358979 / 180.0)) > 5.0) {
+            Log("[POINT] model GoTo: correction over 5 deg refused - %s\n", altAzModel.Summary().c_str());
+            return false;
+        }
+        double raD = 0, decD = 0, raJ = 0, decJ = 0;
+        raduk::core::AltAzToRADecNow(ma, mz, raD, decD);
+        raduk::core::PrecessDateToJ2000(raD * 15.0, decD, raduk::core::CurrentJulianDate(), raJ, decJ);
+        Log("[POINT] model GoTo: %+.1f' alt, %+.1f' az (%d terms, %zu points)\n",
+            dAlt * 60.0, dAz * 60.0, altAzModel.TermsUsed(), altAzModel.Points().size());
+        ra = raJ / 15.0; dec = decJ;
+        return true;
+    });
+
     gotoPanel.SetGoToStartCallback([&](double ra, double dec, const std::string& name) {
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
@@ -3347,7 +3464,13 @@ static int RunApp(bool useEmulator) {
             // A sync changes where the mount thinks it is; guiding holds
             // the axes with tracking off. End guiding first (2026-11-12).
             if (tracker.Stage() != raduk::core::AcquisitionStage::Off) tracker.Reset();
-            synced = mount->SyncRADec(ra_h, dec_deg);
+            // Phase 176.2: with the alt-az model on, the align is a model
+            // point and the hand control is not synced (see the model).
+            if (altAzQueuePoint(ra_h, dec_deg, "align")) {
+                synced = true;
+                Log("[ALIGN] kept as a pointing-model point; the hand control is not synced (AltAzModel=1)\n");
+            } else
+                synced = mount->SyncRADec(ra_h, dec_deg);
             if (synced) tracking = mount->SetTrackingMode(IMount::ALT_AZ);
             // 2026-11-21: an ACK the hand control would not read back is
             // "confirming", settled by the position poll; never REFUSED.
@@ -5745,6 +5868,9 @@ static int RunApp(bool useEmulator) {
         // Phase 176.0: centred on a known target, the mount's readout against
         // where the target really is: the true pointing error.
         if (lastGoTo.valid) recordPointing("locked", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);
+        // Phase 176.2: and a point for the model. Only a named target the
+        // GoTo went to; a lock on whatever was in the frame proves nothing.
+        if (lastGoTo.valid) altAzQueuePoint(lastGoTo.raH, lastGoTo.decDeg, "lock");
         slog.Mount("Acquisition: Locked (auto) - guiding active");
         notifBar.NotifyInfo(L"Planet locked - guiding active. [ROI] to crop.");
     });
@@ -10176,6 +10302,7 @@ static int RunApp(bool useEmulator) {
 
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
+            altAzDrain();   // phase 176.2
             // Phase 176.5: LOCATE's button. Pressable to start only when it
             // could start; pressable to stop while it runs.
             if (locate.Active()) mountCtrl.SetLocateState(true, L"STOP LOC");

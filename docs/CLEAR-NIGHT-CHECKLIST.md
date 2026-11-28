@@ -1487,3 +1487,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     where it was found. Note the seconds per look (the steps are short
     GoTos: UNVERIFIED how long the hand control takes for each), which
     sets how far it can search in `LocateTimeLimitSec`.
+
+70. **GoTo still right two hours later** (176.2, added 2026-11-28). After
+    Quick Align, ALIGN (or let PLANET LOCK centre) on six or more targets
+    spread round the sky: different azimuths, low and high. Each adds a
+    `[POINT] model:` line; with six or more it should say `6 terms` and an
+    rms of a few arcminutes. Then GoTo the first target again two hours
+    later. Pass: it lands within about a quarter of a degree (in the
+    frame at FULL), where before 176.2 it missed by degrees. Send the log
+    and `data\pointing_model.csv`. The terms are UNVERIFIED on this mount
+    until this is done; a large AN or AW (several tenths of a degree) says
+    the tripod is not level.

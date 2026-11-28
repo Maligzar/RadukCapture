@@ -135,6 +135,15 @@ public:
         m_mosaicEnd   = end;
     }
 
+    // Phase 176.2: the alt-az pointing model. SetAltAzGoTo rewrites a GoTo's
+    // RA/Dec (J2000) to the command that lands on the target, and returns
+    // true when it did; the RA/Dec map is then not applied. SetSyncOverride
+    // is asked before every plate-solve sync: true means the app kept the
+    // solve as a model point instead, and the hand control is not synced
+    // (a sync changes the hand control's model under the points already
+    // fitted). May be called from the solve worker thread.
+    void SetAltAzGoTo(std::function<bool(double&, double&)> cb) { m_altAzGoTo = std::move(cb); }
+    void SetSyncOverride(std::function<bool(double, double, const char*)> cb) { m_syncOverride = std::move(cb); }
     void SetSyncCallback(std::function<void(double,double)> cb)
         { m_onSync = cb; }
 
@@ -974,7 +983,8 @@ public:
 
                 // Sync mount (serial mutex protects this — safe from worker thread)
                 if (m_mount && m_mount->IsConnected()) {
-                    m_mount->SyncRADec(result.ra, result.dec);
+                    if (!(m_syncOverride && m_syncOverride(result.ra, result.dec, "solve")))
+                        m_mount->SyncRADec(result.ra, result.dec);
                     m_alignPoints++;
                 }
 
@@ -3090,7 +3100,11 @@ private:
         }
         // Capped at a degree so a corrupt map cannot send the mount
         // anywhere strange; a real error that size wants a realignment.
-        if (predicted && applyMode != 0 &&
+        // Phase 176.2: the alt-az model, when it has points, replaces the
+        // RA/Dec map (which is keyed in the wrong frame for an alt-az mount).
+        const bool altAzApplied = m_altAzGoTo && m_altAzGoTo(ra_h, dec_deg);
+        if (altAzApplied) applied = true;
+        if (!altAzApplied && predicted && applyMode != 0 &&
             std::sqrt(predE * predE + predN * predN) < 3600.0) {
             raduk::sky::CorrectedCommand(targetRA, targetDec, predE, predN, ra_h, dec_deg);
             applied = true;
@@ -3118,7 +3132,8 @@ private:
             char cb[220];
             sprintf_s(cb, "Pointing map (%s) predicts %+.0f\" east, %+.0f\" north here - %s",
                       applyMode == 2 ? "tonight" : "all nights", predE, predN,
-                      applied ? "applied to the slew"
+                      altAzApplied ? "not applied (the alt-az model was)"
+                      : applied ? "applied to the slew"
                               : (applyMode ? "not applied, over the 1 degree cap"
                                            : "not applied (PointingMapApply=0)"));
             if (m_onLog) m_onLog(cb);
@@ -3366,7 +3381,8 @@ private:
 
                     // Sync mount — serial I/O is mutex-protected, thread-safe
                     if (m_mount && m_mount->IsConnected()) {
-                        m_mount->SyncRADec(result.ra, result.dec);
+                        if (!(m_syncOverride && m_syncOverride(result.ra, result.dec, "solve")))
+                            m_mount->SyncRADec(result.ra, result.dec);
                         m_alignPoints++;
                     }
 
@@ -3400,7 +3416,8 @@ private:
             SetStatus(L"No mount connected");
             return;
         }
-        m_mount->SyncRADec(m_solvedRA, m_solvedDec);
+        if (!(m_syncOverride && m_syncOverride(m_solvedRA, m_solvedDec, "solve")))
+            m_mount->SyncRADec(m_solvedRA, m_solvedDec);
         m_alignPoints++;
 
         // Mark as plate-synced — GoTo now works even if HC wasn't aligned
@@ -3926,6 +3943,8 @@ private:
     // Phase 6.6: auto solve+sync on Stage 3 lock
     std::atomic<bool>           m_autoSolving{false};
     raduk::sky::PointingModel   m_pointingModel;
+    std::function<bool(double&, double&)>                 m_altAzGoTo;      // 176.2
+    std::function<bool(double, double, const char*)>      m_syncOverride;   // 176.2
     // Phase 123: graded on every solve. Filled from the CSV on first
     // use by replaying each past solve, so the verdict covers them all.
     raduk::sky::PointingScore   m_pointingScore;
