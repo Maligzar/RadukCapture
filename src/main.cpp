@@ -2179,6 +2179,10 @@ static int RunApp(bool useEmulator) {
     }
     // Capture where the mount says it is now, and queue the point; the
     // 500 ms tick fits it (Log and the file are main-thread only).
+    // Phase 176.4: assigned below, once the maps' hooks are in scope; the
+    // advice waits for the notification bar (it does not exist yet here).
+    std::function<void()> altAzPushToMapsLocked = [] {};
+    std::string altAzAdvice;
     auto altAzQueuePoint = [&](double raJ, double decJ, const char* src) -> bool {
         if (!altAzModelOn || !mount || !mount->IsConnected()
             || !raduk::core::RigConfig::Get().SiteIsSet()) return false;
@@ -2210,12 +2214,47 @@ static int RunApp(bool useEmulator) {
             altAzModel.Trim(40);
             altAzModel.Fit();
             altAzSave();
+            altAzPushToMapsLocked();   // 176.4
             Log("[POINT] model: + %s point, %.1f' off before\n", p.src.c_str(), sep * 60.0);
             Log("%s\n", altAzModel.Summary().c_str());
             slog.Mount("Pointing model: %zu points, %d terms, rms %.1f'",
                        altAzModel.Points().size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin());
         }
     };
+    // Phase 176.4: the model on the sky maps. Called with altAzMx held.
+    altAzPushToMapsLocked = [&]() {
+        std::vector<raduk::gui::SkyMapWindow::ModelPointView> v;
+        const auto& pts = altAzModel.Points();
+        for (size_t i = 0; i < pts.size(); ++i)
+            v.push_back({pts[i].tAlt, pts[i].tAz, altAzModel.ResidualArcmin(i)});
+        std::string sum;
+        if (!pts.empty()) {
+            char b[128];
+            const double ageH = ((double)std::time(nullptr) - altAzModel.NewestT()) / 3600.0;
+            std::snprintf(b, sizeof b, "Pointing model: %zu points, %d terms, rms %.1f', newest %.1f h old",
+                          pts.size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin(), ageH);
+            sum = b;
+        }
+        for (auto* m : kMaps) m->SetModelPoints(v, sum);
+    };
+    if (altAzModelOn) {
+        std::lock_guard<std::mutex> lk(altAzMx);
+        altAzPushToMapsLocked();
+        // The crosshair: where the tube really points, not where the hand
+        // control thinks it does.
+        for (auto* m : kMaps)
+            m->SetMountCorrector([&](double& ra, double& dec) {
+                std::lock_guard<std::mutex> lk2(altAzMx);
+                if (!altAzModel.Active()) return;
+                double ma = 0, mz = 0, dh = 0, dA = 0;
+                altAzTrueNow(ra, dec, ma, mz);   // the claim, in alt/az
+                altAzModel.Correction(ma, mz, dh, dA);
+                double raD = 0, decD = 0, raJ = 0, decJ = 0;
+                raduk::core::AltAzToRADecNow(ma + dh, raduk::core::AltAzPointingModel::Wrap360(mz + dA), raD, decD);
+                raduk::core::PrecessDateToJ2000(raD * 15.0, decD, raduk::core::CurrentJulianDate(), raJ, decJ);
+                ra = raJ / 15.0; dec = decJ;
+            });
+    }
     gotoPanel.SetSyncOverride([&](double ra, double dec, const char* src) {
         return altAzQueuePoint(ra, dec, src);
     });
@@ -2249,6 +2288,29 @@ static int RunApp(bool useEmulator) {
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
         recordPointing("goto", name, ra, dec);
+        // Phase 176.4: a target far from every model point is where the
+        // model extrapolates. Say so, and name a bright star near it.
+        if (altAzModelOn) {
+            double ta = 0, tz = 0, near = -1;
+            altAzTrueNow(ra, dec, ta, tz);
+            { std::lock_guard<std::mutex> lk(altAzMx); near = altAzModel.NearestPointDeg(ta, tz); }
+            if (near > 30.0) {
+                std::string star; double sep = 0;
+                const bool haveStar = raduk::gui::MountController::NearestAlignStar(ra, dec, 20.0,
+                    [&](double r, double d) { double a = 0, z = 0; altAzTrueNow(r, d, a, z); return a; },
+                    star, sep);
+                char b[256];
+                if (haveStar)
+                    std::snprintf(b, sizeof b, "%s is %.0f deg from every pointing-model point; for a "
+                                  "better GoTo here, ALIGN on %s first (%.0f deg from it)",
+                                  name.c_str(), near, star.c_str(), sep);
+                else
+                    std::snprintf(b, sizeof b, "%s is %.0f deg from every pointing-model point; an ALIGN "
+                                  "near it would improve GoTos here", name.c_str(), near);
+                Log("[POINT] %s\n", b);
+                altAzAdvice = b;   // shown on the next 500 ms tick
+            }
+        }
     });
 
     for (auto* m : kMaps)
@@ -10303,6 +10365,10 @@ static int RunApp(bool useEmulator) {
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
             altAzDrain();   // phase 176.2
+            if (!altAzAdvice.empty()) {   // phase 176.4
+                notifBar.NotifyInfo(raduk::core::ToWide(altAzAdvice));
+                altAzAdvice.clear();
+            }
             // Phase 176.5: LOCATE's button. Pressable to start only when it
             // could start; pressable to stop while it runs.
             if (locate.Active()) mountCtrl.SetLocateState(true, L"STOP LOC");

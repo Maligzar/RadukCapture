@@ -131,6 +131,16 @@ int main() {
         m.Trim(1); CHECK(m.Points().size() == 1);
     }
 
+    // 8. Nearest point (176.4): across north, and none.
+    {
+        M m; AltAzPoint a; a.tAlt = 40; a.tAz = 359; m.Add(a);
+        AltAzPoint b; b.tAlt = 60; b.tAz = 180; m.Add(b);
+        CHECK(std::fabs(m.NearestPointDeg(40, 1) - 2.0 * std::cos(40 * 3.14159265358979 / 180.0)) < 0.01);
+        CHECK(std::fabs(m.NearestPointDeg(60, 180)) < 1e-6);
+        M e; CHECK(e.NearestPointDeg(10, 10) < 0);
+        a.t = 100; b.t = 250; M t2; t2.Add(a); t2.Add(b); CHECK(t2.NewestT() == 250);
+    }
+
     std::printf("altaz_pointing_model: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
     return g_fail ? 1 : 0;
 }
