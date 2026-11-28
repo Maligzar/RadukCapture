@@ -414,6 +414,7 @@ void CentroidTracker::_HandBack(IMount* mount, const char* why) {
     // or a queued stop lands after it and switches tracking off again.
     const bool stopped = mount->StopAxesAndWait(1500);
     mount->SetTrackingMode(mode);
+    m_handBacks.fetch_add(1);   // phase 175.1: the app watches RA/Dec now
     if (!stopped)
         CoreLog("[GUIDE] the axes' stops were not confirmed before tracking was handed back: "
                 "check that the mount is tracking\n");

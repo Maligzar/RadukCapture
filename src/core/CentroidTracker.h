@@ -246,6 +246,9 @@ public:
     // this altitude the lock makes no image corrections (the zenith).
     void SetReversalHoldSec(float s)  { m_revHoldSec.store(s > 0.0f ? s : 0.0f); }
     void SetZenithLockoutDeg(float d) { m_zenithDeg.store(d); }
+    // Phase 175.1: how many times tracking has been handed back to the hand
+    // control; the app watches the mount's RA/Dec after each one.
+    unsigned HandBackCount() const     { return m_handBacks.load(); }
     void SetQuickRecalibrate(bool on) { m_quickRecal.store(on); }
     bool QuickRecalibrate() const     { return m_quickRecal.load(); }
     void SetCalibrationCallback(std::function<void(bool, const std::string&)> cb) {
@@ -473,7 +476,8 @@ private:
     float                        m_ffOffset[2] = { 0.0f, 0.0f };   // learned on top of the model, under m_mutex
     bool                         m_ffLogged = false;
     std::atomic<float>           m_revHoldSec{3.0f};    // phase 175.2
-    std::atomic<float>           m_zenithDeg{87.0f};    // phase 175.3    // the model against the calibration, once per calibration
+    std::atomic<float>           m_zenithDeg{87.0f};    // phase 175.3
+    std::atomic<unsigned>        m_handBacks{0};        // phase 175.1    // the model against the calibration, once per calibration
     std::atomic<bool>            m_calSuccess{false};
     std::atomic<float>           m_driftRA{0.0f};
     std::atomic<float>           m_driftDec{0.0f};
