@@ -154,6 +154,7 @@
 #include "core/ADCAssistant.h"
 #include "core/DerotationLimit.h"
 #include "core/AutorunRunner.h"
+#include "core/HandBackWatch.h"
 #include "core/FlushStatus.h"
 #include "core/RunsBaseline.h"
 #include "core/RecordingCap.h"
@@ -10270,6 +10271,32 @@ static int RunApp(bool useEmulator) {
                 if (++mountTick % 4 == 0) {  // still gate at 2s for ASCOM
                     double ra = 0, dec = 0;
                     if (mount->GetRADec(ra, dec)) {
+                        // Phase 175.1: after a hand-back, the mount should hold
+                        // its RA/Dec; say so if it does not.
+                        {
+                            static raduk::core::HandBackWatch hbw;
+                            static unsigned seenHandBacks = 0;
+                            const double tNowSec = std::chrono::duration<double>(
+                                std::chrono::steady_clock::now().time_since_epoch()).count();
+                            if (tracker.HandBackCount() != seenHandBacks) {
+                                seenHandBacks = tracker.HandBackCount();
+                                hbw.Start(ra, dec, tNowSec);
+                            }
+                            switch (hbw.Tick(ra, dec, tNowSec)) {
+                            case raduk::core::HandBackWatch::Result::Moving:
+                                Log("[GUIDE] after the hand-back the mount moved %.0f\" in under a minute: "
+                                    "it is not tracking as it says\n", hbw.MovedArcsec());
+                                slog.Mount("Mount moving after tracking was handed back (%.0f\")", hbw.MovedArcsec());
+                                notifBar.NotifyWarn(L"The mount is moving after tracking was handed back: "
+                                                    L"press STOP, then turn tracking on at the hand control");
+                                break;
+                            case raduk::core::HandBackWatch::Result::Held:
+                                Log("[GUIDE] after the hand-back the mount held (%.0f\" in a minute)\n",
+                                    hbw.MovedArcsec());
+                                break;
+                            default: break;
+                            }
+                        }
                         statusBar.SetMountStats(
                             IMount::FormatRA(ra),
                             IMount::FormatDec(dec),
