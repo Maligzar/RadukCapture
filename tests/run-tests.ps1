@@ -60,6 +60,7 @@ $Tests = @(
     @{ Name = "autorun_controller"; Sources = @() }
     @{ Name = "precession";      Sources = @() }
     @{ Name = "pointing_record"; Sources = @() }
+    @{ Name = "hand_control_check"; Sources = @() }
     @{ Name = "handback_watch";  Sources = @() }
     @{ Name = "follow_crossing"; Sources = @() }
     @{ Name = "centroid_bias";   Sources = @() }

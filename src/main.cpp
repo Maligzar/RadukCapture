@@ -2955,6 +2955,13 @@ static int RunApp(bool useEmulator) {
         notifBar.SnapToMainWindow();
     });
     Log("[INIT] Notification bar ready\n");
+    // Phase 176.3: the hand control's clock or site disagrees with the PC's
+    // (read at connect, aligned mounts only). Said once; never corrected
+    // silently, since writing either can upset the alignment (phase 64).
+    if (mount && mount->IsConnected()) {
+        const std::string hcw = mount->HandControlWarning();
+        if (!hcw.empty()) notifBar.NotifyWarn(raduk::core::ToWide(hcw));
+    }
 
     // Phase 157.0e: a focuser whose number disagrees with the saved one.
     // Said, never synced silently, and not asked in a dialog here: a

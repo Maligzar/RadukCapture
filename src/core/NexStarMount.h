@@ -165,6 +165,10 @@ public:
     // and until now the app could only ever write. Returns false if
     // the mount does not answer or reports an implausible site.
     bool GetSiteLocation(double& latDeg, double& lonDeg);
+    // Phase 176.3: the hand control's clock ('h'), as seconds since 1970 UTC.
+    bool GetClockUtc(long long& utcOut);
+    void CheckHandControl();
+    std::string HandControlWarning() const override { return m_hcWarning; }
     bool SetDateTime(int hour, int minute, int second,
                      int month, int day, int year,
                      int utcOffsetHours, bool dst);
@@ -279,6 +283,7 @@ private:
     bool QueryAligned(bool* answered = nullptr);
     bool QuerySlewing(bool& slewing);
     std::atomic<bool>      m_alignedCache{false};
+    std::string            m_hcWarning;   // phase 176.3, set in Connect before threads start
     std::atomic<bool>      m_slewingCache{false};
     std::atomic<long long> m_slewInterestUntilMs{0};  // steady ms
     std::atomic<long long> m_lastSlewQueryMs{0};

@@ -1,6 +1,6 @@
 # Phase 176 plan: GoTo that is still right two hours later
 
-Status: IN PROGRESS. 176.0 and 176.1 written (3.3.94, 3.3.95).
+Status: IN PROGRESS. 176.0, 176.1 and 176.3 written (3.3.94 to 3.3.96).
 
 ## The owner's report
 
@@ -157,6 +157,10 @@ first).**
 - **No silent fix.** Pushing the site to an aligned mount is what phase
   64 stopped doing, because it can upset the alignment. The warning says
   to re-align after correcting it.
+- **As built (3.3.96).** Only on an aligned mount: an unaligned one is
+  given the PC's clock and site anyway (phase 62). A difference of 12
+  hours or more is reported as a wrong date rather than a slow clock. The
+  log line carries the differences, not the coordinates.
 
 **176.4: the sky map shows the model (size S).**
 - **Display.** The map marks the points the model was fitted from, with

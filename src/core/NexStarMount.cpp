@@ -5,6 +5,7 @@
 
 #include "NexStarMount.h"
 #include "Precession.h"   // phase 176.1
+#include "HandControlCheck.h"   // phase 176.3
 #include "SkyMath.h"
 #include "CoreLog.h"
 #include "RigConfig.h"
@@ -90,6 +91,7 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
     if (m_alignedCache.load()) {
         CoreLog("[NexStarMount] Mount reports ALIGNED - leaving its site and "
                "clock untouched\n");
+        CheckHandControl();   // phase 176.3: read them, compare, never write
     } else {
         CoreLog("[NexStarMount] Mount reports NOT aligned - pushing site and "
                "clock\n");
@@ -697,6 +699,38 @@ bool NexStarMount::SendCommandFixed(const char* cmd, int cmdLen,
     char  term = 0;
     if (!ReadFile(m_serial, &term, 1, &got, nullptr) || got == 0) return false;
     return term == '#';
+}
+
+bool NexStarMount::GetClockUtc(long long& utcOut) {
+    unsigned char r[8] = {};
+    if (!SendCommandFixed("h", 1, r, 8)) {
+        CoreLog("[NexStarMount] Clock read: no reply\n");
+        return false;
+    }
+    if (!DecodeNexStarClock(r, utcOut)) {
+        CoreLog("[NexStarMount] Clock read: implausible reply, ignoring\n");
+        return false;
+    }
+    return true;
+}
+
+// Phase 176.3. On an aligned mount the app leaves the hand control's
+// clock and site alone (phase 64), so this is the only look anything
+// takes at them. Logged always; a warning only when one is far enough out
+// to bend GoTos as the sky turns. Nothing is written to the mount.
+void NexStarMount::CheckHandControl() {
+    const auto& cfg = RigConfig::Get();
+    HandControlCheck c;
+    c.appUtc = (long long)time(nullptr);
+    c.haveClock = GetClockUtc(c.mountUtc);
+    c.haveSite = GetSiteLocation(c.mountLat, c.mountLon);
+    c.appSiteSet = cfg.SiteIsSet();
+    c.appLat = cfg.siteLatDeg; c.appLon = cfg.siteLonDeg;
+    c.Evaluate();
+    CoreLog("%s", c.LogLine().c_str());
+    m_hcWarning = c.Warning();
+    if (!m_hcWarning.empty())
+        CoreLog("[NexStarMount] WARNING: %s\n", m_hcWarning.c_str());
 }
 
 bool NexStarMount::GetSiteLocation(double& latDeg, double& lonDeg) {
