@@ -46,7 +46,6 @@ inline constexpr Row kRows[] = {
     {"36", "Sensor analysis / smart histogram", "Emulator-tested", false},
     {"35", "ADC alignment tool", "Emulator-tested", false},
     {"30", "Push-to assistant", "Emulator-tested", false},
-    {"178", "One look, and nothing clipped (UI cleanup)", "Written, untested", true},
     {"177", "One executable: the tools inside RadukCapture.exe", "Written, untested", true},
     {"176", "GoTo that is still right two hours later (pointing over time)", "Written, untested", true},
     {"175", "PLANET LOCK through the meridian (feed-forward sky rates)", "Written, untested", true},
