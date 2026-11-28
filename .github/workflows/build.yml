@@ -115,6 +115,7 @@ jobs:
         run: |
           python tools/feature_table.py --self-test
           python tools/feature_table.py --check
+          python tools/report_confirm.py --self-test
 
       # Phase 166.0: the app first, Dash second. Every remote command has a
       # control in the app, or names the open stage that owes it.

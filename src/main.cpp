@@ -8619,13 +8619,35 @@ static int RunApp(bool useEmulator) {
             add("screenshots", std::to_string(n));
         }
         const std::string desc = raduk::core::ToUtf8(text);
-        Log("[REPORT] %s: saved to %s; sending to Claude\n", st.stamp.c_str(), dir.c_str());
-        notifBar.NotifyInfo(L"Report saved; sending it to Claude in the background");
+        // Phase 180.1: what the owner marked in the feature checklist.
+        int marked = 0;
+        {
+            char date[16];
+            snprintf(date, sizeof date, "%04d-%02d-%02d", lt.wYear, lt.wMonth, lt.wDay);
+            for (const auto& m : reportDialog.Marks())
+                if (m.second != raduk::core::features::Result::NotTried) ++marked;
+            if (marked) {
+                const std::string j = raduk::core::features::ConfirmationsJson(st.stamp, RADUK_VERSION_A, date,
+                                                                              reportDialog.Marks());
+                if (FILE* f = fopen((dir + "\\confirmations.json").c_str(), "wb")) {
+                    fwrite(j.data(), 1, j.size(), f); fclose(f);
+                }
+                add("feature marks", std::to_string(marked));
+            }
+        }
+        // Phase 180.1: the report goes to GitHub (branch report/<stamp>) and
+        // stops there, so it is kept whether or not Claude has credits; rig.ini
+        // ReportRunsClaude=1 also starts Claude Code on it, as before.
+        const bool runClaude = GetPrivateProfileIntA("Rig", "ReportRunsClaude", 0,
+                                   raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+        Log("[REPORT] %s: saved to %s (%d feature mark(s)); pushing to GitHub as report/%s%s\n",
+            st.stamp.c_str(), dir.c_str(), marked, st.stamp.c_str(), runClaude ? ", then Claude" : "");
+        notifBar.NotifyInfo(L"Report saved; pushing it to GitHub (report/" + raduk::core::ToWide(st.stamp) + L")");
 
         const std::string logPath = raduk::core::Paths::LogFile();
         const std::string logsDir = raduk::core::Paths::Logs();
         const std::string iniPath = raduk::core::RigConfig::PublicIniPath();
-        std::thread([st, desc, dir, logPath, logsDir, iniPath, reportNotice]() mutable {
+        std::thread([st, desc, dir, logPath, logsDir, iniPath, reportNotice, runClaude]() mutable {
             auto readAll = [](const std::string& p) {
                 std::string out;
                 if (FILE* f = fopen(p.c_str(), "rb")) {
@@ -8660,7 +8682,8 @@ static int RunApp(bool useEmulator) {
                              L", but tools\\sky_handoff.py was not found beside this build: send it by hand");
                 return;
             }
-            const std::string cmd = "python \"" + tools + "\" \"" + dir + "\" --logs \"" + logsDir + "\" --rig \"" + iniPath + "\"";
+            const std::string cmd = "python \"" + tools + "\" \"" + dir + "\" --logs \"" + logsDir + "\" --rig \"" + iniPath + "\"" +
+                                    (runClaude ? "" : " --no-claude");
             SECURITY_ATTRIBUTES sa{ sizeof(sa), nullptr, TRUE };
             HANDLE out = CreateFileA((dir + "\\handoff.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa,
                                      CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -8689,7 +8712,7 @@ static int RunApp(bool useEmulator) {
                 last = hl.substr(p, e == std::string::npos ? std::string::npos : e - p);
             }
             if (!last.empty() && last.back() == '\r') last.pop_back();
-            reportNotice(code != 0, (code == 0 ? L"Report sent: " : L"Report saved, sending failed: ") +
+            reportNotice(code != 0, (code == 0 ? L"Report on GitHub: " : L"Report saved here, pushing failed: ") +
                          raduk::core::ToWide(last.empty() ? std::string("see handoff.log in the report folder") : last));
         }).detach();
     };
