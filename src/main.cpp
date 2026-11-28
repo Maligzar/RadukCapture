@@ -54,6 +54,7 @@
 #include "core/CordWrap.h"
 #include "core/LocateSearch.h"   // phase 176.5
 #include "core/AltAzPointingModel.h"   // phase 176.2
+#include "gui/ToolsWindow.h"           // 2026-11-28: the tools, inside the app
 #include "core/SkyMath.h"
 #include "core/TextConv.h"
 #include "core/Paths.h"
@@ -8714,6 +8715,15 @@ static int RunApp(bool useEmulator) {
             reportDialog.UsedFallback() ? " - the plain fallback window" : "");
     };
     toolbar.SetReportCallback([openReport]() { openReport("the REPORT button"); });
+    // 2026-11-28: the command-line tools, run inside the app.
+    static raduk::gui::ToolsWindow toolsWin;
+    toolsWin.SetDefaultFile(3, raduk::core::Paths::Logs() + "\\focus_history.jsonl");
+    toolsWin.SetLogCallback([&](const std::string& text) {
+        std::istringstream in(text);
+        std::string line;
+        while (std::getline(in, line)) Log("[TOOLS] %s\n", line.c_str());
+    });
+    toolbar.SetToolsCallback([&]() { toolsWin.Show(window.Handle()); });
     window.SetReportHandler([openReport]() { openReport("Ctrl+Shift+R"); });
 
     window.SetHelpToggleHandler([&]()   { doHelp(); });
@@ -11723,7 +11733,50 @@ static int SetUpScenario(const wchar_t* scriptPathW, raduk::core::ScenarioRunner
 }
 #endif
 
+// 2026-11-28: RadukCapture.exe --tool <name> [args...] runs one of the
+// command-line tools (core/ToolRunner.h) with no window and exits with its
+// code, writing what it says to stdout (a pipe, a redirect, or the console
+// it was started from). For scripts such as tools/focus_mcp.py; at the
+// scope the TOOLS button does the same. Returns -1 when not asked.
+static int RunToolFromCommandLine() {
+    int argc = 0;
+    LPWSTR* wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!wargv || argc < 3 || wcscmp(wargv[1], L"--tool") != 0) { if (wargv) LocalFree(wargv); return -1; }
+    auto narrow = [](const wchar_t* w) {
+        const int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+        std::string s(n > 0 ? n - 1 : 0, '\0');
+        if (n > 1) WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
+        return s;
+    };
+    const std::string name = narrow(wargv[2]);
+    std::vector<std::string> args;
+    for (int i = 3; i < argc; ++i) args.push_back(narrow(wargv[i]));
+    LocalFree(wargv);
+    namespace tl = raduk::core::tools;
+    tl::ToolOut o;
+    int rc = 2;
+    if      (name == "fits2ser")         rc = tl::RunFits2Ser(args, o);
+    else if (name == "ser_drop_audit")   rc = tl::RunSerDropAudit(args, o);
+    else if (name == "phemu_lightcurve") rc = tl::RunPhemuLightcurve(args, o);
+    else if (name == "focus_replay")     rc = tl::RunFocusReplay(args, o);
+    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve or focus_replay\n";
+    // A GUI program has no console of its own: write to the inherited
+    // handle when there is one, else to the console it was started from.
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    if ((!h || h == INVALID_HANDLE_VALUE) && AttachConsole(ATTACH_PARENT_PROCESS))
+        h = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (h && h != INVALID_HANDLE_VALUE) {
+        DWORD wrote = 0;
+        WriteFile(h, o.text.data(), (DWORD)o.text.size(), &wrote, nullptr);
+    }
+    return rc;
+}
+
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    {   // before any window, DPI or font setup: a tool run has none
+        const int toolRc = RunToolFromCommandLine();
+        if (toolRc >= 0) return toolRc;
+    }
     // Declare Per-Monitor DPI awareness so Direct2D coordinates and Win32 pixel
     // measurements stay in sync. Without this, Windows virtualizes coordinates
     // on high-DPI displays (e.g. 125%/150% scaling), causing the preview image
