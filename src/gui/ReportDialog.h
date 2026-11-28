@@ -30,8 +30,13 @@
 #include <string>
 
 #include "Theme.h"
+#include <commctrl.h>
+#include <utility>
+#include <vector>
+#include "../core/FeatureStatusData.h"   // phase 180.1
 
 #pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "comctl32.lib")
 
 namespace raduk::gui {
 
@@ -61,12 +66,12 @@ public:
         // was not, so it could open behind them. It is topmost now.
         m_plain = plain;
         m_hwnd = plain
-            ? CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST, L"RadukReport", L"Report a problem to Claude",
+            ? CreateWindowExW(WS_EX_APPWINDOW | WS_EX_TOPMOST, L"RadukReport", L"Report",
                               WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-                              0, 0, 560, 380, nullptr, nullptr, GetModuleHandle(nullptr), this)
-            : CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"RadukReport", L"Report a problem to Claude",
+                              0, 0, 640, 640, nullptr, nullptr, GetModuleHandle(nullptr), this)
+            : CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, L"RadukReport", L"Report",
                               WS_POPUP | WS_CAPTION | WS_SYSMENU,
-                              0, 0, 560, 380, parent, nullptr, GetModuleHandle(nullptr), this);
+                              0, 0, 640, 640, parent, nullptr, GetModuleHandle(nullptr), this);
         if (!m_hwnd) m_lastError = GetLastError();
         if (!m_hwnd) return false;
         BOOL dark = TRUE;
@@ -90,6 +95,27 @@ public:
         m_edit  = mk(L"EDIT", L"", WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_TABSTOP, kIdEdit);
         m_shots = mk(L"BUTTON", L"Include screenshots of the app's windows", BS_AUTOCHECKBOX | WS_TABSTOP, kIdShots);
         SendMessageW(m_shots, BM_SETCHECK, BST_CHECKED, 0);
+        // Phase 180.1: the features still waiting on the sky, to mark.
+        m_listLabel = mk(L"STATIC", L"Tried any of these tonight? Click a row to mark it: works in part, "
+                                    L"works in full, broken, or back to not tried. Unmarked rows are left out.",
+                         SS_LEFT, kIdListLabel);
+        m_list = CreateWindowExW(0, WC_LISTVIEWW, L"", WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP |
+                                 LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER,
+                                 0, 0, 10, 10, m_hwnd, (HMENU)(INT_PTR)kIdList, GetModuleHandle(nullptr), nullptr);
+        SendMessageW(m_list, WM_SETFONT, (WPARAM)f, TRUE);
+        ListView_SetExtendedListViewStyle(m_list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+        ListView_SetBkColor(m_list, Theme::NV(Theme::Rgb::DEEP));
+        ListView_SetTextBkColor(m_list, Theme::NV(Theme::Rgb::DEEP));
+        ListView_SetTextColor(m_list, Theme::NV(Theme::Rgb::TEXT));
+        {
+            const wchar_t* heads[4] = {L"Phase", L"Feature", L"Shown so far", L"Tonight"};
+            const int widths[4] = {50, 330, 120, 110};
+            for (int i = 0; i < 4; ++i) {
+                LVCOLUMNW c{}; c.mask = LVCF_TEXT | LVCF_WIDTH; c.pszText = (LPWSTR)heads[i]; c.cx = widths[i];
+                SendMessageW(m_list, LVM_INSERTCOLUMNW, (WPARAM)i, (LPARAM)&c);
+            }
+        }
+        FillList();
         m_send   = mk(L"BUTTON", L"SEND", BS_DEFPUSHBUTTON | WS_TABSTOP, IDOK);
         m_cancel = mk(L"BUTTON", L"CANCEL", BS_PUSHBUTTON | WS_TABSTOP, IDCANCEL);
         Layout();
@@ -141,6 +167,8 @@ private:
         SetWindowPos(m_hwnd, HWND_TOP, pr.left + ((pr.right - pr.left) - w) / 2,
                      pr.top + ((pr.bottom - pr.top) - h) / 2, 0, 0, SWP_NOSIZE);
         SetWindowTextW(m_edit, L"");
+        for (auto& m : m_marks) m.second = raduk::core::features::Result::NotTried;
+        RefreshMarks();
         SetWindowPos(m_hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
         ShowWindow(m_hwnd, SW_SHOWNORMAL);
         SetForegroundWindow(m_hwnd);
@@ -165,9 +193,12 @@ private:
     void Layout() {
         RECT cr; GetClientRect(m_hwnd, &cr);
         const int W = cr.right, H = cr.bottom, pad = 10, bh = 28;
+        const int editH = 140, listTop = pad + 40 + editH + 6 + 22 + 6;
         MoveWindow(m_label, pad, pad, W - 2 * pad, 34, TRUE);
-        MoveWindow(m_edit, pad, pad + 40, W - 2 * pad, H - 40 - pad - bh - 34 - pad, TRUE);
-        MoveWindow(m_shots, pad, H - pad - bh - 28, W - 2 * pad, 22, TRUE);
+        MoveWindow(m_edit, pad, pad + 40, W - 2 * pad, editH, TRUE);
+        MoveWindow(m_shots, pad, pad + 40 + editH + 6, W - 2 * pad, 22, TRUE);
+        MoveWindow(m_listLabel, pad, listTop, W - 2 * pad, 34, TRUE);
+        MoveWindow(m_list, pad, listTop + 38, W - 2 * pad, H - (listTop + 38) - pad - bh - pad, TRUE);
         MoveWindow(m_cancel, W - pad - 100, H - pad - bh, 100, bh, TRUE);
         MoveWindow(m_send, W - 2 * pad - 200, H - pad - bh, 100, bh, TRUE);
     }
@@ -177,6 +208,7 @@ private:
         std::wstring text((size_t)n, L'\0');
         if (n > 0) GetWindowTextW(m_edit, text.data(), n + 1);
         const bool shots = SendMessageW(m_shots, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        m_lastMarks = m_marks;   // phase 180.1: read by the sender (Marks())
         Hide();   // closed at once, as asked; the work goes on behind
         if (m_onSend) m_onSend(text, shots);
     }
@@ -204,6 +236,20 @@ private:
                 SetBkColor(dc, Theme::NV(Theme::Rgb::DEEP));
                 return (LRESULT)Theme::Brush(Theme::Rgb::DEEP);
             }
+            case WM_NOTIFY: {
+                // Phase 180.1: a click on a checklist row moves its mark on.
+                auto* nh = reinterpret_cast<NMHDR*>(lp);
+                if (nh && nh->idFrom == (UINT_PTR)kIdList && (nh->code == NM_CLICK || nh->code == NM_DBLCLK)) {
+                    const int i = reinterpret_cast<NMITEMACTIVATE*>(lp)->iItem;
+                    if (i >= 0 && i < (int)self->m_marks.size()) {
+                        auto& m = self->m_marks[(size_t)i].second;
+                        m = raduk::core::features::Next(m);
+                        self->RefreshMarks();
+                    }
+                    return 0;
+                }
+                break;
+            }
             case WM_COMMAND:
                 // Only a click on SEND or CANCEL. A notification from any
                 // other control (a focus change, a text change) is not a
@@ -220,7 +266,20 @@ private:
 
 public:
     // Control ids: never 1 (IDOK) or 2 (IDCANCEL), which belong to the buttons.
-    static constexpr int kIdLabel = 101, kIdEdit = 102, kIdShots = 103;
+    static constexpr int kIdLabel = 101, kIdEdit = 102, kIdShots = 103, kIdListLabel = 104, kIdList = 105;
+    // Phase 180.1: what the owner marked at the last SEND, every row with its answer.
+    const std::vector<std::pair<const raduk::core::features::Row*, raduk::core::features::Result>>&
+    Marks() const { return m_lastMarks; }
+    // For scenarios: mark the row for a phase (cycles as a click does).
+    bool ScenarioMark(const std::string& phase) {
+        for (size_t i = 0; i < m_marks.size(); ++i)
+            if (phase == m_marks[i].first->phase) {
+                m_marks[i].second = raduk::core::features::Next(m_marks[i].second);
+                RefreshMarks();
+                return true;
+            }
+        return false;
+    }
     HWND EditHandle() const { return m_edit; }   // for tests/report_dialog.cpp
 private:
     HWND m_hwnd = nullptr, m_parent = nullptr;
@@ -228,6 +287,47 @@ private:
     bool m_plain = false;
     std::string m_diag;
     HWND m_label = nullptr, m_edit = nullptr, m_shots = nullptr, m_send = nullptr, m_cancel = nullptr;
+    HWND m_listLabel = nullptr, m_list = nullptr;
+    std::vector<std::pair<const raduk::core::features::Row*, raduk::core::features::Result>> m_marks, m_lastMarks;
+
+    static std::wstring W(const char* s) {
+        std::wstring w;
+        const int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
+        if (n > 1) { w.resize((size_t)n - 1); MultiByteToWideChar(CP_UTF8, 0, s, -1, w.data(), n); }
+        return w;
+    }
+    // The app is not built with UNICODE, so the ListView_* text macros take
+    // char*; these say W explicitly (the first CI build caught it).
+    void SetCell(int row, int col, std::wstring& text) {
+        LVITEMW it{};
+        it.iSubItem = col;
+        it.pszText = text.data();
+        SendMessageW(m_list, LVM_SETITEMTEXTW, (WPARAM)row, (LPARAM)&it);
+    }
+    void FillList() {
+        namespace fs = raduk::core::features;
+        m_marks.clear();
+        ListView_DeleteAllItems(m_list);
+        int i = 0;
+        for (const fs::Row* r : fs::Candidates(fs::kRows, fs::kRowCount)) {
+            m_marks.push_back({r, fs::Result::NotTried});
+            std::wstring ph = W(r->phase), ti = W(r->title);
+            std::wstring st = W(r->status) + (r->isNew ? L"  NEW" : L"");
+            LVITEMW it{}; it.mask = LVIF_TEXT; it.iItem = i; it.pszText = ph.data();
+            SendMessageW(m_list, LVM_INSERTITEMW, 0, (LPARAM)&it);
+            SetCell(i, 1, ti);
+            SetCell(i, 2, st);
+            ++i;
+        }
+        RefreshMarks();
+    }
+    void RefreshMarks() {
+        if (!m_list) return;
+        for (size_t i = 0; i < m_marks.size(); ++i) {
+            std::wstring t = W(raduk::core::features::ResultText(m_marks[i].second));
+            SetCell((int)i, 3, t);
+        }
+    }
     SendFn m_onSend;
 };
 
