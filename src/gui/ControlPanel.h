@@ -116,7 +116,7 @@ public:
     void SyncFromCamera();
     // Phase 112: for whatever wants the sliders watched.
     void ShowCameraSection() {
-        if (IsCollapsed(Section::Camera)) ToggleCollapse(Section::Camera);
+        ShowSection(Section::Camera);
     }
 
     // Phase 120: the buttons on the tabs that ToolbarStrip still drives.
@@ -140,8 +140,8 @@ public:
     // sent the mount somewhere nobody had asked for.
     //
     // Writes the cache unconditionally and the control only if it
-    // exists: TELESCOPE is collapsible, and a map click with the
-    // section shut is the normal case.
+    // exists: TELESCOPE is on the MOUNT tab, and a map click with
+    // another tab showing is the normal case.
     void SetGoToTarget(const std::string& name) {
         if (name.empty()) return;
         wchar_t w[64] = {};
@@ -687,19 +687,9 @@ private:
         for (auto h : hs) TagControl(h, s);
     }
 
-    // Collapse state. Every collapsible section starts COLLAPSED - see
-    // InitCollapsed(), called from Create().
-    std::unordered_map<Section, bool> m_collapsed;
     std::function<void(int, HWND)> m_stripAdopt;
     std::function<void(const DRAWITEMSTRUCT*)> m_stripDraw;
     std::function<void(int)> m_stripCommand;
-    void InitCollapsed() {
-        for (Section s : { Section::Image,
-                           Section::Camera, Section::EAF, Section::Mount,
-                           Section::Capture, Section::Notes,
-                           Section::Status })
-            m_collapsed[s] = true;
-    }
 
     // Values the user has typed or chosen, kept ACROSS a rebuild.
     //
@@ -735,10 +725,9 @@ private:
     // Which profile m_ui.notes belongs to. It lives beside the cache
     // because the two are only meaningful together.
     std::string m_notesProfile;
-    std::unordered_map<HWND, Section> m_headerSection;
-    // Phase 120: the sections became tabs. A section in the current tab
-    // is open and the rest are absent, which is what collapsed already
-    // meant to everything that builds or reads them.
+    // Phase 120: the sections became tabs. A section in the current tab is
+    // built; the rest are absent. (The collapsible headers that came before
+    // the tabs, and their chevrons, were removed 2026-11-28.)
     static int TabOf(Section s) {
         switch (s) {
             case Section::Image: case Section::Camera: return 0;
@@ -747,7 +736,7 @@ private:
             default:                                   return 3;
         }
     }
-    bool IsCollapsed(Section s) const { return TabOf(s) != m_tab; }
+    bool InTab(Section s) const { return TabOf(s) == m_tab; }
     int  m_tab = 0;
     void SetTab(int tab) {
         if (tab == m_tab) return;
@@ -755,51 +744,8 @@ private:
         m_scrollY = 0;
         RebuildControls(PANEL_WIDTH, true);
     }
-    // There is no GDI-painted strip any more.
-    //
-    // STATUS was the last of it, and it was the last thing the panel
-    // painted onto its OWN dc rather than building from child controls.
-    // That put it on a different plane from every other section: the
-    // children are clipped and composited over the parent, while the
-    // strip went underneath them, so each collapse toggle -- which
-    // destroys and recreates every child -- left the parent's painted
-    // strip showing through wherever a child had been. It also meant
-    // the STATUS header was drawn by a different code path from all the
-    // others, so collapsed it did not line up with them.
-    //
-    // Kept as a function returning zero rather than deleted, because
-    // the scroll extent maths reads it in several places and a zero is
-    // clearer there than removing the term.
-    int GdiStripHeight() const { return 0; }
-    void ToggleCollapse(Section s) {
-        // Anything asking for a section means show me it.
-        if (TabOf(s) != m_tab) SetTab(TabOf(s));
-        return;
-        // Preserve scroll position so panel doesn't jump to top on collapse
-        int savedScroll = m_scrollY;
-        m_collapsed[s] = !IsCollapsed(s);
-        RebuildControls(PANEL_WIDTH, true);
-        // Restore scroll if it's still valid within the new content height
-        if (savedScroll > 0) {
-            RECT cr; GetClientRect(m_panelHwnd, &cr);
-            int maxScroll = m_contentBottom + GdiStripHeight() - cr.bottom;
-            if (maxScroll > 0) {
-                int restored = savedScroll < maxScroll ? savedScroll : maxScroll;
-                SCROLLINFO si = {};
-                si.cbSize = sizeof(si); si.fMask = SIF_POS;
-                si.nPos = restored;
-                SetScrollInfo(m_panelHwnd, SB_VERT, &si, TRUE);
-                ScrollWindowEx(m_panelHwnd, 0, -restored, nullptr, nullptr,
-                               nullptr, nullptr, SW_SCROLLCHILDREN | SW_INVALIDATE);
-                m_scrollY = restored;
-            }
-        }
-    }
-    // Subclass proc for clickable section headers
-    static LRESULT CALLBACK HeaderClickProc(HWND hwnd, UINT msg, WPARAM wParam,
-                                              LPARAM lParam, UINT_PTR id, DWORD_PTR data);
-
-    // Control IDs for collapse headers
+    // Anything asking for a section means show me it: its tab.
+    void ShowSection(Section s) { if (TabOf(s) != m_tab) SetTab(TabOf(s)); }
 
 
     // ── Window handles ─────────────────────────────────────────

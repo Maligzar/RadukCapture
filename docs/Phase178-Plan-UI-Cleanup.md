@@ -136,6 +136,14 @@ pictures show that 178.1 to 178.3 do not cover: spacing that does not match
 the grid, mixed fonts, a section header in the old style. Each is a line
 in the tour's list, fixed and re-photographed.
 
+- **178.4a, done first (3.3.104), from the owner's screenshot.** The ▼ on
+  every panel section header (IMAGE, CAMERA, TELESCOPE, ...) was left from
+  before Phase 120's tabs, when a section folded up; a click had done
+  nothing since. Removed, with all of the fold-up code behind it (about
+  300 lines), because a dead feature that still draws a control invites
+  someone to wire it back up. The rule for the rest of the phase: a
+  remnant is removed from the code, not only from the screen.
+
 **Not in this phase:** new features, moving controls between windows
 (Phase 120's job), and docking (Phase 134).
 

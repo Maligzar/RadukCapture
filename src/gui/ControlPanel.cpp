@@ -93,7 +93,7 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
             if (self->m_contentBottom < 1) break;
             int panelH = HIWORD(lParam);
             if (panelH < 1) break;
-            int totalH = self->m_contentBottom + self->GdiStripHeight() + 8;
+            int totalH = self->m_contentBottom + 8;
             SCROLLINFO si = {};
             si.cbSize = sizeof(si);
             si.fMask  = SIF_RANGE | SIF_PAGE;
@@ -176,42 +176,11 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                 char title[64] = {};
                 WideCharToMultiByte(CP_ACP, 0, wtitle, -1, title, 64, nullptr, nullptr);
 
-                // Determine accent color by section
-                auto sit = self->m_ctrlSection.find(dis->hwndItem);
-                COLORREF accent = Theme::NV(Theme::Rgb::ACCENT); // default cyan
-                bool isCollapsible = false;
-                bool collapsed = false;
-                if (sit != self->m_ctrlSection.end()) {
-                    switch (sit->second) {
-                        case Section::Image:
-                            accent = Theme::NV(Theme::Rgb::ACCENT); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Image); break;
-                        case Section::Camera:
-                            accent = Theme::NV(Theme::Rgb::ACCENT); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Camera); break;
-                        case Section::EAF:
-                            accent = Theme::NV(Theme::Rgb::ACCENT2); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::EAF); break;
-                        case Section::Mount:
-                            accent = Theme::NV(Theme::Rgb::ACCENT3); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Mount); break;
-                        case Section::Capture:
-                            accent = Theme::NV(Theme::Rgb::ACCENT4); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Capture); break;
-                        case Section::Notes:
-                            accent = Theme::NV(Theme::Rgb::TEXT_DIM); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Notes); break;
-                        default:
-                            accent = Theme::NV(Theme::Rgb::ACCENT); break;
-                    }
-                }
-
                 // Phase 132.3: an engraved legend, not a coloured badge.
                 // The per-section circle, its initial and the section's
                 // own accent were colour-coding that night vision turned
                 // into six shades of one red; the title says which
                 // section it is, and it is the only thing that does.
-                (void)accent;
                 const COLORREF legend = Theme::NV(Theme::Rgb::TEXT_DIM);
                 {
                     HBRUSH bg = CreateSolidBrush(Theme::NV(Theme::Rgb::PANEL));
@@ -227,24 +196,11 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                     SetBkMode(hdc, TRANSPARENT);
                     SetTextColor(hdc, legend);
                     const int oldExtra = SetTextCharacterExtra(hdc, 1);
-                    RECT tr = {x + Theme::Space::SM, y, x+w-20, y+h};
+                    RECT tr = {x + Theme::Space::SM, y, x+w-Theme::Space::SM, y+h};
                     DrawTextA(hdc, title, -1, &tr, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
                     SetTextCharacterExtra(hdc, oldExtra);
                     if (oldf) SelectObject(hdc, oldf);
                     if (ft)   DeleteObject(ft);
-                }
-                // Chevron if collapsible
-                if (isCollapsible) {
-                    HFONT fc = CreateFontW(-Theme::Type::MICRO, 0,0,0, FW_NORMAL, 0,0,0,
-                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                        CLEARTYPE_QUALITY, DEFAULT_PITCH|FF_DONTCARE, L"Barlow Condensed");
-                    HFONT oldf = fc ? (HFONT)SelectObject(hdc, fc) : nullptr;
-                    SetTextColor(hdc, legend);
-                    RECT chevR = {x+w-18, y, x+w-2, y+h};
-                    const wchar_t* chev = collapsed ? L"\u25BA" : L"\u25BC";
-                    DrawTextW(hdc, chev, -1, &chevR, DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-                    if (oldf) SelectObject(hdc, oldf);
-                    if (fc)   DeleteObject(fc);
                 }
                 // The engraved rule: a hairline, then a lit edge under it.
                 {
@@ -606,19 +562,6 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
             EndPaint(hwnd, &ps);
             return 0;
         }
-        case WM_LBUTTONDOWN: {
-            // Check if click landed on a GDI-painted section header
-            int mx = GET_X_LPARAM(lParam);
-            int my = GET_Y_LPARAM(lParam);
-            auto hitGdi = [&](const RECT& r, Section s) -> bool {
-                if (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) {
-                    self->ToggleCollapse(s);
-                    return true;
-                }
-                return false;
-            };
-            break;
-        }
         case WM_APP + 41:
             // Posted, because a tab's click arrives inside the button
             // this rebuild would destroy.
@@ -679,11 +622,6 @@ bool ControlPanel::Create(HWND mainHwnd,
     m_focuser  = focuser;
     m_mount    = mount;
 
-    // Every collapsible section starts collapsed, so the panel opens
-    // as a short list of headers rather than a long scroll. Must run
-    // before the first RebuildControls, which reads this map to decide
-    // which controls to create at all.
-    InitCollapsed();
 
     WNDCLASSEXW wc = {};
     wc.cbSize        = sizeof(wc);
@@ -726,7 +664,6 @@ bool ControlPanel::Create(HWND mainHwnd,
     RebuildControls(PANEL_WIDTH);
 
     // Draw a 1px separator line on the left edge of the panel
-    // (handled in WM_PAINT via PaintAll — nothing extra needed here)
 
     UpdatePlanetLockUI();
 
@@ -797,7 +734,7 @@ void ControlPanel::SnapToMainWindow() {
         SWP_NOZORDER | SWP_NOACTIVATE);
 
     // Refresh scroll range now that panel height may have changed
-    int totalH = m_contentBottom + GdiStripHeight() + 8;
+    int totalH = m_contentBottom + 8;
     SCROLLINFO si = {};
     si.cbSize = sizeof(si);
     si.fMask  = SIF_RANGE | SIF_PAGE;
@@ -865,28 +802,6 @@ void ControlPanel::EmergencyStop() {
     if (m_rcInControl) SetRCControl(false);
 }
 
-// ── HeaderClickProc ─────────────────────────────────────────
-// Subclass proc on collapsible section header labels.
-// Left-click toggles the section's collapsed state and rebuilds.
-
-LRESULT CALLBACK ControlPanel::HeaderClickProc(HWND hwnd, UINT msg, WPARAM wParam,
-                                                 LPARAM lParam, UINT_PTR /*id*/,
-                                                 DWORD_PTR data) {
-    auto* self = reinterpret_cast<ControlPanel*>(data);
-    if (msg == WM_LBUTTONDOWN && self) {
-        auto it = self->m_headerSection.find(hwnd);
-        if (it != self->m_headerSection.end()) {
-            self->ToggleCollapse(it->second);
-            return 0;
-        }
-    }
-    // Change cursor to hand on hover to hint clickability
-    if (msg == WM_SETCURSOR) {
-        SetCursor(LoadCursor(nullptr, IDC_HAND));
-        return TRUE;
-    }
-    return DefSubclassProc(hwnd, msg, wParam, lParam);
-}
 
 // ── WM_COMMAND ─────────────────────────────────────────────────
 
@@ -1907,11 +1822,9 @@ HWND ControlPanel::MakeLabel(const wchar_t* text, int x, int y, int w, int h, in
         (HMENU)(INT_PTR)id, GetModuleHandle(nullptr), nullptr);
 }
 
-// Phase 99: MakeSectionLabel was removed here. It had no callers --
-// every section header on this panel is a child control created by
-// secC() -- and it was the second superseded painter this sweep found,
-// after DrawSectionHeader. A painter with no callers is not a spare
-// part; it is a thing a later reader will wire up by mistake.
+// Phase 99: MakeSectionLabel was removed here: a painter with no callers
+// is not a spare part; it is a thing a later reader will wire up by
+// mistake. (The same rule removed DrawSectionHeader on 2026-11-28.)
 
 void ControlPanel::RefreshFilterLabel() {
     if (!m_lblFilter) return;
@@ -2070,168 +1983,10 @@ void ControlPanel::UpdateAnalysis(const raduk::core::AnalysisResult& analysis) {
 // ── UpdateTemperature ─────────────────────────────────────────
 
 
-// ── Elite Raduk colour palette ────────────────────────────
-namespace {
-    // Phase 26: FUNCTIONS, not constants. These were
-    //     const COLORREF kBg = Theme::NV(Theme::Rgb::BG_VOID);
-    // at file scope, which initialises once at startup -- wrapping
-    // those in NV() would have frozen the palette to whatever the
-    // mode was before the window existed, the same trap as the
-    // cached brushes. As functions they are evaluated per paint, so
-    // they follow the mode.
-    //
-    // Converting them also makes the sweep safe: every call site
-    // that was not updated to kBg() is a compile error, because a
-    // function name will not convert to a COLORREF. A missed site
-    // cannot slip through silently and show up as one wrong colour
-    // in a dialog nobody opened while testing.
-    // Base surfaces
-    inline COLORREF kBg      () { return Theme::NV(Theme::Rgb::BG_VOID); }
-    inline COLORREF kPanel   () { return Theme::NV(Theme::Rgb::DEEP); }
-    inline COLORREF kRaised  () { return Theme::NV(Theme::Rgb::PANEL); }
-    inline COLORREF kSep     () { return Theme::NV(Theme::Rgb::BORDER); }
-    inline COLORREF kDim     () { return Theme::NV(Theme::Rgb::TEXT_DIM); }
-    inline COLORREF kText    () { return Theme::NV(Theme::Rgb::TEXT); }
-    // Accents
-    inline COLORREF kCyan    () { return Theme::NV(Theme::Rgb::ACCENT); }
-    inline COLORREF kGreen   () { return Theme::NV(Theme::Rgb::ACCENT3); }
-    inline COLORREF kAmber   () { return Theme::NV(Theme::Rgb::ACCENT2); }
-    inline COLORREF kRed     () { return Theme::NV(Theme::Rgb::ACCENT4); }
-    inline COLORREF kHistBg  () { return Theme::NV(Theme::Rgb::BG_VOID); }
-    // Per-channel histogram tints
-    inline COLORREF kHistR   () { return Theme::NV(RGB(255,  80,  80)); }
-    inline COLORREF kHistG   () { return Theme::NV(RGB( 80, 220,  80)); }
-    inline COLORREF kHistB   () { return Theme::NV(RGB( 80, 140, 255)); }
-
-    HFONT MakeFont(int px, bool bold, const char* face) {
-        return CreateFontA(px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL,
-            0, 0, 0, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-            DEFAULT_PITCH | FF_DONTCARE, face);
-    }
-
-    // ── Elite Raduk section header ─────────────────────────────
-    // Deep navy background, 3px left accent stripe, Barlow Condensed bold.
-    // A thin 1px separator line is drawn above by the caller's data rows.
-    //
-    // ── DEAD CODE, as of phase 96.4's measurement ───────────
-    //
-    // Nothing calls this. StatusWindow.h's own notes say why: its
-    // header "was drawn by DrawSectionHeader in GDI while every other
-    // header is a child control, so collapsed it did not line up with
-    // the rest and its font was different", and the fix was to move
-    // that readout to its own window. Every section header on the
-    // panel is a child control now.
-    //
-    // Left in place rather than deleted because that is a judgement
-    // for the owner and not a side effect of a palette pass -- but
-    // flagged, because 96.4 looked here first to adopt depth and
-    // would have adopted it nowhere. It is the second dead thing this
-    // stage found: Theme::DEEP was the first.
-    void DrawSectionHeader(HDC hdc, int x, int y, int w, int h,
-                            const char* title, COLORREF accent,
-                            bool collapsed = false) {
-        // Background
-        HBRUSH hdrBrush = CreateSolidBrush(Theme::NV(Theme::Rgb::PANEL));
-        RECT hr = {x, y, x+w, y+h};
-        FillRect(hdc, &hr, hdrBrush);
-        DeleteObject(hdrBrush);
-
-        // Colored circle icon (diameter = h-6, centered vertically, 6px from left)
-        const int circ = h - 6;
-        const int cx = x + 4 + circ/2;
-        const int cy = y + h/2;
-        HBRUSH circleBrush = CreateSolidBrush(accent);
-        HPEN circlePen = CreatePen(PS_SOLID, 1,
-            RGB((int)(GetRValue(accent)*0.6f),
-                (int)(GetGValue(accent)*0.6f),
-                (int)(GetBValue(accent)*0.6f)));
-        HPEN oldPen = (HPEN)SelectObject(hdc, circlePen);
-        HBRUSH oldBrush = (HBRUSH)SelectObject(hdc, circleBrush);
-        Ellipse(hdc, cx-circ/2, cy-circ/2, cx+circ/2, cy+circ/2);
-        SelectObject(hdc, oldPen);
-        SelectObject(hdc, oldBrush);
-        DeleteObject(circleBrush);
-        DeleteObject(circlePen);
-
-        // Title initial letter inside circle (dark, centered)
-        if (title && title[0]) {
-            char letter[2] = { title[0], 0 };
-            HFONT fi = MakeFont(9, true, "Barlow Condensed");
-            HFONT oldf = (HFONT)SelectObject(hdc, fi);
-            SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, Theme::NV(Theme::Rgb::BG_VOID));
-            RECT lr = { cx-circ/2, cy-circ/2, cx+circ/2, cy+circ/2 };
-            DrawTextA(hdc, letter, 1, &lr, DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-            SelectObject(hdc, oldf);
-            DeleteObject(fi);
-        }
-
-        // Section title — bold, accent color, left-aligned after circle
-        HFONT f = MakeFont(12, true, "Barlow Condensed");
-        HFONT old = (HFONT)SelectObject(hdc, f);
-        SetBkMode(hdc, TRANSPARENT);
-        SetTextColor(hdc, accent);
-        RECT tr = {x + 4 + circ + 6, y, x+w-20, y+h};
-        DrawTextA(hdc, title, -1, &tr, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
-        SelectObject(hdc, old);
-        DeleteObject(f);
-
-        // Chevron (▼ or ▶) right-aligned
-        HFONT cf = MakeFont(11, false, "Barlow Condensed");
-        HFONT oldc = (HFONT)SelectObject(hdc, cf);
-        SetTextColor(hdc, accent);
-        RECT chevR = {x+w-18, y, x+w-2, y+h};
-        const wchar_t* chev = collapsed ? L"\u25BA" : L"\u25BC";
-        DrawTextW(hdc, chev, -1, &chevR, DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-        SelectObject(hdc, oldc);
-        DeleteObject(cf);
-
-        // Accent bottom line
-        HPEN linePen = CreatePen(PS_SOLID, 1,
-            RGB((int)(GetRValue(accent)*0.4f),
-                (int)(GetGValue(accent)*0.4f),
-                (int)(GetBValue(accent)*0.4f)));
-        HPEN oldLine = (HPEN)SelectObject(hdc, linePen);
-        MoveToEx(hdc, x, y+h-1, nullptr);
-        LineTo(hdc, x+w, y+h-1);
-        SelectObject(hdc, oldLine);
-        DeleteObject(linePen);
-    }
-
-    void FillRect_(HDC hdc, int x, int y, int w, int h, COLORREF c) {
-        HBRUSH b = CreateSolidBrush(c);
-        RECT r = {x, y, x+w, y+h};
-        FillRect(hdc, &r, b);
-        DeleteObject(b);
-    }
-
-    void DrawBar(HDC hdc, int x, int y, int w, int h,
-                  float pct, COLORREF fillClr, COLORREF bgClr,
-                  const char* label, COLORREF textClr) {
-        // Background
-        FillRect_(hdc, x, y, w, h, bgClr);
-        // Fill
-        int fillW = (int)(pct / 100.0f * w);
-        if (fillW > 0) FillRect_(hdc, x, y, fillW, h, fillClr);
-        // Label inside bar
-        if (label) {
-            HFONT f = MakeFont(12, false, "Barlow Condensed");
-            HFONT old = (HFONT)SelectObject(hdc, f);
-            SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, textClr);
-            RECT tr = {x+3, y, x+w-3, y+h};
-            DrawTextA(hdc, label, -1, &tr, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
-            SelectObject(hdc, old);
-            DeleteObject(f);
-        }
-    }
-}
-
-// ── PaintAll — GDI strip below Win32 controls ─────────────────
-// STATUS, HISTOGRAM, TEMPERATURE sections with collapsible headers.
-// Must be defined after the anonymous namespace so DrawSectionHeader
-// and kCyan()/kGreen()/kAmber() are visible.
+// The panel's old GDI palette and painters (kBg()..kRed(), MakeFont,
+// DrawBar, DrawSectionHeader) were removed 2026-11-28: nothing drew with
+// them once STATUS moved to its own window and the headers became child
+// controls. Colours come from Theme.h.
 
 // good saved value with an empty string.
 void ControlPanel::SnapshotUi() {
@@ -2299,7 +2054,6 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     // Destroy all existing children
     m_ctrlSection.clear();
     m_sectionHeaders.clear();
-    m_headerSection.clear();  // clear header→section map before rebuild
     EnumChildWindows(m_panelHwnd, [](HWND child, LPARAM) -> BOOL {
         DestroyWindow(child); return TRUE;
     }, 0);
@@ -2390,18 +2144,13 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     auto secC = [&](const char* title, Section s) {
         if (TabOf(s) != m_tab) return;
         if (y > 4) y += 3;
-        bool collapsed = IsCollapsed(s);
-        // Store title + collapse state in label text for WM_DRAWITEM
-        // Format: "TITLE" — WM_DRAWITEM reads m_collapsed to get chevron
         swprintf(secBuf, 64, L"%hs", title);
         HWND hdr = CreateWindowExW(0, L"STATIC", secBuf,
-            WS_CHILD | WS_VISIBLE | SS_OWNERDRAW | SS_NOTIFY,
+            WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
             x, y, w, HD, m_panelHwnd, nullptr,
             GetModuleHandle(nullptr), nullptr);
         m_ctrlSection[hdr] = s;
         m_sectionHeaders.insert(hdr);
-        m_headerSection[hdr] = s;
-        SetWindowSubclass(hdr, HeaderClickProc, (UINT_PTR)hdr, (DWORD_PTR)this);
         y += HD + 2;
     };
 
@@ -2430,7 +2179,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     if (m_tab == 0) stripRow(kCameraItems, ItemCount(kCameraItems));
     if (m_tab == 2) stripRow(kMountItems, ItemCount(kMountItems));
     secC("IMAGE", Section::Image);
-    if (!IsCollapsed(Section::Image)) {
+    if (InTab(Section::Image)) {
     {
         int vW = (w - 2) / 2;
         m_btnZoom       = MakeButton(L"ZOOM: FIT", x,      y, vW, BH, ID_BTN_ZOOM);
@@ -2504,7 +2253,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     // ── PROFILE ───────────────────────────────────────────────────
     // ── CAMERA ────────────────────────────────────────────────────
     secC("CAMERA", Section::Camera);
-    if (!IsCollapsed(Section::Camera)) {
+    if (InTab(Section::Camera)) {
     // Every row ends in a box the width of exposure's. Phase 112.
     const int LBLW = 76;   // left label column width
     const int EDW  = 68;   // wide enough for "60.000" plus a caret
@@ -2610,7 +2359,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // ── FOCUSER ───────────────────────────────────────────────────
     secC("FOCUSER", Section::EAF);
-    if (!IsCollapsed(Section::EAF)) {
+    if (InTab(Section::EAF)) {
     m_lblFocusPos = MakeValueLabel(L"0", x, y, w, 36, ID_LBL_FOCUS_POS);
     TagControl(m_lblFocusPos, Section::EAF);
     y += 38;
@@ -2687,7 +2436,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // ── TELESCOPE — Scope Controls (SharpCap-style) ──────────────
     secC("TELESCOPE", Section::Mount);
-    if (!IsCollapsed(Section::Mount)) {
+    if (InTab(Section::Mount)) {
 
     // ── Device name + connected status ────────────────────────
     // "● Celestron 8SE (NexStar)  COM3   Connected"
@@ -2808,7 +2557,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // ── CAPTURE ───────────────────────────────────────────────────
     secC("CAPTURE", Section::Capture);
-    if (!IsCollapsed(Section::Capture)) {
+    if (InTab(Section::Capture)) {
     // Phase 85: the target picker moved in here from its own PROFILE
     // section. The two described the same thing from opposite ends -- a
     // profile carries a file prefix and a frame limit, and the boxes
@@ -2953,7 +2702,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // ── NOTES ────────────────────────────────────────────────────
     secC("NOTES  (saved with profile)", Section::Notes);
-    if (!IsCollapsed(Section::Notes)) {
+    if (InTab(Section::Notes)) {
     m_editNotes = CreateWindowExW(
         WS_EX_CLIENTEDGE, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL,
@@ -2981,7 +2730,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     }
 
     m_contentBottom = y + 4;
-    int totalH = m_contentBottom + GdiStripHeight() + 8;  // controls + dynamic GDI strip
+    int totalH = m_contentBottom + 8;  // controls + dynamic GDI strip
 
     // ── Scroll bar setup ──────────────────────────────────────
     // During Create(), GetClientRect may return 0 height because the panel
