@@ -158,6 +158,51 @@ first).**
 - **Advice.** When the next target is far from every point, it says so
   and suggests an ALIGN on a bright star near it.
 
+**176.5: LOCATE, a search for a target that missed (size M, the owner's
+addition, 2026-11-28).**
+- **The request.** A button on the MOUNT panel, enabled only when a map
+  target is selected and there is neither a centroid nor a lock. It
+  starts a medium-speed S-pattern search for the object.
+- **Adopted, with one change of pattern: an outward square spiral, not
+  an S.**
+  - **The case for an S raster.** It covers a box with no gaps, and it is
+    simple to drive.
+  - **Why the spiral wins here.** A GoTo miss is most likely small and
+    least likely large. A spiral starts at the expected position and
+    searches nearest-first, so a 0.3-degree miss is found in a few
+    steps. An S raster sweeps a whole box row by row, and finds it only
+    when its row comes up.
+  - **Bounds.** The spiral needs no box chosen in advance: it stops at a
+    radius instead.
+- **Step and look, not a continuous sweep.** A planet blurs into a streak
+  while the mount moves at search speed and the centroid will not find
+  it. So each step moves, settles about 1 s, takes two or three frames on
+  the whole sensor (`AcquireWide` already widens it), and looks.
+- **Step size.** About 80% of the whole sensor's field, from the plate
+  scale in `rig.ini`, so neighbouring looks overlap.
+- **Speed.** Each move is a short slew at a medium rate: NexStar rate 6,
+  chosen to stay well under the hand control's GoTo speed, is a starting
+  figure and UNVERIFIED.
+- **When it stops:**
+  - it finds a centroid that holds for two looks: it stops there and
+    hands to PLANET LOCK, or to CENTROID if lock is off;
+  - it reaches its radius limit (`LocateMaxDeg`, 3 degrees): it says the
+    target was not found and returns to the starting point;
+  - it reaches a time limit;
+  - STOP, the emergency stop, or a GoTo.
+- **Safety: the usual guards.** The altitude floor, cord wrap, and sun
+  avoidance. A step that would cross one is skipped, not taken.
+- **It feeds the model.** A find is a point for 176.2: the target's
+  computed position against where the mount said it was. Every LOCATE
+  that succeeds improves the next GoTo.
+- **Tests.**
+  - A pure spiral generator: the order of steps, overlap, the radius
+    limit, guard-skipping.
+  - A search controller on a simulated sky with the target placed 0.2,
+    1 and 2.5 degrees off. Found within 4, 20 and 80 looks; not found
+    and returned at 3.5 degrees.
+- **Owes.** A real miss found on the sky.
+
 **Not adopted:** a generic affine or 3-D rotation fit (176.2 uses the
 physical terms instead), and an audit of motor units (the app does not
 command motor counts).
@@ -165,8 +210,9 @@ command motor counts).
 ## Order and size
 
 176.0 first, because one night of its numbers decides how much of 176.2 is
-needed. Then 176.1 and 176.3, which are small and independent, then 176.2,
-then 176.4. In all, about one M and three S PRs.
+needed. Then 176.1 and 176.3, which are small and independent, then 176.5
+(LOCATE is useful at once, whatever the model ends up doing), then 176.2,
+then 176.4. In all, about two M and three S PRs.
 
 ## Docs
 
