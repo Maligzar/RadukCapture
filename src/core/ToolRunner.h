@@ -29,7 +29,7 @@ namespace raduk::core::tools {
 
 struct ToolOut {
     std::string text;
-    void printf(const char* fmt, ...) {
+    void put(const char* fmt, ...) {
         char buf[4096];
         va_list ap; va_start(ap, fmt);
         std::vsnprintf(buf, sizeof buf, fmt, ap);
@@ -59,7 +59,7 @@ inline int RunFits2Ser(const std::vector<std::string>& args, ToolOut& o) {
     try {
 
     if (argc < 2) {
-        o.printf("usage: fits2ser <in.fits> [out.ser] [--header]\n");
+        o.put("usage: fits2ser <in.fits> [out.ser] [--header]\n");
         return 2;
     }
     std::string in = argv[1], out;
@@ -76,13 +76,13 @@ inline int RunFits2Ser(const std::vector<std::string>& args, ToolOut& o) {
     }
     if (header) {
         FILE* f = fopen(in.c_str(), "rb");
-        if (!f) { o.printf("cannot open %s\n", in.c_str()); return 1; }
+        if (!f) { o.put("cannot open %s\n", in.c_str()); return 1; }
         const auto h = raduk::core::fits2ser::ReadHeader(f);
         fclose(f);
-        for (const auto& c : h.cards) if (!c.empty()) o.printf("%s\n", c.c_str());
+        for (const auto& c : h.cards) if (!c.empty()) o.put("%s\n", c.c_str());
         return h.ok ? 0 : 1;
     }
-    return raduk::core::fits2ser::Convert(in, out, [&](const char* s) { o.printf("%s\n", s); }) ? 0 : 1;
+    return raduk::core::fits2ser::Convert(in, out, [&](const char* s) { o.put("%s\n", s); }) ? 0 : 1;
 }
 
     catch (const ToolArgError&) { return 2; }
@@ -97,7 +97,7 @@ inline int RunSerDropAudit(const std::vector<std::string>& args, ToolOut& o) {
     try {
 
     if (argc < 2) {
-        o.printf("usage: ser_drop_audit <file.ser> [more.ser ...]\n");
+        o.put("usage: ser_drop_audit <file.ser> [more.ser ...]\n");
         return 2;
     }
     int bad = 0;
@@ -121,11 +121,11 @@ inline int RunFocusReplay(const std::vector<std::string>& args, ToolOut& o) {
     try {
 
     if (argc < 2) {
-        o.printf("usage: focus_replay <focus_history.jsonl> [--temp]\n");
+        o.put("usage: focus_replay <focus_history.jsonl> [--temp]\n");
         return 2;
     }
     FILE* f = std::fopen(argv[1], "rb");
-    if (!f) { o.printf("cannot open %s\n", argv[1]); return 2; }
+    if (!f) { o.put("cannot open %s\n", argv[1]); return 2; }
     std::string text; char buf[65536]; size_t n;
     while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
     std::fclose(f);
@@ -134,22 +134,22 @@ inline int RunFocusReplay(const std::vector<std::string>& args, ToolOut& o) {
         // Phase 174.1: settled focus against focuser temperature, per target and filter.
         using namespace raduk::core::focustemp;
         const auto pts = PointsFromHistory(text);
-        o.printf("%zu point(s) with a settled position and a temperature\n\n", pts.size());
-        o.printf("%-34s %6s %6s %13s %11s %9s  %s\n", "target|filter", "points", "nights", "temp C",
+        o.put("%zu point(s) with a settled position and a temperature\n\n", pts.size());
+        o.put("%-34s %6s %6s %13s %11s %9s  %s\n", "target|filter", "points", "nights", "temp C",
                     "steps/C", "scatter", "trust");
         for (const auto& f : FitAll(pts)) {
             char range[32] = "-", slope[16] = "-", sc[16] = "-";
             if (f.points) std::snprintf(range, sizeof(range), "%.1f..%.1f", f.tMin, f.tMax);
             if (f.ok) { std::snprintf(slope, sizeof(slope), "%.1f", f.slope); std::snprintf(sc, sizeof(sc), "%.0f", f.scatter); }
-            o.printf("%-34s %6d %6d %13s %11s %9s  %s\n", f.key.c_str(), f.points, f.nights, range, slope, sc,
+            o.put("%-34s %6d %6d %13s %11s %9s  %s\n", f.key.c_str(), f.points, f.nights, range, slope, sc,
                         f.confident ? "confident" : ("not yet: " + f.why).c_str());
         }
         return 0;
     }
     using namespace raduk::core::replay;
     const ReplayReport rep = ReplayHistory(text);
-    o.printf("%d line(s) read, %d unreadable, %zu sweep(s)\n\n", rep.linesRead, rep.linesBad, rep.sweeps.size());
-    o.printf("%-24s %-9s %9s %-22s %9s %-22s %9s %8s %8s\n", "sweep", "target", "recorded", "verdict",
+    o.put("%d line(s) read, %d unreadable, %zu sweep(s)\n\n", rep.linesRead, rep.linesBad, rep.sweeps.size());
+    o.put("%-24s %-9s %9s %-22s %9s %-22s %9s %8s %8s\n", "sweep", "target", "recorded", "verdict",
                 "today", "verdict", "settled", "err was", "err now");
     int better = 0, worse = 0, scored = 0;
     for (const auto& r : rep.sweeps) {
@@ -162,25 +162,25 @@ inline int RunFocusReplay(const std::vector<std::string>& args, ToolOut& o) {
             if (r.errReplayed < r.errRecorded) ++better;
             if (r.errReplayed > r.errRecorded) ++worse;
         }
-        o.printf("%-24s %-9s %9d %-22s %9d %-22s %9s %8s %8s\n", r.id.c_str(), r.target.c_str(),
+        o.put("%-24s %-9s %9d %-22s %9d %-22s %9s %8s %8s\n", r.id.c_str(), r.target.c_str(),
                     r.recorded, r.recordedVerdict.c_str(), r.replayed, r.replayedVerdict.c_str(), settled, ew, en);
     }
     const auto reg = Regressions(rep);
-    o.printf("\n%d sweep(s) with a settled position: today's rules nearer on %d, further on %d.\n",
+    o.put("\n%d sweep(s) with a settled position: today's rules nearer on %d, further on %d.\n",
                 scored, better, worse);
     if (!reg.empty()) {
-        o.printf("REGRESSION: %zu sweep(s) end more than 50 steps further from where the owner settled:\n", reg.size());
-        for (const auto& r : reg) o.printf("  %s: %d -> %d steps\n", r.id.c_str(), r.errRecorded, r.errReplayed);
+        o.put("REGRESSION: %zu sweep(s) end more than 50 steps further from where the owner settled:\n", reg.size());
+        for (const auto& r : reg) o.put("  %s: %d -> %d steps\n", r.id.c_str(), r.errRecorded, r.errReplayed);
         return 1;
     }
-    o.printf("No regression.\n");
+    o.put("No regression.\n");
     return 0;
 }
 
     catch (const ToolArgError&) { return 2; }
 }
 inline void PhemuUsage(ToolOut& o) {
-    o.printf(
+    o.put(
         "usage: phemu_lightcurve <event.ser> --list [--frame N]\n"
         "       phemu_lightcurve <event.ser> --pair XA YA XB YB --ref XR YR [--sheet ID.txt]\n"
         "                        [--radius PX] [--bin SEC] [--out FILE]\n"
@@ -230,13 +230,13 @@ inline int RunPhemuLightcurve(const std::vector<std::string>& args, ToolOut& o) 
         else if (a == "--radius")   { need(1); cfg.radius = atof(argv[++i]); }
         else if (a == "--bin")      { need(1); cfg.binSec = atof(argv[++i]); }
         else if (a == "--out")      { need(1); outPath = argv[++i]; }
-        else { o.printf("unknown option %s\n", a.c_str()); PhemuUsage(o); return 2; }
+        else { o.put("unknown option %s\n", a.c_str()); PhemuUsage(o); return 2; }
     }
 
     ser::Reader rd;
-    if (!rd.Open(serPath)) { o.printf("cannot read %s: %s\n", serPath.c_str(), rd.GetInfo().error.c_str()); return 1; }
+    if (!rd.Open(serPath)) { o.put("cannot read %s: %s\n", serPath.c_str(), rd.GetInfo().error.c_str()); return 1; }
     const ser::Info& in = rd.GetInfo();
-    o.printf("%s: %dx%d, %d-bit %s, %lld frames%s\n", serPath.c_str(), in.width, in.height, in.depth,
+    o.put("%s: %dx%d, %d-bit %s, %lld frames%s\n", serPath.c_str(), in.width, in.height, in.depth,
            ser::ColorName(in.colorId), (long long)in.frames,
            in.hasTimestamps ? "" : ", NO frame times");
 
@@ -257,17 +257,17 @@ inline int RunPhemuLightcurve(const std::vector<std::string>& args, ToolOut& o) 
     if (list || pairIdx || refIdx) {
         const auto src = sourcesOn(list ? listFrame : 0);
         if (list) {
-            o.printf("Moons on frame %lld (brightest first; Jupiter and edge-cut regions left out):\n",
+            o.put("Moons on frame %lld (brightest first; Jupiter and edge-cut regions left out):\n",
                    (long long)listFrame);
-            o.printf("  idx        x        y           flux   size  note\n");
+            o.put("  idx        x        y           flux   size  note\n");
             for (size_t k = 0; k < src.size(); ++k)
-                o.printf("  %3zu %8.1f %8.1f %14.0f %6d  %s\n", k, src[k].x, src[k].y, src[k].flux,
+                o.put("  %3zu %8.1f %8.1f %14.0f %6d  %s\n", k, src[k].x, src[k].y, src[k].flux,
                        src[k].area, src[k].saturated ? "CLIPPED: lower the gain or exposure" : "");
-            if (src.empty()) o.printf("  none found\n");
+            if (src.empty()) o.put("  none found\n");
             return 0;
         }
         auto pick = [&](int k, double& x, double& y) {
-            if (k < 0 || k >= (int)src.size()) { o.printf("index %d: --list shows %zu moons\n", k, src.size()); throw ToolArgError(); }
+            if (k < 0 || k >= (int)src.size()) { o.put("index %d: --list shows %zu moons\n", k, src.size()); throw ToolArgError(); }
             x = src[(size_t)k].x; y = src[(size_t)k].y;
         };
         if (pairIdx) { pick(ia, xa, ya); pick(ib, xb, yb); havePair = true; }
@@ -280,7 +280,7 @@ inline int RunPhemuLightcurve(const std::vector<std::string>& args, ToolOut& o) 
     std::vector<std::string> sheet;
     if (!sheetPath.empty()) {
         std::ifstream f(sheetPath);
-        if (!f) { o.printf("cannot read the sheet %s\n", sheetPath.c_str()); return 1; }
+        if (!f) { o.put("cannot read the sheet %s\n", sheetPath.c_str()); return 1; }
         std::string line;
         while (std::getline(f, line)) {
             double o;
@@ -303,27 +303,27 @@ inline int RunPhemuLightcurve(const std::vector<std::string>& args, ToolOut& o) 
     }
 
     const moonphot::Result r = moonphot::Run(in.frames, in.width, in.height, frame, when, cfg);
-    if (!r.ok) { o.printf("no light curve: %s\n", r.why.c_str()); return 1; }
+    if (!r.ok) { o.put("no light curve: %s\n", r.why.c_str()); return 1; }
 
     FILE* fo = fopen(outPath.c_str(), "w");
-    if (!fo) { o.printf("cannot write %s\n", outPath.c_str()); return 1; }
+    if (!fo) { o.put("cannot write %s\n", outPath.c_str()); return 1; }
     const std::string dat = moonphot::DatText(r);
     fwrite(dat.data(), 1, dat.size(), fo);
     fclose(fo);
 
-    o.printf("Light curve: %s\n", outPath.c_str());
-    o.printf("  %zu points, %.2f s bins, aperture radius %.1f px\n", r.bins.size(), r.binSec, r.radius);
-    o.printf("  %d frames measured, %d dropped as clipped, %d lost\n", r.framesUsed, r.framesSaturated, r.framesLost);
+    o.put("Light curve: %s\n", outPath.c_str());
+    o.put("  %zu points, %.2f s bins, aperture radius %.1f px\n", r.bins.size(), r.binSec, r.radius);
+    o.put("  %d frames measured, %d dropped as clipped, %d lost\n", r.framesUsed, r.framesSaturated, r.framesLost);
     if (r.baseRatio > 0)
-        o.printf("  deepest point: pair/reference at %.1f%% of its start (a quick look, not a fit)\n",
+        o.put("  deepest point: pair/reference at %.1f%% of its start (a quick look, not a fit)\n",
                100.0 * r.minRatio / r.baseRatio);
     if (r.framesSaturated > r.framesUsed / 10)
-        o.printf("  WARNING: over a tenth of the frames clipped; IMCCE asks that the moons never saturate\n");
+        o.put("  WARNING: over a tenth of the frames clipped; IMCCE asks that the moons never saturate\n");
     if (r.timesCorrected) {
-        o.printf("  dates are UTC: PC times plus the clock offsets from the sheet (%s%s)\n",
+        o.put("  dates are UTC: PC times plus the clock offsets from the sheet (%s%s)\n",
                cfg.haveOffsetBefore ? "before" : "", cfg.haveOffsetAfter ? (cfg.haveOffsetBefore ? " and after" : "after") : "");
     } else {
-        o.printf("  WARNING: dates are PC-clock times, NOT corrected to UTC (no clock offsets; use --sheet)\n");
+        o.put("  WARNING: dates are PC-clock times, NOT corrected to UTC (no clock offsets; use --sheet)\n");
     }
 
     // Say on the sheet what the .dat is, above its end marker.
@@ -343,7 +343,7 @@ inline int RunPhemuLightcurve(const std::vector<std::string>& args, ToolOut& o) 
             w << line << "\n";
         }
         if (!added) w << note << "\n";
-        o.printf("  noted on the sheet: %s\n", sheetPath.c_str());
+        o.put("  noted on the sheet: %s\n", sheetPath.c_str());
     }
     return 0;
 }
