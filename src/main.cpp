@@ -55,6 +55,7 @@
 #include "core/LocateSearch.h"   // phase 176.5
 #include "core/AltAzPointingModel.h"   // phase 176.2
 #include "gui/ToolsWindow.h"           // 2026-11-28: the tools, inside the app
+#include "gui/TextFitCheck.h"          // phase 178.1: the scenario step `fit`
 #include "core/SkyMath.h"
 #include "core/TextConv.h"
 #include "core/Paths.h"
@@ -9388,6 +9389,14 @@ static int RunApp(bool useEmulator) {
             Log("[SCENARIO] shot %s: %d windows%s\n", a.arg.c_str(), n,
                 pic ? " and the preview" : ", no preview frame yet");
             if (n == 0) g_scenario->ActionFailed("no window could be captured");
+            break;
+        }
+        case AK::Fit: {
+            // Phase 178.1: every label and button in every open window,
+            // measured in its own font against its own size.
+            const auto sum = raduk::core::textfit::Check(raduk::gui::textfit::MeasureAll());
+            for (const auto& l : sum.lines) Log("%s\n", l.c_str());
+            Log("[FIT] %s: %d clipped of %d checked\n", a.arg.c_str(), sum.clipped, sum.checked);
             break;
         }
         case AK::Finish: {

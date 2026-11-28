@@ -45,8 +45,15 @@ foreach ($g in $groups) {
     }
     $html += "</div>"
 }
+# Phase 178.1: the fit check's findings, from the sandbox's log.
+$log = Get-ChildItem $box.FullName -Recurse -Filter raduk_log.txt -ErrorAction SilentlyContinue | Select-Object -First 1
+$fit = if ($log) { Select-String -Path $log.FullName -SimpleMatch "[FIT]" | ForEach-Object { $_.Line } } else { @() }
+Set-Content -Path (Join-Path $out "fit.txt") -Value $fit -Encoding UTF8
+$clipped = @($fit | Where-Object { $_ -like "*[FIT] clipped:*" })
+$html += "<h2>Text that does not fit: $($clipped.Count)</h2><pre style='white-space:pre-wrap'>" +
+         (& $enc (($fit) -join "`n")) + "</pre>"
 $sheet = Join-Path $out "index.html"
 Set-Content -Path $sheet -Value ($html -join "`n") -Encoding UTF8
-Write-Host "UI tour: $($shots.Count) pictures, $($groups.Count) stages -> $sheet"
+Write-Host "UI tour: $($shots.Count) pictures, $($groups.Count) stages, $($clipped.Count) clipped controls -> $sheet"
 if ($Open) { Start-Process $sheet }
 exit 0
