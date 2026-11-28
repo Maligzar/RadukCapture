@@ -7,6 +7,7 @@
 #include "GuideSolve.h"   // the pixel->pulse solve, shared with phase 47
 #include "GuideLaw.h"     // one step of the rate guider (2026-11-22: anti-windup)
 #include "CoreLog.h"
+#include "SkyRates.h"     // phase 175.0: base rates from the sky model
 
 namespace raduk::core {
 
@@ -556,6 +557,8 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         m_axisSign[1] = movedAlt >= 0.0 ? 1.0f : -1.0f;
         m_baseRateAs[0] = rAz; m_baseRateAs[1] = rAlt;
         m_integAs[0] = m_integAs[1] = 0.0f;
+        m_ffOffset[0] = m_ffOffset[1] = 0.0f;   // phase 175.0: a new calibration trusts the model again
+        m_ffLogged = false;
         m_rateFold[0] = m_rateFold[1] = RateFoldState{};
         m_ratesValid = true;
     }
@@ -792,6 +795,8 @@ void CentroidTracker::Run() {
     auto lastAltPoll = std::chrono::steady_clock::now()
                      - std::chrono::seconds(60);
     float lastAltDeg = -1.0f;
+    double lastAzDeg = 0.0;        // phase 175.0
+    bool   havePointing = false;
     // Runaway watch (RUNAWAY_*): the closest to centre seen since this
     // run of corrections began, and how many cycles in a row the planet
     // has been well beyond it.
@@ -918,11 +923,14 @@ void CentroidTracker::Run() {
 
         // Occasionally refresh altitude for the cos(alt) azimuth rescale
         auto now = std::chrono::steady_clock::now();
+        // Phase 175.0: every 2 s while the base rates come from the sky
+        // model, which needs the mount's azimuth as well.
+        const int pollSec = m_ffOn.load() ? 2 : 30;
         if (cal.altDeg >= 0 &&
-            std::chrono::duration_cast<std::chrono::seconds>(now - lastAltPoll).count() >= 30) {
+            std::chrono::duration_cast<std::chrono::seconds>(now - lastAltPoll).count() >= pollSec) {
             lastAltPoll = now;
             double alt = 0, az = 0;
-            if (s.mount->GetAltAz(alt, az)) lastAltDeg = (float)alt;
+            if (s.mount->GetAltAz(alt, az)) { lastAltDeg = (float)alt; lastAzDeg = az; havePointing = true; }
         }
 
         float dxPx = s.avgX - s.fw * 0.5f;
@@ -992,6 +1000,21 @@ void CentroidTracker::Run() {
             GuideLawParams gp;
             gp.kp = kp; gp.ki = GUIDE_KI; gp.maxCorr = GUIDE_MAX_CORR_AS;
             gp.maxInteg = GUIDE_MAX_CORR_AS * 0.5f;
+            // Phase 175.0: the base is the sky model's rate here and now plus
+            // what the lock has learned on top of it.
+            double pAlt = 0.0, pAz = 0.0;
+            const bool ff = m_ffOn.load() && havePointing &&
+                            AxisRatesAt(lastAltDeg, lastAzDeg, m_ffLatDeg.load(), pAlt, pAz);
+            if (ff) {
+                if (!m_ffLogged) {
+                    m_ffLogged = true;
+                    CoreLog("[GUIDE] base rates from the sky model: az %.2f alt %.2f \"/s at az %.1f alt %.1f "
+                            "(calibration had az %.2f alt %.2f)\n", pAz, pAlt, lastAzDeg, lastAltDeg,
+                            m_baseRateAs[0], m_baseRateAs[1]);
+                }
+                m_baseRateAs[0] = (float)pAz  + m_ffOffset[0];
+                m_baseRateAs[1] = (float)pAlt + m_ffOffset[1];
+            }
             base[0] = m_baseRateAs[0]; base[1] = m_baseRateAs[1];
             GuideAxisState sa{ m_integAs[0] }, sb{ m_integAs[1] };
             corr[0] = GuideAxisStep(aAz,  base[0], dtc, gp, sa);
@@ -1006,6 +1029,8 @@ void CentroidTracker::Run() {
                 if (FoldIntegralIntoBase(errAs, locked, dtc, m_baseRateAs[ax], m_integAs[ax], m_rateFold[ax]))
                     CoreLog("[GUIDE] %s base rate follows the lock: %.2f -> %.2f \"/s (the integral's %+.2f)\n",
                             ax == 0 ? "az" : "alt", was, m_baseRateAs[ax], moved);
+                // Phase 175.0: what folded is learned on top of the model.
+                if (ff) m_ffOffset[ax] = m_baseRateAs[ax] - (float)(ax == 0 ? pAz : pAlt);
             }
         }
         if (!m_threadRunning.load() || m_suspended.load()) continue;

@@ -1449,3 +1449,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     error staying small, with no "guiding abandoned". If the reversal's
     backlash shows as a jump of more than a few arcseconds at the
     crossing, note it: `reverseGuardMinBase` (5 "/s) is a starting figure.
+
+67. **PLANET LOCK through a transit on the sky model's rates** (175.0,
+    added 2026-11-28; supersedes 66). Lock a planet 20 to 30 minutes
+    before it transits and leave it locked through the crossing. After
+    the calibration the log has `[GUIDE] base rates from the sky model:
+    az .. alt ..`, with the calibration's figures beside them. The two
+    should be close; a large difference means the calibration's drift
+    step was wrong, as on 2026-11-24. Through the crossing, the alt base
+    in the `[GUIDE]` lines passes through zero by itself and the error
+    stays a few arcseconds, with no "guiding abandoned". If it does not
+    hold, set `LockFeedForward=0` in rig.ini to compare against the old
+    behaviour, and keep both logs.
