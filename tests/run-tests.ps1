@@ -65,6 +65,7 @@ $Tests = @(
     @{ Name = "altaz_pointing_model"; Sources = @() }
     @{ Name = "tool_runner";     Sources = @() }
     @{ Name = "feature_confirm"; Sources = @() }
+    @{ Name = "text_fit";        Sources = @() }
     @{ Name = "handback_watch";  Sources = @() }
     @{ Name = "follow_crossing"; Sources = @() }
     @{ Name = "centroid_bias";   Sources = @() }

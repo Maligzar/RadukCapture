@@ -80,6 +80,7 @@ inline constexpr Row kRows[] = {
     {"135", "Recording that survives the disk and the process", "Written, untested", false},
     {"134", "Panels that dock together", "Written, untested", false},
     {"133", "Field proof for the 2026-11-07 night", "Written, untested", false},
+    {"181", "A tooltip on every control, from the Help", "Planned", false},
     {"179", "Alpha now, Beta later (release plan)", "Planned", false},
     {"164", "Does the night choose the exposure?", "Planned", false},
     {"160", "Player One cameras", "Planned", false},

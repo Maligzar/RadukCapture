@@ -9,6 +9,10 @@
 # readiness) are not opened: a modal stops the scenario. They are listed in
 # docs/Phase178-Plan-UI-Cleanup.md as photographed by hand on StarMachine.
 #
+# Phase 178.1: `fit` after each shot logs every clipped label, button and
+# check box ("[FIT] clipped: ...") and a count per stage; it does not fail
+# the tour yet. 178.2 to 178.4 clear the list, then an `absent` makes it a gate.
+#
 # Shot names must not contain '_' (ShotDiff and the sheet split on it).
 name    UI tour: every window and tab, day and night
 timeout 300
@@ -24,60 +28,76 @@ wait   3
 tab    CAMERA
 wait   1
 shot   tabcamera
+fit    tabcamera
 tab    FOCUS
 wait   1
 shot   tabfocus
+fit    tabfocus
 tab    MOUNT
 wait   1
 shot   tabmount
+fit    tabmount
 tab    OUTPUT
 wait   1
 shot   taboutput
+fit    taboutput
 tab    MOUNT
 
 # The windows the rail opens.
 press  GOTO
 wait   2
 shot   goto
+fit    goto
 press  MAP
 wait   3
 shot   map
+fit    map
 press  MAP
 press  MOONMAP:SHOW
 wait   3
 shot   moonmap
+fit    moonmap
 press  TOOLS
 wait   2
 shot   tools
+fit    tools
 press  SKYRUN:SHOW
 wait   2
 shot   skyrun
+fit    skyrun
 press  WEATHER:SHOW
 wait   2
 shot   weather
+fit    weather
 press  HELP
 press  AI
 wait   3
 shot   helpai
+fit    helpai
 
 # Everything again, in night vision.
 key    N
 expect 5   [NIGHT] Night Vision ON
 wait   3
 shot   night
+fit    night
 tab    CAMERA
 wait   1
 shot   nightcamera
+fit    nightcamera
 tab    FOCUS
 wait   1
 shot   nightfocus
+fit    nightfocus
 tab    OUTPUT
 wait   1
 shot   nightoutput
+fit    nightoutput
 tab    MOUNT
 press  MAP
 wait   3
 shot   nightmap
+fit    nightmap
 press  MAP
 key    N
 expect 5   [NIGHT] Night Vision OFF
