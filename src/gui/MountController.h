@@ -159,7 +159,15 @@ public:
 
         if (!m_hwnd) return false;
 
-        BuildControls();
+        // Phase 178.2: the window is as tall as its rows, measured as they
+        // are laid out, not a fixed 400 that each new row had to squeeze into.
+        {
+            const int contentBottom = BuildControls();
+            RECT fit = { 0, 0, CLIENT_W, contentBottom + MARGIN };
+            AdjustWindowRectEx(&fit, style, FALSE, exStyle);
+            SetWindowPos(m_hwnd, nullptr, 0, 0, fit.right - fit.left, fit.bottom - fit.top,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
         {
             chrome::Flags cf;
             cf.minimize = false;
@@ -247,7 +255,12 @@ private:
     //
     // Layout ends with the motion plot at y=300..356; MARGIN below it.
     static constexpr int CLIENT_W = 270;
+    // Phase 178.2: only the first guess; Create() sizes the window to its
+    // rows (BuildControls returns where the last one ends).
     static constexpr int CLIENT_H = 400;
+    // Every label here is shown in the chrome's STRONG font (16 px), whose
+    // line is about 20 px; a 16 px tall label cut its descenders off.
+    static constexpr int kLineH = 22;
     static constexpr int MARGIN = 8;
     static constexpr int TIMER_READOUT = 1;
 
@@ -664,15 +677,15 @@ private:
     }
 
     // ── BuildControls ─────────────────────────────────────────
-    void BuildControls() {
+    int BuildControls() {
         int x = MARGIN;
         int w = CLIENT_W - MARGIN * 2;
         int y = 28;
 
         // RA/Dec readout
-        m_lblRA  = MakeLbl(L"RA  --h --m --s",  x, y, w,    21, ID_LBL_RA);  y += 22;
-        m_lblDec = MakeLbl(L"Dec --\u00B0 --' --\"", x, y, w, 21, ID_LBL_DEC); y += 22;
-        m_lblTrk = MakeLbl(L"TRK: OFF",           x, y, w,   21, ID_LBL_TRK); y += 24;   // full width: "TRK: APP (lock)"
+        m_lblRA  = MakeLbl(L"RA  --h --m --s",  x, y, w,    kLineH, ID_LBL_RA);  y += kLineH;
+        m_lblDec = MakeLbl(L"Dec --\u00B0 --' --\"", x, y, w, kLineH, ID_LBL_DEC); y += kLineH;
+        m_lblTrk = MakeLbl(L"TRK: OFF",           x, y, w,   kLineH, ID_LBL_TRK); y += kLineH + 2;   // full width: "TRK: APP (lock)"
 
         // ── What the pointing costs ───────────────────────────
         //
@@ -692,9 +705,12 @@ private:
             x, y, w, 68, m_hwnd, (HMENU)(INT_PTR)ID_CANVAS_SKY,
             GetModuleHandleW(nullptr), nullptr);
         SetWindowSubclass(m_canvasSky, SkyProc, 1, (DWORD_PTR)this);
-        y += 58;
+        // Phase 178.2: the lamp's three lines end at 64 px (PaintSkyLamp);
+        // this advanced 58, so the advice line below was laid over the
+        // canvas's foot and the rate row over the advice line's.
+        y += 68 + 2;
 
-        m_lblSky  = MakeLbl(L"", x, y, w, 16, ID_LBL_SKY);  y += 18;
+        m_lblSky  = MakeLbl(L"", x, y, w, kLineH, ID_LBL_SKY);  y += kLineH + 2;
 
         // Rate row
         int rw = (w - 6) / 4;
@@ -726,9 +742,7 @@ private:
         SetWindowTheme(m_btnW,    L"", L"");
         SetWindowTheme(m_btnStop, L"", L"");
 
-        // Align button — full width, gold accent
-        // and PARK beside it (156.2a). Sharing ALIGN's row keeps every
-        // other control where it was, so the measured CLIENT_H holds.
+        // Align button, and PARK beside it (156.2a).
         // Phase 176.5: LOCATE between them, a third of the row each, for
         // the same reason.
         const int thirdW = (w - 8) / 3;
@@ -750,6 +764,7 @@ private:
             x, y, w, 56, m_hwnd, (HMENU)(INT_PTR)ID_CANVAS_MOTION,
             GetModuleHandleW(nullptr), nullptr);
         SetWindowSubclass(m_canvasMotion, MotionProc, 1, (DWORD_PTR)this);
+        return y + 56;   // the motion plot's foot: Create() sizes the window to it
     }
 
     // ── Motion plot ───────────────────────────────────────────
