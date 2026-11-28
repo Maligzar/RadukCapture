@@ -91,7 +91,26 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
     if (m_alignedCache.load()) {
         CoreLog("[NexStarMount] Mount reports ALIGNED - leaving its site and "
                "clock untouched\n");
-        CheckHandControl();   // phase 176.3: read them, compare, never write
+        CheckHandControl();   // phase 176.3: read them and compare
+        // 2026-11-28 (the owner): the PC's clock is always the better one;
+        // the hand control's was keyed in by hand. So it is set on every
+        // connect, aligned or not. The SITE is still left alone on an
+        // aligned mount (phase 64). Whether a time push upsets an aligned
+        // NexStar's model is checked, not assumed: alignment is read back.
+        if (GetPrivateProfileIntA("Rig", "PushClockToAlignedMount", 1,
+                                  RigConfig::PublicIniPath().c_str()) != 0) {
+            const bool ok = PushClock();
+            bool answered = false;
+            const bool still = QueryAligned(&answered);
+            if (answered) m_alignedCache.store(still);
+            CoreLog("[NexStarMount] Clock set from the PC on an aligned mount: %s; alignment %s\n",
+                    ok ? "accepted" : "REFUSED",
+                    !answered ? "not read back" : still ? "kept" : "LOST - re-align");
+            if (answered && !still)
+                m_hcWarning = "Setting the hand control's clock cost its alignment. Re-align, then "
+                              "set PushClockToAlignedMount=0 in rig.ini if this happens again.";
+            if (ok && (!answered || still)) CheckHandControl();   // the warning now reflects the site only
+        }
     } else {
         CoreLog("[NexStarMount] Mount reports NOT aligned - pushing site and "
                "clock\n");
@@ -830,6 +849,21 @@ bool NexStarMount::SetDateTime(int hour, int minute, int second,
            year, month, day, hour, minute, second,
            utcOffsetHours, dst ? 1 : 0, ok ? "accepted" : "REFUSED");
     return ok;
+}
+
+// The PC's local time and zone to the hand control ('H'). Shared by the
+// unaligned push and the aligned connect.
+bool NexStarMount::PushClock() {
+    time_t now = time(nullptr);
+    struct tm lt {};
+    localtime_s(&lt, &now);
+    _tzset();
+    long tzSec = 0;
+    _get_timezone(&tzSec);
+    const int  utcOffset = (int)(-tzSec / 3600);
+    const bool dst       = (lt.tm_isdst > 0);   // the mount adds the DST hour itself
+    return SetDateTime(lt.tm_hour, lt.tm_min, lt.tm_sec,
+                       lt.tm_mon + 1, lt.tm_mday, lt.tm_year + 1900, utcOffset, dst);
 }
 
 bool NexStarMount::PushSiteAndTime() {
