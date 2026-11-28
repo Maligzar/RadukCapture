@@ -1,0 +1,4 @@
+[
+  {"date": "2026-11-07", "version": "", "note": "first field night, Saturn"},
+  {"date": "2026-11-24", "version": "3.3.86", "note": "Saturn; the build is master's version that day (inferred from git, not read from the night's log)"}
+]

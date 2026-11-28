@@ -108,6 +108,14 @@ jobs:
           python tools/focus_mcp.py --self-test
           python tools/guide_report.py --self-test
 
+      # 2026-11-28: the README's and the Wiki's feature status table is
+      # generated from PHASE-STATUS, the sky confirmations and the Help
+      # history; a PR that changes those regenerates it in the same PR.
+      - name: Feature status table is current
+        run: |
+          python tools/feature_table.py --self-test
+          python tools/feature_table.py --check
+
       # Phase 166.0: the app first, Dash second. Every remote command has a
       # control in the app, or names the open stage that owes it.
       - name: App-first parity check
