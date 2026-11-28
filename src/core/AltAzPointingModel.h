@@ -120,6 +120,21 @@ public:
         return std::sqrt(eh * eh + eA * eA) * 60.0;
     }
 
+    // Phase 176.4: how far (degrees on the sky) a position is from the
+    // nearest point the model was fitted from; -1 with no points. A target
+    // far from every point is where the model is extrapolating.
+    double NearestPointDeg(double alt, double az) const {
+        double best = -1;
+        for (const auto& p : m_pts) {
+            const double c = std::sin(alt * D2R) * std::sin(p.tAlt * D2R)
+                           + std::cos(alt * D2R) * std::cos(p.tAlt * D2R) * std::cos((az - p.tAz) * D2R);
+            const double d = std::acos(c > 1 ? 1 : (c < -1 ? -1 : c)) / D2R;
+            if (best < 0 || d < best) best = d;
+        }
+        return best;
+    }
+    double NewestT() const { double t = 0; for (const auto& p : m_pts) t = std::fmax(t, p.t); return t; }
+
     std::string Summary() const {
         std::ostringstream o;
         char b[64];

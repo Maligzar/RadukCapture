@@ -1,6 +1,6 @@
 # Phase 176 plan: GoTo that is still right two hours later
 
-Status: IN PROGRESS. 176.0 to 176.3 and 176.5 written (3.3.94 to 3.3.98); 176.4 to come.
+Status: WRITTEN 2026-11-28, 3.3.94 to 3.3.99. Owes the sky: checklist items 68, 69 and 70.
 
 ## The owner's report
 
@@ -187,6 +187,12 @@ first).**
   each one's residual, and says how many points and how old they are.
 - **Advice.** When the next target is far from every point, it says so
   and suggests an ALIGN on a bright star near it.
+- **As built (3.3.99).** Also the crosshair: the map polls the hand
+  control's RA/Dec, and with the model active that is corrected to where
+  the tube really points, so 176.2's "the map still shows the hand
+  control's position" is gone. "Far" is more than 30 degrees from the
+  nearest point; the star is the nearest of the ALIGN popup's list that is
+  above 20 degrees now.
 
 **176.5: LOCATE, a search for a target that missed (size M, the owner's
 addition, 2026-11-28).**

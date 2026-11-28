@@ -129,6 +129,17 @@ public:
                                             float, float, float)> cb)
         { m_onInfo = cb; }
 
+    // Phase 176.4: the alt-az pointing model on the map. The corrector
+    // turns the hand control's RA/Dec into where the tube really points,
+    // so the crosshair is the corrected position; the points are drawn
+    // where they were taken, with each one's residual after the fit.
+    struct ModelPointView { double alt, az, residArcmin; };
+    void SetMountCorrector(std::function<void(double&, double&)> f) { m_mountCorrect = std::move(f); }
+    void SetModelPoints(std::vector<ModelPointView> pts, std::string summary) {
+        m_modelPts = std::move(pts); m_modelSummary = std::move(summary);
+        Redraw();
+    }
+
     // Feed current mount RA/Dec each Tick() for crosshair display
     void SetMountPosition(double raH, double decDeg, bool valid) {
         m_mountRA    = raH;
@@ -288,8 +299,10 @@ public:
         // Update mount position from cache
         if (m_mount && m_mount->IsConnected()) {
             double ra, dec;
-            if (m_mount->GetRADec(ra, dec))
+            if (m_mount->GetRADec(ra, dec)) {
+                if (m_mountCorrect) m_mountCorrect(ra, dec);   // 176.4
                 SetMountPosition(ra, dec, true);
+            }
             else
                 m_mountValid = false;
         }
@@ -874,6 +887,27 @@ private:
                     fovBrush->Release();
                 }
             }
+        }
+
+        // ── Phase 176.4: pointing-model points ─────────────────
+        if (!m_modelPts.empty()) {
+            ID2D1SolidColorBrush* mb = nullptr;
+            m_rt->CreateSolidColorBrush(Theme::Color(Theme::AMBER, 0.85f), &mb);
+            if (mb) {
+                for (const auto& p : m_modelPts) {
+                    if (p.alt < -5.0) continue;
+                    float px, py;
+                    AltAzToXY(p.alt, p.az, px, py);
+                    D2D1_POINT_2F d[4] = {{px, py - 5}, {px + 5, py}, {px, py + 5}, {px - 5, py}};
+                    for (int i = 0; i < 4; ++i) m_rt->DrawLine(d[i], d[(i + 1) % 4], mb, 1.2f);
+                    char lab[24];
+                    std::snprintf(lab, sizeof lab, "%.1f'", p.residArcmin);
+                    DrawObjectLabel(lab, px + 7, py - 6, 1.0f, 0.75f, 0.3f);
+                }
+                mb->Release();
+            }
+            if (!m_modelSummary.empty())
+                DrawObjectLabel(m_modelSummary.c_str(), 10.0f, 10.0f, 1.0f, 0.75f, 0.3f);
         }
 
         // ── Hover highlight ────────────────────────────────────
@@ -1651,6 +1685,9 @@ private:
     // Mount
     raduk::core::IMount* m_mount     = nullptr;
     double               m_mountRA   = 0.0;
+    std::function<void(double&, double&)> m_mountCorrect;      // 176.4
+    std::vector<ModelPointView>           m_modelPts;          // 176.4
+    std::string                           m_modelSummary;      // 176.4
     double               m_mountDec  = 0.0;
     bool                 m_mountValid = false;
 

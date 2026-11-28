@@ -65,6 +65,24 @@ public:
         m_onEmergencyStop = cb;
     }
     void SetParkCallback(std::function<void()> cb) { m_onPark = std::move(cb); }
+    // Phase 176.4: the alignment star nearest a position (J2000) that is
+    // above minAltDeg now, for "ALIGN on a bright star near it" advice.
+    // altOf(raH, decDeg) returns that star's altitude now.
+    static bool NearestAlignStar(double raH, double decDeg, double minAltDeg,
+                                 const std::function<double(double, double)>& altOf,
+                                 std::string& name, double& sepDeg) {
+        const double D = 3.14159265358979 / 180.0;
+        bool found = false;
+        for (const auto& s : ALIGN_STARS) {
+            if (altOf(s.ra_h, s.dec_deg) < minAltDeg) continue;
+            const double c = std::sin(decDeg * D) * std::sin(s.dec_deg * D)
+                           + std::cos(decDeg * D) * std::cos(s.dec_deg * D)
+                             * std::cos((raH - s.ra_h) * 15.0 * D);
+            const double d = std::acos(c > 1 ? 1 : (c < -1 ? -1 : c)) / D;
+            if (!found || d < sepDeg) { sepDeg = d; name = s.name; found = true; }
+        }
+        return found;
+    }
     // Phase 176.5: LOCATE. Fired on press; the caller starts or stops the
     // search. The caller keeps the button's state current: enabled only
     // with a map target and no centroid or lock (or while a search runs,
