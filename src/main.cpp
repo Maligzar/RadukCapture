@@ -2291,10 +2291,10 @@ static int RunApp(bool useEmulator) {
         // Phase 176.4: a target far from every model point is where the
         // model extrapolates. Say so, and name a bright star near it.
         if (altAzModelOn) {
-            double ta = 0, tz = 0, near = -1;
+            double ta = 0, tz = 0, nearDeg = -1;
             altAzTrueNow(ra, dec, ta, tz);
-            { std::lock_guard<std::mutex> lk(altAzMx); near = altAzModel.NearestPointDeg(ta, tz); }
-            if (near > 30.0) {
+            { std::lock_guard<std::mutex> lk(altAzMx); nearDeg = altAzModel.NearestPointDeg(ta, tz); }
+            if (nearDeg > 30.0) {
                 std::string star; double sep = 0;
                 const bool haveStar = raduk::gui::MountController::NearestAlignStar(ra, dec, 20.0,
                     [&](double r, double d) { double a = 0, z = 0; altAzTrueNow(r, d, a, z); return a; },
@@ -2303,10 +2303,10 @@ static int RunApp(bool useEmulator) {
                 if (haveStar)
                     std::snprintf(b, sizeof b, "%s is %.0f deg from every pointing-model point; for a "
                                   "better GoTo here, ALIGN on %s first (%.0f deg from it)",
-                                  name.c_str(), near, star.c_str(), sep);
+                                  name.c_str(), nearDeg, star.c_str(), sep);
                 else
                     std::snprintf(b, sizeof b, "%s is %.0f deg from every pointing-model point; an ALIGN "
-                                  "near it would improve GoTos here", name.c_str(), near);
+                                  "near it would improve GoTos here", name.c_str(), nearDeg);
                 Log("[POINT] %s\n", b);
                 altAzAdvice = b;   // shown on the next 500 ms tick
             }
