@@ -1,6 +1,6 @@
 # Phase 176 plan: GoTo that is still right two hours later
 
-Status: IN PROGRESS. 176.0, 176.1 and 176.3 written (3.3.94 to 3.3.96).
+Status: IN PROGRESS. 176.0, 176.1, 176.3 and 176.5 written (3.3.94 to 3.3.97); 176.2 and 176.4 to come.
 
 ## The owner's report
 
@@ -221,6 +221,30 @@ addition, 2026-11-28).**
     1 and 2.5 degrees off. Found within 4, 20 and 80 looks; not found
     and returned at 3.5 degrees.
 - **Owes.** A real miss found on the sky.
+- **As built (3.3.97), with three changes.**
+  - **The field is smaller than the plan assumed.** The full frame,
+    3840x2160 at 0.203 "/px, is 0.217 by 0.122 degrees, so 80% steps are
+    0.17 by 0.10 degrees, separately per axis because the frame is 16:9.
+    The plan's "found within 4, 20 and 80 looks at 0.2, 1 and 2.5
+    degrees" assumed a field about three times wider. Measured in the
+    test: 4 looks at 0.2 degrees, 50 at 0.5, 199 at 0.9.
+  - **So the default radius is 1 degree, not 3.** A 3-degree box is about
+    2,000 looks; at a few seconds a look that is hours. `LocateMaxDeg`
+    still raises it, and the time limit (900 s) caps any search. A focal
+    reducer is the real way to search wider: the step grows with the
+    field.
+  - **Each step is a short GoTo, not a rate-6 jog.** On this hand
+    control a jog stopped by rate 0 switches that axis's tracking off
+    (175.1), and a GoTo point is tied to the sky, so the search does not
+    drift while it settles and looks. The cost is the hand control's own
+    slew profile, which is fast at first rather than "medium"; how many
+    seconds each step takes is UNVERIFIED (checklist item 69).
+  - **Sun avoidance is not checked separately**: the search stays within
+    the radius of a target that was already a legal GoTo, and runs at
+    night. The horizon limit, slew bounds and cord wrap are checked per
+    point.
+  - **The target is the last GoTo's,** which is what "a map target is
+    selected" means once a GoTo has missed it.
 
 **Not adopted:** a generic affine or 3-D rotation fit (176.2 uses the
 physical terms instead), and an audit of motor units (the app does not

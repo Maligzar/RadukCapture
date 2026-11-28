@@ -52,6 +52,7 @@
 #include "core/SerialPortScan.h"
 #include "core/SiteLocator.h"
 #include "core/CordWrap.h"
+#include "core/LocateSearch.h"   // phase 176.5
 #include "core/SkyMath.h"
 #include "core/TextConv.h"
 #include "core/Paths.h"
@@ -2088,6 +2089,13 @@ static int RunApp(bool useEmulator) {
     // the measurement behind "after an ALIGN, a slew back two hours later
     // misses by several degrees" (core/PointingRecord.h).
     struct { std::string name; double raH = 0, decDeg = 0; bool valid = false; } lastGoTo;
+    // Phase 176.5: LOCATE. The search itself is pure (core/LocateSearch.h);
+    // the frame the owner had is kept here and given back when it ends.
+    raduk::core::LocateSearch locate;
+    struct { bool saved = false; int w = 0, h = 0, cx = 0, cy = 0;
+             bool restoreOnLock = false;
+             raduk::core::LocateSearch::State lastState = raduk::core::LocateSearch::State::Idle;
+    } locateFrame;
     static std::mutex pointingMx;
     auto recordPointing = [&](const char* kind, const std::string& target, double raH, double decDeg) {
         std::lock_guard<std::mutex> lk(pointingMx);
@@ -2121,6 +2129,7 @@ static int RunApp(bool useEmulator) {
         }
     };
     gotoPanel.SetGoToStartCallback([&](double ra, double dec, const std::string& name) {
+        if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
         recordPointing("goto", name, ra, dec);
     });
@@ -6169,6 +6178,7 @@ static int RunApp(bool useEmulator) {
         // First, and it waits: anything below that stops the axes would
         // otherwise be undone by this thread's next rate.
         gotoPanel.StopSatellite("emergency stop");
+        locate.Abort("emergency stop");   // phase 176.5
         autorun.Abort("emergency stop");
         moonMap.Stop("emergency stop");   // phase 162
         darkRun.Stop("emergency stop");   // phase 173
@@ -6199,6 +6209,87 @@ static int RunApp(bool useEmulator) {
         Log("[SAFETY] MountCtrl: STOP pressed\n");
         doEmergencyStop();
     });
+
+    // ── Phase 176.5: LOCATE ───────────────────────────────────
+    // Step-and-look outward spiral around the target the last GoTo went
+    // to, at FULL resolution. Each step is a short GoTo to an offset
+    // point (hand control's own slew, then tracking resumes): a fixed-
+    // rate jog stopped by rate 0 switches that axis's tracking off on this
+    // hand control (175.1), and a GoTo point is tied to the sky, so the
+    // search does not drift while it settles and looks.
+    locate.log = [&](const std::string& m) {
+        Log("%s\n", m.c_str());
+        slog.Mount("%s", m.c_str());
+    };
+    locate.moveTo = [&](double dx, double dy) -> bool {
+        if (!mount || !mount->IsConnected() || !lastGoTo.valid) return false;
+        double alt0 = 0, az0 = 0;
+        raduk::core::RADecToAltAzNow(lastGoTo.raH, lastGoTo.decDeg, alt0, az0);
+        const double c = std::cos(alt0 * 3.14159265358979 / 180.0);
+        const double alt = alt0 + dy;
+        const double az  = raduk::core::NormDeg360(az0 + dx / (c > 0.05 ? c : 0.05));
+        // The guards: horizon/altitude floor and slew bounds, and cord wrap.
+        sr::Limits lim; skyLimits(lim);
+        std::string why;
+        if (!sr::WithinLimits(lim, alt, az, &why)) return false;
+        const auto fc = cordWrap.ForecastSlewTo(az);
+        if (fc.usable && fc.wouldExceed) return false;
+        double ra = 0, dec = 0;
+        raduk::core::AltAzToRADecNow(alt, az, ra, dec);
+        return mount->GoToRADec(ra, dec);
+    };
+    locate.moveDone = [&]() { return !mount || !mount->IsSlewing(); };
+    auto locateCanStart = [&](std::string* why) -> bool {
+        auto no = [&](const char* w) { if (why) *why = w; return false; };
+        if (!mount || !mount->IsConnected()) return no("no mount");
+        if (!lastGoTo.valid) return no("no target: GoTo one first");
+        if (mount->IsSlewing()) return no("the mount is slewing");
+        if (tracker.Stage() != raduk::core::AcquisitionStage::Off) return no("PLANET LOCK is on");
+        if (lastAnalysis.valid && lastAnalysis.centroidValid) return no("a centroid is already in view");
+        if (capturer.IsRecording()) return no("recording");
+        if (core.afCtl.Busy()) return no("autofocus is running");
+        return true;
+    };
+    auto locateRestoreFrame = [&](const char* why) {
+        if (!locateFrame.saved) return;
+        locateFrame.saved = false;
+        preview.HoldViewScale(0, 0);
+        applyFormat(locateFrame.w, locateFrame.h, roiBits, locateFrame.cx, locateFrame.cy, why);
+    };
+    auto doLocate = [&]() {
+        if (locate.Active()) { locate.Abort("LOCATE pressed again"); return; }
+        std::string why;
+        if (!locateCanStart(&why)) {
+            notifBar.NotifyWarn(L"LOCATE: " + raduk::core::ToWide(why));
+            return;
+        }
+        // FULL first (the owner, 2026-11-28): the widest field per look.
+        locateFrame.saved = true; locateFrame.restoreOnLock = false;
+        locateFrame.w = roiWidth; locateFrame.h = roiHeight;
+        locateFrame.cx = roiStartX + roiWidth / 2; locateFrame.cy = roiStartY + roiHeight / 2;
+        preview.HoldViewScale(roiWidth, roiHeight);
+        applyFormat(cam.MaxWidth(), cam.MaxHeight(), roiBits,
+                    cam.MaxWidth() / 2, cam.MaxHeight() / 2, "LOCATE full");
+        const std::string ini = raduk::core::RigConfig::PublicIniPath();
+        auto iniF = [&](const char* k, double d) {
+            char b[32] = {};
+            GetPrivateProfileStringA("Rig", k, "", b, sizeof b, ini.c_str());
+            return b[0] ? std::atof(b) : d;
+        };
+        raduk::core::LocateSearch::Config c;
+        const double asPx = raduk::core::RigConfig::Get().plateScaleArcsecPx;
+        c.stepXDeg = 0.8 * cam.MaxWidth()  * asPx / 3600.0;
+        c.stepYDeg = 0.8 * cam.MaxHeight() * asPx / 3600.0;
+        c.maxRadiusDeg = iniF("LocateMaxDeg", 1.0);
+        c.timeLimitSec = iniF("LocateTimeLimitSec", 900.0);
+        c.settleSec    = iniF("LocateSettleSec", 1.0);
+        Log("[LOCATE] searching around %s: steps %.3f x %.3f deg, out to %.1f deg, %.0f s at most\n",
+            lastGoTo.name.c_str(), c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, c.timeLimitSec);
+        notifBar.NotifyInfo(L"LOCATE: searching around " + raduk::core::ToWide(lastGoTo.name));
+        locate.Start(c, std::chrono::duration<double>(
+                            std::chrono::steady_clock::now().time_since_epoch()).count());
+    };
+    mountCtrl.SetLocateCallback([&] { doLocate(); });
     window.SetReticleToggleHandler([&]()    { doReticle();          });
     window.SetClipToggleHandler([&]()       { preview.ToggleClip(); });
     window.SetQualityGraphToggleHandler([&]() { preview.ToggleQualityGraph(); });
@@ -9429,6 +9520,45 @@ static int RunApp(bool useEmulator) {
         if (lastAnalysis.valid)
             controls.UpdateAnalysis(lastAnalysis);
 
+        // Phase 176.5: LOCATE, driven from the frames themselves.
+        {
+            using LS = raduk::core::LocateSearch::State;
+            const double tNow = std::chrono::duration<double>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+            if (locate.Active()) {
+                locate.Tick(tNow);
+                if (freshAnalysis && locate.Looking())
+                    locate.OnLook(lastAnalysis.valid && lastAnalysis.centroidValid);
+            }
+            const LS st = locate.GetState();
+            if (st != locateFrame.lastState) {
+                locateFrame.lastState = st;
+                if (st == LS::Found) {
+                    // Hand to PLANET LOCK from the full frame; the owner's
+                    // frame comes back once it has locked.
+                    locateFrame.restoreOnLock = true;
+                    notifBar.NotifyInfo(L"LOCATE: found it - handing to PLANET LOCK");
+                    if (tracker.Stage() == raduk::core::AcquisitionStage::Off) doAcquireToggle();
+                } else if (st == LS::NotFound || st == LS::Aborted) {
+                    locateRestoreFrame("LOCATE ended");
+                    notifBar.NotifyWarn(L"LOCATE: not found (" + raduk::core::ToWide(locate.Reason())
+                                        + L")");
+                }
+            }
+            if (locateFrame.restoreOnLock) {
+                const auto stg = tracker.Stage();
+                if (stg == raduk::core::AcquisitionStage::Locked) {
+                    locateFrame.restoreOnLock = false;
+                    locateFrame.cx = roiStartX + roiWidth / 2;   // centred by the lock
+                    locateFrame.cy = roiStartY + roiHeight / 2;
+                    locateRestoreFrame("LOCATE locked");
+                } else if (stg == raduk::core::AcquisitionStage::Off) {
+                    locateFrame.restoreOnLock = false;          // lock refused or stopped
+                    locateRestoreFrame("LOCATE lock ended");
+                }
+            }
+        }
+
         // Phase 21: feed clip percentage to preview for clipping overlay
         if (lastAnalysis.valid)
             preview.SetClipPct(lastAnalysis.clipPct);
@@ -10046,6 +10176,10 @@ static int RunApp(bool useEmulator) {
 
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
+            // Phase 176.5: LOCATE's button. Pressable to start only when it
+            // could start; pressable to stop while it runs.
+            if (locate.Active()) mountCtrl.SetLocateState(true, L"STOP LOC");
+            else                 mountCtrl.SetLocateState(locateCanStart(nullptr), L"LOCATE");
 
             // 2026-11-24: a GoTo that "completed" with nothing in the frame.
             {
