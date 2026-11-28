@@ -18,6 +18,7 @@
 #include <commdlg.h>
 #include "../core/ToolRunner.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3
 
 #include <functional>
 #include <string>
@@ -101,12 +102,16 @@ private:
         for (int i = 0; i < kTools; ++i) SendMessageW(m_tool, CB_ADDSTRING, 0, (LPARAM)Def(i).label);
         m_hint   = mk(L"STATIC", L"", SS_LEFT, ID_HINT);
         m_file   = mk(L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, ID_FILE);
-        m_browse = mk(L"BUTTON", L"Browse…", BS_PUSHBUTTON | WS_TABSTOP, ID_BROWSE);
+        m_browse = flat::Button(m_hwnd, L"Browse\u2026", 0, 0, 10, 10, ID_BROWSE);
         m_opts   = mk(L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, ID_OPTS);
-        m_run    = mk(L"BUTTON", L"RUN", BS_DEFPUSHBUTTON | WS_TABSTOP, ID_RUN);
+        m_run    = flat::Button(m_hwnd, L"RUN", 0, 0, 10, 10, ID_RUN);
         m_out    = mk(L"EDIT", L"", WS_BORDER | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE |
                       ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL, ID_OUT);
         SendMessageW(m_out, WM_SETFONT, (WPARAM)m_mono, TRUE);
+        for (HWND h : {m_tool, m_file, m_opts, m_out, m_browse, m_run}) {
+            flat::Prepare(h);
+            SendMessageW(h, WM_SETFONT, (WPARAM)(h == m_out ? m_mono : ui), TRUE);
+        }
         SendMessageW(m_tool, CB_SETCURSEL, 0, 0);
         SelectTool(0);
         Layout();
@@ -218,6 +223,10 @@ private:
             return DefWindowProcW(hwnd, msg, wp, lp);
         }
         if (!self) return DefWindowProcW(hwnd, msg, wp, lp);
+        {   // Phase 178.3: buttons, fields and labels on the tokens.
+            LRESULT r = 0;
+            if (flat::HandleMessage(hwnd, msg, wp, lp, r)) return r;
+        }
         switch (msg) {
         case WM_SIZE: if (self->m_out) self->Layout(); return 0;
         case WM_COMMAND:
@@ -231,12 +240,6 @@ private:
             }
             break;
         case WM_TOOL_DONE: self->Done(reinterpret_cast<std::string*>(lp)); return 0;
-        case WM_CTLCOLORSTATIC: {
-            HDC dc = (HDC)wp;
-            SetTextColor(dc, Theme::NV(Theme::Rgb::TEXT));
-            SetBkColor(dc, Theme::NV(Theme::Rgb::DEEP));
-            return (LRESULT)Theme::Brush(Theme::Rgb::DEEP);
-        }
         case WM_CLOSE: ShowWindow(hwnd, SW_HIDE); return 0;   // kept, so a running tool can report
         }
         return DefWindowProcW(hwnd, msg, wp, lp);

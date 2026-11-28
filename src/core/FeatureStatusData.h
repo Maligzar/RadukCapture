@@ -8,6 +8,7 @@ inline constexpr const char* kLastSkyVersion = "3.3.86";
 inline constexpr Row kRows[] = {
     {"77", "AutoStakkert handoff", "Rig-tested", false},
     {"180", "What is proven, by evidence: the generated feature table, and REPORT confirmations", "Emulator-tested", true},
+    {"178", "One look, and nothing clipped (UI cleanup)", "Emulator-tested", true},
     {"163", "A night plan for planets and stars", "Emulator-tested", false},
     {"162", "The Moon map: by quadrant and section, over many nights", "Emulator-tested", false},
     {"157", "Reliability qualification", "Emulator-tested", false},

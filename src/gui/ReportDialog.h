@@ -30,6 +30,7 @@
 #include <string>
 
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3
 #include <commctrl.h>
 #include <utility>
 #include <vector>
@@ -116,6 +117,11 @@ public:
             }
         }
         FillList();
+        m_send   = flat::Button(m_hwnd, L"SEND", 0, 0, 10, 10, IDOK);
+        m_cancel = flat::Button(m_hwnd, L"CANCEL", 0, 0, 10, 10, IDCANCEL);
+        for (HWND h : {m_send, m_cancel}) SendMessageW(h, WM_SETFONT, (WPARAM)f, TRUE);
+        flat::Prepare(m_edit);
+        flat::Prepare(m_shots);
         m_send   = mk(L"BUTTON", L"SEND", BS_DEFPUSHBUTTON | WS_TABSTOP, IDOK);
         m_cancel = mk(L"BUTTON", L"CANCEL", BS_PUSHBUTTON | WS_TABSTOP, IDCANCEL);
         Layout();
@@ -229,12 +235,30 @@ private:
                 FillRect((HDC)wp, &r, Theme::Brush(Theme::Rgb::DEEP));
                 return 1;
             }
+            case WM_DRAWITEM:
+            case WM_CTLCOLOREDIT:
+            case WM_CTLCOLORLISTBOX:
             case WM_CTLCOLORSTATIC:
             case WM_CTLCOLORBTN: {
-                HDC dc = (HDC)wp;
-                SetTextColor(dc, Theme::NV(Theme::Rgb::TEXT));
-                SetBkColor(dc, Theme::NV(Theme::Rgb::DEEP));
-                return (LRESULT)Theme::Brush(Theme::Rgb::DEEP);
+                // Phase 178.3: the shared flat controls (the text box was a
+                // white system edit, SEND and CANCEL stock buttons).
+                LRESULT r = 0;
+                if (flat::HandleMessage(hwnd, msg, wp, lp, r)) return r;
+                break;
+            }
+            case WM_NOTIFY: {
+                // Phase 180.1: a click on a checklist row moves its mark on.
+                auto* nh = reinterpret_cast<NMHDR*>(lp);
+                if (nh && nh->idFrom == (UINT_PTR)kIdList && (nh->code == NM_CLICK || nh->code == NM_DBLCLK)) {
+                    const int i = reinterpret_cast<NMITEMACTIVATE*>(lp)->iItem;
+                    if (i >= 0 && i < (int)self->m_marks.size()) {
+                        auto& m = self->m_marks[(size_t)i].second;
+                        m = raduk::core::features::Next(m);
+                        self->RefreshMarks();
+                    }
+                    return 0;
+                }
+                break;
             }
             case WM_NOTIFY: {
                 // Phase 180.1: a click on a checklist row moves its mark on.
