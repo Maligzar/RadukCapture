@@ -65,6 +65,24 @@ public:
         m_onEmergencyStop = cb;
     }
     void SetParkCallback(std::function<void()> cb) { m_onPark = std::move(cb); }
+    // Phase 176.5: LOCATE. Fired on press; the caller starts or stops the
+    // search. The caller keeps the button's state current: enabled only
+    // with a map target and no centroid or lock (or while a search runs,
+    // so it can be pressed again to stop it), and its label.
+    void SetLocateCallback(std::function<void()> cb) { m_onLocate = std::move(cb); }
+    void SetLocateState(bool enabled, const std::wstring& label) {
+        if (!m_btnLocate) return;
+        if (enabled != m_locateEnabled) {
+            m_locateEnabled = enabled;
+            EnableWindow(m_btnLocate, enabled ? TRUE : FALSE);
+            InvalidateRect(m_btnLocate, nullptr, FALSE);
+        }
+        if (label != m_locateLabel) {
+            m_locateLabel = label;
+            SetWindowTextW(m_btnLocate, label.c_str());
+            InvalidateRect(m_btnLocate, nullptr, FALSE);
+        }
+    }
     // Phase 166.2: park's state on its own button (PARK, PARKING..., PARKED,
     // PARK FAILED, or PARK (unset) with no SkyParkAltAz), so the app shows
     // what Dash shows. Rewritten only when it changes.
@@ -225,6 +243,7 @@ private:
         ID_CANVAS_MOTION,
         ID_BTN_PARK,
         ID_LBL_RA, ID_LBL_DEC, ID_LBL_TRK,
+        ID_BTN_LOCATE,
         // Align popup
         ID_ALIGN_LIST   = 200,
         ID_ALIGN_OK     = 201,
@@ -692,10 +711,15 @@ private:
         // Align button — full width, gold accent
         // and PARK beside it (156.2a). Sharing ALIGN's row keeps every
         // other control where it was, so the measured CLIENT_H holds.
-        const int halfW = (w - 4) / 2;
-        m_btnAlign = MakeBtn(L"\u2605  ALIGN", x, y, halfW, 24, ID_BTN_ALIGN);
+        // Phase 176.5: LOCATE between them, a third of the row each, for
+        // the same reason.
+        const int thirdW = (w - 8) / 3;
+        m_btnAlign = MakeBtn(L"\u2605 ALIGN", x, y, thirdW, 24, ID_BTN_ALIGN);
         SetWindowTheme(m_btnAlign, L"", L"");
-        m_btnPark = MakeBtn(L"PARK", x + halfW + 4, y, w - halfW - 4, 24, ID_BTN_PARK);
+        m_btnLocate = MakeBtn(L"LOCATE", x + thirdW + 4, y, thirdW, 24, ID_BTN_LOCATE);
+        SetWindowTheme(m_btnLocate, L"", L"");
+        EnableWindow(m_btnLocate, FALSE);
+        m_btnPark = MakeBtn(L"PARK", x + 2 * (thirdW + 4), y, w - 2 * (thirdW + 4), 24, ID_BTN_PARK);
         SetWindowTheme(m_btnPark, L"", L"");
         y += 28;
 
@@ -1050,6 +1074,7 @@ private:
             // The work is the owner's (main.cpp), so the button and the
             // Dash command and the sky run all park the same way.
             case ID_BTN_PARK: if (self->m_onPark) self->m_onPark(); return 0;
+            case ID_BTN_LOCATE: if (self->m_onLocate) self->m_onLocate(); return 0;
             }
             return 0;
         }
@@ -1072,13 +1097,15 @@ private:
             RECT r = dis->rcItem;
             const bool down = (dis->itemState & ODS_SELECTED) != 0;
             const bool stop = (int)dis->CtlID == ID_BTN_STOP;
+            const bool off  = (dis->itemState & ODS_DISABLED) != 0;   // 176.5: LOCATE greys out
             FillRect(hdc, &r, Theme::Brush(stop ? Theme::Rgb::ACCENT4
                                          : down ? Theme::Rgb::BORDER : Theme::Rgb::PANEL));
             FrameRect(hdc, &r, Theme::Brush(Theme::Rgb::BORDER));
             wchar_t text[48] = {};
             GetWindowTextW(dis->hwndItem, text, 48);
             SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, Theme::NV(stop ? Theme::Rgb::BG_VOID : Theme::Rgb::TEXT));
+            SetTextColor(hdc, Theme::NV(stop ? Theme::Rgb::BG_VOID
+                                        : off ? Theme::Rgb::TEXT_DIM : Theme::Rgb::TEXT));
             HGDIOBJ old = SelectObject(hdc, (HFONT)SendMessageW(dis->hwndItem, WM_GETFONT, 0, 0));
             DrawTextW(hdc, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             SelectObject(hdc, old);
@@ -1193,6 +1220,10 @@ private:
     std::function<void(int, int, bool, int)>                 m_onJog;
     std::function<void()>                                    m_onEmergencyStop;
     std::function<void()>                                    m_onPark;
+    std::function<void()>                                    m_onLocate;
+    HWND         m_btnLocate = nullptr;
+    bool         m_locateEnabled = false;
+    std::wstring m_locateLabel = L"LOCATE";
     std::function<void(int)>                                 m_onRateChange;
     std::function<void(double, double, const std::string&)>  m_onAlign;
 };

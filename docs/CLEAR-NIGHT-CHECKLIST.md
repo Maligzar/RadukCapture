@@ -1477,3 +1477,13 @@ the bench already showed, so the night only has to confirm it. The plan is
     large two hours later, the single-sync model is the cause and 176.2
     is the fix. If the second `arrive` row's app alt/az is already far from
     where the target was found, the time or site is.
+
+69. **LOCATE finds a target a GoTo missed** (176.5, added 2026-11-28).
+    After a GoTo that leaves nothing in the frame, press LOCATE on the
+    MOUNT panel. The camera should go to FULL, the mount step outward in a
+    spiral, and stop on the planet once it is seen on two looks, then hand
+    to PLANET LOCK and give the original frame back once locked. Send the
+    log: the `[LOCATE]` lines say the step size, how many looks it took and
+    where it was found. Note the seconds per look (the steps are short
+    GoTos: UNVERIFIED how long the hand control takes for each), which
+    sets how far it can search in `LocateTimeLimitSec`.

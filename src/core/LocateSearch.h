@@ -1,0 +1,181 @@
+#pragma once
+// Phase 176.5: LOCATE, a search for a target that a GoTo missed.
+//
+// Two pure pieces, no I/O:
+//   LocateSpiral   -- an outward square spiral of look points, nearest
+//                     first, in sky degrees around the expected position.
+//   LocateSearch   -- step-and-look: move, settle, look at a few frames,
+//                     and stop on a centroid seen on two looks in a row,
+//                     at the radius limit, at the time limit, or on Abort.
+//
+// Why a spiral and not an S raster: a GoTo miss is most likely small, so
+// searching nearest-first finds a 0.3-degree miss in a few looks, where a
+// raster finds it only when its row comes up (plan, 176.5).
+// Why step-and-look: a planet smears into a streak while the mount moves
+// and the centroid will not find it.
+//
+// The caller owns the hardware. It turns a requested offset into a mount
+// move, says when the move is done, and reports per look whether a
+// centroid was found. tests/locate_search.cpp drives it on a simulated sky.
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace raduk::core {
+
+struct LocatePoint {
+    double dx = 0, dy = 0;   // sky degrees: dx along azimuth (on the sky), dy in altitude
+    int    ring = 0;         // 0 = the expected position itself
+};
+
+// Outward square spiral in step units: (0,0), then E, N, W, W, S, S, E, E,
+// E, ... with leg lengths 1,1,2,2,3,3,... The two axes have their own
+// step, because the full frame is not square (3840x2160 is 16:9). Points
+// more than maxRadiusDeg from the start on either axis are dropped, so the
+// search covers a rectangle of half-width maxRadiusDeg.
+inline std::vector<LocatePoint> LocateSpiral(double stepXDeg, double stepYDeg,
+                                             double maxRadiusDeg) {
+    std::vector<LocatePoint> out;
+    if (stepXDeg <= 0 || stepYDeg <= 0) return out;
+    const int maxX = (int)std::floor(maxRadiusDeg / stepXDeg + 1e-9);
+    const int maxY = (int)std::floor(maxRadiusDeg / stepYDeg + 1e-9);
+    const int maxRing = (std::max)(maxX, maxY);
+    int x = 0, y = 0;
+    out.push_back({0, 0, 0});
+    static const int dirs[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+    int d = 0;
+    for (int leg = 1; leg <= 2 * maxRing + 1; ++leg) {
+        for (int rep = 0; rep < 2; ++rep) {
+            for (int i = 0; i < leg; ++i) {
+                x += dirs[d][0]; y += dirs[d][1];
+                if (std::abs(x) <= maxX && std::abs(y) <= maxY)
+                    out.push_back({x * stepXDeg, y * stepYDeg, (std::max)(std::abs(x), std::abs(y))});
+            }
+            d = (d + 1) % 4;
+        }
+    }
+    return out;
+}
+
+class LocateSearch {
+public:
+    enum class State { Idle, Moving, Settling, Looking, Returning, Found, NotFound, Aborted };
+
+    struct Config {
+        // ~80% of the full-resolution field on each axis, so looks overlap.
+        // 3840x2160 at 0.203 "/px is 0.217 x 0.122 deg.
+        double stepXDeg     = 0.17;
+        double stepYDeg     = 0.10;
+        double maxRadiusDeg = 1.0;    // rig.ini LocateMaxDeg
+        double settleSec    = 1.0;
+        int    looksPerStep = 3;      // frames examined at each point
+        double timeLimitSec = 600.0;
+    };
+
+    // Hardware hooks, supplied by the caller.
+    // Move to (dx, dy) sky degrees from the expected position. Return false
+    // if a guard (altitude floor, cord wrap, sun) forbids that point: it is
+    // skipped, not taken.
+    std::function<bool(double dx, double dy)> moveTo;
+    std::function<bool()>                     moveDone;
+    std::function<void(const std::string&)>   log;
+
+    void Start(const Config& c, double now) {
+        m_cfg = c;
+        m_pts = LocateSpiral(c.stepXDeg, c.stepYDeg, c.maxRadiusDeg);
+        m_idx = -1; m_looks = 0; m_hitsThisStep = 0; m_prevHit = false;
+        m_skipped = 0; m_visited = 0; m_t0 = now;
+        m_state = State::Moving;
+        Advance(now);
+    }
+
+    void Abort(const std::string& why) {
+        if (Active()) { m_state = State::Aborted; m_reason = why; Say("[LOCATE] stopped: " + why); }
+    }
+
+    // Call often (e.g. every frame or 10 Hz).
+    void Tick(double now) {
+        if (!Active()) return;
+        if (now - m_t0 > m_cfg.timeLimitSec && m_state != State::Returning) {
+            m_reason = "time limit"; BeginReturn(); return;
+        }
+        if (m_state == State::Moving && moveDone && moveDone()) {
+            m_state = State::Settling; m_settleT0 = now;
+        } else if (m_state == State::Settling && now - m_settleT0 >= m_cfg.settleSec) {
+            m_state = State::Looking; m_looks = 0; m_hitsThisStep = 0;
+        } else if (m_state == State::Returning && moveDone && moveDone()) {
+            m_state = State::NotFound;
+            Say("[LOCATE] not found within " + Fmt(m_cfg.maxRadiusDeg) + " deg (" + m_reason
+                + "); back at the starting point");
+        }
+    }
+
+    // Report one examined frame while Looking.
+    void OnLook(bool centroidFound) {
+        if (m_state != State::Looking) return;
+        ++m_looks;
+        if (centroidFound) ++m_hitsThisStep;
+        if (m_looks < m_cfg.looksPerStep) return;
+        const bool hit = m_hitsThisStep * 2 > m_cfg.looksPerStep;   // a majority of the frames
+        ++m_visited;
+        if (hit && m_prevHit) {
+            m_state = State::Found;
+            Say("[LOCATE] found at " + Fmt(Cur().dx) + ", " + Fmt(Cur().dy) + " deg after "
+                + std::to_string(m_visited) + " looks");
+            return;
+        }
+        if (hit) { m_prevHit = true; m_looks = 0; m_hitsThisStep = 0; return; }  // look again, same place
+        m_prevHit = false;
+        m_state = State::Moving;
+        Advance(m_t0);
+    }
+
+    State  GetState() const { return m_state; }
+    bool   Active() const {
+        return m_state == State::Moving || m_state == State::Settling
+            || m_state == State::Looking || m_state == State::Returning;
+    }
+    bool   Looking() const { return m_state == State::Looking; }
+    int    Visited() const { return m_visited; }
+    int    Skipped() const { return m_skipped; }
+    int    TotalPoints() const { return (int)m_pts.size(); }
+    // Offset of the current (or found) point, sky degrees.
+    LocatePoint Cur() const { return (m_idx >= 0 && m_idx < (int)m_pts.size()) ? m_pts[m_idx] : LocatePoint{}; }
+    const std::string& Reason() const { return m_reason; }
+
+private:
+    void Advance(double) {
+        while (++m_idx < (int)m_pts.size()) {
+            const auto& p = m_pts[m_idx];
+            if (moveTo && moveTo(p.dx, p.dy)) return;
+            ++m_skipped;
+        }
+        m_reason = "radius limit";
+        BeginReturn();
+    }
+    void BeginReturn() {
+        m_state = State::Returning;
+        m_idx = -1;
+        if (!moveTo || !moveTo(0, 0)) {   // back to the expected position
+            m_state = State::NotFound;
+            Say("[LOCATE] not found (" + m_reason + "); could not return to the start");
+        }
+    }
+    void Say(const std::string& s) { if (log) log(s); }
+    static std::string Fmt(double v) { char b[32]; std::snprintf(b, sizeof b, "%.2f", v); return b; }
+
+    Config m_cfg;
+    std::vector<LocatePoint> m_pts;
+    int    m_idx = -1, m_looks = 0, m_hitsThisStep = 0, m_skipped = 0, m_visited = 0;
+    bool   m_prevHit = false;
+    double m_t0 = 0, m_settleT0 = 0;
+    State  m_state = State::Idle;
+    std::string m_reason;
+};
+
+} // namespace raduk::core
