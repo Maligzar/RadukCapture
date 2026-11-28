@@ -8,8 +8,8 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 38 |
-| Written, untested | 35 |
+| Emulator-tested | 39 |
+| Written, untested | 34 |
 | Planned | 15 |
 
 **NEW** means changed since the last sky night's build (3.3.86).
@@ -18,6 +18,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
+| 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested | NEW | gated 1, written 4 |
 | 163 | A night plan for planets and stars | Emulator-tested |  | gated 1, wired 1 |
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested |  | gated 1, wired 5 |
 | 157 | Reliability qualification | Emulator-tested |  | gated 2, written 5 |
@@ -55,7 +56,6 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 36 | Sensor analysis / smart histogram | Emulator-tested |  | gated 1 |
 | 35 | ADC alignment tool | Emulator-tested |  | gated 1 |
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
-| 178 | One look, and nothing clipped (UI cleanup) | Written, untested | NEW | written 4 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested | NEW | written 1 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 7 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 3 |

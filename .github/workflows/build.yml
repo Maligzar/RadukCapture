@@ -117,6 +117,13 @@ jobs:
           python tools/feature_table.py --check
           python tools/report_confirm.py --self-test
 
+      # Phase 178.3: no new stock-drawn controls (a ratchet on
+      # docs/control_style_baseline.txt; 178.3b sweeps it to nothing).
+      - name: Control style
+        run: |
+          python tools/control_style_check.py --self-test
+          python tools/control_style_check.py
+
       # Phase 166.0: the app first, Dash second. Every remote command has a
       # control in the app, or names the open stage that owes it.
       - name: App-first parity check
