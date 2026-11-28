@@ -1,6 +1,6 @@
 # Phase 176 plan: GoTo that is still right two hours later
 
-Status: PLANNED 2026-11-28. Not started.
+Status: IN PROGRESS. 176.0 and 176.1 written (3.3.94, 3.3.95).
 
 ## The owner's report
 
@@ -124,6 +124,12 @@ first).**
   RA/Dec handed to `SyncRADec`.
 - **Test.** Against published apparent positions, which are held in a
   fixture.
+- **As built (3.3.95).** Precession only, in the NexStar driver: GoTo and
+  SYNC are precessed to the date before sending, and `GetRADec` converts
+  the mount's reply back, so the app stays J2000 end to end. Nutation
+  (under 20") and aberration (under 21") are left out: both are well inside
+  a GoTo's scatter on this mount, and the planets are already handled by
+  `SkyObject.h`. Tested against Meeus 21.b and by a round trip.
 
 **176.2: the alt-az pointing model (size M, the fix).**
 - **The fit.** The six terms, by least squares, from the points 176.0
