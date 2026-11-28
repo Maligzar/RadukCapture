@@ -321,6 +321,16 @@ inline bool PassHasPeak(const std::vector<float>& sc, float minRise = 1.15f) {
 // autofocus_saturn case 9 (2026-11-22): focus 500 steps inside the sweep's
 // end, passes 12x and 16x, together; the night of 2026-11-22 23:10 was the
 // opposite: the return pass flat at 1.07x, so position explained nothing.
+// 2026-11-28 (the 2026-11-23 false SUCCESS): when the fine pass could not
+// confirm focus, the coarse peak is kept only if BOTH passes of the coarse
+// sweep saw it. On the 23rd only the outward pass had a peak (outward 181884,
+// inward none), the fine pass was unbracketed twice, and the sweep kept the
+// one-sided peak and called it SUCCESS 11,000 steps from focus. -1 is "no
+// peak" from FitDirections.
+inline bool KeepCoarseWithoutFine(int outwardPeak, int inwardPeak) {
+    return outwardPeak >= 0 && inwardPeak >= 0;
+}
+
 inline bool PassesAgree(const std::vector<float>& out, const std::vector<float>& back,
                         float minRange = 1.3f, float minCorr = 0.7f) {
     const size_t n = (std::min)(out.size(), back.size());
