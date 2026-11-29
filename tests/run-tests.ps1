@@ -162,6 +162,7 @@ $Tests = @(
     @{ Name = "target_finder";    Sources = @() }
     @{ Name = "rate_guide";       Sources = @() }
     @{ Name = "tracking_emulator"; Sources = @() }
+    @{ Name = "tracking_transit"; Sources = @() }   # phase 175.0: a lock held through the meridian
     @{ Name = "geometry_reuse"; Sources = @() }
     @{ Name = "rate_fold"; Sources = @() }
     @{ Name = "ae_rebalance"; Sources = @() }

@@ -59,7 +59,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested | NEW | written 1 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 7 |
-| 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 3 |
+| 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 4 |
 | 174 | A focus history that learns | Written, untested | NEW | written 5 |
 | 173 | RUN DARKS | Written, untested |  | written 1 |
 | 172 | A game controller, and the night's tracking fixes | Written, untested |  | written 1 |
