@@ -124,6 +124,13 @@ jobs:
           python tools/control_style_check.py --self-test
           python tools/control_style_check.py
 
+      # Phase 181: tooltips come from the Help's "Every control, in one
+      # line"; the header is current and every registered key has a tip.
+      - name: Tooltips from the Help
+        run: |
+          python tools/help_tips.py --self-test
+          python tools/help_tips.py --check
+
       # Phase 166.0: the app first, Dash second. Every remote command has a
       # control in the app, or names the open stage that owes it.
       - name: App-first parity check

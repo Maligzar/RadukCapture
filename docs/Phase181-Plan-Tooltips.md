@@ -1,6 +1,6 @@
 # Phase 181 plan: a tooltip on everything you can press, from the Help
 
-Status: PLANNED 2026-11-28. Not started.
+Status: 181.0 written 2026-11-29 (3.3.113).
 
 ## The owner's request
 
@@ -24,8 +24,9 @@ mouses over any of the features that can be interacted with."
 **One source: a tip per control, in the Help file.**
 - **Where tips are written.** A new Help section, "Every control, in one
   line", holds one line per control, under a key:
-  `<!-- tip:mount.locate --> **LOCATE** searches outward from the target in
-  a spiral when a GoTo missed. More: GOTO → LOCATE.`
+  ``- `mount.locate` **LOCATE**: searches outward ... More: Mount Controller (Floating Panel)``.
+  A list line rather than an HTML comment, as built: the Help window shows
+  the file as plain text, so a comment would show as noise.
 - **Why the Help file, as asked.** Tips and Help cannot drift apart, since
   they are the same file. The "More:" names the section the Help window
   opens at.
@@ -64,7 +65,10 @@ mouses over any of the features that can be interacted with."
 
 ## The stages
 
-**181.0: the pipeline, proved on one window (size M).**
+**181.0: the pipeline, proved on one window (size M). Written 3.3.113.**
+As built: the coverage check is in `tools/help_tips.py --check` (keys
+registered with `Add(..., "key")` against the tips), not a separate C++
+test, and it is already a CI gate for the windows tipped so far.
 - The tip syntax and the Help's "Every control" section.
 - `tools/help_tips.py` and the generated header.
 - `gui/Tooltips.h`, night colours and F1 included.

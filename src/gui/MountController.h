@@ -28,6 +28,7 @@
 #include "core/TrackingState.h"
 #include "core/RigConfig.h"
 #include "MotionMonitor.h"
+#include "Tooltips.h"         // phase 181
 
 #pragma comment(lib, "uxtheme.lib")
 #pragma comment(lib, "comctl32.lib")
@@ -89,6 +90,8 @@ public:
     // with a map target and no centroid or lock (or while a search runs,
     // so it can be pressed again to stop it), and its label.
     void SetLocateCallback(std::function<void()> cb) { m_onLocate = std::move(cb); }
+    // Phase 181: F1 opens the Help at the showing tip's section.
+    void SetHelpCallback(std::function<void(const std::string&)> cb) { m_onHelp = std::move(cb); }
     void SetLocateState(bool enabled, const std::wstring& label) {
         if (!m_btnLocate) return;
         if (enabled != m_locateEnabled) {
@@ -182,6 +185,7 @@ public:
             WindowChrome::Install(m_hwnd, cf, io);
         }
         UpdateRateButtons();
+        AddTips();   // after the chrome has shifted the controls into place
         SetTimer(m_hwnd, TIMER_READOUT, 500, nullptr);
         return true;
     }
@@ -1199,6 +1203,17 @@ private:
             return 1;
         }
 
+        case WM_NOTIFY: {   // phase 181: tooltip colours, and which tip is showing
+            LRESULT r;
+            if (self->m_tips.HandleNotify(lParam, r)) return r;
+            break;
+        }
+
+        case WM_HELP:       // phase 181: F1 opens the Help where the tip points
+            if (self->m_onHelp)
+                self->m_onHelp(self->m_tips.ShowingSection("Mount Controller (Floating Panel)"));
+            return TRUE;
+
         case WM_CLOSE:
             ShowWindow(hwnd, SW_HIDE);
             return 0;
@@ -1211,6 +1226,31 @@ private:
     }
 
     // ── Helpers ───────────────────────────────────────────────
+    // Phase 181: every control's tip, from the Help's "Every control, in
+    // one line". tools/help_tips.py --check fails on a key with no tip.
+    void AddTips() {
+        const bool on = GetPrivateProfileIntA("Rig", "Tooltips", 1,
+                            raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+        m_tips.Create(m_hwnd, on);
+        m_tips.Add(m_lblRA, "mount.radec");
+        m_tips.Add(m_lblDec, "mount.radec");
+        m_tips.Add(m_lblTrk, "mount.trk");
+        m_tips.Add(m_canvasSky, "mount.sky");
+        m_tips.Add(m_lblSky, "mount.sky_advice");
+        m_tips.Add(m_btnRate9, "mount.rate9");
+        m_tips.Add(m_btnRate8, "mount.rate_fast");
+        m_tips.Add(m_btnRate7, "mount.rate_med");
+        m_tips.Add(m_btnRate5, "mount.rate_fine");
+        m_tips.Add(m_btnN, "mount.jog");
+        m_tips.Add(m_btnS, "mount.jog");
+        m_tips.Add(m_btnE, "mount.jog");
+        m_tips.Add(m_btnW, "mount.jog");
+        m_tips.Add(m_btnStop, "mount.stop");
+        m_tips.Add(m_btnAlign, "mount.align");
+        m_tips.Add(m_btnLocate, "mount.locate");
+        m_tips.Add(m_btnPark, "mount.park");
+        m_tips.Add(m_canvasMotion, "mount.motion");
+    }
     HWND MakeBtn(const wchar_t* label, int x, int y, int w, int h, int id) {
         return CreateWindowExW(0, L"BUTTON", label,
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,      // phase 120
@@ -1260,6 +1300,8 @@ private:
     std::function<void()>                                    m_onEmergencyStop;
     std::function<void()>                                    m_onPark;
     std::function<void()>                                    m_onLocate;
+    std::function<void(const std::string&)>                  m_onHelp;    // phase 181
+    Tooltips                                                 m_tips;      // phase 181
     HWND         m_btnLocate = nullptr;
     bool         m_locateEnabled = false;
     std::wstring m_locateLabel = L"LOCATE";
