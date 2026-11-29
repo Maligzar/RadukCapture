@@ -34,6 +34,7 @@ TIP = re.compile(r"^- `([a-z0-9_.]+)` (.+?)\s+More:\s+(.+?)\s*$")
 USE = re.compile(r'\bAdd\(\s*[^;"]*?,\s*"([a-z0-9_.]+)"\s*\)')
 # A row of a Tooltips::ById table: { ID_BTN_ZOOM, "panel.zoom" } (181.1). A
 # dot in the key keeps ordinary {name, "text"} tables out.
+USE_KEY = re.compile(r'\bTipKey\(\s*"([a-z0-9_.]+)"\s*\)')   # 181.3: hover tips
 USE_ROW = re.compile(r'\{\s*[A-Za-z_][\w:]*\s*(?:\+\s*\d+\s*)?,\s*"([a-z0-9_]+\.[a-z0-9_.]+)"\s*\}')
 
 
@@ -103,7 +104,7 @@ def used_keys(root=ROOT):
             if f.endswith((".h", ".cpp")) and f != "HelpTips.h":
                 p = os.path.join(d, f)
                 text = strip_comments(open(p, encoding="utf-8", errors="replace").read())
-                for k in USE.findall(text) + USE_ROW.findall(text):
+                for k in USE.findall(text) + USE_ROW.findall(text) + USE_KEY.findall(text):
                     keys.setdefault(k, os.path.relpath(p, root).replace("\\", "/"))
     return keys
 
@@ -137,6 +138,7 @@ def self_test():
     ok(USE_ROW.findall('{ ID_BTN_ZOOM, "panel.zoom" }, {kTabFirstId + 2, "panel.tab_mount"}') ==
        ["panel.zoom", "panel.tab_mount"], "rows of an id table are found")
     ok(USE_ROW.findall('{"FX", "normal"}, {ID_X, "plain"}') == [], "tables without a dotted key are not")
+    ok(USE_KEY.findall('return Tooltips::TipKey("sky.planet");') == ["sky.planet"], "a hover key is found")
     ok(coverage([("a", "", "")], {"a": "f"}) == [], "matched keys pass")
     ok(len(coverage([("a", "", "")], {"b": "f"})) == 2, "a missing tip and an unused tip both fail")
     print("SELF-TEST " + ("PASSED" if not fails else "FAILED"))

@@ -1,6 +1,6 @@
 # Phase 181 plan: a tooltip on everything you can press, from the Help
 
-Status: 181.0 written 2026-11-29 (3.3.113); 181.1 written (3.3.114); 181.2a written (3.3.115); 181.2b written (3.3.116).
+Status: 181.0 written 2026-11-29 (3.3.113); 181.1 written (3.3.114); 181.2a written (3.3.115); 181.2b written (3.3.116); 181.3 written (3.3.117), less the preview panels and the Moon map.
 
 ## The owner's request
 
@@ -92,7 +92,9 @@ Moon maps are painted, with no child controls, so they are 181.3's.
 - GoTo, both sky maps, the Moon map, TOOLS, REPORT, Sky Run, Weather,
   Help, the assistant and the dialogs.
 
-**181.3: painted regions (size S).**
+**181.3: painted regions (size S).** Written 3.3.117 for the sky map and
+the status strip (`Tooltips::AddHover`, keys as `TipKey("...")`). The
+histogram and temperature panels and the Moon map are 181.3b.
 - Things with no window of their own get hit regions:
   - the sky map's planets and its mount crosshair;
   - the motion plot;

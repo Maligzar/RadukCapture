@@ -304,7 +304,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 36 | Sensor analysis / smart histogram | Emulator-tested |  | gated 1 |
 | 35 | ADC alignment tool | Emulator-tested |  | gated 1 |
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
-| 181 | A tooltip on every control, from the Help | Written, untested | NEW | written 4 |
+| 181 | A tooltip on every control, from the Help | Written, untested | NEW | written 5 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested | NEW | written 1 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 7 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 3 |
