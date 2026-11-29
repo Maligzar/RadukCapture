@@ -59,6 +59,7 @@
 #include <cmath>
 #include <map>
 #include "../core/TextConv.h"
+#include "Tooltips.h"   // phase 181.3b
 
 #pragma comment(lib, "d2d1.lib")
 #pragma comment(lib, "dwrite.lib")
@@ -100,6 +101,9 @@ public:
             m_chrome.Attach(m_hwnd, f);
         }
         ShowWindow(m_hwnd, SW_HIDE);    // a job for some nights, not every night
+        // Phase 181.3b: hover tips, from the same rectangles a click uses.
+        m_tips.Create(m_hwnd);
+        m_tips.AddHover([this](POINT p) { return TipKeyAt(p.x, p.y); });
         return true;
     }
 
@@ -636,6 +640,27 @@ private:
         }
     }
 
+    // Phase 181.3b: the tip for a point, checked in the order OnDown checks.
+    const char* TipKeyAt(int x, int y) const {
+        if (m_dragging) return nullptr;
+        if (Inside(m_conf[0], x, y)) return Tooltips::TipKey("moon.new_confirm");
+        if (Inside(m_conf[1], x, y)) return Tooltips::TipKey("moon.new_cancel");
+        static const char* const kTop[kTopCount] = {
+            Tooltips::TipKey("moon.archive"), Tooltips::TipKey("moon.archive"),
+            Tooltips::TipKey("moon.back"), Tooltips::TipKey("moon.new") };
+        for (int i = 0; i < kTopCount; ++i) if (Inside(m_top[i], x, y)) return kTop[i];
+        static const char* const kBtn[kButtonCount] = {
+            Tooltips::TipKey("moon.goto"), Tooltips::TipKey("moon.mark"),
+            Tooltips::TipKey("moon.clear"), Tooltips::TipKey("moon.start") };
+        for (int i = 0; i < kButtonCount; ++i) if (Inside(m_btn[i], x, y)) return kBtn[i];
+        if (!Inside(m_view, x, y)) return nullptr;
+        if (m_r > 0.0f) {
+            const double dx = (x - m_cx) / m_r, dy = (m_cy - y) / m_r;
+            if (dx * dx + dy * dy <= 1.0) return Tooltips::TipKey("moon.section");
+        }
+        return Tooltips::TipKey("moon.view");
+    }
+
     static bool Inside(const D2D1_RECT_F& r, int x, int y) {
         return r.right > r.left && x >= r.left && x < r.right && y >= r.top && y < r.bottom;
     }
@@ -765,6 +790,7 @@ private:
     D2D1_RECT_F             m_btn[kButtonCount] = {};
     D2D1_RECT_F             m_top[kTopCount] = {};
     D2D1_RECT_F             m_conf[2] = {};
+    Tooltips                m_tips;               // phase 181.3b
     const raduk::app::MoonMapController* m_model = nullptr;
     const raduk::sky::LunarGazetteer*    m_gz = nullptr;
     int                                  m_labelSide = -1;

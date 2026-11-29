@@ -1236,6 +1236,7 @@ void PreviewRenderer::DrawSidePanels(const raduk::core::AnalysisResult& analysis
     const float pw = (float)previewWidth;
     const float ph = (float)(windowHeight - statusBarHeight);
 
+    m_histRect = m_tempRect = D2D1::RectF(0, 0, 0, 0);   // 181.3b: none until drawn
     const float PANEL_W = 268.0f;
     const float HIST_H  = 104.0f;
     const float TEMP_H  = 116.0f;
@@ -1275,6 +1276,8 @@ void PreviewRenderer::DrawSidePanels(const raduk::core::AnalysisResult& analysis
     DrawHistogramPanel(analysis, analysisValid,
                        px + MARGIN, histY, PANEL_W, HIST_H);
     DrawTempPanel(px + pw - PANEL_W - MARGIN, tempY, PANEL_W, TEMP_H);
+    m_histRect = D2D1::RectF(px + MARGIN, histY, px + MARGIN + PANEL_W, histY + HIST_H);
+    m_tempRect = D2D1::RectF(px + pw - PANEL_W - MARGIN, tempY, px + pw - MARGIN, tempY + TEMP_H);
 }
 
 void PreviewRenderer::DrawHistogramPanel(const raduk::core::AnalysisResult& a,
