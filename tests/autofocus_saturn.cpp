@@ -96,7 +96,7 @@ static int Run(int start, bool capped, std::string& msg, double fadePerSec = 0.0
     p.finalDir = o.dir;
     af.SetParams(p);
     af.SetLogger([](const char* s) {
-        if (std::strstr(s, "scores corrected")) g_fadeCorrected.fetch_add(1);
+        if (std::strstr(s, "scores detrended")) g_fadeCorrected.fetch_add(1);   // 161.4a's repeat check
         // Every line, as before phase 155 sent Emit to the sink alone:
         // the V-curve and the A/B are what a CI failure is read from.
         std::printf("%s", s);
@@ -127,10 +127,19 @@ static int Run(int start, bool capped, std::string& msg, double fadePerSec = 0.0
         }
     });
     af.Start(start, o.fineOnly);
-    for (int i = 0; i < 6000 && !done.load(); ++i)
+    // How long the harness waits for a run to finish: five minutes. It was
+    // one. That is a wait, not a tolerance: on a Windows runner the
+    // emulated motor is about ten times slower than under wine (Sleep(1)
+    // is the 15.6 ms timer tick), a run from 8000 steps off with three
+    // sweeps takes most of a minute there, and since 161.4a the fine pass
+    // reverses at every point. When the wait ran out the routine was
+    // destroyed mid-sweep and the position it happened to be at was
+    // judged as its answer ("Aborted by user", +1000 steps).
+    for (int i = 0; i < 30000 && !done.load(); ++i)
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     feed.store(false);
     feeder.join();
+    if (!done.load()) { ++g_fail; std::printf("  FAIL the run from %d did not finish in five minutes\n", start); }
     msg = res.message;
     if (measured) *measured = af.MeasuredBacklash();
     return f.GetOpticalPosition();
@@ -294,10 +303,13 @@ int main() {
             std::printf("   from %d ended %+d from focus %s\n", st, end - kFocus, m.c_str());
             worst = (std::max)(worst, std::abs(end - kFocus));
         }
-        std::printf("   fine passes corrected for a fade: %d\n", g_fadeCorrected.load());
-        CHECK(g_fadeCorrected.load() >= 1, "the fade was never seen and corrected");
+        // Phase 161.4: the fine pass visits its points centre-out and
+        // detrends a steady change in the logarithm. Whether it had to
+        // depends on how long the pass ran on this machine; what is
+        // asserted is the result.
+        std::printf("   fine passes detrended for a steady change: %d\n", g_fadeCorrected.load());
         CHECK(diagCorrected == g_fadeCorrected.load(),
-              "155.4b: every corrected fade is recorded (%d recorded, %d logged)", diagCorrected, g_fadeCorrected.load());
+              "155.4b: every detrended pass is recorded (%d recorded, %d logged)", diagCorrected, g_fadeCorrected.load());
         CHECK(worst <= 150, "a fade inside the fine pass: worst %d steps from focus", worst);
     }
 

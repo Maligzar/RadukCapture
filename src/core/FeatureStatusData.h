@@ -61,7 +61,7 @@ inline constexpr Row kRows[] = {
     {"167", "Autofocus that a donut cannot fool", "Written, untested", false},
     {"166", "The app first, Dash second", "Written, untested", false},
     {"165", "The sky's weather without Leoben", "Written, untested", false},
-    {"161", "Focus that is safe, calibrated and stated with an error bar", "Written, untested", false},
+    {"161", "Focus that is safe, calibrated and stated with an error bar", "Written, untested", true},
     {"159", "QHY cameras", "Written, untested", false},
     {"156", "An unattended live-sky test run, handed to Claude Code", "Written, untested", false},
     {"155", "Turning \"unproven\" into a number, and hygiene", "Written, untested", false},
