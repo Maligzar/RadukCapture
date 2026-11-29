@@ -1,0 +1,140 @@
+#pragma once
+// ============================================================
+// Tooltips.h -- phase 181: a tooltip on every control, from the Help
+//
+// The tip text is not written here. It is one line per control in the
+// Help's section "Every control, in one line", compiled into
+// core/HelpTips.h by tools/help_tips.py, so a tip and the Help cannot
+// drift apart. A window registers each control under its key:
+//
+//   m_tips.Create(m_hwnd, enabled);
+//   m_tips.Add(m_btnLocate, "mount.locate");
+//
+// forwards WM_NOTIFY (so the colours follow night vision, and F1 knows
+// which tip is showing):
+//
+//   case WM_NOTIFY: { LRESULT r; if (m_tips.HandleNotify(lp, r)) return r; break; }
+//
+// and on WM_HELP opens the Help at m_tips.ShowingSection().
+//
+// Each control is registered twice: as itself, and as its rectangle on
+// the parent. A disabled control gets no mouse messages (they go to the
+// parent), and a disabled button is exactly the one whose purpose a
+// reader wonders about, so the rectangle covers it. Register after the
+// window's layout has settled; a control that moves later keeps its tip
+// as itself but its rectangle stays where it was.
+// ============================================================
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commctrl.h>
+#include <uxtheme.h>
+#include <deque>
+#include <string>
+#include <vector>
+#include "core/HelpTips.h"
+#include "gui/Theme.h"
+
+#pragma comment(lib, "comctl32.lib")
+
+namespace raduk::gui {
+
+class Tooltips {
+public:
+    // enabled: rig.ini [Rig] Tooltips (default 1). Off, Add does nothing.
+    void Create(HWND parent, bool enabled = true) {
+        m_parent = parent;
+        if (!enabled || !parent || m_tip) return;
+        m_tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+                                WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+                                CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                                parent, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!m_tip) return;
+        SetWindowTheme(m_tip, L"", L"");   // without its visual style the colours apply
+        SendMessageW(m_tip, TTM_SETMAXTIPWIDTH, 0, 320);
+        ApplyColours();
+    }
+
+    // False when the key has no tip (tools/help_tips.py --check fails on
+    // that in CI, so it only happens in a build that skipped the check).
+    bool Add(HWND control, const char* key) {
+        if (!m_tip || !control) return false;
+        const auto* t = core::helptips::Find(key);
+        if (!t) return false;
+        m_text.push_back(Wide(t->text));
+        Entry e{control, t};
+        m_entries.push_back(e);
+        const UINT_PTR index = m_entries.size();   // rectangle tools: 1, 2, ...
+
+        TTTOOLINFOW ti{};
+        ti.cbSize = TTTOOLINFOW_V2_SIZE;
+        ti.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        ti.hwnd = m_parent;
+        ti.uId = (UINT_PTR)control;
+        ti.lpszText = const_cast<LPWSTR>(m_text.back().c_str());
+        SendMessageW(m_tip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+
+        RECT r{};
+        GetWindowRect(control, &r);
+        MapWindowPoints(nullptr, m_parent, reinterpret_cast<POINT*>(&r), 2);
+        TTTOOLINFOW tr{};
+        tr.cbSize = TTTOOLINFOW_V2_SIZE;
+        tr.uFlags = TTF_SUBCLASS;
+        tr.hwnd = m_parent;
+        tr.uId = index;
+        tr.rect = r;
+        tr.lpszText = ti.lpszText;
+        SendMessageW(m_tip, TTM_ADDTOOLW, 0, (LPARAM)&tr);
+        return true;
+    }
+
+    // From the parent's WM_NOTIFY. Colours are set as each tip appears,
+    // so a switch to night vision reaches the next one.
+    bool HandleNotify(LPARAM lp, LRESULT& out) {
+        auto* nh = reinterpret_cast<NMHDR*>(lp);
+        if (!m_tip || !nh || nh->hwndFrom != m_tip) return false;
+        if (nh->code == TTN_SHOW) {
+            ApplyColours();
+            m_showing = Lookup(nh->idFrom);
+            out = FALSE;   // let the tooltip place itself
+            return true;
+        }
+        if (nh->code == TTN_POP) { m_showing = nullptr; out = 0; return true; }
+        return false;
+    }
+
+    // The Help heading for F1, or fallback when no tip is showing.
+    std::string ShowingSection(const char* fallback) const {
+        return m_showing ? std::string(m_showing->section) : std::string(fallback ? fallback : "");
+    }
+    bool IsActive() const { return m_tip != nullptr; }
+    size_t Count() const { return m_entries.size(); }
+
+private:
+    struct Entry { HWND control; const core::helptips::Tip* tip; };
+
+    const core::helptips::Tip* Lookup(UINT_PTR id) const {
+        if (id >= 1 && id <= m_entries.size()) return m_entries[id - 1].tip;
+        for (const auto& e : m_entries) if ((UINT_PTR)e.control == id) return e.tip;
+        return nullptr;
+    }
+    void ApplyColours() {
+        SendMessageW(m_tip, TTM_SETTIPBKCOLOR, (WPARAM)Theme::NV(Theme::Rgb::PANEL), 0);
+        SendMessageW(m_tip, TTM_SETTIPTEXTCOLOR, (WPARAM)Theme::NV(Theme::Rgb::TEXT), 0);
+    }
+    static std::wstring Wide(const char* s) {
+        const int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
+        std::wstring w(n > 0 ? n - 1 : 0, L'\0');
+        if (n > 1) MultiByteToWideChar(CP_UTF8, 0, s, -1, &w[0], n);
+        return w;
+    }
+
+    HWND m_parent = nullptr;
+    HWND m_tip = nullptr;
+    std::vector<Entry> m_entries;
+    std::deque<std::wstring> m_text;   // a deque: pointers into it stay valid as it grows
+    const core::helptips::Tip* m_showing = nullptr;
+};
+
+} // namespace raduk::gui

@@ -3085,6 +3085,31 @@ a SER file cannot change format part-way through. Set the format first.
 
 ---
 
+## Every control, in one line
+
+Hover over a control and its line from here appears as a tooltip; press
+**F1** while it shows and this Help opens at the section named after
+"More:". The tooltips are compiled from this list (phase 181), so what you
+read here is exactly what the app says. `rig.ini` `[Rig] Tooltips=0`
+turns them off. Windows are added one at a time; MOUNT CONTROL is first.
+
+### MOUNT CONTROL
+
+- `mount.radec` **RA / Dec**: where the mount says it points, read every half second. Dashes mean no mount is connected. More: Mount Controller (Floating Panel)
+- `mount.trk` **TRK**: who is tracking. ALT/AZ is the hand control, APP (lock) is PLANET LOCK driving the axes, OFF is nothing, and ? means not confirmed yet. More: Mount Controller (Floating Panel)
+- `mount.sky` **The lamp**: how good the sky is where the scope points, from the target's altitude and the air it looks through. It reads PRIME, GOOD, MARGINAL, POOR or TOO LOW. More: Mount Controller (Floating Panel)
+- `mount.sky_advice` **The advice line**: how long until the target's best window, or how much of it is left. More: Mount Controller (Floating Panel)
+- `mount.rate9` **9x**: the fastest slew rate, for big moves. Also sets the speed of the arrow keys. More: Mount Controller (Floating Panel)
+- `mount.rate_fast` **FAST**: a quick slew rate, for crossing the frame. Also sets the arrow keys' speed. More: Mount Controller (Floating Panel)
+- `mount.rate_med` **MED**: a middle slew rate, for centring. Also sets the arrow keys' speed. More: Mount Controller (Floating Panel)
+- `mount.rate_fine` **FINE**: the slowest rate, a few arcseconds a press, for final centring. Also sets the arrow keys' speed. More: Mount Controller (Floating Panel)
+- `mount.jog` **N / S / E / W**: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same. More: Mount Controller (Floating Panel)
+- `mount.stop` **STOP**: halts all movement at once, and ends a LOCATE search. The Space key does the same. More: Mount Controller (Floating Panel)
+- `mount.align` **ALIGN**: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first. More: Mount Controller (Floating Panel)
+- `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, with the mount still and no target in view. More: Mount Controller (Floating Panel)
+- `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
+- `mount.motion` **Motion plot**: where the scope actually moved over the last ten seconds, and how fast. CAMERA uses the planet in the image; MOUNT means the planet is out of the frame. More: Motion plot (v1.2.1)
+
 ## What is not built yet
 
 Listed so nobody goes looking for it, and so the assistant does not promise
@@ -3340,6 +3365,7 @@ real site is stored. Most of it is written for you.
 | `AdvisoryIntervalS` | Seconds between advice checks; 30-3600, default 180. |
 | `LastRoiWidth` / `LastRoiHeight` / `LastBitDepth` | Capture format to restore at launch. See **What is remembered between sessions**. |
 | `LastGain` / `LastExposureMs` / `LastGamma` / `LastWbRed` / `LastWbBlue` / `LastUsb` | Camera state to restore. Each is ignored individually if out of range. |
+| `Tooltips` | `0` turns off the tooltips (phase 181). Default `1`. |
 | `WsToken` | The browser dashboard's access token. Generated on first launch; see **The browser dashboard**. Delete the line to have a new one made. Never paste it anywhere public. |
 | `WsLan` | `1` = the dashboard server listens on the home network too, not only this PC. Off by default. See **From another device on your home network**. |
 | `WsLanOpen` | `1` = a device on the home network (a private address) needs no token. Only with `WsLan=1`. This PC and outside addresses still need it. |
@@ -3691,6 +3717,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.113 | 181.0 | **Tooltips, starting with MOUNT CONTROL.** Hover over any control on MOUNT CONTROL (a button, the readouts, the lamp, the motion plot) and a line says what it does; press F1 while it shows and Help opens at the section that explains it. Even a greyed-out button such as LOCATE shows its tip, so you can see why it is waiting. The lines come from a new Help section, "Every control, in one line", which also reads as a quick reference. Tooltips follow night vision. `rig.ini` `[Rig] Tooltips=0` turns them off. The other windows follow in 181.1 and 181.2. |
 | 3.3.112 | 178 fix | **The build works again.** Merging the 178 branches left REPORT with a duplicated click handler (the build stopped with "case value already used") and two plain buttons drawn on top of its styled ones. Both are gone, and the build check script and the feature table were repaired. Nothing new for you to see. |
 | 3.3.111 | 178.3b | **No system-grey buttons or white boxes left.** The AI assistant, Help, the object panel, rig setup, the site dialog, the readiness check, the align helper, MOUNT CONTROL's align list and the startup and settings dialogs now draw their buttons, text boxes and lists in the app's own style, red in night vision like the rest. The build check that counts system-style controls now allows none at all. |
 | 3.3.110 | 178.3a | **One look for buttons, fields and lists.** The TOOLS and REPORT windows lose their white system text boxes and grey system buttons: everything in them is drawn in the app's own style, and goes red in night vision with the rest. The same style is now one shared piece (`gui/FlatControls.h`) for every window, and a build check stops any new window from bringing the system style back. Nine older windows still to convert are listed in `docs/control_style_baseline.txt`; 178.3b does them. |
