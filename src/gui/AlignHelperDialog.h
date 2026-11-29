@@ -26,6 +26,7 @@
 #include <string>
 #include "core/RigConfig.h"
 #include "core/AlignGuide.h"
+#include "Tooltips.h"   // phase 181.2b
 
 namespace raduk::gui {
 
@@ -179,6 +180,16 @@ inline bool ShowQuickAlignHelper(HWND owner, HWND panel) {
     SetForegroundWindow(dlg);
     SetFocus(combo);
 
+    // Phase 181.2b: each control's tip, from the Help's "Every control,
+    // in one line". Lives until the dialog is destroyed below.
+    Tooltips tips;
+    tips.Create(dlg);
+    {
+        static const Tooltips::ById kTips[] = {
+            {ID_DIR, "align.direction"}, {ID_DONE, "align.done"}, {ID_NEVER, "align.never"},
+        };
+        tips.AddAll(kTips);
+    }
     MSG msg = {};
     while (!st.done) {
         if (!GetMessageW(&msg, nullptr, 0, 0)) break;

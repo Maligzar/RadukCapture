@@ -34,6 +34,7 @@
 #include <vector>
 #include <algorithm>
 #include "core/Readiness.h"
+#include "Tooltips.h"   // phase 181.2b
 
 namespace raduk::gui {
 
@@ -360,6 +361,18 @@ inline bool ShowReadinessDialog(
     SetForegroundWindow(dlg);
     SetFocus(dlg);
 
+    // Phase 181.2b: each control's tip, from the Help's "Every control,
+    // in one line". Lives until the dialog is destroyed below.
+    Tooltips tips;
+    tips.Create(dlg);
+    {
+        static const Tooltips::ById kTips[] = {
+            {ID_LIST, "ready.list"}, {ID_ADC, "ready.adc"}, {ID_HELP, "ready.explain"},
+            {ID_RECHECK, "ready.recheck"}, {ID_CONTINUE, "ready.continue"},
+        };
+        tips.AddAll(kTips);
+        for (HWND h : ticks) tips.Add(h, "ready.tick");
+    }
     MSG msg = {};
     while (!st.done) {
         if (!GetMessageW(&msg, nullptr, 0, 0)) break;
