@@ -7,7 +7,8 @@ talking to each device directly: the ASI SDK for the camera, the EAF SDK for
 the focuser, and for the mount, ASCOM through CPWI when it is installed, else
 the raw NexStar serial command set. It never needs an internet connection.
 
-**Version 3.3** (3.3.15 at the last update; source release; the title bar shows the exact build).
+**Alpha** (first tag [`v3.3.125-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.3.125-alpha.1), a source pre-release; the title bar shows the exact build and the stage). Not open to testers yet.
+**What has been shown, and how**, phase by phase, is on **[Feature Status](Feature-Status)**: generated from the evidence, so a feature tried only in the emulator never reads like one shown under the sky. At 3.3.125 none is yet confirmed under the sky.
 Planetary imaging comes first. Deep sky and stars, with the ASI678MC and the
 ZWO cameras that follow it, are planned. See
 [Roadmap and Phase History](Roadmap-and-Phase-History#planned-from-2026-11-13).
@@ -24,6 +25,7 @@ and [`RadukCapture-Help.md`](https://github.com/Maligzar/Raduk-Capture/blob/mast
 | If you want to | Read |
 |----------------|------|
 | Understand what this is and why it exists | **[Overview](Overview)** |
+| Know what has actually been shown to work, and how | **[Feature Status](Feature-Status)** |
 | Know how this compares to SharpCap, FireCapture and the rest | **[Comparison With Other Software](Comparison-With-Other-Software)** |
 | Build and run it tonight, with or without hardware | **[Getting Started](Getting-Started)** |
 | See how the whole thing fits together | **[Architecture Overview](Architecture-Overview)** |
