@@ -3093,7 +3093,8 @@ Hover over a control and its line from here appears as a tooltip; press
 read here is exactly what the app says. `rig.ini` `[Rig] Tooltips=0`
 turns them off. Windows are added one at a time: MOUNT CONTROL, the rail,
 the toolbar and the control panel, then GoTo, TOOLS, REPORT, Help, the
-assistant and the dialogs.
+assistant and the dialogs, then the sky map and the status bar, which
+are drawn rather than made of controls.
 
 ### MOUNT CONTROL
 
@@ -3277,6 +3278,31 @@ assistant and the dialogs.
 - `objinfo.text` **Object details**: what the object is, where it is now, and when it is best placed. More: GoTo Panel (`G` key)
 - `objinfo.goto` **GoTo Object**: loads the object's profile and slews to it. More: GoTo Panel (`G` key)
 - `objinfo.close` **Close**: closes this panel. More: GoTo Panel (`G` key)
+
+### SKY MAP
+
+- `sky.map` **The sky map**: the sky from your site now. Drag to pan, scroll to zoom, right-click empty sky to reset the view. Click an object to GoTo it, right-click it for its details. More: Putting the Sky Map on its own screen (v1.2.4)
+- `sky.planet` **A planet**: click for a GoTo, after a confirmation; right-click for its details. More: Putting the Sky Map on its own screen (v1.2.4)
+- `sky.moon` **The Moon**: click for a GoTo, after a confirmation; right-click for its details. Key Y opens the Moon map. More: Putting the Sky Map on its own screen (v1.2.4)
+- `sky.sun` **The Sun**: shown so you know where it is. Never point the telescope at it without a proper solar filter. More: Read this first — safety
+- `sky.star` **A star**: a bright star, useful for ALIGN and for plate-solving. Click for a GoTo; right-click for its details. More: Putting the Sky Map on its own screen (v1.2.4)
+- `sky.deep_sky` **A deep-sky object**: a Messier or NGC object. Click for a GoTo; right-click for its details. More: Putting the Sky Map on its own screen (v1.2.4)
+- `sky.satellite` **A satellite**, sunlit. Click to follow its next pass. More: GoTo Panel (`G` key)
+- `sky.jpl` **A JPL target**, such as an asteroid or a comet. Click to follow it. More: GoTo Panel (`G` key)
+- `sky.mount` **Where the telescope points**: the green crosshair, corrected by the pointing model, and the camera's field around it. More: GoTo Panel (`G` key)
+- `sky.model_point` **A pointing-model point**: where an ALIGN, solve or lock taught the model, labelled with its error left after the fit, in arcminutes. More: GoTo Panel (`G` key)
+
+### STATUS BAR
+
+- `status.mode` **LIVE / EMU**: LIVE is the real hardware; EMU is the emulator. More: Emulator test switches
+- `status.fps` **FPS**: frames a second arriving from the camera. More: STATUS
+- `status.drops` **DROPS**: frames lost because the disk or the buffer could not keep up. It should stay at 0 while recording. More: Frames dropping (LOST > 0)
+- `status.format` **Format**: the frame size and bit depth being captured. More: Getting the field back (capture format)
+- `status.mount` **Mount**: where the mount says it points, and whether it is tracking. More: TELESCOPE
+- `status.focuser` **EAF**: the focuser's position in steps, and MOVING while it moves. More: FOCUSER
+- `status.temps` **CAM / FOC**: the camera sensor's temperature, and the focuser's. More: STATUS
+- `status.clock` **Clock**: the time now, from the PC's clock, which is the one the app trusts. More: STATUS
+- `status.profile` **Profile**: the target profile in use. More: Profiles
 
 ## What is not built yet
 
@@ -3885,6 +3911,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.117 | 181.3 | **Tooltips on the sky map and the status bar.** Hover over anything on the sky map (a planet, a star, a satellite, the green mount crosshair, a pointing-model point, or empty sky) and a tip says what it is and what a click does. Each readout along the status bar (FPS, DROPS, format, mount, focuser, temperatures, clock, profile) says what it means. F1 over any of them opens the Help. 178 tips. |
 | 3.3.116 | 181.2b | **Tooltips on the dialogs.** The readiness check, rig setup, the site dialog, the align helper and the object panel now have tips on every box, tick and button. 159 tips. The sky map, Moon map and status readouts, which are drawn rather than made of controls, come next (181.3). |
 | 3.3.115 | 181.2a | **Tooltips on GoTo, TOOLS, REPORT, Help and the assistant.** Every button, box, list and tab in those windows has a tip, and F1 over any tip, in any window, opens the Help at its section. 136 tips so far. |
 | 3.3.114 | 181.1 | **Tooltips on the control panel, the rail and the toolbar.** Every button, slider, box and list on the four tabs, the thirteen rail buttons and the view and capture-format rows now has a one-line tip, and F1 over a tip opens the Help at its section. Tips follow the panel as it scrolls and switches tabs, and greyed-out buttons still show theirs. 95 tips in all so far, listed in the Help under "Every control, in one line". |

@@ -4003,6 +4003,7 @@ static int RunApp(bool useEmulator) {
     statusBar.Init(statusStrip.Target(), window.DWriteFactory());
     statusBar.SetEmulatorMode(useEmulator);
     statusBar.SetProfile("Jupiter");
+    statusStrip.AddTips(statusBar);   // phase 181.3: hover tips on the fields
 
     // ── Preview renderer ───────────────────────────────────────
     PreviewRenderer preview;

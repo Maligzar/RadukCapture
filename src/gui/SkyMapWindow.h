@@ -49,6 +49,7 @@
 #include "../sky/SkyObject.h"
 #include "../core/IMount.h"
 #include "../core/RigConfig.h"
+#include "Tooltips.h"   // phase 181.3
 
 namespace raduk::gui {
 
@@ -228,6 +229,10 @@ public:
         // put the observing site on that console to about 11 metres.
         // One decimal is ~11 km: a town, not a house.
         printf("[SkyMap] Created %dx%d  lat=%.1f lon=%.1f\n", w, h, OBS_LAT, OBS_LON);
+        // Phase 181.3: what is under the mouse, from the same hit test a
+        // click uses; tips from the Help's "Every control, in one line".
+        m_tips.Create(m_hwnd);
+        m_tips.AddHover([this](POINT p) { return TipKeyAt((float)p.x, (float)p.y - (float)m_chrome.CaptionHeight()); });
         return true;
     }
 
@@ -1305,6 +1310,36 @@ private:
         }
     }
 
+    // Phase 181.3: the tip for a point on the map, in map coordinates.
+    const char* TipKeyAt(float mx, float my) const {
+        if (m_dragging || m_confirmActive) return nullptr;
+        const int idx = HitTest(mx, my);
+        if (idx >= 0) {
+            const std::string& t = m_objects[idx].type;
+            if (t == "Planet")  return Tooltips::TipKey("sky.planet");
+            if (t == "Moon")    return Tooltips::TipKey("sky.moon");
+            if (t == "Sun")     return Tooltips::TipKey("sky.sun");
+            if (t == "Star")    return Tooltips::TipKey("sky.star");
+            if (t == "SAT")     return Tooltips::TipKey("sky.satellite");
+            if (t == "NEO")     return Tooltips::TipKey("sky.jpl");
+            return Tooltips::TipKey("sky.deep_sky");
+        }
+        auto within = [&](double alt, double az, float r) {   // not "near": a windows.h macro
+            float px, py;
+            AltAzToXY(alt, az, px, py);
+            const float dx = px - mx, dy = py - my;
+            return dx * dx + dy * dy <= r * r;
+        };
+        if (m_mountValid) {
+            double alt, az;
+            RADecToAltAz(m_mountRA, m_mountDec, LST(), OBS_LAT, alt, az);
+            if (alt > -5.0 && within(alt, az, 14.0f)) return Tooltips::TipKey("sky.mount");
+        }
+        for (const auto& p : m_modelPts)
+            if (p.alt >= -5.0 && within(p.alt, p.az, 8.0f)) return Tooltips::TipKey("sky.model_point");
+        return Tooltips::TipKey("sky.map");
+    }
+
     // ── Hit testing — find object nearest to click ─────────────
     int HitTest(float mx, float my) const {
         float bestDist = 18.0f; // pixels, click radius
@@ -1693,6 +1728,7 @@ private:
 
     // Interaction
     int m_hoverIdx    = -1;
+    Tooltips m_tips;   // phase 181.3
 
     // Click-to-confirm popup state (Phase 6.5.1)
     bool        m_confirmActive = false; // popup visible

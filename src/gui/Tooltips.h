@@ -62,6 +62,8 @@ public:
             if (IsWindow(m_tip)) DestroyWindow(m_tip);
             m_tip = nullptr;
             m_entries.clear();
+            m_hoverFn = nullptr;
+            m_hoverTip = nullptr;
             m_text.clear();
             m_showing = nullptr;
         }
@@ -81,6 +83,8 @@ public:
     // A table of control ids and keys, for a window that names its
     // controls by id: { ID_BTN_ZOOM, "panel.zoom" }.
     struct ById { int id; const char* key; };
+    // A key named in code rather than in a table (181.3's hover tips).
+    static constexpr const char* TipKey(const char* k) { return k; }
     template <size_t N> int AddAll(const ById (&t)[N]) {
         int n = 0;
         for (const auto& e : t) n += Add(GetDlgItem(m_parent, e.id), e.key) ? 1 : 0;
@@ -119,6 +123,23 @@ public:
         return true;
     }
 
+    // Phase 181.3: a surface that is painted, not made of controls (the sky
+    // map, the status bar). keyAt is asked, on each mouse move over the
+    // parent, which tip the point is over, in client pixels; nullptr for
+    // none. Write each key as TipKey("...") so tools/help_tips.py sees it.
+    void AddHover(std::function<const char*(POINT)> keyAt) {
+        if (!m_tip || m_hoverFn) return;
+        m_hoverFn = std::move(keyAt);
+        TTTOOLINFOW ti{};
+        ti.cbSize = TTTOOLINFOW_V2_SIZE;
+        ti.uFlags = TTF_SUBCLASS;
+        ti.hwnd = m_parent;
+        ti.uId = kHoverId;
+        ti.rect = RECT{0, 0, 32767, 32767};   // the whole client; keyAt decides
+        ti.lpszText = LPSTR_TEXTCALLBACKW;
+        SendMessageW(m_tip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+    }
+
     // From the parent's WM_NOTIFY. Colours are set as each tip appears,
     // so a switch to night vision reaches the next one.
     bool HandleNotify(LPARAM lp, LRESULT& out) {
@@ -131,6 +152,13 @@ public:
             return true;
         }
         if (nh->code == TTN_POP) { m_showing = nullptr; out = 0; return true; }
+        if (nh->code == TTN_GETDISPINFOW && nh->idFrom == kHoverId) {
+            auto* di = reinterpret_cast<NMTTDISPINFOW*>(nh);
+            m_hoverText = m_hoverTip ? Wide(m_hoverTip->text) : std::wstring();
+            di->lpszText = const_cast<LPWSTR>(m_hoverText.c_str());   // empty: no tip
+            out = 0;
+            return true;
+        }
         return false;
     }
 
@@ -172,7 +200,18 @@ private:
     static LRESULT CALLBACK ParentProc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
                                        UINT_PTR id, DWORD_PTR ref) {
         auto* self = reinterpret_cast<Tooltips*>(ref);
-        if (msg == WM_MOUSEMOVE && self && self->m_tip) self->RefreshRects();
+        if (msg == WM_MOUSEMOVE && self && self->m_tip) {
+            self->RefreshRects();
+            if (self->m_hoverFn) {   // 181.3: a new key under the mouse is a new tip
+                const POINT pt{GET_X_LPARAM_(lp), GET_Y_LPARAM_(lp)};
+                const char* key = self->m_hoverFn(pt);
+                const auto* t = key ? core::helptips::Find(key) : nullptr;
+                if (t != self->m_hoverTip) {
+                    self->m_hoverTip = t;
+                    SendMessageW(self->m_tip, TTM_POP, 0, 0);
+                }
+            }
+        }
         // Phase 181.2: the tooltip's notifications and F1 are handled here,
         // so a window needs no forwarding of its own: colours follow night
         // vision on every show, and F1 over a tip opens the Help at its
@@ -187,6 +226,7 @@ private:
     }
 
     const core::helptips::Tip* Lookup(UINT_PTR id) const {
+        if (id == kHoverId) return m_hoverTip;
         if (id >= 1 && id <= m_entries.size()) return m_entries[id - 1].tip;
         for (const auto& e : m_entries) if ((UINT_PTR)e.control == id) return e.tip;
         return nullptr;
@@ -206,8 +246,15 @@ private:
         return w;
     }
 
+    static constexpr UINT_PTR kHoverId = 0xF181;   // never an HWND or a 1-based index this small table reaches
+    static int GET_X_LPARAM_(LPARAM lp) { return (int)(short)LOWORD(lp); }
+    static int GET_Y_LPARAM_(LPARAM lp) { return (int)(short)HIWORD(lp); }
+
     HWND m_parent = nullptr;
     HWND m_tip = nullptr;
+    std::function<const char*(POINT)> m_hoverFn;   // 181.3
+    const core::helptips::Tip* m_hoverTip = nullptr;
+    std::wstring m_hoverText;
     std::vector<Entry> m_entries;
     std::deque<std::wstring> m_text;   // a deque: pointers into it stay valid as it grows
     const core::helptips::Tip* m_showing = nullptr;

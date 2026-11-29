@@ -19,6 +19,7 @@
 #include "../core/ClockText.h"
 #include "../core/StatusFit.h"   // 2026-11-24: fields fit by priority
 #include <vector>
+#include "Tooltips.h"   // phase 181.3
 
 namespace raduk::gui {
 
@@ -185,34 +186,37 @@ public:
         m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x + 5, y + h / 2.0f), 4.0f, 4.0f), dotBrush);
         x += 14.0f;
 
-        struct Field { std::wstring text; ID2D1SolidColorBrush* brush; int prio; bool right; };
+        // Phase 181.3: each field carries its tip's key, and where it was
+        // drawn is kept for KeyAt (the strip's hover tips).
+        struct Field { std::wstring text; ID2D1SolidColorBrush* brush; int prio; bool right; const char* key; };
         std::vector<Field> f;
         wchar_t buf[256];
-        f.push_back({ m_emulator ? L"EMU" : L"LIVE", m_emulator ? m_amberBrush : m_greenBrush, 1, false });
+        f.push_back({ m_emulator ? L"EMU" : L"LIVE", m_emulator ? m_amberBrush : m_greenBrush, 1, false, Tooltips::TipKey("status.mode") });
         swprintf(buf, 64, L"%.1f FPS", m_fps);
-        f.push_back({ buf, (m_fps > 30) ? m_accentBrush : m_amberBrush, 2, false });
+        f.push_back({ buf, (m_fps > 30) ? m_accentBrush : m_amberBrush, 2, false, Tooltips::TipKey("status.fps") });
         swprintf(buf, 64, L"DROPS %d", m_drops);
-        f.push_back({ buf, (m_drops == 0) ? m_dimBrush : m_amberBrush, m_drops > 0 ? 3 : 6, false });
+        f.push_back({ buf, (m_drops == 0) ? m_dimBrush : m_amberBrush, m_drops > 0 ? 3 : 6, false, Tooltips::TipKey("status.drops") });
         swprintf(buf, 64, (m_bitDepth == 16) ? L"%dx%d RAW16" : L"%dx%d RAW8", m_roiW, m_roiH);
-        f.push_back({ buf, m_textBrush, 7, false });
+        f.push_back({ buf, m_textBrush, 7, false, Tooltips::TipKey("status.format") });
         if (m_mountConn) {
             swprintf(buf, 256, L"RA %hs  DEC %hs  %hs", m_ra.c_str(), m_dec.c_str(), m_tracking.c_str());
-            f.push_back({ buf, m_textBrush, 3, false });
+            f.push_back({ buf, m_textBrush, 3, false, Tooltips::TipKey("status.mount") });
         }
         if (m_eafPos >= 0) {
             swprintf(buf, 64, L"EAF %d%s", m_eafPos, m_eafMoving ? L"  MOVING" : L"");
-            f.push_back({ buf, m_eafMoving ? m_amberBrush : m_textBrush, 4, false });
+            f.push_back({ buf, m_eafMoving ? m_amberBrush : m_textBrush, 4, false, Tooltips::TipKey("status.focuser") });
         }
         {
             std::wstring t = L"CAM " + raduk::core::TempCFShort(m_sensorTemp);
             if (m_eafPos >= 0) t += L"   FOC " + raduk::core::TempCFShort(m_eafTemp);
-            f.push_back({ t, m_dimBrush, 5, false });
+            f.push_back({ t, m_dimBrush, 5, false, Tooltips::TipKey("status.temps") });
         }
-        f.push_back({ raduk::core::ClockLine(), m_textBrush, 2, true });
+        f.push_back({ raduk::core::ClockLine(), m_textBrush, 2, true, Tooltips::TipKey("status.clock") });
         if (!m_profileName.empty()) {
             swprintf(buf, 128, L"[%hs]", m_profileName.c_str());
-            f.push_back({ buf, m_accentBrush, 6, true });
+            f.push_back({ buf, m_accentBrush, 6, true, Tooltips::TipKey("status.profile") });
         }
+        m_hits.clear();
 
         std::vector<float> widths; std::vector<int> prios;
         for (const auto& fd : f) { widths.push_back(Measure(fd.text) + 2.0f); prios.push_back(fd.prio); }
@@ -225,6 +229,7 @@ public:
             if (!keep[i] || !f[i].right) continue;
             rx -= widths[i];
             DrawText(f[i].text.c_str(), rx, y, widths[i], h, f[i].brush);
+            m_hits.push_back({ rx, rx + widths[i], f[i].key });
             rx -= gap;
         }
         // The rest, left to right, a separator between each.
@@ -233,9 +238,16 @@ public:
             if (!keep[i] || f[i].right) continue;
             if (!first) { DrawSep(x + gap / 2.0f - 4.0f, y, h); x += gap; }
             DrawText(f[i].text.c_str(), x, y, widths[i], h, f[i].brush);
+            m_hits.push_back({ x, x + widths[i], f[i].key });
             x += widths[i];
             first = false;
         }
+    }
+
+    // Phase 181.3: the tip key of the field drawn at x (DIPs), or nullptr.
+    const char* KeyAt(float x) const {
+        for (const auto& hr : m_hits) if (x >= hr.l && x < hr.r) return hr.key;
+        return nullptr;
     }
 
     // A field's width as the font will draw it.
@@ -269,6 +281,8 @@ private:
             m_borderBrush, 1.0f);
     }
 
+    struct Hit { float l, r; const char* key; };
+    std::vector<Hit>        m_hits;                 // phase 181.3, as last drawn
     ID2D1HwndRenderTarget*  m_rt           = nullptr;
     IDWriteFactory*         m_dw           = nullptr;
     unsigned                m_paletteGen   = 0;
@@ -328,6 +342,16 @@ public:
 
     ID2D1HwndRenderTarget* Target() const { return m_rt; }
 
+    // Phase 181.3: hover tips on the fields, as the bar last drew them.
+    void AddTips(const StatusBar& bar) {
+        m_tips.Create(m_hwnd);
+        m_tips.AddHover([this, &bar](POINT p) -> const char* {
+            float dx = 96.0f, dy = 96.0f;
+            if (m_rt) m_rt->GetDpi(&dx, &dy);
+            return bar.KeyAt((float)p.x * 96.0f / (dx > 0 ? dx : 96.0f));
+        });
+    }
+
     void Place(int width) {
         if (!m_hwnd || width <= 0) return;
         m_w = width;
@@ -353,6 +377,7 @@ private:
     ID2D1Factory* m_factory = nullptr;
     ID2D1HwndRenderTarget* m_rt = nullptr;
     int m_w = 100;
+    Tooltips m_tips;   // phase 181.3
 };
 
 } // namespace raduk::gui
