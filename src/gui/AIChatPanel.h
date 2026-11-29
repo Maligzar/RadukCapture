@@ -19,6 +19,8 @@
 #include <windows.h>
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
+#include "Tooltips.h"   // phase 181.2
 #include <string>
 #include <vector>
 #include <functional>
@@ -200,13 +202,18 @@ private:
         int sendW = (cw - PAD*3) * 3 / 4;
         int clearW = cw - PAD*3 - sendW;
         m_btnSend = CreateWindowExW(0, L"BUTTON", L"Send (Enter)",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             PAD, btnY, sendW, BH,
             m_hwnd, (HMENU)ID_BTN_SEND, GetModuleHandle(nullptr), nullptr);
         m_btnClear = CreateWindowExW(0, L"BUTTON", L"Clear",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             PAD + sendW + PAD, btnY, clearW, BH,
             m_hwnd, (HMENU)ID_BTN_CLEAR, GetModuleHandle(nullptr), nullptr);
+        m_tips.Create(m_hwnd);   // phase 181.2
+        m_tips.Add(m_editHistory, "ai.history");
+        m_tips.Add(m_editInput, "ai.input");
+        m_tips.Add(m_btnSend, "ai.send");
+        m_tips.Add(m_btnClear, "ai.clear");
 
         ApplyFonts(ch);
 
@@ -379,6 +386,10 @@ private:
                 GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         }
 
+        {   // phase 178.3b: flat button faces and fields
+            LRESULT fr = 0;
+            if (raduk::gui::flat::HandleButtonsAndFields(msg, wp, lp, fr)) return fr;
+        }
         switch (msg) {
             case WM_SIZE:
                 if (self) self->OnResize(LOWORD(lp), HIWORD(lp));
@@ -485,6 +496,7 @@ private:
     }
 
     // ── Members ────────────────────────────────────────────────
+    Tooltips m_tips;   // phase 181.2
     HWND     m_hwnd        = nullptr;
     HWND     m_parent      = nullptr;
     HWND     m_editHistory = nullptr;

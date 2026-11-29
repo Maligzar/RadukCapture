@@ -22,6 +22,7 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include "../core/TempText.h"
 #include <windows.h>
 #include <d2d1.h>
 #include <dwrite.h>
@@ -102,21 +103,22 @@ inline void Draw(ID2D1RenderTarget* rt, IDWriteTextFormat* font,
 
     font->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
     if (br.dim) {
-        swprintf(buf, 64, L"%.0f°-%.0f°", tMin, tMin + tRange);
+        swprintf(buf, 64, L"%.0f-%.0f\u00B0C", tMin, tMin + tRange);
         rt->DrawText(buf, (UINT32)wcslen(buf), font,
                      D2D1::RectF(x, labY, x + fs * 7.0f, labY + labelH), br.dim);
     }
     if (br.cam) {
-        swprintf(buf, 64, L"CAM %.1f°", camNow);
-        rt->DrawText(buf, (UINT32)wcslen(buf), font,
-                     D2D1::RectF(x + w - fs * 13.0f, labY,
-                                 x + w - fs * 6.5f, labY + labelH), br.cam);
+        (void)camNow; (void)focNow;   // shown in the status bar now
+        // 2026-11-24: a key, not a readout. The values are in the status
+        // bar (both units); repeated here they ran into each other.
+        rt->DrawText(L"CAM", 3, font,
+                     D2D1::RectF(x + w - fs * 7.0f, labY, x + w - fs * 3.6f, labY + labelH), br.cam,
+                     D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
     if (br.foc) {
-        swprintf(buf, 64, L"FOC %.1f°", focNow);
-        rt->DrawText(buf, (UINT32)wcslen(buf), font,
-                     D2D1::RectF(x + w - fs * 6.3f, labY, x + w, labY + labelH),
-                     br.foc);
+        rt->DrawText(L"FOC", 3, font,
+                     D2D1::RectF(x + w - fs * 3.4f, labY, x + w, labY + labelH), br.foc,
+                     D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
 }
 

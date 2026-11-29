@@ -36,6 +36,8 @@
 #include <sstream>
 #include "core/Paths.h"
 #include <iomanip>
+#include <limits>
+#include <cmath>
 
 namespace raduk::net {
 
@@ -66,6 +68,12 @@ struct APEXTelemetry {
     int         eaf_position   = 0;
     float       eaf_temp       = 0.0f;
     bool        eaf_moving     = false;
+    // Phase 157.0e: the position checked against the saved one. While
+    // eaf_trusted is false, Dash shows both numbers and the two answers
+    // (focuser_trust restore|accept). True when no focuser is open.
+    bool        eaf_trusted        = true;
+    int         eaf_saved_position = -1;
+    std::string eaf_trust_problem;
 
     // ── Mount ────────────────────────────────────────────────
     std::string mount_ra       = "--h --m --s";
@@ -98,12 +106,81 @@ struct APEXTelemetry {
 
     // ── Planet lock / centroid tracking (Phase 5) ─────────────
     bool        planet_lock     = false;
+    // Phase 157.0c: the frame now, and whether an acquire has widened it.
+    // Dash's ROI cell read roi_w/roi_h for months and was never sent them.
+    int         roi_w           = 0;
+    int         roi_h           = 0;
+    bool        acquire_wide    = false;
     float       drift_ra_as     = 0.0f;   // arcseconds, + = East
     float       drift_dec_as    = 0.0f;   // arcseconds, + = South
 
     // ── Phase 132.10d: the app's night vision, so the dashboard follows
     // the toggle live. Additive: an older dashboard ignores it.
     bool        night_vision    = false;
+
+    // ── Phase 162: the Moon map. `moonmap_cells` is one letter a section
+    // in capture order: C captured, L wanted and in sunlight, T wanted on
+    // the terminator, D wanted and dark. Empty with no project.
+    std::string moonmap_name;
+    int         moonmap_side     = 0;
+    int         moonmap_captured = 0;
+    int         moonmap_total    = 0;
+    int         moonmap_lit      = 0;       // wanted and in sunlight now
+    bool        moonmap_ready    = false;   // every section captured
+    bool        moonmap_running  = false;
+    std::string moonmap_section;            // the one a run is on
+    std::string moonmap_phase;
+    std::string moonmap_selected;
+    std::string moonmap_cells;
+
+    // ── Phase 163: the night plan for planets and stars. `nightplan_rows`
+    // is one row a visit, then one a target not planned, joined by ';';
+    // each row is "slew|runs|target|why|state". The two lists are names
+    // joined by '|'. Additive: an older dashboard ignores them.
+    bool        nightplan_running = false;
+    bool        nightplan_paused  = false;   // 163b: PAUSE, then CONTINUE re-plans
+    std::string nightplan_state;
+    std::string nightplan_target;
+    std::string nightplan_ticked;
+    std::string nightplan_candidates;
+    std::string nightplan_rows;
+
+    // Phase 156.2a: park (app/ParkController.h). park_state is idle,
+    // slewing, parked or failed; park_reason says why it failed; park_set
+    // is whether rig.ini SkyParkAltAz is set at all. The position itself
+    // is not sent.
+    std::string park_state = "idle";
+    std::string park_reason;
+    bool        park_set = false;
+
+    // Phase 156.2a: the sky run (app/SkyRunController.h). skyrun_phase is
+    // idle, refused, waiting-dark, running, holding, parking or done;
+    // skyrun_rows is "group|target|status|detail" rows joined by ';'.
+    std::string skyrun_phase = "idle";
+    std::string skyrun_step, skyrun_refusals, skyrun_rows, skyrun_reason;
+
+    // ── Phase 165.4: the weather the app uses (core/SiteWeather.h), so Dash
+    // shows it instead of fetching its own. SI and Celsius; a value the
+    // reading did not give is NaN and goes out as null. No coordinates.
+    // net_offline: rig.ini Offline=1, so Dash asks the internet nothing.
+    bool        wx_configured   = false;
+    bool        wx_fresh        = false;
+    std::string wx_source;          // "internal" | "leoben"
+    std::string wx_state;           // why there is no fresh reading
+    int         wx_age_min      = -1;
+    int64_t     wx_fetched_unix = 0;
+    double      wx_cloud_pct    = std::numeric_limits<double>::quiet_NaN();
+    double      wx_temp_c       = std::numeric_limits<double>::quiet_NaN();
+    double      wx_humidity_pct = std::numeric_limits<double>::quiet_NaN();
+    double      wx_wind_ms      = std::numeric_limits<double>::quiet_NaN();
+    double      wx_gust_ms      = std::numeric_limits<double>::quiet_NaN();
+    double      wx_dew_c        = std::numeric_limits<double>::quiet_NaN();
+    double      wx_msl_hpa      = std::numeric_limits<double>::quiet_NaN();
+    double      wx_seeing_7timer = std::numeric_limits<double>::quiet_NaN();
+    std::string wx_dew_risk;
+    std::string wx_verdict;
+    int         wx_score        = -1;
+    bool        net_offline     = false;
 
     // ── Session events (cleared after each broadcast) ─────────
     std::vector<SessionEvent> session_events;

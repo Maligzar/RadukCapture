@@ -33,6 +33,9 @@ std::string APEXTelemetry::ToJSON() const {
     j << "\"eaf_position\":" << eaf_position << ",";
     j << "\"eaf_temp\":"     << eaf_temp     << ",";
     j << "\"eaf_moving\":"   << (eaf_moving ? "true" : "false") << ",";
+    j << "\"eaf_trusted\":"        << (eaf_trusted ? "true" : "false") << ",";   // 157.0e
+    j << "\"eaf_saved_position\":" << eaf_saved_position << ",";
+    j << "\"eaf_trust_problem\":"  << jsonStr(eaf_trust_problem) << ",";
 
     // Mount
     j << "\"mount_ra\":"       << jsonStr(mount_ra)       << ",";
@@ -64,9 +67,67 @@ std::string APEXTelemetry::ToJSON() const {
 
     // Planet lock / centroid tracking
     j << "\"planet_lock\":"   << (planet_lock ? "true" : "false") << ",";
+    j << "\"roi_w\":"         << roi_w << ",";
+    j << "\"roi_h\":"         << roi_h << ",";
+    j << "\"acquire_wide\":"  << (acquire_wide ? "true" : "false") << ",";
     j << "\"night_vision\":"  << (night_vision ? "true" : "false") << ",";
     j << "\"drift_ra_as\":"   << drift_ra_as  << ",";
     j << "\"drift_dec_as\":"  << drift_dec_as << ",";
+
+    // Phase 162: the Moon map
+    j << "\"moonmap_name\":"     << jsonStr(moonmap_name) << ",";
+    j << "\"moonmap_side\":"     << moonmap_side << ",";
+    j << "\"moonmap_captured\":" << moonmap_captured << ",";
+    j << "\"moonmap_total\":"    << moonmap_total << ",";
+    j << "\"moonmap_lit\":"      << moonmap_lit << ",";
+    j << "\"moonmap_ready\":"    << (moonmap_ready ? "true" : "false") << ",";
+    j << "\"moonmap_running\":"  << (moonmap_running ? "true" : "false") << ",";
+    j << "\"moonmap_section\":"  << jsonStr(moonmap_section) << ",";
+    j << "\"moonmap_phase\":"    << jsonStr(moonmap_phase) << ",";
+    j << "\"moonmap_selected\":" << jsonStr(moonmap_selected) << ",";
+    j << "\"moonmap_cells\":"    << jsonStr(moonmap_cells) << ",";
+    j << "\"nightplan_running\":"    << (nightplan_running ? "true" : "false") << ",";
+    j << "\"nightplan_paused\":"     << (nightplan_paused ? "true" : "false") << ",";
+    j << "\"nightplan_state\":"      << jsonStr(nightplan_state) << ",";
+    j << "\"nightplan_target\":"     << jsonStr(nightplan_target) << ",";
+    j << "\"nightplan_ticked\":"     << jsonStr(nightplan_ticked) << ",";
+    j << "\"nightplan_candidates\":" << jsonStr(nightplan_candidates) << ",";
+    j << "\"nightplan_rows\":"       << jsonStr(nightplan_rows) << ",";
+    j << "\"park_state\":"   << jsonStr(park_state) << ",";
+    j << "\"park_reason\":"  << jsonStr(park_reason) << ",";
+    j << "\"park_set\":"     << (park_set ? "true" : "false") << ",";
+    j << "\"skyrun_phase\":"    << jsonStr(skyrun_phase) << ",";
+    j << "\"skyrun_step\":"     << jsonStr(skyrun_step) << ",";
+    j << "\"skyrun_refusals\":" << jsonStr(skyrun_refusals) << ",";
+    j << "\"skyrun_rows\":"     << jsonStr(skyrun_rows) << ",";
+    j << "\"skyrun_reason\":"   << jsonStr(skyrun_reason) << ",";
+    // Phase 165.4: the weather. A NaN reading goes out as null.
+    {
+        auto num = [&](const char* k, double v, int prec) {
+            j << "\"" << k << "\":";
+            if (std::isfinite(v)) j << std::setprecision(prec) << v << std::setprecision(3);
+            else j << "null";
+            j << ",";
+        };
+        j << "\"wx_configured\":"   << (wx_configured ? "true" : "false") << ",";
+        j << "\"wx_fresh\":"        << (wx_fresh ? "true" : "false") << ",";
+        j << "\"wx_source\":"       << jsonStr(wx_source) << ",";
+        j << "\"wx_state\":"        << jsonStr(wx_state) << ",";
+        j << "\"wx_age_min\":"      << wx_age_min << ",";
+        j << "\"wx_fetched_unix\":" << wx_fetched_unix << ",";
+        num("wx_cloud_pct", wx_cloud_pct, 0);
+        num("wx_temp_c", wx_temp_c, 1);
+        num("wx_humidity_pct", wx_humidity_pct, 0);
+        num("wx_wind_ms", wx_wind_ms, 2);
+        num("wx_gust_ms", wx_gust_ms, 2);
+        num("wx_dew_c", wx_dew_c, 1);
+        num("wx_msl_hpa", wx_msl_hpa, 1);
+        num("wx_seeing_7timer", wx_seeing_7timer, 0);
+        j << "\"wx_dew_risk\":"     << jsonStr(wx_dew_risk) << ",";
+        j << "\"wx_verdict\":"      << jsonStr(wx_verdict) << ",";
+        j << "\"wx_score\":"        << wx_score << ",";
+        j << "\"net_offline\":"     << (net_offline ? "true" : "false") << ",";
+    }
 
     // Histogram — 256-element array, downsampled to 64 buckets for bandwidth
     // Each bucket sums 4 adjacent bins. Client expects 256 values — pad back out.

@@ -14,6 +14,8 @@
 #include "Version.h"
 #include "core/ADCAssistant.h"
 #include "core/RigConfig.h"
+#include "core/RgbAlign.h"      // phase 168
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -831,49 +833,42 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
                 rgba[i*4+3] = 255;
             }
 
-            // ── RGB Align (Phase 23) ──────────────────────────
-            // Compute pixel shift from ADC dispersion + manual offset.
-            // Plate scale: 0.203 arcsec/px for 8SE+ASI678MC at f/10.
-            // Blue displaced toward zenith (UP) by shift pixels.
-            // Red displaced DOWN by shift/2 pixels (smaller correction).
+            // ── RGB Align (Phase 23; corrected in Phase 168) ───
+            // Display only. core/RgbAlign.h moves blue and red together by
+            // exactly the computed dispersion, split at the band's middle,
+            // along the zenith's direction in the frame
+            // (CameraZenithAngleDeg), and adds nothing automatic when an
+            // ADC is fitted. It used to move them apart by 1.5 times the
+            // dispersion, along rows only: the owner's double image,
+            // 2026-11-21.
             if (m_rgbAlignEnabled && frame->width > 0 && frame->height > 0) {
-                float dispArcsec = 0.0f;
-                if (m_mountAltDeg > 0.0) {
+                const auto& rig = raduk::core::RigConfig::Get();
+                double sepPx = 0.0;
+                if (m_mountAltDeg > 0.0 && rig.plateScaleArcsecPx > 0.0f) {
                     auto adc = raduk::core::ADCAssistant::Compute(m_mountAltDeg);
-                    dispArcsec = adc.separationArcsec;
+                    sepPx = adc.separationArcsec / rig.plateScaleArcsecPx;
                 }
-                const float PLATE_SCALE =
-                    raduk::core::RigConfig::Get().plateScaleArcsecPx; // arcsec/px
-                int autoShift = (dispArcsec > 0.0f)
-                    ? (int)roundf(dispArcsec / PLATE_SCALE) : 0;
-                int shift = autoShift + m_rgbAlignManual;
-                shift = (shift > 40) ? 40 : (shift < -40) ? -40 : shift;
-                m_rgbAlignShift = shift;
+                const auto sh = raduk::core::ComputeRgbAlign(
+                    sepPx, m_rgbAlignManual, rig.cameraZenithAngleDeg,
+                    raduk::core::BlueShareOfDispersion(rig.filterLowNm, rig.filterHighNm),
+                    rig.adcFitted);
+                int shown = (int)std::lround(sh.totalPx);
+                m_rgbAlignShift = shown > 40 ? 40 : shown < -40 ? -40 : shown;
+                auto clampS = [](int v) { return v > 40 ? 40 : v < -40 ? -40 : v; };
+                const int bx = clampS(sh.bx), by = clampS(sh.by), rx = clampS(sh.rx), ry = clampS(sh.ry);
 
-                if (shift != 0) {
-                    int W = frame->width, H = frame->height;
-                    // Shift blue UP by |shift| (positive shift = dispersion correction)
-                    int bShift = shift;    // blue up
-                    int rShift = -shift/2; // red down by half (partial correction)
-
+                if (bx || by || rx || ry) {
+                    const int W = frame->width, H = frame->height;
                     std::vector<uint8_t> aligned(rgba);
                     for (int y = 0; y < H; y++) {
                         for (int x = 0; x < W; x++) {
-                            size_t dst = (size_t)(y * W + x) * 4;
-                            // Blue channel from (y + bShift) row
-                            int srcY_b = y + bShift;
-                            if (srcY_b >= 0 && srcY_b < H) {
-                                size_t src = (size_t)(srcY_b * W + x) * 4;
-                                aligned[dst+2] = rgba[src+2];
-                            } else {
-                                aligned[dst+2] = 0;
-                            }
-                            // Red channel from (y + rShift) row
-                            int srcY_r = y + rShift;
-                            if (srcY_r >= 0 && srcY_r < H && rShift != 0) {
-                                size_t src = (size_t)(srcY_r * W + x) * 4;
-                                aligned[dst+0] = rgba[src+0];
-                            }
+                            const size_t dst = (size_t)(y * W + x) * 4;
+                            const int bxs = x + bx, bys = y + by;
+                            aligned[dst + 2] = (bxs >= 0 && bxs < W && bys >= 0 && bys < H)
+                                ? rgba[(size_t)(bys * W + bxs) * 4 + 2] : 0;
+                            const int rxs = x + rx, rys = y + ry;
+                            aligned[dst + 0] = (rxs >= 0 && rxs < W && rys >= 0 && rys < H)
+                                ? rgba[(size_t)(rys * W + rxs) * 4 + 0] : 0;
                         }
                     }
                     rgba = std::move(aligned);
@@ -1241,6 +1236,7 @@ void PreviewRenderer::DrawSidePanels(const raduk::core::AnalysisResult& analysis
     const float pw = (float)previewWidth;
     const float ph = (float)(windowHeight - statusBarHeight);
 
+    m_histRect = m_tempRect = D2D1::RectF(0, 0, 0, 0);   // 181.3b: none until drawn
     const float PANEL_W = 268.0f;
     const float HIST_H  = 104.0f;
     const float TEMP_H  = 116.0f;
@@ -1280,6 +1276,8 @@ void PreviewRenderer::DrawSidePanels(const raduk::core::AnalysisResult& analysis
     DrawHistogramPanel(analysis, analysisValid,
                        px + MARGIN, histY, PANEL_W, HIST_H);
     DrawTempPanel(px + pw - PANEL_W - MARGIN, tempY, PANEL_W, TEMP_H);
+    m_histRect = D2D1::RectF(px + MARGIN, histY, px + MARGIN + PANEL_W, histY + HIST_H);
+    m_tempRect = D2D1::RectF(px + pw - PANEL_W - MARGIN, tempY, px + pw - MARGIN, tempY + TEMP_H);
 }
 
 void PreviewRenderer::DrawHistogramPanel(const raduk::core::AnalysisResult& a,
@@ -1308,8 +1306,11 @@ void PreviewRenderer::DrawHistogramPanel(const raduk::core::AnalysisResult& a,
     br.red   = m_redBrush;
     br.green = m_greenBrush;
 
+    // Phase 172 finding 3: the focus verdict, so SEEING says when focus is off.
+    const int fs = m_focusFigure.show ? m_focusFigure.state : 0;
     histogram::Draw(m_renderTarget, m_hudFont, br, a, valid,
-                    x, y, w, h, ROWH, LABW, PCTW);
+                    x, y, w, h, ROWH, LABW, PCTW,
+                    (fs >= 0 && fs <= 4) ? (raduk::core::FocusState)fs : raduk::core::FocusState::NoReference);
 }
 
 void PreviewRenderer::DrawTempPanel(float x, float y, float w, float h) {
@@ -1597,7 +1598,7 @@ void PreviewRenderer::DrawQualityGraph(float px, float pw, float ph) {
     const float GRAPH_W   = 220.0f;  // total graph width
     const float GRAPH_H   = 48.0f;   // bar chart height
     const float MARGIN    = 10.0f;   // left margin from preview edge
-    const float LABEL_W   = 60.0f;   // label area to the right of bars
+    const float LABEL_W   = 84.0f;   // label area: "100% of AF" fits (2026-11-15)
     const float BAR_W     = 1.5f;
     const float GAP       = 0.5f;
 
@@ -1637,7 +1638,7 @@ void PreviewRenderer::DrawQualityGraph(float px, float pw, float ph) {
     sharpness::Draw(m_renderTarget, m_hudFont, br, flat, n,
                     gx, gy, GRAPH_W + LABEL_W, GRAPH_H,
                     LABEL_W, BAR_W, GAP, /*gridlines*/ false,
-                    m_starFigure);
+                    m_starFigure, m_focusFigure);
 }
 
 void PreviewRenderer::SetDisplayFX(DisplayFX fx) {
@@ -1982,6 +1983,12 @@ D2D1_RECT_F PreviewRenderer::CalculateZoomedRect(int frameW, int frameH,
         case ZoomMode::Two:  destW=(float)frameW*2.0f; destH=(float)frameH*2.0f; break;
         case ZoomMode::Four: destW=(float)frameW*4.0f; destH=(float)frameH*4.0f; break;
         default: {
+            if (m_viewHoldW > 0 && m_viewHoldH > 0) {
+                // 2026-11-24: FIT as it was for the frame before the widen.
+                const float sc = (std::min)(availW / (float)m_viewHoldW, availH / (float)m_viewHoldH);
+                destW = (float)frameW * sc; destH = (float)frameH * sc;
+                break;
+            }
             float fa=(float)frameW/(float)frameH, ra=availW/availH;
             if (fa>ra) { destW=availW; destH=availW/fa; }
             else       { destH=availH; destW=availH*fa; }

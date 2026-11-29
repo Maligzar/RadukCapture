@@ -66,6 +66,7 @@ enum class MoveRefusal {
     Device,            // the focuser itself refused the command
     StoppedShort,      // it stopped, but not where it was sent
     Stopped,           // phase 161.0b: a stop was asked for since this sequence began
+    Untrusted,         // phase 157.0e: the position disagrees with the saved one, not yet confirmed
 };
 
 inline const char* DescribeRefusal(MoveRefusal r) {
@@ -78,6 +79,7 @@ inline const char* DescribeRefusal(MoveRefusal r) {
         case MoveRefusal::Device:          return "the focuser refused the command";
         case MoveRefusal::StoppedShort:    return "the focuser stopped short of its target";
         case MoveRefusal::Stopped:         return "a stop was asked for";
+        case MoveRefusal::Untrusted:       return "the focuser's position is not trusted until it is confirmed";
     }
     return "?";
 }
@@ -99,6 +101,38 @@ inline MoveRefusal CheckMove(bool positionKnown, int from, int to,
 // flight (commandedTarget >= 0), else the position.
 inline int RelativeBase(int commandedTarget, int position) {
     return commandedTarget >= 0 ? commandedTarget : position;
+}
+
+// 2026-11-24: the owner pressed for 10 steps in and the image went
+// entirely out of focus. A hand step (button, key, Dash) now plans from
+// what the motor is doing, not from what the app last asked of it:
+//   - the motor really moving, or the second leg of a one-sided move
+//     still to come: the step adds to that move's target, so quick
+//     presses add up (the reason RelativeBase exists);
+//   - otherwise: from the position read now. A target left over from an
+//     earlier command is never a base for a step, however the "is it
+//     moving" question was answered.
+// A step that cannot read where it is goes nowhere.
+struct HandStep {
+    bool ok = false;
+    int  base = -1, to = -1;
+    bool fromTarget = false;    // added to the move in flight
+    bool staleTarget = false;   // a target was left over and ignored
+};
+
+inline HandStep PlanHandStep(int steps, bool inFlight, int commandedTarget, bool posKnown, int pos) {
+    HandStep h;
+    if (inFlight && commandedTarget >= 0) {
+        h.base = commandedTarget; h.fromTarget = true;
+    } else if (posKnown) {
+        h.base = pos;
+        h.staleTarget = commandedTarget >= 0 && std::abs(commandedTarget - pos) > kArrivalToleranceSteps;
+    } else {
+        return h;
+    }
+    h.ok = true;
+    h.to = h.base + steps;
+    return h;
 }
 
 // Thread-safe: autofocus's thread and the UI both use the focuser.

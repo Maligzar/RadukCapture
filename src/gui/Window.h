@@ -49,6 +49,8 @@ public:
     void SetRGBAlignHandler(std::function<void()> h)          { m_onRGBAlign           = h; }
     void SetSkyMap2ToggleHandler(std::function<void()> h)     { m_onSkyMap2Toggle      = h; }  // Shift+M
     void SetMosaicToggleHandler(std::function<void()> h)      { m_onMosaicToggle       = h; }  // Ctrl+Shift+M
+    void SetMoonMapToggleHandler(std::function<void()> h)     { m_onMoonMapToggle      = h; }  // Y
+    void SetMoonMapRunHandler(std::function<void()> h)        { m_onMoonMapRun         = h; }  // Ctrl+Shift+Y
     void SetSatNudgeHandler(std::function<void(int)> h)       { m_onSatNudge           = h; }  // Ctrl+[ and Ctrl+]
     void SetObjectPanelToggleHandler(std::function<void()> h) { m_onObjectPanelToggle  = h; }  // Shift+I
     void SetObjectPanelFullscreenHandler(std::function<void()> h) { m_onObjectPanelFullscreen = h; }
@@ -141,6 +143,10 @@ public:
     void SetADCAlignHandler(std::function<void()> h) { m_onADCAlign = h; }
     // Shift+D — the stand-alone status window (disk, buffer, FPS, lost).
     void SetStatusToggleHandler(std::function<void()> h) { m_onStatusToggle = h; }
+    void SetDarksHandler(std::function<void()> h)        { m_onDarks = h; }          // phase 173
+    void SetSkyRunToggleHandler(std::function<void()> h) { m_onSkyRunToggle = h; }   // phase 156.2c
+    void SetReportHandler(std::function<void()> h)       { m_onReport = h; }        // phase 171
+    void SetWeatherToggleHandler(std::function<void()> h) { m_onWeatherToggle = h; } // phase 166.1
     void SetJogHandler(std::function<void(int,int,bool)> h)  { m_onJog              = h; }
     void SetAutofocusToggleHandler(std::function<void()> h)  { m_onAutofocusToggle  = h; }
 
@@ -191,6 +197,17 @@ public:
     // Fullscreen: stretches main window to cover the monitor.
     // Panel window is unaffected — stays wherever it is.
     void ToggleFullscreen();
+
+    // Phase 172.0: the game controller comes in through the keys' own
+    // paths -- the same held-flags, the same jog handler (which suspends
+    // and re-centres PLANET LOCK), the same emergency stop as ESC.
+    void PadJog(int axis, int dir, bool pressed) {
+        if (pressed) StartArrowJog(axis, dir); else StopArrowJog(axis, dir);
+    }
+    void PadEmergencyStop() {
+        StopAllArrowJogs();
+        if (m_onEmergencyStop) m_onEmergencyStop();
+    }
 
 private:
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
@@ -258,6 +275,8 @@ private:
     std::function<void()>               m_onRGBAlign;
     std::function<void()>               m_onSkyMap2Toggle;
     std::function<void()>               m_onMosaicToggle;
+    std::function<void()>               m_onMoonMapToggle;
+    std::function<void()>               m_onMoonMapRun;
     std::function<void(int)>            m_onSatNudge;
     std::function<void()>               m_onObjectPanelToggle;
     std::function<void()>               m_onObjectPanelFullscreen;
@@ -308,6 +327,10 @@ private:
     std::function<void()>               m_onOverlayToggle;
     std::function<void()>               m_onADCAlign;
     std::function<void()>               m_onStatusToggle;
+    std::function<void()>               m_onDarks;
+    std::function<void()>               m_onSkyRunToggle;
+    std::function<void()>               m_onReport;
+    std::function<void()>               m_onWeatherToggle;
     std::function<void(int,int,bool)>   m_onJog;
     std::function<void()>               m_onAutofocusToggle;
     std::function<void()>               m_onMove;

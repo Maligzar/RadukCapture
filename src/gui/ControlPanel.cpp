@@ -8,6 +8,8 @@
 #include "ButtonIcons.h"
 #include "ToolbarLayout.h"
 #include "ControlPanel.h"
+#include "core/TrackingConfirm.h"
+#include "core/TempText.h"
 #include "../core/ExposureScale.h"
 #include "../core/CameraEntry.h"
 #include "Theme.h"
@@ -91,7 +93,7 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
             if (self->m_contentBottom < 1) break;
             int panelH = HIWORD(lParam);
             if (panelH < 1) break;
-            int totalH = self->m_contentBottom + self->GdiStripHeight() + 8;
+            int totalH = self->m_contentBottom + 8;
             SCROLLINFO si = {};
             si.cbSize = sizeof(si);
             si.fMask  = SIF_RANGE | SIF_PAGE;
@@ -174,42 +176,11 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                 char title[64] = {};
                 WideCharToMultiByte(CP_ACP, 0, wtitle, -1, title, 64, nullptr, nullptr);
 
-                // Determine accent color by section
-                auto sit = self->m_ctrlSection.find(dis->hwndItem);
-                COLORREF accent = Theme::NV(Theme::Rgb::ACCENT); // default cyan
-                bool isCollapsible = false;
-                bool collapsed = false;
-                if (sit != self->m_ctrlSection.end()) {
-                    switch (sit->second) {
-                        case Section::Image:
-                            accent = Theme::NV(Theme::Rgb::ACCENT); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Image); break;
-                        case Section::Camera:
-                            accent = Theme::NV(Theme::Rgb::ACCENT); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Camera); break;
-                        case Section::EAF:
-                            accent = Theme::NV(Theme::Rgb::ACCENT2); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::EAF); break;
-                        case Section::Mount:
-                            accent = Theme::NV(Theme::Rgb::ACCENT3); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Mount); break;
-                        case Section::Capture:
-                            accent = Theme::NV(Theme::Rgb::ACCENT4); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Capture); break;
-                        case Section::Notes:
-                            accent = Theme::NV(Theme::Rgb::TEXT_DIM); isCollapsible = true;
-                            collapsed = self->IsCollapsed(Section::Notes); break;
-                        default:
-                            accent = Theme::NV(Theme::Rgb::ACCENT); break;
-                    }
-                }
-
                 // Phase 132.3: an engraved legend, not a coloured badge.
                 // The per-section circle, its initial and the section's
                 // own accent were colour-coding that night vision turned
                 // into six shades of one red; the title says which
                 // section it is, and it is the only thing that does.
-                (void)accent;
                 const COLORREF legend = Theme::NV(Theme::Rgb::TEXT_DIM);
                 {
                     HBRUSH bg = CreateSolidBrush(Theme::NV(Theme::Rgb::PANEL));
@@ -225,24 +196,11 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                     SetBkMode(hdc, TRANSPARENT);
                     SetTextColor(hdc, legend);
                     const int oldExtra = SetTextCharacterExtra(hdc, 1);
-                    RECT tr = {x + Theme::Space::SM, y, x+w-20, y+h};
+                    RECT tr = {x + Theme::Space::SM, y, x+w-Theme::Space::SM, y+h};
                     DrawTextA(hdc, title, -1, &tr, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
                     SetTextCharacterExtra(hdc, oldExtra);
                     if (oldf) SelectObject(hdc, oldf);
                     if (ft)   DeleteObject(ft);
-                }
-                // Chevron if collapsible
-                if (isCollapsible) {
-                    HFONT fc = CreateFontW(-Theme::Type::MICRO, 0,0,0, FW_NORMAL, 0,0,0,
-                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                        CLEARTYPE_QUALITY, DEFAULT_PITCH|FF_DONTCARE, L"Barlow Condensed");
-                    HFONT oldf = fc ? (HFONT)SelectObject(hdc, fc) : nullptr;
-                    SetTextColor(hdc, legend);
-                    RECT chevR = {x+w-18, y, x+w-2, y+h};
-                    const wchar_t* chev = collapsed ? L"\u25BA" : L"\u25BC";
-                    DrawTextW(hdc, chev, -1, &chevR, DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-                    if (oldf) SelectObject(hdc, oldf);
-                    if (fc)   DeleteObject(fc);
                 }
                 // The engraved rule: a hairline, then a lit edge under it.
                 {
@@ -385,6 +343,7 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                 bool pressed = (dis->itemState & ODS_SELECTED) != 0;
                 bool rec     = self->m_status.recording;
                 bool paused  = self->m_recordPaused;
+                const bool flushing = self->m_flushOn && !rec;   // 2026-11-24
 
                 // Background
                 // Phase 132.3: tokens throughout. At rest a neutral face
@@ -393,7 +352,7 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                 // control in night vision, where the signal colour is
                 // dimmer than text. Recording and paused tint the face.
                 const COLORREF face = Theme::NV(Theme::Rgb::PANEL);
-                COLORREF bg = paused ? Theme::Mix(face, Theme::NV(Theme::Rgb::AMBER), pressed ? 0.32f : 0.22f)
+                COLORREF bg = (paused || flushing) ? Theme::Mix(face, Theme::NV(Theme::Rgb::AMBER), pressed ? 0.32f : 0.22f)
                             : rec    ? Theme::Mix(face, Theme::NV(Theme::Rgb::RED),   pressed ? 0.38f : 0.28f)
                             :          (pressed ? Theme::NV(Theme::Rgb::BORDER) : face);
                 HBRUSH hbg = CreateSolidBrush(bg);
@@ -401,12 +360,12 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                 DeleteObject(hbg);
 
                 // Border
-                COLORREF borderCol = paused ? Theme::NV(Theme::Rgb::AMBER)
+                COLORREF borderCol = (paused || flushing) ? Theme::NV(Theme::Rgb::AMBER)
                                    : rec    ? Theme::NV(Theme::Rgb::RED)
                                    :          Theme::NV(Theme::Rgb::ACCENT);
                 // The word in primary text at rest, so it is the brightest
                 // thing on the button by day and by night.
-                const COLORREF labelCol = (paused || rec) ? borderCol
+                const COLORREF labelCol = (paused || rec || flushing) ? borderCol
                                                           : Theme::NV(Theme::Rgb::TEXT);
                 HPEN pen = CreatePen(PS_SOLID, 2, borderCol);
                 HPEN oldPen = (HPEN)SelectObject(hdc, pen);
@@ -431,7 +390,8 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                 HFONT oldf = f ? (HFONT)SelectObject(hdc, f) : nullptr;
                 SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, labelCol);
-                const wchar_t* label = paused        ? L"\u23F8  PAUSED"
+                const wchar_t* label = flushing      ? L"FLUSHING TO DISK"
+                                     : paused        ? L"\u23F8  PAUSED"
                                      : rec           ? L"\u25A0  STOP RECORDING"
                                      :                 L"\u25BA  RECORD";
                 DrawTextW(hdc, label, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -602,19 +562,6 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
             EndPaint(hwnd, &ps);
             return 0;
         }
-        case WM_LBUTTONDOWN: {
-            // Check if click landed on a GDI-painted section header
-            int mx = GET_X_LPARAM(lParam);
-            int my = GET_Y_LPARAM(lParam);
-            auto hitGdi = [&](const RECT& r, Section s) -> bool {
-                if (mx >= r.left && mx <= r.right && my >= r.top && my <= r.bottom) {
-                    self->ToggleCollapse(s);
-                    return true;
-                }
-                return false;
-            };
-            break;
-        }
         case WM_APP + 41:
             // Posted, because a tab's click arrives inside the button
             // this rebuild would destroy.
@@ -637,8 +584,13 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
         case WM_HSCROLL:
             if (self->HandleScroll(wParam, lParam)) return 0;
             break;
+        case WM_HELP:   // phase 181.1: F1 opens the Help where the showing tip points
+            if (self && self->m_onHelp)
+                self->m_onHelp(self->m_tips.ShowingSection("Control Panel Sections"));
+            return TRUE;
         case WM_NOTIFY: {
             auto* nh = reinterpret_cast<NMHDR*>(lParam);
+            if (self) { LRESULT r; if (self->m_tips.HandleNotify(lParam, r)) return r; }
             if (nh && nh->code == NM_CUSTOMDRAW && Theme::IsSlider(nh->hwndFrom))
                 return Theme::DrawSlider(reinterpret_cast<NMCUSTOMDRAW*>(lParam));
             break;
@@ -675,11 +627,6 @@ bool ControlPanel::Create(HWND mainHwnd,
     m_focuser  = focuser;
     m_mount    = mount;
 
-    // Every collapsible section starts collapsed, so the panel opens
-    // as a short list of headers rather than a long scroll. Must run
-    // before the first RebuildControls, which reads this map to decide
-    // which controls to create at all.
-    InitCollapsed();
 
     WNDCLASSEXW wc = {};
     wc.cbSize        = sizeof(wc);
@@ -722,7 +669,6 @@ bool ControlPanel::Create(HWND mainHwnd,
     RebuildControls(PANEL_WIDTH);
 
     // Draw a 1px separator line on the left edge of the panel
-    // (handled in WM_PAINT via PaintAll — nothing extra needed here)
 
     UpdatePlanetLockUI();
 
@@ -775,6 +721,58 @@ bool ControlPanel::Create(HWND mainHwnd,
         },
         0);
 
+    // Phase 181.1: every control's tip, from the Help's "Every control, in
+    // one line". tools/help_tips.py --check fails on a key with no tip.
+    {
+        static const Tooltips::ById kTips[] = {
+            {kTabFirstId + 0, "panel.tab_camera"}, {kTabFirstId + 1, "panel.tab_focus"},
+            {kTabFirstId + 2, "panel.tab_mount"},  {kTabFirstId + 3, "panel.tab_output"},
+            {ID_TB_RES_FULL, "tb.res_full"}, {ID_TB_RES_1920, "tb.res_1920"},
+            {ID_TB_RES_1280, "tb.res_1280"}, {ID_TB_RES_640, "tb.res_640"},
+            {ID_TB_BIT8, "tb.bit8"}, {ID_TB_BIT16, "tb.bit16"}, {ID_TB_FRAME, "tb.frame"},
+            {ID_TB_CENTROID, "tb.centroid"}, {ID_TB_LOCK, "tb.lock"}, {ID_TB_ROI, "tb.roi"},
+            {ID_TB_FOLLOW, "tb.follow"}, {ID_TB_DEROT, "tb.derot"},
+            {ID_BTN_CAL_DARK, "panel.cal_dark"}, {ID_BTN_CAL_FLAT, "panel.cal_flat"},
+            {ID_BTN_CAL_CLEAR, "panel.cal_clear"},
+            {ID_SLIDER_BLACK, "panel.black"}, {ID_SLIDER_WHITE, "panel.white"},
+            {ID_BTN_ZOOM, "panel.zoom"}, {ID_BTN_FULLSCREEN, "panel.fullscreen"},
+            {ID_BTN_RGB_ALIGN, "panel.rgb_align"}, {ID_SLIDER_RGB_MANUAL, "panel.rgb_manual"},
+            {ID_BTN_FX, "panel.fx"}, {ID_BTN_NIGHT, "panel.night"}, {ID_BTN_CHANNEL, "panel.channel"},
+            {ID_SLIDER_GAIN, "panel.gain"}, {ID_EDIT_GAIN, "panel.gain"},
+            {ID_SLIDER_EXP, "panel.exposure"}, {ID_EDIT_EXPOSURE, "panel.exposure"},
+            {ID_SLIDER_GAMMA, "panel.gamma"}, {ID_EDIT_GAMMA, "panel.gamma"},
+            {ID_SLIDER_USB, "panel.usb"}, {ID_EDIT_USB, "panel.usb"},
+            {ID_SLIDER_WBR, "panel.wb_red"}, {ID_EDIT_WBR, "panel.wb_red"},
+            {ID_SLIDER_WBB, "panel.wb_blue"}, {ID_EDIT_WBB, "panel.wb_blue"},
+            {ID_BTN_AE_AUTO, "panel.ae"},
+            {ID_BTN_FOCUS_IN5000, "panel.focus_step"}, {ID_BTN_FOCUS_IN1000, "panel.focus_step"},
+            {ID_BTN_FOCUS_IN100, "panel.focus_step"}, {ID_BTN_FOCUS_IN10, "panel.focus_step"},
+            {ID_BTN_FOCUS_OUT10, "panel.focus_step"}, {ID_BTN_FOCUS_OUT100, "panel.focus_step"},
+            {ID_BTN_FOCUS_OUT1000, "panel.focus_step"}, {ID_BTN_FOCUS_OUT5000, "panel.focus_step"},
+            {ID_BTN_FOCUS_STOP, "panel.focus_stop"},
+            {ID_EDIT_FOCUS_GOTO, "panel.focus_target"}, {ID_BTN_FOCUS_GOTO, "panel.focus_goto"},
+            {ID_BTN_AUTOFOCUS, "panel.autofocus"},
+            {ID_BTN_MOUNT_CTRL, "panel.mount_ctrl"}, {ID_BTN_CABLES, "panel.cables"},
+            {ID_BTN_RIGSETUP, "panel.rig_setup"}, {ID_BTN_READY, "panel.ready"},
+            {ID_BTN_SYNC, "panel.planet_lock"},
+            {ID_EDIT_GOTO_TARGET, "panel.goto_target"}, {ID_BTN_GOTO_FIND, "panel.goto"},
+            {ID_BTN_SOLVE_SYNC, "panel.solve_sync"},
+            {ID_COMBO_PROFILE, "panel.profile"}, {ID_BTN_PROFILE_LOAD, "panel.profile_load"},
+            {ID_BTN_PROFILE_SAVE, "panel.profile_save"}, {ID_BTN_PROFILE_EDIT, "panel.profile_edit"},
+            {ID_EDIT_FILE_PREFIX, "panel.prefix"}, {ID_BTN_BROWSE_DIR, "panel.browse"},
+            {ID_COMBO_FRAME_TYPE, "panel.frame_type"}, {ID_COMBO_CAPTURE_FORMAT, "panel.format"},
+            {ID_EDIT_OUTPUT_DIR, "panel.output_dir"},
+            {ID_BTN_PLAY, "panel.play"}, {ID_BTN_TO_SER, "panel.to_ser"},
+            {ID_RADIO_FRAMES, "panel.limit_frames"}, {ID_EDIT_LIMIT_FRAMES, "panel.limit_frames"},
+            {ID_RADIO_TIME, "panel.limit_time"}, {ID_EDIT_LIMIT_TIME, "panel.limit_time"},
+            {ID_EDIT_GATE_THRESHOLD, "panel.gate_threshold"}, {ID_BTN_GATE_ENABLE, "panel.gate"},
+            {ID_BTN_RECORD, "panel.record"},
+        };
+        m_tips.Create(m_panelHwnd, GetPrivateProfileIntA("Rig", "Tooltips", 1,
+                          raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
+        m_tips.AddAll(kTips);
+    }
+
     ShowWindow(m_panelHwnd, SW_SHOW);
     return true;
 }
@@ -793,7 +791,7 @@ void ControlPanel::SnapToMainWindow() {
         SWP_NOZORDER | SWP_NOACTIVATE);
 
     // Refresh scroll range now that panel height may have changed
-    int totalH = m_contentBottom + GdiStripHeight() + 8;
+    int totalH = m_contentBottom + 8;
     SCROLLINFO si = {};
     si.cbSize = sizeof(si);
     si.fMask  = SIF_RANGE | SIF_PAGE;
@@ -861,28 +859,6 @@ void ControlPanel::EmergencyStop() {
     if (m_rcInControl) SetRCControl(false);
 }
 
-// ── HeaderClickProc ─────────────────────────────────────────
-// Subclass proc on collapsible section header labels.
-// Left-click toggles the section's collapsed state and rebuilds.
-
-LRESULT CALLBACK ControlPanel::HeaderClickProc(HWND hwnd, UINT msg, WPARAM wParam,
-                                                 LPARAM lParam, UINT_PTR /*id*/,
-                                                 DWORD_PTR data) {
-    auto* self = reinterpret_cast<ControlPanel*>(data);
-    if (msg == WM_LBUTTONDOWN && self) {
-        auto it = self->m_headerSection.find(hwnd);
-        if (it != self->m_headerSection.end()) {
-            self->ToggleCollapse(it->second);
-            return 0;
-        }
-    }
-    // Change cursor to hand on hover to hint clickability
-    if (msg == WM_SETCURSOR) {
-        SetCursor(LoadCursor(nullptr, IDC_HAND));
-        return TRUE;
-    }
-    return DefSubclassProc(hwnd, msg, wParam, lParam);
-}
 
 // ── WM_COMMAND ─────────────────────────────────────────────────
 
@@ -1003,12 +979,23 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
             if (m_focuser && m_editFocusGoto) {
                 wchar_t buf[32] = {};
                 GetWindowTextW(m_editFocusGoto, buf, 32);
+                if (!buf[0]) {   // 2026-11-24: never a GO TO to 0 from an empty box
+                    SetFocusLast(L"Last: GO TO needs a position typed in MOVE TO");
+                    return true;
+                }
                 int pos = _wtoi(buf);
+                int gotoFrom = -1;
+                if (!m_focuser->TryGetPosition(gotoFrom)) gotoFrom = -1;
                 pos = (pos < 0) ? 0 : (pos > 600000) ? 600000 : pos;
                 // Phase 161.0a: past the travel guard, GO TO asks for a
                 // second press and then makes the move.
                 if (m_focuser->MoveTo(pos)) {
+                    SetFocusLast(raduk::core::FocusGotoLine(pos, gotoFrom, true, ""));
                     FocusMoveSaid(true);
+                } else if (m_focuser->LastRefusalKind() == raduk::core::MoveRefusal::Untrusted &&
+                           m_trustPrompt && m_trustPrompt()) {
+                    // Phase 157.0e: asked and answered; now the number means something.
+                    FocusMoveSaid(m_focuser->MoveTo(pos));
                 } else if (m_focuser->LastRefusalKind() == raduk::core::MoveRefusal::TooFar) {
                     if (m_farFocusMove.Confirmed(pos, (double)GetTickCount64() / 1000.0)) {
                         FocusMoveSaid(m_focuser->MoveToFar(pos));
@@ -1017,6 +1004,7 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
                                             L". Press GO TO again within 5 s to move anyway").c_str());
                     }
                 } else {
+                    SetFocusLast(raduk::core::FocusGotoLine(pos, gotoFrom, false, m_focuser->LastRefusal()));
                     FocusMoveSaid(false);
                 }
             }
@@ -1120,11 +1108,12 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
         case ID_BTN_TRACKING: {
             // Toggle tracking on/off
             if (m_mount && m_mount->IsConnected()) {
+                // 2026-11-21: unknown asks for ON (core/TrackingConfirm.h).
                 auto mode = m_mount->GetTrackingMode();
-                bool tracking = (mode != raduk::core::IMount::TrackingMode::OFF);
-                m_mount->SetTrackingMode(tracking
-                    ? raduk::core::IMount::TrackingMode::OFF
-                    : raduk::core::IMount::TrackingMode::ALT_AZ);
+                const int want = raduk::core::ToggleTarget(
+                    m_mount->TrackingModeKnown(), (int)mode,
+                    (int)raduk::core::IMount::TrackingMode::ALT_AZ);
+                m_mount->SetTrackingMode((raduk::core::IMount::TrackingMode)want);
                 // Button text updates on next UpdateReadouts tick
             }
             return true;
@@ -1474,21 +1463,13 @@ void ControlPanel::UpdateReadouts() {
         int pos = m_focuser->GetPosition();
         swprintf(buf, 64, L"%d", pos);
         SetWindowTextW(m_lblFocusPos, buf);
-        // Keep the GoTo box showing the live position so GO TO never
-        // fires at a stale target - but NEVER while the user is typing
-        // in it.
-        //
-        // This ran unconditionally on every readout tick (~500ms), so
-        // a typed target was overwritten within half a second and the
-        // field could not be edited at all: the only way to reach a
-        // position was the fixed +/-10 and +/-1K buttons. Gating on
-        // focus keeps the original intent - the box reads the current
-        // position whenever you are not editing it - while letting a
-        // value actually be typed.
-        if (m_editFocusGoto && GetFocus() != m_editFocusGoto)
-            SetWindowTextW(m_editFocusGoto, buf);
-        swprintf(buf, 64, L"%.1f C", m_focuser->GetTemperature());
-        SetWindowTextW(m_lblFocusTemp, buf);
+        // 2026-11-24: the MOVE TO box is no longer kept at the position: a
+        // box that looked like the position and was GO TO's target let GO TO
+        // send a number nobody had typed. The state line says what it does.
+        if (m_lblFocusState)
+            SetWindowTextW(m_lblFocusState, raduk::core::FocusStateLine(
+                true, m_focuser->PositionTrusted(), m_focuser->IsMoving()).c_str());
+        SetWindowTextW(m_lblFocusTemp, raduk::core::TempCF(m_focuser->GetTemperature()).c_str());   // 2026-11-24: C and F
     }
     // Mount — NexStar returns from cache (instant)
     if (m_mount) {
@@ -1669,7 +1650,10 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
         // already in hand and discarded the moment it mattered most --
         // right after a run, when the operator is deciding whether to
         // do another.
-        if (framesRecorded > 0 && m_paintElapsed > 0.0) {
+        if (m_flushOn) {
+            // 2026-11-24: still going from RAM to disk.
+            SetWindowTextW(m_lblRecStatus, m_flushLine.c_str());
+        } else if (framesRecorded > 0 && m_paintElapsed > 0.0) {
             swprintf(buf, 128, L"DONE  %02d:%02d",
                      (int)(m_paintElapsed / 60), (int)(m_paintElapsed) % 60);
             SetWindowTextW(m_lblRecStatus, buf);
@@ -1683,6 +1667,14 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
             SetWindowTextW(m_lblRecFrames, L"");
         }
     }
+}
+
+void ControlPanel::SetFlushStatus(bool flushing, const std::wstring& line) {
+    const bool edge = flushing != m_flushOn;
+    m_flushOn = flushing;
+    m_flushLine = line;
+    if (flushing && m_lblRecStatus) SetWindowTextW(m_lblRecStatus, line.c_str());
+    if (edge && m_btnRecord) InvalidateRect(m_btnRecord, nullptr, FALSE);
 }
 
 // ── Capture config getters ─────────────────────────────────────
@@ -1887,11 +1879,9 @@ HWND ControlPanel::MakeLabel(const wchar_t* text, int x, int y, int w, int h, in
         (HMENU)(INT_PTR)id, GetModuleHandle(nullptr), nullptr);
 }
 
-// Phase 99: MakeSectionLabel was removed here. It had no callers --
-// every section header on this panel is a child control created by
-// secC() -- and it was the second superseded painter this sweep found,
-// after DrawSectionHeader. A painter with no callers is not a spare
-// part; it is a thing a later reader will wire up by mistake.
+// Phase 99: MakeSectionLabel was removed here: a painter with no callers
+// is not a spare part; it is a thing a later reader will wire up by
+// mistake. (The same rule removed DrawSectionHeader on 2026-11-28.)
 
 void ControlPanel::RefreshFilterLabel() {
     if (!m_lblFilter) return;
@@ -2050,168 +2040,10 @@ void ControlPanel::UpdateAnalysis(const raduk::core::AnalysisResult& analysis) {
 // ── UpdateTemperature ─────────────────────────────────────────
 
 
-// ── Elite Raduk colour palette ────────────────────────────
-namespace {
-    // Phase 26: FUNCTIONS, not constants. These were
-    //     const COLORREF kBg = Theme::NV(Theme::Rgb::BG_VOID);
-    // at file scope, which initialises once at startup -- wrapping
-    // those in NV() would have frozen the palette to whatever the
-    // mode was before the window existed, the same trap as the
-    // cached brushes. As functions they are evaluated per paint, so
-    // they follow the mode.
-    //
-    // Converting them also makes the sweep safe: every call site
-    // that was not updated to kBg() is a compile error, because a
-    // function name will not convert to a COLORREF. A missed site
-    // cannot slip through silently and show up as one wrong colour
-    // in a dialog nobody opened while testing.
-    // Base surfaces
-    inline COLORREF kBg      () { return Theme::NV(Theme::Rgb::BG_VOID); }
-    inline COLORREF kPanel   () { return Theme::NV(Theme::Rgb::DEEP); }
-    inline COLORREF kRaised  () { return Theme::NV(Theme::Rgb::PANEL); }
-    inline COLORREF kSep     () { return Theme::NV(Theme::Rgb::BORDER); }
-    inline COLORREF kDim     () { return Theme::NV(Theme::Rgb::TEXT_DIM); }
-    inline COLORREF kText    () { return Theme::NV(Theme::Rgb::TEXT); }
-    // Accents
-    inline COLORREF kCyan    () { return Theme::NV(Theme::Rgb::ACCENT); }
-    inline COLORREF kGreen   () { return Theme::NV(Theme::Rgb::ACCENT3); }
-    inline COLORREF kAmber   () { return Theme::NV(Theme::Rgb::ACCENT2); }
-    inline COLORREF kRed     () { return Theme::NV(Theme::Rgb::ACCENT4); }
-    inline COLORREF kHistBg  () { return Theme::NV(Theme::Rgb::BG_VOID); }
-    // Per-channel histogram tints
-    inline COLORREF kHistR   () { return Theme::NV(RGB(255,  80,  80)); }
-    inline COLORREF kHistG   () { return Theme::NV(RGB( 80, 220,  80)); }
-    inline COLORREF kHistB   () { return Theme::NV(RGB( 80, 140, 255)); }
-
-    HFONT MakeFont(int px, bool bold, const char* face) {
-        return CreateFontA(px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL,
-            0, 0, 0, ANSI_CHARSET, OUT_DEFAULT_PRECIS,
-            CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-            DEFAULT_PITCH | FF_DONTCARE, face);
-    }
-
-    // ── Elite Raduk section header ─────────────────────────────
-    // Deep navy background, 3px left accent stripe, Barlow Condensed bold.
-    // A thin 1px separator line is drawn above by the caller's data rows.
-    //
-    // ── DEAD CODE, as of phase 96.4's measurement ───────────
-    //
-    // Nothing calls this. StatusWindow.h's own notes say why: its
-    // header "was drawn by DrawSectionHeader in GDI while every other
-    // header is a child control, so collapsed it did not line up with
-    // the rest and its font was different", and the fix was to move
-    // that readout to its own window. Every section header on the
-    // panel is a child control now.
-    //
-    // Left in place rather than deleted because that is a judgement
-    // for the owner and not a side effect of a palette pass -- but
-    // flagged, because 96.4 looked here first to adopt depth and
-    // would have adopted it nowhere. It is the second dead thing this
-    // stage found: Theme::DEEP was the first.
-    void DrawSectionHeader(HDC hdc, int x, int y, int w, int h,
-                            const char* title, COLORREF accent,
-                            bool collapsed = false) {
-        // Background
-        HBRUSH hdrBrush = CreateSolidBrush(Theme::NV(Theme::Rgb::PANEL));
-        RECT hr = {x, y, x+w, y+h};
-        FillRect(hdc, &hr, hdrBrush);
-        DeleteObject(hdrBrush);
-
-        // Colored circle icon (diameter = h-6, centered vertically, 6px from left)
-        const int circ = h - 6;
-        const int cx = x + 4 + circ/2;
-        const int cy = y + h/2;
-        HBRUSH circleBrush = CreateSolidBrush(accent);
-        HPEN circlePen = CreatePen(PS_SOLID, 1,
-            RGB((int)(GetRValue(accent)*0.6f),
-                (int)(GetGValue(accent)*0.6f),
-                (int)(GetBValue(accent)*0.6f)));
-        HPEN oldPen = (HPEN)SelectObject(hdc, circlePen);
-        HBRUSH oldBrush = (HBRUSH)SelectObject(hdc, circleBrush);
-        Ellipse(hdc, cx-circ/2, cy-circ/2, cx+circ/2, cy+circ/2);
-        SelectObject(hdc, oldPen);
-        SelectObject(hdc, oldBrush);
-        DeleteObject(circleBrush);
-        DeleteObject(circlePen);
-
-        // Title initial letter inside circle (dark, centered)
-        if (title && title[0]) {
-            char letter[2] = { title[0], 0 };
-            HFONT fi = MakeFont(9, true, "Barlow Condensed");
-            HFONT oldf = (HFONT)SelectObject(hdc, fi);
-            SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, Theme::NV(Theme::Rgb::BG_VOID));
-            RECT lr = { cx-circ/2, cy-circ/2, cx+circ/2, cy+circ/2 };
-            DrawTextA(hdc, letter, 1, &lr, DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-            SelectObject(hdc, oldf);
-            DeleteObject(fi);
-        }
-
-        // Section title — bold, accent color, left-aligned after circle
-        HFONT f = MakeFont(12, true, "Barlow Condensed");
-        HFONT old = (HFONT)SelectObject(hdc, f);
-        SetBkMode(hdc, TRANSPARENT);
-        SetTextColor(hdc, accent);
-        RECT tr = {x + 4 + circ + 6, y, x+w-20, y+h};
-        DrawTextA(hdc, title, -1, &tr, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
-        SelectObject(hdc, old);
-        DeleteObject(f);
-
-        // Chevron (▼ or ▶) right-aligned
-        HFONT cf = MakeFont(11, false, "Barlow Condensed");
-        HFONT oldc = (HFONT)SelectObject(hdc, cf);
-        SetTextColor(hdc, accent);
-        RECT chevR = {x+w-18, y, x+w-2, y+h};
-        const wchar_t* chev = collapsed ? L"\u25BA" : L"\u25BC";
-        DrawTextW(hdc, chev, -1, &chevR, DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-        SelectObject(hdc, oldc);
-        DeleteObject(cf);
-
-        // Accent bottom line
-        HPEN linePen = CreatePen(PS_SOLID, 1,
-            RGB((int)(GetRValue(accent)*0.4f),
-                (int)(GetGValue(accent)*0.4f),
-                (int)(GetBValue(accent)*0.4f)));
-        HPEN oldLine = (HPEN)SelectObject(hdc, linePen);
-        MoveToEx(hdc, x, y+h-1, nullptr);
-        LineTo(hdc, x+w, y+h-1);
-        SelectObject(hdc, oldLine);
-        DeleteObject(linePen);
-    }
-
-    void FillRect_(HDC hdc, int x, int y, int w, int h, COLORREF c) {
-        HBRUSH b = CreateSolidBrush(c);
-        RECT r = {x, y, x+w, y+h};
-        FillRect(hdc, &r, b);
-        DeleteObject(b);
-    }
-
-    void DrawBar(HDC hdc, int x, int y, int w, int h,
-                  float pct, COLORREF fillClr, COLORREF bgClr,
-                  const char* label, COLORREF textClr) {
-        // Background
-        FillRect_(hdc, x, y, w, h, bgClr);
-        // Fill
-        int fillW = (int)(pct / 100.0f * w);
-        if (fillW > 0) FillRect_(hdc, x, y, fillW, h, fillClr);
-        // Label inside bar
-        if (label) {
-            HFONT f = MakeFont(12, false, "Barlow Condensed");
-            HFONT old = (HFONT)SelectObject(hdc, f);
-            SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, textClr);
-            RECT tr = {x+3, y, x+w-3, y+h};
-            DrawTextA(hdc, label, -1, &tr, DT_LEFT|DT_VCENTER|DT_SINGLELINE);
-            SelectObject(hdc, old);
-            DeleteObject(f);
-        }
-    }
-}
-
-// ── PaintAll — GDI strip below Win32 controls ─────────────────
-// STATUS, HISTOGRAM, TEMPERATURE sections with collapsible headers.
-// Must be defined after the anonymous namespace so DrawSectionHeader
-// and kCyan()/kGreen()/kAmber() are visible.
+// The panel's old GDI palette and painters (kBg()..kRed(), MakeFont,
+// DrawBar, DrawSectionHeader) were removed 2026-11-28: nothing drew with
+// them once STATUS moved to its own window and the headers became child
+// controls. Colours come from Theme.h.
 
 // good saved value with an empty string.
 void ControlPanel::SnapshotUi() {
@@ -2279,7 +2111,6 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     // Destroy all existing children
     m_ctrlSection.clear();
     m_sectionHeaders.clear();
-    m_headerSection.clear();  // clear header→section map before rebuild
     EnumChildWindows(m_panelHwnd, [](HWND child, LPARAM) -> BOOL {
         DestroyWindow(child); return TRUE;
     }, 0);
@@ -2295,6 +2126,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_btnFocusIn1000 = m_btnFocusIn10 = nullptr;
     m_btnFocusOut10  = m_btnFocusOut1000 = nullptr;
     m_editFocusGoto  = m_btnFocusGoto    = nullptr;
+    m_lblFocusState  = m_lblFocusLast    = nullptr;
     m_btnAutofocus   = m_lblAFStatus     = nullptr;
     m_lblADCStatus   = nullptr;
     m_btnAEAuto      = m_lblAEStatus     = nullptr;
@@ -2369,18 +2201,13 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     auto secC = [&](const char* title, Section s) {
         if (TabOf(s) != m_tab) return;
         if (y > 4) y += 3;
-        bool collapsed = IsCollapsed(s);
-        // Store title + collapse state in label text for WM_DRAWITEM
-        // Format: "TITLE" — WM_DRAWITEM reads m_collapsed to get chevron
         swprintf(secBuf, 64, L"%hs", title);
         HWND hdr = CreateWindowExW(0, L"STATIC", secBuf,
-            WS_CHILD | WS_VISIBLE | SS_OWNERDRAW | SS_NOTIFY,
+            WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
             x, y, w, HD, m_panelHwnd, nullptr,
             GetModuleHandle(nullptr), nullptr);
         m_ctrlSection[hdr] = s;
         m_sectionHeaders.insert(hdr);
-        m_headerSection[hdr] = s;
-        SetWindowSubclass(hdr, HeaderClickProc, (UINT_PTR)hdr, (DWORD_PTR)this);
         y += HD + 2;
     };
 
@@ -2409,7 +2236,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     if (m_tab == 0) stripRow(kCameraItems, ItemCount(kCameraItems));
     if (m_tab == 2) stripRow(kMountItems, ItemCount(kMountItems));
     secC("IMAGE", Section::Image);
-    if (!IsCollapsed(Section::Image)) {
+    if (InTab(Section::Image)) {
     {
         int vW = (w - 2) / 2;
         m_btnZoom       = MakeButton(L"ZOOM: FIT", x,      y, vW, BH, ID_BTN_ZOOM);
@@ -2420,7 +2247,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     {
         int btnW = 100;
         m_btnRGBAlign = MakeButton(L"RGB ALIGN", x, y, btnW, BH, ID_BTN_RGB_ALIGN);
-        m_lblRGBAlign = MakeLabel(L"ALIGN  +0 px", x + btnW + 4, y, w - btnW - 4, SH);
+        m_lblRGBAlign = MakeLabel(L"ALIGN  off", x + btnW + 4, y, w - btnW - 4, SH);
         TagControl(m_lblRGBAlign, Section::Image);
         y += BH + 2;
 
@@ -2483,7 +2310,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     // ── PROFILE ───────────────────────────────────────────────────
     // ── CAMERA ────────────────────────────────────────────────────
     secC("CAMERA", Section::Camera);
-    if (!IsCollapsed(Section::Camera)) {
+    if (InTab(Section::Camera)) {
     // Every row ends in a box the width of exposure's. Phase 112.
     const int LBLW = 76;   // left label column width
     const int EDW  = 68;   // wide enough for "60.000" plus a caret
@@ -2589,29 +2416,54 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // ── FOCUSER ───────────────────────────────────────────────────
     secC("FOCUSER", Section::EAF);
-    if (!IsCollapsed(Section::EAF)) {
+    if (InTab(Section::EAF)) {
     m_lblFocusPos = MakeValueLabel(L"0", x, y, w, 36, ID_LBL_FOCUS_POS);
     TagControl(m_lblFocusPos, Section::EAF);
-    y += 40;
+    y += 38;
+    // 2026-11-24, the owner: "this panel of the focuser is inconsistent ...
+    // make it more obvious what is going on". The state under the number;
+    // one row of steps in order, each with its number, IN and OUT named;
+    // MOVE TO with its own GO TO; and what the last press did.
+    m_lblFocusState = MakeLabel(L"", x, y, w, SH, ID_LBL_FOCUS_STATE);
+    TagControl(m_lblFocusState, Section::EAF);
+    y += SH + 2;
+    TagControl(MakeLabel(L"\u25C0 IN  (lower numbers)", x, y, w / 2, SH), Section::EAF);
     {
-        int bW5 = (w - 4) / 5;
-        m_btnFocusIn5000  = MakeButton(L"\u00AB\u00AB", x,           y, bW5, BH, ID_BTN_FOCUS_IN5000);
-        m_btnFocusIn100   = MakeButton(L"\u00AB",        x+bW5+1,     y, bW5, BH, ID_BTN_FOCUS_IN100);
-        m_btnFocusStop    = MakeButton(L"STOP",           x+(bW5+1)*2, y, bW5, BH, ID_BTN_FOCUS_STOP);
-        m_btnFocusOut100  = MakeButton(L"\u00BB",        x+(bW5+1)*3, y, bW5, BH, ID_BTN_FOCUS_OUT100);
-        m_btnFocusOut5000 = MakeButton(L"\u00BB\u00BB", x+(bW5+1)*4, y, bW5, BH, ID_BTN_FOCUS_OUT5000);
-        y += BH + 2;
-        m_btnFocusIn1000  = MakeButton(L"< 1K",  x,           y, bW5, BH, ID_BTN_FOCUS_IN1000);
-        m_btnFocusIn10    = MakeButton(L"< 10",  x+bW5+1,     y, bW5, BH, ID_BTN_FOCUS_IN10);
-        m_editFocusGoto   = MakeEditBox(L"0", x+(bW5+1)*2, y-1, bW5, BH, ID_EDIT_FOCUS_GOTO);
-        m_btnFocusOut10   = MakeButton(L"10 >",  x+(bW5+1)*3, y, bW5, BH, ID_BTN_FOCUS_OUT10);
-        m_btnFocusOut1000 = MakeButton(L"1K >",  x+(bW5+1)*4, y, bW5, BH, ID_BTN_FOCUS_OUT1000);
-        y += BH + 1;
+        HWND outL = MakeLabel(L"(higher numbers)  OUT \u25B6", x + w / 2, y, w - w / 2, SH);
+        SetWindowLongPtr(outL, GWL_STYLE, (GetWindowLongPtr(outL, GWL_STYLE) & ~SS_LEFT) | SS_RIGHT);
+        TagControl(outL, Section::EAF);
     }
+    y += SH + 1;
+    {
+        const int n = 9, bW = (w - (n - 1)) / n;
+        HWND* slots[9] = { &m_btnFocusIn5000, &m_btnFocusIn1000, &m_btnFocusIn100, &m_btnFocusIn10,
+                           &m_btnFocusStop,
+                           &m_btnFocusOut10, &m_btnFocusOut100, &m_btnFocusOut1000, &m_btnFocusOut5000 };
+        const int ids[9] = { ID_BTN_FOCUS_IN5000, ID_BTN_FOCUS_IN1000, ID_BTN_FOCUS_IN100, ID_BTN_FOCUS_IN10,
+                             ID_BTN_FOCUS_STOP,
+                             ID_BTN_FOCUS_OUT10, ID_BTN_FOCUS_OUT100, ID_BTN_FOCUS_OUT1000, ID_BTN_FOCUS_OUT5000 };
+        for (int i = 0; i < n; ++i) {
+            const std::wstring label = raduk::core::FocusStepLabel(raduk::core::kFocusPanelSteps[i]);
+            const int bx = x + i * (bW + 1);
+            *slots[i] = MakeButton(label.c_str(), bx, y, i == n - 1 ? x + w - bx : bW, BH, ids[i]);
+        }
+        y += BH + 3;
+    }
+    {
+        const int lw = 72, gw = 96;
+        TagControl(MakeLabel(L"MOVE TO", x, y + 2, lw, SH), Section::EAF);
+        // Empty until typed: it no longer copies the position, so GO TO
+        // can only send a number someone entered.
+        m_editFocusGoto = MakeEditBox(L"", x + lw, y - 1, w - lw - gw - 4, BH, ID_EDIT_FOCUS_GOTO);
+        m_btnFocusGoto  = MakeButton(L"GO TO", x + w - gw, y - 1, gw, BH, ID_BTN_FOCUS_GOTO);
+        y += BH + 3;
+    }
+    m_lblFocusLast = MakeLabel(L"Last: nothing yet", x, y, w, SH, ID_LBL_FOCUS_LAST);
+    TagControl(m_lblFocusLast, Section::EAF);
+    y += SH + 2;
     TagControl(MakeLabel(L"TEMP:", x, y, 46, SH), Section::EAF);
-    m_lblFocusTemp = MakeValueLabel(L"--\u00B0C", x+48, y, 70, SH, ID_LBL_FOCUS_TEMP);
-    m_btnFocusGoto = MakeButton(L"GO TO", x+w-96, y-2, 96, BH, ID_BTN_FOCUS_GOTO);
-    y += BH + 2;
+    m_lblFocusTemp = MakeValueLabel(L"--", x+48, y, 150, SH, ID_LBL_FOCUS_TEMP);   // "17.0°C / 62.6°F"
+    y += SH + 4;
 
     m_btnAutofocus = MakeButton(L"AUTO FOCUS", x, y, w, BH+2, ID_BTN_AUTOFOCUS);
     SetWindowLongW(m_btnAutofocus, GWL_STYLE,
@@ -2641,7 +2493,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // ── TELESCOPE — Scope Controls (SharpCap-style) ──────────────
     secC("TELESCOPE", Section::Mount);
-    if (!IsCollapsed(Section::Mount)) {
+    if (InTab(Section::Mount)) {
 
     // ── Device name + connected status ────────────────────────
     // "● Celestron 8SE (NexStar)  COM3   Connected"
@@ -2762,7 +2614,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // ── CAPTURE ───────────────────────────────────────────────────
     secC("CAPTURE", Section::Capture);
-    if (!IsCollapsed(Section::Capture)) {
+    if (InTab(Section::Capture)) {
     // Phase 85: the target picker moved in here from its own PROFILE
     // section. The two described the same thing from opposite ends -- a
     // profile carries a file prefix and a frame limit, and the boxes
@@ -2907,7 +2759,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // ── NOTES ────────────────────────────────────────────────────
     secC("NOTES  (saved with profile)", Section::Notes);
-    if (!IsCollapsed(Section::Notes)) {
+    if (InTab(Section::Notes)) {
     m_editNotes = CreateWindowExW(
         WS_EX_CLIENTEDGE, L"EDIT", L"",
         WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL,
@@ -2918,7 +2770,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     } // end Notes
 
     // Tag sections
-    TagControls({ m_lblFocusPos, m_lblFocusTemp }, Section::EAF);
+    TagControls({ m_lblFocusPos, m_lblFocusTemp, m_lblFocusState, m_lblFocusLast }, Section::EAF);
     TagControls({ m_lblMountRA, m_lblMountDec,
                   m_lblMountTrack, m_lblMountControl }, Section::Mount);
 
@@ -2935,7 +2787,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     }
 
     m_contentBottom = y + 4;
-    int totalH = m_contentBottom + GdiStripHeight() + 8;  // controls + dynamic GDI strip
+    int totalH = m_contentBottom + 8;  // controls + dynamic GDI strip
 
     // ── Scroll bar setup ──────────────────────────────────────
     // During Create(), GetClientRect may return 0 height because the panel

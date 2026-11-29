@@ -48,7 +48,10 @@ enum ToolbarCmd : int {
     ID_TB_DEROT     = 3023,   // Phase 108: warn or stop at the derotation window
     ID_TB_RUNS      = 3024,   // Phase 113: a sequence of runs
     ID_TB_STATS     = 3025,   // Phase 124: every session, in the browser
-    ID_TB_LAST      = 3025,
+    ID_TB_MOON      = 3026,   // Phase 162b: the Moon map, which had no button
+    ID_TB_REPORT    = 3027,   // Phase 171: describe a problem; it goes to Claude Code
+    ID_TB_TOOLS     = 3028,   // 2026-11-28: the command-line tools, inside the app
+    ID_TB_LAST      = 3028,
 };
 
 static constexpr int kToolbarButtons = ID_TB_LAST - ID_TB_FIRST + 1;
@@ -89,12 +92,15 @@ struct ToolbarItem {
 static constexpr ToolbarItem kRailItems[] = {
     { ID_TB_MAP,   L"MAP",    L"MAP",    L'\xE909' },
     { ID_TB_GOTO,  L"GOTO",   L"GOTO",   L'\xE707' },
+    { ID_TB_MOON,  L"MOON",   L"MOON",   L'\xE708' },   // phase 162b: the crescent
     { ID_TB_RUNS,  L"RUNS",   L"RUNS",   L'\xE8EE' },
     { ID_TB_STACK, L"STACK",  L"STACK",  L'\xE81E' },
     { ID_TB_STATS, L"STATS",  L"STATS",  L'\xE9D2' },
     { ID_TB_DASH,  L"DASH",   L"DASH",   L'\xE9D9' },
     { ID_TB_AI,    L"AI",     L"AI",     L'\xE8BD' },
     { ID_TB_HW,    L"HW OFF", L"HW OFF", L'\xE950' },
+    { ID_TB_TOOLS, L"TOOLS",  L"TOOLS",  L'\xE90F' },   // the Repair glyph
+    { ID_TB_REPORT, L"REPORT", L"REPORT", L'\xE939' },   // phase 171: the Feedback glyph
     { ID_TB_HELP,  L"HELP",   L"HELP",   L'\xE9CE' },
     { ID_TB_EXIT,  L"EXIT",   L"EXIT",   L'\xE7E8' },   // always last, at the foot
 };
@@ -127,7 +133,11 @@ static constexpr ToolbarItem kMountItems[] = {
 template <int N>
 constexpr int ItemCount(const ToolbarItem (&)[N]) { return N; }
 
-static constexpr int kRailBtnH  = 56;
+// 50, not 56, since phase 162b's MOON made eleven: at 56 the tenth met
+// EXIT at the 600 px the layout test holds it to. 44 since phase 171's
+// REPORT made twelve, for the same reason. 42 since TOOLS (2026-11-28)
+// made thirteen.
+static constexpr int kRailBtnH  = 42;
 static constexpr int kRailGap   = 2;
 static constexpr int kRailTop   = 6;
 static constexpr int kViewBtnH  = 28;

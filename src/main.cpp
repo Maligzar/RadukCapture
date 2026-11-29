@@ -29,6 +29,10 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
 #include <memory>
 #include <string>
 #include <thread>
@@ -38,6 +42,7 @@
 #include "Version.h"
 #include "core/DeviceFactory.h"
 #include "core/RingBuffer.h"
+#include "core/FocusVerdict.h"
 #include "core/CaptureThread.h"
 #include "core/CaptureManager.h"
 #include "core/USBTrafficManager.h"
@@ -47,6 +52,11 @@
 #include "core/SerialPortScan.h"
 #include "core/SiteLocator.h"
 #include "core/CordWrap.h"
+#include "core/LocateSearch.h"   // phase 176.5
+#include "core/AltAzPointingModel.h"   // phase 176.2
+#include "gui/ToolsWindow.h"           // 2026-11-28: the tools, inside the app
+#include "gui/TextFitCheck.h"          // phase 178.1: the scenario step `fit`
+#include "gui/FlatControls.h"          // phase 178.3b
 #include "core/SkyMath.h"
 #include "core/TextConv.h"
 #include "core/Paths.h"
@@ -61,6 +71,8 @@
 #include "net/APEXTelemetry.h"
 #include "net/PreviewStreamer.h"
 #include "net/LeobenClient.h"     // weather and sky from Leoben, on the home network
+#include "core/SiteWeather.h"     // phase 165.2: the weather fetched here, or Leoben's
+#include "core/ValidationLog.h"   // phase 155.4: the night's evidence, as data
 #include "gui/Window.h"
 #include "gui/PreviewRenderer.h"
 #include "gui/Theme.h"
@@ -73,6 +85,7 @@
 #include "core/MountProxy.h"   // phase 46: one mount pointer that never goes stale
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
+#include "core/AcquireFrame.h"   // phase 157.0c
 #include "core/DashboardLaunch.h" // [DASH]: open the dashboard with its token
 #include "core/Scenario.h"        // Phase 125: --scenario, the app tests itself
 #include "core/TestProbe.h"
@@ -105,12 +118,31 @@
 #include "gui/SharpnessWindow.h"
 #include "gui/PlayerWindow.h"     // [PLAY]: look through a SER recording
 #include "gui/TemperatureWindow.h"
+#include "gui/MoonMapWindow.h"    // phase 162: the Moon by quadrant and section
+#include "sky/LunarGazetteer.h"   // phase 162d: every named place on the Moon
+#include "gui/MoonTileMaker.h"    // phase 162e: a captured section's picture
+#include "gui/WicImage.h"
+#include "app/NightPlanController.h"   // phase 163: a night of planets and stars
+#include "app/ParkController.h"       // phase 156.2a: park, a slew to SkyParkAltAz
+#include "app/SkyRunController.h"     // phase 156.2a: the unattended sky run
 #include "gui/StatusWindow.h"
+#include "gui/LinesWindow.h"       // phases 156.2c, 166.1: SKY RUN and the weather, in the app
+#include "gui/ReportDialog.h"      // phase 171: report a problem to Claude
+#include "core/ProblemReport.h"
+#include "app/WeatherView.h"
+#include "app/SkyRunView.h"         // phase 156.2c: what the SKY RUN window says
 #include "gui/ConfirmToast.h"
 #include "gui/ADCAlignWindow.h"
 #include "core/ADCAlignment.h"
 #include "core/SkyConditions.h"
 #include "gui/MountController.h"
+#include "gui/GamePad.h"          // Phase 172.0
+#include "app/DarkRunController.h"  // Phase 173
+#include "core/FocusHistory.h"       // Phase 174.0
+#include "core/FocusTempModel.h"     // Phase 174.1
+#include "core/ScreenRotation.h"     // screen-burn rotation
+#include "core/GoToMiss.h"           // a GoTo that put nothing in the frame (2026-11-24)
+#include "core/TrackingConfirm.h"
 #include "gui/StatusBar.h"
 #include "gui/HelpWindow.h"
 #include "gui/AIChatPanel.h"
@@ -127,6 +159,13 @@
 #include "core/ADCAssistant.h"
 #include "core/DerotationLimit.h"
 #include "core/AutorunRunner.h"
+#include "core/PointingRecord.h"
+#include "core/Precession.h"
+#include "core/SkyMath.h"
+#include "core/HandBackWatch.h"
+#include "core/FlushStatus.h"
+#include "core/RunsBaseline.h"
+#include "core/RecordingCap.h"
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
 #include "core/AutoExposureAssistant.h"
@@ -154,23 +193,49 @@ static double ScenarioNow() {
 static void LogInit() {
     // 2026-11-09: keep the last run's log as raduk_log.prev.txt, so a
     // crash is still on disk after the next launch.
-    raduk::core::crash::RotateLog(raduk::core::Paths::LogFile());
+    // 2026-11-23: and every run's log in <logs>\history, by date (the
+    // newest 30), so a night survives more than one restart.
+    raduk::core::crash::RotateLog(raduk::core::Paths::LogFile(),
+                                  raduk::core::Paths::Logs() + "\\history");
     g_log = fopen(raduk::core::Paths::LogFile().c_str(), "w");
     if (!g_log) { raduk::core::crash::RotateLog("raduk_log.txt"); g_log = fopen("raduk_log.txt", "w"); }
     AllocConsole();
     freopen("CONOUT$", "w", stdout);
 }
 
+// Phase 174.0: the mount's altitude, for the focus history (NaN unknown).
+static std::atomic<float> g_focusAltDeg{NAN};
+
 static void Log(const char* fmt, ...) {
     va_list args;
-    if (g_log) { va_start(args, fmt); vfprintf(g_log, fmt, args); va_end(args); fflush(g_log); }
-    va_start(args, fmt); vprintf(fmt, args); va_end(args); fflush(stdout);
+    va_start(args, fmt);
+    const int n = vsnprintf(nullptr, 0, fmt, args);
+    va_end(args);
+    std::string text(n > 0 ? (size_t)n : 0, '\0');
+    if (n > 0) { va_start(args, fmt); vsnprintf(text.data(), (size_t)n + 1, fmt, args); va_end(args); }
+    // 2026-11-22: [SHARP], [MOTION], [ADC], [PHEMU] and every other line
+    // written here had no time, while CoreLog's lines did, so a night could
+    // not be lined up against its events. A line that starts with a [TAG]
+    // gets the same HH:MM:SS.mmm prefix; CoreLog's lines arrive already
+    // stamped (they start with a digit) and are left alone.
+    std::string out = text;
+    if (!text.empty() && text[0] == '[') {
+        const auto now = std::chrono::system_clock::now();
+        const std::time_t tt = std::chrono::system_clock::to_time_t(now);
+        const int ms = (int)(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                 now.time_since_epoch()).count() % 1000);
+        std::tm lt{};
+        localtime_s(&lt, &tt);
+        char stamp[16];
+        snprintf(stamp, sizeof(stamp), "%02d:%02d:%02d.%03d ", lt.tm_hour, lt.tm_min, lt.tm_sec, ms);
+        out = stamp + text;
+    }
+    if (g_log) { fputs(out.c_str(), g_log); fflush(g_log); }
+    fputs(out.c_str(), stdout); fflush(stdout);
     if (g_scenario) {
-        char buf[2048];
-        va_start(args, fmt); vsnprintf(buf, sizeof(buf), fmt, args); va_end(args);
         // The twice-a-second readouts would bury a failure report.
-        if (strncmp(buf, "[SHARP]", 7) != 0 && strncmp(buf, "[MOTION]", 8) != 0)
-            g_scenario->Observe(buf, ScenarioNow());
+        if (strncmp(text.c_str(), "[SHARP]", 7) != 0 && strncmp(text.c_str(), "[MOTION]", 8) != 0)
+            g_scenario->Observe(text.c_str(), ScenarioNow());
     }
 }
 
@@ -364,6 +429,10 @@ static LRESULT CALLBACK StartupDlgProc(HWND hDlg, UINT msg,
             GetWindowLongPtrW(hDlg, GWLP_USERDATA));
     }
     if (!s) return DefWindowProcW(hDlg, msg, wp, lp);
+    {   // phase 178.3b: flat button faces and fields
+        LRESULT fr = 0;
+        if (raduk::gui::flat::HandleButtonsAndFields(msg, wp, lp, fr)) return fr;
+    }
 
     switch (msg) {
         case WM_COMMAND: {
@@ -559,16 +628,16 @@ static bool ShowStartupDialog(HardwareStatus& hwOut) {
     // Buttons
     const int BH = 30, BY = DH - 70, BW = 120;
     HWND hRetry = CreateWindowExW(0, L"BUTTON", L"\u21BA  Retry",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         16, BY, BW, BH, hDlg, (HMENU)1001, GetModuleHandle(nullptr), nullptr);
     HWND hEmu = CreateWindowExW(0, L"BUTTON", L"\u25B6  Start Emulators",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         144, BY, 140, BH, hDlg, (HMENU)1002, GetModuleHandle(nullptr), nullptr);
     HWND hHW = CreateWindowExW(0, L"BUTTON", L"\u2705  Launch Hardware",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         292, BY, 112, BH, hDlg, (HMENU)1003, GetModuleHandle(nullptr), nullptr);
     HWND hExit = CreateWindowExW(0, L"BUTTON", L"\u2716  Exit",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
         DW - 80, BY + 36, 64, 22, hDlg, (HMENU)1004, GetModuleHandle(nullptr), nullptr);
 
     SendMessage(hRetry, WM_SETFONT, (WPARAM)fBody, TRUE);
@@ -704,6 +773,19 @@ static void EmuApplyApparentSize(raduk::core::ASICamera* cam) {
     // magnitude, 0 new through 0.5 full. Only asked for when the
     // target IS the Moon, because it is a Meeus series and the
     // emulator switches targets on every profile load.
+    // 2026-11-15: Mercury, Venus and Mars at tonight's phase, so Venus
+    // is a crescent when it is one. The others are drawn full.
+    if (resolved == std::string("Mercury") || resolved == std::string("Venus") ||
+        resolved == std::string("Mars")) {
+        const auto ph = raduk::sky::PlanetPhaseAt(resolved, jd);
+        if (ph.valid) {
+            cam->SetPlanetPhase((float)ph.phaseAngleDeg, (float)ph.brightLimbPADeg);
+            Log("[EMU] %s phase angle %.1f deg, %.0f%% lit, bright limb at PA %.0f deg\n",
+                resolved.c_str(), ph.phaseAngleDeg, ph.illuminated * 100.0, ph.brightLimbPADeg);
+        }
+    } else {
+        cam->SetPlanetPhase(0.0f, 90.0f);
+    }
     if (resolved == std::string("Moon")) {
         double mra = 0.0, mdec = 0.0, phase = 0.0;
         raduk::sky::MoonRADec(jd, mra, mdec, phase);
@@ -760,9 +842,9 @@ static void ApplyProfile(const TargetProfile& p,
     if (cam) {
         char ov[32];
         if (GetEnvironmentVariableA("RADUK_EMU_TARGET", ov, 32) > 0)
-            cam->SetTargetName(ov);
+            cam->SetTargetName(ov, TargetIsStar(ov));
         else
-            cam->SetTargetName(p.name);
+            cam->SetTargetName(p.name, TargetIsStar(p.name));
         EmuApplyApparentSize(cam);
     }
 #endif
@@ -859,8 +941,8 @@ static int RunApp(bool useEmulator) {
     const int screenH  = GetSystemMetrics(SM_CYSCREEN);
 
     Log("==============================================\n");
-    Log("  RADUKCAPTURE v%s  (built %s %s) %s\n",
-        RADUK_VERSION_A, __DATE__, __TIME__,
+    Log("  RADUKCAPTURE v%s %s  (built %s %s) %s\n",
+        RADUK_VERSION_A, RADUK_STAGE, __DATE__, __TIME__,
         useEmulator ? "[EMULATOR]" : "");
     Log("==============================================\n\n");
 
@@ -944,6 +1026,36 @@ static int RunApp(bool useEmulator) {
     };
     static MainUiSink mainUi;
     core.SetUi(&mainUi);
+
+    // Phase 162: the Moon map. Declared this early because RECORD and the
+    // GoTo panel's callbacks have to know about it, as RECORD knows about
+    // a sequence; its hooks are set where the lock, autofocus and RECORD
+    // it drives all exist.
+    raduk::app::MoonMapController moonMap(mainUi);
+    // Phase 163: the Tonight tab's night plan for planets and stars. Its
+    // hooks are set beside the Moon map's, for the same reason.
+    raduk::app::NightPlanController nightPlan(mainUi);
+    // A recording made for a section is filed under the section: by a
+    // run, or by a person who went to one with the map's GOTO.
+    struct MoonRec {
+        bool        on = false;       // the next recording is a section's
+        std::string prefix, dir;
+        std::string armed;            // GOTO went here; RECORD files it
+        std::string manual;           // the section a hand recording is of
+        bool        donePending = false, doneNormal = false;
+        std::string donePath;
+    } moonRec;
+
+    // Phase 157.3: each device's model, firmware, SDK and serial, in the
+    // session log a night is read from (docs/QUALIFICATION.md).
+    auto logIdentity = [&](char kind, const raduk::core::DeviceIdentity& id) {
+        const std::string d = raduk::core::DescribeIdentity(id);
+        Log("[INIT] Identity (%c): %s\n", kind, d.c_str());
+        if (kind == 'C')      slog.Camera("Identity: %s", d.c_str());
+        else if (kind == 'F') slog.Focuser("Identity: %s", d.c_str());
+        else                  slog.Mount("Identity: %s", d.c_str());
+    };
+
     auto& cam = core.cam;
     if (!cam.Open(0)) {
         if (!useEmulator)
@@ -953,6 +1065,7 @@ static int RunApp(bool useEmulator) {
     } else {
         Log("[INIT] Camera: %s\n", cam.Name().c_str());
         slog.Camera("Opened: %s", cam.Name().c_str());
+        logIdentity('C', cam.Identity());
         // Phase 149.0: the camera describes itself; remember it, so the
         // plate scale, the full-sensor size and every label follow it.
         const CameraInfo ci = cam.Describe();
@@ -1030,6 +1143,11 @@ static int RunApp(bool useEmulator) {
 
     // ── EAF ────────────────────────────────────────────────────
     auto& focuser   = core.focuser;     // phase 153.0: owned by AppCore
+    // Phase 157.0e: the last position, saved after every completed move
+    // and checked on every open (FocuserTrust.h). Set before any Open.
+    focuser.SetPositionMemory(raduk::core::Paths::Data() + "\\focuser_position.ini");
+    raduk::core::FocuserRecovery focuserRecovery;   // when to re-open after an unplug
+    bool focuserLost = false;                        // reads failed; re-opening
     auto& autofocus = core.autofocus;
     // Up here because the observation record states its mode.
     auto& ae        = core.ae;
@@ -1079,6 +1197,7 @@ static int RunApp(bool useEmulator) {
 #ifdef RADUK_EMULATOR
     focuser.Open(0);
     Log("[INIT] EAF emulated — pos=%d\n", focuser.GetPosition());
+    logIdentity('F', focuser.Identity());
     {
         // RADUK_EMU_FOCUS_SLACK=N: N steps of knob slack, so the same step
         // number reached from opposite sides is two focus positions, as
@@ -1095,8 +1214,10 @@ static int RunApp(bool useEmulator) {
         // just skip; focuser stays closed and all focuser calls are guarded by IsOpen()
         Log("[INIT] EAF: skipped (emulator mode)\n");
     } else if (EAFFocuser::GetCount() > 0) {
-        if (focuser.Open(0)) Log("[INIT] EAF OK pos=%d\n", focuser.GetPosition());
-        else Log("WARNING: EAF open failed.\n");
+        if (focuser.Open(0)) {
+            Log("[INIT] EAF OK pos=%d\n", focuser.GetPosition());
+            logIdentity('F', focuser.Identity());
+        } else Log("WARNING: EAF open failed.\n");
     }
 #endif // RADUK_EMULATOR
 
@@ -1153,6 +1274,7 @@ static int RunApp(bool useEmulator) {
         mountPtr.reset(em);
         startInRCControl = true;
         Log("[INIT] Mount: emulated\n");
+        logIdentity('M', {"NexStar emulator", "emulated", "emulated", ""});
     }
 #else
     if (useEmulator) {
@@ -1191,6 +1313,10 @@ static int RunApp(bool useEmulator) {
                     Log("[INIT] Mount: ASCOM (%s) - CPWI in control\n", ascomProgId.c_str());
                     slog.System("Mount: CPWI active via %s", ascomProgId.c_str());
                 }
+                // The ASCOM interface does not report the mount's
+                // firmware (GetVersion here is a fixed 3.0), so only the
+                // driver is named.
+                logIdentity('M', {"ASCOM " + ascomProgId, "", "", ""});
             } else {
                 if (am->IsSimulator())
                     Log("[INIT] ASCOM → simulator discovered, not named; ignoring. "
@@ -1215,6 +1341,16 @@ static int RunApp(bool useEmulator) {
                 Log("[INIT] Mount: NexStar direct (%s) — RC in control\n",
                     scan.port.c_str());
                 slog.System("Mount: RC direct via %s", scan.port.c_str());
+                {
+                    int ma = 0, mi = 0;
+                    raduk::core::DeviceIdentity mid{"Celestron NexStar hand control", "", "", ""};
+                    if (nm->GetVersion(ma, mi)) {
+                        char v[32];
+                        snprintf(v, sizeof(v), "%d.%d", ma, mi);
+                        mid.firmware = v;
+                    }
+                    logIdentity('M', mid);
+                }
                 g_mountForCrash = nm;
                 // Once per process, not once per connect. atexit
                 // handlers accumulate, and this lambda can now run
@@ -1402,9 +1538,9 @@ static int RunApp(bool useEmulator) {
         // is already active (ProfileManager defaults to index 0).
         // RADUK_EMU_TARGET overrides it for bench work.
         if (GetEnvironmentVariableA("RADUK_EMU_TARGET", fb, 32))
-            cam.SetTargetName(fb);
+            cam.SetTargetName(fb, TargetIsStar(fb));
         else if (const auto* ap = profiles.Active())
-            cam.SetTargetName(ap->name);
+            cam.SetTargetName(ap->name, TargetIsStar(ap->name));
         EmuApplyApparentSize(&cam);
         cam.SetTrueFocusPosition(trueFocus);
         cam.SetBlurPxPerStep(blurPerStep);
@@ -1434,6 +1570,9 @@ static int RunApp(bool useEmulator) {
     auto& ring = core.ring;               // phase 153.0: owned by AppCore
     ring.Allocate(DEFAULT_RING_SIZE, frameSizeBytes);
     auto& capture = core.capture;
+    // 2026-11-24: the owner's limit while a recording runs to the
+    // derotation window instead (core/RecordingCap.h); put back after.
+    struct { bool active = false; bool byFrames = true; uint32_t frames = 0; double sec = 0.0; } ownLimit;
     capture.Start(cam, ring, 8.0);
     Log("[INIT] Capture thread started\n");
 
@@ -1509,13 +1648,94 @@ static int RunApp(bool useEmulator) {
             lanOpen ? " - private-network clients need no token (WsLanOpen)" : "");
     }
 
-    // Weather and sky conditions from Leoben (LeobenUrl / LeobenToken in
-    // rig.ini). Off, silently, when no URL is set. Its own thread; the
-    // readout below only reads the last good reading.
+    // Phase 165.2: the weather. rig.ini WeatherSource= picks RadukCapture's
+    // own fetch (core/SkyWeatherClient.h), Leoben (LeobenUrl / LeobenToken),
+    // both, or neither (core/SiteWeather.h). Each client has its own
+    // thread; everything below reads one SiteWeather from weatherNow().
+    namespace wx = raduk::core::sky;
+    bool wxModeKnown = true;
+    const wx::WeatherMode wxMode = wx::ParseWeatherSource(
+        RigConfig::Get().weatherSource, !RigConfig::Get().leobenUrl.empty(), &wxModeKnown);
+    Log("[WX] Weather source: %s%s\n", wx::WeatherModeText(wxMode),
+        wxModeKnown ? "" : " (WeatherSource in rig.ini not understood; using the default)");
     raduk::net::LeobenClient leoben;
-    leoben.Start(RigConfig::Get().leobenUrl, RigConfig::Get().leobenToken,
-                 [](const std::string& s) { Log("%s\n", s.c_str()); });
-    bool leobenAirLogged = false;
+    if (wx::ModeUsesLeoben(wxMode))
+        leoben.Start(RigConfig::Get().leobenUrl, RigConfig::Get().leobenToken,
+                     [](const std::string& s) { Log("%s\n", s.c_str()); });
+    wx::SkyWeatherClient skyWx;
+    if (wx::ModeUsesInternal(wxMode)) {
+        wx::SkyWeatherClient::Options o;
+        o.siteSet   = RigConfig::Get().SiteIsSet();
+        o.latDeg    = RigConfig::Get().siteLatDeg;
+        o.lonDeg    = RigConfig::Get().siteLonDeg;
+        o.cachePath = raduk::core::Paths::Root() + "\\weather_cache.txt";
+        // Every request goes through SatDesk::HttpGet, where the offline
+        // rule is kept (phase 151): Offline=1 asks nothing of the internet.
+        skyWx.Start(o, [](const std::string& host, const std::string& path, std::string& body) {
+                const std::wstring h(host.begin(), host.end()), q(path.begin(), path.end());
+                if (raduk::core::SatDesk::HttpGet(h.c_str(), q.c_str(), body))
+                    return wx::FetchResult::Ok;
+                return raduk::core::SatDesk::LastSkippedOffline() ? wx::FetchResult::Offline
+                                                                  : wx::FetchResult::Failed;
+            },
+            [](const std::string& s) { Log("%s\n", s.c_str()); });
+    }
+    auto wxInternal = [&](int64_t now) { return wx::FromSky(skyWx.Get(), now); };
+    auto wxLeoben = [&](int64_t now) {
+        const auto ls = leoben.Get();
+        return wx::FromLeoben(ls.last, now, raduk::net::LeobenClient::StateText(ls.state));
+    };
+    auto weatherNow = [&](int64_t now) {
+        if (wxMode == wx::WeatherMode::Off) return wx::SiteWeather{};
+        return wx::PickWeather(wxMode,
+                               wx::ModeUsesInternal(wxMode) ? wxInternal(now) : wx::SiteWeather{},
+                               wx::ModeUsesLeoben(wxMode) ? wxLeoben(now) : wx::SiteWeather{});
+    };
+    bool wxAirLogged = false;
+    int64_t wxCmpNext = 0;   // "both": the next WXCMP line
+
+    // Phase 155.4: the validation log. Through the night it keeps what the
+    // UNVERIFIED constants' clear-night items need (solves, sharpness,
+    // seeing, autofocus, exposure) and writes validation_<night>_<hhmmss>.json
+    // in the logs folder every 5 minutes and at exit, for
+    // tools/validation_report.py. Fed from the render loop, the solve
+    // callback and the autofocus thread, so behind a mutex.
+    namespace val = raduk::core::validation;
+    std::mutex valMu;
+    val::Recorder valLog;
+    std::string valTarget;   // the render loop's target, for the autofocus thread
+    std::string valPath;
+    {
+        SYSTEMTIME lt; GetLocalTime(&lt);
+        const std::string night = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
+        char hms[16];
+        snprintf(hms, sizeof(hms), "%02d%02d%02d", lt.wHour, lt.wMinute, lt.wSecond);
+        valLog.Begin(night, RADUK_VERSION_A, (int64_t)std::time(nullptr));
+        valPath = raduk::core::Paths::Logs() + "\\validation_" + night + "_" + hms + ".json";
+    }
+    // Written to a temporary name and renamed over, so a crash mid-write
+    // leaves the last good file. Nothing is written for a run that saw
+    // nothing.
+    auto writeValidation = [&]() {
+        std::string text;
+        {
+            std::lock_guard<std::mutex> lk(valMu);
+            if (!valLog.Dirty() || valLog.Empty()) return;
+            text = valLog.ToJson();
+            valLog.MarkWritten();
+        }
+        const std::string tmp = valPath + ".tmp";
+        {
+            std::ofstream o(tmp, std::ios::binary | std::ios::trunc);
+            if (!o) return;
+            o << text;
+            if (!o) return;
+        }
+        std::error_code ec;
+        std::filesystem::rename(tmp, valPath, ec);
+        if (ec) std::filesystem::remove(tmp, ec);
+    };
+    auto valNextWrite = std::chrono::steady_clock::now() + std::chrono::minutes(5);
 
     // B3: the dashboard's preview picture. Encoded and sent on its own
     // thread; the render loop only decimates, twice a second, and only
@@ -1537,11 +1757,11 @@ static int RunApp(bool useEmulator) {
         cfg.limitType        = LimitType::Frames;
         cfg.limitFrames      = 1000;
         cfg.limitTimeSec     = 60.0;
-        cfg.writeBufferSlots = 512;
         cfg.format = raduk::core::CaptureFormatFromName(
             raduk::core::RigConfig::Get().captureFormat);
         capturer.SetConfig(cfg);
     }
+    core.ApplyEmuFaults();   // phase 157.0d: disk-slow; nothing in the hardware build
     Log("[INIT] Capture manager ready\n");
 
     // Recording takes EVERY frame, from the capture thread, rather than
@@ -1579,9 +1799,49 @@ static int RunApp(bool useEmulator) {
     // plus this binary's compile timestamp — a stale exe is visible at
     // a glance instead of being inferred from behavior.
     Window window;
+    // 2026-11-22, 03:07: the end of a run waited on the window thread for
+    // a 9.6 GB write buffer to drain to a slow disk; the window froze, the
+    // watchdog stopped the mount, and Windows closed the app as hung. While
+    // the writer drains: feed the mount's heartbeat, let Windows see a live
+    // message loop (PeekMessage without removing anything, so no click can
+    // reach a half-finished run), and show the frames left in the title.
+    // 2026-11-22: each run's measured disk speed, kept per drive in rig.ini
+    // [DiskSpeed], so the next run can be checked before it starts.
+    capturer.SetWriteSpeedReport([](const std::string& path, double mbs) {
+        const std::string vol = raduk::core::VolumeOf(path);
+        if (vol.empty()) return;
+        const std::string ini = raduk::core::RigConfig::PublicIniPath();
+        char old[32] = {};
+        GetPrivateProfileStringA("DiskSpeed", vol.substr(0, 1).c_str(), "", old, sizeof(old), ini.c_str());
+        const double blended = raduk::core::BlendDiskSpeed(atof(old), mbs);
+        char v[32]; snprintf(v, sizeof(v), "%.0f", blended);
+        WritePrivateProfileStringA("DiskSpeed", vol.substr(0, 1).c_str(), v, ini.c_str());
+        Log("[DISK] %s wrote %.0f MB/s; kept as %s MB/s\n", vol.c_str(), mbs, v);
+    });
+    capturer.SetDrainWaitHook([&](uint64_t pending) {
+        if (mount && mount->IsConnected()) mount->Heartbeat();
+        MSG m; PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE);
+        static std::wstring savedTitle;
+        HWND hw = window.Handle();
+        if (!hw || !IsWindow(hw)) return;
+        if (pending > 0) {
+            if (savedTitle.empty()) {
+                wchar_t t[256] = {};
+                GetWindowTextW(hw, t, 256);
+                savedTitle = t;
+            }
+            wchar_t b[320];
+            swprintf(b, 320, L"%ls  -  finishing the recording: %llu frames still to write, please wait",
+                     savedTitle.c_str(), (unsigned long long)pending);
+            SetWindowTextW(hw, b);
+        } else if (!savedTitle.empty()) {
+            SetWindowTextW(hw, savedTitle.c_str());
+            savedTitle.clear();
+        }
+    });
     wchar_t title[128];
-    swprintf(title, 128, L"RadukCapture v%s  [build %hs %hs]%s",
-             RADUK_VERSION_W, __DATE__, __TIME__,
+    swprintf(title, 128, L"RadukCapture v%s %s  [build %hs %hs]%s",
+             RADUK_VERSION_W, RADUK_STAGE_W, __DATE__, __TIME__,
              useEmulator ? L"  [EMULATOR]" : L"");
     if (!window.Create(title, screenW, screenH)) {
         Log("[FATAL] Window creation failed\n");
@@ -1690,6 +1950,14 @@ static int RunApp(bool useEmulator) {
     // is on the hand control rather than in here. Say so at the point
     // it matters, and translate "point the tube north" into the
     // landmarks actually in front of the user.
+    // 2026-11-24: a hand control already aligned when the app starts is
+    // carrying an alignment from an earlier setup. It is right only if
+    // neither the mount nor the tube has moved since; at the scope tonight
+    // it was stale and every GoTo went to the horizon.
+    const bool alignedAtStart = mount && mount->IsConnected() && mount->IsAligned();
+    if (alignedAtStart)
+        Log("[ALIGN] The mount was already aligned when the app started - an alignment from "
+            "before; if the mount or tube moved since, power-cycle it and run Quick Align\n");
     {
         auto& rig = raduk::core::RigConfig::Get();
         if (rig.showAlignHelper && mount && mount->IsConnected()
@@ -1723,9 +1991,12 @@ static int RunApp(bool useEmulator) {
         ri.focusPos       = focuser.IsOpen() ? focuser.GetPosition() : 0;
         ri.mountConnected = mount && mount->IsConnected();
         ri.mountAligned   = ri.mountConnected && mount->IsAligned();
+        ri.alignedBeforeStart = alignedAtStart && ri.mountAligned;
         ri.trackingKnown  = ri.mountConnected && mount->TrackingModeKnown();
-        ri.trackingOn     = ri.trackingKnown &&
-                            mount->GetTrackingMode() != IMount::OFF;
+        // PLANET LOCK driving the axes is tracking (core/TrackingState.h).
+        ri.trackingOn     = (ri.trackingKnown &&
+                             mount->GetTrackingMode() != IMount::OFF) ||
+                            (ri.mountConnected && core.tracker.IsAppDriving());
         ri.siteSet        = raduk::core::RigConfig::Get().SiteIsSet();
         ri.profileLoaded  = profiles.Active() != nullptr;
         ri.filterName     = raduk::core::RigConfig::Get().filterName;
@@ -1817,12 +2088,243 @@ static int RunApp(bool useEmulator) {
     // mis-click sent the mount somewhere nobody had asked for.
     gotoPanel.SetTargetChangedCallback([&](const std::string& name) {
         controls.SetGoToTarget(name);
+        // Phase 162: any slew leaves the section the map's GOTO went to.
+        // The map's own slew sets it again once this has returned.
+        moonRec.armed.clear();
     });
 
     // Both maps, same handler. Either can start a slew, and both ask
     // for the click-to-confirm first -- that guard is the reason a map
     // is safe to leave on a screen at an event, and it does not become
     // optional just because there are two of them now.
+    // ── Phase 176.0: a pointing record on every GoTo, sync and lock ──
+    // One row per event in data\pointing_log.csv and a [POINT] log line:
+    // the measurement behind "after an ALIGN, a slew back two hours later
+    // misses by several degrees" (core/PointingRecord.h).
+    struct { std::string name; double raH = 0, decDeg = 0; bool valid = false; } lastGoTo;
+    // Phase 176.5: LOCATE. The search itself is pure (core/LocateSearch.h);
+    // the frame the owner had is kept here and given back when it ends.
+    raduk::core::LocateSearch locate;
+    struct { bool saved = false; int w = 0, h = 0, cx = 0, cy = 0;
+             bool restoreOnLock = false;
+             raduk::core::LocateSearch::State lastState = raduk::core::LocateSearch::State::Idle;
+    } locateFrame;
+    static std::mutex pointingMx;
+    auto recordPointing = [&](const char* kind, const std::string& target, double raH, double decDeg) {
+        std::lock_guard<std::mutex> lk(pointingMx);
+        raduk::core::PointingRecord r;
+        r.kind = kind; r.target = target;
+        {
+            std::time_t t = std::time(nullptr); std::tm g{}; gmtime_s(&g, &t);
+            char b[32]; std::strftime(b, sizeof(b), "%Y-%m-%dT%H:%M:%SZ", &g); r.utc = b;
+        }
+        const auto& rig = raduk::core::RigConfig::Get();
+        r.lstHours = raduk::core::LocalSiderealHours();
+        r.latDeg = rig.siteLatDeg; r.lonDeg = rig.siteLonDeg;
+        r.raJ2000H = raH; r.decJ2000 = decDeg;
+        double raD = 0, decD = 0;
+        raduk::core::PrecessJ2000ToDate(raH * 15.0, decDeg, raduk::core::CurrentJulianDate(), raD, decD);
+        r.raDateH = raD / 15.0; r.decDate = decD;
+        raduk::core::RADecToAltAzNow(r.raDateH, r.decDate, r.appAlt, r.appAz);
+        if (mount && mount->IsConnected()) {
+            double mr = 0, md = 0, ma = 0, mz = 0;
+            if (mount->GetRADec(mr, md)) { r.mountRaH = mr; r.mountDec = md; }
+            if (mount->GetAltAz(ma, mz)) { r.mountAlt = ma; r.mountAz = mz; }
+        }
+        Log("%s", raduk::core::PointingLogLine(r).c_str());
+        const std::string path = raduk::core::Paths::Data() + "\\pointing_log.csv";
+        const bool fresh = GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES;
+        FILE* f = nullptr;
+        if (fopen_s(&f, path.c_str(), "a") == 0 && f) {
+            if (fresh) fputs(raduk::core::PointingCsvHeader().c_str(), f);
+            fputs(raduk::core::PointingCsvLine(r).c_str(), f);
+            fclose(f);
+        }
+    };
+    // ── Phase 176.2: the alt-az pointing model ───────────────
+    // Fitted in the mount's own frame from points where the app knows both
+    // where the tube really points and where the mount says it does: an
+    // ALIGN, a plate solve, and PLANET LOCK centred on the GoTo target.
+    // With it on (rig.ini AltAzModel=1, the default) those no longer sync
+    // the hand control: a sync changes the hand control's model under the
+    // points already fitted. The hand control keeps its Quick Align as a
+    // fixed frame and the app corrects every GoTo instead.
+    const bool altAzModelOn = GetPrivateProfileIntA("Rig", "AltAzModel", 1,
+                                  raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+    raduk::core::AltAzPointingModel altAzModel;
+    std::mutex altAzMx;   // the solve worker queues points
+    struct AltAzPending { double raJ, decJ, mAlt, mAz; std::string src; };
+    std::vector<AltAzPending> altAzQueue;
+    const std::string altAzPath = raduk::core::Paths::Data() + "\\pointing_model.csv";
+    auto altAzTrueNow = [](double raJ, double decJ, double& alt, double& az) {
+        double raD = 0, decD = 0;
+        raduk::core::PrecessJ2000ToDate(raJ * 15.0, decJ, raduk::core::CurrentJulianDate(), raD, decD);
+        raduk::core::RADecToAltAzNow(raD / 15.0, decD, alt, az);
+    };
+    auto altAzSave = [&]() {
+        FILE* f = nullptr;
+        if (fopen_s(&f, altAzPath.c_str(), "w") == 0 && f) {
+            fputs(altAzModel.ToCsv().c_str(), f);
+            fclose(f);
+        }
+    };
+    if (altAzModelOn) {
+        if (alignedAtStart) {
+            // The hand control kept its alignment, so its frame is the one
+            // the saved points were measured in.
+            FILE* f = nullptr; std::string text;
+            if (fopen_s(&f, altAzPath.c_str(), "r") == 0 && f) {
+                char buf[512];
+                while (fgets(buf, sizeof buf, f)) text += buf;
+                fclose(f);
+            }
+            if (altAzModel.FromCsv(text) > 0) {
+                altAzModel.Fit();
+                Log("%s (loaded)\n", altAzModel.Summary().c_str());
+            }
+        } else if (GetFileAttributesA(altAzPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            // Not aligned at start: re-aligned or power-cycled since, so the
+            // old points describe a frame that no longer exists.
+            altAzSave();   // writes an empty model
+            Log("[POINT] model: the mount was not aligned at start - previous points dropped\n");
+        }
+    }
+    // Capture where the mount says it is now, and queue the point; the
+    // 500 ms tick fits it (Log and the file are main-thread only).
+    // Phase 176.4: assigned below, once the maps' hooks are in scope; the
+    // advice waits for the notification bar (it does not exist yet here).
+    std::function<void()> altAzPushToMapsLocked = [] {};
+    std::string altAzAdvice;
+    auto altAzQueuePoint = [&](double raJ, double decJ, const char* src) -> bool {
+        if (!altAzModelOn || !mount || !mount->IsConnected()
+            || !raduk::core::RigConfig::Get().SiteIsSet()) return false;
+        double ma = 0, mz = 0;
+        if (!mount->GetAltAz(ma, mz)) return false;
+        std::lock_guard<std::mutex> lk(altAzMx);
+        altAzQueue.push_back({raJ, decJ, ma, mz, src});
+        return true;
+    };
+    auto altAzDrain = [&]() {
+        std::vector<AltAzPending> q;
+        { std::lock_guard<std::mutex> lk(altAzMx); q.swap(altAzQueue); }
+        for (const auto& p : q) {
+            raduk::core::AltAzPoint pt;
+            pt.mAlt = p.mAlt; pt.mAz = p.mAz; pt.src = p.src;
+            pt.t = (double)std::time(nullptr);
+            altAzTrueNow(p.raJ, p.decJ, pt.tAlt, pt.tAz);
+            const double sep = std::hypot(pt.tAlt - pt.mAlt,
+                raduk::core::AltAzPointingModel::Wrap180(pt.tAz - pt.mAz)
+                    * std::cos(pt.tAlt * 3.14159265358979 / 180.0));
+            // More than 10 degrees is a misidentified target, not pointing.
+            if (sep > 10.0) {
+                Log("[POINT] model: %s point refused - %.1f deg from where the mount says it is\n",
+                    p.src.c_str(), sep);
+                continue;
+            }
+            std::lock_guard<std::mutex> lk(altAzMx);
+            altAzModel.Add(pt);
+            altAzModel.Trim(40);
+            altAzModel.Fit();
+            altAzSave();
+            altAzPushToMapsLocked();   // 176.4
+            Log("[POINT] model: + %s point, %.1f' off before\n", p.src.c_str(), sep * 60.0);
+            Log("%s\n", altAzModel.Summary().c_str());
+            slog.Mount("Pointing model: %zu points, %d terms, rms %.1f'",
+                       altAzModel.Points().size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin());
+        }
+    };
+    // Phase 176.4: the model on the sky maps. Called with altAzMx held.
+    altAzPushToMapsLocked = [&]() {
+        std::vector<raduk::gui::SkyMapWindow::ModelPointView> v;
+        const auto& pts = altAzModel.Points();
+        for (size_t i = 0; i < pts.size(); ++i)
+            v.push_back({pts[i].tAlt, pts[i].tAz, altAzModel.ResidualArcmin(i)});
+        std::string sum;
+        if (!pts.empty()) {
+            char b[128];
+            const double ageH = ((double)std::time(nullptr) - altAzModel.NewestT()) / 3600.0;
+            std::snprintf(b, sizeof b, "Pointing model: %zu points, %d terms, rms %.1f', newest %.1f h old",
+                          pts.size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin(), ageH);
+            sum = b;
+        }
+        for (auto* m : kMaps) m->SetModelPoints(v, sum);
+    };
+    if (altAzModelOn) {
+        std::lock_guard<std::mutex> lk(altAzMx);
+        altAzPushToMapsLocked();
+        // The crosshair: where the tube really points, not where the hand
+        // control thinks it does.
+        for (auto* m : kMaps)
+            m->SetMountCorrector([&](double& ra, double& dec) {
+                std::lock_guard<std::mutex> lk2(altAzMx);
+                if (!altAzModel.Active()) return;
+                double ma = 0, mz = 0, dh = 0, dA = 0;
+                altAzTrueNow(ra, dec, ma, mz);   // the claim, in alt/az
+                altAzModel.Correction(ma, mz, dh, dA);
+                double raD = 0, decD = 0, raJ = 0, decJ = 0;
+                raduk::core::AltAzToRADecNow(ma + dh, raduk::core::AltAzPointingModel::Wrap360(mz + dA), raD, decD);
+                raduk::core::PrecessDateToJ2000(raD * 15.0, decD, raduk::core::CurrentJulianDate(), raJ, decJ);
+                ra = raJ / 15.0; dec = decJ;
+            });
+    }
+    gotoPanel.SetSyncOverride([&](double ra, double dec, const char* src) {
+        return altAzQueuePoint(ra, dec, src);
+    });
+    gotoPanel.SetAltAzGoTo([&](double& ra, double& dec) -> bool {
+        if (!altAzModelOn) return false;
+        std::lock_guard<std::mutex> lk(altAzMx);
+        if (!altAzModel.Active()) return false;
+        double ta = 0, tz = 0;
+        altAzTrueNow(ra, dec, ta, tz);
+        if (ta < 0) return false;
+        double ma = 0, mz = 0;
+        altAzModel.MountForTrue(ta, tz, ma, mz);
+        const double dAlt = ma - ta;
+        const double dAz  = raduk::core::AltAzPointingModel::Wrap180(mz - tz);
+        // A correction of more than 5 degrees means the model is wrong, not
+        // the mount; send the plain GoTo and say so.
+        if (std::hypot(dAlt, dAz * std::cos(ta * 3.14159265358979 / 180.0)) > 5.0) {
+            Log("[POINT] model GoTo: correction over 5 deg refused - %s\n", altAzModel.Summary().c_str());
+            return false;
+        }
+        double raD = 0, decD = 0, raJ = 0, decJ = 0;
+        raduk::core::AltAzToRADecNow(ma, mz, raD, decD);
+        raduk::core::PrecessDateToJ2000(raD * 15.0, decD, raduk::core::CurrentJulianDate(), raJ, decJ);
+        Log("[POINT] model GoTo: %+.1f' alt, %+.1f' az (%d terms, %zu points)\n",
+            dAlt * 60.0, dAz * 60.0, altAzModel.TermsUsed(), altAzModel.Points().size());
+        ra = raJ / 15.0; dec = decJ;
+        return true;
+    });
+
+    gotoPanel.SetGoToStartCallback([&](double ra, double dec, const std::string& name) {
+        if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
+        lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
+        recordPointing("goto", name, ra, dec);
+        // Phase 176.4: a target far from every model point is where the
+        // model extrapolates. Say so, and name a bright star near it.
+        if (altAzModelOn) {
+            double ta = 0, tz = 0, nearDeg = -1;
+            altAzTrueNow(ra, dec, ta, tz);
+            { std::lock_guard<std::mutex> lk(altAzMx); nearDeg = altAzModel.NearestPointDeg(ta, tz); }
+            if (nearDeg > 30.0) {
+                std::string star; double sep = 0;
+                const bool haveStar = raduk::gui::MountController::NearestAlignStar(ra, dec, 20.0,
+                    [&](double r, double d) { double a = 0, z = 0; altAzTrueNow(r, d, a, z); return a; },
+                    star, sep);
+                char b[256];
+                if (haveStar)
+                    std::snprintf(b, sizeof b, "%s is %.0f deg from every pointing-model point; for a "
+                                  "better GoTo here, ALIGN on %s first (%.0f deg from it)",
+                                  name.c_str(), nearDeg, star.c_str(), sep);
+                else
+                    std::snprintf(b, sizeof b, "%s is %.0f deg from every pointing-model point; an ALIGN "
+                                  "near it would improve GoTos here", name.c_str(), nearDeg);
+                Log("[POINT] %s\n", b);
+                altAzAdvice = b;   // shown on the next 500 ms tick
+            }
+        }
+    });
+
     for (auto* m : kMaps)
         m->SetGoToCallback([&](double ra, double dec, const std::string& name) {
             Log("[SKYMAP] GoTo: %s (%.4fh, %.4f\u00B0)\n", name.c_str(), ra, dec);
@@ -1851,9 +2353,18 @@ static int RunApp(bool useEmulator) {
         objectInfo.ShowObject(name, alt, az, mag);
     });
 
+    // 2026-11-24: a bright target still not in the frame after a GoTo is
+    // the mark of a stale alignment (core/GoToMiss.h).
+    static raduk::core::GoToMissWatch gotoMiss;
+    static std::mutex gotoMissMx;   // the GoTo callback and the readout tick may be different threads
+    auto gotoMissNow = []() -> double {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
     gotoPanel.SetGoToCompleteCallback([&](const std::string& target) {
         Log("[GOTO] Slew to '%s' complete — starting acquisition in 3s\n",
             target.c_str());
+        if (lastGoTo.valid) recordPointing("arrive", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);   // 176.0
+        { std::lock_guard<std::mutex> lk(gotoMissMx); gotoMiss.GoToComplete(target, gotoMissNow()); }
         slog.Mount("GoTo complete: %s — acquisition armed", target.c_str());
 
         tracker.Reset();
@@ -1910,6 +2421,11 @@ static int RunApp(bool useEmulator) {
     // The sequence's runs, its Jupiter note and its announcements are held
     // by core.arCtl (phase 153.3).
 
+    // Phase 157.0c: called right before every recording starts, so a frame
+    // widened for acquisition is never what gets recorded. Filled in below,
+    // beside applyFormat, which it needs and which is defined later.
+    std::function<void()> restoreBeforeRecording = []() {};
+
     gotoPanel.SetMosaicCapture(
         [&](int ordinal, int total) -> bool {
             if (capturer.IsRecording()) {
@@ -1929,6 +2445,7 @@ static int RunApp(bool useEmulator) {
                 mc.derotationStopSec = 0.0;
                 capturer.SetConfig(mc);
             }
+            restoreBeforeRecording();   // phase 157.0c
             if (!capturer.StartRecording(roiWidth, roiHeight, roiBits)) {
                 Log("[MOSAIC] StartRecording failed on panel %d\n", ordinal);
                 return false;
@@ -1985,59 +2502,97 @@ static int RunApp(bool useEmulator) {
             return "";
         });
 
-    gotoPanel.SetProfileAutoLoadCallback([&](const std::string& targetName) {
-        // Find best matching profile by name
-        int bestIdx = -1;
+    // ── The profile follows the target (2026-11-15) ───────────────
+    //
+    // A GoTo or an ALIGN names what the scope is pointed at, and the
+    // active profile -- the status bar's [name], the OUTPUT tab's
+    // profile and its note -- follows it. A target with no profile of
+    // its own gets one, so its note is about that object: before this,
+    // a GoTo to Vega found no "Vega" profile and kept Jupiter's, and the
+    // status bar said [Jupiter] while the scope sat on Vega.
+    //
+    // A lunar feature uses the Moon's profile (one Moon, one note).
+    // Otherwise a new profile starts from the settings of its class:
+    // Star for a star, DSO for a Messier/NGC/IC object, else the profile
+    // in use. It is stamped with the connected camera, and among
+    // profiles of the same name one for that camera is preferred.
+    std::function<void(const std::string&)> profileForTarget =
+        [&](const std::string& targetName) {
+        // Typed coordinates name no object: there is nothing to keep a
+        // profile for, so the one in use stays.
+        if (targetName.empty() || _stricmp(targetName.c_str(), "Manual coords") == 0) return;
+        const std::string camName = raduk::core::RigConfig::Get().cameraName;
 
-        // 1. Try exact name match first (e.g. "Jupiter", "Saturn")
-        for (int i = 0; i < (int)profiles.Profiles().size(); i++) {
-            const auto& p = profiles.Profiles()[i];
-            if (_stricmp(p.name.c_str(), targetName.c_str()) == 0) {
-                bestIdx = i;
-                break;
+        std::string want = targetName;
+        if (gotoPanel.TargetIsLunarFeature(targetName)) want = "Moon";
+        int idx = profiles.FindForTarget(want, camName);
+
+        if (idx < 0) {
+            auto startsWithNum = [&](const char* pre) {
+                const size_t n = strlen(pre);
+                return targetName.size() > n && _strnicmp(targetName.c_str(), pre, n) == 0 &&
+                       (isdigit((unsigned char)targetName[n]) ||
+                        (targetName[n] == ' ' && targetName.size() > n + 1 &&
+                         isdigit((unsigned char)targetName[n + 1])));
+            };
+            const bool isDso = startsWithNum("M") || startsWithNum("NGC") || startsWithNum("IC");
+            const TargetProfile* seed = nullptr;
+            if (TargetIsStar(targetName)) seed = profiles.Find("Star");
+            else if (isDso)              seed = profiles.Find("DSO");
+            if (!seed) seed = profiles.Active();
+            TargetProfile base = seed ? *seed : raduk::profiles::DefaultStar();
+            const std::string from = seed ? seed->name : std::string("defaults");
+            // Same optics, so where the focuser is now is a better start
+            // than the seed's number from another night -- which the
+            // focuser guard would refuse anyway when it is far off.
+            {
+                int fp = 0;
+                if (focuser.IsOpen() && focuser.TryGetPosition(fp)) base.focusPosition = fp;
             }
+            idx = profiles.CreateFor(targetName, base, camName);
+            Log("[PROFILE] Created '%s' for '%s' from the %s profile (camera %s)\n",
+                profiles.Profiles()[idx].filename.c_str(), targetName.c_str(),
+                from.c_str(), camName.empty() ? "any" : camName.c_str());
+            slog.Profile("Created: %s (from %s)", targetName.c_str(), from.c_str());
+            std::vector<std::string> names;
+            for (const auto& p : profiles.Profiles()) names.push_back(p.name);
+            controls.SetProfileNames(names);
         }
 
-        // 2. For non-planet targets, match by profile name keywords
-        if (bestIdx < 0) {
-            bool isMoon   = (targetName.find("Moon") != std::string::npos);
-            bool isMessier = (targetName.size() > 1
-                              && targetName[0] == 'M'
-                              && targetName[1] >= '0' && targetName[1] <= '9');
-
-            // Find profile whose name contains "Moon" or "DSO"
-            std::string wantName = "";
-            if (isMoon)         wantName = "Moon";
-            else if (isMessier) wantName = "DSO";
-
-            if (!wantName.empty()) {
-                for (int i = 0; i < (int)profiles.Profiles().size(); i++) {
-                    if (_stricmp(profiles.Profiles()[i].name.c_str(),
-                                 wantName.c_str()) == 0) {
-                        bestIdx = i;
-                        break;
-                    }
-                }
-            }
+        if (idx == profiles.ActiveIndex() && profiles.Active() &&
+            _stricmp(profiles.Active()->name.c_str(), want.c_str()) == 0) {
+            controls.SetActiveProfile(idx);
+            return;   // already on it: re-applying would move the focuser again
         }
-
-        if (bestIdx >= 0) {
-            const TargetProfile& p = profiles.Profiles()[bestIdx];
-            Log("[PROFILE] Auto-loading '%s' profile for GoTo target '%s'\n",
-                p.name.c_str(), targetName.c_str());
-            slog.Profile("Auto: %s → %s", targetName.c_str(), p.name.c_str());
-            ApplyProfile(p, &cam,
-                focuser.IsOpen() ? &focuser : nullptr,
-                mount, slog, profileHooks);
-            controls.SetActiveProfile(bestIdx);
-            profiles.SetActive(bestIdx);
-        } else {
-            Log("[PROFILE] No matching profile for '%s' — keeping current settings\n",
-                targetName.c_str());
-        }
-    });
+        const TargetProfile p = profiles.Profiles()[idx];
+        Log("[PROFILE] Auto-loading '%s' profile for target '%s'\n",
+            p.name.c_str(), targetName.c_str());
+        slog.Profile("Auto: %s → %s", targetName.c_str(), p.name.c_str());
+        profiles.SetActive(idx);
+        // 2026-11-28, the owner: stop GoTo moving the focuser. A profile's
+        // saved position is a number from another night (Saturn 168,665,
+        // the Moon 179,746, against a real focus near 170,923 on
+        // 2026-11-23), and every optical target focuses at the same place
+        // on this train. A GoTo now leaves the focuser where it is; LOAD
+        // still applies the saved position. rig.ini GoToMovesFocuser=1
+        // restores the old behaviour.
+        const bool moveFocus = GetPrivateProfileIntA("Rig", "GoToMovesFocuser", 0,
+                                   raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+        if (!moveFocus && focuser.IsOpen())
+            Log("[PROFILE] '%s': focuser left at %d (a GoTo does not move it; GoToMovesFocuser=0)\n",
+                p.name.c_str(), focuser.GetPosition());
+        ApplyProfile(p, &cam,
+            (moveFocus && focuser.IsOpen()) ? &focuser : nullptr,
+            mount, slog, profileHooks);
+        controls.SetActiveProfile(idx);
+        CaptureConfig cfg = capturer.Config();
+        cfg.filePrefix = p.filePrefix.empty() ? p.name : p.filePrefix;
+        capturer.SetConfig(cfg);
+    };
+    gotoPanel.SetProfileAutoLoadCallback(profileForTarget);
     gotoPanel.SetSyncCallback([&](double ra, double dec) {
         Log("[GOTO] Sync: RA=%.4fh Dec=%.4f\u00B0\n", ra, dec);
+        recordPointing("sync", lastGoTo.valid ? lastGoTo.name : std::string("sync"), ra, dec);   // 176.0
         slog.Mount("Sync: RA=%.4fh Dec=%.4f\u00B0", ra, dec);
     });
     Log("[INIT] GoTo panel ready (G key to toggle)\n");
@@ -2047,6 +2602,8 @@ static int RunApp(bool useEmulator) {
     // Lets you stop the mount even when RadukCapture is not focused.
     raduk::gui::MountController mountCtrl;
     mountCtrl.SetMount(mount);
+    // 2026-11-22: "TRK: OFF" while PLANET LOCK drove the axes.
+    mountCtrl.SetAppDrivingQuery([&] { return core.tracker.IsAppDriving(); });
 
 
 
@@ -2143,6 +2700,11 @@ static int RunApp(bool useEmulator) {
         helpWindow.Create(window.Handle(), exeDir);
     }
     Log("[INIT] Help window ready\n");
+    // Phase 181: F1 over a tooltip opens the Help where it points.
+    mountCtrl.SetHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
+    controls.SetHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
+    toolbar.SetTipHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
+    raduk::gui::Tooltips::SetHelpHandler([&](const std::string& section) { helpWindow.ShowSection(section); });
 
     // Phase 50: AI Chat Panel
     raduk::gui::AIChatPanel aiChat;
@@ -2184,6 +2746,24 @@ static int RunApp(bool useEmulator) {
     // everything around it -- see StatusWindow.h.
     raduk::gui::StatusWindow statusWindow;
     statusWindow.Create(window.Handle(), 320, 320, 900, 220);
+    // Phase 156.2c: SKY RUN's own window (Shift+R). The app is the
+    // instrument; Dash's card mirrors this one (the owner, 2026-11-21).
+    raduk::gui::LinesWindow skyRunWindow;
+    skyRunWindow.Create(window.Handle(), L"RadukSkyRun", L"Sky run", 360, 260, 560, 520);
+    // Phase 166.1: the weather's whole reading, and its refresh (Shift+W).
+    raduk::gui::LinesWindow weatherWindow;
+    weatherWindow.Create(window.Handle(), L"RadukWeather", L"Weather", 400, 300, 420, 420);
+    // One refresh for the window's button and Dash's: the app's own fetch,
+    // when it makes one (Offline=1 still asks nothing; SatDesk::HttpGet keeps it).
+    auto refreshWeather = [&](const char* from) {
+        if (wx::ModeUsesInternal(wxMode)) {
+            skyWx.RefreshNow();
+            Log("[WX] refresh from %s\n", from);
+        } else {
+            Log("[WX] refresh from %s: WeatherSource is %s, nothing to fetch here\n", from, wx::WeatherModeText(wxMode));
+        }
+    };
+    weatherWindow.SetButtonCallback([&](const std::string& id) { if (id == "REFRESH") refreshWeather("the app"); });
 
     // Phase 35: the ADC alignment tool. Starts hidden -- it is a job you
     // do once at the start of a session, not something you watch all
@@ -2209,6 +2789,12 @@ static int RunApp(bool useEmulator) {
     raduk::gui::ObjectPanel objectPanel;
     objectPanel.Create(window.Handle(), 240, 240, 1100, 700);
     // The sink is wired further down, where `preview` exists.
+
+    // ── Phase 162: the Moon map ───────────────────────────────
+    // Hidden until Y. Its model and its commands are wired with the
+    // controller's hooks, further down.
+    raduk::gui::MoonMapWindow moonMapWindow;
+    moonMapWindow.Create(window.Handle(), 260, 120, 880, 980);
 
     Log("[INIT] Status window ready\n");
 
@@ -2270,6 +2856,9 @@ static int RunApp(bool useEmulator) {
         { "adcalign", adcAlignWindow.Handle() },
         { "share",  shareView.Handle()  },
         { "objectpanel", objectPanel.Handle() },
+        { "moonmap", moonMapWindow.Handle() },
+        { "skyrun", skyRunWindow.Handle() },
+        { "weather", weatherWindow.Handle() },
     };
     bool s_restoredAnyPanel = false;
     // ── Phase 101: apply the saved open/closed state ──────────
@@ -2303,6 +2892,9 @@ static int RunApp(bool useEmulator) {
         { "adcalign",    [&](bool v){ v ? adcAlignWindow.Show() : adcAlignWindow.Hide(); } },
         { "share",       [&](bool v){ v ? shareView.Show()      : shareView.Hide(); } },
         { "objectpanel", [&](bool v){ v ? objectPanel.Show()    : objectPanel.Hide(); } },
+        { "moonmap",     [&](bool v){ v ? moonMapWindow.Show()  : moonMapWindow.Hide(); } },
+        { "skyrun",      [&](bool v){ v ? skyRunWindow.Show()   : skyRunWindow.Hide(); } },
+        { "weather",     [&](bool v){ v ? weatherWindow.Show()  : weatherWindow.Hide(); } },
     };
     //
     // A named lambda because it has to run twice. The first pass has to
@@ -2345,7 +2937,8 @@ static int RunApp(bool useEmulator) {
              { "skymap", skyMap.Handle() }, { "skymap2", skyMap2.Handle() }, { "goto", gotoPanel.Handle() },
              { "histogram", histWindow.Handle() }, { "sharpness", sharpWindow.Handle() },
              { "temperature", tempWindow.Handle() }, { "status", statusWindow.Handle() },
-             { "adcalign", adcAlignWindow.Handle() } })
+             { "adcalign", adcAlignWindow.Handle() }, { "moonmap", moonMapWindow.Handle() },
+             { "skyrun", skyRunWindow.Handle() }, { "weather", weatherWindow.Handle() } })
         raduk::gui::panel_dock::Register(h, role);
     raduk::gui::panel_dock::SetEnabled(RigConfig::Get().panelSnap);
 
@@ -2567,6 +3160,53 @@ static int RunApp(bool useEmulator) {
         notifBar.SnapToMainWindow();
     });
     Log("[INIT] Notification bar ready\n");
+    // Phase 176.3: the hand control's clock or site disagrees with the PC's
+    // (read at connect, aligned mounts only). Said once; never corrected
+    // silently, since writing either can upset the alignment (phase 64).
+    if (mount && mount->IsConnected()) {
+        const std::string hcw = mount->HandControlWarning();
+        if (!hcw.empty()) notifBar.NotifyWarn(raduk::core::ToWide(hcw));
+    }
+
+    // Phase 157.0e: a focuser whose number disagrees with the saved one.
+    // Said, never synced silently, and not asked in a dialog here: a
+    // modal at connect would stop the frame loop, and an unattended run
+    // with it. The owner answers when pressing AUTO FOCUS, CALIBRATE or
+    // GO TO (askFocuserTrust), or from Dash (focuser_trust).
+    auto announceFocuserTrust = [&](const char* when) {
+        if (!focuser.IsOpen() || focuser.PositionTrusted()) return;
+        const std::string why = focuser.TrustProblem();
+        Log("[FOCUS] %s: position NOT TRUSTED: %s\n", when, why.c_str());
+        slog.Focuser("Position not trusted (%s): %s", when, why.c_str());
+        notifBar.NotifyWarn(L"Focuser: " + raduk::core::ToWide(why) +
+                            L". Press AUTO FOCUS or GO TO to answer");
+        window.SetNotifBarHeight(notifBar.Height());
+    };
+    // True when the position is trusted afterwards.
+    auto askFocuserTrust = [&]() -> bool {
+        if (!focuser.IsOpen() || focuser.PositionTrusted()) return true;
+        const std::wstring msg =
+            L"The focuser's number does not match the one saved when it was last used:\n\n" +
+            raduk::core::ToWide(focuser.TrustProblem()) +
+            L"\n\nYes: put the saved number back (nothing moves)."
+            L"\nNo: the focuser's number is right; keep it."
+            L"\nCancel: decide later (automatic focus moves stay refused).";
+        const int c = MessageBoxW(window.Handle(), msg.c_str(), L"RadukCapture \u2014 Focuser position",
+                                  MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON3);
+        if (c == IDYES || c == IDNO) {
+            const bool ok = c == IDYES ? focuser.RestoreSavedPosition() : focuser.AcceptReportedPosition();
+            const int at = focuser.GetPosition();
+            Log("[FOCUS] owner: %s -> %s (position %d)\n", c == IDYES ? "put the saved number back" : "keep the focuser's number",
+                ok ? "done" : "FAILED", at);
+            slog.Focuser("Position %s by the owner: %d%s", c == IDYES ? "set back" : "accepted", at, ok ? "" : " (failed)");
+            if (ok) notifBar.NotifyInfo(L"Focuser position confirmed: " + std::to_wstring(at));
+            else    notifBar.NotifyWarn(L"Focuser position could not be confirmed: see the log");
+            window.SetNotifBarHeight(notifBar.Height());
+        }
+        return focuser.PositionTrusted();
+    };
+    announceFocuserTrust("at startup");
+    controls.SetFocuserTrustPrompt(askFocuserTrust);
 
     // Which card drives the preview. The rig runs five screens off two
     // GPUs, and the live preview presents through whichever adapter
@@ -2599,6 +3239,71 @@ static int RunApp(bool useEmulator) {
     // It re-places by saved layout rather than only rescuing. A monitor
     // coming back from sleep should get its windows back, not leave
     // them piled on the primary where a bare rescue would put them.
+    // ── Screen-burn rotation ──────────────────────────────────
+    // The owner, 2026-11-22: "To prevent screen burn the 4 display
+    // monitors should rotate their full screen windows from monitor to
+    // monitor every 15 minutes." Every window of ours that fills a screen
+    // moves one screen along, left to right, the last to the first
+    // (core/ScreenRotation.h). The main window and its live preview stay
+    // put, and a screen with no full-screen window is never covered.
+    // rig.ini [Rig] ScreenRotateMinutes (default 15, 0 = off).
+    raduk::core::rotation::RotationTimer screenRotation;
+    screenRotation.Configure((int)GetPrivateProfileIntA("Rig", "ScreenRotateMinutes", 15,
+                                                        raduk::core::RigConfig::PublicIniPath().c_str()));
+    auto steadySec = []() -> int64_t {
+        return std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+    auto rotateScreens = [&]() {
+        namespace rt = raduk::core::rotation;
+        std::vector<rt::Screen> screens;
+        for (const auto& m : workspace.Monitors()) {
+            rt::Screen sc;
+            sc.full = {m.full.left, m.full.top, m.full.right, m.full.bottom};
+            sc.work = {m.work.left, m.work.top, m.work.right, m.work.bottom};
+            sc.primary = m.primary;
+            screens.push_back(sc);
+        }
+        std::vector<rt::Win> wins;
+        for (HWND h : ourWindows()) {
+            RECT r{};
+            if (!GetWindowRect(h, &r)) continue;
+            rt::Win w;
+            w.id = (intptr_t)h;
+            w.rect = {r.left, r.top, r.right, r.bottom};
+            w.zoomed = IsZoomed(h) != 0;
+            w.visible = IsWindowVisible(h) && !IsIconic(h);
+            w.excluded = (h == window.Handle());
+            wins.push_back(w);
+        }
+        const auto moves = rt::PlanRotation(screens, wins);
+        if (moves.empty()) return;
+        // Moving a maximised window means restoring and maximising it
+        // again, which activates it: give the focus back afterwards.
+        const HWND fg = GetForegroundWindow();
+        for (const auto& mv : moves) {
+            const HWND h = (HWND)mv.id;
+            const int tw = (int)(mv.target.r - mv.target.l), th = (int)(mv.target.b - mv.target.t);
+            if (mv.fill == rt::Fill::Maximized) {
+                ShowWindow(h, SW_SHOWNOACTIVATE);   // restored, so it can move
+                SetWindowPos(h, nullptr, (int)mv.target.l, (int)mv.target.t, tw, th,
+                             SWP_NOZORDER | SWP_NOACTIVATE);
+                ShowWindow(h, SW_MAXIMIZE);
+            } else {
+                SetWindowPos(h, nullptr, (int)mv.target.l, (int)mv.target.t, tw, th,
+                             SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+        if (fg && IsWindow(fg)) SetForegroundWindow(fg);
+        Log("[SCREENS] burn-in rotation: %d full-screen window(s) moved one screen along\n", (int)moves.size());
+    };
+    if (screenRotation.Enabled())
+        Log("[SCREENS] full-screen windows rotate every %d min (rig.ini ScreenRotateMinutes; 0 = off)\n",
+            (int)GetPrivateProfileIntA("Rig", "ScreenRotateMinutes", 15,
+                                       raduk::core::RigConfig::PublicIniPath().c_str()));
+    else
+        Log("[SCREENS] burn-in rotation off (rig.ini ScreenRotateMinutes=0)\n");
+
     window.SetDisplayChangeHandler([&]() {
         const int before = workspace.MonitorCount();
         const int now    = workspace.Detect();
@@ -2609,6 +3314,9 @@ static int RunApp(bool useEmulator) {
         // The profile is keyed by monitor count, so a changed count
         // means a different layout applies.
         if (now != before) workspace.SelectProfile();
+        // The layout puts every window back where it is saved: the
+        // burn-in rotation starts its period again from here.
+        screenRotation.Restart(steadySec());
 
         for (const auto& [role, hwnd] : kPlacedWindows)
             workspace.Place(role, hwnd);
@@ -2700,6 +3408,10 @@ static int RunApp(bool useEmulator) {
         }
         if (report.AnyFailed())
             slog.System("Not ready: %s", report.Summary().c_str());
+        if (alignedAtStart)
+            notifBar.NotifyWarn(L"The mount was already aligned when RadukCapture started. That alignment is "
+                                L"only right if the mount and tube haven't moved since - if they have, "
+                                L"power-cycle the mount and run Quick Align.");
 
         // Phase 68 step 3: interrupt only when something is actually
         // wrong. Manual items never qualify on their own -- they are
@@ -2826,27 +3538,41 @@ static int RunApp(bool useEmulator) {
         // SyncRADec's return and claimed "Aligned" unconditionally.
         Log("[ALIGN] One-point align on %s (RA=%.4fh Dec=%.4f)\n",
             name.c_str(), ra_h, dec_deg);
-        bool synced = false, tracking = false;
+        bool synced = false, tracking = false, trackingPending = false;
         if (mount && mount->IsConnected()) {
             // A sync changes where the mount thinks it is; guiding holds
             // the axes with tracking off. End guiding first (2026-11-12).
             if (tracker.Stage() != raduk::core::AcquisitionStage::Off) tracker.Reset();
-            synced = mount->SyncRADec(ra_h, dec_deg);
+            // Phase 176.2: with the alt-az model on, the align is a model
+            // point and the hand control is not synced (see the model).
+            if (altAzQueuePoint(ra_h, dec_deg, "align")) {
+                synced = true;
+                Log("[ALIGN] kept as a pointing-model point; the hand control is not synced (AltAzModel=1)\n");
+            } else
+                synced = mount->SyncRADec(ra_h, dec_deg);
             if (synced) tracking = mount->SetTrackingMode(IMount::ALT_AZ);
+            // 2026-11-21: an ACK the hand control would not read back is
+            // "confirming", settled by the position poll; never REFUSED.
+            trackingPending = tracking && !mount->TrackingModeKnown();
             Log("[ALIGN] sync=%s tracking=%s\n",
-                synced ? "ok" : "REFUSED", tracking ? "ALT-AZ" : "REFUSED");
+                synced ? "ok" : "REFUSED",
+                !tracking ? "REFUSED" : trackingPending ? "ALT-AZ sent, confirming" : "ALT-AZ");
             slog.Mount("Align: %s sync=%s tracking=%s", name.c_str(),
                        synced ? "ok" : "refused",
                        tracking ? "alt-az" : "refused");
         }
         for (auto* m : kMaps) m->SetMountPosition(ra_h, dec_deg, true);
         std::wstring wname(name.begin(), name.end());
-        if (synced && tracking)
+        if (synced && tracking && trackingPending)
+            notifBar.NotifyInfo(L"★ Aligned on " + wname + L" - tracking sent, confirming (TRK line)");
+        else if (synced && tracking)
             notifBar.NotifyInfo(L"★ Aligned on " + wname + L" - tracking ALT-AZ");
         else if (synced)
             notifBar.NotifyWarn(L"Synced on " + wname + L" - mount refused tracking");
         else
             notifBar.NotifyError(L"Mount refused the sync - not aligned");
+        // The scope is on this object now: its profile follows (2026-11-15).
+        if (synced) profileForTarget(name);
     });
 
     // RC is always in control - no CPWI. Set initial state before callbacks wired.
@@ -2927,12 +3653,14 @@ static int RunApp(bool useEmulator) {
         // one. These three are the whole overlap between the two
         // sections that were merged.
         p->filePrefix = controls.GetFilePrefix();
+        // 2026-11-24: during a recording held to the derotation window the
+        // panel shows the window's figure; the profile keeps the owner's.
         if (controls.GetLimitByFrames()) {
             p->limitType  = "frames";
-            p->limitValue = (int)controls.GetLimitFrames();
+            p->limitValue = ownLimit.active ? (int)ownLimit.frames : (int)controls.GetLimitFrames();
         } else {
             p->limitType  = "time";
-            p->limitValue = (int)controls.GetLimitTimeSec();
+            p->limitValue = ownLimit.active ? (int)ownLimit.sec : (int)controls.GetLimitTimeSec();
         }
         // Notes are the one field SAVE cannot simply read off the
         // rig. The box holds a note for ONE profile, and it is empty
@@ -2988,7 +3716,7 @@ static int RunApp(bool useEmulator) {
         const std::string editedName = prof.name;
 
         // ── Dialog dimensions ─────────────────────────────────
-        const int DW = 420, DH = 520;
+        const int DW = 420, DH = 548;
         const int LW = 130, EW = 250, EH = 22;
         const int PX = 12, PY = 10, ROWH = 28;
 
@@ -3031,12 +3759,12 @@ static int RunApp(bool useEmulator) {
         enum EditIds {
             ED_NAME=3001, ED_GAIN, ED_EXP, ED_GAMMA,
             ED_WBR, ED_WBB, ED_USB, ED_FOCUS,
-            ED_LIMIT, ED_PREFIX, ED_NOTES,
+            ED_LIMIT, ED_PREFIX, ED_NOTES, ED_CAMERA,
             BTN_SAVE=3100, BTN_CANCEL
         };
 
         wchar_t tmp[64];
-        struct Row { const wchar_t* lbl; HWND edit; } rows[11];
+        struct Row { const wchar_t* lbl; HWND edit; } rows[12];
         int ri = 0;
 
         // Name
@@ -3103,16 +3831,25 @@ static int RunApp(bool useEmulator) {
         MkLabel(L"Notes:", PX, y+3, LW, EH);
         const std::wstring wNotes = raduk::core::ToWide(prof.notes);
         rows[ri++] = {L"Notes:", MkEdit(wNotes.c_str(), PX+LW, y, EW, EH, ED_NOTES)};
+        y += ROWH;
+
+        // Camera (2026-11-15): the camera these settings are for. A
+        // profile that names none is offered the one connected now, so
+        // saving it stamps it; cleared, it means any camera.
+        MkLabel(L"Camera:", PX, y+3, LW, EH);
+        const std::wstring wCam = raduk::core::ToWide(
+            prof.camera.empty() ? raduk::core::RigConfig::Get().cameraName : prof.camera);
+        rows[ri++] = {L"Camera:", MkEdit(wCam.c_str(), PX+LW, y, EW, EH, ED_CAMERA)};
         y += ROWH + 6;
 
         // ── Buttons ───────────────────────────────────────────
         const int BW = 120, BH2 = 28;
         CreateWindowExW(0, L"BUTTON", L"SAVE && CLOSE",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_TABSTOP,
             PX, y, BW, BH2, hDlg,
             (HMENU)(INT_PTR)BTN_SAVE, GetModuleHandle(nullptr), nullptr);
         CreateWindowExW(0, L"BUTTON", L"CANCEL",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_TABSTOP,
             PX + BW + 12, y, BW, BH2, hDlg,
             (HMENU)(INT_PTR)BTN_CANCEL, GetModuleHandle(nullptr), nullptr);
 
@@ -3147,6 +3884,10 @@ static int RunApp(bool useEmulator) {
                                          UINT_PTR, DWORD_PTR) {
                 auto* st = reinterpret_cast<DlgState*>(
                                GetWindowLongPtrW(hw, GWLP_USERDATA));
+                {   // phase 178.3b: flat button faces and fields
+                    LRESULT fr = 0;
+                    if (raduk::gui::flat::HandleButtonsAndFields(m, wp, lp, fr)) return fr;
+                }
                 if (m == WM_COMMAND) {
                     int id   = LOWORD(wp);
                     int note = HIWORD(wp);
@@ -3214,6 +3955,7 @@ static int RunApp(bool useEmulator) {
             prof.limitValue    = GetEditI(ED_LIMIT, prof.limitValue);
             prof.filePrefix    = GetEditA(ED_PREFIX);
             prof.notes         = GetEditA(ED_NOTES);
+            prof.camera        = GetEditA(ED_CAMERA);
 
             // Clamp values to valid ranges
             prof.gain          = std::max(0,      std::min(570,    prof.gain));
@@ -3266,6 +4008,7 @@ static int RunApp(bool useEmulator) {
     statusBar.Init(statusStrip.Target(), window.DWriteFactory());
     statusBar.SetEmulatorMode(useEmulator);
     statusBar.SetProfile("Jupiter");
+    statusStrip.AddTips(statusBar);   // phase 181.3: hover tips on the fields
 
     // ── Preview renderer ───────────────────────────────────────
     PreviewRenderer preview;
@@ -3281,6 +4024,16 @@ static int RunApp(bool useEmulator) {
         Log("[FATAL] PreviewRenderer init failed\n");
         analyzer.Stop(); capture.Stop(); cam.Close(); return 1;
     }
+    // Phase 181.3b: hover tips on the preview's side panels, which are
+    // drawn in DIPs into the main window.
+    raduk::gui::Tooltips previewTips;
+    previewTips.Create(window.Handle());
+    previewTips.AddHover([&](POINT p) -> const char* {
+        float dx = 96.0f, dy = 96.0f;
+        if (window.RenderTarget()) window.RenderTarget()->GetDpi(&dx, &dy);
+        const float s = 96.0f / (dx > 0 ? dx : 96.0f);
+        return preview.TipKeyAt((float)p.x * s, (float)p.y * s);
+    });
 
     // Phase 47b: every solve, and every slew that invalidates one,
     // on its way to the thing that draws the cursor. An unsolved
@@ -3296,6 +4049,19 @@ static int RunApp(bool useEmulator) {
             raduk::sky::PlateSolutionFromSolve(r, fw, fh);
         preview.SetPlateSolution(ps);
         if (ps.valid) {
+            // Phase 155.4: every solve's scale against the configured one.
+            {
+                val::Solve s;
+                s.unixSec    = (int64_t)std::time(nullptr);
+                s.measured   = raduk::sky::ArcsecPerPixel(ps);
+                s.configured = RigConfig::Get().plateScaleArcsecPx;
+                s.frameW = fw; s.frameH = fh;
+                int rw = 0, rh = 0, rbin = 1;
+                ImageType rit{};
+                if (cam.GetRegion(rw, rh, rbin, rit) && rbin > 0) s.bin = rbin;
+                std::lock_guard<std::mutex> lk(valMu);
+                valLog.AddSolve(s);
+            }
             Log("[WCS] %dx%d  %.3f\"/px  %s  ref [%.1f,%.1f]\n",
                 fw, fh, raduk::sky::ArcsecPerPixel(ps),
                 raduk::sky::IsMirrored(ps) ? "mirrored" : "normal",
@@ -3781,6 +4547,55 @@ static int RunApp(bool useEmulator) {
         return true;
     };
 
+    // ── Phase 157.0c: find and calibrate wide, image small ───────
+    //
+    // An auto-acquire runs on a wide frame and the profile's frame comes
+    // back when it ends (core/AcquireFrame.h says when). On a 640x480 ROI a
+    // GoTo's pointing error left the target at the edge, calibration
+    // refused it, and the first soak made 0 locks in 7.
+    raduk::core::WideAcquire wideAcq;
+    auto wideIn = [&]() {
+        raduk::core::WideAcquire::In in;
+        const auto& rig = raduk::core::RigConfig::Get();
+        in.enabled   = rig.acquireWide;
+        in.wideMaxW  = rig.acquireWideMaxW;
+        in.wideMaxH  = rig.acquireWideMaxH;
+        in.acquiring = tracker.AutoAdvancing();
+        in.recording = capturer.IsRecording();
+        in.focusing  = core.afCtl.Busy();   // the frame holds still under a sweep
+        in.locked    = tracker.Stage() == raduk::core::AcquisitionStage::Locked;
+        in.centroidValid = tracker.LastCentroidValid();
+        in.centroidX = roiStartX + (int)tracker.LastCentroidX();   // ROI-relative to sensor
+        in.centroidY = roiStartY + (int)tracker.LastCentroidY();
+        in.roiW  = roiWidth;  in.roiH  = roiHeight;
+        in.roiCx = roiStartX + roiWidth / 2;
+        in.roiCy = roiStartY + roiHeight / 2;
+        in.sensorW = cam.MaxWidth();
+        in.sensorH = cam.MaxHeight();
+        return in;
+    };
+    auto applyWide = [&](const raduk::core::WideAcquire::Out& o) {
+        using Act = raduk::core::WideAcquire::Act;
+        if (o.act == Act::None) return;
+        if (o.act == Act::Forget) {
+            preview.HoldViewScale(0, 0);   // the operator changed the frame: their view
+            Log("[ACQUIRE] %s\n", o.why);
+            return;
+        }
+        const int fromW = roiWidth, fromH = roiHeight;
+        const char* tag = (o.act == Act::Widen) ? "acquire wide" : "acquire restore";
+        // 2026-11-24: the preview keeps the view it had; only the camera
+        // reads wide (PreviewRenderer::HoldViewScale).
+        if (o.act == Act::Widen) preview.HoldViewScale(fromW, fromH);
+        else                     preview.HoldViewScale(0, 0);
+        applyFormat(o.w, o.h, roiBits, o.cx, o.cy, tag);
+        if (o.act == Act::Widen) wideAcq.NoteApplied(roiWidth, roiHeight);
+        Log("[ACQUIRE] %s: %dx%d -> %dx%d\n", o.why, fromW, fromH, roiWidth, roiHeight);
+        slog.System("Acquire frame: %s (%dx%d)", o.why, roiWidth, roiHeight);
+    };
+    auto stepWide = [&]() { applyWide(wideAcq.Step(wideIn())); };
+    restoreBeforeRecording = [&]() { applyWide(wideAcq.BeforeRecording(wideIn())); };
+
     // startX/startY arrive ROI-RELATIVE (PreviewRenderer computes them
     // within the currently displayed frame) -- convert to sensor-absolute.
     preview.SetROIChangeCallback([&](int newW, int newH, int startX, int startY) {
@@ -3878,6 +4693,7 @@ static int RunApp(bool useEmulator) {
         if (!cam.IsOpen()) {
             if (cam.Open(0)) {
                 Log("[HW] Camera: %s\n", cam.Name().c_str());
+                logIdentity('C', cam.Identity());
                 gotoPanel.SetPixelSizeUm(cam.Describe().pixelSizeUm);
                 // Phase 149.0: a different camera may have been plugged in.
                 {
@@ -3923,8 +4739,12 @@ static int RunApp(bool useEmulator) {
             if (!useEmulator && EAFFocuser::GetCount() > 0) focuser.Open(0);
 #endif
             configureFocuser();
-            if (focuser.IsOpen())
+            if (focuser.IsOpen()) {
                 Log("[HW] EAF: pos=%d\n", focuser.GetPosition());
+                logIdentity('F', focuser.Identity());
+                focuserLost = false;
+                announceFocuserTrust("after connecting");   // 157.0e
+            }
             else
                 Log("[HW] EAF: not found\n");
         }
@@ -3971,6 +4791,7 @@ static int RunApp(bool useEmulator) {
         mountProxy.ClearBackend();
 
         if (focuser.IsOpen()) focuser.Close();
+        focuserLost = false;   // 157.0e: the owner disconnected it; nothing to recover
 
         if (cam.IsOpen()) {
             capture.Stop();     // before the camera, always
@@ -4263,6 +5084,7 @@ static int RunApp(bool useEmulator) {
         }
     };
 
+    std::vector<std::string> recordedDirs;   // phase 173: this session's capture folders
     // ── Record toggle — also notifies USB manager ──────────────
     auto doRecord = [&]() {
         // Phase 113: RECORD during a sequence stops the sequence, and the
@@ -4271,12 +5093,35 @@ static int RunApp(bool useEmulator) {
             autorun.Abort("stopped with RECORD");
             return;
         }
+        // Phase 162: and a Moon map run, the same way.
+        if (moonMap.runner.Running() && !moonMap.Pressing()) {
+            moonMap.Stop("stopped with RECORD");
+            return;
+        }
         if (capturer.IsRecording()) {
             endRecording(true, "operator");
+        } else if (capturer.Flushing()) {
+            // 2026-11-24: the last recording is still going to disk.
+            notifBar.NotifyWarn(L"Still writing the last recording to disk: RECORD is back when FLUSHING ends");
         } else {
             CaptureConfig cfg = capturer.Config();
             cfg.filePrefix    = controls.GetFilePrefix();
             cfg.outputDir     = controls.GetOutputDir();
+            // Phase 162: a section's recording is named for the section
+            // and kept in the project's own folder, so the stitcher is
+            // handed one folder. A hand recording after the map's GOTO
+            // counts the same as a run's.
+            moonRec.manual.clear();
+            if (!moonRec.on && !moonRec.armed.empty() && moonMap.HasProject() &&
+                moonMap.Active().Find(moonRec.armed)) {
+                moonRec.manual = moonRec.armed;
+                moonRec.prefix = raduk::app::MoonMapController::PrefixFor(moonRec.armed);
+                moonRec.dir    = moonMap.CaptureDir(cfg.outputDir);
+            }
+            if (moonRec.on || !moonRec.manual.empty()) {
+                cfg.filePrefix = moonRec.prefix;
+                cfg.outputDir  = moonRec.dir;
+            }
             cfg.frameType     = controls.GetFrameType();  // Phase 44
             cfg.format        = controls.GetCaptureFits()
                                     ? CaptureFormat::FITS : CaptureFormat::SER;
@@ -4291,9 +5136,30 @@ static int RunApp(bool useEmulator) {
             // past it is what a sequence exists to prevent.
             const bool stopAtWindow = rig.derotationStop || autorun.Running();
             cfg.derotationStopSec = stopAtWindow ? core.recCtl.DerotWindowSec() : 0.0;
+            // 2026-11-24: when the window comes first, the limit the run
+            // goes to and the one shown in OUTPUT become the window, so
+            // the frame count and the countdown are what will happen.
+            {
+                const auto cap = raduk::core::CapForWindow(
+                    cfg.limitType == LimitType::Frames, cfg.limitFrames, cfg.limitTimeSec,
+                    cfg.derotationStopSec, capture.Stats().fps.load(), core.recCtl.DerotBody());
+                if (cap.capped) {
+                    ownLimit.active   = true;
+                    ownLimit.byFrames = cfg.limitType == LimitType::Frames;
+                    ownLimit.frames   = cfg.limitFrames;
+                    ownLimit.sec      = cfg.limitTimeSec;
+                    cfg.limitFrames   = cap.frames;
+                    cfg.limitTimeSec  = cap.sec;
+                    controls.SetCaptureLimit(ownLimit.byFrames, cap.frames, cap.sec);
+                    Log("[DEROT] limit for this recording: %s\n", cap.why.c_str());
+                }
+            }
             cfg.winJuposNames     = rig.winJuposNames;
             capturer.SetConfig(cfg);
             CreateDirectoryA(cfg.outputDir.c_str(), nullptr);
+            // Phase 173: RUN DARKS reads every folder recorded to tonight.
+            if (std::find(recordedDirs.begin(), recordedDirs.end(), cfg.outputDir) == recordedDirs.end())
+                recordedDirs.push_back(cfg.outputDir);
 
             // roiBits, not 8.
             //
@@ -4309,7 +5175,31 @@ static int RunApp(bool useEmulator) {
             // reason it exists, and the format-change path on line ~2147
             // has always passed it. Only this one, the RECORD button,
             // did not.
+            // Phase 157.0: a long exposure is not a silent camera.
+            core.recCtl.SetExpectedFrameSec(
+                cam.GetControlValue(ControlId::ExposureUs) / 1.0e6);
+            restoreBeforeRecording();   // phase 157.0c
             core.recCtl.Begin(roiWidth, roiHeight, roiBits, stopAtWindow);   // phase 153.2
+            // 2026-11-22 (core/DiskBudget.h): this run against what its disk
+            // has shown it can write. 1280x960 16-bit at 114 fps (280 MB/s)
+            // went to a slower S:, filled the buffer and hung the app at the end.
+            if (capturer.IsRecording()) {
+                const std::string vol = raduk::core::VolumeOf(cfg.outputDir);
+                char have[32] = {};
+                if (!vol.empty())
+                    GetPrivateProfileStringA("DiskSpeed", vol.substr(0, 1).c_str(), "", have, sizeof(have),
+                                             raduk::core::RigConfig::PublicIniPath().c_str());
+                const double frameBytes = (double)roiWidth * roiHeight * (roiBits == 16 ? 2.0 : 1.0);
+                const auto dv = raduk::core::JudgeDiskRate(frameBytes, (double)capture.Stats().fps.load(),
+                                                           atof(have), capturer.BufferBytes(), vol);
+                Log("[DISK] this run %.0f MB/s; %s has shown %s MB/s%s\n", dv.needMBs,
+                    vol.empty() ? "the output" : vol.c_str(), have[0] ? have : "(not yet measured)",
+                    dv.warn ? " - TOO FAST for it" : "");
+                if (dv.warn) {
+                    Log("[DISK] %s\n", dv.text.c_str());
+                    notifBar.NotifyWarn(raduk::core::ToWide(dv.text));
+                }
+            }
         }
         // Immediately sync the button visual — don't wait for the 500ms readout tick.
         // UpdateCaptureStatus sets m_status.recording and invalidates the owner-drawn
@@ -4321,20 +5211,159 @@ static int RunApp(bool useEmulator) {
     controls.SetFullscreenToggleCallback(doFullscreen);
     controls.SetRecordStartCallback(doRecord);
 
+    // ── Phase 173: RUN DARKS ───────────────────────────────────
+    // The owner, 2026-11-22: "at the end of the night I click run darks and
+    // it runs my darks based on what is in the capture folders for the
+    // night." Ctrl+Shift+D (or the palette's "darks"): the first press reads
+    // tonight's observation records and shows the plan; the second, within a
+    // minute and with the scope capped, records each set into a Darks folder
+    // beside its lights. ESC stops it; the camera is put back either way.
+    auto nightStartUnix = []() -> int64_t {
+        // The night began at the local noon before now.
+        std::time_t t = std::time(nullptr);
+        std::tm lt{}; localtime_s(&lt, &t);
+        if (lt.tm_hour < 12) { t -= 24 * 3600; localtime_s(&lt, &t); }
+        lt.tm_hour = 12; lt.tm_min = 0; lt.tm_sec = 0;
+        return (int64_t)std::mktime(&lt);
+    };
+    auto readRecordsIn = [](const std::string& dir, const std::string& lightsFolder,
+                            std::vector<raduk::core::FoundRecord>& found) {
+        WIN32_FIND_DATAA fd{};
+        HANDLE h = FindFirstFileA((dir + "\\*_observation.txt").c_str(), &fd);
+        if (h == INVALID_HANDLE_VALUE) return;
+        do {
+            FILE* f = fopen((dir + "\\" + fd.cFileName).c_str(), "rb");
+            if (!f) continue;
+            std::string text; char buf[4096]; size_t n;
+            while ((n = fread(buf, 1, sizeof(buf), f)) > 0) text.append(buf, n);
+            fclose(f);
+            raduk::core::FoundRecord fr;
+            if (raduk::core::ParseObservation(text, fr.rec)) { fr.folder = lightsFolder; found.push_back(fr); }
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    };
+    auto readNightRecords = [&](std::vector<std::string> dirs) {
+        std::vector<raduk::core::FoundRecord> found;
+        const std::string current = controls.GetOutputDir();
+        if (!current.empty() && std::find(dirs.begin(), dirs.end(), current) == dirs.end())
+            dirs.push_back(current);
+        for (const auto& d : dirs) {
+            readRecordsIn(d, d, found);                                                // the lights
+            readRecordsIn(raduk::app::DarkRunController::DarksFolder(d), d, found);   // darks already taken
+        }
+        return found;
+    };
+    raduk::app::DarkRunHooks darkHooks;
+    darkHooks.capture = [&] {
+        raduk::app::DarkCameraState st;
+        st.width = roiWidth; st.height = roiHeight; st.bitDepth = roiBits;
+        st.exposureMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+        st.gain = (double)cam.GetControlValue(ControlId::Gain);
+        st.aeEnabled = ae.IsEnabled(); st.aeAuto = ae.IsAuto();
+        return st;
+    };
+    darkHooks.applyFormat = [&](int w, int h, int bits) {
+        if (w == roiWidth && h == roiHeight && bits == roiBits) return true;
+        return applyFormat(w, h, bits, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "darks");
+    };
+    darkHooks.setExposure = [&](double ms) {
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(ms * 1000.0));
+    };
+    darkHooks.setGain = [&](double g) {
+        cam.SetControlValue(ControlId::Gain, (long)std::lround(g));
+        controls.UpdateSlider(false, (int)std::lround(g));
+    };
+    darkHooks.setAeAuto = [&](bool on) {
+        ae.SetEnabled(on);
+        if (!on) { controls.SetAEState(0); controls.SetAEStatus(L"AE: off for the darks"); }
+    };
+    darkHooks.startDarkRecording = [&](const std::string& prefix, const std::string& folder, int frames) {
+        if (capturer.IsRecording()) return false;
+        CaptureConfig cfg = capturer.Config();
+        cfg.filePrefix = prefix;
+        cfg.outputDir = folder;
+        cfg.frameType = "Dark";
+        cfg.limitType = LimitType::Frames;
+        cfg.limitFrames = frames;
+        cfg.derotationStopSec = 0.0;
+        capturer.SetConfig(cfg);
+        CreateDirectoryA(folder.c_str(), nullptr);
+        core.recCtl.Begin(roiWidth, roiHeight, roiBits, false);
+        return capturer.IsRecording();
+    };
+    darkHooks.recording = [&] { return capturer.IsRecording(); };
+    darkHooks.restore = [&](const raduk::app::DarkCameraState& st) {
+        if (st.width > 0 && (st.width != roiWidth || st.height != roiHeight || st.bitDepth != roiBits))
+            applyFormat(st.width, st.height, st.bitDepth, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "darks done");
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(st.exposureMs * 1000.0));
+        cam.SetControlValue(ControlId::Gain, (long)std::lround(st.gain));
+        controls.UpdateSlider(false, (int)std::lround(st.gain));
+        ae.SetEnabled(st.aeEnabled);
+        if (st.aeEnabled) ae.SetAuto(st.aeAuto);
+        controls.SetAEState(!st.aeEnabled ? 0 : (st.aeAuto ? 2 : 1));
+        // The lights' own settings come back for the next run.
+        CaptureConfig cfg = capturer.Config();
+        cfg.frameType = controls.GetFrameType();
+        cfg.filePrefix = controls.GetFilePrefix();
+        cfg.outputDir = controls.GetOutputDir();
+        capturer.SetConfig(cfg);
+    };
+    darkHooks.log = [](const std::string& s) { Log("%s\n", s.c_str()); };
+    static raduk::app::DarkRunController darkRun(darkHooks);
+    auto darkNow = [] {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+    auto runDarks = [&]() {
+        if (darkRun.Running()) { notifBar.NotifyInfo(L"RUN DARKS is running - ESC stops it"); return; }
+        if (darkRun.Armed()) {
+            if (capturer.IsRecording()) { notifBar.NotifyWarn(L"RUN DARKS: stop the recording first"); return; }
+            if (darkRun.Confirm(darkNow())) notifBar.NotifyInfo(L"RUN DARKS: running - keep the scope capped");
+            else notifBar.NotifyWarn(L"RUN DARKS did not start - see the log ([DARKS])");
+            return;
+        }
+        const auto plan = raduk::core::PlanDarks(readNightRecords(recordedDirs), nightStartUnix());
+        const int frames = (int)GetPrivateProfileIntA("Rig", "DarkFrames", 200,
+                                                      raduk::core::RigConfig::PublicIniPath().c_str());
+        const double fps = (std::max)(1.0, (double)capture.Stats().fps.load());
+        const std::string text = darkRun.Arm(plan, frames > 0 ? frames : 200, fps, darkNow());
+        if (plan.lightsUnusable > 0)
+            Log("[DARKS] %d light record(s) had no exposure, gain or frame size and were left out\n", plan.lightsUnusable);
+        if (darkRun.Armed()) notifBar.NotifyWarn(raduk::core::ToWide(text));
+        else notifBar.NotifyInfo(raduk::core::ToWide(text));
+    };
+    window.SetDarksHandler(runDarks);
+
     // Auto-stack hangs off the recording COMPLETING, not off the button.
     // A planned capture ends by reaching its frame limit inside
     // SubmitFrame, so a button hook would almost never fire. 'normal' is
     // false for an emergency stop or an ROI change, and neither should
     // launch minutes of CPU work.
+    // Phase 156.2b: the sky run's recordings, as their completions arrive
+    // (on the writer's thread, hence the lock). While the run is active
+    // its recordings are never auto-stacked: minutes of CPU mid-run.
+    struct SkyRec { std::mutex mx; int seq = 0; bool normal = false; std::string path;
+                    std::atomic<bool> active{false}; double until = 0; };
+    SkyRec skyRec;
     capturer.SetOnComplete([&](const std::string& path, bool normal) {
+        { std::lock_guard<std::mutex> lk(skyRec.mx); skyRec.seq++; skyRec.normal = normal; skyRec.path = path; }
         // Phase 153.2: the decision is the controller's; Autorun and
         // AutoStakkert act on it here.
         const auto c = core.recCtl.Complete(path, normal,
                                             raduk::core::RigConfig::Get().autoStackOnStop,
-                                            autorun.Running(), raduk::core::IsFitsCapture(path));
+                                            autorun.Running() || moonMap.runner.Running() || skyRec.active.load() ||
+                                                darkRun.Running(),   // phase 173: never stack darks
+                                            raduk::core::IsFitsCapture(path));
         // Phase 113: anything but a normal end stops a sequence, whoever
         // did it: Escape, a format change, the hardware going away.
         if (c.abortAutorun) autorun.Abort("a recording was stopped from outside");
+        if (c.abortAutorun) moonMap.Stop("a recording was stopped from outside");   // phase 162
+        // Phase 162: a hand recording of a section, credited from the
+        // readout tick, on the UI thread.
+        if (!moonRec.manual.empty()) {
+            moonRec.donePending = true;
+            moonRec.doneNormal  = normal;
+            moonRec.donePath    = path;
+        }
         core.arCtl.SetLastPath(path);
         if (c.fitsNotice)
             notifBar.NotifyInfo(L"Auto-stack is SER only - press [STACK] "
@@ -4486,33 +5515,40 @@ static int RunApp(bool useEmulator) {
             r.siteLatDeg = rigc.siteLatDeg;
             r.siteLonDeg = rigc.siteLonDeg;
         }
-        // The sky at the start of the run, from Leoben -- only when the
-        // reading is fresh; a stale one is left out, not written.
+        // The sky at the start of the run (phase 165.2: from whichever
+        // source WeatherSource picks) -- only when the reading is fresh,
+        // and only the fields it gave; the rest stay unknown.
         {
-            const auto ls = leoben.Get();
             const int64_t nowU = (int64_t)std::time(nullptr);
-            if (raduk::net::LeobenFresh(ls.last, nowU)) {
-                const auto& c = ls.last;
-                r.wxSource    = "leoben";
-                r.wxAgeMin    = (nowU - c.fetchedUnix) / 60.0;
-                r.cloudPct    = c.cloudPct;
-                r.airTempC    = c.TempC();
-                r.humidityPct = c.humidityPct;
-                r.windMs      = c.WindMs();
-                r.gustMs      = c.GustMs();
-                r.dewPointC   = c.DewPointC();
-                r.pressureHpa = raduk::net::StationPressureHpa(
-                    c.PressureMslHpa(), rigc.siteElevationM, c.TempC());
-                if (c.imagingScore >= 0) r.imagingScore = c.imagingScore;
-                r.wxVerdict   = c.goNoGo;
+            const wx::SiteWeather w = weatherNow(nowU);
+            if (w.fresh) {
+                r.wxSource = w.source;
+                r.wxAgeMin = (nowU - w.fetchedUnix) / 60.0;
+                if (w.cloudPct)    r.cloudPct    = *w.cloudPct;
+                if (w.tempC)       r.airTempC    = *w.tempC;
+                if (w.humidityPct) r.humidityPct = *w.humidityPct;
+                if (w.windMs)      r.windMs      = *w.windMs;
+                if (w.gustMs)      r.gustMs      = *w.gustMs;
+                if (w.dewPointC)   r.dewPointC   = *w.dewPointC;
+                if (auto st = w.StationHpa(rigc.siteElevationM)) r.pressureHpa = *st;
+                if (w.imagingScore >= 0) r.imagingScore = w.imagingScore;
+                r.wxVerdict = w.verdict;
             }
         }
     });
+
+    // 2026-11-15: is it in focus? Judged against the live sharpness just
+    // after the last good autofocus on this target (core/FocusVerdict.h).
+    raduk::core::FocusReference focusRef;
+    std::string focusRefTarget;   // the profile the reference belongs to
 
     // ── Phase 9: Autofocus ────────────────────────────────────
     // Completion callback — fires from scan thread, no Win32 UI calls here
     // Phase 153.1: autofocus's wiring is AppCore's AutofocusController;
     // the panel and the session log are its hooks.
+    // Phase 156.2b: each autofocus result, numbered, for the sky run.
+    std::atomic<int> skyAfSeq{0};
+    std::atomic<bool> skyAfOk{false};
     {
         raduk::app::AutofocusHooks h;
         h.running = [&](bool r) { controls.SetAutofocusRunning(r); };
@@ -4527,7 +5563,23 @@ static int RunApp(bool useEmulator) {
             controls.SetAEStatus(L"AE: auto");
         };
         h.session = [&](const std::string& t) { slog.Focuser("%s", t.c_str()); };
-        h.failed  = [&]() { core.arCtl.NoteFocusFailed(); };
+        h.failed  = [&]() { core.arCtl.NoteFocusFailed(); skyAfOk = false; ++skyAfSeq; };
+        // 2026-11-24: every sweep's ending, judged against the RUNS baseline.
+        h.outcome = [&](bool ok, int pos) { core.arCtl.NoteFocusResult(ok, pos); };
+        h.succeeded = [&]() {
+            skyAfOk = true; ++skyAfSeq;   // phase 156.2b: the sky run reads each sweep's result
+            // Phase 167.5 (2026-11-22): a sweep that kept its fit after the
+            // sky changed is no reference. Armed from it, the readout called
+            // a focused Saturn "OUT 28% of AF". Keep the reference there was.
+            if (autofocus.Diagnostics().skyChanged) {
+                Log("[FOCUS] autofocus kept a fit after the sky changed: the focus reference "
+                    "is left as it was\n");
+                return;
+            }
+            focusRef.ArmAfterAutofocus();
+            Log("[FOCUS] autofocus succeeded: the next %d readings are the reference\n",
+                raduk::core::FocusReference::kRefSamples);
+        };
         // Phase 161.3: a calibration run's figures. The optics come from
         // rig.ini; the block is appended to focus_calibration.ini in the
         // data root and never rewritten, because the figures move with
@@ -4567,7 +5619,114 @@ static int RunApp(bool useEmulator) {
         };
         core.afCtl.SetHooks(std::move(h));
     }
-    autofocus.SetOnComplete([&](raduk::core::AFResult result) { core.afCtl.OnComplete(result); });
+    // ── Phase 174.0: the focus history ─────────────────────────
+    // The owner, 2026-11-22, imaging through cloud: "capture the meta data
+    // in a way that I can build a history of focusing so that my
+    // autofocuser starts to learn." Every sweep, whole, with the conditions
+    // before it, and then where the owner took the focuser by hand, one JSON
+    // line each in <logs>\focus_history.jsonl (core/FocusHistory.h).
+    struct FocusCtx { std::mutex mx; raduk::core::focushist::Conditions at; };
+    static FocusCtx focusCtx;
+    static raduk::core::focushist::FollowupTracker focusFollow;   // under focusCtx.mx
+    static std::mutex focusFileMx;
+    auto appendFocusLine = [](const std::string& line) {
+        std::lock_guard<std::mutex> lk(focusFileMx);
+        const std::string path = raduk::core::Paths::Logs() + "\\focus_history.jsonl";
+        if (FILE* f = fopen(path.c_str(), "ab")) { fputs(line.c_str(), f); fputc('\n', f); fclose(f); }
+        else Log("[FOCUSHIST] could not write %s\n", path.c_str());
+    };
+    autofocus.SetOnComplete([&](raduk::core::AFResult result) {
+        // Phase 155.4: every autofocus result, on the sweep's own thread.
+        {
+            val::FocusRun fr;
+            fr.unixSec = (int64_t)std::time(nullptr);
+            {
+                std::lock_guard<std::mutex> lk(valMu);
+                fr.target = valTarget;   // targetNow() reads the UI: not from this thread
+            }
+            fr.success = result.success;
+            fr.fineOnly = autofocus.FineOnly();
+            fr.start = result.startPosition;
+            fr.best = result.bestPosition;
+            fr.bestSharp = result.bestSharpness;
+            fr.improvement = result.improvement;
+            // 155.4b: this sweep's own figures. MeasuredBacklash() keeps the
+            // last sweep that measured one, so a sweep that did not would
+            // have repeated it; the diagnostics are cleared every sweep.
+            const raduk::core::AFDiagnostics& d = autofocus.Diagnostics();
+            fr.backlashMeasured = d.backlashThisSweep;
+            fr.backlashInUse = autofocus.BacklashInUse();
+            fr.message = result.message;
+            fr.coarsePeak = d.coarsePeak;
+            fr.finePeak = d.finePeak;
+            fr.fineUsed = d.fineUsed;
+            fr.finePasses = d.finePasses;
+            fr.fadesCorrected = d.fadesCorrected;
+            fr.fadeRatio = d.fadeRatio;
+            fr.fadeAction = d.fadeAction;
+            fr.finePos = d.finePos;
+            fr.fineScore.assign(d.fineScore.begin(), d.fineScore.end());
+            fr.fineSpread.assign(d.fineSpread.begin(), d.fineSpread.end());
+            std::lock_guard<std::mutex> lk(valMu);
+            valLog.AddFocus(fr);
+        }
+        // Phase 174.0: the whole sweep, and its conditions, as one line.
+        {
+            namespace fh = raduk::core::focushist;
+            const raduk::core::AFDiagnostics& d = autofocus.Diagnostics();
+            fh::Sweep sw;
+            { std::lock_guard<std::mutex> lk(focusCtx.mx); sw.at = focusCtx.at; }
+            sw.unixSec = (int64_t)std::time(nullptr);
+            sw.id = std::to_string(sw.unixSec) + "-" + std::to_string(result.startPosition);
+            sw.appVersion = RADUK_VERSION_A;
+            sw.success = result.success; sw.fineOnly = autofocus.FineOnly();
+            sw.start = result.startPosition; sw.result = result.bestPosition;
+            sw.resultSharp = result.bestSharpness; sw.improvement = result.improvement;
+            sw.message = result.message;
+            sw.backlashMeasured = d.backlashThisSweep; sw.backlashInUse = autofocus.BacklashInUse();
+            sw.coarsePos = d.coarsePos;
+            sw.coarseOut.assign(d.coarseOut.begin(), d.coarseOut.end());
+            sw.coarseBack.assign(d.coarseBack.begin(), d.coarseBack.end());
+            sw.coarsePeakOut = d.coarsePeakOut; sw.coarsePeakBack = d.coarsePeakBack;
+            sw.coarsePeak = d.coarsePeak; sw.sweepRatio = d.sweepRatio;
+            sw.fineUsed = d.fineUsed; sw.finePeak = d.finePeak; sw.finePasses = d.finePasses;
+            sw.finePos = d.finePos;
+            sw.fineScore.assign(d.fineScore.begin(), d.fineScore.end());
+            sw.fineSpread.assign(d.fineSpread.begin(), d.fineSpread.end());
+            sw.fadeRatio = d.fadeRatio; sw.fadeAction = d.fadeAction;
+            sw.abRan = d.abRan; sw.abStartBefore = d.abStartBefore; sw.abStartNow = d.abStartNow;
+            sw.abFit = d.abFit; sw.abEdgeStart = d.abEdgeStart; sw.abEdgeFit = d.abEdgeFit;
+            sw.abVerdict = d.abVerdict; sw.skyChanged = d.skyChanged;
+            sw.startSharp = d.abRan ? d.abStartBefore : NAN;
+            appendFocusLine(fh::SweepJson(sw));
+            { std::lock_guard<std::mutex> lk(focusCtx.mx); focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition); }
+            Log("[FOCUSHIST] sweep %s written (%s, %d -> %d)\n", sw.id.c_str(),
+                result.success ? "ok" : "failed", result.startPosition, result.bestPosition);
+            // Phase 174.1: what the temperature model would have said, beside
+            // what the sweep found. Logged only; nothing acts on it yet.
+            if (std::isfinite(sw.at.focuserTempC)) {
+                namespace ft = raduk::core::focustemp;
+                std::string text;
+                {
+                    std::lock_guard<std::mutex> lk(focusFileMx);
+                    const std::string path = raduk::core::Paths::Logs() + "\\focus_history.jsonl";
+                    if (FILE* hf = fopen(path.c_str(), "rb")) {
+                        char buf[65536]; size_t n;
+                        while ((n = fread(buf, 1, sizeof(buf), hf)) > 0) text.append(buf, n);
+                        fclose(hf);
+                    }
+                }
+                const ft::Fit tf = ft::FitPoints(ft::KeyOf(sw.at.target, sw.at.filter), ft::PointsFromHistory(text));
+                if (tf.ok)
+                    Log("[FOCUSTEMP] %s at %.1f C: the model predicts %.0f (%.1f steps/C, scatter %.0f, %d points over %d nights, %s); the sweep found %d\n",
+                        sw.at.target.c_str(), sw.at.focuserTempC, tf.Predict(sw.at.focuserTempC), tf.slope, tf.scatter,
+                        tf.points, tf.nights, tf.confident ? "confident" : ("not yet: " + tf.why).c_str(), result.bestPosition);
+                else
+                    Log("[FOCUSTEMP] %s: no model yet (%s)\n", sw.at.target.c_str(), tf.why.c_str());
+            }
+        }
+        core.afCtl.OnComplete(result);
+    });
 
     // ── Phase 112: autofocus runs with auto-exposure, visibly ──
     //
@@ -4585,6 +5744,7 @@ static int RunApp(bool useEmulator) {
     // Button callback — toggles start/abort
     // Phase 139.3's NOT NOW / press-twice lives in the controller.
     controls.SetAutofocusCallback([&](bool start) {
+        if (start && !core.afCtl.Busy()) askFocuserTrust();   // 157.0e; refused with the reason if not answered
         core.afCtl.Press(start, afReady.ready, afReady.why);
     });
     // Phase 161.3: Ctrl+click on AUTO FOCUS, or the remote command.
@@ -4597,7 +5757,10 @@ static int RunApp(bool useEmulator) {
         Log("[CAL] Focuser calibration asked for\n");
         core.afCtl.StartCalibration();
     };
-    controls.SetCalibrateFocusCallback(calibrateFocus);
+    controls.SetCalibrateFocusCallback([&]() {
+        if (!core.afCtl.Busy()) askFocuserTrust();   // 157.0e
+        calibrateFocus();
+    });
 
     // MOUNT CTRL button in panel - shows floating controller at default position
     controls.SetMountCtrlCallback([&]() {
@@ -4796,13 +5959,46 @@ static int RunApp(bool useEmulator) {
     // left to the user because it changes capture resolution.
     tracker.SetAutoLockedCallback([&]() {
         Log("[ACQ] Auto-acquire complete - LOCKED, guiding active\n");
+        // Phase 176.0: centred on a known target, the mount's readout against
+        // where the target really is: the true pointing error.
+        if (lastGoTo.valid) recordPointing("locked", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);
+        // Phase 176.2: and a point for the model. Only a named target the
+        // GoTo went to; a lock on whatever was in the frame proves nothing.
+        if (lastGoTo.valid) altAzQueuePoint(lastGoTo.raH, lastGoTo.decDeg, "lock");
         slog.Mount("Acquisition: Locked (auto) - guiding active");
         notifBar.NotifyInfo(L"Planet locked - guiding active. [ROI] to crop.");
     });
 
     // Phase 51: calibration result — success auto-advances to Centering
     // inside the tracker; failure drops back to Searching.
+    // Phase 156.2a: the sky run reads each calibration's result, numbered.
+    int skyCalSeq = 0; bool skyCalOk = false; std::string skyCalMsg;
+    // Phase 172 finding 11: a lock after ALIGN keeps the response and
+    // re-measures only the rates (rig.ini QuickRecalibrate, 1; 0 = full).
+    tracker.SetQuickRecalibrate(GetPrivateProfileIntA("Rig", "QuickRecalibrate", 1,
+                                                      raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
+    // Phase 175.0: the lock's base rates from the sky model. 0 measures
+    // them once at calibration, as before.
+    tracker.SetFeedForward(GetPrivateProfileIntA("Rig", "LockFeedForward", 1,
+                               raduk::core::RigConfig::PublicIniPath().c_str()) != 0 &&
+                               raduk::core::RigConfig::Get().SiteIsSet(),   // no site, no model
+                           raduk::core::RigConfig::Get().siteLatDeg);
+    Log("[GUIDE] base rates: %s\n", tracker.FeedForward() ? "from the sky model (LockFeedForward=1)"
+                                                           : "measured at calibration (LockFeedForward=0)");
+    {
+        // Phase 175.2/175.3: the reversal hold and the zenith lockout.
+        auto iniF = [](const char* key, float def) {
+            char b[32] = {};
+            GetPrivateProfileStringA("Rig", key, "", b, sizeof(b),
+                                     raduk::core::RigConfig::PublicIniPath().c_str());
+            const float v = b[0] ? (float)atof(b) : def;
+            return std::isfinite(v) ? v : def;
+        };
+        tracker.SetReversalHoldSec(iniF("LockReversalHoldSec", 3.0f));
+        tracker.SetZenithLockoutDeg(iniF("LockZenithLockoutDeg", 87.0f));
+    }
     tracker.SetCalibrationCallback([&](bool ok, const std::string& msg) {
+        ++skyCalSeq; skyCalOk = ok; skyCalMsg = msg;
         if (ok) {
             Log("[ACQ] Calibration OK: %s — Stage 2: CENTERING\n", msg.c_str());
             slog.Mount("Calibration OK: %s", msg.c_str());
@@ -4848,6 +6044,351 @@ static int RunApp(bool useEmulator) {
         }
     });
 
+    // Phase 156.2a: park, as the owner chose. The mount has none of its
+    // own, so it is a GoTo to rig.ini SkyParkAltAz for this moment, then
+    // tracking off. The PARK button, Dash's park and the sky run all use
+    // this one controller.
+    raduk::app::ParkHooks parkHooks;
+    parkHooks.parkText  = [] { return raduk::core::RigConfig::Get().skyParkAltAz; };
+    parkHooks.limits    = [](raduk::core::skyrun::Limits& l, std::string& why) {
+        const auto& rc = raduk::core::RigConfig::Get();
+        if (!raduk::core::skyrun::ParseSlewBounds(rc.skySlewAltMax, rc.skySlewAz, l, why)) return false;
+        std::string hw;   // the horizon is not needed to park; kept when it parses
+        raduk::core::skyrun::ParseHorizon(rc.skyHorizon, l.horizon, hw);
+        return true;
+    };
+    parkHooks.connected = [&] { return mount && mount->IsConnected(); };
+    parkHooks.aligned   = [&] { return mount && mount->IsAligned(); };
+    parkHooks.toRADec   = [](double alt, double az, double& ra, double& dec) {
+        if (!raduk::core::RigConfig::Get().SiteIsSet()) return false;
+        raduk::core::AltAzToRADecNow(alt, az, ra, dec);
+        return true;
+    };
+    parkHooks.beforeSlew = [&] {
+        // What would fight the slew, or follow the target away from it.
+        gotoPanel.StopSatellite("park");
+        autorun.Abort("park");
+        moonMap.Stop("park");
+        nightPlan.Stop("park");
+        tracker.Reset();
+        controls.SetSkyMapLocked(false);
+        controls.SetPlanetLockState(false);
+    };
+    parkHooks.gotoRADec  = [&](double ra, double dec) { return mount && mount->GoToRADec(ra, dec); };
+    parkHooks.slewing    = [&] { return mount && mount->IsSlewing(); };
+    parkHooks.cancelSlew = [&] { if (mount) mount->CancelGoTo(); };
+    parkHooks.trackingOff = [&] { return mount && mount->SetTrackingMode(IMount::OFF); };
+    parkHooks.log = [&](const std::string& line) {
+        Log("%s\n", line.c_str());
+        slog.Mount("%s", line.c_str());
+    };
+    raduk::app::ParkController park(parkHooks);
+    auto requestPark = [&](const char* from) {
+        std::string why;
+        const double nowS = core.Clock().Now();
+        if (park.Request(nowS, why)) {
+            notifBar.NotifyInfo(L"Parking: slewing to the park position");
+        } else {
+            notifBar.NotifyWarn(L"Park refused: " + std::wstring(why.begin(), why.end()));
+        }
+        Log("[PARK] requested from %s\n", from);
+    };
+    mountCtrl.SetParkCallback([&] { requestPark("the mount window"); });
+
+    // Phase 156.2a: the unattended sky run (docs/Phase156-Design-Run.md).
+    // The rules are core/SkyRun.h, the steps app/SkyRunController.h; these
+    // hooks are the app's own paths for each step, nothing new: the GoTo
+    // panel's GoTo, PLANET LOCK's auto-acquire, applyFormat for the box,
+    // the recentre pulses for a jog, and the park above.
+    namespace sr = raduk::core::skyrun;
+    raduk::app::SkyRunController skyRun;
+    auto skyLimits = [](sr::Limits& l) {
+        const auto& rc = raduk::core::RigConfig::Get();
+        l = sr::Limits{};
+        std::string w;
+        sr::ParseHorizon(rc.skyHorizon, l.horizon, w);
+        if (!sr::ParseSlewBounds(rc.skySlewAltMax, rc.skySlewAz, l, w)) l.slewSet = false;
+    };
+    // A jog by pixels on the frame: the recentre path's pulses (they
+    // suspend the tracker as a hand jog does), aimed so the target moves
+    // by (dx, dy). Needs the calibration a lock has just made.
+    auto skyJogPx = [&](double dx, double dy) -> bool {
+        if (!mount || !mount->IsConnected() || !tracker.HasCalibration()) return false;
+        const int W = preview.FrameWidthPx(), H = preview.FrameHeightPx();
+        if (W <= 0 || H <= 0) return false;
+        const raduk::core::GuideCalibration cal = tracker.Calibration();
+        raduk::core::GuideResponse resp{ cal.exPerMs, cal.eyPerMs, cal.nxPerMs, cal.nyPerMs };
+        double altNow = -1.0, azNow = 0.0;
+        if (mount->GetAltAz(altNow, azNow))
+            resp = raduk::core::RescaleForAltitude(resp, cal.altDeg, (float)altNow);
+        const raduk::core::RecentrePlan plan = raduk::core::PlanRecentre(
+            (float)(W / 2.0 - dx), (float)(H / 2.0 - dy), W, H, resp, cal.arcsecPerPx, 10000);
+        if (!plan.valid) { Log("[SKYRUN] jog refused: %s\n", plan.why); return false; }
+        sendRecentrePulses(plan.eastMs, plan.northMs);
+        return true;
+    };
+    struct SkyWatch { double camFaultSince = -1, lostSince = -1; bool focuserAtStart = false; double focuserGoneSince = -1; };
+    SkyWatch skyWatch;
+    raduk::app::SkyRunHooks skyHooks;
+    skyHooks.preflight = [&](sr::PreFlightIn& in) {
+        const auto& rc = raduk::core::RigConfig::Get();
+        in.siteSet = rc.SiteIsSet();
+        skyLimits(in.limits);
+        std::string w;
+        sr::ParsePark(rc.skyParkAltAz, in.park, w);
+        in.mountConnected = mount && mount->IsConnected();
+        in.mountAligned   = in.mountConnected && mount->IsAligned();
+        in.cameraOk  = cam.IsOpen();
+        in.focuserOk = focuser.IsOpen();
+        in.solverOk  = gotoPanel.SolverAvailable();
+        ULARGE_INTEGER freeB{};
+        const std::string& outDir = capturer.Config().outputDir;
+        if (GetDiskFreeSpaceExW(std::wstring(outDir.begin(), outDir.end()).c_str(), &freeB, nullptr, nullptr))
+            in.freeGB = (double)freeB.QuadPart / 1e9;
+        in.plannedGB = 0;   // the tracking group records nothing; the planet group (156.2b) will
+        skyWatch = SkyWatch{};
+        skyWatch.focuserAtStart = in.focuserOk;
+    };
+    skyHooks.sunAltDeg = [] {
+        double ra = 0, dec = 0, alt = 0, az = 0;
+        raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), ra, dec);
+        raduk::core::RADecToAltAzNow(ra, dec, alt, az);
+        return alt;
+    };
+    skyHooks.targets = [&] {
+        std::vector<sr::Target> out;
+        sr::Limits lim; skyLimits(lim);
+        auto add = [&](const std::string& name, const char* type) {
+            double ra = 0, dec = 0;
+            if (!gotoPanel.LookupNow(name, ra, dec)) return;
+            sr::Target t; t.name = name; t.type = type;
+            raduk::core::RADecToAltAzNow(ra, dec, t.altDeg, t.azDeg);
+            // Later positions by the sky's turning alone (sidereal); a
+            // planet's own motion in a few hours is far below a sample.
+            t.setsInMin = sr::MinutesUntilBelow([&](double m, double& alt, double& az) {
+                raduk::core::RADecToAltAzNow(ra - m / 60.0 * 1.00273791, dec, alt, az);
+            }, lim.horizon);
+            out.push_back(t);
+        };
+        for (const auto& p : raduk::sky::kPlanets) add(p.name, "planet");
+        add("Moon", "moon");
+        for (const auto& st : sr::ParseStarList(raduk::core::RigConfig::Get().skyStars)) add(st, "star");
+        return out;
+    };
+    skyHooks.devices = [&] {
+        unsigned d = 0;
+        if (cam.IsOpen()) d |= sr::kCamera;
+        if (focuser.IsOpen()) d |= sr::kFocuser;
+        if (mount && mount->IsConnected()) d |= sr::kMount;
+        if (gotoPanel.SolverAvailable()) d |= sr::kSolver;
+        return d;
+    };
+    skyHooks.sensorSize = [&](int& w, int& h) { w = cam.MaxWidth(); h = cam.MaxHeight(); };
+    // Clouds, as the camera sees them: locked, and the target not seen
+    // for 60 s. A forecast is never acted on alone.
+    skyHooks.cloudy = [&] {
+        const double now = core.Clock().Now();
+        const auto st = tracker.Stage();
+        const bool watching = st == raduk::core::AcquisitionStage::Locked ||
+                              st == raduk::core::AcquisitionStage::Centering;
+        if (!watching || tracker.LastCentroidValid()) { skyWatch.lostSince = -1; return false; }
+        if (skyWatch.lostSince < 0) skyWatch.lostSince = now;
+        return now - skyWatch.lostSince >= 60.0;
+    };
+    // A device past its watchdog: the camera faulted and not recovered in
+    // 2 minutes (CaptureThread retries itself until then), the mount gone,
+    // or a focuser that was there at the start gone for 2 minutes.
+    skyHooks.stalled = [&]() -> std::string {
+        const double now = core.Clock().Now();
+        if (!mount || !mount->IsConnected()) return "the mount is not answering";
+        if (capture.Stats().cameraFault.load()) {
+            if (skyWatch.camFaultSince < 0) skyWatch.camFaultSince = now;
+            if (now - skyWatch.camFaultSince >= 120.0) return "the camera stopped and did not recover in 2 minutes";
+        } else skyWatch.camFaultSince = -1;
+        if (skyWatch.focuserAtStart && !focuser.IsOpen()) {
+            if (skyWatch.focuserGoneSince < 0) skyWatch.focuserGoneSince = now;
+            if (now - skyWatch.focuserGoneSince >= 120.0) return "the focuser was lost and did not come back in 2 minutes";
+        } else skyWatch.focuserGoneSince = -1;
+        return {};
+    };
+    skyHooks.gotoTarget = [&](const sr::Target& t, std::string& why) {
+        double ra = 0, dec = 0, alt = 0, az = 0;
+        if (!gotoPanel.LookupNow(t.name, ra, dec)) { why = t.name + " is not in the catalog"; return false; }
+        raduk::core::RADecToAltAzNow(ra, dec, alt, az);
+        sr::Limits lim; skyLimits(lim);
+        if (!sr::WithinLimits(lim, alt, az, &why)) return false;   // at the moment of the slew
+        park.Unpark("the sky run's GoTo");
+        if (!gotoPanel.GoToNow(t.name)) { why = "the GoTo was refused"; return false; }
+        return true;
+    };
+    skyHooks.slewing = [&] { return mount && mount->IsSlewing(); };
+    skyHooks.startLock = [&](std::string& why) {
+        if (tracker.Stage() != raduk::core::AcquisitionStage::Off) return true;
+        tracker.SetMount(mount);
+        if (!tracker.StartAutoAcquire(why)) return false;
+        stepWide();   // phase 157.0c, as PLANET LOCK does
+        return true;
+    };
+    skyHooks.lockState = [&] {
+        using LS = raduk::app::LockState;
+        switch (tracker.Stage()) {
+            case raduk::core::AcquisitionStage::Off:    return LS::None;
+            case raduk::core::AcquisitionStage::Locked: return LS::Locked;
+            default:                                    return LS::Acquiring;
+        }
+    };
+    skyHooks.setBox = [&](int w, int h) {
+        return applyFormat(w, h, roiBits, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "sky run box");
+    };
+    skyHooks.jog = [&](double dx, double dy) { return skyJogPx(dx, dy); };
+    skyHooks.offCentrePx = [&]() -> double {
+        if (!lastAnalysis.valid || !lastAnalysis.centroidValid) return 1e9;
+        const double ex = lastAnalysis.centroidX - lastAnalysis.width / 2.0;
+        const double ey = lastAnalysis.centroidY - lastAnalysis.height / 2.0;
+        return std::sqrt(ex * ex + ey * ey);
+    };
+    skyHooks.resetTracker = [&] { tracker.Reset(); controls.SetPlanetLockState(false); };
+    skyHooks.lastCalibration = [&](int& seq, bool& ok, std::string& msg) { seq = skyCalSeq; ok = skyCalOk; msg = skyCalMsg; };
+    skyHooks.boxNow = [&](int& w, int& h) { w = roiWidth; h = roiHeight; };
+    skyHooks.nudgeToEdge = [&](double frac) {
+        const int W = preview.FrameWidthPx();
+        return skyJogPx(frac * W / 2.0, 0.0);
+    };
+    skyHooks.park = [&] { requestPark("the sky run"); };
+    skyHooks.parked = [&] {
+        // A park that failed or was refused still ends the run: waiting
+        // for it would hold the night open forever. The reason is logged.
+        const auto ps = park.state();
+        return ps == raduk::app::ParkController::State::Parked ||
+               ps == raduk::app::ParkController::State::Failed ||
+               ps == raduk::app::ParkController::State::Idle;
+    };
+    skyHooks.log = [&](const std::string& line) {
+        // The controller's lines already start "[SKYRUN] ".
+        Log("%s\n", line.c_str());
+        slog.Mount("Sky run: %s", line.c_str());
+    };
+    std::string skyNight;
+    skyHooks.writeResults = [&](const std::string& json) {
+        const std::string dir = raduk::core::Paths::EnsureSub("field-results") + "\\" + skyNight;
+        CreateDirectoryA(dir.c_str(), nullptr);
+        const std::string path = dir + "\\results.json";
+        const std::string tmp = path + ".tmp";
+        if (FILE* f = fopen(tmp.c_str(), "wb")) {
+            fwrite(json.data(), 1, json.size(), f);
+            fclose(f);
+            MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+            Log("[SKYRUN] results: %s\n", path.c_str());
+            // Phase 156.4: the hand-off is the owner's to start (it pushes and
+            // starts Claude Code), so the app says the exact command.
+            Log("[SKYRUN] to hand off: python tools\\sky_handoff.py \"%s\" --log \"%s\" --logs \"%s\" --rig \"%s\"\n",
+                dir.c_str(), raduk::core::Paths::LogFile().c_str(), raduk::core::Paths::Logs().c_str(),
+                raduk::core::RigConfig::PublicIniPath().c_str());
+        } else {
+            Log("[SKYRUN] could not write %s\n", path.c_str());
+        }
+    };
+    // 156.2b, the planet group: the guarded focuser, the AUTO FOCUS path,
+    // RECORD, and the camera's exposure and gain.
+    skyHooks.focuserPos = [&] { return focuser.IsOpen() ? focuser.GetPosition() : 0; };
+    skyHooks.moveFocuser = [&](int t, std::string& why) {
+        if (!focuser.IsOpen()) { why = "no focuser"; return false; }
+        if (focuser.MoveTo(t)) return true;   // the travel guard (161.0a) and the trust check (157.0e)
+        why = focuser.LastRefusal();
+        return false;
+    };
+    skyHooks.focuserMoving = [&] { return focuser.IsOpen() && focuser.IsMoving(); };
+    skyHooks.startAutofocus = [&](std::string& why) {
+        if (!focuser.IsOpen()) { why = "no focuser"; return false; }
+        if (core.afCtl.Busy()) { why = "autofocus is already running"; return false; }
+        core.afCtl.Start();   // AE settles first, as with the button
+        return true;
+    };
+    skyHooks.lastAutofocus = [&](int& seq, bool& ok, int& pos, std::string& msg) {
+        seq = skyAfSeq.load();
+        ok  = skyAfOk.load();
+        pos = focuser.IsOpen() ? focuser.GetPosition() : 0;
+        msg = ok ? "best focus" : "the sweep failed (the [AF] lines in the log say why)";
+    };
+    skyHooks.startRecording = [&](double sec, std::string& why) {
+        if (capturer.IsRecording()) { why = "a recording is already running"; return false; }
+        skyRec.active = true;
+        doRecord();
+        if (!capturer.IsRecording()) { why = "the recording did not start"; return false; }
+        skyRec.until = core.Clock().Now() + sec;
+        return true;
+    };
+    skyHooks.recording = [&] { return capturer.IsRecording(); };
+    skyHooks.stopRecording = [&] { if (capturer.IsRecording()) endRecording(false, "sky run stopped"); };
+    skyHooks.lastRecording = [&](int& seq, raduk::app::RecordingOutcome& o) {
+        std::lock_guard<std::mutex> lk(skyRec.mx);
+        seq = skyRec.seq;
+        const raduk::core::DropReport d = capturer.LastDropReport();
+        o = raduk::app::RecordingOutcome{};
+        o.ok = skyRec.normal;
+        o.frames = d.framesWritten;
+        o.unexplained = d.unexplained;
+        o.droppedSdk = d.droppedSdk;
+        o.droppedBuffer = d.droppedBuffer;
+        o.effectiveFps = d.effectiveFps;
+        // No profile states an expected rate yet, so the rate is judged
+        // against the camera's own steady rate (the median interval):
+        // time lost beyond the counted drops shows as a shortfall. Not
+        // judged when the exposure sets the rate.
+        o.expectedFps = d.exposureLimited ? 0.0 : d.nominalFps;
+        o.file = skyRec.path;
+        o.why = skyRec.normal ? "" : "stopped before its length";
+    };
+    struct SkyCam { long exp = 0, gain = 0; bool ae = false; };
+    SkyCam skyCam;
+    skyHooks.saveCamera = [&] {
+        skyCam.exp  = cam.GetControlValue(ControlId::ExposureUs);
+        skyCam.gain = cam.GetControlValue(ControlId::Gain);
+        skyCam.ae   = ae.IsAuto();
+    };
+    skyHooks.restoreCamera = [&] {
+        cam.SetControlValue(ControlId::ExposureUs, skyCam.exp);
+        cam.SetControlValue(ControlId::Gain, skyCam.gain);
+        ae.SetAuto(skyCam.ae);
+        Log("[SKYRUN] camera put back: exposure %ld us, gain %ld, AE %s\n", skyCam.exp, skyCam.gain, skyCam.ae ? "auto" : "manual");
+    };
+    skyHooks.setExposureUs = [&](int us) { ae.SetAuto(false); return cam.SetControlValue(ControlId::ExposureUs, us); };
+    skyHooks.setGain = [&](int g) { ae.SetAuto(false); return cam.SetControlValue(ControlId::Gain, g); };
+    skyHooks.gainRange = [&](int& lo, int& hi) {
+        ControlRange r;
+        if (cam.GetControlRange(ControlId::Gain, r)) { lo = (int)r.min; hi = (int)r.max; }
+        else { lo = hi = (int)cam.GetControlValue(ControlId::Gain); }   // unknown: hold the gain it has
+    };
+    skyHooks.highlightFrac = [&]() -> double {
+        if (!lastAnalysis.valid || !lastAnalysis.targetFound) return NAN;
+        return lastAnalysis.targetHighlightDN / 255.0;   // phase 140.1: the target's own highlight
+    };
+    skyRun.SetHooks(skyHooks);
+    auto startSkyRun = [&](const std::string& arg) {
+        std::vector<std::string> groups;
+        if (arg.empty() || arg == "all") groups = { "planet", "jupiter", "moon", "solve", "tracking" };
+        else groups = sr::ParseStarList(arg);   // a comma list, the same parser
+        SYSTEMTIME lt; GetLocalTime(&lt);
+        skyNight = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
+#ifdef RADUK_EMULATOR
+        const bool emulator = true;
+#else
+        const bool emulator = false;
+#endif
+        if (skyRun.Start(groups, raduk::core::RigConfig::Get().skyDarkSunAltDeg, emulator,
+                         skyNight, RADUK_VERSION_A, core.Clock().Now())) {
+            notifBar.NotifyInfo(L"Sky run started: waiting for the dark window");
+        } else {
+            std::string r;
+            for (const auto& x : skyRun.Refusals()) r += (r.empty() ? "" : "; ") + x;
+            notifBar.NotifyWarn(L"Sky run refused: " + std::wstring(r.begin(), r.end()));
+        }
+    };
+    skyRunWindow.SetButtonCallback([&](const std::string& id) {
+        if (id == "START") { Log("[SKYRUN] START from the app\n"); startSkyRun("all"); }
+        if (id == "STOP")  { Log("[SKYRUN] STOP from the app\n"); skyRun.Stop(core.Clock().Now()); }
+    });
+
     // Shared by ESC and the MountController STOP button. Both must halt the
     // centroid-tracker correction thread, not just the active slews —
     // otherwise the guide loop restarts the mount within 250-500ms of the
@@ -4857,7 +6398,13 @@ static int RunApp(bool useEmulator) {
         // First, and it waits: anything below that stops the axes would
         // otherwise be undone by this thread's next rate.
         gotoPanel.StopSatellite("emergency stop");
+        locate.Abort("emergency stop");   // phase 176.5
         autorun.Abort("emergency stop");
+        moonMap.Stop("emergency stop");   // phase 162
+        darkRun.Stop("emergency stop");   // phase 173
+        nightPlan.Stop("emergency stop"); // phase 163
+        park.Unpark("emergency stop");    // phase 156.2a: cancels a park slew
+        skyRun.Abort("emergency stop", core.Clock().Now());   // and the run, without a park
         if (capturer.IsRecording()) {
             capturer.StopRecording(false);  // emergency stop - do not auto-stack
             usbMgr.SetCapturing(false);
@@ -4882,6 +6429,87 @@ static int RunApp(bool useEmulator) {
         Log("[SAFETY] MountCtrl: STOP pressed\n");
         doEmergencyStop();
     });
+
+    // ── Phase 176.5: LOCATE ───────────────────────────────────
+    // Step-and-look outward spiral around the target the last GoTo went
+    // to, at FULL resolution. Each step is a short GoTo to an offset
+    // point (hand control's own slew, then tracking resumes): a fixed-
+    // rate jog stopped by rate 0 switches that axis's tracking off on this
+    // hand control (175.1), and a GoTo point is tied to the sky, so the
+    // search does not drift while it settles and looks.
+    locate.log = [&](const std::string& m) {
+        Log("%s\n", m.c_str());
+        slog.Mount("%s", m.c_str());
+    };
+    locate.moveTo = [&](double dx, double dy) -> bool {
+        if (!mount || !mount->IsConnected() || !lastGoTo.valid) return false;
+        double alt0 = 0, az0 = 0;
+        raduk::core::RADecToAltAzNow(lastGoTo.raH, lastGoTo.decDeg, alt0, az0);
+        const double c = std::cos(alt0 * 3.14159265358979 / 180.0);
+        const double alt = alt0 + dy;
+        const double az  = raduk::core::NormDeg360(az0 + dx / (c > 0.05 ? c : 0.05));
+        // The guards: horizon/altitude floor and slew bounds, and cord wrap.
+        sr::Limits lim; skyLimits(lim);
+        std::string why;
+        if (!sr::WithinLimits(lim, alt, az, &why)) return false;
+        const auto fc = cordWrap.ForecastSlewTo(az);
+        if (fc.usable && fc.wouldExceed) return false;
+        double ra = 0, dec = 0;
+        raduk::core::AltAzToRADecNow(alt, az, ra, dec);
+        return mount->GoToRADec(ra, dec);
+    };
+    locate.moveDone = [&]() { return !mount || !mount->IsSlewing(); };
+    auto locateCanStart = [&](std::string* why) -> bool {
+        auto no = [&](const char* w) { if (why) *why = w; return false; };
+        if (!mount || !mount->IsConnected()) return no("no mount");
+        if (!lastGoTo.valid) return no("no target: GoTo one first");
+        if (mount->IsSlewing()) return no("the mount is slewing");
+        if (tracker.Stage() != raduk::core::AcquisitionStage::Off) return no("PLANET LOCK is on");
+        if (lastAnalysis.valid && lastAnalysis.centroidValid) return no("a centroid is already in view");
+        if (capturer.IsRecording()) return no("recording");
+        if (core.afCtl.Busy()) return no("autofocus is running");
+        return true;
+    };
+    auto locateRestoreFrame = [&](const char* why) {
+        if (!locateFrame.saved) return;
+        locateFrame.saved = false;
+        preview.HoldViewScale(0, 0);
+        applyFormat(locateFrame.w, locateFrame.h, roiBits, locateFrame.cx, locateFrame.cy, why);
+    };
+    auto doLocate = [&]() {
+        if (locate.Active()) { locate.Abort("LOCATE pressed again"); return; }
+        std::string why;
+        if (!locateCanStart(&why)) {
+            notifBar.NotifyWarn(L"LOCATE: " + raduk::core::ToWide(why));
+            return;
+        }
+        // FULL first (the owner, 2026-11-28): the widest field per look.
+        locateFrame.saved = true; locateFrame.restoreOnLock = false;
+        locateFrame.w = roiWidth; locateFrame.h = roiHeight;
+        locateFrame.cx = roiStartX + roiWidth / 2; locateFrame.cy = roiStartY + roiHeight / 2;
+        preview.HoldViewScale(roiWidth, roiHeight);
+        applyFormat(cam.MaxWidth(), cam.MaxHeight(), roiBits,
+                    cam.MaxWidth() / 2, cam.MaxHeight() / 2, "LOCATE full");
+        const std::string ini = raduk::core::RigConfig::PublicIniPath();
+        auto iniF = [&](const char* k, double d) {
+            char b[32] = {};
+            GetPrivateProfileStringA("Rig", k, "", b, sizeof b, ini.c_str());
+            return b[0] ? std::atof(b) : d;
+        };
+        raduk::core::LocateSearch::Config c;
+        const double asPx = raduk::core::RigConfig::Get().plateScaleArcsecPx;
+        c.stepXDeg = 0.8 * cam.MaxWidth()  * asPx / 3600.0;
+        c.stepYDeg = 0.8 * cam.MaxHeight() * asPx / 3600.0;
+        c.maxRadiusDeg = iniF("LocateMaxDeg", 1.0);
+        c.timeLimitSec = iniF("LocateTimeLimitSec", 900.0);
+        c.settleSec    = iniF("LocateSettleSec", 1.0);
+        Log("[LOCATE] searching around %s: steps %.3f x %.3f deg, out to %.1f deg, %.0f s at most\n",
+            lastGoTo.name.c_str(), c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, c.timeLimitSec);
+        notifBar.NotifyInfo(L"LOCATE: searching around " + raduk::core::ToWide(lastGoTo.name));
+        locate.Start(c, std::chrono::duration<double>(
+                            std::chrono::steady_clock::now().time_since_epoch()).count());
+    };
+    mountCtrl.SetLocateCallback([&] { doLocate(); });
     window.SetReticleToggleHandler([&]()    { doReticle();          });
     window.SetClipToggleHandler([&]()       { preview.ToggleClip(); });
     window.SetQualityGraphToggleHandler([&]() { preview.ToggleQualityGraph(); });
@@ -5579,6 +7207,7 @@ static int RunApp(bool useEmulator) {
                 nextRecClock.confirmed = raduk::net::sntp::Confirmed(phemuRun.before) ? 1 : 0;
                 nextRecClock.offsetMs  = phemuRun.before.offsetSec * 1000.0;
             }
+            restoreBeforeRecording();   // phase 157.0c
             if (!capturer.StartRecording(roiWidth, roiHeight, roiBits)) {
                 phemuRestore("the recording would not start");
                 notifBar.NotifyError(L"Mutual event: the recording would not start");
@@ -5700,7 +7329,7 @@ static int RunApp(bool useEmulator) {
             Log("[MOSAIC] stopped by the operator\n");
             return;
         }
-        if (autorun.Running()) {
+        if (autorun.Running() || moonMap.runner.Running()) {
             notifBar.NotifyWarn(L"A sequence of runs is going - stop it first");
             return;
         }
@@ -5737,6 +7366,8 @@ static int RunApp(bool useEmulator) {
     window.SetSharpnessToggleHandler([&]()  { sharpWindow.Toggle();  });
     window.SetTemperatureToggleHandler([&]() { tempWindow.Toggle(); });
     window.SetStatusToggleHandler([&]()      { statusWindow.Toggle(); });
+    window.SetSkyRunToggleHandler([&]()      { skyRunWindow.Toggle(); });   // phase 156.2c
+    window.SetWeatherToggleHandler([&]()     { weatherWindow.Toggle(); });  // phase 166.1
     window.SetADCAlignHandler([&]() {
         // Nothing to align without a corrector in the train. The window
         // would still show a residual -- the atmosphere disperses
@@ -5836,6 +7467,7 @@ static int RunApp(bool useEmulator) {
             Log("[ACQ] Auto-acquire started: searching\n");
             slog.Mount("Acquisition: auto (search -> calibrate -> centre -> lock)");
             notifBar.NotifyInfo(L"Acquiring planet - searching...");
+            stepWide();   // phase 157.0c: before the next Tick can calibrate
             return true;
         }
         Log("[ACQ] Cancelled — reset to Off\n");
@@ -5871,6 +7503,7 @@ static int RunApp(bool useEmulator) {
                 slog.Mount("Acquisition: auto (search -> calibrate -> centre -> lock)");
                 notifBar.NotifyInfo(L"Acquiring planet - searching...");
                 controls.SetPlanetLockState(true);
+                stepWide();   // phase 157.0c
             } else {
                 Log("[ACQ] Auto-acquire refused: %s\n", whyNot.c_str());
                 std::wstring w(whyNot.begin(), whyNot.end());
@@ -6277,21 +7910,52 @@ static int RunApp(bool useEmulator) {
     //
     // One press, where the mosaic wants a chord, because this never moves
     // the mount. It stops on the same press.
-    toolbar.SetRunsCallback([&]() {
+    // Phase 163: the start of a sequence, apart from the button, so the
+    // night plan starts exactly what RUNS starts. False with the reason.
+    // 2026-11-24: the rig's state now, for the RUNS baseline and each run
+    // measured against it.
+    auto runsSnapshot = [&](raduk::core::RunsSnapshot& r) {
+        int fp = -1;
+        if (focuser.IsOpen() && focuser.TryGetPosition(fp)) r.focusPos = fp;
+        if (focuser.IsOpen()) {
+            const float tc = focuser.GetTemperature();
+            if (tc > -100.0f) r.focuserTempC = tc;
+        }
+        r.altDeg = preview.MountAltitude();
+        if (lastAnalysis.valid) {
+            r.sharpPct = lastAnalysis.sharpnessPct;
+            r.targetSeen = lastAnalysis.centroidValid;
+            r.targetX = lastAnalysis.centroidX;
+            r.targetY = lastAnalysis.centroidY;
+        }
+        if (cam.IsOpen()) {
+            r.exposureMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+            r.gain = (int)cam.GetControlValue(ControlId::Gain);
+        }
+    };
+    // `fromPress`: the owner pressed RUNS, with the target centred and in
+    // focus (2026-11-24), so that moment is the sequence's baseline. The
+    // night plan starts runs without one.
+    std::function<bool(std::string&, bool)> startRunsAs = [&](std::string& why, bool fromPress) -> bool {
         const double nowSec = std::chrono::duration<double>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
-        if (autorun.Running()) {
-            autorun.Abort("stopped by the operator");
-            return;
-        }
         if (capturer.IsRecording() || gotoPanel.MosaicRunning() ||
-            core.afCtl.Busy()) {
-            notifBar.NotifyWarn(L"Finish what is running first");
-            return;
+            core.afCtl.Busy() || moonMap.runner.Running()) {
+            why = "finish what is running first";
+            return false;
         }
         const auto& rig = raduk::core::RigConfig::Get();
         workOutDerotWindow(controls.GetFrameType());
 
+        // Phase 163, found by its scenario: just after a lock the frame
+        // has gone from the whole sensor to the ROI and there is no frame
+        // rate yet. A frame-limited run then has no length; it fell back
+        // to the derotation window, which for a star is endless, and the
+        // disk check refused it as "no room on the capture disk".
+        if (controls.GetLimitByFrames() && capture.Stats().fps.load() <= 0.0) {
+            why = "no frame rate yet, so no run length: wait for frames";
+            return false;
+        }
         raduk::core::AutorunRunner::Config c;
         c.runs         = rig.autorunRuns;
         c.gapSec       = rig.autorunGapSec;
@@ -6307,11 +7971,21 @@ static int RunApp(bool useEmulator) {
             controls.GetLimitFrames(), controls.GetLimitTimeSec(),
             capture.Stats().fps.load());
 
+        if (fromPress) {
+            raduk::core::RunsBaseline b;
+            b.set = true;
+            b.target = targetNow();
+            runsSnapshot(b.at);
+            core.arCtl.SetBaseline(b, rig.runsFocusMaxDrift);
+            // The focus readout measures from the owner's focus, not the
+            // last sweep's.
+            focusRef.ArmAfterAutofocus();
+        } else {
+            core.arCtl.ClearBaseline();
+        }
         if (!core.arCtl.Start(c, nowSec, onJupiter, rig.autorunSeeingPct / 100.0)) {
-            wchar_t msg[128];
-            swprintf(msg, 128, L"Runs not started: %hs", autorun.Reason().c_str());
-            notifBar.NotifyWarn(msg);
-            return;
+            why = autorun.Reason();
+            return false;
         }
         Log("[AUTORUN] start: %d runs of %.0f s, gap %.0f s, focus every %d, "
             "floor %.0f deg, seeing bar %d%%\n", c.runs, c.runSec, c.gapSec,
@@ -6328,6 +8002,23 @@ static int RunApp(bool useEmulator) {
         swprintf(msg, 128, L"Sequence: %d runs of %.1f min", c.runs,
                  c.runSec / 60.0);
         notifBar.NotifyInfo(msg);
+        return true;
+    };
+    std::function<bool(std::string&)> startRuns = [&](std::string& why) { return startRunsAs(why, false); };
+    toolbar.SetRunsCallback([&]() {
+        if (autorun.Running()) {
+            autorun.Abort("stopped by the operator");
+            return;
+        }
+        std::string why;
+        if (startRunsAs(why, true)) return;
+        if (why == "finish what is running first") {
+            notifBar.NotifyWarn(L"Finish what is running first");
+            return;
+        }
+        wchar_t msg[128];
+        swprintf(msg, 128, L"Runs not started: %hs", why.c_str());
+        notifBar.NotifyWarn(msg);
     });
 
     // Phase 153.3: the sequence's wiring is AppCore's AutorunController;
@@ -6339,6 +8030,8 @@ static int RunApp(bool useEmulator) {
             ai.targetSeen = lastAnalysis.valid && lastAnalysis.centroidValid;
             ai.altDeg     = preview.MountAltitude();
             ai.seeingOpen = seeing.Open(core.Clock().Now());
+            ai.acquiring  = tracker.AutoAdvancing();   // phase 157.0c
+            ai.flushing   = capturer.Flushing();         // 2026-11-24
             if (core.arCtl.Jupiter())
                 ai.prime = jupiterDisc(raduk::sky::PreciseJdNow()).Prime();
             // A disk that will not answer is not a reason to stop.
@@ -6353,6 +8046,14 @@ static int RunApp(bool useEmulator) {
         };
         h.startFocus = [&]() { startAutofocus(); };
         h.abortFocus = [&]() { abortAutofocus(); };
+        // 2026-11-24: the RUNS baseline.
+        h.snapshot = [&](raduk::core::RunsSnapshot& r) { runsSnapshot(r); };
+        h.focusAround = [&](int centre) { core.afCtl.CentreNextSweepAt(centre); startAutofocus(); };
+        h.moveFocuser = [&](int pos) {
+            if (!focuser.IsOpen() || !focuser.MoveTo(pos))
+                Log("[RUNS] could not move the focuser back to %d: %s\n", pos, focuser.LastRefusal().c_str());
+        };
+        h.focuserMoving = [&]() { return focuser.IsOpen() && focuser.IsMoving(); };
         h.startRecording = [&]() { doRecord(); return capturer.IsRecording(); };
         h.stopRecording = [&]() {
             endRecording(true, "sequence");
@@ -6392,9 +8093,694 @@ static int RunApp(bool useEmulator) {
         core.arCtl.SetHooks(std::move(h));
     }
 
+    // ── Phase 162: the Moon map ───────────────────────────────
+    //
+    // Nothing here is a new way to do anything. The slew is the GoTo
+    // panel's, the lock is PLANET LOCK (which guides on the surface when
+    // the Moon fills the frame), the sweep is autofocus's and the run is
+    // RECORD. The controller puts them in order, section by section.
+    //
+    // Phase 162d: every named place on the Moon, from data\, for the map's
+    // labels and a picked section's list. The data root's data\ first (on
+    // the rig, the repository's), then the copy beside the exe.
+    raduk::sky::LunarGazetteer moonNames;
+    // Phase 162e: the picture under the grid is painted from the LRO map,
+    // and a captured section's own picture is made from its recording off
+    // this thread. The maker's notes come back through a queue, because
+    // Log is not for other threads; the 500 ms tick writes them.
+    std::mutex moonTileMx;
+    std::vector<std::string> moonTileNotes;
+    raduk::gui::MoonTileMaker moonTiles([&](bool ok, const raduk::gui::MoonTileMaker::Job& j, const std::string& why) {
+        {
+            std::lock_guard<std::mutex> l(moonTileMx);
+            moonTileNotes.push_back(ok ? "[MOONMAP] tile for " + j.section + " made: " + j.tile + "\n"
+                                       : "[MOONMAP] tile for " + j.section + " not made: " + why + "\n");
+        }
+        moonMapWindow.TilesChanged();
+    });
+    {
+        std::string path;
+        for (const std::string& dir : {raduk::core::Paths::Data(), raduk::core::Paths::ExeDir() + "\\data"}) {
+            const std::string png = dir + "\\moon_wac_4k.png";
+            if (GetFileAttributesA(png.c_str()) != INVALID_FILE_ATTRIBUTES) { path = png; break; }
+        }
+        raduk::gui::WicPixels px;
+        std::string why = "no moon_wac_4k.png in data";
+        if (!path.empty() && raduk::gui::LoadImageFile(raduk::core::ToWide(path), true, px, why)) {
+            Log("[MOONMAP] albedo map: %d x %d from %s\n", px.width, px.height, path.c_str());
+            moonMapWindow.SetAlbedo(px.width, px.height, std::move(px.data));
+        } else {
+            Log("[MOONMAP] albedo map not read (%s): the Moon is drawn flat grey\n", why.c_str());
+        }
+    }
+    {
+        std::string path;
+        for (const std::string& dir : {raduk::core::Paths::Data(), raduk::core::Paths::ExeDir() + "\\data"}) {
+            const std::string p = dir + "\\moon_gazetteer.csv";
+            if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES) { path = p; break; }
+        }
+        std::string why;
+        if (!path.empty() && moonNames.Load(path, why))
+            Log("[MOONMAP] gazetteer: %zu named places from %s\n", moonNames.Size(), path.c_str());
+        else {
+            if (path.empty()) { moonNames.UseShortlist(); why = "no moon_gazetteer.csv in data"; }
+            Log("[MOONMAP] gazetteer: the shortlist of %zu, because %s\n", moonNames.Size(), why.c_str());
+        }
+        moonMapWindow.SetGazetteer(&moonNames);
+    }
+    {
+        raduk::app::MoonMapHooks h;
+        h.view = [&]() {
+            raduk::sky::LunarView v = raduk::sky::LunarViewAt(
+                raduk::sky::CurrentJD(), raduk::gui::GoToPanel::SiteObserver());
+#ifdef RADUK_EMULATOR
+            // A scenario's Moon is lit by RADUK_EMU_LUNAR_PHASE and not by
+            // the date it runs on. With this set the map takes the Sun to
+            // be behind the observer: a full Moon on any night.
+            char e[8] = {};
+            if (GetEnvironmentVariableA("RADUK_EMU_MOONMAP_FULL", e, sizeof(e)) > 0 && e[0] == '1') {
+                v.sunDir = (v.centre * -1.0).Unit();
+                v.subSolarLonDeg = v.subEarthLonDeg;
+                v.subSolarLatDeg = v.subEarthLatDeg;
+                v.colongitudeDeg = raduk::sky::NormDeg360(90.0 - v.subSolarLonDeg);
+            }
+#endif
+            return v;
+        };
+        h.jdNow = []() { return raduk::sky::PreciseJdNow(); };
+        h.slew = [&](double ra, double dec, const std::string& section, std::string& why) {
+            // The correction thread steers this same mount.
+            tracker.Reset();
+            controls.SetPlanetLockState(false);
+            controls.SetSkyMapLocked(false);
+            if (!gotoPanel.RequestMoonSection(ra, dec, why)) return false;
+            slog.Mount("Moon map: slewing to %s", section.c_str());
+            moonRec.armed = section;   // after the slew: any slew clears it
+            return true;
+        };
+        h.mountSlewing = [&]() { return mount && mount->IsSlewing(); };
+        h.startLock = [&](std::string& why) {
+            using S = raduk::core::AcquisitionStage;
+            tracker.SetMount(mount);
+            bool ok = true;
+            // A GoTo leaves a plain search running, as PLANET LOCK finds it.
+            if (tracker.Stage() == S::Searching && !tracker.AutoAdvancing())
+                ok = tracker.PromoteToAutoAcquire(why);
+            else if (tracker.Stage() == S::Off)
+                ok = tracker.StartAutoAcquire(why);
+            if (!ok) return false;
+            slog.Mount("Moon map: acquisition (search -> calibrate -> centre -> lock)");
+            controls.SetPlanetLockState(true);
+            stepWide();
+            return true;
+        };
+        h.locked = [&]() { return tracker.Stage() == raduk::core::AcquisitionStage::Locked; };
+        h.moonSeen = [&]() {
+            return lastAnalysis.valid && (lastAnalysis.centroidValid || lastAnalysis.surfaceTracked);
+        };
+        h.startFocus = [&]() { startAutofocus(); };
+        h.abortFocus = [&]() { abortAutofocus(); };
+        h.startRecording = [&](const std::string& section) {
+            if (capturer.IsRecording()) return false;
+            moonRec.on     = true;
+            moonRec.prefix = raduk::app::MoonMapController::PrefixFor(section);
+            moonRec.dir    = moonMap.CaptureDir(controls.GetOutputDir());
+            doRecord();
+            moonRec.on = false;
+            return capturer.IsRecording();
+        };
+        h.stopRecording = [&]() {
+            endRecording(true, "moon map");
+            controls.ForceRecordButtonUpdate(false);
+        };
+        h.lastFile = [&]() { return capturer.LastFilePath(); };
+        h.frameSize = [&](int& w, int& hgt) { w = roiWidth; hgt = roiHeight; };
+        h.session = [&](const std::string& t) { slog.Capture("%s", t.c_str()); };
+        h.notify = [&](raduk::app::ToastLevel l, const std::string& u8) {
+            if (l == raduk::app::ToastLevel::Info) notifBar.NotifyInfo(raduk::core::ToWide(u8));
+            else                                   notifBar.NotifyWarn(raduk::core::ToWide(u8));
+        };
+        h.changed = [&]() { moonMapWindow.Refresh(); };
+        h.tileWanted = [&](const std::string& section, const std::string& rec, const std::string& tile) {
+            Log("[MOONMAP] making the tile for %s from %s\n", section.c_str(), rec.c_str());
+            moonTiles.Add({section, rec, tile});
+        };
+        moonMap.SetHooks(std::move(h));
+        moonMap.Open(raduk::core::Paths::EnsureSub("moonmaps"));
+        moonMapWindow.SetModel(&moonMap);
+        if (moonMap.HasProject())
+            Log("[MOONMAP] project '%s': %s\n", moonMap.Active().Name().c_str(),
+                moonMap.Active().Summary().c_str());
+    }
+
+    // ── Phase 163: the night plan for planets and stars ──────
+    //
+    // Nothing new here either: the GoTo is the panel's by name, which
+    // loads the target's profile; the lock is PLANET LOCK's; the runs are
+    // the RUNS button's. The controller puts them in time order.
+    // The plan's settings, from rig.ini, for PLAN and for CONTINUE's re-plan.
+    auto nightPlanOptions = []() {
+        const auto& rig = raduk::core::RigConfig::Get();
+        raduk::core::NightPlanOptions o;
+        o.visitMin      = rig.nightPlanVisitMin;
+        o.minVisitMin   = rig.nightPlanMinVisitMin;
+        o.slewDegPerSec = rig.satSlewDegPerSec;   // the mount's GoTo rate, as for passes
+        o.settleSec     = rig.nightPlanSettleSec;
+        o.lockSec       = rig.nightPlanLockSec;
+        o.focusSec      = rig.nightPlanFocusSec;
+        o.sunMaxAltDeg  = rig.nightPlanSunMaxDeg;
+        o.sunAvoidDeg   = rig.nightPlanSunAvoidDeg;
+        o.passMarginSec = rig.nightPlanPassMarginSec;
+        return o;
+    };
+    {
+        raduk::app::NightPlanHooks h;
+        h.jdNow  = []() { return raduk::sky::PreciseJdNow(); };
+        h.altNow = [&](const std::string& n) { return gotoPanel.ComputedAltNow(n); };
+        h.slew = [&](const std::string& name, std::string& why) {
+            // The correction thread steers this same mount.
+            tracker.Reset();
+            controls.SetPlanetLockState(false);
+            controls.SetSkyMapLocked(false);
+            if (!gotoPanel.RequestGoToNamed(name, why)) return false;
+            slog.Mount("Night plan: slewing to %s", name.c_str());
+            return true;
+        };
+        h.mountSlewing = [&]() { return mount && mount->IsSlewing(); };
+        h.startLock = [&](std::string& why) {
+            using S = raduk::core::AcquisitionStage;
+            tracker.SetMount(mount);
+            bool ok = true;
+            if (tracker.Stage() == S::Searching && !tracker.AutoAdvancing())
+                ok = tracker.PromoteToAutoAcquire(why);
+            else if (tracker.Stage() == S::Off)
+                ok = tracker.StartAutoAcquire(why);
+            if (!ok) return false;
+            slog.Mount("Night plan: acquisition (search -> calibrate -> centre -> lock)");
+            controls.SetPlanetLockState(true);
+            stepWide();
+            return true;
+        };
+        h.locked = [&]() { return tracker.Stage() == raduk::core::AcquisitionStage::Locked; };
+        h.dropLock = [&]() {
+            if (tracker.Stage() == raduk::core::AcquisitionStage::Off) return;
+            tracker.Reset();
+            controls.SetPlanetLockState(false);
+            controls.SetSkyMapLocked(false);
+        };
+        h.startRuns   = [&](std::string& why) { return startRuns(why); };
+        h.runsRunning = [&]() { return autorun.Running(); };
+        h.framesFlowing = [&]() { return capture.Stats().fps.load() > 0.0; };
+        h.stopRuns    = [&](const char* why) { if (autorun.Running()) autorun.Abort(why); };
+        h.runsAborted = [&]() { return autorun.State() == raduk::core::AutorunRunner::Phase::Aborted; };
+        h.runsReason  = [&]() { return autorun.Reason(); };
+        h.mountBusy = [&]() -> std::string {
+            if (gotoPanel.Satellites().Tracking()) return "a satellite pass has the mount";
+            if (gotoPanel.MosaicRunning())         return "a mosaic is running";
+            if (moonMap.runner.Running())          return "the Moon map is running";
+            if (autorun.Running())                 return "a sequence of runs is going";
+            if (capturer.IsRecording())            return "a recording is going";
+            if (core.afCtl.Busy())                 return "autofocus is running";
+            return std::string();
+        };
+        h.clock   = [](double jd) { return raduk::gui::GoToPanel::LocalClock(jd); };
+        h.session = [&](const std::string& t) { slog.Capture("%s", t.c_str()); };
+        h.notify  = [&](raduk::app::ToastLevel l, const std::string& u8) {
+            if (l == raduk::app::ToastLevel::Info) notifBar.NotifyInfo(raduk::core::ToWide(u8));
+            else                                   notifBar.NotifyWarn(raduk::core::ToWide(u8));
+        };
+        h.changed = [&]() { gotoPanel.RefreshNightPlan(); };
+        // Phase 163b: CONTINUE plans what is left from the sky as it is then.
+        h.ticked = [&]() { return gotoPanel.NightTicked(); };
+        h.replan = [&](const std::vector<std::string>& names) {
+            return gotoPanel.BuildNightPlanFor(names, nightPlanOptions(),
+                                               raduk::core::RigConfig::Get().nightPlanHours);
+        };
+        nightPlan.SetHooks(std::move(h));
+        gotoPanel.SetNightPlanModel(&nightPlan);
+    }
+
+    // Every way of asking the night plan for something -- the Tonight
+    // tab's ticks and buttons, Dash, a scenario -- comes through here.
+    //   TICK <name>, UNTICK <name>, CLEAR, PLAN, RUN (or stop), STOP,
+    //   PAUSE, CONTINUE (phase 163b)
+    std::function<void(const std::string&, const std::string&)> nightPlanCommand =
+        [&](const std::string& cmdIn, const std::string& argIn) {
+        std::string cmd = cmdIn;
+        for (auto& ch : cmd) ch = (char)toupper((unsigned char)ch);
+        std::string arg = argIn;
+        while (!arg.empty() && (arg.back() == ' ' || arg.back() == '\r')) arg.pop_back();
+        while (!arg.empty() && arg.front() == ' ') arg.erase(arg.begin());
+        auto refuse = [&](const std::string& why) {
+            Log("[NIGHTPLAN] %s refused: %s\n", cmd.c_str(), why.c_str());
+            notifBar.NotifyWarn(raduk::core::ToWide("Night plan: " + why));
+            gotoPanel.RefreshNightPlan();
+        };
+        const auto& rig = raduk::core::RigConfig::Get();
+        if (cmd == "TICK" || cmd == "UNTICK") {
+            // While paused the ticks are free: CONTINUE plans with them.
+            if (nightPlan.runner.Running() && !nightPlan.Paused()) {
+                gotoPanel.SetNightTick(arg, gotoPanel.IsNightTicked(arg));   // put the box back
+                return refuse("the plan is running: STOP it first");
+            }
+            if (!gotoPanel.SetNightTick(arg, cmd == "TICK"))
+                return refuse("no object called '" + arg + "'");
+            Log("[NIGHTPLAN] %s %s: %d ticked\n", cmd == "TICK" ? "ticked" : "unticked",
+                gotoPanel.CatalogName(arg).c_str(), (int)gotoPanel.NightTicked().size());
+        } else if (cmd == "CLEAR") {
+            if (nightPlan.runner.Running()) return refuse("the plan is running: STOP it first");
+            gotoPanel.ClearNightTicks();
+            nightPlan.ClearPlan();
+            Log("[NIGHTPLAN] ticks and plan cleared\n");
+        } else if (cmd == "PLAN") {
+            if (nightPlan.Paused()) return refuse("the plan is paused: CONTINUE plans the rest again");
+            if (nightPlan.runner.Running()) return refuse("the plan is running: STOP it first");
+            const auto names = gotoPanel.NightTicked();
+            if (names.empty()) return refuse("tick some planets or stars first");
+            nightPlan.SetPlan(gotoPanel.BuildNightPlanFor(names, nightPlanOptions(), rig.nightPlanHours));
+            const auto& p = nightPlan.Plan();
+            wchar_t msg[160];
+            swprintf(msg, 160, L"Night plan: %d visits, %d not planned", (int)p.visits.size(),
+                     (int)p.skipped.size());
+            notifBar.NotifyInfo(msg);
+        } else if (cmd == "RUN" || cmd == "START") {
+            if (nightPlan.runner.Running()) { nightPlan.Stop("stopped by the operator"); return; }
+            raduk::core::NightPlanRunner::Config c;
+            // Centring can take up to about 5 minutes in the afternoon.
+            c.lockLimitSec = (std::max)(300.0, (double)rig.nightPlanLockSec);
+            c.minVisitSec  = rig.nightPlanMinVisitMin * 60.0;
+            std::string why;
+            if (!nightPlan.Start(c, why)) return refuse(why);
+        } else if (cmd == "STOP") {
+            if (!nightPlan.runner.Running()) return refuse("the plan is not running");
+            nightPlan.Stop("stopped by the operator");
+        } else if (cmd == "PAUSE" || cmd == "CONTINUE" || cmd == "RESUME") {
+            // One button: PAUSE when running, CONTINUE when paused.
+            std::string why;
+            const bool cont = cmd != "PAUSE" || nightPlan.Paused();
+            if (cmd == "PAUSE" && nightPlan.Paused()) {
+                if (!nightPlan.Continue(why)) return refuse(why);
+            } else if (cont) {
+                if (!nightPlan.Continue(why)) return refuse(why);
+            } else if (!nightPlan.Pause(why)) {
+                return refuse(why);
+            }
+        } else {
+            return refuse("no command '" + cmd + "'");
+        }
+        gotoPanel.RefreshNightPlan();
+    };
+    gotoPanel.SetNightPlanCommand(nightPlanCommand);
+
+    // Every way of asking the map for something -- its window's buttons, a
+    // click on a section, Dash, the keyboard, a scenario -- comes through
+    // here, so each has one implementation and one refusal.
+    std::string moonMapNewName;   // phase 162c: the name NEW was given, kept for CONFIRM
+    std::function<void(const std::string&, const std::string&)> moonMapCommand =
+        [&](const std::string& cmd, const std::string& arg) {
+        const auto& rig = raduk::core::RigConfig::Get();
+        auto refuse = [&](const std::string& why) {
+            Log("[MOONMAP] %s refused: %s\n", cmd.c_str(), why.c_str());
+            notifBar.NotifyWarn(L"Moon map: " + raduk::core::ToWide(why));
+            moonMapWindow.Refresh();
+        };
+        std::string why;
+
+        // Phase 162c: NEW on a map with captures is armed, and only CONFIRM
+        // makes the new project. Any other command takes the NEW back.
+        if (cmd != "NEW" && cmd != "CONFIRM" && moonMap.NewArmed()) {
+            moonMap.DisarmNew();
+            Log("[MOONMAP] NEW taken back: carrying on with '%s'\n", moonMap.Active().Name().c_str());
+            if (cmd == "CANCEL") { moonMapWindow.Refresh(); return; }
+        }
+        // An archived map is only looked at.
+        if ((cmd == "GOTO" || cmd == "MARK" || cmd == "CLEAR" || cmd == "START") && moonMap.ViewingArchive())
+            return refuse(moonMap.ArchiveRefusal());
+
+        if (cmd == "SELECT") {
+            moonMap.Select(arg);
+            // Phase 162d: what is in it, largest first.
+            if (const auto* s = moonMap.Shown().Find(moonMap.Selected())) {
+                std::string list;
+                for (const auto* g : moonNames.FeaturesIn(*s, 5, 10.0)) {
+                    char b[96];
+                    snprintf(b, sizeof(b), "%s%s %.0f km", list.empty() ? "" : ", ", g->name.c_str(), g->diameterKm);
+                    list += b;
+                }
+                Log("[MOONMAP] %s: %s\n", s->id.c_str(), list.empty() ? "no named feature of 10 km or more" : list.c_str());
+            }
+        } else if (cmd == "CANCEL") {
+            // Nothing was armed: nothing to take back.
+        } else if (cmd == "BACK") {
+            if (!moonMap.ViewActive()) return refuse("the active map is already shown");
+        } else if (cmd == "NEW" && (moonMap.runner.Running() || (moonMap.NewNeedsConfirm() && !moonMap.NewArmed()))) {
+            if (moonMap.runner.Running()) return refuse("a map run is going");
+            moonMap.ViewActive();
+            moonMapNewName = arg;
+            moonMap.ArmNew();
+            Log("[MOONMAP] NEW asks to be confirmed: '%s' holds %d of %d sections and is kept in the archive\n",
+                moonMap.Active().Name().c_str(), moonMap.Active().Captured(), moonMap.Active().Total());
+        } else if (cmd == "CONFIRM" && !moonMap.NewArmed()) {
+            return refuse("nothing to confirm");
+        } else if (cmd == "NEW" || cmd == "CONFIRM") {
+            const std::string name = cmd == "CONFIRM" ? moonMapNewName : arg;
+            const std::string& arg = name;   // the name asked for with NEW, if any
+            moonMap.DisarmNew();
+            moonMap.ViewActive();
+            if (moonMap.runner.Running()) return refuse("a map run is going");
+            // Sized for the frame the Moon is RECORDED on, which is its
+            // profile's and may not be the one on screen now.
+            int fw = roiWidth, fh = roiHeight;
+            {
+                const int idx = profiles.FindForTarget("Moon", rig.cameraName);
+                if (idx >= 0) {
+                    fw = profiles.Profiles()[idx].roiWidth;
+                    fh = profiles.Profiles()[idx].roiHeight;
+                }
+            }
+            const auto fov = raduk::sky::FrameFov(fw, fh, rig.plateScaleArcsecPx);
+            const int n = rig.moonMapSectionsPerSide > 0 ? rig.moonMapSectionsPerSide
+                                                         : raduk::sky::SectionsPerSide(fov);
+            if (n <= 0) return refuse("no frame size or plate scale, so no section size");
+            if (rig.moonMapSectionsPerSide == 0 &&
+                !raduk::sky::FrameHoldsSection(fov, n, raduk::sky::MOON_MAX_DIAMETER_ARCMIN,
+                                               raduk::sky::MOONMAP_OVERLAP))
+                return refuse("the Moon profile's frame is too small to map with: use more of the sensor");
+            std::time_t tt = std::time(nullptr);
+            std::tm lt{};
+            localtime_s(&lt, &tt);
+            char base[40];
+            std::strftime(base, sizeof(base), "Moon %Y-%m-%d", &lt);
+            bool made = moonMap.NewProject(arg.empty() ? std::string(base) : arg, n, why);
+            for (char suffix = 'b'; !made && arg.empty() && suffix <= 'z'; ++suffix)
+                made = moonMap.NewProject(std::string(base) + " " + suffix, n, why);
+            if (!made) return refuse(why);
+            Log("[MOONMAP] %s\n", raduk::sky::DescribeMoonGrid(fov, n).c_str());
+            slog.Capture("Moon map: new project %s", moonMap.Active().Name().c_str());
+            wchar_t msg[160];
+            swprintf(msg, 160, L"Moon map '%hs': %d sections", moonMap.Active().Name().c_str(),
+                     moonMap.Active().Total());
+            notifBar.NotifyInfo(msg);
+        } else if (cmd == "PREV" || cmd == "NEXT") {
+            if (moonMap.runner.Running()) return refuse("a map run is going");
+            if (!moonMap.Step(cmd == "NEXT" ? 1 : -1)) return refuse("there is no other project to show");
+        } else if (cmd == "DISCARD") {
+            // An empty project only: one made by mistake, or by a test.
+            if (!moonMap.DiscardEmpty(why)) return refuse(why);
+        } else if (cmd == "GOTO" || cmd == "MARK" || cmd == "CLEAR") {
+            const std::string id = arg.empty() ? moonMap.Selected() : arg;
+            if (id.empty()) return refuse("pick a section first");
+            if (cmd == "GOTO") {
+                if (capturer.IsRecording()) return refuse("stop the recording first");
+                if (!moonMap.GoTo(id, why)) return refuse(why);
+                Log("[MOONMAP] GoTo %s: RECORD now files the run under that section\n", id.c_str());
+                notifBar.NotifyInfo(L"Moon map: slewing to " + raduk::core::ToWide(id) +
+                                    L" - RECORD files the run under it");
+            } else if (cmd == "MARK") {
+                if (!moonMap.Mark(id)) return refuse("no section called " + id);
+            } else {
+                if (!moonMap.Clear(id)) return refuse(id + " has no capture to clear");
+            }
+        } else if (cmd == "START" || cmd == "STOP") {
+            if (moonMap.runner.Running()) {
+                moonMap.Stop("stopped by the operator");
+                return;
+            }
+            if (cmd == "STOP") return;
+            if (capturer.IsRecording() || gotoPanel.MosaicRunning() || core.afCtl.Busy() ||
+                autorun.Running())
+                return refuse("finish what is running first");
+            if (!moonMap.HasProject()) return refuse("no project: press NEW first");
+            // The Moon's own settings and limit, before the run is sized.
+            profileForTarget("Moon");
+            const auto fov = raduk::sky::FrameFov(roiWidth, roiHeight, rig.plateScaleArcsecPx);
+            if (!raduk::sky::FrameHoldsSection(fov, moonMap.Active().PerSide(),
+                                               raduk::sky::MOON_MAX_DIAMETER_ARCMIN, 0.0)) {
+                // A grid somebody set by hand (MoonMapSectionsPerSide) is
+                // theirs to run, and is told what it costs. One sized by
+                // the app and then met with a smaller frame is a mistake.
+                if (rig.moonMapSectionsPerSide == 0)
+                    return refuse("the frame is smaller than a section of this project");
+                Log("[MOONMAP] the frame does not hold a whole section at every camera angle: "
+                    "the sections' edges may be missing from the mosaic\n");
+            }
+#ifndef RADUK_EMULATOR
+            // The emulated mount has no horizon; a real one does.
+            if (rig.SiteIsSet()) {
+                const auto v = raduk::sky::LunarViewAt(raduk::sky::CurrentJD(),
+                                                       raduk::gui::GoToPanel::SiteObserver());
+                double alt = 0.0, az = 0.0;
+                raduk::core::RADecToAltAzNow(v.raHours, v.decDeg, alt, az);
+                if (alt < 10.0) return refuse("the Moon is below 10 degrees");
+            }
+#endif
+            raduk::core::MoonMapRunner::Config c;
+            c.settleSec    = rig.moonMapSettleSec;
+            c.lock         = rig.moonMapLock;
+            c.refocusEvery = focuser.IsOpen() ? rig.moonMapRefocusEvery : 0;
+            c.runSec       = raduk::core::AutorunRunSec(
+                0.0, controls.GetLimitByFrames(), controls.GetLimitFrames(),
+                controls.GetLimitTimeSec(), capture.Stats().fps.load());
+            const double nowSec = std::chrono::duration<double>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+            if (!moonMap.Start(c, nowSec, why)) return refuse(why);
+            wchar_t msg[160];
+            swprintf(msg, 160, L"Moon map: %d sections in sunlight, runs of %.0f s",
+                     moonMap.runner.Total(), c.runSec);
+            notifBar.NotifyInfo(msg);
+        } else {
+            return refuse("no command called " + cmd);
+        }
+        moonMapWindow.Refresh();
+    };
+    moonMapWindow.SetCommand(moonMapCommand);
+    // Phase 162c: opening the map always opens the active project, where
+    // the last session left it, and says so.
+    auto moonMapResumeLine = [&]() {
+        if (!moonMap.HasProject()) {
+            Log("[MOONMAP] no project yet: NEW PROJECT starts one\n");
+            return;
+        }
+        const auto& p = moonMap.Active();
+        if (p.Complete())
+            Log("[MOONMAP] '%s' is complete: READY FOR MOSAIC; NEW PROJECT starts the next map\n", p.Name().c_str());
+        else
+            Log("[MOONMAP] carrying on with '%s': night %d, %d of %d captured, %d ready now\n",
+                p.Name().c_str(), moonMap.NightNumber(), p.Captured(), p.Total(), moonMap.CapturableNow());
+    };
+    auto doMoonMapToggle = [&]() {
+        moonMap.RefreshSky();
+        if (!moonMapWindow.IsVisible()) { moonMap.ViewActive(); moonMap.DisarmNew(); }
+        moonMapWindow.Toggle();
+        Log("[MOONMAP] map %s\n", moonMapWindow.IsVisible() ? "shown" : "hidden");
+        if (moonMapWindow.IsVisible()) moonMapResumeLine();
+    };
+    window.SetMoonMapToggleHandler(doMoonMapToggle);
+    // Phase 162b: and MOON on the left rail and MOON MAP on the GoTo
+    // panel, since Y and the palette were the only ways in.
+    toolbar.SetMoonCallback(doMoonMapToggle);
+    gotoPanel.SetMoonMapCallback(doMoonMapToggle);
+    window.SetMoonMapRunHandler([&]() { moonMapCommand("START", ""); });
+    auto lastMoonMapSky = std::chrono::steady_clock::now();
+
     // Phase 49: Help toggle — toolbar [?] button and ? key
     auto doHelp = [&]() { helpWindow.Toggle(); };
     toolbar.SetHelpCallback([&]()       { doHelp(); });
+    // ── Phase 171: report a problem to Claude ─────────────────
+    // The owner, 2026-11-22: describe the issue, close the window, and
+    // the app builds the file and sends it to Claude. The words, the
+    // app's state and the screenshots are taken here, on the UI thread,
+    // the moment SEND is pressed; the log, rig.ini (both with the site and
+    // secrets removed, core/ProblemReport.h) and the hand-off
+    // (tools/sky_handoff.py: a report/<stamp> branch, pushed, Claude Code
+    // started on this PC) run behind, and a notice says how it went.
+    struct ReportNotices { std::mutex mx; std::vector<std::pair<bool, std::wstring>> q; };
+    static ReportNotices reportNotices;
+    static raduk::gui::ReportDialog reportDialog;
+    if (!reportDialog.Create(window.Handle()))
+        Log("[REPORT] the report window could not be created (error %lu); REPORT will try again\n",
+            (unsigned long)GetLastError());
+    auto reportNotice = [](bool warn, const std::wstring& t) {
+        std::lock_guard<std::mutex> lk(reportNotices.mx);
+        reportNotices.q.push_back({warn, t});
+    };
+    auto sendReport = [&](const std::wstring& text, bool shots) {
+        namespace rep = raduk::core::report;
+        SYSTEMTIME lt; GetLocalTime(&lt);
+        char stampBuf[32];
+        snprintf(stampBuf, sizeof stampBuf, "%04d%02d%02d_%02d%02d%02d",
+                 lt.wYear, lt.wMonth, lt.wDay, lt.wHour, lt.wMinute, lt.wSecond);
+        rep::ReportState st;
+        st.stamp = stampBuf;
+        st.night = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
+        st.version = RADUK_VERSION_A;
+        st.stage = RADUK_STAGE;   // release plan A2
+#ifdef RADUK_EMULATOR
+        st.emulator = true;
+#endif
+        auto add = [&](const char* k, const std::string& v) { st.fields.push_back({k, v}); };
+        char b[96];
+        add("target", targetNow());
+        if (const auto* ap = profiles.Active()) add("profile", ap->name);
+        add("camera", cam.IsOpen() ? "open" : "not open");
+        if (cam.IsOpen()) {
+            snprintf(b, sizeof b, "%.2f ms, gain %ld", cam.GetControlValue(ControlId::ExposureUs) / 1000.0,
+                     (long)cam.GetControlValue(ControlId::Gain));
+            add("exposure", b);
+        }
+        snprintf(b, sizeof b, "%dx%d %d-bit", roiWidth, roiHeight, roiBits);
+        add("frame", b);
+        snprintf(b, sizeof b, "%.1f fps, %u dropped", capture.Stats().fps.load(),
+                 (unsigned)capture.Stats().droppedFrames.load());
+        add("capture", b);
+        add("recording", capturer.IsRecording() ? "yes" : "no");
+        add("auto exposure", ae.IsAuto() ? "auto" : "manual");
+        add("focuser", focuser.IsOpen() ? std::to_string(focuser.GetPosition()) + (focuser.IsMoving() ? " (moving)" : "")
+                                         : std::string("not open"));
+        add("autofocus", core.afCtl.Busy() ? "running" : "idle");
+        add("mount", mount && mount->IsConnected() ? (mount->IsSlewing() ? "slewing" : "connected") : "not connected");
+        add("tracker", raduk::core::AcquisitionStageName(tracker.Stage()));
+        add("sky run", raduk::app::SkyRunController::PhaseName(skyRun.phase()));
+        add("park", raduk::app::ParkController::Name(park.state()));
+
+        const std::string dir = raduk::core::Paths::EnsureSub("reports") + "\\" + st.stamp;
+        CreateDirectoryA(dir.c_str(), nullptr);
+        if (shots) {
+            // One PNG per visible window; the dialog is already hidden.
+            const int n = raduk::gui::ShotAllWindows(raduk::core::ToWide(dir), L"screen");
+            add("screenshots", std::to_string(n));
+        }
+        const std::string desc = raduk::core::ToUtf8(text);
+        // Phase 180.1: what the owner marked in the feature checklist.
+        int marked = 0;
+        {
+            char date[16];
+            snprintf(date, sizeof date, "%04d-%02d-%02d", lt.wYear, lt.wMonth, lt.wDay);
+            for (const auto& m : reportDialog.Marks())
+                if (m.second != raduk::core::features::Result::NotTried) ++marked;
+            if (marked) {
+                const std::string j = raduk::core::features::ConfirmationsJson(st.stamp, RADUK_VERSION_A, date,
+                                                                              reportDialog.Marks());
+                if (FILE* f = fopen((dir + "\\confirmations.json").c_str(), "wb")) {
+                    fwrite(j.data(), 1, j.size(), f); fclose(f);
+                }
+                add("feature marks", std::to_string(marked));
+            }
+        }
+        // Phase 180.1: the report goes to GitHub (branch report/<stamp>) and
+        // stops there, so it is kept whether or not Claude has credits; rig.ini
+        // ReportRunsClaude=1 also starts Claude Code on it, as before.
+        const bool runClaude = GetPrivateProfileIntA("Rig", "ReportRunsClaude", 0,
+                                   raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+        Log("[REPORT] %s: saved to %s (%d feature mark(s)); pushing to GitHub as report/%s%s\n",
+            st.stamp.c_str(), dir.c_str(), marked, st.stamp.c_str(), runClaude ? ", then Claude" : "");
+        notifBar.NotifyInfo(L"Report saved; pushing it to GitHub (report/" + raduk::core::ToWide(st.stamp) + L")");
+
+        const std::string logPath = raduk::core::Paths::LogFile();
+        const std::string logsDir = raduk::core::Paths::Logs();
+        const std::string iniPath = raduk::core::RigConfig::PublicIniPath();
+        std::thread([st, desc, dir, logPath, logsDir, iniPath, reportNotice, runClaude]() mutable {
+            auto readAll = [](const std::string& p) {
+                std::string out;
+                if (FILE* f = fopen(p.c_str(), "rb")) {
+                    char buf[65536]; size_t n;
+                    while ((n = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+                    fclose(f);
+                }
+                return out;
+            };
+            auto writeAll = [](const std::string& p, const std::string& t) {
+                if (FILE* f = fopen(p.c_str(), "wb")) { fwrite(t.data(), 1, t.size(), f); fclose(f); return true; }
+                return false;
+            };
+            int removed = 0;
+            writeAll(dir + "\\log_tail.txt", rep::LogTail(readAll(logPath), 4000, &removed));
+            writeAll(dir + "\\rig_redacted.ini", rep::RedactIni(readAll(iniPath)));
+            st.files = {"log_tail.txt", "rig_redacted.ini"};
+            writeAll(dir + "\\report.json", rep::ReportJson(desc, st));
+
+            // The hand-off lives in the clone the app was built from:
+            // tools\sky_handoff.py, a few folders above the exe.
+            std::string tools, base = raduk::core::Paths::ExeDir();
+            for (int up = 0; up < 5 && tools.empty(); ++up) {
+                const std::string cand = base + "\\tools\\sky_handoff.py";
+                if (GetFileAttributesA(cand.c_str()) != INVALID_FILE_ATTRIBUTES) tools = cand;
+                const size_t sl = base.find_last_of("\\/");
+                if (sl == std::string::npos) break;
+                base.resize(sl);
+            }
+            if (tools.empty()) {
+                reportNotice(true, L"Report saved in " + raduk::core::ToWide(dir) +
+                             L", but tools\\sky_handoff.py was not found beside this build: send it by hand");
+                return;
+            }
+            const std::string cmd = "python \"" + tools + "\" \"" + dir + "\" --logs \"" + logsDir + "\" --rig \"" + iniPath + "\"" +
+                                    (runClaude ? "" : " --no-claude");
+            SECURITY_ATTRIBUTES sa{ sizeof(sa), nullptr, TRUE };
+            HANDLE out = CreateFileA((dir + "\\handoff.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa,
+                                     CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            STARTUPINFOA si{}; si.cb = sizeof(si);
+            si.dwFlags = STARTF_USESTDHANDLES;
+            si.hStdOutput = out; si.hStdError = out; si.hStdInput = nullptr;
+            PROCESS_INFORMATION pi{};
+            std::vector<char> line(cmd.begin(), cmd.end()); line.push_back('\0');
+            const BOOL ok = CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
+                                           nullptr, nullptr, &si, &pi);
+            if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+            if (!ok) {
+                reportNotice(true, L"Report saved in " + raduk::core::ToWide(dir) +
+                             L", but Python would not start: run tools\\sky_handoff.py on it by hand");
+                return;
+            }
+            WaitForSingleObject(pi.hProcess, INFINITE);
+            DWORD code = 1;
+            GetExitCodeProcess(pi.hProcess, &code);
+            CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+            // The hand-off's last [HANDOFF] line says how it ended.
+            std::string last;
+            const std::string hl = readAll(dir + "\\handoff.log");
+            for (size_t p = hl.find("[HANDOFF]"); p != std::string::npos; p = hl.find("[HANDOFF]", p + 1)) {
+                const size_t e = hl.find('\n', p);
+                last = hl.substr(p, e == std::string::npos ? std::string::npos : e - p);
+            }
+            if (!last.empty() && last.back() == '\r') last.pop_back();
+            reportNotice(code != 0, (code == 0 ? L"Report on GitHub: " : L"Report saved here, pushing failed: ") +
+                         raduk::core::ToWide(last.empty() ? std::string("see handoff.log in the report folder") : last));
+        }).detach();
+    };
+    reportDialog.SetSendCallback([&](const std::wstring& text, bool shots) { sendReport(text, shots); });
+    // 2026-11-22: REPORT pressed at the scope and nothing was seen. Each
+    // step is logged now, and a window that cannot be shown says so.
+    auto openReport = [&](const char* from) {
+        Log("[REPORT] opened from %s\n", from);
+        const bool shown = reportDialog.Show();
+        // 2026-11-22: the owned window "could not be shown (error 0)" on the
+        // owner's PC. What it looked like is logged, and a plain window is
+        // tried in its place (ReportDialog::Show).
+        if (!reportDialog.FailureDetail().empty())
+            Log("[REPORT] the first window did not show: %s\n", reportDialog.FailureDetail().c_str());
+        if (!shown) {
+            Log("[REPORT] the report window could not be shown (error %lu): %s\n", reportDialog.LastError(),
+                reportDialog.Describe().c_str());
+            notifBar.NotifyWarn(L"REPORT: the report window could not open - see the log ([REPORT])");
+            return;
+        }
+        const RECT r = reportDialog.Placement();
+        Log("[REPORT] window shown at %ld,%ld (%ldx%ld)%s\n", r.left, r.top, r.right - r.left, r.bottom - r.top,
+            reportDialog.UsedFallback() ? " - the plain fallback window" : "");
+    };
+    toolbar.SetReportCallback([openReport]() { openReport("the REPORT button"); });
+    // 2026-11-28: the command-line tools, run inside the app.
+    static raduk::gui::ToolsWindow toolsWin;
+    toolsWin.SetDefaultFile(3, raduk::core::Paths::Logs() + "\\focus_history.jsonl");
+    toolsWin.SetLogCallback([&](const std::string& text) {
+        std::istringstream in(text);
+        std::string line;
+        while (std::getline(in, line)) Log("[TOOLS] %s\n", line.c_str());
+    });
+    toolbar.SetToolsCallback([&]() { toolsWin.Show(window.Handle()); });
+    window.SetReportHandler([openReport]() { openReport("Ctrl+Shift+R"); });
+
     window.SetHelpToggleHandler([&]()   { doHelp(); });
 
     // ── Phase 132.7: the command palette (Ctrl+K) ────────────
@@ -6419,7 +8805,7 @@ static int RunApp(bool useEmulator) {
                 L"RadukCapture — Exit",
                 MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
             if (choice != IDYES) return;
-            capturer.StopRecording(false);  // app exiting - do not auto-stack
+            core.recCtl.End(false, "the app is closing");  // not normal: no auto-stack
         }
         // Shut down floating windows and AI gracefully before message loop exits
         aiChat.Destroy();
@@ -6488,9 +8874,17 @@ static int RunApp(bool useEmulator) {
                 notifBar.NotifyInfo(L"Guiding ended - the hand control is tracking again");
                 return;
             }
-            auto mode = mount->GetTrackingMode();
-            mount->SetTrackingMode(mode == IMount::OFF
-                ? IMount::ALT_AZ : IMount::OFF);
+            // 2026-11-21: with the mode unknown (a tracking ACK not yet
+            // confirmed), T asks for ON: it turned tracking OFF when the
+            // owner meant ON, because the cache it toggled was a guess.
+            const bool known = mount->TrackingModeKnown();
+            const auto mode  = mount->GetTrackingMode();
+            const auto want  = (IMount::TrackingMode)raduk::core::ToggleTarget(
+                                   known, (int)mode, (int)IMount::ALT_AZ);
+            Log("[MOUNT] T: tracking %s -> %s\n",
+                known ? IMount::TrackingModeName(mode) : "unknown",
+                IMount::TrackingModeName(want));
+            mount->SetTrackingMode(want);
             slog.Mount("Tracking toggled");
         }
     });
@@ -6552,6 +8946,7 @@ static int RunApp(bool useEmulator) {
                 mc.limitTimeSec = 3600.0;
                 capturer.SetConfig(mc);
             }
+            if (!capturer.IsRecording()) restoreBeforeRecording();   // phase 157.0c
             if (!capturer.IsRecording() &&
                 capturer.StartRecording(roiWidth, roiHeight, roiBits)) {
                 usbMgr.SetCapturing(true);
@@ -6656,6 +9051,33 @@ static int RunApp(bool useEmulator) {
                     if (!focuser.MoveRelative(steps))   // 161.0a
                         Log("[WS] move_eaf_rel refused: %s\n", focuser.LastRefusal().c_str());
                 }
+            } else if (rc.cmd == "focuser_trust") {
+                // Phase 157.0e: the owner's answer from Dash. "restore" puts
+                // the saved number back, "accept" keeps the focuser's. No motion.
+                if (focuser.IsOpen() && !focuser.PositionTrusted() &&
+                    (rc.arg == "restore" || rc.arg == "accept")) {
+                    const bool restore = rc.arg == "restore";
+                    const bool ok = restore ? focuser.RestoreSavedPosition() : focuser.AcceptReportedPosition();
+                    Log("[WS] Remote focuser_trust %s: %s, pos=%d\n", rc.arg.c_str(), ok ? "done" : "FAILED",
+                        focuser.GetPosition());
+                    slog.Focuser("APEX: position %s: %d%s", restore ? "set back" : "accepted",
+                                 focuser.GetPosition(), ok ? "" : " (failed)");
+                }
+            } else if (rc.cmd == "skyrun_start") {
+                // Phase 156.2a: the unattended run; arg is "all" or a group list.
+                startSkyRun(rc.arg);
+                Log("[WS] Remote skyrun_start %s\n", rc.arg.c_str());
+            } else if (rc.cmd == "skyrun_stop") {
+                // STOP parks; what is left is not reached.
+                skyRun.Stop(core.Clock().Now());
+                Log("[WS] Remote skyrun_stop\n");
+            } else if (rc.cmd == "park") {
+                // Phase 156.2a: the same park as the mount window's PARK.
+                requestPark("Dash");
+            } else if (rc.cmd == "weather_refresh") {
+                // Phase 165.4, and since 166.1 the same refresh as the app's
+                // weather window: Dash mirrors it.
+                refreshWeather("Dash");
             } else if (rc.cmd == "autofocus_abort") {
                 if (core.afCtl.Busy()) {
                     abortAutofocus();
@@ -6667,9 +9089,10 @@ static int RunApp(bool useEmulator) {
                 if (tracker.Stage() == raduk::core::AcquisitionStage::Off) {
                     tracker.SetMount(mount);
                     std::string whyNot;
-                    if (tracker.StartAutoAcquire(whyNot))
+                    if (tracker.StartAutoAcquire(whyNot)) {
                         Log("[WS] Remote centroid_start: auto-acquire\n");
-                    else
+                        stepWide();   // phase 157.0c
+                    } else
                         Log("[WS] Remote centroid_start refused: %s\n",
                             whyNot.c_str());
                 }
@@ -6761,6 +9184,20 @@ static int RunApp(bool useEmulator) {
                 slog.Mount("APEX: goto_target %s", rc.arg.c_str());
                 // Same path as sky map click — auto-loads profile + slews
                 gotoPanel.RequestGoToByName(rc.arg);
+            } else if (rc.cmd == "moonmap") {
+                // Phase 162: "START", "NEW", "SELECT NE-A1", "MARK", ...
+                // The same commands the Moon map window's buttons send.
+                const size_t sp = rc.arg.find(' ');
+                Log("[WS] Remote moonmap: %s\n", rc.arg.c_str());
+                moonMapCommand(rc.arg.substr(0, sp),
+                               sp == std::string::npos ? std::string() : rc.arg.substr(sp + 1));
+            } else if (rc.cmd == "nightplan") {
+                // Phase 163: "TICK Jupiter", "PLAN", "RUN", "STOP", ...
+                // The same commands the Tonight tab's ticks and buttons send.
+                const size_t sp = rc.arg.find(' ');
+                Log("[WS] Remote nightplan: %s\n", rc.arg.c_str());
+                nightPlanCommand(rc.arg.substr(0, sp),
+                                 sp == std::string::npos ? std::string() : rc.arg.substr(sp + 1));
             }
         }
     });
@@ -6871,6 +9308,37 @@ static int RunApp(bool useEmulator) {
                     g_scenario->ActionFailed("the player has nothing open, or no command '" + a.arg.substr(5) + "'");
                 break;
             }
+            // Phase 162: the Moon map window's buttons, and a section.
+            if (a.arg == "MOONMAP:SHOW") {
+                moonMap.RefreshSky();
+                if (!moonMapWindow.IsVisible()) { moonMap.ViewActive(); moonMap.DisarmNew(); }
+                moonMapWindow.Show();
+                moonMapResumeLine();
+                break;
+            }
+            if (a.arg.rfind("MOONMAP:", 0) == 0) {
+                if (!moonMapWindow.ScenarioPress(a.arg.substr(8)))
+                    g_scenario->ActionFailed("no Moon map button called '" + a.arg.substr(8) + "'");
+                break;
+            }
+            // Phase 156.2c: the SKY RUN window, as a person would use it.
+            // Phase 171: "REPORT:SEND <words>" types them and presses SEND.
+            if (a.arg.rfind("REPORT:SEND ", 0) == 0) {
+                reportDialog.ScenarioSend(raduk::core::ToWide(a.arg.substr(12)));
+                break;
+            }
+            if (a.arg == "SKYRUN:SHOW") { skyRunWindow.Show(); break; }
+            if (a.arg == "WEATHER:SHOW") { weatherWindow.Show(); break; }
+            if (a.arg.rfind("WEATHER:", 0) == 0) {
+                if (!weatherWindow.ScenarioPress(a.arg.substr(8)))
+                    g_scenario->ActionFailed("the weather window's '" + a.arg.substr(8) + "' is not available now");
+                break;
+            }
+            if (a.arg.rfind("SKYRUN:", 0) == 0) {
+                if (!skyRunWindow.ScenarioPress(a.arg.substr(7)))
+                    g_scenario->ActionFailed("the SKY RUN window's '" + a.arg.substr(7) + "' is not available now");
+                break;
+            }
             if (a.arg.rfind("GOTO:", 0) == 0) {
                 if (!gotoPanel.ScenarioPress(a.arg.substr(5)))
                     g_scenario->ActionFailed("no GoTo panel button called '" + a.arg.substr(5) + "'");
@@ -6954,12 +9422,22 @@ static int RunApp(bool useEmulator) {
             if (n == 0) g_scenario->ActionFailed("no window could be captured");
             break;
         }
+        case AK::Fit: {
+            // Phase 178.1: every label and button in every open window,
+            // measured in its own font against its own size.
+            const auto sum = raduk::core::textfit::Check(raduk::gui::textfit::MeasureAll());
+            for (const auto& l : sum.lines) Log("%s\n", l.c_str());
+            Log("[FIT] %s: %d clipped of %d checked\n", a.arg.c_str(), sum.clipped, sum.checked);
+            break;
+        }
         case AK::Finish: {
             scenarioClosing = true;
             // Leave nothing running, then close the way EXIT does. The
             // recording has to be stopped first, because exiting while
             // recording asks a question nobody is there to answer.
+            nightPlan.Stop("scenario finished");   // phase 163
             if (autorun.Running()) autorun.Abort("scenario finished");
+            moonMap.Stop("scenario finished");
             if (capturer.IsRecording()) capturer.StopRecording(false);
             const std::string rep = g_scenario->Report("Sandbox: " + g_scenarioDir + "\n");
             if (FILE* f = fopen(g_scenarioReport.c_str(), "w")) { fputs(rep.c_str(), f); fclose(f); }
@@ -6971,8 +9449,45 @@ static int RunApp(bool useEmulator) {
         }
     };
 
+    // Phase 172.0: an Xbox controller through XInput. Every action goes
+    // through a path the app already has (core/PadMap.h): jogs through the
+    // arrow keys' handler, so PLANET LOCK suspends and re-centres exactly
+    // as for the keys; B is ESC's emergency stop. A controller lost mid-jog
+    // releases its jogs. Autofocus on Y stays off until Phase 167 closes.
+    raduk::gui::GamePad gamePad;
+    raduk::core::PadMapper padMap;
+    Log("[PAD] XInput %s\n", gamePad.Available() ? "available" : "not found - no controller support");
+    auto padTick = [&]() {
+        if (!gamePad.Available()) return;
+        const auto act = padMap.Update(gamePad.Read());
+        if (!act.Any()) return;
+        if (act.connectedChanged) {
+            Log("[PAD] controller %s\n", padMap.Connected() ? "connected" : "disconnected");
+            if (padMap.Connected()) notifBar.NotifyInfo(L"Controller connected: stick jogs, B stops, A locks");
+            else                    notifBar.NotifyInfo(L"Controller disconnected: any jog it held was stopped");
+        }
+        if (act.stop) {
+            Log("[PAD] B: emergency stop\n");
+            window.PadEmergencyStop();
+        }
+        for (const auto& j : act.jogs) window.PadJog(j.axis, j.dir, j.pressed);
+        if (act.rateDelta) {
+            static const int kRates[] = { 5, 7, 8, 9 };   // FINE, MED, FAST, 9x
+            int i = 0;
+            while (i < 3 && kRates[i] != controls.JogRate()) ++i;
+            i = std::max(0, std::min(3, i + act.rateDelta));
+            controls.SetJogRate(kRates[i]);
+            mountCtrl.SetJogRate(kRates[i]);
+            Log("[PAD] jog rate %dx\n", kRates[i]);
+        }
+        if (act.lockToggle   && !controls.PressByName("PLANET LOCK")) Log("[PAD] A: no PLANET LOCK button\n");
+        if (act.recordToggle && !controls.PressByName("RECORD"))      Log("[PAD] X: no RECORD button\n");
+        if (act.autofocus    && !controls.PressByName("AUTO FOCUS"))  Log("[PAD] Y: no AUTO FOCUS button\n");
+    };
+
     window.Run([&]() {
         scenarioStep();
+        padTick();
 
         // Phase 128: NEO positions every ten seconds, and the fetch's news.
         for (const auto& m : neoDesk.TakeMessages()) Log("%s\n", m.c_str());
@@ -7143,7 +9658,12 @@ static int RunApp(bool useEmulator) {
             rv.centroidY = (uint32_t)lastAnalysis.centroidY;
             rv.sharpnessPct = lastAnalysis.sharpnessPct;
             rv.seeingScore = lastAnalysis.seeingScore;
-            const bool held = core.recCtl.Service(gateEnabled, gateThresh, rv);
+            // Phase 157.0: and a camera gone quiet, from the capture
+            // thread's newest frame time and its measured rate.
+            const double fpsNow = capture.Stats().fps.load();
+            const bool held = core.recCtl.Service(gateEnabled, gateThresh, rv,
+                capture.Stats().lastFrameTimestamp.load(),
+                fpsNow > 0.01 ? 1.0 / fpsNow : 0.0);
             if (gateEnabled) controls.SetGateActive(held);
         }
 
@@ -7231,11 +9751,74 @@ static int RunApp(bool useEmulator) {
                 sf.arcsecPerPx = raduk::core::RigConfig::Get().plateScaleArcsecPx;
                 preview.SetStarFigure(sf);
             }
+            // The focus verdict. A new target drops the reference: a
+            // figure measured on Jupiter says nothing about Vega.
+            {
+                const std::string tgt = profiles.Active() ? profiles.Active()->name : std::string();
+                if (tgt != focusRefTarget) {
+                    if (focusRef.HasReference() || focusRef.Measuring())
+                        Log("[FOCUS] target %s -> %s: reference dropped\n",
+                            focusRefTarget.c_str(), tgt.c_str());
+                    focusRef.Reset();
+                    focusRefTarget = tgt;
+                }
+                const bool hadRef = focusRef.HasReference();
+                if (lastAnalysis.valid) focusRef.Submit(lastAnalysis.sharpnessPct);
+                if (!hadRef && focusRef.HasReference())
+                    Log("[FOCUS] reference %.1f%% for %s\n", focusRef.Reference(), tgt.c_str());
+                raduk::gui::sharpness::FocusFigure ff;
+                ff.show   = true;
+                ff.state  = (int)focusRef.State();
+                ff.nowPct = focusRef.Now();
+                ff.refPct = focusRef.Reference();
+                preview.SetFocusFigure(ff);
+                sharpWindow.SetFocusFigure(ff);
+                histWindow.SetFocusState(focusRef.State());   // phase 172 finding 3
+            }
             freshAnalysis = true;
         }
 
         if (lastAnalysis.valid)
             controls.UpdateAnalysis(lastAnalysis);
+
+        // Phase 176.5: LOCATE, driven from the frames themselves.
+        {
+            using LS = raduk::core::LocateSearch::State;
+            const double tNow = std::chrono::duration<double>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+            if (locate.Active()) {
+                locate.Tick(tNow);
+                if (freshAnalysis && locate.Looking())
+                    locate.OnLook(lastAnalysis.valid && lastAnalysis.centroidValid);
+            }
+            const LS st = locate.GetState();
+            if (st != locateFrame.lastState) {
+                locateFrame.lastState = st;
+                if (st == LS::Found) {
+                    // Hand to PLANET LOCK from the full frame; the owner's
+                    // frame comes back once it has locked.
+                    locateFrame.restoreOnLock = true;
+                    notifBar.NotifyInfo(L"LOCATE: found it - handing to PLANET LOCK");
+                    if (tracker.Stage() == raduk::core::AcquisitionStage::Off) doAcquireToggle();
+                } else if (st == LS::NotFound || st == LS::Aborted) {
+                    locateRestoreFrame("LOCATE ended");
+                    notifBar.NotifyWarn(L"LOCATE: not found (" + raduk::core::ToWide(locate.Reason())
+                                        + L")");
+                }
+            }
+            if (locateFrame.restoreOnLock) {
+                const auto stg = tracker.Stage();
+                if (stg == raduk::core::AcquisitionStage::Locked) {
+                    locateFrame.restoreOnLock = false;
+                    locateFrame.cx = roiStartX + roiWidth / 2;   // centred by the lock
+                    locateFrame.cy = roiStartY + roiHeight / 2;
+                    locateRestoreFrame("LOCATE locked");
+                } else if (stg == raduk::core::AcquisitionStage::Off) {
+                    locateFrame.restoreOnLock = false;          // lock refused or stopped
+                    locateRestoreFrame("LOCATE lock ended");
+                }
+            }
+        }
 
         // Phase 21: feed clip percentage to preview for clipping overlay
         if (lastAnalysis.valid)
@@ -7279,6 +9862,37 @@ static int RunApp(bool useEmulator) {
         // from frames where it was measured.
         core.FeedAutofocusAnalysis(lastAnalysis, freshAnalysis);   // phase 153.0
 
+        // Phase 155.4: the frame, into the validation log: a real target,
+        // not during a sweep (defocus is not the sky) or a slew.
+        if (freshAnalysis && lastAnalysis.valid && !core.afCtl.Busy() &&
+            lastAnalysis.highlightDN >= raduk::core::SeeingMonitor::kMinHighlightDN &&
+            !(mount && mount->IsSlewing())) {
+            val::Frame vf;
+            vf.ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now().time_since_epoch()).count();
+            vf.target = targetNow();
+            vf.sharpnessPct = lastAnalysis.sharpnessPct;
+            vf.highlightDN = lastAnalysis.highlightDN;
+            vf.normalisedSeeing = raduk::core::SeeingMonitor::Normalised(
+                lastAnalysis.sharpnessPct, lastAnalysis.highlightDN);
+            vf.targetHighlightDN = lastAnalysis.targetHighlightDN;
+            vf.targetClipPct = lastAnalysis.targetClipPct;
+            vf.targetFramePct = lastAnalysis.targetFramePct;
+            vf.exposureMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+            vf.gain = (double)cam.GetControlValue(ControlId::Gain);
+            if (const TargetProfile* ap = profiles.Active(); ap && ap->HasBand()) {
+                vf.bandFloorMs = ap->bandFloorMs;
+                vf.bandCeilMs = ap->bandCeilMs;
+            }
+            std::lock_guard<std::mutex> lk(valMu);
+            valTarget = vf.target;
+            valLog.AddFrame(vf);
+        }
+        if (std::chrono::steady_clock::now() >= valNextWrite) {
+            valNextWrite = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+            writeValidation();
+        }
+
         // Phase 133.2: say so when the target fades during a sweep or a
         // recording. The flux watched does not change with focus, so a
         // sweep cannot set it off; an exposure or gain change resets it.
@@ -7293,12 +9907,12 @@ static int RunApp(bool useEmulator) {
                     (int)cam.GetControlValue(ControlId::Gain));
                 if (fade.fired) {
                     lastFadeAt = std::chrono::steady_clock::now();   // 139.3
-                    const auto ls = leoben.Get();
-                    const bool fresh = raduk::net::LeobenFresh(ls.last, (int64_t)std::time(nullptr));
-                    const std::wstring msg = FadeMessage(fade, fresh ? ls.last.dewRisk : std::string());
+                    const wx::SiteWeather w = weatherNow((int64_t)std::time(nullptr));
+                    const std::string dew = w.fresh ? w.dewRisk : std::string();
+                    const std::wstring msg = FadeMessage(fade, dew);
                     Log("[FADE] target down %.0f%% in %.0f s (dew risk %s)\n",
                         fade.dropFrac * 100.0, fade.windowSec,
-                        fresh && !ls.last.dewRisk.empty() ? ls.last.dewRisk.c_str() : "unknown");
+                        !dew.empty() ? dew.c_str() : "unknown");
                     notifBar.NotifyWarn(msg);
                 }
             }
@@ -7314,16 +9928,15 @@ static int RunApp(bool useEmulator) {
                                      lastAnalysis.sharpnessPct, lastAnalysis.highlightDN),
                                  targetNow());
         if (seeingTally.Due((int64_t)std::time(nullptr))) {
-            const auto ls = leoben.Get();
-            if (raduk::net::LeobenFresh(ls.last, (int64_t)std::time(nullptr))) {
-                raduk::core::SeeingForecast f;
-                f.seeing7Timer = ls.last.seeing7Timer;
-                f.jet200Kmh = ls.last.wind200hPaKmh;
-                f.jet250Kmh = ls.last.wind250hPaKmh;
-                seeingTally.Forecast(f);
-            } else {
-                seeingTally.ClearForecast();
-            }
+            // Phase 165.2: the forecast counts while it covers the hour,
+            // from whichever source gives it.
+            const wx::SiteWeather w = weatherNow((int64_t)std::time(nullptr));
+            raduk::core::SeeingForecast f;
+            if (w.seeing7Timer)  f.seeing7Timer = *w.seeing7Timer;
+            if (w.wind200hPaKmh) f.jet200Kmh = *w.wind200hPaKmh;
+            if (w.wind250hPaKmh) f.jet250Kmh = *w.wind250hPaKmh;
+            if (f.Any()) seeingTally.Forecast(f);
+            else         seeingTally.ClearForecast();
             slog.Seeing("%s", seeingTally.TakeLine((int64_t)std::time(nullptr)).c_str());
         }
 
@@ -7584,7 +10197,8 @@ static int RunApp(bool useEmulator) {
                     snprintf(decBuf, 16, "%+.1f deg", dec);
                     aiState.mountRA  = raBuf;
                     aiState.mountDec = decBuf;
-                    aiState.tracking = (mount->GetTrackingMode() != raduk::core::IMount::OFF);
+                    aiState.tracking = (mount->GetTrackingMode() != raduk::core::IMount::OFF) ||
+                                       core.tracker.IsAppDriving();   // PLANET LOCK drives
                 }
                 aiState.mountAlt = 0.0f;  // alt injected via planner context
                 aiState.mountAz  = 0.0f;
@@ -7600,30 +10214,14 @@ static int RunApp(bool useEmulator) {
                     aiState.eafPos   = focuser.GetPosition();
                     aiState.eafTempC = focuser.GetTemperature();
                 }
-                // Weather, measured, from Leoben -- or nothing, and the
-                // context then says it is unknown. No coordinates go in:
-                // the site-precision rule covers this line too.
+                // Weather, measured (phase 165.2: from whichever source
+                // WeatherSource picks) -- or nothing, and the context then
+                // says it is unknown. No coordinates go in: the
+                // site-precision rule covers this line too.
                 {
-                    const auto ls = leoben.Get();
                     const int64_t nowU = (int64_t)std::time(nullptr);
-                    aiState.weather.clear();
-                    if (raduk::net::LeobenFresh(ls.last, nowU)) {
-                        const auto& c = ls.last;
-                        char wb[320];
-                        snprintf(wb, sizeof(wb),
-                                 "%s, imaging score %d/100; cloud %.0f%%, air %.1f C, "
-                                 "humidity %.0f%%, wind %.1f m/s gusting %.1f, "
-                                 "dew point %.1f C (dew risk %s), pressure %.0f hPa at the site; "
-                                 "reading %d min old",
-                                 c.goNoGo.empty() ? "no verdict" : c.goNoGo.c_str(),
-                                 c.imagingScore, c.cloudPct, c.TempC(), c.humidityPct,
-                                 c.WindMs(), c.GustMs(), c.DewPointC(),
-                                 c.dewRisk.empty() ? "unknown" : c.dewRisk.c_str(),
-                                 raduk::net::StationPressureHpa(c.PressureMslHpa(),
-                                     RigConfig::Get().siteElevationM, c.TempC()),
-                                 (int)((nowU - c.fetchedUnix) / 60));
-                        aiState.weather = wb;
-                    }
+                    aiState.weather = wx::AiWeatherLine(weatherNow(nowU), nowU,
+                                                        RigConfig::Get().siteElevationM);
                 }
                 // Phase 144: Jupiter's next hours, rebuilt once a minute.
                 {
@@ -7710,8 +10308,12 @@ static int RunApp(bool useEmulator) {
             }
 
             // Phase 23: update RGB align label with live shift value
+            // 2026-11-22: off, the label kept its first "+0 px", which read
+            // as a measurement of nothing; it says off now.
             if (preview.RGBAlignEnabled())
                 controls.SetRGBAlignLabel(preview.RGBAlignShift());
+            else
+                controls.SetRGBAlignLabelOff();
         }
 
         int clientW = window.ClientWidth();
@@ -7835,6 +10437,34 @@ static int RunApp(bool useEmulator) {
 
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
+            altAzDrain();   // phase 176.2
+            if (!altAzAdvice.empty()) {   // phase 176.4
+                notifBar.NotifyInfo(raduk::core::ToWide(altAzAdvice));
+                altAzAdvice.clear();
+            }
+            // Phase 176.5: LOCATE's button. Pressable to start only when it
+            // could start; pressable to stop while it runs.
+            if (locate.Active()) mountCtrl.SetLocateState(true, L"STOP LOC");
+            else                 mountCtrl.SetLocateState(locateCanStart(nullptr), L"LOCATE");
+
+            // 2026-11-24: a GoTo that "completed" with nothing in the frame.
+            {
+                std::string miss;
+                {
+                    std::lock_guard<std::mutex> lk(gotoMissMx);
+                    miss = gotoMiss.Tick(gotoMissNow(), lastAnalysis.valid && lastAnalysis.targetFound);
+                }
+                if (!miss.empty()) {
+                    Log("[GOTO] %s\n", miss.c_str());
+                    notifBar.NotifyWarn(raduk::core::ToWide(miss).c_str());
+                }
+            }
+
+            // Screen-burn rotation: put off while a mouse button is held
+            // (something is being dragged or resized).
+            if (screenRotation.Due(steadySec(),
+                                   (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || GetCapture() != nullptr))
+                rotateScreens();
 
             // Phase 140.3: the display stretch from the target, twice a
             // second. Display only: the analyser, histogram and recording
@@ -7859,6 +10489,40 @@ static int RunApp(bool useEmulator) {
                 // Phase 161.0b: the second leg of a one-sided move is
                 // commanded here, every 500 ms, whoever else is asking.
                 if (focuser.IsOpen()) focuser.Service();
+                // Phase 157.0e: reads failing for 2 s mean the focuser was
+                // unplugged; re-open it every 3 s (close, find by serial,
+                // open) and judge its number again. No move is ever made.
+                {
+                    const double nowS = core.Clock().Now();
+                    bool tryNow = false;
+                    if (focuser.IsOpen()) {
+                        int fp = 0;
+                        tryNow = focuserRecovery.OnRead(focuser.TryGetPosition(fp), nowS);
+                    } else if (focuserLost) {
+                        tryNow = focuserRecovery.OnRead(false, nowS);
+                    }
+                    if (tryNow && !core.afCtl.Busy()) {
+                        if (!focuserLost) {
+                            Log("[FOCUS] the focuser stopped answering: re-opening it\n");
+                            slog.Focuser("Stopped answering: re-opening");
+                            notifBar.NotifyWarn(L"Focuser: not answering, trying to reconnect");
+                            window.SetNotifBarHeight(notifBar.Height());
+                        }
+                        focuserLost = true;
+                        if (focuser.Reconnect()) {
+                            focuserLost = false;
+                            focuserRecovery.Reset();
+                            configureFocuser();
+                            Log("[FOCUS] reconnected, pos=%d\n", focuser.GetPosition());
+                            slog.Focuser("Reconnected at %d", focuser.GetPosition());
+                            logIdentity('F', focuser.Identity());
+                            if (focuser.PositionTrusted())
+                                notifBar.NotifyInfo(L"Focuser reconnected at " + std::to_wstring(focuser.GetPosition()));
+                            announceFocuserTrust("after a reconnect");
+                            window.SetNotifBarHeight(notifBar.Height());
+                        }
+                    }
+                }
                 ri.focuserMoving = focuser.IsOpen() && focuser.IsMoving();
                 ri.afRunning     = core.afCtl.Busy();
                 ri.recording     = capturer.IsRecording();
@@ -7942,6 +10606,79 @@ static int RunApp(bool useEmulator) {
                     now.time_since_epoch()).count();
                 core.arCtl.Tick(nowSec, capturer.IsRecording(), core.afCtl.Busy(),
                                 capturer.FramesRecorded());   // phase 153.3
+                // Phase 162: the Moon map's run, on the same tick.
+                moonMap.Tick(nowSec, capturer.IsRecording(), core.afCtl.Busy(),
+                             capturer.FramesRecorded());
+                {   // phase 162e: what the tile maker finished
+                    std::vector<std::string> notes;
+                    { std::lock_guard<std::mutex> l(moonTileMx); notes.swap(moonTileNotes); }
+                    for (const auto& n : notes) Log("%s", n.c_str());
+                }
+                nightPlan.Tick();   // phase 163
+                // Phase 156.2a: the park slew, and a move off the park.
+                park.Tick(core.Clock().Now());
+                // Phase 156.2b: a sky-run recording ends at its length, normally.
+                if (skyRec.active.load() && capturer.IsRecording() && core.Clock().Now() >= skyRec.until)
+                    endRecording(true, "sky run: its length");
+                skyRec.active = skyRun.phase() == raduk::app::SkyRunController::Phase::Running ||
+                                skyRun.phase() == raduk::app::SkyRunController::Phase::Holding;
+                skyRun.Tick(core.Clock().Now());
+                // Phase 156.2c: the app's own SKY RUN window. Here, not in the
+                // telemetry block, which runs only while Dash is connected.
+                skyRunWindow.Update(raduk::app::SkyRunLines(raduk::app::BuildSkyRunView(skyRun)));
+                {   // phase 171: how a report's sending went, from its thread
+                    std::vector<std::pair<bool, std::wstring>> q;
+                    { std::lock_guard<std::mutex> lk(reportNotices.mx); q.swap(reportNotices.q); }
+                    for (auto& [warn, t] : q) {
+                        Log("[REPORT] %s\n", raduk::core::ToUtf8(t).c_str());
+                        if (warn) notifBar.NotifyWarn(t); else notifBar.NotifyInfo(t);
+                    }
+                }
+                // Phase 166.1: the weather window, from the same reading the
+                // Status row and Dash use.
+                {
+                    const int64_t nowU = (int64_t)std::time(nullptr);
+                    weatherWindow.Update(raduk::app::BuildWeatherView(weatherNow(nowU), wxMode,
+                                                                      RigConfig::Get().offline != 0, nowU));
+                }
+                // Phase 166.2: the same state on the mount window's PARK, and
+                // a failure said once, with its reason (Dash used to be the
+                // only place that showed either).
+                {
+                    using PS = raduk::app::ParkController::State;
+                    static PS lastPark = PS::Idle;
+                    const PS ps = park.state();
+                    const wchar_t* label = ps == PS::Slewing ? L"PARKING..." : ps == PS::Parked ? L"PARKED"
+                                         : ps == PS::Failed ? L"PARK FAILED"
+                                         : (!RigConfig::Get().skyParkAltAz.empty() ? L"PARK" : L"PARK (unset)");
+                    mountCtrl.SetParkLabel(label);
+                    if (ps == PS::Failed && lastPark != PS::Failed)
+                        notifBar.NotifyWarn(L"Park failed: " + raduk::core::ToWide(park.reason()));
+                    if (ps == PS::Parked && lastPark != PS::Parked)
+                        notifBar.NotifyInfo(L"Parked: tracking off");
+                    lastPark = ps;
+                }
+                if (park.parked() && mount && mount->IsConnected()) {
+                    double pAlt = 0, pAz = 0;
+                    if (mount->GetAltAz(pAlt, pAz)) park.WatchPosition(pAlt, pAz);
+                }
+                // A hand recording of a section the map's GOTO went to.
+                if (moonRec.donePending) {
+                    moonRec.donePending = false;
+                    const std::string sec = moonRec.manual;
+                    moonRec.manual.clear();
+                    if (moonRec.doneNormal && !sec.empty() && capturer.FramesRecorded() > 0 &&
+                        !moonMap.runner.Running())
+                        moonMap.Mark(sec, moonRec.donePath, capturer.FramesRecorded());
+                }
+                // The terminator moves half a degree an hour.
+                if (now - lastMoonMapSky > std::chrono::seconds(30)) {
+                    lastMoonMapSky = now;
+                    if (moonMap.HasProject() && !moonMap.runner.Running()) {
+                        moonMap.RefreshSky();
+                        moonMapWindow.Refresh();
+                    }
+                }
             }
 
             // GoTo panel — refresh planet positions and slew status.
@@ -7963,13 +10700,16 @@ static int RunApp(bool useEmulator) {
             // Centroid tracker — dispatch callbacks on main thread
             if (tracker.Stage() != raduk::core::AcquisitionStage::Off)
                 tracker.Tick();
+                stepWide();   // phase 157.0c: back to the profile's frame when it ends
 
             // Camera — always update (never blocks)
             statusBar.SetCameraStats(
                 stats.fps.load(),
                 (int)stats.droppedFrames.load(),
                 cam.IsOpen() ? cam.GetTemperatureC() : 0.0f,
-                roiWidth, roiHeight, 8);
+                // roiBits, not 8: the bar said RAW8 all night on 2026-11-22
+                // while 16-bit files were written (the recording reads roiBits).
+                roiWidth, roiHeight, roiBits);
 
             // Phase 58: surface camera faults (USB drop / wedge) once per
             // transition — CaptureThread keeps retrying recovery itself.
@@ -7983,8 +10723,8 @@ static int RunApp(bool useEmulator) {
                         slog.Camera("FAULT: frames stopped — auto-recovery running");
                     } else {
                         Log("[CAMERA] Recovered — frames flowing again\n");
-                        slog.Camera("Recovered after fault (%u restarts)",
-                                    stats.restarts.load());
+                        slog.Camera("Recovered after fault (%u restarts, %u re-opened after unplug)",
+                                    stats.restarts.load(), stats.reconnects.load());
                     }
                 }
             }
@@ -8000,6 +10740,32 @@ static int RunApp(bool useEmulator) {
                 if (++mountTick % 4 == 0) {  // still gate at 2s for ASCOM
                     double ra = 0, dec = 0;
                     if (mount->GetRADec(ra, dec)) {
+                        // Phase 175.1: after a hand-back, the mount should hold
+                        // its RA/Dec; say so if it does not.
+                        {
+                            static raduk::core::HandBackWatch hbw;
+                            static unsigned seenHandBacks = 0;
+                            const double tNowSec = std::chrono::duration<double>(
+                                std::chrono::steady_clock::now().time_since_epoch()).count();
+                            if (tracker.HandBackCount() != seenHandBacks) {
+                                seenHandBacks = tracker.HandBackCount();
+                                hbw.Start(ra, dec, tNowSec);
+                            }
+                            switch (hbw.Tick(ra, dec, tNowSec)) {
+                            case raduk::core::HandBackWatch::Result::Moving:
+                                Log("[GUIDE] after the hand-back the mount moved %.0f\" in under a minute: "
+                                    "it is not tracking as it says\n", hbw.MovedArcsec());
+                                slog.Mount("Mount moving after tracking was handed back (%.0f\")", hbw.MovedArcsec());
+                                notifBar.NotifyWarn(L"The mount is moving after tracking was handed back: "
+                                                    L"press STOP, then turn tracking on at the hand control");
+                                break;
+                            case raduk::core::HandBackWatch::Result::Held:
+                                Log("[GUIDE] after the hand-back the mount held (%.0f\" in a minute)\n",
+                                    hbw.MovedArcsec());
+                                break;
+                            default: break;
+                            }
+                        }
                         statusBar.SetMountStats(
                             IMount::FormatRA(ra),
                             IMount::FormatDec(dec),
@@ -8008,7 +10774,12 @@ static int RunApp(bool useEmulator) {
                             // claim about the hardware we cannot support, and
                             // it sent a whole session chasing a tracking bug
                             // that was really a comms failure.
-                            mount->TrackingModeKnown()
+                            // 2026-11-22: and "APP (lock)" while PLANET LOCK
+                            // drives the axes with the hand control OFF on
+                            // purpose (core/TrackingState.h).
+                            tracker.IsAppDriving()
+                                ? std::string("APP (lock)")
+                                : mount->TrackingModeKnown()
                                 ? std::string(IMount::TrackingModeName(mount->GetTrackingMode()))
                                 : std::string("UNKNOWN"),
                             true);
@@ -8131,6 +10902,7 @@ static int RunApp(bool useEmulator) {
                     }
                     if (alt >= 0.0f) {
                         preview.SetMountAltitude(alt);
+                        g_focusAltDeg.store((float)alt);   // phase 174.0
                         auto adcResult = raduk::core::ADCAssistant::Compute(alt);
                         auto adcText   = raduk::core::ADCAssistant::SuggestionText(adcResult);
                         wchar_t adcBuf[64];
@@ -8296,41 +11068,45 @@ static int RunApp(bool useEmulator) {
                     capturer.Config().outputDir);
                 sd.sky          = skyTracker.Evaluate();
 
-                // Leoben's weather: into the status window, and -- when
-                // fresh -- into the ADC model as the real air above the
-                // scope, reduced from sea-level to station pressure.
+                // The weather (phase 165.2: from whichever source
+                // WeatherSource picks): into the status window, and -- when
+                // fresh with pressure and temperature -- into the ADC model
+                // as the real air above the scope, reduced from sea level
+                // to station pressure.
                 {
-                    const auto ls = leoben.Get();
                     const int64_t nowU = (int64_t)std::time(nullptr);
+                    const wx::SiteWeather cw = weatherNow(nowU);
                     auto& w = sd.wx;
-                    w.configured = ls.state != raduk::net::LeobenClient::State::Off;
-                    w.fresh = raduk::net::LeobenFresh(ls.last, nowU);
-                    if (w.fresh) {
-                        const auto& c = ls.last;
-                        w.ageMin   = (int)((nowU - c.fetchedUnix) / 60);
-                        w.score    = c.imagingScore;
-                        w.cloudPct = c.cloudPct;
-                        w.windMph  = c.windMph;
-                        w.tempF    = c.tempF;
-                        strncpy_s(w.verdict, c.goNoGo.c_str(), _TRUNCATE);
-                        strncpy_s(w.dewRisk, c.dewRisk.c_str(), _TRUNCATE);
-                        const double stHpa = raduk::net::StationPressureHpa(
-                            c.PressureMslHpa(), RigConfig::Get().siteElevationM, c.TempC());
-                        raduk::core::ADCAssistant::SetLiveAir(stHpa, c.TempC() + 273.15,
-                                                              c.fetchedUnix);
-                        if (!leobenAirLogged) {
-                            Log("[LEOBEN] ADC now uses live air: %.1f hPa at the site "
-                                "(%.1f at sea level), %.1f C\n",
-                                stHpa, c.PressureMslHpa(), c.TempC());
-                            leobenAirLogged = true;
+                    w.configured = cw.configured;
+                    w.fresh = cw.fresh;
+                    const wx::StatusRowText row = wx::StatusRow(cw, nowU);
+                    strncpy_s(w.line, row.bar.c_str(), _TRUNCATE);
+                    strncpy_s(w.air, row.air.c_str(), _TRUNCATE);
+                    strncpy_s(w.dewRisk, cw.dewRisk.c_str(), _TRUNCATE);
+                    strncpy_s(w.verdict, cw.verdict.c_str(), _TRUNCATE);
+                    w.score  = cw.imagingScore;
+                    w.ageMin = cw.fresh ? (int)((nowU - cw.fetchedUnix) / 60) : -1;
+                    const auto stHpa = cw.fresh ? cw.StationHpa(RigConfig::Get().siteElevationM)
+                                                : std::optional<double>{};
+                    if (stHpa) {
+                        raduk::core::ADCAssistant::SetLiveAir(*stHpa, *cw.tempC + 273.15,
+                                                              cw.fetchedUnix);
+                        if (!wxAirLogged) {
+                            Log("[WX] ADC now uses live air (%s): %.1f hPa at the site "
+                                "(%.1f at sea level), %.1f C\n", cw.source.c_str(),
+                                *stHpa, *cw.pressureMslHpa, *cw.tempC);
+                            wxAirLogged = true;
                         }
-                    } else {
-                        strncpy_s(w.state, raduk::net::LeobenClient::StateText(ls.state), _TRUNCATE);
-                        if (ls.last.valid) strncpy_s(w.state, "last reading is stale", _TRUNCATE);
-                        if (leobenAirLogged) {
-                            Log("[LEOBEN] No fresh reading - ADC back on the standard atmosphere\n");
-                            leobenAirLogged = false;
-                        }
+                    } else if (wxAirLogged) {
+                        Log("[WX] No fresh air reading - ADC back on the standard atmosphere\n");
+                        wxAirLogged = false;
+                    }
+                    // "both": the parity line every 10 minutes, when both
+                    // sources have a fresh reading to compare.
+                    if (wxMode == wx::WeatherMode::Both && nowU >= wxCmpNext) {
+                        wxCmpNext = nowU + 600;
+                        const std::string cmp = wx::WxCompareLine(wxInternal(nowU), wxLeoben(nowU));
+                        if (!cmp.empty()) slog.WxCmp("%s", cmp.c_str());
                     }
                 }
 
@@ -8455,6 +11231,26 @@ static int RunApp(bool useEmulator) {
                 adcAlignWindow.Update(ad);
             }
 
+            // 2026-11-24: a stop whose drain is still running finishes here,
+            // on this thread, and the panel says FLUSHING until it does.
+            {
+                const bool wasFlushing = controls.Flushing();
+                if (capturer.ServiceStop())
+                    Log("[REC] flush finished: the recording is closed\n");
+                const bool flushing = capturer.Flushing();
+                controls.SetFlushStatus(flushing, flushing
+                    ? raduk::core::FlushLine(capturer.FlushPending(), capturer.FlushStartPending(),
+                                             capturer.FlushElapsedSec())
+                    : std::wstring());
+                if (wasFlushing && !flushing) notifBar.NotifyInfo(L"Recording written to disk");
+            }
+            // 2026-11-24: the owner's own limit back once the recording
+            // that ran to the derotation window has ended.
+            if (ownLimit.active && !capturer.IsRecording()) {
+                ownLimit.active = false;
+                controls.SetCaptureLimit(ownLimit.byFrames, ownLimit.frames, ownLimit.sec);
+                Log("[DEROT] limit back to %u frames / %.0f s\n", ownLimit.frames, ownLimit.sec);
+            }
             // Capture status panel
             bool limitByFrames = (capturer.GetLimitType() == LimitType::Frames);
             controls.UpdateCaptureStatus(
@@ -8511,7 +11307,7 @@ static int RunApp(bool useEmulator) {
                 // Warn if frames were dropped
                 if (capturer.FramesDropped() > 0) {
                     wchar_t wbuf[128];
-                    swprintf(wbuf, 128, L"\u26A0 %u frames dropped — reduce USB BW or exposure",
+                    swprintf(wbuf, 128, L"\u26A0 %u frames dropped — the disk did not keep up",   // write-buffer overruns (157.0d), not USB
                              capturer.FramesDropped());
                     notifBar.NotifyWarn(wbuf);
                 }
@@ -8563,14 +11359,61 @@ static int RunApp(bool useEmulator) {
                     telemetry.eaf_temp     = focuser.GetTemperature();
                     telemetry.eaf_moving   = focuser.IsMoving();
                 }
+                // Phase 157.0e: Dash's focuser-trust card.
+                telemetry.eaf_trusted        = !focuser.IsOpen() || focuser.PositionTrusted();
+                telemetry.eaf_saved_position = focuser.IsOpen() ? focuser.SavedPosition() : -1;
+                telemetry.eaf_trust_problem  = telemetry.eaf_trusted ? std::string() : focuser.TrustProblem();
+                // Phase 165.4: the weather the app uses, for Dash to show
+                // rather than fetch its own; and the offline switch, so Dash
+                // asks the internet nothing when the app does not.
+                {
+                    const int64_t nowU = (int64_t)std::time(nullptr);
+                    const wx::SiteWeather cw = weatherNow(nowU);
+                    const double nan = std::numeric_limits<double>::quiet_NaN();
+                    auto v = [&](const std::optional<double>& o) { return o ? *o : nan; };
+                    telemetry.wx_configured   = cw.configured;
+                    telemetry.wx_fresh        = cw.fresh;
+                    telemetry.wx_source       = cw.source;
+                    telemetry.wx_state        = cw.state;
+                    telemetry.wx_age_min      = cw.fresh ? (int)((nowU - cw.fetchedUnix) / 60) : -1;
+                    telemetry.wx_fetched_unix = cw.fresh ? cw.fetchedUnix : 0;
+                    telemetry.wx_cloud_pct    = v(cw.cloudPct);
+                    telemetry.wx_temp_c       = v(cw.tempC);
+                    telemetry.wx_humidity_pct = v(cw.humidityPct);
+                    telemetry.wx_wind_ms      = v(cw.windMs);
+                    telemetry.wx_gust_ms      = v(cw.gustMs);
+                    telemetry.wx_dew_c        = v(cw.dewPointC);
+                    telemetry.wx_msl_hpa      = v(cw.pressureMslHpa);
+                    telemetry.wx_seeing_7timer = v(cw.seeing7Timer);
+                    telemetry.wx_dew_risk     = cw.dewRisk;
+                    telemetry.wx_verdict      = cw.verdict;
+                    telemetry.wx_score        = cw.imagingScore;
+                    telemetry.net_offline     = RigConfig::Get().offline != 0;
+                }
+                // Phase 156.2a: park.
+                telemetry.park_state  = raduk::app::ParkController::Name(park.state());
+                telemetry.park_reason = park.reason();
+                telemetry.park_set    = !RigConfig::Get().skyParkAltAz.empty();
+                // Phase 156.2a: the sky run.
+                {
+                    std::string ref;
+                    for (const auto& x : skyRun.Refusals()) ref += (ref.empty() ? "" : "; ") + x;
+                    telemetry.skyrun_phase    = raduk::app::SkyRunController::PhaseName(skyRun.phase());
+                    telemetry.skyrun_step     = skyRun.StepText();
+                    telemetry.skyrun_refusals = ref;
+                    telemetry.skyrun_rows     = skyRun.PlanRows();
+                    telemetry.skyrun_reason   = skyRun.Supervisor().StopReason();
+                }
 
                 if (mount && mount->IsConnected()) {
                     double ra=0, dec=0;
                     mount->GetRADec(ra, dec);
                     telemetry.mount_ra       = IMount::FormatRA(ra);
                     telemetry.mount_dec      = IMount::FormatDec(dec);
-                    telemetry.mount_tracking = IMount::TrackingModeName(
-                                                  mount->GetTrackingMode());
+                    // Dash shows the same as the app's status bar (166's rule).
+                    telemetry.mount_tracking = tracker.IsAppDriving()
+                        ? "APP_LOCK"
+                        : IMount::TrackingModeName(mount->GetTrackingMode());
                 }
 
                 telemetry.recording        = capturer.IsRecording();
@@ -8583,6 +11426,65 @@ static int RunApp(bool useEmulator) {
                 telemetry.output_dir   = cfg.outputDir;
                 telemetry.file_prefix  = cfg.filePrefix;
                 telemetry.limit_frames = cfg.limitFrames;
+
+                // Phase 163: the night plan, for Dash. Rows are
+                // "slew|runs|target|why|state", one a visit or a target
+                // not planned, joined by ';'.
+                {
+                    auto join = [](const std::vector<std::string>& v) {
+                        std::string out;
+                        for (const auto& x : v) { if (!out.empty()) out += '|'; out += x; }
+                        return out;
+                    };
+                    telemetry.nightplan_running    = nightPlan.runner.Running();
+                    telemetry.nightplan_state      = nightPlan.StateLine();
+                    telemetry.nightplan_target     = nightPlan.CurrentTarget();
+                    telemetry.nightplan_ticked     = join(gotoPanel.NightTicked());
+                    telemetry.nightplan_candidates = join(gotoPanel.NightCandidates());
+                    telemetry.nightplan_paused     = nightPlan.Paused();   // 163b
+                    std::string rows;
+                    // ';' and '|' are the separators: none may be inside a field.
+                    auto field = [](std::string t) {
+                        for (auto& ch : t) if (ch == ';' || ch == '|') ch = ',';
+                        return t;
+                    };
+                    for (const auto& r : nightPlan.Rows()) {
+                        if (!rows.empty()) rows += ';';
+                        rows += field(r.slew) + "|" + field(r.runs) + "|" + field(r.name) + "|" +
+                                field(r.why) + "|" + field(r.state);
+                    }
+                    telemetry.nightplan_rows = rows;
+                }
+
+                // Phase 162: the Moon map, for Dash.
+                telemetry.moonmap_name.clear();
+                telemetry.moonmap_cells.clear();
+                telemetry.moonmap_side = telemetry.moonmap_captured = 0;
+                telemetry.moonmap_total = telemetry.moonmap_lit = 0;
+                telemetry.moonmap_ready = false;
+                telemetry.moonmap_running = moonMap.runner.Running();
+                telemetry.moonmap_section = moonMap.CurrentSection();
+                telemetry.moonmap_phase =
+                    raduk::core::MoonMapRunner::PhaseName(moonMap.runner.State());
+                telemetry.moonmap_selected = moonMap.Selected();
+                if (moonMap.HasProject()) {
+                    const auto& mp = moonMap.Active();
+                    telemetry.moonmap_name     = mp.Name();
+                    telemetry.moonmap_side     = mp.PerSide();
+                    telemetry.moonmap_captured = mp.Captured();
+                    telemetry.moonmap_total    = mp.Total();
+                    telemetry.moonmap_lit      = moonMap.CapturableNow();
+                    telemetry.moonmap_ready    = mp.Complete();
+                    const bool sky = moonMap.HaveSky();
+                    for (size_t i = 0; i < mp.Sections().size(); ++i) {
+                        char ch = 'D';
+                        if (mp.IsCaptured(mp.Sections()[i].id)) ch = 'C';
+                        else if (sky && moonMap.Sky((int)i).Capturable()) ch = 'L';
+                        else if (sky && moonMap.Sky((int)i).visible &&
+                                 moonMap.Sky((int)i).litFraction > 0.0) ch = 'T';
+                        telemetry.moonmap_cells += ch;
+                    }
+                }
 
                 if (lastAnalysis.valid) {
                     telemetry.seeing_score = lastAnalysis.seeingScore;
@@ -8597,6 +11499,9 @@ static int RunApp(bool useEmulator) {
                     telemetry.planet_lock  = (stage == raduk::core::AcquisitionStage::Centering ||
                                               stage == raduk::core::AcquisitionStage::Locked);
                     telemetry.drift_ra_as  = tracker.DriftRA();
+                    telemetry.roi_w        = roiWidth;          // 157.0c
+                    telemetry.roi_h        = roiHeight;
+                    telemetry.acquire_wide = wideAcq.Wide();
                     telemetry.drift_dec_as = tracker.DriftDec();
                 }
 
@@ -8686,10 +11591,52 @@ static int RunApp(bool useEmulator) {
                         preview.QuickLookReason());
             }
 
+            darkRun.Tick(darkNow());   // phase 173
+            // Phase 174.0: the conditions a sweep starts from (held while one
+            // runs), and the owner's hand moves after one.
+            {
+                namespace fh = raduk::core::focushist;
+                const bool afBusy = core.afCtl.Busy();
+                fh::Followup fu;
+                bool done = false;
+                {
+                    std::lock_guard<std::mutex> lk(focusCtx.mx);
+                    if (!afBusy) {
+                        auto& c = focusCtx.at;
+                        c.target = targetNow();
+                        c.filter = raduk::core::RigConfig::Get().filterName;
+                        const auto* ap = profiles.Active();
+                        c.profile = ap ? ap->name : "";
+                        c.exposureMs = cam.IsOpen() ? cam.GetControlValue(ControlId::ExposureUs) / 1000.0 : NAN;
+                        c.gain = cam.IsOpen() ? (double)cam.GetControlValue(ControlId::Gain) : NAN;
+                        c.width = roiWidth; c.height = roiHeight; c.bitDepth = roiBits;
+                        c.focuserTempC = focuser.IsOpen() ? (double)focuser.GetTemperature() : NAN;
+                        c.sensorTempC = cam.IsOpen() ? (double)cam.GetTemperatureC() : NAN;
+                        c.altDeg = (double)g_focusAltDeg.load();
+                        c.seeing = lastAnalysis.valid ? (double)lastAnalysis.seeingScore : NAN;
+                        c.sharpnessPct = lastAnalysis.valid ? (double)lastAnalysis.sharpnessPct : NAN;
+                    }
+                    done = focusFollow.Tick((int64_t)std::time(nullptr), afBusy,
+                                            focuser.IsOpen() ? focuser.GetPosition() : 0,
+                                            lastAnalysis.valid ? (double)lastAnalysis.sharpnessPct : NAN, fu);
+                }
+                if (done) {
+                    appendFocusLine(fh::FollowupJson(fu));
+                    Log("[FOCUSHIST] after sweep %s: %zu hand rest(s), settled at %d\n", fu.sweepId.c_str(),
+                        fu.rests.size(), fu.rests.empty() ? fu.sweepResult : fu.rests.back().pos);
+                }
+            }
             lastReadout = now;
         }
     });
 
+    // Phase 174.0: a followup still open is written as it stands.
+    {
+        raduk::core::focushist::Followup fu;
+        bool done;
+        { std::lock_guard<std::mutex> lk(focusCtx.mx); done = focusFollow.Close("app closing", fu); }
+        if (done) appendFocusLine(raduk::core::focushist::FollowupJson(fu));
+    }
     // ── Cleanup ────────────────────────────────────────────────
     Log("\nShutting down...\n");
     gotoPanel.StopSatellite("closing");
@@ -8726,23 +11673,32 @@ static int RunApp(bool useEmulator) {
                           eafPos, eafTemp, lastRA, lastDec);
     }
 
+    // Phase 156.4 (the owner, 2026-11-21): a normal night can go to Claude
+    // Code too. The hand-off is the owner's to start, so the log says the
+    // exact command, for the night that is ending. (After the next launch
+    // this log is raduk_log.prev.txt.)
+    {
+        SYSTEMTIME lt; GetLocalTime(&lt);
+        const std::string night = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
+        Log("[NIGHT] to hand tonight to Claude: python tools\\sky_handoff.py \"%s\\field-results\\%s\" --night %s"
+            " --log \"%s\" --logs \"%s\" --captures \"%s\" --rig \"%s\"\n",
+            raduk::core::Paths::Root().c_str(), night.c_str(), night.c_str(),
+            raduk::core::Paths::LogFile().c_str(), raduk::core::Paths::Logs().c_str(),
+            controls.GetOutputDir().c_str(), raduk::core::RigConfig::PublicIniPath().c_str());
+    }
     leoben.Stop();
+    skyWx.Stop();
+    writeValidation();   // phase 155.4: the night so far
     previewStreamer.Stop();   // its sink sends through wsServer
     wsServer.Stop();
 
     // Shut down Phase 50 AI before hardware teardown
     aiChat.Destroy();
 
-    // Unhook the recorder from the capture thread FIRST.
-    //
-    // `capture` is declared before `capturer`, so on scope exit
-    // `capturer` is destroyed first and ~CaptureThread() then joins a
-    // thread whose sink still points at it. The explicit capture.Stop()
-    // further down covers the normal path, but clearing the sink here
-    // makes the ordering requirement independent of it.
-    capture.SetFrameSink(nullptr);
-
-    if (capturer.IsRecording()) capturer.StopRecording(false);  // app shutting down - do not auto-stack
+    // Unhook the recorder from the capture thread FIRST, then end any
+    // run (not normal: no auto-stack). In AppCore since phase 157.0d, so
+    // the fault test quits mid-run through this same code.
+    core.StopForExit();
     tracker.Reset();
     analyzer.Stop();
     statusBar.Release();
@@ -8761,6 +11717,8 @@ static int RunApp(bool useEmulator) {
     slog.System("Done");
     Log("Goodbye.\n");
     if (g_log) fclose(g_log);
+    // The drain hook reads the window; it must not outlive it.
+    capturer.SetDrainWaitHook(nullptr);
     // Phase 125: the scenario's verdict is the exit code.
     if (g_scenario) return g_scenario->Passed() ? 0 : 1;
     return 0;
@@ -8838,7 +11796,50 @@ static int SetUpScenario(const wchar_t* scriptPathW, raduk::core::ScenarioRunner
 }
 #endif
 
+// 2026-11-28: RadukCapture.exe --tool <name> [args...] runs one of the
+// command-line tools (core/ToolRunner.h) with no window and exits with its
+// code, writing what it says to stdout (a pipe, a redirect, or the console
+// it was started from). For scripts such as tools/focus_mcp.py; at the
+// scope the TOOLS button does the same. Returns -1 when not asked.
+static int RunToolFromCommandLine() {
+    int argc = 0;
+    LPWSTR* wargv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!wargv || argc < 3 || wcscmp(wargv[1], L"--tool") != 0) { if (wargv) LocalFree(wargv); return -1; }
+    auto narrow = [](const wchar_t* w) {
+        const int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
+        std::string s(n > 0 ? n - 1 : 0, '\0');
+        if (n > 1) WideCharToMultiByte(CP_UTF8, 0, w, -1, s.data(), n, nullptr, nullptr);
+        return s;
+    };
+    const std::string name = narrow(wargv[2]);
+    std::vector<std::string> args;
+    for (int i = 3; i < argc; ++i) args.push_back(narrow(wargv[i]));
+    LocalFree(wargv);
+    namespace tl = raduk::core::tools;
+    tl::ToolOut o;
+    int rc = 2;
+    if      (name == "fits2ser")         rc = tl::RunFits2Ser(args, o);
+    else if (name == "ser_drop_audit")   rc = tl::RunSerDropAudit(args, o);
+    else if (name == "phemu_lightcurve") rc = tl::RunPhemuLightcurve(args, o);
+    else if (name == "focus_replay")     rc = tl::RunFocusReplay(args, o);
+    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve or focus_replay\n";
+    // A GUI program has no console of its own: write to the inherited
+    // handle when there is one, else to the console it was started from.
+    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
+    if ((!h || h == INVALID_HANDLE_VALUE) && AttachConsole(ATTACH_PARENT_PROCESS))
+        h = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (h && h != INVALID_HANDLE_VALUE) {
+        DWORD wrote = 0;
+        WriteFile(h, o.text.data(), (DWORD)o.text.size(), &wrote, nullptr);
+    }
+    return rc;
+}
+
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    {   // before any window, DPI or font setup: a tool run has none
+        const int toolRc = RunToolFromCommandLine();
+        if (toolRc >= 0) return toolRc;
+    }
     // Declare Per-Monitor DPI awareness so Direct2D coordinates and Win32 pixel
     // measurements stay in sync. Without this, Windows virtualizes coordinates
     // on high-DPI displays (e.g. 125%/150% scaling), causing the preview image

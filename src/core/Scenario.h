@@ -54,6 +54,11 @@
 //  earlier expect has used. Lines from one action can come in either
 //  order -- two things logged in the same instant often do -- and a line
 //  that repeats, like a second "Recording started", needs a second one.
+//  Phase 178.1: `fit NAME` measures the text of every label, button and
+//  check box in every visible window against the control's own size and
+//  logs "[FIT] clipped: ..." for each that does not fit, then
+//  "[FIT] NAME: N clipped of M checked". `absent 1 [FIT] clipped` after it
+//  makes it a gate.
 //  `absent S TEXT` fails if such a line has appeared since the last
 //  action, or appears within S seconds.
 //
@@ -74,7 +79,7 @@
 namespace raduk::core {
 
 struct ScenarioStep {
-    enum class Kind { Wait, Press, Key, Goto, Tab, Expect, Absent, Shot, Note, Type, ArmPass };
+    enum class Kind { Wait, Press, Key, Goto, Tab, Expect, Absent, Shot, Note, Type, ArmPass, Fit };
     Kind        kind = Kind::Wait;
     double      sec  = 0.0;
     std::string text;
@@ -82,7 +87,7 @@ struct ScenarioStep {
 };
 
 struct ScenarioAction {
-    enum class Kind { None, Press, Key, Goto, Tab, Shot, Finish, Type, ArmPass };
+    enum class Kind { None, Press, Key, Goto, Tab, Shot, Finish, Type, ArmPass, Fit };
     Kind        kind = Kind::None;
     std::string arg;
 };
@@ -160,8 +165,9 @@ public:
                 if (rest.empty()) return bad("needs a key");
                 s.text = (word == "keydown" ? "+" : "-") + rest;
             } else if (word == "press" || word == "key" || word == "goto" || word == "tab" ||
-                       word == "shot" || word == "note") {
-                s.kind = word == "press" ? ScenarioStep::Kind::Press
+                       word == "shot" || word == "note" || word == "fit") {
+                s.kind = word == "fit"   ? ScenarioStep::Kind::Fit      // phase 178.1
+                       : word == "press" ? ScenarioStep::Kind::Press
                        : word == "key"   ? ScenarioStep::Kind::Key
                        : word == "goto"  ? ScenarioStep::Kind::Goto
                        : word == "tab"   ? ScenarioStep::Kind::Tab
@@ -253,11 +259,14 @@ public:
                              : s.kind == ScenarioStep::Kind::Tab     ? ScenarioAction::Kind::Tab
                              : s.kind == ScenarioStep::Kind::Type    ? ScenarioAction::Kind::Type
                              : s.kind == ScenarioStep::Kind::ArmPass ? ScenarioAction::Kind::ArmPass
+                             : s.kind == ScenarioStep::Kind::Fit     ? ScenarioAction::Kind::Fit
                                                                      : ScenarioAction::Kind::Shot;
                     act.arg = s.text;
                     Pass("");
                     StartStep(now);
-                    if (act.kind != ScenarioAction::Kind::Shot) {
+                    // A shot or a fit check looks; it does not act, so the
+                    // lines an expect may match still count from the last action.
+                    if (act.kind != ScenarioAction::Kind::Shot && act.kind != ScenarioAction::Kind::Fit) {
                         std::lock_guard<std::mutex> lk(m_mu);
                         m_anchor = m_events.size();
                     }
@@ -348,6 +357,7 @@ private:
             case ScenarioStep::Kind::Note:   return "note " + s.text;
             case ScenarioStep::Kind::Type:   return "type " + s.text;
             case ScenarioStep::Kind::ArmPass: return "arm-pass " + s.text;
+            case ScenarioStep::Kind::Fit:    return "fit " + s.text;
         }
         return "";
     }

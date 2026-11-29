@@ -10,6 +10,7 @@
 #endif
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
 #include "core/SkyConditions.h"
 #include <windows.h>
 #include <uxtheme.h>
@@ -24,8 +25,10 @@
 #include <algorithm>
 #include <atomic>
 #include "core/IMount.h"
+#include "core/TrackingState.h"
 #include "core/RigConfig.h"
 #include "MotionMonitor.h"
+#include "Tooltips.h"         // phase 181
 
 #pragma comment(lib, "uxtheme.lib")
 #pragma comment(lib, "comctl32.lib")
@@ -42,6 +45,8 @@ public:
 
     // ── Setup ─────────────────────────────────────────────────
     void SetMount(raduk::core::IMount* m) { m_mount = m; }
+    // True while PLANET LOCK drives the axes (CentroidTracker::IsAppDriving).
+    void SetAppDrivingQuery(std::function<bool()> q) { m_appDriving = std::move(q); }
 
     // rate is the panel's selected jog rate (5/7/8/9) at press time.
     void SetJogCallback(std::function<void(int axis, int dir, bool start, int rate)> cb) {
@@ -60,6 +65,54 @@ public:
     }
     void SetEmergencyStopCallback(std::function<void()> cb) {
         m_onEmergencyStop = cb;
+    }
+    void SetParkCallback(std::function<void()> cb) { m_onPark = std::move(cb); }
+    // Phase 176.4: the alignment star nearest a position (J2000) that is
+    // above minAltDeg now, for "ALIGN on a bright star near it" advice.
+    // altOf(raH, decDeg) returns that star's altitude now.
+    static bool NearestAlignStar(double raH, double decDeg, double minAltDeg,
+                                 const std::function<double(double, double)>& altOf,
+                                 std::string& name, double& sepDeg) {
+        const double D = 3.14159265358979 / 180.0;
+        bool found = false;
+        for (const auto& s : ALIGN_STARS) {
+            if (altOf(s.ra_h, s.dec_deg) < minAltDeg) continue;
+            const double c = std::sin(decDeg * D) * std::sin(s.dec_deg * D)
+                           + std::cos(decDeg * D) * std::cos(s.dec_deg * D)
+                             * std::cos((raH - s.ra_h) * 15.0 * D);
+            const double d = std::acos(c > 1 ? 1 : (c < -1 ? -1 : c)) / D;
+            if (!found || d < sepDeg) { sepDeg = d; name = s.name; found = true; }
+        }
+        return found;
+    }
+    // Phase 176.5: LOCATE. Fired on press; the caller starts or stops the
+    // search. The caller keeps the button's state current: enabled only
+    // with a map target and no centroid or lock (or while a search runs,
+    // so it can be pressed again to stop it), and its label.
+    void SetLocateCallback(std::function<void()> cb) { m_onLocate = std::move(cb); }
+    // Phase 181: F1 opens the Help at the showing tip's section.
+    void SetHelpCallback(std::function<void(const std::string&)> cb) { m_onHelp = std::move(cb); }
+    void SetLocateState(bool enabled, const std::wstring& label) {
+        if (!m_btnLocate) return;
+        if (enabled != m_locateEnabled) {
+            m_locateEnabled = enabled;
+            EnableWindow(m_btnLocate, enabled ? TRUE : FALSE);
+            InvalidateRect(m_btnLocate, nullptr, FALSE);
+        }
+        if (label != m_locateLabel) {
+            m_locateLabel = label;
+            SetWindowTextW(m_btnLocate, label.c_str());
+            InvalidateRect(m_btnLocate, nullptr, FALSE);
+        }
+    }
+    // Phase 166.2: park's state on its own button (PARK, PARKING..., PARKED,
+    // PARK FAILED, or PARK (unset) with no SkyParkAltAz), so the app shows
+    // what Dash shows. Rewritten only when it changes.
+    void SetParkLabel(const std::wstring& text) {
+        if (!m_btnPark || text == m_parkLabel) return;
+        m_parkLabel = text;
+        SetWindowTextW(m_btnPark, text.c_str());
+        InvalidateRect(m_btnPark, nullptr, FALSE);
     }
     // Fired when user picks an alignment star.
     // Caller should: mount->SyncRADec(ra,dec) + skyMap.SetMountPosition(ra,dec,true)
@@ -110,7 +163,15 @@ public:
 
         if (!m_hwnd) return false;
 
-        BuildControls();
+        // Phase 178.2: the window is as tall as its rows, measured as they
+        // are laid out, not a fixed 400 that each new row had to squeeze into.
+        {
+            const int contentBottom = BuildControls();
+            RECT fit = { 0, 0, CLIENT_W, contentBottom + MARGIN };
+            AdjustWindowRectEx(&fit, style, FALSE, exStyle);
+            SetWindowPos(m_hwnd, nullptr, 0, 0, fit.right - fit.left, fit.bottom - fit.top,
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
         {
             chrome::Flags cf;
             cf.minimize = false;
@@ -124,6 +185,7 @@ public:
             WindowChrome::Install(m_hwnd, cf, io);
         }
         UpdateRateButtons();
+        AddTips();   // after the chrome has shifted the controls into place
         SetTimer(m_hwnd, TIMER_READOUT, 500, nullptr);
         return true;
     }
@@ -161,12 +223,16 @@ public:
             swprintf(buf, 64, L"Dec %s%02d\u00B0 %02d' %02d\"", neg?L"-":L"+", dd, dm, ds);
             SetText(m_lblDec, buf);
         }
+        // 2026-11-22: the hand control reads OFF while PLANET LOCK drives
+        // the axes; say who is following the sky (core/TrackingState.h).
         auto mode = m_mount->GetTrackingMode();
-        const wchar_t* trkText =
-            (mode == raduk::core::IMount::OFF)     ? L"TRK: OFF"    :
+        const wchar_t* modeText =
             (mode == raduk::core::IMount::ALT_AZ)  ? L"TRK: ALT/AZ" :
             (mode == raduk::core::IMount::EQ_NORTH)? L"TRK: EQ N"   : L"TRK: EQ S";
-        SetText(m_lblTrk, trkText);
+        const auto who = raduk::core::WhoSteers(true, m_mount->TrackingModeKnown(),
+                                                mode == raduk::core::IMount::OFF,
+                                                m_appDriving && m_appDriving());
+        SetText(m_lblTrk, raduk::core::TrkLabel(who, modeText));
         if (m_btnAlign) InvalidateRect(m_btnAlign, nullptr, FALSE);
     }
 
@@ -194,7 +260,12 @@ private:
     //
     // Layout ends with the motion plot at y=300..356; MARGIN below it.
     static constexpr int CLIENT_W = 270;
+    // Phase 178.2: only the first guess; Create() sizes the window to its
+    // rows (BuildControls returns where the last one ends).
     static constexpr int CLIENT_H = 400;
+    // Every label here is shown in the chrome's STRONG font (16 px), whose
+    // line is about 20 px; a 16 px tall label cut its descenders off.
+    static constexpr int kLineH = 22;
     static constexpr int MARGIN = 8;
     static constexpr int TIMER_READOUT = 1;
 
@@ -206,7 +277,9 @@ private:
         ID_LBL_SKY, ID_CANVAS_SKY,
         ID_BTN_ALIGN,
         ID_CANVAS_MOTION,
+        ID_BTN_PARK,
         ID_LBL_RA, ID_LBL_DEC, ID_LBL_TRK,
+        ID_BTN_LOCATE,
         // Align popup
         ID_ALIGN_LIST   = 200,
         ID_ALIGN_OK     = 201,
@@ -539,12 +612,12 @@ private:
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
         HWND ok = CreateWindowExW(0, L"BUTTON", L"\u2713  Align Here",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             6, ph - 34, 134, 26,
             popup, (HMENU)(INT_PTR)ID_ALIGN_OK,
             GetModuleHandle(nullptr), nullptr);
         HWND can = CreateWindowExW(0, L"BUTTON", L"\u2716  Cancel",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             144, ph - 34, 134, 26,
             popup, (HMENU)(INT_PTR)ID_ALIGN_CANCEL,
             GetModuleHandle(nullptr), nullptr);
@@ -595,6 +668,11 @@ private:
         case WM_CLOSE:
             DestroyWindow(hwnd);
             return 0;
+        case WM_DRAWITEM: {   // phase 178.3b: the popup's two buttons
+            auto* dis = reinterpret_cast<const DRAWITEMSTRUCT*>(lp);
+            if (dis && dis->CtlType == ODT_BUTTON) { DrawFlatButton(dis); return TRUE; }
+            break;
+        }
         case WM_CTLCOLORLISTBOX:
         case WM_CTLCOLORBTN:
         case WM_CTLCOLORSTATIC: {
@@ -609,15 +687,15 @@ private:
     }
 
     // ── BuildControls ─────────────────────────────────────────
-    void BuildControls() {
+    int BuildControls() {
         int x = MARGIN;
         int w = CLIENT_W - MARGIN * 2;
         int y = 28;
 
         // RA/Dec readout
-        m_lblRA  = MakeLbl(L"RA  --h --m --s",  x, y, w,    21, ID_LBL_RA);  y += 22;
-        m_lblDec = MakeLbl(L"Dec --\u00B0 --' --\"", x, y, w, 21, ID_LBL_DEC); y += 22;
-        m_lblTrk = MakeLbl(L"TRK: OFF",           x, y, w/2, 21, ID_LBL_TRK); y += 24;
+        m_lblRA  = MakeLbl(L"RA  --h --m --s",  x, y, w,    kLineH, ID_LBL_RA);  y += kLineH;
+        m_lblDec = MakeLbl(L"Dec --\u00B0 --' --\"", x, y, w, kLineH, ID_LBL_DEC); y += kLineH;
+        m_lblTrk = MakeLbl(L"TRK: OFF",           x, y, w,   kLineH, ID_LBL_TRK); y += kLineH + 2;   // full width: "TRK: APP (lock)"
 
         // ── What the pointing costs ───────────────────────────
         //
@@ -637,9 +715,12 @@ private:
             x, y, w, 68, m_hwnd, (HMENU)(INT_PTR)ID_CANVAS_SKY,
             GetModuleHandleW(nullptr), nullptr);
         SetWindowSubclass(m_canvasSky, SkyProc, 1, (DWORD_PTR)this);
-        y += 58;
+        // Phase 178.2: the lamp's three lines end at 64 px (PaintSkyLamp);
+        // this advanced 58, so the advice line below was laid over the
+        // canvas's foot and the rate row over the advice line's.
+        y += 68 + 2;
 
-        m_lblSky  = MakeLbl(L"", x, y, w, 16, ID_LBL_SKY);  y += 18;
+        m_lblSky  = MakeLbl(L"", x, y, w, kLineH, ID_LBL_SKY);  y += kLineH + 2;
 
         // Rate row
         int rw = (w - 6) / 4;
@@ -671,9 +752,17 @@ private:
         SetWindowTheme(m_btnW,    L"", L"");
         SetWindowTheme(m_btnStop, L"", L"");
 
-        // Align button — full width, gold accent
-        m_btnAlign = MakeBtn(L"\u2605  ALIGN", x, y, w, 24, ID_BTN_ALIGN);
+        // Align button, and PARK beside it (156.2a).
+        // Phase 176.5: LOCATE between them, a third of the row each, for
+        // the same reason.
+        const int thirdW = (w - 8) / 3;
+        m_btnAlign = MakeBtn(L"\u2605 ALIGN", x, y, thirdW, 24, ID_BTN_ALIGN);
         SetWindowTheme(m_btnAlign, L"", L"");
+        m_btnLocate = MakeBtn(L"LOCATE", x + thirdW + 4, y, thirdW, 24, ID_BTN_LOCATE);
+        SetWindowTheme(m_btnLocate, L"", L"");
+        EnableWindow(m_btnLocate, FALSE);
+        m_btnPark = MakeBtn(L"PARK", x + 2 * (thirdW + 4), y, w - 2 * (thirdW + 4), 24, ID_BTN_PARK);
+        SetWindowTheme(m_btnPark, L"", L"");
         y += 28;
 
         // Motion plot. Owner-drawn STATIC: at FINE rate a short press
@@ -685,6 +774,7 @@ private:
             x, y, w, 56, m_hwnd, (HMENU)(INT_PTR)ID_CANVAS_MOTION,
             GetModuleHandleW(nullptr), nullptr);
         SetWindowSubclass(m_canvasMotion, MotionProc, 1, (DWORD_PTR)this);
+        return y + 56;   // the motion plot's foot: Create() sizes the window to it
     }
 
     // ── Motion plot ───────────────────────────────────────────
@@ -1023,6 +1113,11 @@ private:
             case ID_BTN_RATE7: self->SetJogRate(7); if (self->m_onRateChange) self->m_onRateChange(7); return 0;
             case ID_BTN_RATE5: self->SetJogRate(5); if (self->m_onRateChange) self->m_onRateChange(5); return 0;
             case ID_BTN_ALIGN: self->ShowAlignPopup(); return 0;
+            // Park slews to rig.ini SkyParkAltAz and turns tracking off.
+            // The work is the owner's (main.cpp), so the button and the
+            // Dash command and the sky run all park the same way.
+            case ID_BTN_PARK: if (self->m_onPark) self->m_onPark(); return 0;
+            case ID_BTN_LOCATE: if (self->m_onLocate) self->m_onLocate(); return 0;
             }
             return 0;
         }
@@ -1045,13 +1140,15 @@ private:
             RECT r = dis->rcItem;
             const bool down = (dis->itemState & ODS_SELECTED) != 0;
             const bool stop = (int)dis->CtlID == ID_BTN_STOP;
+            const bool off  = (dis->itemState & ODS_DISABLED) != 0;   // 176.5: LOCATE greys out
             FillRect(hdc, &r, Theme::Brush(stop ? Theme::Rgb::ACCENT4
                                          : down ? Theme::Rgb::BORDER : Theme::Rgb::PANEL));
             FrameRect(hdc, &r, Theme::Brush(Theme::Rgb::BORDER));
             wchar_t text[48] = {};
             GetWindowTextW(dis->hwndItem, text, 48);
             SetBkMode(hdc, TRANSPARENT);
-            SetTextColor(hdc, Theme::NV(stop ? Theme::Rgb::BG_VOID : Theme::Rgb::TEXT));
+            SetTextColor(hdc, Theme::NV(stop ? Theme::Rgb::BG_VOID
+                                        : off ? Theme::Rgb::TEXT_DIM : Theme::Rgb::TEXT));
             HGDIOBJ old = SelectObject(hdc, (HFONT)SendMessageW(dis->hwndItem, WM_GETFONT, 0, 0));
             DrawTextW(hdc, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
             SelectObject(hdc, old);
@@ -1106,6 +1203,17 @@ private:
             return 1;
         }
 
+        case WM_NOTIFY: {   // phase 181: tooltip colours, and which tip is showing
+            LRESULT r;
+            if (self->m_tips.HandleNotify(lParam, r)) return r;
+            break;
+        }
+
+        case WM_HELP:       // phase 181: F1 opens the Help where the tip points
+            if (self->m_onHelp)
+                self->m_onHelp(self->m_tips.ShowingSection("Mount Controller (Floating Panel)"));
+            return TRUE;
+
         case WM_CLOSE:
             ShowWindow(hwnd, SW_HIDE);
             return 0;
@@ -1118,6 +1226,31 @@ private:
     }
 
     // ── Helpers ───────────────────────────────────────────────
+    // Phase 181: every control's tip, from the Help's "Every control, in
+    // one line". tools/help_tips.py --check fails on a key with no tip.
+    void AddTips() {
+        const bool on = GetPrivateProfileIntA("Rig", "Tooltips", 1,
+                            raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+        m_tips.Create(m_hwnd, on);
+        m_tips.Add(m_lblRA, "mount.radec");
+        m_tips.Add(m_lblDec, "mount.radec");
+        m_tips.Add(m_lblTrk, "mount.trk");
+        m_tips.Add(m_canvasSky, "mount.sky");
+        m_tips.Add(m_lblSky, "mount.sky_advice");
+        m_tips.Add(m_btnRate9, "mount.rate9");
+        m_tips.Add(m_btnRate8, "mount.rate_fast");
+        m_tips.Add(m_btnRate7, "mount.rate_med");
+        m_tips.Add(m_btnRate5, "mount.rate_fine");
+        m_tips.Add(m_btnN, "mount.jog");
+        m_tips.Add(m_btnS, "mount.jog");
+        m_tips.Add(m_btnE, "mount.jog");
+        m_tips.Add(m_btnW, "mount.jog");
+        m_tips.Add(m_btnStop, "mount.stop");
+        m_tips.Add(m_btnAlign, "mount.align");
+        m_tips.Add(m_btnLocate, "mount.locate");
+        m_tips.Add(m_btnPark, "mount.park");
+        m_tips.Add(m_canvasMotion, "mount.motion");
+    }
     HWND MakeBtn(const wchar_t* label, int x, int y, int w, int h, int id) {
         return CreateWindowExW(0, L"BUTTON", label,
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,      // phase 120
@@ -1136,6 +1269,7 @@ private:
 
     // ── Members ───────────────────────────────────────────────
     HWND m_hwnd    = nullptr;
+    std::function<bool()> m_appDriving;
     raduk::core::IMount* m_mount = nullptr;
     int  m_jogRate = 9;
     HWND m_canvasMotion = nullptr;
@@ -1159,9 +1293,18 @@ private:
     HWND m_btnRate7 = nullptr;
     HWND m_btnRate5 = nullptr;
     HWND m_btnAlign = nullptr;
+    HWND m_btnPark  = nullptr;
+    std::wstring m_parkLabel = L"PARK";
 
     std::function<void(int, int, bool, int)>                 m_onJog;
     std::function<void()>                                    m_onEmergencyStop;
+    std::function<void()>                                    m_onPark;
+    std::function<void()>                                    m_onLocate;
+    std::function<void(const std::string&)>                  m_onHelp;    // phase 181
+    Tooltips                                                 m_tips;      // phase 181
+    HWND         m_btnLocate = nullptr;
+    bool         m_locateEnabled = false;
+    std::wstring m_locateLabel = L"LOCATE";
     std::function<void(int)>                                 m_onRateChange;
     std::function<void(double, double, const std::string&)>  m_onAlign;
 };

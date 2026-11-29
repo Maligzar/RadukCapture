@@ -24,6 +24,7 @@
 #endif
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
 #include "core/RigConfig.h"
 #include <windows.h>
 #include <commctrl.h>
@@ -33,6 +34,7 @@
 #include <vector>
 #include <algorithm>
 #include "core/Readiness.h"
+#include "Tooltips.h"   // phase 181.2b
 
 namespace raduk::gui {
 
@@ -238,11 +240,11 @@ inline bool ShowReadinessDialog(
     // Opens the Help section for the first failing row. Naming a
     // heading is only half the job if the reader then has to find it.
     if (openHelp)
-        mk(L"BUTTON", L"Explain this", BS_PUSHBUTTON, 14, DH - 72, 110, 26,
+        mk(L"BUTTON", L"Explain this", BS_OWNERDRAW, 14, DH - 72, 110, 26,
            ID_HELP);
-    mk(L"BUTTON", L"Re-check now", BS_PUSHBUTTON, DW - 260, DH - 72, 110, 26,
+    mk(L"BUTTON", L"Re-check now", BS_OWNERDRAW, DW - 260, DH - 72, 110, 26,
        ID_RECHECK);
-    mk(L"BUTTON", L"Continue", BS_DEFPUSHBUTTON, DW - 140, DH - 72, 110, 26,
+    mk(L"BUTTON", L"Continue", BS_OWNERDRAW, DW - 140, DH - 72, 110, 26,
        ID_CONTINUE);
 
     struct State {
@@ -296,6 +298,10 @@ inline bool ShowReadinessDialog(
             auto* s = (State*)GetWindowLongPtrW(h, GWLP_USERDATA);
             auto* rf = (std::function<void()>*)ref;
             if (!s) return DefSubclassProc(h, m, wp, lp);
+            {   // phase 178.3b: buttons, fields and labels on the tokens
+                LRESULT fr = 0;
+                if (raduk::gui::flat::HandleMessage(h, m, wp, lp, fr)) return fr;
+            }
             if (m == WM_TIMER) { if (rf) (*rf)(); return 0; }
             if (m == WM_COMMAND) {
                 int id = LOWORD(wp);
@@ -355,6 +361,18 @@ inline bool ShowReadinessDialog(
     SetForegroundWindow(dlg);
     SetFocus(dlg);
 
+    // Phase 181.2b: each control's tip, from the Help's "Every control,
+    // in one line". Lives until the dialog is destroyed below.
+    Tooltips tips;
+    tips.Create(dlg);
+    {
+        static const Tooltips::ById kTips[] = {
+            {ID_LIST, "ready.list"}, {ID_ADC, "ready.adc"}, {ID_HELP, "ready.explain"},
+            {ID_RECHECK, "ready.recheck"}, {ID_CONTINUE, "ready.continue"},
+        };
+        tips.AddAll(kTips);
+        for (HWND h : ticks) tips.Add(h, "ready.tick");
+    }
     MSG msg = {};
     while (!st.done) {
         if (!GetMessageW(&msg, nullptr, 0, 0)) break;

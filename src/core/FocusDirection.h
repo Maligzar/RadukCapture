@@ -30,6 +30,8 @@
 //  Gated by tests/af_direction_fit.cpp.
 // ============================================================
 
+#include <cstdio>
+#include <string>
 #include <algorithm>
 #include <cstdint>
 #include <cmath>
@@ -201,6 +203,168 @@ inline float ScorePercentile(std::vector<float> v, float p) {
 // The fine span: the coarse curve's width where it is within 10% of its
 // peak, at least 2 backlashes and 120 steps (or 7 points sit inside the
 // slack and seeing), at most two coarse steps (it was bracketed by them).
+// Phase 167: the same-sky A/B's verdict, once autofocus's result has
+// measured worse than where it began. startNow and fit are the coarse
+// score (1000/HFD) back at the start and at the result, under one sky;
+// eStart and eFit the edge metric's, when the fine pass ran (haveEdge).
+// True keeps the result, false returns to the start.
+//   - HFD a tenth better at the start: the start wins, whatever the edge
+//     metric says. HFD stays honest far from focus, where an edge score
+//     can be misled (the owner's donut, 2026-11-21).
+//   - Otherwise near focus, where HFD is flat, the edge metric judges
+//     when it has scores; else HFD within 5%.
+inline bool KeepAfterAB(float startNow, float fit, bool haveEdge, float eStart, float eFit) {
+    if (!(startNow > 0.0f)) return false;
+    if (startNow > fit * 1.10f) return false;
+    if (haveEdge) return eFit >= eStart * 0.95f;
+    return fit >= startNow * 0.95f;
+}
+
+// Phase 167.5 (the owner at the scope, 2026-11-22, 23:10): Saturn faded
+// about fourfold in haze halfway through the outward pass and stayed faded
+// for two minutes. The return pass read 4.5-4.8% at every position, where
+// the outward pass had read 14.6% at the same places a minute before; the
+// averaged curve was a fade, not a focus curve, and autofocus moved 2,700
+// steps inward of a start that was already in focus. These judge the sweep
+// before anything is fitted to it.
+
+struct SweepJudgement {
+    bool        usable = true;
+    float       medianRatio = 1.0f;   // out/back disagreement, max over min, median over positions
+    float       spread = 0.0f;        // (max - min) / max of the averaged scores
+    std::string why;                  // empty when usable
+};
+
+// out[i] and back[i] are each position's score going out and coming back
+// (0 or less: not measured). A focus curve measured twice reads about the
+// same at each place; backlash moves the two curves sideways by a fraction
+// of a step, which the median over positions ignores. A sky that changed
+// between the passes does not: tonight's median was 3.1x.
+//   maxMedianRatio  above it, the sky changed between the passes (1.5).
+//   minSpread       below it, there is no peak to fit, only noise (0.10).
+inline SweepJudgement JudgeSweep(const std::vector<float>& out, const std::vector<float>& back,
+                                 float maxMedianRatio = 1.5f, float minSpread = 0.10f) {
+    SweepJudgement j;
+    const size_t n = (std::min)(out.size(), back.size());
+    std::vector<float> ratios, means;
+    for (size_t i = 0; i < n; ++i) {
+        const float a = out[i], b = back[i];
+        if (a > 0.0f && b > 0.0f) {
+            ratios.push_back((std::max)(a, b) / (std::min)(a, b));
+            means.push_back(0.5f * (a + b));
+        } else if (a > 0.0f || b > 0.0f) {
+            means.push_back(a > 0.0f ? a : b);
+        }
+    }
+    if (!ratios.empty()) {
+        std::vector<float> r = ratios;
+        std::sort(r.begin(), r.end());
+        const size_t m = r.size();
+        j.medianRatio = (m % 2) ? r[m / 2] : 0.5f * (r[m / 2 - 1] + r[m / 2]);
+    }
+    if (!means.empty()) {
+        float lo = means[0], hi = means[0];
+        for (float v : means) { lo = (std::min)(lo, v); hi = (std::max)(hi, v); }
+        j.spread = hi > 0.0f ? (hi - lo) / hi : 0.0f;
+    }
+    char b[200];
+    if (j.medianRatio > maxMedianRatio) {
+        j.usable = false;
+        std::snprintf(b, sizeof(b),
+                      "the same positions scored %.1fx differently going out and coming back: "
+                      "the sky changed during the sweep", j.medianRatio);
+        j.why = b;
+    } else if (means.size() >= 3 && j.spread < minSpread) {
+        j.usable = false;
+        std::snprintf(b, sizeof(b),
+                      "the scores varied only %.0f%% across the sweep: no focus peak, only noise",
+                      100.0f * j.spread);
+        j.why = b;
+    }
+    return j;
+}
+
+// The same-sky A/B's guard: the start re-measured now against the start
+// measured before the sweep. Under half (tonight: 4.6 against 14.6) the
+// target faded so far that start and fit cannot be told apart, and the fit
+// came from faded data: go back to the start.
+inline bool FadedTooFar(float startNow, float startBefore, float frac = 0.5f) {
+    return startBefore > 0.0f && startNow > 0.0f && startNow < startBefore * frac;
+}
+
+// Whether one pass of a sweep found a peak: its best score inside the
+// range (not at either end) and at least `minRise` times both end scores.
+// 1.15: case 3 coming back rose to 20.0 and ended at 17.1 (1.17x), a real
+// peak; tonight's flat passes reached 1.01x and 1.04x.
+// 2026-11-22: tonight's passes had none (14.6% flat then the fade; 4.6%
+// flat), while autofocus_saturn's "fades through the sweep" (case 3) rose
+// from 19% to 43% and fell to 17% going out, and from 1% to 20% coming back.
+inline bool PassHasPeak(const std::vector<float>& sc, float minRise = 1.15f) {
+    std::vector<float> v;
+    for (float x : sc) if (x > 0.0f) v.push_back(x);
+    if (v.size() < 3) return false;
+    size_t k = 0;
+    for (size_t i = 1; i < v.size(); ++i) if (v[i] > v[k]) k = i;
+    if (k == 0 || k + 1 == v.size()) return false;
+    return v[k] >= minRise * v.front() && v[k] >= minRise * v.back();
+}
+
+// The A/B's verdict on a fade. The start stands only when the target faded
+// to under half AND neither pass of the sweep found a peak AND the passes
+// do not agree by position (PassesAgree): then the curve
+// was the fade (2026-11-22, 23:10: 4.6 against 14.6, no peak either way).
+// A fade alone is not enough, nor a fade with the passes disagreeing: in
+// autofocus_saturn's case 3 the target fades through the whole sweep, the
+// passes disagree 4.45x, and each still peaks where focus is; its fit is
+// right. (The first rule, fade plus disagreement, failed that case on CI.)
+// The two passes tell the same story by POSITION: each swings well over
+// its own range (1.3x), and they rise and fall together across the sweep
+// (correlation 0.7 or more). Then the curve is focus, even with focus near
+// an end of the sweep where neither pass can show a peak. CI's
+// autofocus_saturn case 9 (2026-11-22): focus 500 steps inside the sweep's
+// end, passes 12x and 16x, together; the night of 2026-11-22 23:10 was the
+// opposite: the return pass flat at 1.07x, so position explained nothing.
+// 2026-11-28 (the 2026-11-23 false SUCCESS): when the fine pass could not
+// confirm focus, the coarse peak is kept only if BOTH passes of the coarse
+// sweep saw it. On the 23rd only the outward pass had a peak (outward 181884,
+// inward none), the fine pass was unbracketed twice, and the sweep kept the
+// one-sided peak and called it SUCCESS 11,000 steps from focus. -1 is "no
+// peak" from FitDirections.
+inline bool KeepCoarseWithoutFine(int outwardPeak, int inwardPeak) {
+    return outwardPeak >= 0 && inwardPeak >= 0;
+}
+
+inline bool PassesAgree(const std::vector<float>& out, const std::vector<float>& back,
+                        float minRange = 1.3f, float minCorr = 0.7f) {
+    const size_t n = (std::min)(out.size(), back.size());
+    std::vector<double> a, b;
+    for (size_t i = 0; i < n; ++i)
+        if (out[i] > 0.0f && back[i] > 0.0f) { a.push_back(out[i]); b.push_back(back[i]); }
+    if (a.size() < 3) return false;
+    auto range = [](const std::vector<double>& v) {
+        const auto mm = std::minmax_element(v.begin(), v.end());
+        return *mm.first > 0.0 ? *mm.second / *mm.first : 0.0;
+    };
+    if (range(a) < minRange || range(b) < minRange) return false;
+    double ma = 0, mb = 0;
+    for (size_t i = 0; i < a.size(); ++i) { ma += a[i]; mb += b[i]; }
+    ma /= a.size(); mb /= b.size();
+    double sab = 0, saa = 0, sbb = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb);
+    }
+    if (saa <= 0.0 || sbb <= 0.0) return false;
+    return sab / std::sqrt(saa * sbb) >= minCorr;
+}
+
+inline bool SweepSpoiledByFade(float startNow, float startBefore,
+                               const std::vector<float>& outScore,
+                               const std::vector<float>& backScore) {
+    if (!FadedTooFar(startNow, startBefore)) return false;
+    if (PassHasPeak(outScore) || PassHasPeak(backScore)) return false;
+    return !PassesAgree(outScore, backScore);
+}
+
 inline int FineSpanFrom(const std::vector<int>& pos, const std::vector<float>& score, int backlash) {
     const int n = (int)(std::min)(pos.size(), score.size());
     if (n < 2) return 0;

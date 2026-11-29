@@ -144,6 +144,40 @@ struct AFSample {
 };
 
 // ── Result ────────────────────────────────────────────────────
+// Phase 155.4b: what one sweep measured, beyond its result, for the
+// validation log (core/ValidationLog.h). Filled on the sweep's thread and
+// read in the completion callback, which runs on that thread too. -1 or
+// empty is "not measured on this sweep".
+struct AFDiagnostics {
+    int   coarsePeak = -1;          // the coarse (HFD) sweep's position
+    int   finePeak = -1;            // the fine pass's fit, when it gave one
+    bool  fineUsed = false;         // the final position came from the fine pass
+    int   dirOutward = -1, dirInward = -1;   // each direction's peak (139.0)
+    int   backlashThisSweep = -1;   // outward minus inward, on THIS sweep
+    int   finePasses = 0;
+    float fadeRatio = 0.0f;         // the last fine pass's centre-again ratio
+    std::string fadeAction;         // "steady" | "corrected" | "gave up"
+    std::string sweepVoid;          // 167.5: why the sweep was not trusted, empty if it was
+    bool  skyChanged = false;       // 167.5: kept a fit after the sky changed; not a focus reference
+    float sweepRatio = 1.0f;        // 167.5: the last coarse sweep's out/back median disagreement
+    // Phase 174.0 (focus history): the last coarse sweep as data, each
+    // position's score going out and coming back and the planet's peak
+    // brightness there (a fade shows in the peak before the score), and
+    // the same-sky A/B's readings when it ran.
+    std::vector<int>   coarsePos;
+    std::vector<float> coarseOut, coarseBack;
+    std::vector<int>   coarsePeakOut, coarsePeakBack;
+    bool  abRan = false;
+    float abStartBefore = 0, abStartNow = 0, abFit = 0, abEdgeStart = 0, abEdgeFit = 0;
+    std::string abVerdict;          // "kept fit" | "start stands" | "start stands (fade)"
+    int   fadesCorrected = 0;       // fine passes this sweep that corrected for a fade
+    // The last fine pass, in the order travelled: position, edge score,
+    // and each point's frame-to-frame spread relative to its median.
+    std::vector<int>   finePos;
+    std::vector<float> fineScore;
+    std::vector<float> fineSpread;
+};
+
 struct AFResult {
     bool  success      = false;
     int   bestPosition = 0;
@@ -212,6 +246,12 @@ public:
             return false;
         if (!m_focuser || !m_focuser->IsOpen())
             return false;
+        // Phase 157.0e: no sweep from a number in doubt (AutofocusController
+        // says why; this is the backstop for any other caller).
+        if (!m_focuser->PositionTrusted()) {
+            SetStatus(("Autofocus refused: " + m_focuser->TrustProblem()).c_str());
+            return false;
+        }
 
         m_abortFlag.store(false);
         m_fineRegionHfd.store(0.0f);
@@ -246,6 +286,7 @@ public:
 
         // Reap the previous (finished) scan thread before starting a new one
         if (m_thread.joinable()) m_thread.join();
+        m_diag = AFDiagnostics{};   // 155.4b: this sweep's figures only, once the last thread is gone
         // Phase 161.1: running from this instant, not from whenever the
         // thread gets to say so. In that gap IsRunning() was false with a
         // sweep on its way: a second Start() would have joined a live
@@ -352,6 +393,12 @@ public:
     int         BestPosition() const { return m_bestPosition.load(); }
     // Phase 139.0: the last sweep's outward minus inward peak, -1 if none.
     int         MeasuredBacklash() const { return m_measuredBacklash.load(); }
+    // Phase 155.4: the backlash this sweep used, for the validation log.
+    // Read it from the completion callback, which runs on the sweep's thread.
+    int         BacklashInUse() const { return m_params.backlash; }
+    // Phase 155.4b: this sweep's own figures. Read from the completion
+    // callback (the sweep's thread); a new Start() clears them.
+    const AFDiagnostics& Diagnostics() const { return m_diag; }
     float       BestSharpness()const { return m_bestSharpness.load(); }
 
     // Status text — safe to read from any thread (atomic string via index trick)
@@ -439,6 +486,7 @@ private:
         // difference is the backlash measured on the sky.
         std::vector<float> outScore((size_t)n, 0.0f), backScore((size_t)n, 0.0f);
         std::vector<int>   posAt((size_t)n, 0);
+        std::vector<int>   peakOut((size_t)n, -1), peakBack((size_t)n, -1);   // 174.0
         for (int v = 0; v < 2 * n; v++) {
             const int i = (v < n) ? v : (2 * n - 1 - v);
             if (m_abortFlag.load()) {
@@ -543,6 +591,7 @@ private:
 
             posAt[(size_t)i] = pos;
             if (nSamples > 0) (v < n ? outScore : backScore)[(size_t)i] = meanSharp;
+            (v < n ? peakOut : peakBack)[(size_t)i] = peakMax;   // 174.0
             Emit("[AF] Step %d/%d (%s)  pos=%d  sharp=%.1f%%  (%d samples, "
                  "%d distinct, centroid %d/%d ok, peak %d-%d)\n",
                  v + 1, 2 * n, v < n ? "out" : "back", pos, meanSharp, nSamples, nDistinct,
@@ -586,12 +635,34 @@ private:
             auto P = [](const CurvePeak& c) { return c.ok ? (int)std::lround(c.pos) : -1; };
             Emit("[AF] Direction fits: outward=%d inward=%d averaged=%d (-1: no peak)\n",
                  P(df.out), P(df.back), P(df.mean));
+            m_diag.dirOutward = P(df.out);
+            m_diag.dirInward = P(df.back);
             if (df.haveBacklash) {
                 m_measuredBacklash.store((int)std::lround(df.backlash));
+                m_diag.backlashThisSweep = (int)std::lround(df.backlash);
                 Emit("[AF] Backlash measured on this sweep: %d steps (outward peak minus "
                      "inward); in use: %d. Set FocuserBacklashSteps in rig.ini once "
                      "several sweeps agree.\n", (int)std::lround(df.backlash), m_params.backlash);
             }
+        }
+
+        // Phase 167.5 (2026-11-22, 23:10): the sweep's own figures. Alone
+        // they decide nothing: as rules they failed good sweeps in CI (a
+        // planet's coarse score is flat near focus, app_headless 3%; a large
+        // backlash makes the passes differ 2x, af_overshoot). The A/B below
+        // uses the disagreement only when the start has also faded under half
+        // (SweepSpoiledByFade).
+        {
+            const SweepJudgement sj = JudgeSweep(outScore, backScore);
+            m_diag.sweepRatio = sj.medianRatio;
+            m_diag.coarsePos = posAt;            // 174.0: the last coarse pass, as data
+            m_diag.coarseOut = outScore;
+            m_diag.coarseBack = backScore;
+            m_diag.coarsePeakOut = peakOut;
+            m_diag.coarsePeakBack = peakBack;
+            Emit("[AF] Sweep check (used only with a faded start): out/back median ratio %.2f, spread %.0f%%%s%s\n",
+                 sj.medianRatio, 100.0f * sj.spread, sj.usable ? "" : " - would flag: ",
+                 sj.usable ? "" : sj.why.c_str());
         }
 
         // ── Fit parabola to find best position ────────────────
@@ -700,6 +771,7 @@ private:
                 Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
                 return;
             }
+            m_diag.coarsePeak = bestPos;   // 155.4b
             int endBest = -1;
             int fine = FineSweep(bestPos, span, nullptr, &endBest);
             if (fine < 0 && endBest >= 0 && !m_abortFlag.load()) {
@@ -711,11 +783,31 @@ private:
                 return;
             }
             if (fine >= 0) {
+                m_diag.finePeak = fine;
+                m_diag.fineUsed = true;
                 Emit("[AF] Fine pass: %d (coarse %d, %+d)\n", fine, bestPos, fine - bestPos);
                 bestPos = fine;
                 fineUsed = true;
+            } else if (!KeepCoarseWithoutFine(m_diag.dirOutward, m_diag.dirInward)) {
+                // 2026-11-28: no fine result, and only one pass of the coarse
+                // sweep saw a peak. Nothing has confirmed focus: fail and go
+                // back, rather than keep a one-sided peak and call it SUCCESS.
+                Emit("[AF] Fine pass gave no result and the coarse peak was seen on one pass only "
+                     "(outward %d, inward %d): focus not found, returning to start\n",
+                     m_diag.dirOutward, m_diag.dirInward);
+                SetStatus("Focus not found - returning to start");
+                if (!GoOneSided(m_startPosition)) {
+                    Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                    return;
+                }
+                m_bestPosition.store(m_startPosition);
+                m_bestSharpness.store(startSharpness);
+                Finish(false, m_startPosition, startSharpness, startSharpness,
+                       "Focus not found: only one pass of the sweep saw a peak and the fine pass "
+                       "could not confirm it. Back at the start; focus by hand, or sweep from closer to focus");
+                return;
             } else {
-                Emit("[AF] Fine pass gave no result; keeping the coarse %d\n", bestPos);
+                Emit("[AF] Fine pass gave no result; keeping the coarse %d (both passes saw it)\n", bestPos);
                 m_fineError = -1.0f;
             }
         }
@@ -778,7 +870,15 @@ private:
         // catches a fit that landed somewhere bad while leaving ordinary
         // seeing variation alone. A fair same-moment A/B would need a
         // re-measure back at the start position; that is a larger change.
-        const float REGRESSION_FRAC = 0.50f;
+        // Phase 167 (the owner at the scope, 2026-11-21: autofocus took a
+        // nearly focused Saturn "entirely out of focus", to a donut): 0.50
+        // was far too loose for a planet. Its half-flux diameter grows
+        // slowly with defocus, and a synthetic Saturn defocused until its
+        // middle was already dark scored 54% of focus
+        // (tests/focus_donut.cpp), so the check never ran. Any drop of a
+        // tenth or more now takes the same-sky A/B below, which costs a
+        // move back and a few seconds and is the only fair judge anyway.
+        const float REGRESSION_FRAC = 0.90f;
         if (startSharpness > 0.0f && finalSharp < startSharpness * REGRESSION_FRAC) {
             // 2026-11-08: that A/B, done now. Saturn faded steadily through
             // the run (dew or haze), so the start's reading from a minute
@@ -805,26 +905,47 @@ private:
             }
             Emit("[AF] Re-measured start pos=%d now: %.1f (was %.1f); fit pos=%d: %.1f\n",
                  m_startPosition, startNow, startSharpness, finalPos, finalSharp);
-            bool keep = startNow > 0.0f && finalSharp >= startNow * 0.95f;
+            // Phase 167: the verdict is FocusDirection.h's KeepAfterAB (HFD a
+            // tenth better at the start wins outright; near focus the edge
+            // metric judges), tested on its own in tests/af_keep.cpp.
             // Phase 155: after a fine pass the coarse score is the wrong
-            // judge. Near focus its curve is flat (a big disc: 900 steps
-            // off scored within 3% of focus), so a 5% margin on 5 samples
-            // was decided by noise and could revert a good fit. The edge
-            // metric found the fit and separates focus from 600 steps off
-            // about fourfold, so the same-sky A/B uses it, as the Moon
-            // path does: start and fit scored back to back, under one sky.
-            if (fineUsed) {
-                int nS = 0, nF = 0;
-                const float eStart = ScoreHere(&nS);   // the focuser is at the start
+            // judge near focus (a big disc: 900 steps off scored within 3%
+            // of focus), so the same-sky A/B scores start and fit back to
+            // back on the edge metric, as the Moon path does.
+            // Phase 167.5: a target that faded to under half (tonight 4.6
+            // against 14.6) during a sweep in which neither pass found a
+            // peak: the fit came from the fade. Back to the start. A fade
+            // through a sweep that still peaked keeps its fit (2026-11-08,
+            // autofocus_saturn case 3).
+            const bool faded = SweepSpoiledByFade(startNow, startSharpness,
+                                                  m_diag.coarseOut, m_diag.coarseBack);
+            if (faded) {
+                Emit("[AF] The target faded to %.0f%% of its score at the start, and neither pass "
+                     "of the sweep found a peak: the curve was the fade, so the start stands\n",
+                     100.0f * startNow / startSharpness);
+                m_diag.sweepVoid = "the target faded during the sweep";
+            }
+            int nS = 0, nF = 0;
+            float eStart = 0.0f, eFit = 0.0f;
+            if (fineUsed && !faded) {
+                eStart = ScoreHere(&nS);   // the focuser is at the start
                 if (!DriveFinal(finalPos)) {
                     Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
                     return;
                 }
-                const float eFit = ScoreHere(&nF);
+                eFit = ScoreHere(&nF);
                 Emit("[AF] Same sky, edge metric: start pos=%d %.4f, fit pos=%d %.4f\n",
                      m_startPosition, eStart, finalPos, eFit);
-                if (nS > 0 && nF > 0) keep = eFit >= eStart * 0.95f;
             }
+            const bool keep = !faded &&
+                              KeepAfterAB(startNow, finalSharp, fineUsed && nS > 0 && nF > 0, eStart, eFit);
+            m_diag.abRan = true;                 // 174.0
+            m_diag.abStartBefore = startSharpness; m_diag.abStartNow = startNow; m_diag.abFit = finalSharp;
+            m_diag.abEdgeStart = eStart; m_diag.abEdgeFit = eFit;
+            m_diag.abVerdict = keep ? "kept fit" : (faded ? "start stands (fade)" : "start stands");
+            if (!keep && startNow > finalSharp * 1.10f)
+                Emit("[AF] HFD says the start is sharper (%.1f against %.1f at the fit): "
+                     "the start wins over the edge metric\n", startNow, finalSharp);
             if (keep) {
                 Emit("[AF] The sky changed, not the focus: keeping pos=%d\n", finalPos);
                 if (Over() > 0) {
@@ -842,6 +963,7 @@ private:
                 }
                 m_bestPosition.store(finalPos);
                 m_bestSharpness.store(finalSharp);
+                m_diag.skyChanged = true;
                 Finish(true, finalPos, finalSharp, startNow,
                        "conditions changed during the sweep (target faded) - "
                        "focus kept from the out-and-back fit");
@@ -1112,6 +1234,13 @@ private:
         const std::vector<int> order = FineVisitOrder(n);
         const int need = (std::max)(3, m_params.fineFrames / 2);
         std::vector<double> tAt((size_t)n, 0.0);   // seconds into the pass
+        // 155.4b: this pass's points replace the last pass's.
+        m_diag.finePasses++;
+        m_diag.finePos.clear();
+        m_diag.fineScore.clear();
+        m_diag.fineSpread.clear();
+        m_diag.fadeRatio = 0.0f;
+        m_diag.fadeAction.clear();
         const auto t0 = std::chrono::steady_clock::now();
         auto since = [&] {
             return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
@@ -1133,6 +1262,9 @@ private:
             }
             sc[(size_t)i] = p;
             tAt[(size_t)i] = since();
+            m_diag.finePos.push_back(pos[(size_t)i]);   // 155.4b, in visiting order
+            m_diag.fineScore.push_back(p);
+            m_diag.fineSpread.push_back(m_lastSpread);
         }
 
         // The centre again, last: how much the picture changed while the
@@ -1144,12 +1276,16 @@ private:
             const float again = ScoreHere(&got);
             const double tEnd = since();
             const float ratio = (got >= need) ? FadeRatio(sc[c], again) : 1.0f;
+            m_diag.fadeRatio = ratio;   // 155.4b
+            m_diag.fadeAction = RepeatVerdict(ratio) == RepeatAction::None ? "steady"
+                              : RepeatVerdict(ratio) == RepeatAction::Detrend ? "corrected" : "gave up";
             switch (RepeatVerdict(ratio)) {
             case RepeatAction::None:
                 Emit("[AF] Fine pass repeat check: centre %.4f first, %.4f last (x%.2f), steady\n",
                      sc[c], again, ratio);
                 break;
             case RepeatAction::Detrend:
+                m_diag.fadesCorrected++;   // 155.4b
                 Emit("[AF] Fine pass repeat check: centre %.4f first, %.4f last (x%.2f) over %.0f s; "
                      "scores detrended for a steady change\n", sc[c], again, ratio, tEnd - tAt[c]);
                 for (size_t i = 0; i < (size_t)n; ++i) {
@@ -1212,6 +1348,8 @@ private:
                    "start nearer focus or on a sharper part of the surface");
             return;
         }
+        m_diag.finePeak = fine;   // 155.4b
+        m_diag.fineUsed = true;
         m_state.store(AFState::Moving);
         SetStatus("Moving to best focus...");
         if (!DriveFinal(fine)) {
@@ -1498,6 +1636,14 @@ private:
         { std::lock_guard<std::mutex> lk(m_fastMutex); got = m_fastScores; }
         if (n) *n = (int)got.size();
         if (all) *all = got;
+        // 155.4b: the frames' spread at this point, relative to their
+        // median: half the 16th-84th percentile range (a robust sigma).
+        // It is the edge metric's noise floor, measured where it is used.
+        {
+            const float med = ScorePercentile(got, 0.5f);
+            m_lastSpread = (got.size() >= 3 && med > 0.0f)
+                ? 0.5f * (ScorePercentile(got, 0.84f) - ScorePercentile(got, 0.16f)) / med : 0.0f;
+        }
         return ScorePercentile(got, m_params.finePercentile);
     }
 
@@ -1730,6 +1876,8 @@ private:
 
     int              m_startPosition = 0;
     std::vector<AFSample>  m_samples;
+    AFDiagnostics          m_diag;          // 155.4b: the sweep's thread only
+    float                  m_lastSpread = 0.0f;
 
     // Sharpness sample accumulator — written by main thread, read by scan thread
     mutable std::mutex     m_sharpnessMutex;

@@ -13,6 +13,7 @@
 // completely decoupled from the capture thread.
 // ============================================================
 
+#include "DiskBudget.h"
 #include "WriteBuffer.h"
 #include "SERWriter.h"
 #include "FITSWriter.h"
@@ -69,7 +70,11 @@ struct CaptureConfig {
     LimitType   limitType   = LimitType::Frames;
     uint32_t    limitFrames = 1000;
     double      limitTimeSec = 60.0;
-    int         writeBufferSlots = 512;
+    // Phase 157.0d: the most write-buffer slots a run may take, 0 for no
+    // cap (PlanWriteBufferSlots decides). Replaces writeBufferSlots, which
+    // was set to 512 and read by nothing. Tests use it to fill a buffer
+    // in seconds rather than minutes.
+    int         writeBufferCap = 0;
     CaptureFormat format = CaptureFormat::SER;
     // Phase 108. Stop a run this far in, whatever the other limit says.
     // 0 never stops. Set per run, because it depends on the target.
@@ -91,7 +96,7 @@ struct CaptureStatus {
 class CaptureManager {
 public:
     CaptureManager() = default;
-    ~CaptureManager() { StopRecording(); }
+    ~CaptureManager() { StopRecording(); WaitForFlush(); }
 
     CaptureManager(const CaptureManager&) = delete;
     CaptureManager& operator=(const CaptureManager&) = delete;
@@ -154,8 +159,37 @@ public:
     // frameSizeBytes: expected bytes per frame (width * height * (bitDepth/8))
     bool StartRecording(int width, int height, int bitDepth);
 
-    // Stop recording. Drains remaining write buffer, closes the file.
+    // Stop recording. Drains remaining write buffer, closes the file, and
+    // waits for it (tests, leaving the app). The app's STOP uses RequestStop.
     void StopRecording(bool normal = true);
+    // 2026-11-24: stop taking frames and return; a drain still to do runs
+    // on the writer's thread and ServiceStop() finishes it (see Flushing()).
+    void RequestStop(bool normal = true);
+    // 2026-11-22, 03:07 at the scope: a 1280x960 16-bit run at 114 fps
+    // (280 MB/s) to a disk that could not keep up filled the 9.6 GB write
+    // buffer, and StopRecording, on the window thread, waited for all of
+    // it to drain. The window froze, the mount's watchdog stopped the
+    // mount, and Windows closed the app as hung (AppHangB1). While the
+    // writer drains, this is called every ~200 ms with the frames still
+    // to write: the app keeps the mount's heartbeat and Windows' idea of a
+    // live window going, and shows the progress.
+    void SetDrainWaitHook(std::function<void(uint64_t pending)> h) { m_drainHook = std::move(h); }
+
+    // 2026-11-24, at the scope: STOP with the write buffer nearly full froze
+    // the app again, because the drain still ran on the window thread. Now
+    // STOP returns at once when frames are still in RAM: no new frames are
+    // taken, the writer keeps draining on its own thread, and the window
+    // keeps running and shows FLUSHING. ServiceStop(), called every pass of
+    // the main loop, finishes the file (closing it, the records, the
+    // completion callback) on the window thread once the writer is done.
+    // A new recording is refused until then. WaitForFlush() is the old
+    // blocking wait, for leaving the app.
+    bool     Flushing()      const { return m_stopPending.load(); }
+    uint64_t FlushPending()  const { return m_stopPending.load() ? m_writeBuffer.Pending() : 0; }
+    uint64_t FlushStartPending() const { return m_flushStartPending.load(); }
+    double   FlushElapsedSec() const;
+    bool     ServiceStop();          // true when it finished a stop just now
+    void     WaitForFlush();
 
     // ── Frame submission ───────────────────────────────────────
 
@@ -241,6 +275,18 @@ public:
     void SetWriterOverride(ICaptureWriter* w) { m_writerOverride = w; }
     void SetFreeSpaceProbe(std::function<uint64_t(const std::string&)> f) { m_freeSpace = std::move(f); }
 
+    // ── Phase 157.0d: a slow disk, on purpose ─────────────────
+    // While in effect, the writer waits msPerFrame before each frame it
+    // writes, as a disk that has slowed down would make it. Seconds are
+    // from the start of each run; durationSec < 0 lasts the whole run.
+    // Set by AppCore::ApplyEmuFaults (RADUK_EMU_FAULT=disk-slow@T+D) in
+    // the emulator build, and by tests; never in the hardware build.
+    void SetSlowWrite(double startSec, double durationSec, int msPerFrame) {
+        m_slowStartSec = startSec; m_slowDurSec = durationSec;
+        m_slowMs.store(msPerFrame > 0 ? msPerFrame : 0, std::memory_order_relaxed);
+    }
+    void ClearSlowWrite() { m_slowMs.store(0, std::memory_order_relaxed); }
+
     bool SubmitFrame(const FrameSlot* slot, float sharpness = 0.0f,
                      uint32_t cropCX = 0, uint32_t cropCY = 0);
 
@@ -297,6 +343,13 @@ public:
         m_logFn = std::move(cb);
     }
     uint64_t BufferPending()  const { return m_writeBuffer.Pending(); }
+    // The write buffer's size in bytes (slots x slot size), once allocated.
+    double   BufferBytes()    const { return (double)m_writeBuffer.NumSlots() * (double)m_writeBuffer.SlotCapacity(); }
+    // 2026-11-22 (core/DiskBudget.h): what the output disk showed it can
+    // write on the last run, MB/s, from the writer's busy time; 0 when too
+    // little was written to tell. Called with it after each run's writer
+    // has finished, on the thread that stopped the run.
+    void SetWriteSpeedReport(std::function<void(const std::string& path, double mbs)> f) { m_speedReport = std::move(f); }
     uint64_t BufferTotal()    const { return (uint64_t)m_writeBuffer.NumSlots(); }
 
     uint32_t LimitFrames()    const { return m_config.limitFrames; }
@@ -342,6 +395,16 @@ private:
 
     std::thread     m_writerThread;
     std::atomic<bool> m_writerRunning{false};
+    std::atomic<bool> m_writerDone{true};      // set by WriterLoop as it returns
+    std::function<void(uint64_t)> m_drainHook;
+    // 2026-11-24: a stop whose drain is still running (see Flushing()).
+    std::atomic<bool> m_stopPending{false};
+    bool              m_stopNormal = true;
+    std::atomic<uint64_t> m_flushStartPending{0};
+    std::chrono::steady_clock::time_point m_flushT0{};
+    void FinishStop(bool normal, uint64_t pending0, double drainSecs);
+    WriteSpeedMeter m_speed;   // written by the writer thread, read after it is joined
+    std::function<void(const std::string&, double)> m_speedReport;
     // Push failures repeat every frame; report the reason once.
     std::atomic<bool> m_pushFailureReported{false};
     std::atomic<bool> m_paused{false};         // Phase 41: pause without closing SER
@@ -370,6 +433,8 @@ private:
     std::atomic<int>      m_diskStop{0};          // DiskStop, phase 135.1
     ICaptureWriter*       m_writerOverride = nullptr;
     std::function<uint64_t(const std::string&)> m_freeSpace;
+    std::atomic<int> m_slowMs{0};                 // phase 157.0d
+    double    m_slowStartSec = 0.0, m_slowDurSec = -1.0;
     uint64_t  FreeBytesAt(const std::string& path) const;
     std::atomic<uint32_t> m_hintCX{0}, m_hintCY{0};
     std::atomic<float>    m_hintSharp{0.0f};

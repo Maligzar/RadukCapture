@@ -38,20 +38,23 @@ struct FakeCapture {
     uint32_t hx = 99, hy = 99; float hs = -1;
     bool StartRecording(int, int, int) { if (startOk) recording = true; return startOk; }
     void StopRecording(bool n) { recording = false; ++stops; lastNormal = n; }
+    void RequestStop(bool n)   { StopRecording(n); }
     bool IsRecording() const { return recording; }
     DiskStop DiskStopped() const { return disk; }
     bool LimitReached() const { return limit; }
     bool DerotationStopped() const { return derotStopped; }
     double ElapsedSec() const { return elapsed; }
+    uint32_t dropped = 0;
+    uint32_t FramesDropped() const { return dropped; }
     void SetGateOpen(bool o) { gateOpen = o; }
     void SetFrameHints(uint32_t x, uint32_t y, float s) { hx = x; hy = y; hs = s; }
 };
 
 struct Rig {
-    FakeCapture cap; RecordingUiSink ui;
+    FakeCapture cap; RecordingUiSink ui; ManualClock clk;
     std::vector<bool> usb; std::vector<std::string> sessions;
     std::vector<std::pair<ToastLevel, std::string>> toasts; int fx = 0;
-    RecordingControllerT<FakeCapture> c{cap, ui};
+    RecordingControllerT<FakeCapture> c{cap, clk, ui};
     Rig() {
         RecordingHooks h;
         h.usbCapturing = [this](bool on) { usb.push_back(on); };
@@ -65,6 +68,27 @@ struct Rig {
 
 int main() {
     printf("Recording controller (phase 153.2)\n");
+    {   // phase 157.0d: a full write buffer is said while it happens, once a run
+        Rig r;
+        r.c.Begin(640, 480, 8, false);
+        r.c.Service(false, 0.0f, RecordingFrameView{}, 1, 0.01);
+        Check(r.toasts.empty(), "no drops, no notice");
+        r.cap.dropped = 3; r.clk.Advance(0.1);
+        r.c.Service(false, 0.0f, RecordingFrameView{}, 2, 0.01);
+        Check(r.toasts.size() == 1 && r.toasts[0].first == ToastLevel::Warn &&
+              r.toasts[0].second.find("disk is not keeping up") != std::string::npos &&
+              r.ui.Saw("write buffer full"), "the first drop warns, on the bar and in the log");
+        Check(r.cap.recording, "and the run goes on");
+        r.cap.dropped = 40; r.clk.Advance(0.1);
+        r.c.Service(false, 0.0f, RecordingFrameView{}, 3, 0.01);
+        Check(r.toasts.size() == 1, "more drops in the same run do not repeat it");
+        r.c.End(true, nullptr);
+        r.cap.dropped = 0;
+        r.c.Begin(640, 480, 8, false);
+        r.cap.dropped = 1; r.clk.Advance(0.1);
+        r.c.Service(false, 0.0f, RecordingFrameView{}, 4, 0.01);
+        Check(r.toasts.size() == 2, "the next run warns again");
+    }
     {
         Rig r;
         Check(r.c.Begin(640, 480, 8, false) && r.cap.recording, "Begin starts the recording");
@@ -159,6 +183,34 @@ int main() {
         Check(!c.stack && r.ui.Saw("passes over a run in a sequence"), "inside a sequence: no stack");
         c = r.c.Complete("C:\\cap\\a.fits", true, true, false, true);
         Check(!c.stack && c.fitsNotice && r.ui.Saw("passes over FITS"), "FITS: no stack, and a notice");
+    }
+
+    // Phase 157.0: a camera gone quiet.
+    {
+        Rig r; r.c.Begin(640, 480, 8, false);
+        uint64_t stamp = 1000;
+        r.c.Service(false, 0, RecordingFrameView{}, stamp, 0.01);
+        for (int i = 0; i < 100; ++i) { r.clk.Advance(0.2); stamp += 20; r.c.Service(false, 0, RecordingFrameView{}, stamp, 0.01); }
+        Check(r.cap.recording, "frames arriving: the run goes on");
+        r.clk.Advance(14.0); r.c.Service(false, 0, RecordingFrameView{}, stamp, 0.01);
+        Check(r.cap.recording, "14 s of silence: still recording (a USB drop may recover)");
+        r.clk.Advance(1.5); r.c.Service(false, 0, RecordingFrameView{}, stamp, 0.01);
+        Check(!r.cap.recording && !r.cap.lastNormal && r.ui.Saw("stopped (the camera stopped sending frames)") &&
+              !r.toasts.empty() && r.toasts.back().first == ToastLevel::Error &&
+              r.toasts.back().second.find("no frames from the camera for 16 s") != std::string::npos,
+              "past 15 s: stopped abnormally, and said", r.toasts.empty() ? "" : r.toasts.back().second);
+    }
+    {
+        Rig r; r.c.SetExpectedFrameSec(60.0); r.c.Begin(640, 480, 16, false);
+        Check(r.c.SilenceLimitSec(0.0) == 300.0, "a 60 s exposure: five frames' worth, 300 s");
+        r.c.Service(false, 0, RecordingFrameView{}, 5, 0.0);
+        r.clk.Advance(120.0); r.c.Service(false, 0, RecordingFrameView{}, 5, 0.0);
+        Check(r.cap.recording, "two minutes without a frame is not silence on a long exposure");
+        r.clk.Advance(200.0); r.c.Service(false, 0, RecordingFrameView{}, 5, 0.0);
+        Check(!r.cap.recording, "but past five frames' worth it is");
+        Rig q; q.c.Begin(640, 480, 8, false);
+        Check(q.c.SilenceLimitSec(10.0) == 50.0 && q.c.SilenceLimitSec(0.001) == 15.0,
+              "the measured rate counts too, never under 15 s");
     }
 
     if (g_fail) { printf("rec_controller: %d FAILED\n", g_fail); return 1; }

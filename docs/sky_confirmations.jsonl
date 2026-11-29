@@ -1,0 +1,2 @@
+# One JSON object per line: {"phase": "176", "result": "pass"|"fail", "complete": false, "date": "YYYY-MM-DD", "version": "3.3.x", "note": "..."}
+# Written by tools/report_confirm.py from REPORT bundles; hand edits must keep the format.

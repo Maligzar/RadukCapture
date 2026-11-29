@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-25 constants across 11 checklist items.
+33 constants across 17 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -57,6 +57,12 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `autorunSeeingPct` | `80` | `src/core/RigConfig.h` | seeing figure logged beside the eye through a change in the sky |
 
+## Item 53: Pointing
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kTimeoutSec` | `180.0` | `src/core/SlewWatch.h` | time the longest GoTo on the real mount (horizon to horizon); this must stay well above it |
+
 ## Item 55: Exposure ladder
 
 | Constant | Value | File | What verifies it |
@@ -68,6 +74,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
+| `kMinSilenceSec` | `15.0` | `src/app/RecordingController.h` | count camera faults on the real camera; a run that stops while the camera recovers means this is too short |
 | `kWedgeFloorMs` | `1500.0` | `src/core/WedgeBudget.h` | count 'Pipeline wedge' lines while frames flow on the real camera |
 
 ## Item 58: The fine pass, and which way moves end
@@ -87,3 +94,34 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | `kMinDefaultOvershootSteps` | `1500` | `src/core/FocusDirection.h` | the default overshoot exceeds the 8SE's real slack (reverse in 10-step moves until the image changes) |
 | `kDefaultMaxTravelSteps` | `12000` | `src/core/FocuserGuard.h` | the travel guard is wide enough for a night's focus moves and autofocus on the rig |
 | `centralObstruction` | `0.34f` | `src/core/RigConfig.h` | the 8SE's obstruction, measured on a defocused star (hole diameter over disc diameter) |
+
+## Item 62: Dew against the forecast's spread
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kDewWarnSpreadC` | `4.0 * 5.0 / 9.0` | `src/core/SkyWeather.h` | dew on the corrector against the spread on a humid night |
+| `kDewElevatedSpreadC` | `8.0 * 5.0 / 9.0` | `src/core/SkyWeather.h` | dew on the corrector against the spread on a humid night |
+
+## Item 63: Wind on the tube, by band
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `inline constexpr double kWindBandMph[4][2] = {{5, 8}, {10, 14}, {15, 22}, {20, 28}};` |  | `src/core/SkyWeather.h` | the tracking error and star shake at each band, on the real mount |
+
+## Item 65: RUNS from the owner's baseline
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `runsFocusMaxDrift` | `2000` | `src/core/RigConfig.h` | refocus results logged against the baseline over a sequence |
+
+## Item 66: A lock held through the meridian
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `reverseGuardMinBase` | `5.0f` | `src/core/GuideLaw.h` | a lock held through a meridian crossing on the alt-az mount |
+
+## Item 67: PLANET LOCK through a transit on the sky model's rates
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `enum class Result { Idle, Watching, Held, Moving };` |  | `src/core/HandBackWatch.h` | RA/Dec held after a hand-back on the sky |

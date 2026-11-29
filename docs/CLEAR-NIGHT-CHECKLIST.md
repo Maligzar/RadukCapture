@@ -1274,9 +1274,11 @@ the bench already showed, so the night only has to confirm it. The plan is
     paddle. When the jog ends it should re-centre within about 25 s, and the
     lock should not be abandoned.
 50. **Calibration in a small box, and near an edge** (F7, F8). In a 640×480
-    box, calibrate: the moves should stay inside the box (about 14″ each).
-    Then put the planet within 20% of an edge and press again. It should
-    refuse with "centre it roughly, then press again".
+    box, press PLANET LOCK. Since 157.0c the lock widens to the full frame to
+    calibrate and comes back to the box, so check that it ends locked with
+    the box still 640×480. Then, in the full frame, put the planet within 20%
+    of an edge and press again. It should refuse with "centre it roughly,
+    then press again". (The sky run's tracking group checks both.)
 51. **Close and reopen** (F10). Drag a box, then close the app. There should
     be no crash, and the scope should keep tracking after the close. Reopen
     it: the info panel should name the last target (F11).
@@ -1303,7 +1305,10 @@ the bench already showed, so the night only has to confirm it. The plan is
     side. The best of the four sets the floor and ceiling of the band.
     Before starting, look at the corrector plate with a torch: dew there
     dims and softens everything, and the 2026-11-07 fade (F13) was never
-    explained.
+    explained. **Repeat it on at least three nights whose `SEEING` lines
+    differ** (Phase 164, added 2026-11-17): whether the best rung moves
+    with the seeing decides whether the exposure should follow the night
+    or stay a fixed band.
 
 56. **A stalled camera recovers in about 1.5 s** (135.3, added 2026-11-12).
     The capture loop now restarts the camera when no frame has arrived for
@@ -1368,3 +1373,131 @@ the bench already showed, so the night only has to confirm it. The plan is
     Also for 161.5b: on a planet below about 30 degrees, run autofocus
     with `AutofocusChannel=luminance` and again with `green`, and judge
     the two results by eye at 200%; above 50 degrees they should agree.
+60. **The Moon map on the real Moon** (162, added 2026-11-16). With the
+    site set and the mount aligned, press `Y`, then NEW, on the Moon
+    profile's frame. Read the `[MOONMAP]` line that sizes the grid. Pick
+    a section near the middle of the lit part and press GOTO: is the
+    frame on that part of the Moon? Compare what it shows with an atlas.
+    The offset from where it should be is the mount's pointing error, and
+    it has to be well under a section (3.4' on this rig) for a section's
+    name to mean anything; if it is not, align on a star close to the
+    Moon first and try again. Then START. For each section note from the
+    log: whether the surface locked or the run went ahead without a lock
+    (limb sections are the ones to watch), how long slew, settle and lock
+    took, and whether `MoonMapSettleSec` (8) is long enough for the tube
+    to stop ringing. Afterwards open three neighbouring sections'
+    recordings and check that they overlap. Sections captured on
+    different nights are under different light: stitch one night's
+    sections first. `MOON_MAP_PROVEN_ON_SKY` and
+    `MOON_MAP_RUN_PROVEN_ON_SKY` stay false until this has been done.
+61. **A pulled camera cable, on the real camera** (added 2026-11-17). Bench
+    only, no sky needed. With the camera streaming at a non-default format
+    (say a 640x480 ROI, gain 300, 8 ms), pull its USB cable, wait about
+    five seconds and plug it back in. Expected in the core log:
+    `CAMERA FAULT: camera removed`, then within a second or two of the
+    replug `[ASICamera] Re-opened ZWO ASI678MC after a USB drop (ID a -> b),
+    N settings restored` and `Camera recovered`. Then check that the
+    preview is the same 640x480 window at the same gain and exposure, not
+    the full sensor at defaults. Repeat once while recording: the run
+    should carry on in the same file. If the log instead repeats
+    `RestartCapture` failures for ever, or `Re-opened` never comes, the
+    SDK wants something this sequence does not do (ASICamera::Reconnect):
+    note what the log says. The emulator only models this; it cannot
+    prove the SDK behaves the way the code assumes.
+
+62. **Dew against the forecast's spread** (165.0, added 2026-11-19). On a
+    humid night, note the time the corrector first fogs and the session
+    log's temperature and dew point at that time. `core/SkyWeather.h`
+    calls a spread of 4.4 C or less "elevated" and 2.2 C or less a
+    "warning" (Leoben's 8 F and 4 F, converted, never checked against this
+    scope). If the corrector fogs well before the warning, or never at it,
+    record the spread at which it did and move the two constants.
+63. **Wind on the tube, by band** (165.0, added 2026-11-19). On a windy
+    night with a star locked, note the tracking error and the star's
+    shake in the preview against the forecast's sustained wind and gust.
+    `core/SkyWeather.h` keeps Leoben's bands (5/8, 10/14, 15/22 and 20/28
+    mph, sustained/gust), which were set for the owner's 8SE but never
+    measured. Record the band at which detail is lost and the band at
+    which the image is unusable, and move the bands to match.
+64. **The weather, fetched here, against Leoben's** (165.2, added
+    2026-11-20). For about five nights, run with `WeatherSource=both`
+    (the default while a `LeobenUrl` is set). The session log gets a
+    `WXCMP` line every 10 minutes while both have a fresh reading:
+    cloud, temperature, dew point, sea-level pressure, wind, gust, dew
+    risk and 7Timer seeing, internal then Leoben, with the difference.
+    The two should agree closely (both read Open-Meteo, at slightly
+    different points), except where Leoben is known to be wrong: its
+    seeing (it never read 7Timer's key) and nights it answered 503. When
+    the nights agree, or the differences are explained, set
+    `WeatherSource=internal`, and Elminster no longer needs to be awake
+    for the scope. Also check the first start with `Offline=1`: the `WX`
+    row says offline and nothing is fetched.
+
+65. **RUNS from the owner's baseline** (added 2026-11-24). Centre the
+    target and focus it by hand, then press RUNS with at least three runs
+    and `AutorunRefocusEvery=1`. The log should show `[RUNS] baseline`
+    with the focuser position, no sweep before run 1, each refocus
+    `[AF] centred on the RUNS baseline`, a `[RUNS] refocus:` verdict after
+    it, and a `[RUNS] run N against the baseline` line at every run.
+    Compare the refocus results with the baseline: if good sweeps land
+    well inside `RunsFocusMaxDrift` (2000 steps), it can come down; if a
+    good sweep was sent back, it goes up.
+66. **A lock held through the meridian** (added 2026-11-24). On the
+    night of 2026-11-24 Saturn was dead centre and in focus, locked, and
+    the lock was abandoned 9 s later about 15 minutes before transit: the
+    altitude rate was near zero and the guider would not reverse the axis
+    (3.3.84 lets a slow axis reverse). Lock a planet 20 to 30 minutes
+    before it transits and leave PLANET LOCK running through the crossing.
+    The `[GUIDE]` lines should show the alt command crossing zero and the
+    error staying small, with no "guiding abandoned". If the reversal's
+    backlash shows as a jump of more than a few arcseconds at the
+    crossing, note it: `reverseGuardMinBase` (5 "/s) is a starting figure.
+
+67. **PLANET LOCK through a transit on the sky model's rates** (175.0,
+    added 2026-11-28; supersedes 66). Lock a planet 20 to 30 minutes
+    before it transits and leave it locked through the crossing. After
+    the calibration the log has `[GUIDE] base rates from the sky model:
+    az .. alt ..`, with the calibration's figures beside them. The two
+    should be close; a large difference means the calibration's drift
+    step was wrong, as on 2026-11-24. Through the crossing, the alt base
+    in the `[GUIDE]` lines passes through zero by itself and the error
+    stays a few arcseconds, with no "guiding abandoned". If it does not
+    hold, set `LockFeedForward=0` in rig.ini to compare against the old
+    behaviour, and keep both logs. Also check, at the crossing, the line
+    `the altitude axis reverses here`: if the error jumps by more than a few
+    arcseconds just after it, `LockReversalHoldSec` (3, a starting figure)
+    wants changing. After any "guiding abandoned", the log should have
+    `both axes stopped before the hand-back: confirmed`, and the mount's
+    RA/Dec should then hold.
+
+68. **A slew away and back, recorded** (176.0, added 2026-11-28). GoTo a
+    bright planet, let PLANET LOCK centre it, then ALIGN. GoTo something
+    on the other side of the sky, image it for about two hours, then GoTo
+    the first planet again and let PLANET LOCK centre it (LOCATE once it
+    exists, or by hand). Then send `data\pointing_log.csv`. The two
+    `locked` rows for the first planet give the true pointing error at
+    each time, in altitude and azimuth. If the error is small at first and
+    large two hours later, the single-sync model is the cause and 176.2
+    is the fix. If the second `arrive` row's app alt/az is already far from
+    where the target was found, the time or site is.
+
+69. **LOCATE finds a target a GoTo missed** (176.5, added 2026-11-28).
+    After a GoTo that leaves nothing in the frame, press LOCATE on the
+    MOUNT panel. The camera should go to FULL, the mount step outward in a
+    spiral, and stop on the planet once it is seen on two looks, then hand
+    to PLANET LOCK and give the original frame back once locked. Send the
+    log: the `[LOCATE]` lines say the step size, how many looks it took and
+    where it was found. Note the seconds per look (the steps are short
+    GoTos: UNVERIFIED how long the hand control takes for each), which
+    sets how far it can search in `LocateTimeLimitSec`.
+
+70. **GoTo still right two hours later** (176.2, added 2026-11-28). After
+    Quick Align, ALIGN (or let PLANET LOCK centre) on six or more targets
+    spread round the sky: different azimuths, low and high. Each adds a
+    `[POINT] model:` line; with six or more it should say `6 terms` and an
+    rms of a few arcminutes. Then GoTo the first target again two hours
+    later. Pass: it lands within about a quarter of a degree (in the
+    frame at FULL), where before 176.2 it missed by degrees. Send the log
+    and `data\pointing_model.csv`. The terms are UNVERIFIED on this mount
+    until this is done; a large AN or AW (several tenths of a degree) says
+    the tripod is not level.

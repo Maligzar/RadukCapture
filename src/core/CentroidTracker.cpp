@@ -5,7 +5,9 @@
 
 #include "CentroidTracker.h"
 #include "GuideSolve.h"   // the pixel->pulse solve, shared with phase 47
+#include "GuideLaw.h"     // one step of the rate guider (2026-11-22: anti-windup)
 #include "CoreLog.h"
+#include "SkyRates.h"     // phase 175.0: base rates from the sky model
 
 namespace raduk::core {
 
@@ -25,7 +27,9 @@ bool CentroidTracker::StartAutoAcquire(std::string& whyNot) {
         whyNot = "mount not connected";
         return false;
     }
-    if (mnt->GetTrackingMode() == IMount::OFF) {
+    // While this app drives the axes the hand control reports OFF on
+    // purpose; that is a tracked mount, not a still one (2026-11-22).
+    if (mnt->GetTrackingMode() == IMount::OFF && !m_appDriving.load()) {
         whyNot = "mount is not tracking - align it on the hand control "
                  "first (Align > Quick Align needs no stars)";
         return false;
@@ -47,7 +51,9 @@ bool CentroidTracker::PromoteToAutoAcquire(std::string& whyNot) {
         whyNot = "mount not connected";
         return false;
     }
-    if (mnt->GetTrackingMode() == IMount::OFF) {
+    // While this app drives the axes the hand control reports OFF on
+    // purpose; that is a tracked mount, not a still one (2026-11-22).
+    if (mnt->GetTrackingMode() == IMount::OFF && !m_appDriving.load()) {
         whyNot = "mount is not tracking - align it on the hand control "
                  "first (Align > Quick Align needs no stars)";
         return false;
@@ -102,6 +108,11 @@ void CentroidTracker::StartLocked() {
 
 void CentroidTracker::Reset() {
     m_stage.store(AcquisitionStage::Off);
+    // 2026-11-16 (157.0c): the sequence ends here. Tick used to clear it on
+    // seeing Off, but the main loop calls Tick only while the stage is not
+    // Off, so after a RESET AutoAdvancing() stayed true and the wide
+    // acquire frame was never put back.
+    m_autoAdvance.store(false);
     _StopThread();
     {
         IMount* mnt = nullptr;
@@ -399,9 +410,14 @@ void CentroidTracker::_HandBack(IMount* mount, const char* why) {
     // the offset (about 26 and 15 "/s), the planet ran off the sensor and
     // nothing could find it again (2026-11-11, Venus in the emulator;
     // tests/rate_guide.cpp section 5).
-    mount->StopSlew(0);
-    mount->StopSlew(1);
+    // Phase 175.1: the stops must have gone out before the tracking command,
+    // or a queued stop lands after it and switches tracking off again.
+    const bool stopped = mount->StopAxesAndWait(1500);
     mount->SetTrackingMode(mode);
+    m_handBacks.fetch_add(1);   // phase 175.1: the app watches RA/Dec now
+    if (!stopped)
+        CoreLog("[GUIDE] the axes' stops were not confirmed before tracking was handed back: "
+                "check that the mount is tracking\n");
     CoreLog("[GUIDE] hand control tracking restored (%s): %s\n",
             IMount::TrackingModeName(mode), why);
 }
@@ -546,9 +562,70 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         m_axisSign[1] = movedAlt >= 0.0 ? 1.0f : -1.0f;
         m_baseRateAs[0] = rAz; m_baseRateAs[1] = rAlt;
         m_integAs[0] = m_integAs[1] = 0.0f;
+        m_ffOffset[0] = m_ffOffset[1] = 0.0f;   // phase 175.0: a new calibration trusts the model again
+        m_ffLogged = false;
+        m_rateFold[0] = m_rateFold[1] = RateFoldState{};
         m_ratesValid = true;
     }
     _DriveAxes(mount, rAz, rAlt);
+
+    // Phase 172 finding 11: keep the last calibration's response when
+    // nothing about it can have changed, and measure only the drift once.
+    {
+        GuideCalibration prev;
+        uint32_t fw = 0, fh = 0;
+        float sAz = 1.0f, sAlt = 1.0f;
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            prev = m_cal; fw = m_frameW; fh = m_frameH;
+            sAz = m_axisSign[0]; sAlt = m_axisSign[1];
+        }
+        const double age = prev.valid ? (double)secs(prev.when, clk::now()) : -1.0;
+        GeometryReuse reuse = CanReuseGeometry(prev.valid, prev.altDeg, prev.frameW, prev.frameH,
+                                               prev.axisSignAz, prev.axisSignAlt,
+                                               fw, fh, sAz, sAlt, age);
+        if (reuse.ok && !m_quickRecal.load()) { reuse.ok = false; reuse.why = "QuickRecalibrate is off"; }
+        if (reuse.ok) {
+            CoreLog("[CAL] quick: keeping the response from %.0f min ago (%s); measuring the drift once\n",
+                    age / 60.0, reuse.why);
+            auto quickFail = [&](const char* why) {
+                // The next lock calibrates in full.
+                { std::lock_guard<std::mutex> lk(m_mutex); m_cal = GuideCalibration{}; }
+                finish(false, why);
+            };
+            if (!_CalSettle(TAKEOVER_SETTLE_MS)) return quickFail("aborted");
+            float qx0, qy0;
+            if (!_WaitCentroidAvg(CAL_SAMPLES, qx0, qy0)) return quickFail("target lost after taking the axes");
+            const clk::time_point tq0 = clk::now();
+            if (!_CalSettle(CAL_DRIFT_MS)) return quickFail("aborted while measuring drift");
+            float qx1, qy1;
+            if (!_WaitCentroidAvg(CAL_SAMPLES, qx1, qy1)) return quickFail("target lost while measuring drift");
+            const float qdt = secs(tq0, clk::now());
+            const float vx = (qx1 - qx0) / qdt, vy = (qy1 - qy0) / qdt;
+            const GuideResponse resp = RescaleForAltitude({prev.exPerMs, prev.eyPerMs, prev.nxPerMs, prev.nyPerMs},
+                                                          prev.altDeg, (float)alt1);
+            const GuidePulses d = SolveGuidePulses(resp, -vx, -vy);
+            if (!d.valid) return quickFail("the kept response could not be solved");
+            const float dAz  = d.eastMs  * GUIDE_OFFSET_AS / 1000.0f;
+            const float dAlt = d.northMs * GUIDE_OFFSET_AS / 1000.0f;
+            GuideCalibration cal = prev;
+            cal.when = clk::now();
+            {
+                std::lock_guard<std::mutex> lk(m_mutex);
+                m_baseRateAs[0] += dAz;
+                m_baseRateAs[1] += dAlt;
+                m_cal = cal;
+            }
+            CoreLog("[CAL] quick: drift (%.1f, %.1f) px/s over %.1f s taken out of the rates: az %+.2f alt %+.2f \"/s\n",
+                    vx, vy, qdt, dAz, dAlt);
+            char qb[240];
+            snprintf(qb, sizeof(qb),
+                     "quick: response kept from %.0f min ago (same frame, same axis directions); "
+                     "tracking az %.1f alt %.1f\"/s re-measured", age / 60.0, rAz, rAlt);
+            return finish(true, qb);
+        }
+        if (prev.valid) CoreLog("[CAL] full calibration: %s\n", reuse.why);
+    }
 
     // 3. Drift while this app tracks, in DRIFT_WINDOWS consecutive
     //    windows after a settle. On 2026-11-07 the image drifted 7-9"/s
@@ -669,7 +746,12 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     cal.arcsecPerPx = RigConfig::Get().plateScaleArcsecPx;
     cal.when = clk::now();
     cal.altDeg = (float)alt1;
-    { std::lock_guard<std::mutex> lk(m_mutex); m_cal = cal; }
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        cal.frameW = m_frameW; cal.frameH = m_frameH;          // finding 11
+        cal.axisSignAz = m_axisSign[0]; cal.axisSignAlt = m_axisSign[1];
+        m_cal = cal;
+    }
 
     const float secOff = offMs / 1000.0f;
     char buf[320];
@@ -718,6 +800,12 @@ void CentroidTracker::Run() {
     auto lastAltPoll = std::chrono::steady_clock::now()
                      - std::chrono::seconds(60);
     float lastAltDeg = -1.0f;
+    double lastAzDeg = 0.0;        // phase 175.0
+    bool   havePointing = false;
+    double prevPAlt = 0.0;         // phase 175.2: last tick's model alt rate
+    bool   havePrevPAlt = false;
+    auto   reversalUntil = std::chrono::steady_clock::now();
+    bool   zenithNoted = false;    // phase 175.3
     // Runaway watch (RUNAWAY_*): the closest to centre seen since this
     // run of corrections began, and how many cycles in a row the planet
     // has been well beyond it.
@@ -844,11 +932,14 @@ void CentroidTracker::Run() {
 
         // Occasionally refresh altitude for the cos(alt) azimuth rescale
         auto now = std::chrono::steady_clock::now();
+        // Phase 175.0: every 2 s while the base rates come from the sky
+        // model, which needs the mount's azimuth as well.
+        const int pollSec = m_ffOn.load() ? 2 : 30;
         if (cal.altDeg >= 0 &&
-            std::chrono::duration_cast<std::chrono::seconds>(now - lastAltPoll).count() >= 30) {
+            std::chrono::duration_cast<std::chrono::seconds>(now - lastAltPoll).count() >= pollSec) {
             lastAltPoll = now;
             double alt = 0, az = 0;
-            if (s.mount->GetAltAz(alt, az)) lastAltDeg = (float)alt;
+            if (s.mount->GetAltAz(alt, az)) { lastAltDeg = (float)alt; lastAzDeg = az; havePointing = true; }
         }
 
         float dxPx = s.avgX - s.fw * 0.5f;
@@ -900,27 +991,85 @@ void CentroidTracker::Run() {
         float aAz  = g.eastMs  * GUIDE_OFFSET_AS / 1000.0f;   // axis arcsec to centre
         float aAlt = g.northMs * GUIDE_OFFSET_AS / 1000.0f;
         if (errAs <= deadband) { aAz = 0.0f; aAlt = 0.0f; }
+        // Phase 175.3: near the zenith the azimuth an image error needs
+        // grows without bound; the model's rates carry the mount through and
+        // the image corrections stop until it is lower again.
+        const bool zenith = havePointing && lastAltDeg >= m_zenithDeg.load();
+        if (zenith) {
+            aAz = 0.0f; aAlt = 0.0f;
+            if (!zenithNoted) {
+                zenithNoted = true;
+                CoreLog("[GUIDE] altitude %.1f deg, above %.1f: no image corrections until it is lower; "
+                        "the sky model's rates carry the mount\n", lastAltDeg, m_zenithDeg.load());
+            }
+        } else if (zenithNoted && lastAltDeg < m_zenithDeg.load() - 0.5f) {
+            zenithNoted = false;
+            CoreLog("[GUIDE] altitude %.1f deg: image corrections resume\n", lastAltDeg);
+        }
 
         const auto tNow = std::chrono::steady_clock::now();
         float dtc = std::chrono::duration<float>(tNow - lastControl).count();
         lastControl = tNow;
         if (dtc <= 0.0f || dtc > 2.0f) dtc = 0.5f;
-        auto clampf = [](float v, float m) { return v > m ? m : (v < -m ? -m : v); };
+        // core/GuideLaw.h: proportional plus integral, clamped, and never
+        // reversing an axis (a reversal is backlash, a move that does not
+        // happen: on the slow side a correction stops 1"/s short of zero).
+        // 2026-11-22 22:53: the integral no longer grows while the output is
+        // pinned at a limit by the error's own sign. It had wound up to its
+        // clamp during a long centring and carried the planet 146 px past
+        // the centre, and the lock was abandoned (tests/guide_windup.cpp).
         float base[2], corr[2];
         {
             std::lock_guard<std::mutex> lk(m_mutex);
-            m_integAs[0] = clampf(m_integAs[0] + GUIDE_KI * aAz  * dtc, GUIDE_MAX_CORR_AS * 0.5f);
-            m_integAs[1] = clampf(m_integAs[1] + GUIDE_KI * aAlt * dtc, GUIDE_MAX_CORR_AS * 0.5f);
+            GuideLawParams gp;
+            gp.kp = kp; gp.ki = GUIDE_KI; gp.maxCorr = GUIDE_MAX_CORR_AS;
+            gp.maxInteg = GUIDE_MAX_CORR_AS * 0.5f;
+            // Phase 175.0: the base is the sky model's rate here and now plus
+            // what the lock has learned on top of it.
+            double pAlt = 0.0, pAz = 0.0;
+            const bool ff = m_ffOn.load() && havePointing &&
+                            AxisRatesAt(lastAltDeg, lastAzDeg, m_ffLatDeg.load(), pAlt, pAz);
+            if (ff) {
+                if (!m_ffLogged) {
+                    m_ffLogged = true;
+                    CoreLog("[GUIDE] base rates from the sky model: az %.2f alt %.2f \"/s at az %.1f alt %.1f "
+                            "(calibration had az %.2f alt %.2f)\n", pAz, pAlt, lastAzDeg, lastAltDeg,
+                            m_baseRateAs[0], m_baseRateAs[1]);
+                }
+                m_baseRateAs[0] = (float)pAz  + m_ffOffset[0];
+                m_baseRateAs[1] = (float)pAlt + m_ffOffset[1];
+            }
+            // Phase 175.2: the model says when the altitude axis reverses;
+            // the integral is held for a few seconds then, so the gears'
+            // slack is not taken for a rate error and integrated.
+            if (ff) {
+                if (havePrevPAlt && ((pAlt > 0.0) != (prevPAlt > 0.0)) && m_revHoldSec.load() > 0.0f) {
+                    reversalUntil = tNow + std::chrono::milliseconds((int)(m_revHoldSec.load() * 1000.0f));
+                    CoreLog("[GUIDE] the altitude axis reverses here (model %.2f -> %.2f \"/s): "
+                            "integral held %.1f s for the backlash\n", prevPAlt, pAlt, m_revHoldSec.load());
+                }
+                prevPAlt = pAlt; havePrevPAlt = true;
+            }
+            const bool holding = tNow < reversalUntil;
+            GuideLawParams gpAlt = gp;
+            if (holding) gpAlt.ki = 0.0f;
             base[0] = m_baseRateAs[0]; base[1] = m_baseRateAs[1];
-            corr[0] = clampf(kp * aAz  + m_integAs[0], GUIDE_MAX_CORR_AS);
-            corr[1] = clampf(kp * aAlt + m_integAs[1], GUIDE_MAX_CORR_AS);
-        }
-        // Never reverse an axis: a reversal is backlash, a move that does
-        // not happen. On the slow side a correction stops 1"/s short of
-        // zero; on the fast side it has the full range.
-        for (int i = 0; i < 2; ++i) {
-            if (base[i] > 1.0f && base[i] + corr[i] < 1.0f)   corr[i] = 1.0f - base[i];
-            if (base[i] < -1.0f && base[i] + corr[i] > -1.0f) corr[i] = -1.0f - base[i];
+            GuideAxisState sa{ m_integAs[0] }, sb{ m_integAs[1] };
+            corr[0] = GuideAxisStep(aAz,  base[0], dtc, gp, sa);
+            corr[1] = GuideAxisStep(aAlt, base[1], dtc, gpAlt, sb);
+            m_integAs[0] = sa.integ; m_integAs[1] = sb.integ;
+            // Phase 172 finding 4: a calm lock moves its integral into the
+            // base rate, so the base follows the target across the sky and
+            // the integral keeps its headroom. The command is unchanged.
+            const bool locked = (stage == AcquisitionStage::Locked);
+            for (int ax = 0; ax < 2; ++ax) {
+                const float was = m_baseRateAs[ax], moved = m_integAs[ax];
+                if (FoldIntegralIntoBase(errAs, locked, dtc, m_baseRateAs[ax], m_integAs[ax], m_rateFold[ax]))
+                    CoreLog("[GUIDE] %s base rate follows the lock: %.2f -> %.2f \"/s (the integral's %+.2f)\n",
+                            ax == 0 ? "az" : "alt", was, m_baseRateAs[ax], moved);
+                // Phase 175.0: what folded is learned on top of the model.
+                if (ff) m_ffOffset[ax] = m_baseRateAs[ax] - (float)(ax == 0 ? pAz : pAlt);
+            }
         }
         if (!m_threadRunning.load() || m_suspended.load()) continue;
         _DriveAxes(s.mount, base[0] + corr[0], base[1] + corr[1]);

@@ -16,7 +16,10 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 60
+    # 90, not 60: by 3.3.38 the suite (144 tests, autofocus_saturn alone
+    # about 18 minutes) took 52-58 minutes, and a slower runner on #186
+    # passed all 144 and was then cancelled at 60:00 in the file checks.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -87,6 +90,56 @@ jobs:
       - name: Unverified register in step
         run: python tools/unverified_report.py --check
 
+      # Phase 155.4: the multi-night validation report's own checks.
+      - name: Validation report self-test
+        run: python tools/validation_report.py --self-test
+
+      # Phase 156.3b: the sky run's checklist marker, and its refusals.
+      - name: Sky checklist update self-test
+        run: python tools/sky_checklist_update.py --self-test
+
+      # Phase 156.3/156.4: the night's bundle, and the hand-off to Claude
+      # Code (a throwaway git repo and a stand-in for claude).
+      - name: Sky bundle and hand-off self-tests
+        run: |
+          python tools/sky_bundle.py --self-test
+          python tools/sky_handoff.py --self-test
+          python tools/af_log_to_history.py --self-test
+          python tools/focus_mcp.py --self-test
+          python tools/guide_report.py --self-test
+
+      # 2026-11-28: the README's and the Wiki's feature status table is
+      # generated from PHASE-STATUS, the sky confirmations and the Help
+      # history; a PR that changes those regenerates it in the same PR.
+      - name: Feature status table is current
+        run: |
+          python tools/feature_table.py --self-test
+          python tools/feature_table.py --check
+          python tools/report_confirm.py --self-test
+
+      # Phase 178.3: no new stock-drawn controls (a ratchet on
+      # docs/control_style_baseline.txt; 178.3b sweeps it to nothing).
+      - name: Control style
+        run: |
+          python tools/control_style_check.py --self-test
+          python tools/control_style_check.py
+
+      # Phase 181: tooltips come from the Help's "Every control, in one
+      # line"; the header is current and every registered key has a tip.
+      - name: Tooltips from the Help
+        run: |
+          python tools/help_tips.py --self-test
+          python tools/help_tips.py --check
+          python tools/tooltip_coverage.py --self-test
+          python tools/tooltip_coverage.py
+
+      # Phase 166.0: the app first, Dash second. Every remote command has a
+      # control in the app, or names the open stage that owes it.
+      - name: App-first parity check
+        run: |
+          python tools/app_first_check.py --self-test
+          python tools/app_first_check.py
+
       - name: Emulator build
         run: |
           cmake -S . -B build_emu -DRADUK_EMULATOR=ON
@@ -100,3 +153,32 @@ jobs:
       - name: Bench tests
         shell: pwsh
         run: ./tests/run-tests.ps1
+
+      # Phase 157.2: recordings written by the app's own writers, read back
+      # by readers that share no code with them: astropy for FITS, and a
+      # SER reader written from the specification. astropy comes from
+      # PyPI here, on CI's network; the app never needs it (rule 7).
+      - name: Independent file checks
+        shell: pwsh
+        run: |
+          python -m pip install --quiet --disable-pip-version-check astropy
+          ./tests/run-file-checks.ps1
+
+      # Phase 178.0: the UI tour. Every window and tab photographed, day and
+      # night, into one contact sheet. Not a gate: a hosted runner's desktop
+      # may not draw windows the way a real one does. The pictures are the
+      # "ui-tour" artifact either way.
+      - name: UI tour (pictures, not a gate)
+        continue-on-error: true
+        timeout-minutes: 12
+        shell: pwsh
+        run: ./tests/ui-tour.ps1
+
+      - name: Upload the UI tour
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tour
+          path: test_runs/ui_tour
+          if-no-files-found: ignore

@@ -3,6 +3,8 @@
 // Out-of-line definitions for CaptureManager.h.
 // ============================================================
 
+#include <chrono>
+#include <thread>
 #include "CaptureManager.h"
 #include "ThreadName.h"
 #include <cstdio>
@@ -18,6 +20,11 @@ namespace raduk::core {
 bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     if (m_status.recording.load()) {
         Say("Already recording");
+        return false;
+    }
+    // 2026-11-24: the last recording is still going from RAM to disk.
+    if (m_stopPending.load()) {
+        Say("Still writing the last recording from RAM: wait for FLUSHING to end");
         return false;
     }
 
@@ -61,10 +68,12 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     GlobalMemoryStatusEx(&mem);
 
     const double planFps = (m_lastKnownFps > 1.0) ? m_lastKnownFps : 60.0;
-    const int slots = PlanWriteBufferSlots(
+    const int planned = PlanWriteBufferSlots(
         m_config.limitType == LimitType::Frames ? m_config.limitFrames : 0,
         m_config.limitType == LimitType::Time   ? m_config.limitTimeSec : 0.0,
         planFps, frameBytes, mem.ullAvailPhys);
+    const int slots = (m_config.writeBufferCap > 0 && planned > m_config.writeBufferCap)
+                    ? m_config.writeBufferCap : planned;   // phase 157.0d
 
     {
         char b[220];
@@ -122,6 +131,7 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
 
     // Reset stats
     m_status.framesRecorded.store(0);
+    m_speed.Reset();
     m_status.framesDropped.store(0);
     m_status.bytesWritten.store(0);
     m_paused.store(false);  // always start unpaused
@@ -148,7 +158,8 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
 
     // Start writer thread
     m_writerRunning.store(true);
-    m_writerThread = std::thread(&CaptureManager::WriterLoop, this);
+    m_writerDone.store(false);
+    m_writerThread = std::thread([this]() { WriterLoop(); m_writerDone.store(true); });
 
     m_status.recording.store(true);
 
@@ -159,6 +170,11 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
 }
 
 void CaptureManager::StopRecording(bool normal) {
+    RequestStop(normal);
+    WaitForFlush();
+}
+
+void CaptureManager::RequestStop(bool normal) {
     if (!m_status.recording.load()) return;
 
     m_status.recording.store(false);
@@ -185,7 +201,68 @@ void CaptureManager::StopRecording(bool normal) {
 
     // Signal writer thread to finish draining and exit
     m_writerRunning.store(false);
-    if (m_writerThread.joinable()) m_writerThread.join();
+    const uint64_t pending0 = m_writeBuffer.Pending();
+    if (m_writerThread.joinable() && !m_writerDone.load() && pending0 > 0) {
+        // 2026-11-24: frames still in RAM. The window thread does not wait
+        // for them: ServiceStop() finishes once the writer has drained.
+        char b[200];
+        snprintf(b, sizeof(b), "Flushing the recording: %llu frames still to write from RAM; "
+                 "the app stays live meanwhile", (unsigned long long)pending0);
+        Say(b);
+        m_stopNormal = normal;
+        m_flushStartPending.store(pending0);
+        m_flushT0 = std::chrono::steady_clock::now();
+        m_stopPending.store(true);
+        return;
+    }
+    // Nothing waiting: the writer ends within a frame's write.
+    const auto t0 = std::chrono::steady_clock::now();
+    while (m_writerThread.joinable() && !m_writerDone.load())
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    FinishStop(normal, pending0, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+}
+
+double CaptureManager::FlushElapsedSec() const {
+    if (!m_stopPending.load()) return 0.0;
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - m_flushT0).count();
+}
+
+bool CaptureManager::ServiceStop() {
+    if (!m_stopPending.load()) return false;
+    if (m_drainHook) m_drainHook(m_writeBuffer.Pending());
+    if (!m_writerDone.load()) return false;
+    const double secs = FlushElapsedSec();
+    m_stopPending.store(false);
+    FinishStop(m_stopNormal, m_flushStartPending.load(), secs);
+    m_flushStartPending.store(0);
+    return true;
+}
+
+void CaptureManager::WaitForFlush() {
+    while (m_stopPending.load()) {
+        if (!ServiceStop()) std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+}
+
+void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs) {
+    if (m_writerThread.joinable()) {
+        m_writerThread.join();
+        if (pending0 > 0 || drainSecs > 1.0) {
+            char b[160];
+            snprintf(b, sizeof(b), "Finished writing: %llu frames were waiting, took %.1f s",
+                     (unsigned long long)pending0, drainSecs);
+            Say(b);
+        }
+        if (m_drainHook) m_drainHook(0);
+        const double mbs = m_speed.MBs();
+        if (mbs > 0.0) {
+            char b[160];
+            snprintf(b, sizeof(b), "This disk wrote %.0f MB/s on this run (%.1f GB, busy time)",
+                     mbs, m_speed.Bytes() / 1.0e9);
+            Say(b);
+            if (m_speedReport) m_speedReport(m_writer->Path(), mbs);
+        }
+    }
 
     // Phase 135.1: a failed write left frames in RAM that will never
     // reach this file. Counted as dropped, said, and discarded.
@@ -598,8 +675,19 @@ void CaptureManager::WriterLoop() {
         float realSharp = SharpnessPercent(
             BayerLaplacianVariance(slot->data, slot->width, slot->height,
                                    slot->bitDepth, ccx, ccy));
+        // Phase 157.0d: the slow-disk fault, inside its window.
+        if (const int slowMs = m_slowMs.load(std::memory_order_relaxed)) {
+            const double t = std::chrono::duration<double>(
+                std::chrono::steady_clock::now() - m_startTime).count();
+            if (t >= m_slowStartSec && (m_slowDurSec < 0.0 || t < m_slowStartSec + m_slowDurSec))
+                Sleep((DWORD)slowMs);
+        }
+        const auto tw0 = std::chrono::steady_clock::now();
         bool ok = m_writer->WriteFrame(slot->data, slot->dataSize,
                                       slot->timestampUs, realSharp);
+        // 2026-11-22: the disk's own speed, from the time spent writing.
+        m_speed.Add((double)slot->dataSize,
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - tw0).count());
         m_writeBuffer.Pop();
 
         if (ok) {

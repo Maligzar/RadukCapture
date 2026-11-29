@@ -4,6 +4,9 @@
 // ============================================================
 
 #include "NexStarMount.h"
+#include "Precession.h"   // phase 176.1
+#include "HandControlCheck.h"   // phase 176.3
+#include "SkyMath.h"
 #include "CoreLog.h"
 #include "RigConfig.h"
 #include <ctime>
@@ -88,6 +91,26 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
     if (m_alignedCache.load()) {
         CoreLog("[NexStarMount] Mount reports ALIGNED - leaving its site and "
                "clock untouched\n");
+        CheckHandControl();   // phase 176.3: read them and compare
+        // 2026-11-28 (the owner): the PC's clock is always the better one;
+        // the hand control's was keyed in by hand. So it is set on every
+        // connect, aligned or not. The SITE is still left alone on an
+        // aligned mount (phase 64). Whether a time push upsets an aligned
+        // NexStar's model is checked, not assumed: alignment is read back.
+        if (GetPrivateProfileIntA("Rig", "PushClockToAlignedMount", 1,
+                                  RigConfig::PublicIniPath().c_str()) != 0) {
+            const bool ok = PushClock();
+            bool answered = false;
+            const bool still = QueryAligned(&answered);
+            if (answered) m_alignedCache.store(still);
+            CoreLog("[NexStarMount] Clock set from the PC on an aligned mount: %s; alignment %s\n",
+                    ok ? "accepted" : "REFUSED",
+                    !answered ? "not read back" : still ? "kept" : "LOST - re-align");
+            if (answered && !still)
+                m_hcWarning = "Setting the hand control's clock cost its alignment. Re-align, then "
+                              "set PushClockToAlignedMount=0 in rig.ini if this happens again.";
+            if (ok && (!answered || still)) CheckHandControl();   // the warning now reflects the site only
+        }
     } else {
         CoreLog("[NexStarMount] Mount reports NOT aligned - pushing site and "
                "clock\n");
@@ -258,12 +281,37 @@ void NexStarMount::DrainPendingAcks() {
 
 // ── Position readout ───────────────────────────────────────────
 
+// Phase 176.1: the app works in J2000 (the catalogue, and the planets
+// after SkyObject.h's PrecessDateToJ2000); the hand control works in the
+// equinox of date, about 0.37 degrees away in 2026. Converted here, the one
+// place the app talks to the hand control in RA/Dec, so everything else
+// stays in J2000 and the emulator (which models the sky in J2000) is
+// unaffected. rig.ini MountEquinoxOfDate=0 sends J2000 as before.
+static bool MountUsesDate() {
+    static const bool on = GetPrivateProfileIntA("Rig", "MountEquinoxOfDate", 1,
+                               raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+    return on;
+}
+static void J2000ToMount(double& raH, double& decDeg) {
+    if (!MountUsesDate()) return;
+    double r, d;
+    raduk::core::PrecessJ2000ToDate(raH * 15.0, decDeg, raduk::core::CurrentJulianDate(), r, d);
+    raH = r / 15.0; decDeg = d;
+}
+static void MountToJ2000(double& raH, double& decDeg) {
+    if (!MountUsesDate()) return;
+    double r, d;
+    raduk::core::PrecessDateToJ2000(raH * 15.0, decDeg, raduk::core::CurrentJulianDate(), r, d);
+    raH = r / 15.0; decDeg = d;
+}
+
 bool NexStarMount::GetRADec(double& raHours, double& decDegrees) {
     // Returns cached value from poll thread — instant, never blocks UI
     std::lock_guard<std::mutex> lk(m_cacheMutex);
     if (!m_cacheValid) return false;
     raHours    = m_cachedRA;
     decDegrees = m_cachedDec;
+    MountToJ2000(raHours, decDegrees);   // phase 176.1
     return true;
 }
 bool NexStarMount::GetAltAz(double& altDegrees, double& azDegrees) {
@@ -283,6 +331,7 @@ bool NexStarMount::GetAltAz(double& altDegrees, double& azDegrees) {
 // ── GoTo ───────────────────────────────────────────────────────
 
 bool NexStarMount::GoToRADec(double raHours, double decDegrees) {
+    J2000ToMount(raHours, decDegrees);   // phase 176.1
     // 'r' + RA(8hex) + ',' + DEC(8hex)
     char cmd[19];
     cmd[0] = 'r';
@@ -371,14 +420,29 @@ bool NexStarMount::SetTrackingMode(TrackingMode mode) {
     std::this_thread::sleep_for(std::chrono::milliseconds(250));
     int actual = ReadTrackingModeRaw();
     if (actual < 0) {
-        CoreLog("[NexStarMount] Tracking %s: ACKed but readback failed\n",
+        // 2026-11-21: on the 8SE's hand control every `T 1` readback
+        // failed all night while the mount tracked (PLANET LOCK calibrated
+        // on it and held Saturn for two hours); `T 0` read back every time.
+        // Returning false here was reported as "tracking=REFUSED", and the
+        // T key then toggled a cache it could not trust and turned tracking
+        // OFF. An ACK with no readback is "sent, confirming": the mode is
+        // unknown until the position poll, whose own 't' read worked all
+        // night, reads it (core/TrackingConfirm.h). A mount that then reads
+        // OFF is reported as not running, as before.
+        {
+            std::lock_guard<std::mutex> lk(m_cacheMutex);
+            m_trackingValid = false;
+            m_trackConfirm.Sent((int)mode, SteadyMs());
+        }
+        CoreLog("[NexStarMount] Tracking %s: ACKed, readback failed - confirming from the position poll\n",
                TrackingModeName(mode));
-        return false;
+        return true;
     }
 
     {
         std::lock_guard<std::mutex> lk(m_cacheMutex);
         m_cachedTracking = static_cast<TrackingMode>(actual);
+        m_trackConfirm.Clear();
     }
 
     bool ok = (actual == (int)mode);
@@ -571,9 +635,30 @@ void NexStarMount::StopSlew(int axis) {
     SlewFixed(axis, 0, 0);
 }
 
+// Phase 175.1, 2026-11-24 at the scope: guiding gave up, the hand-back
+// queued both stops and sent "tracking ALT-AZ" at once. That readback
+// fails on this hand control, which marks the mode unknown; the sender
+// then sent the queued stops, and a rate-0 stop zeroes the axis's tracking
+// and is only followed by "tracking on" when the mode is known. So the
+// panel said TRACKING while an axis was not, and the mount's Dec walked
+// 6.4' in a few minutes. Now the stops go first and are waited for, so the
+// caller's tracking command is the last thing the mount hears.
+bool NexStarMount::StopAxesAndWait(int timeoutMs) {
+    if (!m_connected || !m_cmdRunning.load()) return false;
+    const char s0[8] = { 'P', 2, 16, 36, 0, 0, 0, 0 };
+    const char s1[8] = { 'P', 2, 17, 36, 0, 0, 0, 0 };
+    const uint64_t q0 = QueueMotion(0, s0, true);
+    const uint64_t q1 = QueueMotion(1, s1, true);
+    const bool ok = WaitMotionSent(0, q0, timeoutMs) && WaitMotionSent(1, q1, timeoutMs);
+    CoreLog("[NexStarMount] both axes stopped before the hand-back: %s\n",
+            ok ? "confirmed" : "NOT confirmed within the wait");
+    return ok;
+}
+
 // ── Sync ───────────────────────────────────────────────────────
 
 bool NexStarMount::SyncRADec(double raHours, double decDegrees) {
+    J2000ToMount(raHours, decDegrees);   // phase 176.1
     char cmd[19];
     cmd[0] = 's';
 
@@ -633,6 +718,38 @@ bool NexStarMount::SendCommandFixed(const char* cmd, int cmdLen,
     char  term = 0;
     if (!ReadFile(m_serial, &term, 1, &got, nullptr) || got == 0) return false;
     return term == '#';
+}
+
+bool NexStarMount::GetClockUtc(long long& utcOut) {
+    unsigned char r[8] = {};
+    if (!SendCommandFixed("h", 1, r, 8)) {
+        CoreLog("[NexStarMount] Clock read: no reply\n");
+        return false;
+    }
+    if (!DecodeNexStarClock(r, utcOut)) {
+        CoreLog("[NexStarMount] Clock read: implausible reply, ignoring\n");
+        return false;
+    }
+    return true;
+}
+
+// Phase 176.3. On an aligned mount the app leaves the hand control's
+// clock and site alone (phase 64), so this is the only look anything
+// takes at them. Logged always; a warning only when one is far enough out
+// to bend GoTos as the sky turns. Nothing is written to the mount.
+void NexStarMount::CheckHandControl() {
+    const auto& cfg = RigConfig::Get();
+    HandControlCheck c;
+    c.appUtc = (long long)time(nullptr);
+    c.haveClock = GetClockUtc(c.mountUtc);
+    c.haveSite = GetSiteLocation(c.mountLat, c.mountLon);
+    c.appSiteSet = cfg.SiteIsSet();
+    c.appLat = cfg.siteLatDeg; c.appLon = cfg.siteLonDeg;
+    c.Evaluate();
+    CoreLog("%s", c.LogLine().c_str());
+    m_hcWarning = c.Warning();
+    if (!m_hcWarning.empty())
+        CoreLog("[NexStarMount] WARNING: %s\n", m_hcWarning.c_str());
 }
 
 bool NexStarMount::GetSiteLocation(double& latDeg, double& lonDeg) {
@@ -732,6 +849,21 @@ bool NexStarMount::SetDateTime(int hour, int minute, int second,
            year, month, day, hour, minute, second,
            utcOffsetHours, dst ? 1 : 0, ok ? "accepted" : "REFUSED");
     return ok;
+}
+
+// The PC's local time and zone to the hand control ('H'). Shared by the
+// unaligned push and the aligned connect.
+bool NexStarMount::PushClock() {
+    time_t now = time(nullptr);
+    struct tm lt {};
+    localtime_s(&lt, &now);
+    _tzset();
+    long tzSec = 0;
+    _get_timezone(&tzSec);
+    const int  utcOffset = (int)(-tzSec / 3600);
+    const bool dst       = (lt.tm_isdst > 0);   // the mount adds the DST hour itself
+    return SetDateTime(lt.tm_hour, lt.tm_min, lt.tm_sec,
+                       lt.tm_mon + 1, lt.tm_mday, lt.tm_year + 1900, utcOffset, dst);
 }
 
 bool NexStarMount::PushSiteAndTime() {
@@ -983,6 +1115,26 @@ void NexStarMount::PollLoop() {
             std::lock_guard<std::mutex> lk(m_cacheMutex);
             m_cachedRA       = ra;
             m_cachedDec      = dec;
+            // A tracking command that was ACKed but not read back, settled
+            // by this read (core/TrackingConfirm.h).
+            switch (m_trackConfirm.OnPoll(modeRead, (int)mode, SteadyMs())) {
+                case raduk::core::ConfirmResult::Confirmed:
+                    CoreLog("[NexStarMount] Tracking %s confirmed by the position poll\n",
+                            TrackingModeName(mode));
+                    break;
+                case raduk::core::ConfirmResult::NotRunning:
+                    CoreLog("[NexStarMount] Tracking %s requested, mount reports %s : "
+                            "NOT RUNNING (mount likely unaligned)\n",
+                            TrackingModeName(static_cast<TrackingMode>(m_trackConfirm.Mode())),
+                            TrackingModeName(mode));
+                    break;
+                case raduk::core::ConfirmResult::Unconfirmed:
+                    CoreLog("[NexStarMount] Tracking %s: ACKed, still unconfirmed after 5 s "
+                            "(no readable mode reply) - reporting UNKNOWN\n",
+                            TrackingModeName(static_cast<TrackingMode>(m_trackConfirm.Mode())));
+                    break;
+                default: break;
+            }
             if (modeRead) {
                 m_cachedTracking      = mode;
                 m_trackingValid       = true;

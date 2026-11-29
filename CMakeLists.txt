@@ -173,23 +173,11 @@ add_executable(RadukCapture WIN32
     src/net/PreviewStreamer.cpp
 )
 
-# fits2ser (2026-11-09): converts a FITS cube to SER, recovering the
-# frame count from the file size when a recording was never closed.
-# Built beside the app: build\Release\fits2ser.exe.
-add_executable(fits2ser tools/fits2ser.cpp)
-target_include_directories(fits2ser PRIVATE ${CMAKE_SOURCE_DIR}/src)
-
-# phemu_lightcurve (phase 141.2): a mutual event's light curve from its
-# SER, written as IMCCE's .dat beside the observation sheet Shift+J
-# wrote. Built beside the app: build\Release\phemu_lightcurve.exe.
-add_executable(phemu_lightcurve tools/phemu_lightcurve.cpp)
-target_include_directories(phemu_lightcurve PRIVATE ${CMAKE_SOURCE_DIR}/src)
-
-# ser_drop_audit (phase 146.1): the drop ledger from a finished SER's
-# timestamps, with the run's observation record when it is beside it.
-# Built beside the app: build\Release\ser_drop_audit.exe.
-add_executable(ser_drop_audit tools/ser_drop_audit.cpp)
-target_include_directories(ser_drop_audit PRIVATE ${CMAKE_SOURCE_DIR}/src)
+# 2026-11-28: fits2ser, phemu_lightcurve, ser_drop_audit and focus_replay
+# are no longer separate executables. Their code is core/ToolRunner.h, run
+# by RadukCapture.exe from the TOOLS button or as
+# RadukCapture.exe --tool <name> [args] (the owner: everything launches
+# from RadukCapture.exe).
 
 # ── Include directories ────────────────────────────────────────
 
@@ -211,6 +199,11 @@ endif()
 # of Unicode characters in string literals when system codepage is not UTF-8.
 if(MSVC)
     target_compile_options(RadukCapture PRIVATE /utf-8)
+    # 2026-11-17: main.cpp passed the default object file's 65,279
+    # sections in the emulator build (C1128) once phase 163's night plan
+    # and the camera replug landed together. /bigobj lifts the limit to
+    # about 4 billion; it changes nothing at run time.
+    target_compile_options(RadukCapture PRIVATE /bigobj)
     # 2026-11-09: a PDB for Release too, so the crash handler
     # (core/CrashDiag.h) can name the function that threw. Linker /DEBUG
     # only: it writes function names at no cost to the compiler. /Zi was
@@ -323,3 +316,17 @@ add_custom_target(copy_knowledge_db ALL
     COMMENT "Copying object_knowledge.db next to the exe"
 )
 add_dependencies(copy_knowledge_db RadukCapture)
+
+# Phase 162d: the Moon map's local data. The LRO WAC albedo map (NASA SVS
+# CGI Moon Kit) and the IAU/USGS lunar gazetteer; data/SOURCE-moon.txt
+# says where each came from. Found at run time through Paths::Data().
+add_custom_target(copy_moon_data ALL
+    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:RadukCapture>/data"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_SOURCE_DIR}/data/moon_wac_4k.png"
+        "${CMAKE_SOURCE_DIR}/data/moon_gazetteer.csv"
+        "$<TARGET_FILE_DIR:RadukCapture>/data"
+    DEPENDS "${CMAKE_SOURCE_DIR}/data/moon_wac_4k.png" "${CMAKE_SOURCE_DIR}/data/moon_gazetteer.csv"
+    COMMENT "Copying the Moon map's data next to the exe"
+)
+add_dependencies(copy_moon_data RadukCapture)

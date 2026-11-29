@@ -31,6 +31,8 @@
 #include <cmath>
 #include <mutex>
 #include <atomic>
+#include <algorithm>
+#include <ctime>
 
 #include "../sky/SkyObject.h"
 #include "../sky/ASTAPSolver.h"
@@ -39,14 +41,19 @@
 #include "../sky/MosaicPlan.h"
 #include "../sky/MosaicRunner.h"
 #include "../core/SatDesk.h"
+#include "../core/NightPlan.h"          // phase 163
+#include "../app/NightPlanController.h" // phase 163
 #include <chrono>
 #include "../sky/PointingModel.h"
 #include "../core/IMount.h"
+#include "../core/SlewWatch.h"   // phase 157.0b
+#include "../core/CoreLog.h"
 #include "../core/TestProbe.h"
 #include "../core/FrameSlot.h"
 #include "WindowChrome.h"
 #include "Theme.h"
 #include "FlatButton.h"
+#include "Tooltips.h"   // phase 181.2
 #include "../core/SkyMath.h"
 
 #pragma comment(lib, "comctl32.lib")
@@ -106,6 +113,9 @@ public:
     // Called when GoTo completes (to trigger plate solve)
     void SetGoToCompleteCallback(std::function<void(const std::string&)> cb)
         { m_onGoToComplete = cb; }
+    // Phase 176.0: every GoTo as it is sent, with the coordinates asked for.
+    void SetGoToStartCallback(std::function<void(double raH, double decDeg, const std::string&)> cb)
+        { m_onGoToStart = std::move(cb); }
 
     // Called when sync is performed (notify status bar etc.)
     // Phase 67 step 5: asked before a user-initiated slew. Return
@@ -126,6 +136,15 @@ public:
         m_mosaicEnd   = end;
     }
 
+    // Phase 176.2: the alt-az pointing model. SetAltAzGoTo rewrites a GoTo's
+    // RA/Dec (J2000) to the command that lands on the target, and returns
+    // true when it did; the RA/Dec map is then not applied. SetSyncOverride
+    // is asked before every plate-solve sync: true means the app kept the
+    // solve as a model point instead, and the hand control is not synced
+    // (a sync changes the hand control's model under the points already
+    // fitted). May be called from the solve worker thread.
+    void SetAltAzGoTo(std::function<bool(double&, double&)> cb) { m_altAzGoTo = std::move(cb); }
+    void SetSyncOverride(std::function<bool(double, double, const char*)> cb) { m_syncOverride = std::move(cb); }
     void SetSyncCallback(std::function<void(double,double)> cb)
         { m_onSync = cb; }
 
@@ -236,6 +255,8 @@ public:
     // Phase 13: Survey — called by main.cpp to deliver a frame for plate-solving
     // Wire: window.SetSurveyFrameCallback([&]{ gotoPanel.SurveyFrameReady(data,w,h); });
     void SetSurveyFrameCallback(std::function<void()> cb) { m_onSurveyNeedFrame = cb; }
+    // Phase 162b: MOON MAP beside GOTO SELECTED opens the Moon map.
+    void SetMoonMapCallback(std::function<void()> cb) { m_onMoonMap = cb; }
 
     // Call from main.cpp when a fresh frame is ready during a survey solve request
     void SurveyProvideFrame(const uint8_t* data, uint32_t w, uint32_t h,
@@ -397,6 +418,9 @@ public:
 
     // Search catalog by name (case-insensitive), slew to first match.
     // Used by APEX remote commands and sky map auto-GoTo.
+    // 2026-11-15: main.cpp sends a lunar feature to the Moon's profile.
+    bool TargetIsLunarFeature(const std::string& name) const { return IsLunarFeature(name); }
+
     void RequestGoToByName(const std::string& name) {
         RefreshSky();
         auto results = m_catalog.Search(name.c_str());
@@ -417,6 +441,18 @@ public:
     // Planets are recomputed first, because a recall is usually of a
     // planet, and a planet's position from the night it was recorded
     // is a position it has since left.
+    // Phase 156.2a: the sky run's GoTo. Exact name (LookupNow), then the
+    // panel's own DoGoTo, so the run slews by the same path as a person:
+    // profile load, pointing map, SlewWatch. The run has checked the
+    // limits before calling.
+    bool GoToNow(const std::string& name) {
+        double ra = 0, dec = 0;
+        if (!m_mount || !m_mount->IsConnected() || !LookupNow(name, ra, dec)) return false;
+        DoGoTo(ra, dec, name);
+        return true;
+    }
+    bool SolverAvailable() { return m_solver.IsAvailable(); }
+
     bool LookupNow(const std::string& name, double& raH, double& decDeg) {
         if (name.empty()) return false;
         RefreshSky();
@@ -948,7 +984,8 @@ public:
 
                 // Sync mount (serial mutex protects this — safe from worker thread)
                 if (m_mount && m_mount->IsConnected()) {
-                    m_mount->SyncRADec(result.ra, result.dec);
+                    if (!(m_syncOverride && m_syncOverride(result.ra, result.dec, "solve")))
+                        m_mount->SyncRADec(result.ra, result.dec);
                     m_alignPoints++;
                 }
 
@@ -1070,6 +1107,12 @@ private:
         ID_LBL_TONIGHT_HDR = 2023,  // Phase 14: header label
         ID_BTN_SURVEY      = 2030,  // Phase 13: start/stop sky survey
         ID_LBL_SURVEY      = 2031,  // Phase 13: survey progress label
+        ID_BTN_MOON_MAP    = 2034,  // Phase 162b: open the Moon map
+        ID_BTN_NIGHT_PLAN  = 2038,  // Phase 163: the Tonight tab's plan
+        ID_BTN_NIGHT_RUN   = 2039,
+        ID_LIST_NIGHT_PLAN = 2040,
+        ID_LBL_NIGHT_STATE = 2041,
+        ID_BTN_NIGHT_PAUSE = 2042,  // Phase 163b
     };
 
     // ── Phase 14: Session Planner ──────────────────────────────
@@ -1234,6 +1277,7 @@ private:
 
     void PopulateTonightList() {
         if (!m_listTonight) return;
+        m_tonightFilling = true;   // phase 163: these check changes are not the operator's
         ListView_DeleteAllItems(m_listTonight);
         m_plannerItems.clear();
         m_plannerItems = BuildPlannerList();
@@ -1273,7 +1317,11 @@ private:
             SendMessageW(m_listTonight, LVM_SETITEMW, 0, (LPARAM)&sub);
 
             // Col 4: Peak alt
-            wchar_t peak[12]; swprintf(peak, 12, L"%d°", (int)e.peakAlt);
+            // Phase 175.3: a target that passes within 3 degrees of the
+            // zenith, where PLANET LOCK stops making image corrections.
+            wchar_t peak[24];
+            if (e.peakAlt >= 87.0) swprintf(peak, 24, L"%d° ZENITH", (int)e.peakAlt);
+            else                   swprintf(peak, 24, L"%d°", (int)e.peakAlt);
             sub.iSubItem = 4; sub.pszText = peak;
             SendMessageW(m_listTonight, LVM_SETITEMW, 0, (LPARAM)&sub);
 
@@ -1281,7 +1329,10 @@ private:
             wchar_t magW[10]; swprintf(magW, 10, L"%.1f", e.mag);
             sub.iSubItem = 5; sub.pszText = magW;
             SendMessageW(m_listTonight, LVM_SETITEMW, 0, (LPARAM)&sub);
+
+            if (IsNightTicked(e.name)) ListView_SetCheckState(m_listTonight, i, TRUE);
         }
+        m_tonightFilling = false;
     }
 
     // ── P3.3: one place that decides where everything goes ────
@@ -1376,7 +1427,12 @@ private:
         place(m_listObjects, x, y, cw, listH);
         y += listH + 6;
 
-        place(m_btnGoTo, x, y, cw, BH + 4);           y += BH + 4 + 8;
+        {
+            const int mw = cw / 3;
+            place(m_btnGoTo,    x, y, cw - mw - 4, BH + 4);
+            place(m_btnMoonMap, x + cw - mw, y, mw, BH + 4);
+        }
+        y += BH + 4 + 8;
         place(m_hdrManual, x, y, cw, SH);             y += SH + 4;
 
         const int coordLabW = m_fontPx * 4 + 6;
@@ -1414,11 +1470,25 @@ private:
         int ty = tabTop;
         const int passTopY = ty;
         place(m_lblTonightHdr, x, ty, cw, SH);        ty += SH + 4;
-        int tonightListH = h - ty - (BH + 4) - 12;
-        if (tonightListH < m_fontPx * 6) tonightListH = m_fontPx * 6;
-        place(m_listTonight, x, ty, cw, tonightListH);
-        ty += tonightListH + 4;
-        place(m_btnGoToTonight, x, ty, cw, BH + 4);
+        // Phase 163: the list, GOTO, the two plan buttons, the plan and its
+        // state line. The two lists share what is left, the objects more.
+        {
+            const int fixedBelow = (BH + 4) + 6 + (BH + 4) + 6 + 4 + SH + 8;
+            int both = h - ty - fixedBelow;
+            if (both < m_fontPx * 12) both = m_fontPx * 12;
+            const int tonightListH = both * 3 / 5;
+            const int planListH = both - tonightListH;
+            place(m_listTonight, x, ty, cw, tonightListH);
+            ty += tonightListH + 4;
+            place(m_btnGoToTonight, x, ty, cw, BH + 4);   ty += BH + 4 + 6;
+            const int hw3 = (cw - 12) / 3;
+            place(m_btnNightPlan,  x, ty, hw3, BH + 4);
+            place(m_btnNightRun,   x + hw3 + 6, ty, hw3, BH + 4);
+            place(m_btnNightPause, x + 2 * (hw3 + 6), ty, cw - 2 * (hw3 + 6), BH + 4);
+            ty += BH + 4 + 6;
+            place(m_listNightPlan, x, ty, cw, planListH);   ty += planListH + 4;
+            place(m_lblNightState, x, ty, cw, SH);
+        }
 
         // Phase 116: the same stretch of panel as the Tonight tab.
         {
@@ -1466,6 +1536,19 @@ private:
             ListView_SetColumnWidth(m_listObjects, 0, name);
             for (int i = 1; i < 5; i++)
                 ListView_SetColumnWidth(m_listObjects, i, (int)(fixed[i] * k));
+        }
+        // Phase 163: the plan. Times and state fixed, the reason takes the rest.
+        if (m_listNightPlan) {
+            const int fixed[] = { 44, 80, 70, 110 };
+            const double k = (double)m_fontPx / 12.0;
+            int used = 0;
+            for (int i = 0; i < 4; i++) {
+                ListView_SetColumnWidth(m_listNightPlan, i, (int)(fixed[i] * k));
+                used += (int)(fixed[i] * k);
+            }
+            int why = cw - used - 24;
+            if (why < (int)(160 * k)) why = (int)(160 * k);
+            ListView_SetColumnWidth(m_listNightPlan, 4, why);
         }
         if (m_listTonight) {
             const int fixed[] = { 0, 38, 90, 48, 40, 36 };
@@ -1537,6 +1620,7 @@ private:
         setVis(m_editSearch,    g);
         setVis(m_listObjects,   g);
         setVis(m_btnGoTo,       g);
+        setVis(m_btnMoonMap,    g);
         setVis(m_editRA,        g);
         setVis(m_editDec,       g);
         setVis(m_btnGoToCoord,  g);
@@ -1548,12 +1632,23 @@ private:
         setVis(m_lblAlign,      g);
         setVis(m_lblAlignState, g);
         setVis(m_btnSolveAlign, g);
+        // Phase 163: the labels and the survey too. They were never
+        // hidden; the Tonight list used to cover them, and the night
+        // plan's layout no longer does.
+        for (HWND h : { m_hdrAlign, m_hdrCatalog, m_lblSearch, m_hdrManual, m_lblRA, m_lblDec,
+                        m_hdrSolve, m_hdrSurvey, m_lblSurvey, m_btnSurvey })
+            setVis(h, g);
         // Tab 1: Tonight planner
         bool t = (tab == 1);
         setVis(m_listTonight,      t);
         setVis(m_btnGoToTonight,   t);
         setVis(m_lblTonightHdr,    t);
-        if (t) PopulateTonightList();
+        setVis(m_btnNightPlan,     t);   // phase 163
+        setVis(m_btnNightRun,      t);
+        setVis(m_btnNightPause,    t);
+        setVis(m_listNightPlan,    t);
+        setVis(m_lblNightState,    t);
+        if (t) { PopulateTonightList(); RefreshNightPlan(); }
         // Tab 2: Satellite passes
         bool p = (tab == 2);
         setVis(m_lblPassHdr,  p);
@@ -1827,9 +1922,248 @@ private:
     }
 
 public:
+    // ── Phase 163: the night plan for planets and stars ────────
+    //
+    // The ticks are kept here, by name, because the Tonight list is
+    // rebuilt every time the tab opens. Every change of them comes in as
+    // a command through main.cpp, so Dash, a scenario and a click on the
+    // box all do the same thing.
+    void SetNightPlanCommand(std::function<void(const std::string&, const std::string&)> cb) {
+        m_onNightCmd = std::move(cb);
+    }
+    void SetNightPlanModel(raduk::app::NightPlanController* m) { m_nightModel = m; RefreshNightPlan(); }
+
+    const std::vector<std::string>& NightTicked() const { return m_nightTicked; }
+    bool IsNightTicked(const std::string& n) const {
+        for (const auto& t : m_nightTicked) if (_stricmp(t.c_str(), n.c_str()) == 0) return true;
+        return false;
+    }
+    // The catalogue's own spelling of a name, or "" when there is none.
+    std::string CatalogName(const std::string& n) const {
+        for (const auto& o : m_catalog.Objects())
+            if (_stricmp(o.name.c_str(), n.c_str()) == 0) return o.name;
+        return std::string();
+    }
+    // False when there is no such object.
+    bool SetNightTick(const std::string& name, bool on) {
+        const std::string n = CatalogName(name);
+        if (n.empty()) return false;
+        auto it = std::find_if(m_nightTicked.begin(), m_nightTicked.end(),
+            [&](const std::string& t) { return _stricmp(t.c_str(), n.c_str()) == 0; });
+        if (on && it == m_nightTicked.end()) m_nightTicked.push_back(n);
+        if (!on && it != m_nightTicked.end()) m_nightTicked.erase(it);
+        SyncTonightChecks();
+        return true;
+    }
+    void ClearNightTicks() { m_nightTicked.clear(); SyncTonightChecks(); }
+
+    // Planets and stars that reach 45 deg between now and dawn, for Dash's
+    // picker. Worked out at most once a minute.
+    const std::vector<std::string>& NightCandidates() {
+        const double now = raduk::sky::PreciseJdNow();
+        if (!m_nightCandidates.empty() && now - m_nightCandidatesJd < 60.0 / 86400.0)
+            return m_nightCandidates;
+        m_nightCandidatesJd = now;
+        m_nightCandidates.clear();
+        const double end = NightPlanEndJd();
+        for (const auto& o : m_catalog.Objects()) {
+            if (!o.isPlanet() && o.type != "Star") continue;
+            for (double t = now; t < end; t += 10.0 / 1440.0) {
+                double ra = 0, dec = 0;
+                if (!PositionAt(o, t, ra, dec)) break;
+                if (raduk::sky::SkyObjectCatalog::CalcAlt(ra, dec, LSTFromJD(t), m_lat) >=
+                    raduk::core::NIGHT_GOOD_DEG) {
+                    m_nightCandidates.push_back(o.name);
+                    break;
+                }
+            }
+        }
+        return m_nightCandidates;
+    }
+
+    // The plan runs from now to the next astronomical dawn.
+    double NightPlanEndJd() const { return AstroDawnJD(AstroDuskJD()); }
+
+    // Altitude worked out from the catalogue and the site, not the mount.
+    double ComputedAltNow(const std::string& name) const {
+        const double jd = raduk::sky::PreciseJdNow();
+        for (const auto& o : m_catalog.Objects()) {
+            if (_stricmp(o.name.c_str(), name.c_str()) != 0) continue;
+            double ra = 0, dec = 0;
+            if (!PositionAt(o, jd, ra, dec)) return -90.0;
+            return raduk::sky::SkyObjectCatalog::CalcAlt(ra, dec, LSTFromJD(jd), m_lat);
+        }
+        return -90.0;
+    }
+
+    // The ticked targets planned from now, around the ticked passes, to
+    // astronomical dawn or `maxHours` from now if that is sooner.
+    raduk::core::NightPlan BuildNightPlanFor(const std::vector<std::string>& names,
+                                             const raduk::core::NightPlanOptions& opt,
+                                             double maxHours = 0.0) {
+        using namespace raduk::sky;
+        RefreshSky();
+        std::vector<raduk::core::NightTarget> targets;
+        std::vector<const SkyObject*> objs;
+        for (const auto& n : names) {
+            const SkyObject* found = nullptr;
+            for (const auto& o : m_catalog.Objects())
+                if (_stricmp(o.name.c_str(), n.c_str()) == 0) { found = &o; break; }
+            raduk::core::NightTarget t;
+            t.name = found ? found->name : n;
+            if (!found) { t.plannable = false; t.notPlannable = "not in the catalogue"; }
+            else if (found->type == "Moon" || found->isLunarFeature()) {
+                t.plannable = false; t.notPlannable = "the Moon has its own map (MOON MAP)";
+            } else if (!found->isPlanet() && found->type != "Star") {
+                t.plannable = false; t.notPlannable = "not a planet or a star";
+            }
+            targets.push_back(t);
+            objs.push_back(found);
+        }
+        const double d2r = 3.14159265358979 / 180.0;
+        raduk::core::NightSampler sampler = [&](int i, double jd) {
+            raduk::core::NightSample s;
+            const SkyObject* o = objs[(size_t)i];
+            double ra = 0, dec = 0;
+            if (!o || !PositionAt(*o, jd, ra, dec)) return s;
+            const double lst = LSTFromJD(jd);
+            s.altDeg = SkyObjectCatalog::CalcAlt(ra, dec, lst, m_lat);
+            // Azimuth from north through east, for the slew to it (163b).
+            {
+                const double ha = (lst - ra) * 15.0 * d2r, de = dec * d2r, la = m_lat * d2r;
+                const double az = std::atan2(-std::cos(de) * std::sin(ha),
+                                             std::sin(de) * std::cos(la) - std::cos(de) * std::sin(la) * std::cos(ha));
+                s.azDeg = std::fmod(az / d2r + 360.0, 360.0);
+            }
+            double sra = 0, sdec = 0;
+            SunRADec(jd, sra, sdec);
+            s.sunAltDeg = SkyObjectCatalog::CalcAlt(sra, sdec, lst, m_lat);
+            const double c = std::sin(dec * d2r) * std::sin(sdec * d2r) +
+                             std::cos(dec * d2r) * std::cos(sdec * d2r) * std::cos((ra - sra) * 15.0 * d2r);
+            s.sunSepDeg = std::acos((std::max)(-1.0, (std::min)(1.0, c))) / d2r;
+            return s;
+        };
+        // Ticked passes, from the Passes tab, are kept clear.
+        std::vector<raduk::core::NightBusy> busy;
+        if (m_listPasses)
+            for (int i : TickedPasses())
+                busy.push_back({m_passRows[(size_t)i].pass.trackStartJd,
+                                m_passRows[(size_t)i].pass.trackEndJd, m_passRows[(size_t)i].name});
+        const double now = PreciseJdNow();
+        double end = NightPlanEndJd();
+        if (maxHours > 0.0 && now + maxHours / 24.0 < end) end = now + maxHours / 24.0;
+        // Phase 163b: the first slew is from where the tube is now. With
+        // no mount it is allowed the longest there can be.
+        raduk::core::NightPlanOptions o = opt;
+        if (m_mount && m_mount->IsConnected()) {
+            double ra = 0.0, dec = 0.0;
+            if (m_mount->GetRADec(ra, dec)) {
+                raduk::core::RADecToAltAzNow(ra, dec, o.startAltDeg, o.startAzDeg);
+                o.haveStart = true;
+            }
+        }
+        return raduk::core::BuildNightPlan(targets, sampler, now, end, busy, o);
+    }
+
+    // "21:40", local time.
+    static std::string LocalClock(double jd) {
+        const time_t tt = (time_t)((jd - 2440587.5) * 86400.0 + 0.5);
+        struct tm lt;
+        if (localtime_s(&lt, &tt) != 0) return "--:--";
+        char b[16];
+        snprintf(b, sizeof(b), "%02d:%02d", lt.tm_hour, lt.tm_min);
+        return b;
+    }
+
+    // The plan list, the state line and the RUN button, from the model.
+    void RefreshNightPlan() {
+        if (!m_nightModel) return;
+        const std::string st = m_nightModel->StateLine();
+        if (m_lblNightState && st != m_nightStateShown) {
+            m_nightStateShown = st;
+            wchar_t w[260];
+            MultiByteToWideChar(CP_UTF8, 0, st.c_str(), -1, w, 260);
+            SetWindowTextW(m_lblNightState, w);
+        }
+        const bool run = m_nightModel->runner.Running();
+        if (m_btnNightRun && run != m_nightRunShown) {
+            m_nightRunShown = run;
+            SetWindowTextW(m_btnNightRun, run ? L"STOP TONIGHT" : L"RUN TONIGHT");
+            raduk::core::ProbeW("[BUTTON]", run ? L"RUN TONIGHT -> STOP TONIGHT"
+                                                : L"STOP TONIGHT -> RUN TONIGHT");
+        }
+        const bool paused = m_nightModel->Paused();
+        if (m_btnNightPause && paused != m_nightPauseShown) {
+            m_nightPauseShown = paused;
+            SetWindowTextW(m_btnNightPause, paused ? L"CONTINUE" : L"PAUSE");
+            raduk::core::ProbeW("[BUTTON]", paused ? L"PAUSE -> CONTINUE" : L"CONTINUE -> PAUSE");
+        }
+        if (!m_listNightPlan) return;
+        SendMessageW(m_listNightPlan, WM_SETREDRAW, FALSE, 0);
+        ListView_DeleteAllItems(m_listNightPlan);
+        int row = 0;
+        auto cell = [&](int r, int col, const std::string& text) {
+            wchar_t w[260];
+            MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, w, 260);
+            LVITEMW li = {};
+            li.iSubItem = col;
+            li.pszText = w;
+            if (col == 0) {
+                li.mask = LVIF_TEXT;
+                li.iItem = r;
+                SendMessageW(m_listNightPlan, LVM_INSERTITEMW, 0, (LPARAM)&li);
+            } else {
+                SendMessageW(m_listNightPlan, LVM_SETITEMTEXTW, r, (LPARAM)&li);
+            }
+        };
+        // What is done tonight, then the plan, then what it left out.
+        for (const auto& r : m_nightModel->Rows()) {
+            cell(row, 0, r.slew);
+            cell(row, 1, r.runs);
+            cell(row, 2, r.name);
+            cell(row, 3, r.state);
+            cell(row, 4, r.why);
+            ++row;
+        }
+        SendMessageW(m_listNightPlan, WM_SETREDRAW, TRUE, 0);
+        InvalidateRect(m_listNightPlan, nullptr, TRUE);
+    }
+
+private:
+    bool PositionAt(const raduk::sky::SkyObject& o, double jd, double& ra, double& dec) const {
+        if (o.isPlanet()) {
+            for (const auto& p : raduk::sky::kPlanets)
+                if (o.name == p.name) return raduk::sky::PlanetRADec(p, jd, ra, dec);
+            return false;
+        }
+        ra = o.ra;
+        dec = o.dec;
+        return true;
+    }
+
+    void SyncTonightChecks() {
+        if (!m_listTonight) return;
+        m_tonightFilling = true;
+        for (int i = 0; i < (int)m_plannerItems.size(); ++i)
+            ListView_SetCheckState(m_listTonight, i, IsNightTicked(m_plannerItems[(size_t)i].name) ? TRUE : FALSE);
+        m_tonightFilling = false;
+    }
+
+public:
     // ── Phase 127: what a scenario can do here ─────────────────
     // Press a button by its label, or open a tab by its name.
     bool ScenarioPress(const std::string& name) {
+        // Phase 163: "TICK Kochab", "UNTICK Kochab", as a click on the box.
+        for (const char* verb : { "TICK ", "UNTICK " }) {
+            const size_t n = strlen(verb);
+            if (name.size() > n && _strnicmp(name.c_str(), verb, n) == 0) {
+                if (!m_onNightCmd) return false;
+                std::string v(verb);
+                v.pop_back();
+                m_onNightCmd(v, name.substr(n));
+                return true;
+            }
+        }
         struct N { const char* name; int id; };
         static const N kButtons[] = {
             { "UPDATE ELEMENTS",        ID_BTN_PASS_UPDATE },
@@ -1837,10 +2171,16 @@ public:
             { "STOP TRACKING",          ID_BTN_PASS_TRACK },
             { "PLAN THE NIGHT",         ID_BTN_PASS_PLAN },
             { "RUN THE PLAN",           ID_BTN_PASS_RUN },
+            { "PLAN TONIGHT",           ID_BTN_NIGHT_PLAN },   // phase 163
+            { "RUN TONIGHT",            ID_BTN_NIGHT_RUN },
+            { "STOP TONIGHT",           ID_BTN_NIGHT_RUN },
+            { "PAUSE",                  ID_BTN_NIGHT_PAUSE },   // 163b
+            { "CONTINUE",               ID_BTN_NIGHT_PAUSE },
             { "FOLLOW",                 ID_BTN_FOLLOW },
             { "TRACK WHAT IS IN FRAME", ID_BTN_MOTION },
             { "SKY SURVEY",             ID_BTN_SURVEY },
             { "GOTO",                   ID_BTN_GOTO },
+            { "MOON MAP",               ID_BTN_MOON_MAP },
             { "STOP",                   ID_BTN_STOP },
         };
         for (const N& n : kButtons)
@@ -2127,12 +2467,26 @@ private:
 
             // Wait for slew to complete (up to 90s)
             int waitMs = 0;
+            bool arrived = false;
             while (waitMs < 90000 && !m_surveyAbort.load()) {
-                if (!m_mount->IsSlewing()) break;
+                if (!m_mount->IsSlewing()) { arrived = true; break; }
                 Sleep(500);
                 waitMs += 500;
             }
             if (m_surveyAbort.load()) break;
+            // Phase 157.0b: it used to carry on here and solve wherever
+            // the mount happened to be. A slew that did not finish ends
+            // the survey, with the mount stopped.
+            if (!arrived) {
+                m_mount->CancelGoTo();
+                m_mount->StopSlew(0);
+                m_mount->StopSlew(1);
+                raduk::core::CoreLog("[GoToPanel] Survey %d/%d: the slew did not finish in 90 s - survey stopped\n",
+                                     i + 1, (int)m_surveyGrid.size());
+                auto* ws = new std::wstring(L"Survey stopped: a slew did not finish in 90 s - check the mount");
+                PostMessageW(m_hwnd, WM_USER+20, 0, (LPARAM)ws);
+                break;
+            }
 
             // Settle time — vibration dampening
             Sleep(5000);
@@ -2412,7 +2766,12 @@ private:
         y += listH + 6;
 
         // ── GoTo button ───────────────────────────────────────
-        m_btnGoTo = Button(L"GOTO SELECTED", x, y, w, BH+4, ID_BTN_GOTO);
+        // Phase 162b: MOON MAP shares the row, so nothing below moves.
+        {
+            const int mw = w / 3;
+            m_btnGoTo    = Button(L"GOTO SELECTED", x, y, w - mw - 4, BH+4, ID_BTN_GOTO);
+            m_btnMoonMap = Button(L"MOON MAP", x + w - mw, y, mw, BH+4, ID_BTN_MOON_MAP);
+        }
         y += BH + 8;
 
         // ── Manual RA/DEC entry ───────────────────────────────
@@ -2479,7 +2838,7 @@ private:
             GetModuleHandle(nullptr), nullptr);
         if (m_listTonight) {
             ListView_SetExtendedListViewStyle(m_listTonight,
-                LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+                LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_CHECKBOXES);   // phase 163
             SetWindowTheme(m_listTonight, L"", L"");
             auto addCol = [&](const wchar_t* text, int width, int col) {
                 LVCOLUMNW lvc = {};
@@ -2498,6 +2857,31 @@ private:
         tonightY += tonightListH + 4;
         m_btnGoToTonight = Button(L"GOTO SELECTED OBJECT", x, tonightY, w, BH+4,
                                   ID_BTN_GOTO_TONIGHT);
+
+        // Phase 163: tick planets and stars, plan them into their GOOD and
+        // PRIME time, and run the plan.
+        m_btnNightPlan = Button(L"PLAN TONIGHT", x, tonightY, w, BH+4, ID_BTN_NIGHT_PLAN);
+        m_btnNightRun  = Button(L"RUN TONIGHT", x, tonightY, w, BH+4, ID_BTN_NIGHT_RUN);
+        m_btnNightPause = Button(L"PAUSE", x, tonightY, w, BH+4, ID_BTN_NIGHT_PAUSE);   // 163b
+        m_listNightPlan = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
+            WS_CHILD | WS_VSCROLL | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER,
+            x, tonightY, w, 120, m_hwnd, (HMENU)(INT_PTR)ID_LIST_NIGHT_PLAN,
+            GetModuleHandle(nullptr), nullptr);
+        if (m_listNightPlan) {
+            ListView_SetExtendedListViewStyle(m_listNightPlan, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+            SetWindowTheme(m_listNightPlan, L"", L"");
+            const wchar_t* cols[] = { L"Slew", L"Runs", L"Target", L"State", L"Why" };
+            const int widths[] = { 44, 80, 70, 110, 220 };
+            for (int c = 0; c < 5; ++c) {
+                LVCOLUMNW lvc = {};
+                lvc.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+                lvc.cx = widths[c]; lvc.pszText = const_cast<wchar_t*>(cols[c]);
+                lvc.iSubItem = c;
+                SendMessageW(m_listNightPlan, LVM_INSERTCOLUMNW, c, (LPARAM)&lvc);
+            }
+        }
+        m_lblNightState = Label(L"Tick planets and stars, then PLAN TONIGHT", x, tonightY, w, SH,
+                                ID_LBL_NIGHT_STATE);
 
         // Phase 116: the Passes tab.
         m_lblPassHdr = Label(L"Next 24 hours from this site", x, tonightY, w, SH);
@@ -2547,6 +2931,31 @@ private:
 
         // Start on GoTo tab (tab 0), tonight controls hidden
         ShowTab(0);
+        // Phase 181.2: every control's tip, from the Help's "Every control,
+        // in one line" (tools/help_tips.py --check in CI).
+        {
+            static const Tooltips::ById kTips[] = {
+                {ID_EDIT_SEARCH, "goto.search"}, {ID_BTN_GOTO, "goto.goto"},
+                {ID_BTN_MOON_MAP, "goto.moon_map"},
+                {ID_EDIT_RA, "goto.coords"}, {ID_EDIT_DEC, "goto.coords"},
+                {ID_BTN_GOTO_COORD, "goto.goto_coords"},
+                {ID_BTN_SOLVE, "goto.solve"}, {ID_BTN_SYNC, "goto.sync"},
+                {ID_BTN_PUSHTO, "goto.pushto"}, {ID_BTN_STOP, "goto.stop"},
+                {ID_BTN_NIGHT_PLAN, "goto.night_plan"}, {ID_BTN_NIGHT_RUN, "goto.night_run"},
+                {ID_BTN_NIGHT_PAUSE, "goto.night_pause"},
+                {ID_EDIT_JPL_TARGET, "goto.jpl_target"}, {ID_BTN_FOLLOW, "goto.follow"},
+                {ID_BTN_MOTION, "goto.motion"},
+                {ID_BTN_PASS_UPDATE, "goto.pass_update"}, {ID_BTN_PASS_TRACK, "goto.pass_track"},
+                {ID_BTN_PASS_PLAN, "goto.pass_plan"}, {ID_BTN_PASS_RUN, "goto.pass_run"},
+            };
+            m_tips.Create(m_hwnd);
+            m_tips.AddAll(kTips);
+            m_tips.Add(m_tabCtrl, "goto.tabs");
+            m_tips.Add(m_listObjects, "goto.objects");
+            m_tips.Add(m_listTonight, "goto.tonight");
+            m_tips.Add(m_listNightPlan, "goto.plan");
+            m_tips.Add(m_listPasses, "goto.passes");
+        }
     }
 
     // ── List population ────────────────────────────────────────
@@ -2638,13 +3047,32 @@ private:
         // call it only ONCE per tick (it was previously called twice,
         // racing against the slew ending between the two calls).
         if (!m_lastSlewing) return;
-        if (!m_mount || !m_mount->IsConnected()) { m_lastSlewing = false; return; }
-        if (m_mount->IsSlewing()) {
+        if (!m_mount || !m_mount->IsConnected()) { m_lastSlewing = false; m_slewWatch.Cancel(); return; }
+        // Phase 157.0b: a GoTo that never arrives is a fault, not a long
+        // slew. The mount is stopped, it is said, and nothing acquires.
+        const double nowSec = (double)GetTickCount64() / 1000.0;
+        if (m_slewWatch.Current() == raduk::core::SlewWatch::State::Idle)
+            m_slewWatch.Start(nowSec);   // a GoTo seeded without DoGoTo still gets its limit
+        switch (m_slewWatch.Update(nowSec, m_mount->IsSlewing())) {
+        case raduk::core::SlewWatch::State::Slewing:
             SetWindowTextW(m_lblStatus, L"SLEWING...");
-        } else {
+            break;
+        case raduk::core::SlewWatch::State::TimedOut:
             m_lastSlewing = false;
+            m_mount->CancelGoTo();
+            m_mount->StopSlew(0);
+            m_mount->StopSlew(1);
+            SetWindowTextW(m_lblStatus, L"GOTO DID NOT FINISH - mount stopped; check it");
+            raduk::core::CoreLog("[GoToPanel] GoTo to %s still slewing after %.0f s: stopped the mount\n",
+                                 m_currentTarget.c_str(), m_slewWatch.Elapsed(nowSec));
+            m_slewWatch.Cancel();
+            break;
+        default:   // arrived
+            m_lastSlewing = false;
+            m_slewWatch.Cancel();
             SetWindowTextW(m_lblStatus, L"SLEW COMPLETE — consider plate solving");
             if (m_onGoToComplete) m_onGoToComplete(m_currentTarget);
+            break;
         }
     }
 
@@ -2659,6 +3087,7 @@ private:
         InvalidateWcs();
         m_currentTarget = name;
         if (m_onTargetChanged) m_onTargetChanged(name);
+        if (m_onGoToStart) m_onGoToStart(ra_h, dec_deg, name);   // phase 176.0
 
         // Auto-load matching camera profile before slewing
         // e.g. "Jupiter" → loads Jupiter preset (gain, exp, ROI, WB)
@@ -2697,7 +3126,11 @@ private:
         }
         // Capped at a degree so a corrupt map cannot send the mount
         // anywhere strange; a real error that size wants a realignment.
-        if (predicted && applyMode != 0 &&
+        // Phase 176.2: the alt-az model, when it has points, replaces the
+        // RA/Dec map (which is keyed in the wrong frame for an alt-az mount).
+        const bool altAzApplied = m_altAzGoTo && m_altAzGoTo(ra_h, dec_deg);
+        if (altAzApplied) applied = true;
+        if (!altAzApplied && predicted && applyMode != 0 &&
             std::sqrt(predE * predE + predN * predN) < 3600.0) {
             raduk::sky::CorrectedCommand(targetRA, targetDec, predE, predN, ra_h, dec_deg);
             applied = true;
@@ -2718,19 +3151,63 @@ private:
             return;
         }
         m_mount->GoToRADec(ra_h, dec_deg);
+        m_goToIssued = true;                                    // phase 162
         m_lastSlewing = true;
+        m_slewWatch.Start((double)GetTickCount64() / 1000.0);   // phase 157.0b
         if (predicted) {
             char cb[220];
             sprintf_s(cb, "Pointing map (%s) predicts %+.0f\" east, %+.0f\" north here - %s",
                       applyMode == 2 ? "tonight" : "all nights", predE, predN,
-                      applied ? "applied to the slew"
+                      altAzApplied ? "not applied (the alt-az model was)"
+                      : applied ? "applied to the slew"
                               : (applyMode ? "not applied, over the 1 degree cap"
                                            : "not applied (PointingMapApply=0)"));
             if (m_onLog) m_onLog(cb);
         }
+        // Phase 162: a Moon map steps the mount dozens of times, and the
+        // four framing lines are about a mosaic it is not making.
+        if (m_quietGoTo) return;
         ReportFraming(name);
         ReportLunarFeature(name);
     }
+
+public:
+    // ── Phase 162: a section of the Moon map ────────────────────
+    //
+    // A slew like any other to the Moon -- the Moon's profile and
+    // tracking rate, the pointing map, the cord-wrap veto, the stuck-slew
+    // watch, and acquisition armed when it lands -- to coordinates that
+    // are a place on the disc and not its centre. False with the reason
+    // when the slew did not go, which a sequence has to know.
+    bool RequestMoonSection(double raH, double decDeg, std::string& why) {
+        if (!m_mount || !m_mount->IsConnected()) { why = "no mount connected"; return false; }
+        if (m_mosaic.Running()) { why = "a mosaic is running"; return false; }
+        m_quietGoTo  = true;
+        m_goToIssued = false;
+        DoGoTo(raH, decDeg, "Moon");
+        m_quietGoTo = false;
+        if (!m_goToIssued) { why = "the slew was refused: cord wrap"; return false; }
+        return true;
+    }
+    // ── Phase 163: a night plan's GoTo ──────────────────────────
+    //
+    // The same GoTo as a click in the lists: the target's profile, the
+    // pointing map, the cord-wrap veto, the stuck-slew watch, and the
+    // search armed when it lands. By exact name, and false with the
+    // reason when the slew did not go.
+    bool RequestGoToNamed(const std::string& name, std::string& why) {
+        if (!m_mount || !m_mount->IsConnected()) { why = "no mount connected"; return false; }
+        if (m_mosaic.Running()) { why = "a mosaic is running"; return false; }
+        double ra = 0.0, dec = 0.0;
+        if (!LookupNow(name, ra, dec)) { why = "no object called " + name; return false; }
+        m_goToIssued = false;
+        DoGoTo(ra, dec, CatalogName(name));
+        if (!m_goToIssued) { why = "the slew was refused: cord wrap"; return false; }
+        return true;
+    }
+private:
+    bool m_quietGoTo  = false;
+    bool m_goToIssued = false;
 
     bool IsLunarFeature(const std::string& name) const {
         for (const auto& o : m_catalog.Objects())
@@ -2930,7 +3407,8 @@ private:
 
                     // Sync mount — serial I/O is mutex-protected, thread-safe
                     if (m_mount && m_mount->IsConnected()) {
-                        m_mount->SyncRADec(result.ra, result.dec);
+                        if (!(m_syncOverride && m_syncOverride(result.ra, result.dec, "solve")))
+                            m_mount->SyncRADec(result.ra, result.dec);
                         m_alignPoints++;
                     }
 
@@ -2964,7 +3442,8 @@ private:
             SetStatus(L"No mount connected");
             return;
         }
-        m_mount->SyncRADec(m_solvedRA, m_solvedDec);
+        if (!(m_syncOverride && m_syncOverride(m_solvedRA, m_solvedDec, "solve")))
+            m_mount->SyncRADec(m_solvedRA, m_solvedDec);
         m_alignPoints++;
 
         // Mark as plate-synced — GoTo now works even if HC wasn't aligned
@@ -3088,6 +3567,10 @@ private:
                     self->DoPlateSolveAndSync();
                     return 0;
                 }
+                if (id == ID_BTN_MOON_MAP) {
+                    if (self->m_onMoonMap) self->m_onMoonMap();
+                    return 0;
+                }
                 if (id == ID_BTN_GOTO) {
                     // Get selected object from list
                     int sel = ListView_GetNextItem(self->m_listObjects, -1, LVNI_SELECTED);
@@ -3166,6 +3649,20 @@ private:
                 }
                 if (id == ID_BTN_MOTION) {
                     self->RequestMotion();
+                    return 0;
+                }
+                // Phase 163: the night plan. Everything goes through
+                // main.cpp's one command path, as Dash and scenarios do.
+                if (id == ID_BTN_NIGHT_PLAN) {
+                    if (self->m_onNightCmd) self->m_onNightCmd("PLAN", "");
+                    return 0;
+                }
+                if (id == ID_BTN_NIGHT_RUN) {
+                    if (self->m_onNightCmd) self->m_onNightCmd("RUN", "");
+                    return 0;
+                }
+                if (id == ID_BTN_NIGHT_PAUSE) {
+                    if (self->m_onNightCmd) self->m_onNightCmd("PAUSE", "");
                     return 0;
                 }
                 // Phase 14: GoTo from tonight planner
@@ -3260,11 +3757,30 @@ private:
                         }
                     }
                 }
+                // Phase 163: a tick in the Tonight list is a target for
+                // the night plan.
+                if (hdr->hwndFrom == self->m_listTonight && hdr->code == LVN_ITEMCHANGED &&
+                        !self->m_tonightFilling) {
+                    auto* nv = reinterpret_cast<NMLISTVIEW*>(lParam);
+                    if ((nv->uChanged & LVIF_STATE) &&
+                        ((nv->uNewState ^ nv->uOldState) & LVIS_STATEIMAGEMASK) &&
+                        (nv->uOldState & LVIS_STATEIMAGEMASK) != 0 &&
+                        nv->iItem >= 0 && nv->iItem < (int)self->m_plannerItems.size()) {
+                        const bool on = ((nv->uNewState & LVIS_STATEIMAGEMASK) >> 12) == 2;
+                        if (self->m_onNightCmd)
+                            self->m_onNightCmd(on ? "TICK" : "UNTICK", self->m_plannerItems[nv->iItem].name);
+                    }
+                }
                 // Single click on Tonight list → action popup
                 if (hdr->hwndFrom == self->m_listTonight
                         && hdr->code == NM_CLICK) {
                     auto* nm = reinterpret_cast<NMITEMACTIVATE*>(lParam);
                     int row = nm->iItem;
+                    // Phase 163: not for a click on the tick box.
+                    LVHITTESTINFO ht = {};
+                    ht.pt = nm->ptAction;
+                    ListView_SubItemHitTest(self->m_listTonight, &ht);
+                    if (ht.flags & LVHT_ONITEMSTATEICON) row = -1;
                     if (row >= 0 && row < (int)self->m_plannerItems.size()) {
                         const auto& e = self->m_plannerItems[row];
                         self->ShowActionPopup(self->m_listTonight, row,
@@ -3300,6 +3816,7 @@ private:
     }
 
     // ── Members ────────────────────────────────────────────────
+    Tooltips m_tips;   // phase 181.2
     HWND m_hwnd    = nullptr;
     HWND m_parent  = nullptr;
 
@@ -3307,6 +3824,7 @@ private:
     HWND m_editSearch    = nullptr;
     HWND m_listObjects   = nullptr;
     HWND m_btnGoTo       = nullptr;
+    HWND m_btnMoonMap    = nullptr;   // phase 162b
     HWND m_editRA        = nullptr;
     HWND m_editDec       = nullptr;
     HWND m_btnGoToCoord  = nullptr;
@@ -3360,6 +3878,21 @@ private:
     HWND m_listTonight    = nullptr;
     HWND m_btnGoToTonight = nullptr;
     HWND m_lblTonightHdr  = nullptr;
+    // Phase 163: the night plan for planets and stars.
+    HWND m_btnNightPlan   = nullptr;
+    HWND m_btnNightRun    = nullptr;
+    HWND m_btnNightPause  = nullptr;   // 163b
+    bool m_nightPauseShown = false;
+    HWND m_listNightPlan  = nullptr;
+    HWND m_lblNightState  = nullptr;
+    bool m_tonightFilling = false;
+    std::vector<std::string> m_nightTicked;
+    raduk::app::NightPlanController* m_nightModel = nullptr;
+    std::function<void(const std::string&, const std::string&)> m_onNightCmd;
+    std::vector<std::string> m_nightCandidates;
+    double m_nightCandidatesJd = 0.0;
+    std::string m_nightStateShown;
+    bool m_nightRunShown = false;
     HWND m_lblPassHdr     = nullptr;
     HWND m_listPasses     = nullptr;
     HWND m_btnPassUpdate  = nullptr;
@@ -3406,9 +3939,11 @@ private:
 
     // GoTo state
     bool        m_lastSlewing   = false;
+    raduk::core::SlewWatch m_slewWatch;   // phase 157.0b
     int         m_alignPoints   = 0;
     std::string m_currentTarget;
     std::function<void(const std::string&)> m_onTargetChanged;
+    std::function<void(double, double, const std::string&)> m_onGoToStart;   // phase 176.0
 
     // Observer location — 0,0 until SetLocation() wires in RigConfig
     double m_lat = 0.0;
@@ -3435,6 +3970,8 @@ private:
     // Phase 6.6: auto solve+sync on Stage 3 lock
     std::atomic<bool>           m_autoSolving{false};
     raduk::sky::PointingModel   m_pointingModel;
+    std::function<bool(double&, double&)>                 m_altAzGoTo;      // 176.2
+    std::function<bool(double, double, const char*)>      m_syncOverride;   // 176.2
     // Phase 123: graded on every solve. Filled from the CSV on first
     // use by replaying each past solve, so the verdict covers them all.
     raduk::sky::PointingScore   m_pointingScore;
@@ -3474,6 +4011,7 @@ private:
     HFONT                       m_uiFont           = nullptr;
     int                         m_fontPx           = 0;
     std::function<void()>       m_onSurveyNeedFrame;
+    std::function<void()>       m_onMoonMap;      // phase 162b
 };
 
 } // namespace raduk::gui

@@ -413,9 +413,15 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             if (firstPress && m_onAutofocusToggle) m_onAutofocusToggle();
             return true;
         case 'R':
+            // Phase 171: Ctrl+Shift+R reports a problem to Claude.
+            if (shift && ModCtrl()) { if (firstPress && m_onReport) m_onReport(); return true; }
+            // Phase 156.2c: Shift+R is the SKY RUN window; R alone the reticle.
+            if (shift) { if (firstPress && m_onSkyRunToggle) m_onSkyRunToggle(); return true; }
             if (firstPress && m_onReticleToggle) m_onReticleToggle();
             return true;
         case 'D':
+            // Phase 173: Ctrl+Shift+D runs tonight's darks (press twice).
+            if (shift && ModCtrl()) { if (firstPress && m_onDarks) m_onDarks(); return true; }
             // Shift+D is the status window. D is otherwise unused, and
             // status no longer has a small version to sit beside the way
             // the histogram and sharpness windows do.
@@ -515,6 +521,8 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             if (firstPress && m_onNightVision) m_onNightVision();
             return true;
         case 'W':   // Watch — Phase 12b advisory loop on/off
+            // Phase 166.1: Shift+W is the weather window.
+            if (shift) { if (firstPress && m_onWeatherToggle) m_onWeatherToggle(); return true; }
             if (firstPress && m_onAdvisoryToggle) m_onAdvisoryToggle();
             return true;
         case 'L':   // Levels -- Phase 37 display stretch on/off
@@ -572,6 +580,20 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             }
             if (firstPress && m_onSkyMapToggle) m_onSkyMapToggle();
             return true;
+        case 'Y':
+            // Phase 162: the Moon map. Y shows the window; Ctrl+Shift+Y
+            // starts or stops a run over its sections, a chord for the
+            // reason the mosaic's is one: it moves the telescope for an
+            // hour with nobody's hand on it.
+            if (shift && ModCtrl()) {
+                if (firstPress && m_onMoonMapRun) m_onMoonMapRun();
+                return true;
+            }
+            if (!shift) {
+                if (firstPress && m_onMoonMapToggle) m_onMoonMapToggle();
+                return true;
+            }
+            return false;
         case 'F':
             if (shift) { if (m_onFocusCoarse) m_onFocusCoarse(100); }
             else       { if (m_onFocusFine)   m_onFocusFine(10);   }
@@ -615,6 +637,16 @@ bool Window::HandleChar(WPARAM wParam) {
         m_onOverlayToggle();
         return true;
     }
+    // Phase 169.1: focus both ways from the keyboard. F and Shift+F only
+    // ever stepped outward; the Help has always documented these. As
+    // characters, so the numpad's + and - and either keyboard layout's
+    // brackets reach them, and a text box keeps them (PreTranslate).
+    //   + (or =) / -  the profile's fine step out / in
+    //   ] / [         its coarse step out / in   (Ctrl+[ / ] is the satellite nudge)
+    if ((wParam == L'+' || wParam == L'=') && m_onFocusFine)   { m_onFocusFine(+1);   return true; }
+    if (wParam == L'-' && m_onFocusFine)                       { m_onFocusFine(-1);   return true; }
+    if (wParam == L']' && m_onFocusCoarse)                     { m_onFocusCoarse(+1); return true; }
+    if (wParam == L'[' && m_onFocusCoarse)                     { m_onFocusCoarse(-1); return true; }
     // A (shift) -- the ADC alignment window. Case-sensitive here, since
     // plain 'a' is autofocus; Shift+<letter> is what the other
     // telemetry windows already use.
