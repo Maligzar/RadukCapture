@@ -32,10 +32,12 @@
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <deque>
+#include <functional>
 #include <string>
 #include <vector>
 #include "core/HelpTips.h"
 #include "gui/Theme.h"
+#include "core/RigConfig.h"
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -46,8 +48,23 @@ public:
     Tooltips() = default;
     Tooltips(const Tooltips&) = delete;              // the parent's subclass holds `this`
     Tooltips& operator=(const Tooltips&) = delete;
-    // enabled: rig.ini [Rig] Tooltips (default 1). Off, Add does nothing.
-    void Create(HWND parent, bool enabled = true) {
+    // rig.ini [Rig] Tooltips (default 1).
+    static bool EnabledInRig() {
+        return GetPrivateProfileIntA("Rig", "Tooltips", 1,
+                   raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+    }
+    // enabled: rig.ini [Rig] Tooltips unless given. Off, Add does nothing.
+    void Create(HWND parent) { Create(parent, EnabledInRig()); }
+    void Create(HWND parent, bool enabled) {
+        // A window made again (REPORT's plain fallback) starts its tips
+        // afresh: the old tooltip went with the old parent.
+        if (m_tip && (parent != m_parent || !IsWindow(m_tip))) {
+            if (IsWindow(m_tip)) DestroyWindow(m_tip);
+            m_tip = nullptr;
+            m_entries.clear();
+            m_text.clear();
+            m_showing = nullptr;
+        }
         m_parent = parent;
         if (!enabled || !parent || m_tip) return;
         m_tip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
@@ -122,6 +139,9 @@ public:
         return m_showing ? std::string(m_showing->section) : std::string(fallback ? fallback : "");
     }
     bool IsActive() const { return m_tip != nullptr; }
+
+    // Phase 181.2: where F1 over any tip goes (main.cpp: the Help window).
+    static void SetHelpHandler(std::function<void(const std::string&)> h) { HelpHandler() = std::move(h); }
     size_t Count() const { return m_entries.size(); }
 
 private:
@@ -153,6 +173,15 @@ private:
                                        UINT_PTR id, DWORD_PTR ref) {
         auto* self = reinterpret_cast<Tooltips*>(ref);
         if (msg == WM_MOUSEMOVE && self && self->m_tip) self->RefreshRects();
+        // Phase 181.2: the tooltip's notifications and F1 are handled here,
+        // so a window needs no forwarding of its own: colours follow night
+        // vision on every show, and F1 over a tip opens the Help at its
+        // section through the one handler main.cpp sets.
+        if (msg == WM_NOTIFY && self) { LRESULT ignored; self->HandleNotify(lp, ignored); }
+        if (msg == WM_HELP && self && self->m_showing && HelpHandler()) {
+            HelpHandler()(self->m_showing->section);
+            return TRUE;
+        }
         if (msg == WM_NCDESTROY) RemoveWindowSubclass(h, ParentProc, id);
         return DefSubclassProc(h, msg, wp, lp);
     }
@@ -165,6 +194,10 @@ private:
     void ApplyColours() {
         SendMessageW(m_tip, TTM_SETTIPBKCOLOR, (WPARAM)Theme::NV(Theme::Rgb::PANEL), 0);
         SendMessageW(m_tip, TTM_SETTIPTEXTCOLOR, (WPARAM)Theme::NV(Theme::Rgb::TEXT), 0);
+    }
+    static std::function<void(const std::string&)>& HelpHandler() {
+        static std::function<void(const std::string&)> h;
+        return h;
     }
     static std::wstring Wide(const char* s) {
         const int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);

@@ -3091,8 +3091,9 @@ Hover over a control and its line from here appears as a tooltip; press
 **F1** while it shows and this Help opens at the section named after
 "More:". The tooltips are compiled from this list (phase 181), so what you
 read here is exactly what the app says. `rig.ini` `[Rig] Tooltips=0`
-turns them off. Windows are added one at a time: MOUNT CONTROL, then the rail,
-the toolbar and the control panel.
+turns them off. Windows are added one at a time: MOUNT CONTROL, the rail,
+the toolbar and the control panel, then GoTo, TOOLS, REPORT, Help and the
+assistant.
 
 ### MOUNT CONTROL
 
@@ -3197,6 +3198,59 @@ the toolbar and the control panel.
 - `panel.gate_threshold` **MIN SEEING**: the seeing score a frame needs to be recorded, when GATE is on. More: CAPTURE
 - `panel.gate` **GATE**: records only frames whose seeing score reaches MIN SEEING. More: CAPTURE
 - `panel.record` **RECORD**: starts a recording; press again to stop. P pauses and resumes. More: Recording Workflow
+
+### GOTO
+
+- `goto.tabs` **Tabs**: GoTo for a single target, Tonight for a night plan of planets and stars, Passes for satellites. More: GoTo Panel (`G` key)
+- `goto.search` **Search**: type part of a name to narrow the object list. More: GoTo Panel (`G` key)
+- `goto.objects` **Object list**: Messier objects and planets, highest first; greyed ones are below the horizon. Pick one, then GOTO SELECTED. More: GoTo Panel (`G` key)
+- `goto.goto` **GOTO SELECTED**: slews to the object picked in the list. More: GoTo Panel (`G` key)
+- `goto.moon_map` **MOON MAP**: opens the Moon map. Key Y. More: GoTo Panel (`G` key)
+- `goto.coords` **RA / Dec**: coordinates to slew to with GOTO COORDS. More: GoTo Panel (`G` key)
+- `goto.goto_coords` **GOTO COORDS**: slews to the RA and Dec typed above. More: GoTo Panel (`G` key)
+- `goto.solve` **SOLVE FRAME**: plate-solves the current frame with ASTAP to find where the scope really points. More: GoTo Panel (`G` key)
+- `goto.sync` **SYNC MOUNT**: tells the mount where the last solve says it points. With the pointing model on, the solve is added as a model point instead. More: GoTo Panel (`G` key)
+- `goto.pushto` **PUSH-TO**: repeats a plate solve and says which way to push the scope to reach the target. More: GoTo Panel (`G` key)
+- `goto.stop` **STOP SLEW**: stops any slew at once. More: GoTo Panel (`G` key)
+- `goto.tonight` **Tonight list**: objects by imaging time left tonight. Tick planets and stars for PLAN TONIGHT. More: GoTo Panel (`G` key)
+- `goto.night_plan` **PLAN TONIGHT**: gives each ticked target one visit while it is high (GOOD or PRIME), with time to slew, lock and focus. More: GoTo Panel (`G` key)
+- `goto.night_run` **RUN TONIGHT**: runs the plan: GoTo, PLANET LOCK, then RUNS for each visit in turn. Press again to stop. More: GoTo Panel (`G` key)
+- `goto.night_pause` **PAUSE**: stops the plan's clock only; the runs and the mount carry on. CONTINUE plans again from now. More: GoTo Panel (`G` key)
+- `goto.plan` **The plan**: when each target slews, when its runs start and end, and why any target was left out. More: GoTo Panel (`G` key)
+- `goto.jpl_target` **JPL target**: an asteroid number with a semicolon (99942;), a comet or a spacecraft ID, for FOLLOW. More: GoTo Panel (`G` key)
+- `goto.follow` **FOLLOW**: fetches positions from JPL Horizons and flies the target as it would a satellite pass. More: GoTo Panel (`G` key)
+- `goto.motion` **TRACK WHAT IS IN FRAME**: follows whatever is in the frame from the image alone, for things with no prediction. Not yet tried on a real mount. More: GoTo Panel (`G` key)
+- `goto.passes` **Passes list**: satellite passes over the next 24 hours from your site. Tick the ones to fly. More: GoTo Panel (`G` key)
+- `goto.pass_update` **UPDATE ELEMENTS**: fetches fresh satellite orbits from CelesTrak. More: GoTo Panel (`G` key)
+- `goto.pass_track` **TRACK SELECTED PASS**: slews to where the pass begins, waits, then follows the satellite and records. More: GoTo Panel (`G` key)
+- `goto.pass_plan` **PLAN THE NIGHT**: ticks the best set of passes from now that the mount can reach in time. More: GoTo Panel (`G` key)
+- `goto.pass_run` **RUN THE PLAN**: flies the ticked passes in turn; a missed pass is skipped. More: GoTo Panel (`G` key)
+
+### TOOLS
+
+- `tools.tool` **Tool**: which tool to run: FITS to SER, the SER drop audit, the Moon light curve and others. More: Toolbar (top strip)
+- `tools.file` **File**: the file the tool works on. More: Toolbar (top strip)
+- `tools.browse` **Browse**: choose the file. More: Toolbar (top strip)
+- `tools.options` **Options**: extra settings for the tool, as shown in the hint above. More: Toolbar (top strip)
+- `tools.run` **RUN**: runs the tool inside the app; its output appears below. More: Toolbar (top strip)
+- `tools.output` **Output**: what the tool printed. More: Toolbar (top strip)
+
+### REPORT
+
+- `report.text` **What happened**: say what you did, what you saw, and what you expected. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
+- `report.shots` **Screenshots**: adds pictures of the app's windows to the report. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
+- `report.checklist` **Checklist**: features not yet proven under the sky. Click a row to mark it: works in part, works in full, broken. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
+- `report.send` **SEND**: saves the report and pushes it to GitHub, to read later. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
+- `report.cancel` **CANCEL**: closes without sending. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
+
+### HELP AND THE ASSISTANT
+
+- `help.filter` **Filter**: type a word to show only the Help's sections that contain it. More: Every control, in one line
+- `help.clear` **Clear**: shows the whole Help again. More: Every control, in one line
+- `ai.history` **Conversation**: what you asked and what the assistant answered. More: Advice from the AI (`W`)
+- `ai.input` **Ask**: type a question about the session, the sky or the app, then press Enter. More: Advice from the AI (`W`)
+- `ai.send` **Send**: sends the question. More: Advice from the AI (`W`)
+- `ai.clear` **Clear**: starts a new conversation. More: Advice from the AI (`W`)
 
 ## What is not built yet
 
@@ -3805,6 +3859,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.115 | 181.2a | **Tooltips on GoTo, TOOLS, REPORT, Help and the assistant.** Every button, box, list and tab in those windows has a tip, and F1 over any tip, in any window, opens the Help at its section. 136 tips so far. |
 | 3.3.114 | 181.1 | **Tooltips on the control panel, the rail and the toolbar.** Every button, slider, box and list on the four tabs, the thirteen rail buttons and the view and capture-format rows now has a one-line tip, and F1 over a tip opens the Help at its section. Tips follow the panel as it scrolls and switches tabs, and greyed-out buttons still show theirs. 95 tips in all so far, listed in the Help under "Every control, in one line". |
 | 3.3.113 | 181.0 | **Tooltips, starting with MOUNT CONTROL.** Hover over any control on MOUNT CONTROL (a button, the readouts, the lamp, the motion plot) and a line says what it does; press F1 while it shows and Help opens at the section that explains it. Even a greyed-out button such as LOCATE shows its tip, so you can see why it is waiting. The lines come from a new Help section, "Every control, in one line", which also reads as a quick reference. Tooltips follow night vision. `rig.ini` `[Rig] Tooltips=0` turns them off. The other windows follow in 181.1 and 181.2. |
 | 3.3.112 | 178 fix | **The build works again.** Merging the 178 branches left REPORT with a duplicated click handler (the build stopped with "case value already used") and two plain buttons drawn on top of its styled ones. Both are gone, and the build check script and the feature table were repaired. Nothing new for you to see. |

@@ -53,6 +53,7 @@
 #include "WindowChrome.h"
 #include "Theme.h"
 #include "FlatButton.h"
+#include "Tooltips.h"   // phase 181.2
 #include "../core/SkyMath.h"
 
 #pragma comment(lib, "comctl32.lib")
@@ -2930,6 +2931,31 @@ private:
 
         // Start on GoTo tab (tab 0), tonight controls hidden
         ShowTab(0);
+        // Phase 181.2: every control's tip, from the Help's "Every control,
+        // in one line" (tools/help_tips.py --check in CI).
+        {
+            static const Tooltips::ById kTips[] = {
+                {ID_EDIT_SEARCH, "goto.search"}, {ID_BTN_GOTO, "goto.goto"},
+                {ID_BTN_MOON_MAP, "goto.moon_map"},
+                {ID_EDIT_RA, "goto.coords"}, {ID_EDIT_DEC, "goto.coords"},
+                {ID_BTN_GOTO_COORD, "goto.goto_coords"},
+                {ID_BTN_SOLVE, "goto.solve"}, {ID_BTN_SYNC, "goto.sync"},
+                {ID_BTN_PUSHTO, "goto.pushto"}, {ID_BTN_STOP, "goto.stop"},
+                {ID_BTN_NIGHT_PLAN, "goto.night_plan"}, {ID_BTN_NIGHT_RUN, "goto.night_run"},
+                {ID_BTN_NIGHT_PAUSE, "goto.night_pause"},
+                {ID_EDIT_JPL_TARGET, "goto.jpl_target"}, {ID_BTN_FOLLOW, "goto.follow"},
+                {ID_BTN_MOTION, "goto.motion"},
+                {ID_BTN_PASS_UPDATE, "goto.pass_update"}, {ID_BTN_PASS_TRACK, "goto.pass_track"},
+                {ID_BTN_PASS_PLAN, "goto.pass_plan"}, {ID_BTN_PASS_RUN, "goto.pass_run"},
+            };
+            m_tips.Create(m_hwnd);
+            m_tips.AddAll(kTips);
+            m_tips.Add(m_tabCtrl, "goto.tabs");
+            m_tips.Add(m_listObjects, "goto.objects");
+            m_tips.Add(m_listTonight, "goto.tonight");
+            m_tips.Add(m_listNightPlan, "goto.plan");
+            m_tips.Add(m_listPasses, "goto.passes");
+        }
     }
 
     // ── List population ────────────────────────────────────────
@@ -3790,6 +3816,7 @@ private:
     }
 
     // ── Members ────────────────────────────────────────────────
+    Tooltips m_tips;   // phase 181.2
     HWND m_hwnd    = nullptr;
     HWND m_parent  = nullptr;
 

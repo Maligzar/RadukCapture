@@ -24,6 +24,7 @@
 #include "WindowChrome.h"
 #include "Theme.h"
 #include "FlatControls.h"   // phase 178.3b
+#include "Tooltips.h"   // phase 181.2
 #include <windows.h>
 #include <string>
 #include <vector>
@@ -285,6 +286,9 @@ private:
             ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL,
             PAD, SH + PAD*2, cw - PAD*2, ch - SH - PAD*3,
             m_hwnd, (HMENU)ID_CONTENT, GetModuleHandle(nullptr), nullptr);
+        m_tips.Create(m_hwnd);   // phase 181.2
+        m_tips.Add(m_editSearch, "help.filter");
+        m_tips.Add(m_btnClear, "help.clear");
 
         // Monospace font for content
         HFONT monoFont = CreateFontW(
@@ -520,6 +524,7 @@ private:
     enum : int { ID_SEARCH = 4100, ID_CONTENT = 4101, ID_CLEAR = 4102 };
 
     // ── Members ───────────────────────────────────────────────
+    Tooltips m_tips;   // phase 181.2
     HWND            m_hwnd        = nullptr;
     HWND            m_parent      = nullptr;
     HWND            m_editSearch  = nullptr;
