@@ -335,6 +335,9 @@ public:
         return false;
     }
 
+    // Phase 181.1: F1 over a tooltip opens the Help at that section.
+    void SetHelpCallback(std::function<void(const std::string&)> cb) { m_onHelp = std::move(cb); }
+
 private:
     int m_fullW = 3840, m_fullH = 2160;   // until a camera reports its own (phase 149.0)
 
@@ -372,9 +375,6 @@ private:
         m_text[i]  = label;
         if (m_btn[i]) InvalidateRect(m_btn[i], nullptr, FALSE);
     }
-
-    // Phase 181.1: F1 over a tooltip opens the Help at that section.
-    void SetHelpCallback(std::function<void(const std::string&)> cb) { m_onHelp = std::move(cb); }
 
     // Phase 181.1: the rail's and the view row's tips, from the Help's
     // "Every control, in one line" (tools/help_tips.py --check in CI).
