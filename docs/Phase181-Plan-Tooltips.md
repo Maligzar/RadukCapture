@@ -1,6 +1,6 @@
 # Phase 181 plan: a tooltip on everything you can press, from the Help
 
-Status: 181.0 written 2026-11-29 (3.3.113); 181.1 written (3.3.114); 181.2a written (3.3.115).
+Status: 181.0 written 2026-11-29 (3.3.113); 181.1 written (3.3.114); 181.2a written (3.3.115); 181.2b written (3.3.116).
 
 ## The owner's request
 
@@ -86,7 +86,9 @@ the panel scrolls and hides whole tabs.
 - The rail's thirteen buttons and the image toolbar.
 
 **181.2: every other window (size M).** 181.2a (3.3.115): GoTo, TOOLS,
-REPORT, Help and the assistant. 181.2b: the rest.
+REPORT, Help and the assistant. 181.2b (3.3.116): the readiness, rig
+setup, site and align-helper dialogs and the object panel. The sky and
+Moon maps are painted, with no child controls, so they are 181.3's.
 - GoTo, both sky maps, the Moon map, TOOLS, REPORT, Sky Run, Weather,
   Help, the assistant and the dialogs.
 

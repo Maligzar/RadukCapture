@@ -25,6 +25,7 @@
 #include "WindowChrome.h"
 #include "Theme.h"
 #include "FlatControls.h"   // phase 178.3b
+#include "Tooltips.h"   // phase 181.2b
 #include <windows.h>
 #include <commctrl.h>
 #include <cstdio>
@@ -188,6 +189,17 @@ inline SiteDialogResult AskForSite(HWND owner, HWND panel,
     SetFocus(eLat);
     (void)eLon; (void)eElev;
 
+    // Phase 181.2b: each control's tip, from the Help's "Every control,
+    // in one line". Lives until the dialog is destroyed below.
+    Tooltips tips;
+    tips.Create(dlg);
+    {
+        static const Tooltips::ById kTips[] = {
+            {ID_LAT, "site.lat"}, {ID_LON, "site.lon"}, {ID_ELEV, "site.elev"},
+            {ID_OK, "site.save"}, {ID_SKIP, "site.skip"},
+        };
+        tips.AddAll(kTips);
+    }
     MSG msg = {};
     while (!st.done) {
         if (!GetMessageW(&msg, nullptr, 0, 0)) break;   // WM_QUIT propagates

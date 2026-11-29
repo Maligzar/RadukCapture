@@ -34,6 +34,7 @@
 #include <string>
 #include "core/RigConfig.h"
 #include "core/SkyMath.h"
+#include "Tooltips.h"   // phase 181.2b
 
 namespace raduk::gui {
 
@@ -393,6 +394,18 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
     if (panel) EnableWindow(panel, FALSE);
     SetForegroundWindow(dlg);
 
+    // Phase 181.2b: each control's tip, from the Help's "Every control,
+    // in one line". Lives until the dialog is destroyed below.
+    Tooltips tips;
+    tips.Create(dlg);
+    {
+        static const Tooltips::ById kTips[] = {
+            {ID_OBS, "rig.observer"}, {ID_KOS, "rig.keepout"}, {ID_KOE, "rig.keepout"},
+            {ID_WRAP, "rig.wrap"}, {ID_FILTER, "rig.filter"},
+            {ID_SAVE, "rig.save"}, {ID_CANCEL, "rig.cancel"},
+        };
+        tips.AddAll(kTips);
+    }
     MSG msg = {};
     while (!st.done) {
         if (!GetMessageW(&msg, nullptr, 0, 0)) break;

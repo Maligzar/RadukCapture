@@ -47,6 +47,7 @@
 #include <sstream>
 #include <cstdio>
 #include "../core/ObjectKnowledgeDB.h"
+#include "Tooltips.h"   // phase 181.2b
 
 namespace raduk::gui {
 
@@ -180,6 +181,10 @@ private:
             PAD*2 + bw, btnY, bw, BH,
             m_hwnd, (HMENU)ID_BTN_CLOSE,
             GetModuleHandle(nullptr), nullptr);
+        m_tips.Create(m_hwnd);   // phase 181.2b
+        m_tips.Add(m_editContent, "objinfo.text");
+        m_tips.Add(m_btnGoTo, "objinfo.goto");
+        m_tips.Add(m_btnClose, "objinfo.close");
 
         // Fonts
         HFONT hdrFont = CreateFontW(-Theme::Type::STRONG, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
@@ -336,6 +341,7 @@ private:
     }
 
     // ── Members ────────────────────────────────────────────────
+    Tooltips m_tips;   // phase 181.2b
     HWND    m_hwnd        = nullptr;
     HWND    m_parent      = nullptr;
     HWND    m_lblHeader   = nullptr;

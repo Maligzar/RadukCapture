@@ -3092,8 +3092,8 @@ Hover over a control and its line from here appears as a tooltip; press
 "More:". The tooltips are compiled from this list (phase 181), so what you
 read here is exactly what the app says. `rig.ini` `[Rig] Tooltips=0`
 turns them off. Windows are added one at a time: MOUNT CONTROL, the rail,
-the toolbar and the control panel, then GoTo, TOOLS, REPORT, Help and the
-assistant.
+the toolbar and the control panel, then GoTo, TOOLS, REPORT, Help, the
+assistant and the dialogs.
 
 ### MOUNT CONTROL
 
@@ -3251,6 +3251,32 @@ assistant.
 - `ai.input` **Ask**: type a question about the session, the sky or the app, then press Enter. More: Advice from the AI (`W`)
 - `ai.send` **Send**: sends the question. More: Advice from the AI (`W`)
 - `ai.clear` **Clear**: starts a new conversation. More: Advice from the AI (`W`)
+
+### DIALOGS
+
+- `ready.list` **Checks**: what the app checked about the rig, each with its result. More: Before you start (readiness check)
+- `ready.tick` **Tick**: something only you can confirm, such as the dust cap off or the cables dressed. Tick it once done. More: Before you start (readiness check)
+- `ready.adc` **ADC fitted**: tick if an ADC is in the imaging train. It turns on the ADC arrow, the FOCUSER readout and the alignment window, and is remembered. More: Before you start (readiness check)
+- `ready.explain` **Explain this**: opens the Help at the first failing check. More: Before you start (readiness check)
+- `ready.recheck` **Re-check now**: runs the checks again after you fix something. More: Before you start (readiness check)
+- `ready.continue` **Continue**: closes the check and carries on. More: Before you start (readiness check)
+- `rig.observer` **Observer bearing**: the direction from the mount to where you stand, in degrees true. The align helper uses it. More: Keep-out sector
+- `rig.keepout` **Keep-out sector**: a range of azimuth the scope must not point into, clockwise from start to end. Equal values mean none. More: Keep-out sector
+- `rig.wrap` **Wrap limit**: how far the azimuth may turn in total before the cord-wrap warning. More: Cord wrap
+- `rig.filter` **Filter**: the filter on the camera. The dispersion figures assume it. More: Filters
+- `rig.save` **Save**: writes these settings to rig.ini. More: TELESCOPE
+- `rig.cancel` **Cancel**: closes without saving. More: TELESCOPE
+- `site.lat` **Latitude**: your site's latitude in degrees, north positive. More: Observing site wrong or missing
+- `site.lon` **Longitude**: your site's longitude in degrees, east positive. More: Observing site wrong or missing
+- `site.elev` **Elevation**: metres above sea level. It sets the air pressure used for dispersion. More: Observing site wrong or missing
+- `site.save` **Save to rig.ini**: keeps this site. A site entered by hand is never overwritten by an automatic one. More: Observing site wrong or missing
+- `site.skip` **Skip**: carries on without saving a site. More: Observing site wrong or missing
+- `align.direction` **Direction**: where the scope is, seen from where you normally sit. The steps below are then given in your own left and right. More: 3. Teach the mount where it is pointing
+- `align.done` **Got it**: closes the helper. More: 3. Teach the mount where it is pointing
+- `align.never` **Don't show again**: stops the helper appearing. rig.ini ShowAlignHelper=1 brings it back. More: 3. Teach the mount where it is pointing
+- `objinfo.text` **Object details**: what the object is, where it is now, and when it is best placed. More: GoTo Panel (`G` key)
+- `objinfo.goto` **GoTo Object**: loads the object's profile and slews to it. More: GoTo Panel (`G` key)
+- `objinfo.close` **Close**: closes this panel. More: GoTo Panel (`G` key)
 
 ## What is not built yet
 
@@ -3859,6 +3885,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.116 | 181.2b | **Tooltips on the dialogs.** The readiness check, rig setup, the site dialog, the align helper and the object panel now have tips on every box, tick and button. 159 tips. The sky map, Moon map and status readouts, which are drawn rather than made of controls, come next (181.3). |
 | 3.3.115 | 181.2a | **Tooltips on GoTo, TOOLS, REPORT, Help and the assistant.** Every button, box, list and tab in those windows has a tip, and F1 over any tip, in any window, opens the Help at its section. 136 tips so far. |
 | 3.3.114 | 181.1 | **Tooltips on the control panel, the rail and the toolbar.** Every button, slider, box and list on the four tabs, the thirteen rail buttons and the view and capture-format rows now has a one-line tip, and F1 over a tip opens the Help at its section. Tips follow the panel as it scrolls and switches tabs, and greyed-out buttons still show theirs. 95 tips in all so far, listed in the Help under "Every control, in one line". |
 | 3.3.113 | 181.0 | **Tooltips, starting with MOUNT CONTROL.** Hover over any control on MOUNT CONTROL (a button, the readouts, the lamp, the motion plot) and a line says what it does; press F1 while it shows and Help opens at the section that explains it. Even a greyed-out button such as LOCATE shows its tip, so you can see why it is waiting. The lines come from a new Help section, "Every control, in one line", which also reads as a quick reference. Tooltips follow night vision. `rig.ini` `[Rig] Tooltips=0` turns them off. The other windows follow in 181.1 and 181.2. |
