@@ -145,7 +145,7 @@ inline constexpr Tip kTips[] = {
     {"site.skip", "Skip: carries on without saving a site.", "Observing site wrong or missing"},
     {"sky.deep_sky", "A deep-sky object: a Messier or NGC object. Click for a GoTo; right-click for its details.", "Putting the Sky Map on its own screen (v1.2.4)"},
     {"sky.jpl", "A JPL target, such as an asteroid or a comet. Click to follow it.", "GoTo Panel (`G` key)"},
-    {"sky.map", "The sky map: the sky from your site now. Drag to pan, scroll to zoom, right-click empty sky to reset the view. Click an object to GoTo it, right-click it for its details.", "Putting the Sky Map on its own screen (v1.2.4)"},
+    {"sky.map", "The sky map: the sky from your site now. Scroll to zoom: on the object you last picked, or else on the mouse. Drag to pan, right-click empty sky to reset the view. Click an object to GoTo it, right-click it for its details.", "Putting the Sky Map on its own screen (v1.2.4)"},
     {"sky.model_point", "A pointing-model point: where an ALIGN, solve or lock taught the model, labelled with its error left after the fit, in arcminutes.", "GoTo Panel (`G` key)"},
     {"sky.moon", "The Moon: click for a GoTo, after a confirmation; right-click for its details. Key Y opens the Moon map.", "Putting the Sky Map on its own screen (v1.2.4)"},
     {"sky.mount", "Where the telescope points: the green crosshair, corrected by the pointing model, and the camera's field around it.", "GoTo Panel (`G` key)"},

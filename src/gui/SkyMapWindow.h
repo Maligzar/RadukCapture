@@ -1340,6 +1340,19 @@ private:
         return Tooltips::TipKey("sky.map");
     }
 
+    // The object last picked on the map (a click or a right-click on it),
+    // where it is now. Zoom centres on it (the owner, 2026-11-29). Cleared
+    // by a click or right-click on empty sky.
+    bool FocusAltAz(float& alt, float& az) const {
+        if (!m_focusValid) return false;
+        double a = 0, z = 0;
+        RADecToAltAz(m_focusRA, m_focusDec, LST(), OBS_LAT, a, z);
+        if (a < -5.0) return false;   // set since it was picked: zoom on the mouse instead
+        alt = (float)a; az = (float)z;
+        return true;
+    }
+    void SetZoomTarget(const MapObject& o) { m_focusValid = true; m_focusRA = o.ra; m_focusDec = o.dec; }
+
     // ── Hit testing — find object nearest to click ─────────────
     int HitTest(float mx, float my) const {
         float bestDist = 18.0f; // pixels, click radius
@@ -1512,46 +1525,45 @@ private:
                 return 0;
 
             case WM_MOUSEWHEEL: {
-                float mx = (float)LOWORD(lParam);
-                float my = (float)HIWORD(lParam) - (float)self->m_chrome.CaptionHeight();
-                int   delta = GET_WHEEL_DELTA_WPARAM(wParam);
-                // Zoom toward mouse position
-                float oldZoom = self->m_zoom;
-                float factor  = (delta > 0) ? 1.25f : 0.8f;
+                // The owner, 2026-11-29: zoom on what is targeted, not on the
+                // middle of the map. The first zoom in from the all-sky view
+                // used to skip re-centring (it ran only when already zoomed),
+                // so every zoom started on the zenith. Now: the object last
+                // picked on the map, if there is one, is put in the middle;
+                // otherwise the point under the mouse stays under it.
+                // WM_MOUSEWHEEL carries screen coordinates.
+                POINT pt = {(LONG)(short)LOWORD(lParam), (LONG)(short)HIWORD(lParam)};
+                ScreenToClient(hwnd, &pt);
+                pt.y -= self->m_chrome.CaptionHeight();
+                const float mxc = (float)pt.x, myc = (float)pt.y;
+                const int   delta = GET_WHEEL_DELTA_WPARAM(wParam);
+
+                // What is being zoomed on, found at the zoom we are leaving.
+                float fAlt = 90.0f, fAz = 0.0f;
+                const bool onTarget = self->FocusAltAz(fAlt, fAz);
+                if (!onTarget) self->XYToAltAz(mxc, myc, fAlt, fAz);
+
+                const float oldZoom = self->m_zoom;
+                const float factor  = (delta > 0) ? 1.25f : 0.8f;
                 self->m_zoom = std::max(1.0f, std::min(32.0f, self->m_zoom * factor));
 
-                // When zooming out fully, re-centre on zenith
                 if (self->m_zoom <= 1.0f) {
+                    // All the way out: the all-sky view is always zenith-centred.
                     self->m_centerAlt = 90.0f;
                     self->m_centerAz  =  0.0f;
-                }
-
-                // Zoom toward mouse: shift centre so point under cursor stays fixed
-                if (self->m_zoom != oldZoom && oldZoom > 1.0f) {
-                    POINT pt = {(LONG)LOWORD(lParam), (LONG)HIWORD(lParam)};
-                    ScreenToClient(hwnd, &pt);
-                    pt.y -= self->m_chrome.CaptionHeight();
-                    float mxc = (float)pt.x, myc = (float)pt.y;
-                    float mAlt, mAz;
-                    // Use old zoom to find what's under mouse
-                    float saveZoom = self->m_zoom;
-                    self->m_zoom = oldZoom;
-                    self->XYToAltAz(mxc, myc, mAlt, mAz);
-                    self->m_zoom = saveZoom;
-                    // Shift centre so that point stays under mouse
-                    // (approximate — good enough for star map)
-                    float fov = self->FOVDeg();
-                    float cx = self->m_w * 0.5f, cy = self->m_h * 0.5f;
-                    float R = std::min(cx, cy) - 20.0f;
-                    float scale = R / fov;
-                    // How far should mAlt/mAz be from centre now?
-                    float cosAlt = cosf(mAlt * (float)M_PI / 180.0f);
-                    float wantPx = (mxc - cx);
-                    float wantPy = (myc - cy);
-                    float dAlt = -wantPy / scale;
-                    float dAz  = cosAlt > 0.01f ? wantPx / (scale * cosAlt) : 0.0f;
-                    self->m_centerAlt = std::max(0.0f, std::min(90.0f, mAlt - dAlt));
-                    self->m_centerAz  = mAz - dAz;
+                } else if (self->m_zoom != oldZoom) {
+                    float offX = 0.0f, offY = 0.0f;   // where the focus should sit, from the middle
+                    if (!onTarget) {
+                        offX = mxc - self->m_w * 0.5f;
+                        offY = myc - self->m_h * 0.5f;
+                    }
+                    const float R     = std::min(self->m_w * 0.5f, self->m_h * 0.5f) - 20.0f;
+                    const float scale = R / self->FOVDeg();                // pixels per degree, new zoom
+                    const float cosA  = cosf(fAlt * (float)M_PI / 180.0f);
+                    const float dAlt  = -offY / scale;
+                    const float dAz   = cosA > 0.01f ? offX / (scale * cosA) : 0.0f;
+                    self->m_centerAlt = std::max(0.0f, std::min(90.0f, fAlt - dAlt));
+                    self->m_centerAz  = fAz - dAz;
                     while (self->m_centerAz >= 360.0f) self->m_centerAz -= 360.0f;
                     while (self->m_centerAz <    0.0f) self->m_centerAz += 360.0f;
                 }
@@ -1567,6 +1579,8 @@ private:
                 self->m_confirmActive = false;
                 // Check if right-click landed on an object
                 int idx = self->HitTest(mx, my);
+                if (idx >= 0) self->SetZoomTarget(self->m_objects[idx]);   // zoom centres on it
+                else          self->m_focusValid = false;
                 if (idx >= 0 && self->m_onInfo) {
                     // Fire info callback — caller shows ObjectInfoPanel
                     const auto& obj = self->m_objects[idx];
@@ -1660,18 +1674,22 @@ private:
                 int idx = self->HitTest(mx, my);
                 if (idx >= 0) {
                     self->m_confirmObj    = self->m_objects[idx];
+                    self->SetZoomTarget(self->m_objects[idx]);   // zoom centres on it
                     self->m_confirmActive = true;
                     self->m_confirmPx  = mx;
                     self->m_confirmPy  = my;
                     self->Redraw();
-                } else if (self->m_zoom > 1.0f) {
-                    // Start drag pan (only when zoomed, no object hit)
-                    self->m_dragging = true;
-                    self->m_dragStartX   = mx;
-                    self->m_dragStartY   = my;
-                    self->m_dragStartAlt = self->m_centerAlt;
-                    self->m_dragStartAz  = self->m_centerAz;
-                    SetCapture(hwnd);
+                } else {
+                    self->m_focusValid = false;   // empty sky: zoom follows the mouse again
+                    if (self->m_zoom > 1.0f) {
+                        // Start drag pan (only when zoomed, no object hit)
+                        self->m_dragging = true;
+                        self->m_dragStartX   = mx;
+                        self->m_dragStartY   = my;
+                        self->m_dragStartAlt = self->m_centerAlt;
+                        self->m_dragStartAz  = self->m_centerAz;
+                        SetCapture(hwnd);
+                    }
                 }
                 return 0;
             }
@@ -1733,6 +1751,8 @@ private:
     // Click-to-confirm popup state (Phase 6.5.1)
     bool        m_confirmActive = false; // popup visible
     MapObject   m_confirmObj;         // snapshot at click time (review G5)
+    bool        m_focusValid = false; // the zoom's target (2026-11-29)
+    double      m_focusRA = 0, m_focusDec = 0;
     float       m_confirmPx   = 0;    // popup anchor screen coords
     float       m_confirmPy   = 0;
     D2D1_RECT_F m_btnSlewRect   = {};
