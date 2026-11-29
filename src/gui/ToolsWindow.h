@@ -19,6 +19,7 @@
 #include "../core/ToolRunner.h"
 #include "Theme.h"
 #include "FlatControls.h"   // phase 178.3
+#include "Tooltips.h"   // phase 181.2
 
 #include <functional>
 #include <string>
@@ -114,6 +115,13 @@ private:
         }
         SendMessageW(m_tool, CB_SETCURSEL, 0, 0);
         SelectTool(0);
+        m_tips.Create(m_hwnd);   // phase 181.2
+        m_tips.Add(m_tool, "tools.tool");
+        m_tips.Add(m_file, "tools.file");
+        m_tips.Add(m_browse, "tools.browse");
+        m_tips.Add(m_opts, "tools.options");
+        m_tips.Add(m_run, "tools.run");
+        m_tips.Add(m_out, "tools.output");
         Layout();
     }
 
@@ -245,6 +253,7 @@ private:
         return DefWindowProcW(hwnd, msg, wp, lp);
     }
 
+    Tooltips m_tips;   // phase 181.2
     HWND  m_hwnd = nullptr, m_tool = nullptr, m_hint = nullptr, m_file = nullptr,
           m_browse = nullptr, m_opts = nullptr, m_run = nullptr, m_out = nullptr;
     HFONT m_mono = nullptr;

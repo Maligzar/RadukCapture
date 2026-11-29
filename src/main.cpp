@@ -2699,6 +2699,7 @@ static int RunApp(bool useEmulator) {
     mountCtrl.SetHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
     controls.SetHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
     toolbar.SetTipHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
+    raduk::gui::Tooltips::SetHelpHandler([&](const std::string& section) { helpWindow.ShowSection(section); });
 
     // Phase 50: AI Chat Panel
     raduk::gui::AIChatPanel aiChat;

@@ -31,6 +31,7 @@
 
 #include "Theme.h"
 #include "FlatControls.h"   // phase 178.3
+#include "Tooltips.h"   // phase 181.2
 #include <commctrl.h>
 #include <utility>
 #include <vector>
@@ -123,6 +124,12 @@ public:
         flat::Prepare(m_edit);
         flat::Prepare(m_shots);
         Layout();
+        m_tips.Create(m_hwnd);   // phase 181.2, after Layout so the rectangles are real
+        m_tips.Add(m_edit, "report.text");
+        m_tips.Add(m_shots, "report.shots");
+        m_tips.Add(m_list, "report.checklist");
+        m_tips.Add(m_send, "report.send");
+        m_tips.Add(m_cancel, "report.cancel");
         return true;
     }
 
@@ -290,6 +297,7 @@ public:
     }
     HWND EditHandle() const { return m_edit; }   // for tests/report_dialog.cpp
 private:
+    Tooltips m_tips;   // phase 181.2
     HWND m_hwnd = nullptr, m_parent = nullptr;
     unsigned long m_lastError = 0;
     bool m_plain = false;

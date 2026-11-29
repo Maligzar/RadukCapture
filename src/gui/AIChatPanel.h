@@ -20,6 +20,7 @@
 #include "WindowChrome.h"
 #include "Theme.h"
 #include "FlatControls.h"   // phase 178.3b
+#include "Tooltips.h"   // phase 181.2
 #include <string>
 #include <vector>
 #include <functional>
@@ -208,6 +209,11 @@ private:
             WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             PAD + sendW + PAD, btnY, clearW, BH,
             m_hwnd, (HMENU)ID_BTN_CLEAR, GetModuleHandle(nullptr), nullptr);
+        m_tips.Create(m_hwnd);   // phase 181.2
+        m_tips.Add(m_editHistory, "ai.history");
+        m_tips.Add(m_editInput, "ai.input");
+        m_tips.Add(m_btnSend, "ai.send");
+        m_tips.Add(m_btnClear, "ai.clear");
 
         ApplyFonts(ch);
 
@@ -490,6 +496,7 @@ private:
     }
 
     // ── Members ────────────────────────────────────────────────
+    Tooltips m_tips;   // phase 181.2
     HWND     m_hwnd        = nullptr;
     HWND     m_parent      = nullptr;
     HWND     m_editHistory = nullptr;
