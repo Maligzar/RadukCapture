@@ -27,6 +27,7 @@
 #include "../core/IMount.h"
 #include "../core/FrameAnalyzer.h"
 #include "../core/TextConv.h"
+#include "Tooltips.h"   // phase 181.1
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -212,6 +213,8 @@ public:
     }
 
     // ── Callbacks ─────────────────────────────────────────────
+    // Phase 181.1: F1 over a tooltip opens the Help at that section.
+    void SetHelpCallback(std::function<void(const std::string&)> cb) { m_onHelp = std::move(cb); }
     void SetProfileLoadCallback(std::function<void(int)> cb)        { m_onProfileLoad      = cb; }
     void SetProfileSaveCallback(std::function<void(int)> cb)        { m_onProfileSave      = cb; }
     void SetProfileEditCallback(std::function<void(int)> cb)        { m_onProfileEdit      = cb; }
@@ -1003,6 +1006,8 @@ private:
     // ── Callbacks ─────────────────────────────────────────────
     std::function<void(int)>  m_onProfileLoad;
     std::function<void(int)>  m_onProfileSave;
+    std::function<void(const std::string&)> m_onHelp;   // phase 181.1
+    Tooltips                  m_tips;                     // phase 181.1
     std::function<void(int)>  m_onProfileEdit;   // ← new EDIT callback
     std::function<void()>     m_onZoomCycle;
     std::function<void()>     m_onFullscreenToggle;

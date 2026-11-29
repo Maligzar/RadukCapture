@@ -25,6 +25,8 @@
 #include "ToolbarLayout.h"
 #include "../core/HardwareLink.h"   // Phase 46: what the [HW] button shows
 #include "../core/TestProbe.h"      // Phase 125: scenarios read the labels
+#include "../core/RigConfig.h"
+#include "Tooltips.h"                // phase 181.1
 #include <windows.h>
 #include <commctrl.h>
 #include <uxtheme.h>
@@ -129,6 +131,7 @@ public:
 
         BuildButtons();
         PlaceButtons(h);
+        AddTips();
         printf("[ToolbarStrip] Created (%dx%d)\n", w, h);
         return true;
     }
@@ -370,6 +373,31 @@ private:
         if (m_btn[i]) InvalidateRect(m_btn[i], nullptr, FALSE);
     }
 
+    // Phase 181.1: F1 over a tooltip opens the Help at that section.
+    void SetHelpCallback(std::function<void(const std::string&)> cb) { m_onHelp = std::move(cb); }
+
+    // Phase 181.1: the rail's and the view row's tips, from the Help's
+    // "Every control, in one line" (tools/help_tips.py --check in CI).
+    void AddTips() {
+        const bool on = GetPrivateProfileIntA("Rig", "Tooltips", 1,
+                            raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+        static const Tooltips::ById kRail[] = {
+            {ID_TB_MAP, "tb.map"}, {ID_TB_GOTO, "tb.goto"}, {ID_TB_MOON, "tb.moon"},
+            {ID_TB_RUNS, "tb.runs"}, {ID_TB_STACK, "tb.stack"}, {ID_TB_STATS, "tb.stats"},
+            {ID_TB_DASH, "tb.dash"}, {ID_TB_AI, "tb.ai"}, {ID_TB_HW, "tb.hw"},
+            {ID_TB_TOOLS, "tb.tools"}, {ID_TB_REPORT, "tb.report"}, {ID_TB_HELP, "tb.help"},
+            {ID_TB_EXIT, "tb.exit"},
+        };
+        static const Tooltips::ById kView[] = {
+            {ID_TB_COLOR, "tb.color"}, {ID_TB_RETICLE, "tb.reticle"},
+            {ID_TB_CLIP, "tb.clip"}, {ID_TB_GHOST, "tb.ghost"},
+        };
+        m_tipsRail.Create(m_hwnd, on);
+        m_tipsRail.AddAll(kRail);
+        m_tipsView.Create(m_viewHwnd, on);
+        m_tipsView.AddAll(kView);
+    }
+
     void BuildButtons() {
         auto make = [&](const ToolbarItem& d, HWND host) {
             HWND btn = CreateWindowExW(
@@ -511,12 +539,28 @@ private:
             case WM_COMMAND:
                 if (self) self->HandleCommand(wParam);
                 return 0;
+            case WM_NOTIFY:   // phase 181.1: tooltip colours, and which tip shows
+                if (self) {
+                    LRESULT r;
+                    if (self->m_tipsRail.HandleNotify(lParam, r)) return r;
+                    if (self->m_tipsView.HandleNotify(lParam, r)) return r;
+                }
+                break;
+            case WM_HELP:     // phase 181.1: F1 opens the Help where the tip points
+                if (self && self->m_onHelp) {
+                    std::string sec = self->m_tipsRail.ShowingSection("");
+                    if (sec.empty()) sec = self->m_tipsView.ShowingSection("Toolbar (top strip)");
+                    self->m_onHelp(sec);
+                }
+                return TRUE;
         }
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
     HWND  m_hwnd       = nullptr;
     HWND  m_viewHwnd   = nullptr;
+    Tooltips m_tipsRail, m_tipsView;                        // phase 181.1
+    std::function<void(const std::string&)> m_onHelp;       // phase 181.1
     HFONT m_fontIcon   = nullptr;
     HWND  m_mainHwnd   = nullptr;
     HFONT m_font       = nullptr;

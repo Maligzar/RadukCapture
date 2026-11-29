@@ -3091,7 +3091,8 @@ Hover over a control and its line from here appears as a tooltip; press
 **F1** while it shows and this Help opens at the section named after
 "More:". The tooltips are compiled from this list (phase 181), so what you
 read here is exactly what the app says. `rig.ini` `[Rig] Tooltips=0`
-turns them off. Windows are added one at a time; MOUNT CONTROL is first.
+turns them off. Windows are added one at a time: MOUNT CONTROL, then the rail,
+the toolbar and the control panel.
 
 ### MOUNT CONTROL
 
@@ -3109,6 +3110,93 @@ turns them off. Windows are added one at a time; MOUNT CONTROL is first.
 - `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, with the mount still and no target in view. More: Mount Controller (Floating Panel)
 - `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
 - `mount.motion` **Motion plot**: where the scope actually moved over the last ten seconds, and how fast. CAMERA uses the planet in the image; MOUNT means the planet is out of the frame. More: Motion plot (v1.2.1)
+
+### RAIL AND TOOLBAR
+
+- `tb.map` **MAP**: shows or hides the sky map. Key M. More: Toolbar (top strip)
+- `tb.goto` **GOTO**: opens the GoTo panel, to pick a target and slew to it. Key G. More: GoTo Panel (`G` key)
+- `tb.moon` **MOON**: opens the Moon map, by quadrant and section, with what you have covered on past nights. More: Toolbar (top strip)
+- `tb.runs` **RUNS**: a sequence of runs: focus, record and a gap, repeated, each stopping at the derotation window. Press again to stop. More: Toolbar (top strip)
+- `tb.stack` **STACK**: stacks the last finished recording in AutoStakkert. Key K. More: Stacking a finished capture
+- `tb.stats` **STATS**: every session at once, on one page in the browser. More: Toolbar (top strip)
+- `tb.dash` **DASH**: opens the browser dashboard, already signed in. More: The browser dashboard (remote monitoring)
+- `tb.ai` **AI**: shows or hides the AI assistant. More: Advice from the AI (`W`)
+- `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
+- `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
+- `tb.report` **REPORT**: describe a problem or mark what worked tonight; it is saved to GitHub for Claude to read later. Ctrl+Shift+R. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
+- `tb.help` **HELP**: shows or hides this Help. Key ?. F1 over a tooltip opens it at that control's section. More: Toolbar (top strip)
+- `tb.exit` **EXIT**: closes the app safely; asks first if a recording is running. More: Toolbar (top strip)
+- `tb.color` **COLOR**: switches the preview between colour and the raw greyscale sensor data, which is handy for judging focus. More: Toolbar (top strip)
+- `tb.reticle` **RETICLE**: shows or hides the crosshair on the preview; lit, it names the shape. Key R. More: Reticle (`R` key, or the `[+]` toolbar button)
+- `tb.clip` **CLIP**: flashes saturated pixels red on the preview. Key C. More: Clipping Warning (`C` key)
+- `tb.ghost` **GHOST**: the ghost display effect, a short stack of recent frames on the preview. More: Toolbar (top strip)
+- `tb.res_full` **FULL**: the whole sensor, 3840x2160: the widest field, and the way back from any crop. Closes a running recording. More: Getting the field back (capture format)
+- `tb.res_1920` **1920**: a 1920x1080 frame. Closes a running recording. More: Getting the field back (capture format)
+- `tb.res_1280` **1280**: a 1280x960 frame, what ROI crops to. Closes a running recording. More: Getting the field back (capture format)
+- `tb.res_640` **640**: a 640x480 frame, the smallest and fastest. Closes a running recording. More: Getting the field back (capture format)
+- `tb.bit8` **8b**: 8-bit capture, half the data. The normal choice for planets. More: Getting the field back (capture format)
+- `tb.bit16` **16b**: 16-bit capture, more headroom, twice the data rate. Watch LOST. More: Getting the field back (capture format)
+- `tb.frame` **FRAME**: a framing shot, a boosted few-second preview to find a faint target. Shift+S. More: Framing shot (`Shift+S`, or the `[FRAME]` button)
+- `tb.centroid` **CENTROID**: acquire the planet: find it, calibrate, centre and lock. Press again to cancel. More: Toolbar (top strip)
+- `tb.lock` **LOCK**: forces the calibration step by hand. More: Toolbar (top strip)
+- `tb.roi` **ROI**: crops the sensor around a locked planet, for a faster frame. More: Toolbar (top strip)
+- `tb.follow` **FOLLOW**: moves the crop on the sensor to hold a locked target, while the mount slowly brings it back. More: Toolbar (top strip)
+- `tb.derot` **DEROT**: what happens at the derotation window, the time before rotation blurs detail: WARN warns, STOP ends the recording. More: Toolbar (top strip)
+
+### CONTROL PANEL
+
+- `panel.tab_camera` **CAMERA tab**: the image display, camera settings and capture format. More: Control Panel Sections
+- `panel.tab_focus` **FOCUS tab**: the focuser, autofocus and the dispersion readout. More: Control Panel Sections
+- `panel.tab_mount` **MOUNT tab**: the mount's position, PLANET LOCK, GoTo and the rig checks. More: Control Panel Sections
+- `panel.tab_output` **OUTPUT tab**: the target profile, file names, limits and RECORD. More: Control Panel Sections
+- `panel.cal_dark` **DARK**: builds a dark master from frames taken with the scope capped. More: Dark and flat frames
+- `panel.cal_flat` **FLAT**: builds a flat master from frames of an even light source. More: Dark and flat frames
+- `panel.cal_clear` **CLEAR**: stops applying the dark and flat masters. More: Dark and flat frames
+- `panel.black` **Black**: the display's black point. Display only; recordings are untouched. More: Display stretch
+- `panel.white` **White**: the display's white point. Display only; recordings are untouched. More: Display stretch
+- `panel.zoom` **ZOOM**: fit the preview to the window, or show it at full size. More: IMAGE
+- `panel.fullscreen` **FULLSCR**: the preview full screen. More: IMAGE
+- `panel.rgb_align` **RGB ALIGN**: moves blue and red back onto green by the dispersion worked out from the altitude. Display only. Key V. More: IMAGE
+- `panel.rgb_manual` **Manual**: fine-tunes RGB ALIGN by up to 20 px either way; the middle is no offset. More: IMAGE
+- `panel.fx` **FX**: cycles the display effects. Key B. More: Display FX (`B` key)
+- `panel.night` **NIGHT**: night vision, everything in red to keep your eyes dark-adapted. Key N. More: Night vision (`N`)
+- `panel.channel` **CH**: shows one colour channel as greyscale: all, red, green or blue. Display only. Key H. More: IMAGE
+- `panel.gain` **Gain**: the camera's gain. Above 182 it switches to high-conversion-gain mode. Type a value in the box and press Enter. More: CAMERA
+- `panel.exposure` **Exposure**: the exposure time. Short exposures freeze the seeing; type a value in the box and press Enter. More: CAMERA
+- `panel.gamma` **Gamma**: the camera's gamma, 50 is neutral. Shows n/a if the camera has none. More: CAMERA
+- `panel.usb` **USB**: how hard the camera pushes the USB bus, 40 to 100%. Lower it if frames drop. More: CAMERA
+- `panel.wb_red` **WB R**: white balance, the red channel. More: CAMERA
+- `panel.wb_blue` **WB B**: white balance, the blue channel. More: CAMERA
+- `panel.ae` **AE**: auto-exposure. OFF is manual, ADV suggests settings, AUTO sets gain and exposure from the planet's highlights. More: CAMERA
+- `panel.focus_step` **Step row**: moves the focuser by the steps shown. Minus is in, plus is out; every move ends travelling out. More: FOCUSER
+- `panel.focus_stop` **STOP**: stops the focuser. More: FOCUSER
+- `panel.focus_target` **MOVE TO**: a focuser position to go to. Press GO TO to send it. More: FOCUSER
+- `panel.focus_goto` **GO TO**: moves the focuser to the position typed beside it. More: FOCUSER
+- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus sweep. It turns AE to AUTO, waits for it to settle, sweeps and moves to best focus. Press again to stop. More: Autofocus Routine
+- `panel.mount_ctrl` **MOUNT CTRL**: opens the floating MOUNT CONTROL window. More: TELESCOPE
+- `panel.cables` **CABLES OK**: press after dressing the cables; the cord-wrap count starts again from here. More: Cord wrap
+- `panel.rig_setup` **SETUP**: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter. More: TELESCOPE
+- `panel.ready` **READY**: opens the readiness check again. More: Before you start (readiness check)
+- `panel.planet_lock` **PLANET LOCK**: the app drives the mount's axes itself to hold the planet centred. More: TELESCOPE
+- `panel.goto_target` **TGT**: a target name, such as Jupiter, or coordinates, for GOTO. More: TELESCOPE
+- `panel.goto` **GOTO**: slews to the target typed beside it. More: TELESCOPE
+- `panel.solve_sync` **POINT SOLVE, SYNC**: plate-solves the current frame with ASTAP and adds a point to the pointing model. More: TELESCOPE
+- `panel.profile` **Target**: the profile for the target. Picking an object on the sky map or in GoTo loads its profile. More: Profiles
+- `panel.profile_load` **LOAD**: loads the chosen profile into the boxes. More: Profiles
+- `panel.profile_save` **SAVE**: saves the current settings into the chosen profile. More: Profiles
+- `panel.profile_edit` **EDIT**: opens the profile editor. More: Profiles
+- `panel.prefix` **Prefix**: the start of each recording's file name. More: CAPTURE
+- `panel.browse` **...**: choose the folder recordings are saved in. More: CAPTURE
+- `panel.frame_type` **Type**: Light, Dark, Flat or Bias; it goes into the file name. More: CAPTURE
+- `panel.format` **Format**: SER, which AutoStakkert stacks, or FITS. More: CAPTURE
+- `panel.output_dir` **Output folder**: where recordings are saved. More: CAPTURE
+- `panel.play` **PLAY**: opens a SER recording in the PLAY window, with a quality trace, to look through it before stacking. More: CAPTURE
+- `panel.to_ser` **TO SER**: converts FITS recordings to SER. Press again to stop. More: CAPTURE
+- `panel.limit_frames` **Frames**: stop the recording after a number of frames, set in the box. More: CAPTURE
+- `panel.limit_time` **Sec**: stop the recording after a number of seconds, set in the box. More: CAPTURE
+- `panel.gate_threshold` **MIN SEEING**: the seeing score a frame needs to be recorded, when GATE is on. More: CAPTURE
+- `panel.gate` **GATE**: records only frames whose seeing score reaches MIN SEEING. More: CAPTURE
+- `panel.record` **RECORD**: starts a recording; press again to stop. P pauses and resumes. More: Recording Workflow
 
 ## What is not built yet
 
@@ -3717,6 +3805,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.114 | 181.1 | **Tooltips on the control panel, the rail and the toolbar.** Every button, slider, box and list on the four tabs, the thirteen rail buttons and the view and capture-format rows now has a one-line tip, and F1 over a tip opens the Help at its section. Tips follow the panel as it scrolls and switches tabs, and greyed-out buttons still show theirs. 95 tips in all so far, listed in the Help under "Every control, in one line". |
 | 3.3.113 | 181.0 | **Tooltips, starting with MOUNT CONTROL.** Hover over any control on MOUNT CONTROL (a button, the readouts, the lamp, the motion plot) and a line says what it does; press F1 while it shows and Help opens at the section that explains it. Even a greyed-out button such as LOCATE shows its tip, so you can see why it is waiting. The lines come from a new Help section, "Every control, in one line", which also reads as a quick reference. Tooltips follow night vision. `rig.ini` `[Rig] Tooltips=0` turns them off. The other windows follow in 181.1 and 181.2. |
 | 3.3.112 | 178 fix | **The build works again.** Merging the 178 branches left REPORT with a duplicated click handler (the build stopped with "case value already used") and two plain buttons drawn on top of its styled ones. Both are gone, and the build check script and the feature table were repaired. Nothing new for you to see. |
 | 3.3.111 | 178.3b | **No system-grey buttons or white boxes left.** The AI assistant, Help, the object panel, rig setup, the site dialog, the readiness check, the align helper, MOUNT CONTROL's align list and the startup and settings dialogs now draw their buttons, text boxes and lists in the app's own style, red in night vision like the rest. The build check that counts system-style controls now allows none at all. |

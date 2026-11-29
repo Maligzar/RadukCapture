@@ -1,6 +1,6 @@
 # Phase 181 plan: a tooltip on everything you can press, from the Help
 
-Status: 181.0 written 2026-11-29 (3.3.113).
+Status: 181.0 written 2026-11-29 (3.3.113); 181.1 written (3.3.114).
 
 ## The owner's request
 
@@ -78,7 +78,10 @@ test, and it is already a CI gate for the windows tipped so far.
   - the generator's self-test;
   - a pure test that every key resolves to a tip.
 
-**181.1: the main panel, the rail and the toolbar (size M).**
+**181.1: the main panel, the rail and the toolbar (size M). Written 3.3.114.**
+As built: controls are registered by id from a table (`Tooltips::ById`),
+and the rectangle tools are refreshed on the parent's mouse moves, since
+the panel scrolls and hides whole tabs.
 - The four tabs, every button, field and slider on them.
 - The rail's thirteen buttons and the image toolbar.
 

@@ -257,8 +257,8 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 |---|---|
 | Rig-tested | 1 |
 | Emulator-tested | 39 |
-| Written, untested | 34 |
-| Planned | 15 |
+| Written, untested | 35 |
+| Planned | 14 |
 
 **NEW** means changed since the last sky night's build (3.3.86).
 
@@ -304,6 +304,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 36 | Sensor analysis / smart histogram | Emulator-tested |  | gated 1 |
 | 35 | ADC alignment tool | Emulator-tested |  | gated 1 |
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
+| 181 | A tooltip on every control, from the Help | Written, untested | NEW | written 2 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested | NEW | written 1 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 7 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 3 |
@@ -338,7 +339,6 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 135 | Recording that survives the disk and the process | Written, untested |  | written 5 |
 | 134 | Panels that dock together | Written, untested |  | written 7 |
 | 133 | Field proof for the 2026-11-07 night | Written, untested |  | written 4 |
-| 181 | A tooltip on every control, from the Help | Planned |  | - |
 | 179 | Alpha now, Beta later (release plan) | Planned |  | - |
 | 164 | Does the night choose the exposure? | Planned |  | - |
 | 160 | Player One cameras | Planned |  | - |

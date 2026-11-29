@@ -2695,8 +2695,10 @@ static int RunApp(bool useEmulator) {
         helpWindow.Create(window.Handle(), exeDir);
     }
     Log("[INIT] Help window ready\n");
-    // Phase 181: F1 over a MOUNT CONTROL tooltip opens the Help where it points.
+    // Phase 181: F1 over a tooltip opens the Help where it points.
     mountCtrl.SetHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
+    controls.SetHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
+    toolbar.SetHelpCallback([&](const std::string& section) { helpWindow.ShowSection(section); });
 
     // Phase 50: AI Chat Panel
     raduk::gui::AIChatPanel aiChat;

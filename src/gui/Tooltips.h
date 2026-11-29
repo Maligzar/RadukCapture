@@ -20,9 +20,10 @@
 // Each control is registered twice: as itself, and as its rectangle on
 // the parent. A disabled control gets no mouse messages (they go to the
 // parent), and a disabled button is exactly the one whose purpose a
-// reader wonders about, so the rectangle covers it. Register after the
-// window's layout has settled; a control that moves later keeps its tip
-// as itself but its rectangle stays where it was.
+// reader wonders about, so the rectangle covers it. The rectangles are
+// refreshed from the controls on the parent's own mouse moves (181.1),
+// so a panel that scrolls, switches tabs or lays out again keeps them
+// right, and a hidden control's rectangle is empty.
 // ============================================================
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -42,6 +43,9 @@ namespace raduk::gui {
 
 class Tooltips {
 public:
+    Tooltips() = default;
+    Tooltips(const Tooltips&) = delete;              // the parent's subclass holds `this`
+    Tooltips& operator=(const Tooltips&) = delete;
     // enabled: rig.ini [Rig] Tooltips (default 1). Off, Add does nothing.
     void Create(HWND parent, bool enabled = true) {
         m_parent = parent;
@@ -54,6 +58,16 @@ public:
         SetWindowTheme(m_tip, L"", L"");   // without its visual style the colours apply
         SendMessageW(m_tip, TTM_SETMAXTIPWIDTH, 0, 320);
         ApplyColours();
+        SetWindowSubclass(parent, ParentProc, (UINT_PTR)this, (DWORD_PTR)this);
+    }
+
+    // A table of control ids and keys, for a window that names its
+    // controls by id: { ID_BTN_ZOOM, "panel.zoom" }.
+    struct ById { int id; const char* key; };
+    template <size_t N> int AddAll(const ById (&t)[N]) {
+        int n = 0;
+        for (const auto& e : t) n += Add(GetDlgItem(m_parent, e.id), e.key) ? 1 : 0;
+        return n;
     }
 
     // False when the key has no tip (tools/help_tips.py --check fails on
@@ -63,7 +77,7 @@ public:
         const auto* t = core::helptips::Find(key);
         if (!t) return false;
         m_text.push_back(Wide(t->text));
-        Entry e{control, t};
+        Entry e{control, t, {}};
         m_entries.push_back(e);
         const UINT_PTR index = m_entries.size();   // rectangle tools: 1, 2, ...
 
@@ -75,9 +89,8 @@ public:
         ti.lpszText = const_cast<LPWSTR>(m_text.back().c_str());
         SendMessageW(m_tip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
 
-        RECT r{};
-        GetWindowRect(control, &r);
-        MapWindowPoints(nullptr, m_parent, reinterpret_cast<POINT*>(&r), 2);
+        const RECT r = RectOf(control);
+        m_entries.back().rect = r;
         TTTOOLINFOW tr{};
         tr.cbSize = TTTOOLINFOW_V2_SIZE;
         tr.uFlags = TTF_SUBCLASS;
@@ -112,7 +125,37 @@ public:
     size_t Count() const { return m_entries.size(); }
 
 private:
-    struct Entry { HWND control; const core::helptips::Tip* tip; };
+    struct Entry { HWND control; const core::helptips::Tip* tip; RECT rect; };
+
+    RECT RectOf(HWND control) const {
+        RECT r{};
+        if (!IsWindowVisible(control)) return r;   // a hidden control: no rectangle
+        GetWindowRect(control, &r);
+        MapWindowPoints(nullptr, m_parent, reinterpret_cast<POINT*>(&r), 2);
+        return r;
+    }
+    // Only the parent sees a move over a disabled control or bare panel,
+    // which is exactly when a rectangle tool is the one that can show.
+    void RefreshRects() {
+        for (size_t i = 0; i < m_entries.size(); ++i) {
+            const RECT r = RectOf(m_entries[i].control);
+            if (EqualRect(&r, &m_entries[i].rect)) continue;
+            m_entries[i].rect = r;
+            TTTOOLINFOW tr{};
+            tr.cbSize = TTTOOLINFOW_V2_SIZE;
+            tr.hwnd = m_parent;
+            tr.uId = i + 1;
+            tr.rect = r;
+            SendMessageW(m_tip, TTM_NEWTOOLRECTW, 0, (LPARAM)&tr);
+        }
+    }
+    static LRESULT CALLBACK ParentProc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
+                                       UINT_PTR id, DWORD_PTR ref) {
+        auto* self = reinterpret_cast<Tooltips*>(ref);
+        if (msg == WM_MOUSEMOVE && self && self->m_tip) self->RefreshRects();
+        if (msg == WM_NCDESTROY) RemoveWindowSubclass(h, ParentProc, id);
+        return DefSubclassProc(h, msg, wp, lp);
+    }
 
     const core::helptips::Tip* Lookup(UINT_PTR id) const {
         if (id >= 1 && id <= m_entries.size()) return m_entries[id - 1].tip;

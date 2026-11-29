@@ -32,6 +32,9 @@ HEADER = os.path.join(ROOT, "src", "core", "HelpTips.h")
 SECTION = "## Every control, in one line"
 TIP = re.compile(r"^- `([a-z0-9_.]+)` (.+?)\s+More:\s+(.+?)\s*$")
 USE = re.compile(r'\bAdd\(\s*[^;"]*?,\s*"([a-z0-9_.]+)"\s*\)')
+# A row of a Tooltips::ById table: { ID_BTN_ZOOM, "panel.zoom" } (181.1). A
+# dot in the key keeps ordinary {name, "text"} tables out.
+USE_ROW = re.compile(r'\{\s*[A-Za-z_][\w:]*\s*(?:\+\s*\d+\s*)?,\s*"([a-z0-9_]+\.[a-z0-9_.]+)"\s*\}')
 
 
 def plain(md):
@@ -88,13 +91,19 @@ def render(tips):
     return "\n".join(out)
 
 
+def strip_comments(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return "\n".join(line.split("//", 1)[0] for line in text.splitlines())
+
+
 def used_keys(root=ROOT):
     keys = {}
     for d, _, files in os.walk(os.path.join(root, "src")):
         for f in files:
             if f.endswith((".h", ".cpp")) and f != "HelpTips.h":
                 p = os.path.join(d, f)
-                for k in USE.findall(open(p, encoding="utf-8", errors="replace").read()):
+                text = strip_comments(open(p, encoding="utf-8", errors="replace").read())
+                for k in USE.findall(text) + USE_ROW.findall(text):
                     keys.setdefault(k, os.path.relpath(p, root).replace("\\", "/"))
     return keys
 
@@ -125,6 +134,9 @@ def self_test():
     ok('{"a.b", "say \\"hi\\" \\\\ now", "S"},' in h, "quotes and backslashes are escaped")
     ok(USE.findall('m_tips.Add(m_btnStop, "mount.stop");') == ["mount.stop"], "a registration is found")
     ok(USE.findall('tips.Add(GetDlgItem(h, 3), "x.y");') == ["x.y"], "a nested call is found")
+    ok(USE_ROW.findall('{ ID_BTN_ZOOM, "panel.zoom" }, {kTabFirstId + 2, "panel.tab_mount"}') ==
+       ["panel.zoom", "panel.tab_mount"], "rows of an id table are found")
+    ok(USE_ROW.findall('{"FX", "normal"}, {ID_X, "plain"}') == [], "tables without a dotted key are not")
     ok(coverage([("a", "", "")], {"a": "f"}) == [], "matched keys pass")
     ok(len(coverage([("a", "", "")], {"b": "f"})) == 2, "a missing tip and an unused tip both fail")
     print("SELF-TEST " + ("PASSED" if not fails else "FAILED"))
