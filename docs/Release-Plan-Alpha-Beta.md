@@ -70,7 +70,7 @@ fixes it.
   conventional public number, 4.0.0-beta.1 is the place to reset the
   meaning, not now.
 
-**A3: tag the Alpha (Claude, on the owner's go).**
+**A3: tag the Alpha (Claude, on the owner's go). Go given 2026-11-29: `v3.3.125-alpha.1` on master's 24212da (3.3.125, CI green), notes in [`releases/v3.3.125-alpha.1.md`](releases/v3.3.125-alpha.1.md). The cloud session cannot push tags, so the owner publishes the pre-release from GitHub's Releases page, which creates the tag.**
 - **The tag:** `v3.3.N-alpha.1` on master, once #248 to #251 have merged,
   published as a GitHub pre-release with no binaries.
 - **The release notes are the honest state:**
