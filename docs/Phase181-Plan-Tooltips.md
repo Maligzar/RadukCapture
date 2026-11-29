@@ -94,7 +94,8 @@ Moon maps are painted, with no child controls, so they are 181.3's.
 
 **181.3: painted regions (size S).** Written 3.3.117 for the sky map and
 the status strip (`Tooltips::AddHover`, keys as `TipKey("...")`). The
-histogram and temperature panels and the Moon map are 181.3b.
+histogram and temperature panels and the Moon map followed in 181.3b
+(3.3.119). Phase 181 is built; what is left is the look on StarMachine.
 - Things with no window of their own get hit regions:
   - the sky map's planets and its mount crosshair;
   - the motion plot;

@@ -4019,6 +4019,16 @@ static int RunApp(bool useEmulator) {
         Log("[FATAL] PreviewRenderer init failed\n");
         analyzer.Stop(); capture.Stop(); cam.Close(); return 1;
     }
+    // Phase 181.3b: hover tips on the preview's side panels, which are
+    // drawn in DIPs into the main window.
+    raduk::gui::Tooltips previewTips;
+    previewTips.Create(window.Handle());
+    previewTips.AddHover([&](POINT p) -> const char* {
+        float dx = 96.0f, dy = 96.0f;
+        if (window.RenderTarget()) window.RenderTarget()->GetDpi(&dx, &dy);
+        const float s = 96.0f / (dx > 0 ? dx : 96.0f);
+        return preview.TipKeyAt((float)p.x * s, (float)p.y * s);
+    });
 
     // Phase 47b: every solve, and every slew that invalidates one,
     // on its way to the thing that draws the cursor. An unsolved

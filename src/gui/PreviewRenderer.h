@@ -23,6 +23,7 @@
 #include "core/CalibrationFrames.h"
 #include "../core/FrameAnalyzer.h"
 #include "../core/QuickLookStacker.h"
+#include "Tooltips.h"   // phase 181.3b
 
 namespace raduk::gui {
 
@@ -75,6 +76,15 @@ public:
     // meaningful with no frame at all, and a panel that vanishes
     // whenever the planet drifts out of the centroid is worse than one
     // showing its last reading.
+    // Phase 181.3b: the side panel under a point (DIPs), for the preview's
+    // hover tips; nullptr over the image itself.
+    const char* TipKeyAt(float x, float y) const {
+        auto in = [&](const D2D1_RECT_F& r) { return r.right > r.left && x >= r.left && x < r.right && y >= r.top && y < r.bottom; };
+        if (in(m_histRect)) return Tooltips::TipKey("preview.histogram");
+        if (in(m_tempRect)) return Tooltips::TipKey("preview.temps");
+        return nullptr;
+    }
+
     void DrawSidePanels(const raduk::core::AnalysisResult& analysis,
                         bool analysisValid,
                         int previewX, int previewWidth, int windowHeight,
@@ -585,6 +595,7 @@ public:
     }
 
 private:
+    D2D1_RECT_F m_histRect{}, m_tempRect{};   // phase 181.3b, as last drawn
     void DebayerRGGB(const uint8_t* raw, uint8_t* rgb, int width, int height, int bitDepth);
     D2D1_RECT_F CalculateZoomedRect(int frameW, int frameH, int previewX, int previewW, int previewH);
     // Brush lifecycle, separate from Init/Release so a palette change

@@ -3304,6 +3304,25 @@ are drawn rather than made of controls.
 - `status.clock` **Clock**: the time now, from the PC's clock, which is the one the app trusts. More: STATUS
 - `status.profile` **Profile**: the target profile in use. More: Profiles
 
+### MOON MAP
+
+- `moon.view` **The Moon map**: tonight's Moon, lit by tonight's Sun, with the project's sections over it. Scroll to zoom, drag to pan, Home shows the whole Moon. More: Toolbar (top strip)
+- `moon.section` **A section**: green is captured, an amber outline is wanted and in sunlight now. Click to pick it for GOTO, MARK or CLEAR. More: Toolbar (top strip)
+- `moon.goto` **GOTO**: slews to the picked section; the next RECORD is filed under it. More: Toolbar (top strip)
+- `moon.mark` **MARK**: counts the picked section as captured, for one you recorded some other way. More: Toolbar (top strip)
+- `moon.clear` **CLEAR**: forgets the picked section's capture, for a poor recording. More: Toolbar (top strip)
+- `moon.start` **START**: captures every wanted section in sunlight in turn: slew, lock, focus when due, record. Press again to stop. Ctrl+Shift+Y. More: Toolbar (top strip)
+- `moon.new` **NEW PROJECT**: starts a new map named for the date; the current one goes to the archive. More: Toolbar (top strip)
+- `moon.archive` **Archive arrows**: look through earlier maps. An archived map can only be looked at. More: Toolbar (top strip)
+- `moon.back` **BACK**: returns from the archive to the map you are working on. More: Toolbar (top strip)
+- `moon.new_confirm` **START NEW MAP**: archives the current map and starts a new one. More: Toolbar (top strip)
+- `moon.new_cancel` **KEEP GOING**: keeps the current map. More: Toolbar (top strip)
+
+### PREVIEW
+
+- `preview.histogram` **Histogram**: how bright the frame's pixels are, one row per colour, on a log scale, with the share that is clipped. More: Reading the histogram (v1.2.7)
+- `preview.temps` **Temperatures**: the camera sensor's and the focuser's temperature over the session. More: Side panels — histogram and temperature (v1.2.4)
+
 ## What is not built yet
 
 Listed so nobody goes looking for it, and so the assistant does not promise
@@ -3911,6 +3930,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.119 | 181.3b | **Tooltips on the Moon map and the preview's side panels.** Hover over a Moon map section, the map itself or any of its buttons (GOTO, MARK, CLEAR, START, NEW PROJECT, the archive arrows, BACK), or over the histogram and temperature panels beside the image, and a tip says what it is. 191 tips. |
 | 3.3.118 | 181.4 | **No new control without a tooltip.** The build now checks that every button, box, list and slider added to a window has its line in "Every control, in one line". The few left without one (the startup and settings dialogs, and GoTo's pop-up confirmations) are listed and can only go down. Nothing new to see in the app. |
 | 3.3.117 | 181.3 | **Tooltips on the sky map and the status bar.** Hover over anything on the sky map (a planet, a star, a satellite, the green mount crosshair, a pointing-model point, or empty sky) and a tip says what it is and what a click does. Each readout along the status bar (FPS, DROPS, format, mount, focuser, temperatures, clock, profile) says what it means. F1 over any of them opens the Help. 178 tips. |
 | 3.3.116 | 181.2b | **Tooltips on the dialogs.** The readiness check, rig setup, the site dialog, the align helper and the object panel now have tips on every box, tick and button. 159 tips. The sky map, Moon map and status readouts, which are drawn rather than made of controls, come next (181.3). |
