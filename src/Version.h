@@ -29,5 +29,13 @@
 // recompile, so the two always move together.
 // ============================================================
 
-#define RADUK_VERSION_W  L"3.3.120"
-#define RADUK_VERSION_A   "3.3.120"
+#define RADUK_VERSION_W  L"3.3.121"
+#define RADUK_VERSION_A   "3.3.121"
+
+// Release plan A2 (docs/Release-Plan-Alpha-Beta.md): the stage, kept apart
+// from the number. The title bar, the log's first line and every REPORT
+// say it, so a screenshot or a report always says what it came from. The
+// number keeps its rules (PATCH per PR, only upward); "beta" when the
+// project opens to testers.
+#define RADUK_STAGE_W    L"alpha"
+#define RADUK_STAGE       "alpha"

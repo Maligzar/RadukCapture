@@ -64,7 +64,7 @@ int main() {
     printf("\n3. report.json\n");
     {
         ReportState s;
-        s.stamp = "20261122_021500"; s.night = "20261121"; s.version = "3.3.44";
+        s.stamp = "20261122_021500"; s.night = "20261121"; s.version = "3.3.44"; s.stage = "alpha";
         s.fields = {{"target", "Saturn"}, {"focuser", "168655"}};
         s.files = {"log_tail.txt", "screen_main.png"};
         const std::string desc = "Autofocus took \"Saturn\" to a donut.\nThen the readout said OUT\\31%";
@@ -75,6 +75,7 @@ int main() {
         Check(root.Get("description") && root.Get("description")->s == desc, "the owner's words, exactly as written");
         Check(root.Get("state") && root.Get("state")->Get("target")->s == "Saturn", "the state snapshot");
         Check(root.Get("format")->s == "raduk-problem-report" && root.Get("files")->a.size() == 2, "its format and its files");
+        Check(root.Get("stage") && root.Get("stage")->s == "alpha", "the release stage (A2)");
     }
 
     printf("\n%s\n", g_fail ? "SOME CHECKS FAILED" : "ALL CHECKS PASSED");

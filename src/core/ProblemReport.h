@@ -121,6 +121,7 @@ struct ReportState {
     std::string stamp;        // YYYYMMDD_HHMMSS, local
     std::string night;        // the evening's date (ValidationLog's NightOf)
     std::string version;
+    std::string stage;        // "alpha", "beta" (release plan A2)
     bool        emulator = false;
     std::vector<std::pair<std::string, std::string>> fields;   // "target" -> "Saturn", ...
     std::vector<std::string> files;   // what else is in the folder
@@ -128,7 +129,7 @@ struct ReportState {
 
 inline std::string ReportJson(const std::string& description, const ReportState& s) {
     std::string j = "{\n\"format\":\"raduk-problem-report\",\"version\":1,\n";
-    j += "\"stamp\":" + JsonStr(s.stamp) + ",\"night\":" + JsonStr(s.night) + ",\"app\":" + JsonStr(s.version) +
+    j += "\"stamp\":" + JsonStr(s.stamp) + ",\"night\":" + JsonStr(s.night) + ",\"app\":" + JsonStr(s.version) + ",\"stage\":" + JsonStr(s.stage) +
          ",\"emulator\":" + (s.emulator ? "true" : "false") + ",\n";
     j += "\"description\":" + JsonStr(description) + ",\n\"state\":{";
     for (size_t i = 0; i < s.fields.size(); ++i)

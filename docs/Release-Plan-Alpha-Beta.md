@@ -52,7 +52,7 @@ fixes it.
   Those lines become "an early tag, withdrawn 2026-11-28 when the project
   was relabelled Alpha", so the record stays true.
 
-**A2: the version says Alpha (size S).**
+**A2: the version says Alpha (size S). Done 3.3.121.**
 - **The stage, kept apart from the number.** A new `RADUK_STAGE` in
   `src/Version.h`, set to `"alpha"`. The title bar, the log's first line
   and the REPORT bundle all show it ("RadukCapture 3.3.106 alpha"), so
