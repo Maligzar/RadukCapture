@@ -130,6 +130,8 @@ jobs:
         run: |
           python tools/help_tips.py --self-test
           python tools/help_tips.py --check
+          python tools/tooltip_coverage.py --self-test
+          python tools/tooltip_coverage.py
 
       # Phase 166.0: the app first, Dash second. Every remote command has a
       # control in the app, or names the open stage that owes it.

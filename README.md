@@ -256,8 +256,8 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 39 |
-| Written, untested | 35 |
+| Emulator-tested | 40 |
+| Written, untested | 34 |
 | Planned | 14 |
 
 **NEW** means changed since the last sky night's build (3.3.86).
@@ -265,6 +265,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 5 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
 | 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested | NEW | gated 1, written 5 |
 | 163 | A night plan for planets and stars | Emulator-tested |  | gated 1, wired 1 |
@@ -304,7 +305,6 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 36 | Sensor analysis / smart histogram | Emulator-tested |  | gated 1 |
 | 35 | ADC alignment tool | Emulator-tested |  | gated 1 |
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
-| 181 | A tooltip on every control, from the Help | Written, untested | NEW | written 5 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested | NEW | written 1 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 7 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 3 |
