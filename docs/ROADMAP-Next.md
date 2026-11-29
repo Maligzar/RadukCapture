@@ -1465,6 +1465,17 @@ the ranking below it is what to pick up next.
 **Resolved before any new bench work starts.** Checked against `master`
 at `2fb9c5e` on 2026-11-11, and again at `aa44131` the same evening.
 
+**Checked again 2026-11-29.** Two drafts had sat unmerged since mid-November;
+both were brought up to date with `master` and queued rather than closed.
+
+| PR | What it is | State | Resolution |
+|---|---|---|---|
+| [#269](https://github.com/Maligzar/RadukCapture/pull/269) | The sky map zooms on the picked object; `tests/ui-tour.bat` | Draft, CI running | Merge first (3.3.122) |
+| [#142](https://github.com/Maligzar/RadukCapture/pull/142) | 132.10c: the dashboard's panels follow the roles and night vision (opened 2026-11-12) | Draft, revived 2026-11-29: `master` merged in, one style conflict resolved, version and Help row added | Merge second (3.3.123). Its 6.27% to 0.29% figure was measured on the 2026-11-12 page |
+| [#162](https://github.com/Maligzar/RadukCapture/pull/162) | 161.4a and 161.5b: the fine pass refitted, with an error bar (opened 2026-11-14) | Draft, revived 2026-11-29: `master` merged in, the fine pass keeps 155.4b's records | Merge third (3.3.124), on a green `autofocus_saturn` |
+
+Earlier, checked against `master` at `2fb9c5e` on 2026-11-11:
+
 | PR | What it is | State | Resolution |
 |---|---|---|---|
 | [#129](https://github.com/Maligzar/RadukCapture/pull/129) | Phase 134.3: F11 on a grouped panel fills the monitor with the group | **Merged 2026-11-11** | Resolved |
@@ -1500,6 +1511,48 @@ merge resolves to the higher number plus one PATCH.
 **Older plans.** The plans for phases before 130 are finished history and
 are not edited. Every plan with open stages now carries a Versioning
 section.
+
+**Updated 2026-11-29. This is the live order; the 2026-11-12 list below is
+kept as the record of how it got here.** Master is 3.3.121 alpha. Since
+the last update: 175 (PLANET LOCK through the meridian, built, 3.3.88 to
+3.3.90, plus the emulator transit test, 3.3.120), 176 (pointing over time
+and LOCATE, built), 177 (the tools inside RadukCapture.exe), 178.0 to
+178.3b (the UI tour, the text-fit check, MOUNT CONTROL sized, one control
+style), 179 A1 and A2 (old releases removed, the version says alpha), 180
+(the feature table by evidence, REPORT confirmations) and 181 (a tooltip on
+every control, from the Help, with a CI ratchet) are merged. The order:
+
+1. **The open pull requests, in this order:** #269 (the sky map zooms on
+   the picked object, 3.3.122), #142 (132.10c, the dashboard's night
+   colours, revived, 3.3.123), #162 (161.4a and 161.5b, the fine pass
+   refitted with an error bar, revived, 3.3.124). See [Open pull
+   requests](#open-pull-requests).
+2. **The owner's Alpha launch on StarMachine (no code).** Build master, run
+   the UI tour, and look over 181's tooltips, the alpha title and the map
+   zoom. Its results gate 3 and 4.
+3. **178.4, the tour's leftovers.** Works from the tour's `fit.txt` and
+   contact sheet; waits on 2.
+4. **179 A3 (tag the Alpha) and the README and Wiki rewritten by evidence**
+   (sky-proven, emulator-only, new), from the generated feature table. On
+   the owner's go, after 2.
+5. **153.4 onward: Jupiter, then tracking, out of `main.cpp`.** Bench work,
+   but behaviour has to be shown identical by the scenarios, which CI cannot
+   run (the exe stalls on the runner), so each stage waits for the owner's
+   scenario run on StarMachine before it merges.
+6. **141, Galilean mutual events: the reduction of one real event.** The
+   season runs to August 2027 and most eclipses fall from October to
+   January, so a recorded event this winter outranks any bench item when
+   a night allows it.
+7. **The clear-night list**, for whatever night comes: item 67 (a lock held
+   through a transit, 175), the pointing model's first night (176: three
+   or four ALIGNs spread around the sky, then a GoTo an hour later), the
+   sky run's groups (156), and the focus and exposure figures still marked
+   UNVERIFIED (155, 161, 167, 170, 172, 174).
+8. **Then the milestones:** 3.4 reliability (135, 153, 155, 157), 3.5
+   planetary (139, 140, 158, 164), 3.6 hardware (149, 159, 160), 3.7
+   science (142, 143), then 4.0. 150 (deep sky) stays after 4.0 and 152
+   (the assistant) last, both by the owner's word. Unscheduled: 134's
+   remaining stages, 147 (AVI), 148 (TIFF), 166's Dash parity.
 
 **Updated 2026-11-12.** #134 to #137 are merged (exposure, focus
 backlash, tracking, 135.1). The tracking fixes of 2026-11-12 (#136):
