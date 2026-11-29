@@ -103,7 +103,10 @@ histogram and temperature panels and the Moon map are 181.3b.
 - Each says what the value means, e.g. "CAM 22.4 °C: the sensor's
   temperature".
 
-**181.4: the coverage gate goes on (size S).** Once 181.0 to 181.3 cover
+**181.4: the coverage gate goes on (size S).** On in 3.3.118 as a ratchet
+(`tools/tooltip_coverage.py`, `docs/tooltip_baseline.txt`), rather than
+waiting for zero: what is left (GoTo's slew pop-up, main.cpp's dialogs)
+can only shrink. Once 181.0 to 181.3 cover
 everything, `tooltip_coverage` becomes a CI gate. From then on, a new
 button without a tip fails the build. The same rule as 178.3, applied to
 words.

@@ -7,6 +7,7 @@ namespace raduk::core::features {
 inline constexpr const char* kLastSkyVersion = "3.3.86";
 inline constexpr Row kRows[] = {
     {"77", "AutoStakkert handoff", "Rig-tested", false},
+    {"181", "A tooltip on every control, from the Help", "Emulator-tested", true},
     {"180", "What is proven, by evidence: the generated feature table, and REPORT confirmations", "Emulator-tested", true},
     {"178", "One look, and nothing clipped (UI cleanup)", "Emulator-tested", true},
     {"163", "A night plan for planets and stars", "Emulator-tested", false},
@@ -46,7 +47,6 @@ inline constexpr Row kRows[] = {
     {"36", "Sensor analysis / smart histogram", "Emulator-tested", false},
     {"35", "ADC alignment tool", "Emulator-tested", false},
     {"30", "Push-to assistant", "Emulator-tested", false},
-    {"181", "A tooltip on every control, from the Help", "Written, untested", true},
     {"177", "One executable: the tools inside RadukCapture.exe", "Written, untested", true},
     {"176", "GoTo that is still right two hours later (pointing over time)", "Written, untested", true},
     {"175", "PLANET LOCK through the meridian (feed-forward sky rates)", "Written, untested", true},
