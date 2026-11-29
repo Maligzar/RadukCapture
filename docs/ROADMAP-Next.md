@@ -1476,14 +1476,13 @@ both were brought up to date with `master` and queued rather than closed.
 | [#162](https://github.com/Maligzar/RadukCapture/pull/162) | 161.4a and 161.5b: the fine pass refitted, with an error bar (opened 2026-11-14) | Draft, revived 2026-11-29: `master` merged in, the fine pass keeps 155.4b's records | Merge third (3.3.124), on a green `autofocus_saturn` |
 
 Earlier, checked against `master` at `2fb9c5e` on 2026-11-11:
+Checked against `master` at `efa41ff` on 2026-11-15.
 
-| PR | What it is | State | Resolution |
-|---|---|---|---|
-| [#129](https://github.com/Maligzar/RadukCapture/pull/129) | Phase 134.3: F11 on a grouped panel fills the monitor with the group | **Merged 2026-11-11** | Resolved |
-| [#131](https://github.com/Maligzar/RadukCapture/pull/131) | Phase 134.4a: the dock window | **Merged 2026-11-11**, by the build session, which was working from the order before this review | Resolved. 134.4b and 134.5 wait at row 34's place in the order below |
-| [#130](https://github.com/Maligzar/RadukCapture/pull/130) | This review: phases 135 and 139 to 143, the data sources, this table | Draft, green | **Merge next.** Until it does, the roadmap on `master` is the pre-review one, and a session building from `master` follows the old order, as #131 did |
-| [#91](https://github.com/Maligzar/RadukCapture/pull/91) | Comparison against seeing-things/zwo, and a recording-hardening plan numbered 133 | **Closed 2026-11-11**, superseded | **Superseded.** Its plan is now [Phase 135](Phase135-Plan-Recording-Hardening.md), renumbered because 133 is the field-proof phase, and its comparison note moved to `research_notes/` unchanged except for the number. Every defect it describes is still on `master` |
-| [#95](https://github.com/Maligzar/RadukCapture/pull/95) | Dashboard: the user's time zone instead of Phoenix | **Closed 2026-11-11**, unmerged; the branch is kept to port from | **Half superseded; the rest is ported into 132.10b.** `master` took the browser time zone in #93. Not on `master`: an IANA zone override saved with the location, sunrise and sunset on the -0.833° horizon, astro dark reported as NONE when the Sun never reaches -18°, the twilight bar following local sunset through dawn, user-entered Bortle and SQM instead of site lines, and the saved location that never reloads (a `JSON.parse` on an already parsed object). Rebasing a 427-line diff onto the page 132.10b is about to restyle would be done twice; porting the behaviour while the restyle is open is done once |
+| PR | What it is | State |
+|---|---|---|
+| [#162](https://github.com/Maligzar/RadukCapture/pull/162) | Phase 161.4a and 161.5b: the fine pass refitted, its region from focus, `AutofocusChannel=green` (3.3.15) | Draft; CI green on 161.4a's final commit, running on 161.5b |
+
+Merged since the last check (2026-11-13 to 2026-11-14): #157 (153.0, AppCore and the headless harness), #158 (153.1, `AutofocusController`), #159 (153.2, `RecordingController`), #161 (153.3, `AutorunController`), #160 (phase 161's plan, 161.0a to 161.3, and AE between autofocus's stages). The table this replaces, of 2026-11-11 (#129 to #131, #91, #95), was all resolved that week.
 
 Checked against `master` at `efa41ff` on 2026-11-15 (#162 has since been revived; see the 2026-11-29 table):
 
