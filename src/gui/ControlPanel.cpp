@@ -584,8 +584,13 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
         case WM_HSCROLL:
             if (self->HandleScroll(wParam, lParam)) return 0;
             break;
+        case WM_HELP:   // phase 181.1: F1 opens the Help where the showing tip points
+            if (self && self->m_onHelp)
+                self->m_onHelp(self->m_tips.ShowingSection("Control Panel Sections"));
+            return TRUE;
         case WM_NOTIFY: {
             auto* nh = reinterpret_cast<NMHDR*>(lParam);
+            if (self) { LRESULT r; if (self->m_tips.HandleNotify(lParam, r)) return r; }
             if (nh && nh->code == NM_CUSTOMDRAW && Theme::IsSlider(nh->hwndFrom))
                 return Theme::DrawSlider(reinterpret_cast<NMCUSTOMDRAW*>(lParam));
             break;
@@ -715,6 +720,58 @@ bool ControlPanel::Create(HWND mainHwnd,
             return TRUE;
         },
         0);
+
+    // Phase 181.1: every control's tip, from the Help's "Every control, in
+    // one line". tools/help_tips.py --check fails on a key with no tip.
+    {
+        static const Tooltips::ById kTips[] = {
+            {kTabFirstId + 0, "panel.tab_camera"}, {kTabFirstId + 1, "panel.tab_focus"},
+            {kTabFirstId + 2, "panel.tab_mount"},  {kTabFirstId + 3, "panel.tab_output"},
+            {ID_TB_RES_FULL, "tb.res_full"}, {ID_TB_RES_1920, "tb.res_1920"},
+            {ID_TB_RES_1280, "tb.res_1280"}, {ID_TB_RES_640, "tb.res_640"},
+            {ID_TB_BIT8, "tb.bit8"}, {ID_TB_BIT16, "tb.bit16"}, {ID_TB_FRAME, "tb.frame"},
+            {ID_TB_CENTROID, "tb.centroid"}, {ID_TB_LOCK, "tb.lock"}, {ID_TB_ROI, "tb.roi"},
+            {ID_TB_FOLLOW, "tb.follow"}, {ID_TB_DEROT, "tb.derot"},
+            {ID_BTN_CAL_DARK, "panel.cal_dark"}, {ID_BTN_CAL_FLAT, "panel.cal_flat"},
+            {ID_BTN_CAL_CLEAR, "panel.cal_clear"},
+            {ID_SLIDER_BLACK, "panel.black"}, {ID_SLIDER_WHITE, "panel.white"},
+            {ID_BTN_ZOOM, "panel.zoom"}, {ID_BTN_FULLSCREEN, "panel.fullscreen"},
+            {ID_BTN_RGB_ALIGN, "panel.rgb_align"}, {ID_SLIDER_RGB_MANUAL, "panel.rgb_manual"},
+            {ID_BTN_FX, "panel.fx"}, {ID_BTN_NIGHT, "panel.night"}, {ID_BTN_CHANNEL, "panel.channel"},
+            {ID_SLIDER_GAIN, "panel.gain"}, {ID_EDIT_GAIN, "panel.gain"},
+            {ID_SLIDER_EXP, "panel.exposure"}, {ID_EDIT_EXPOSURE, "panel.exposure"},
+            {ID_SLIDER_GAMMA, "panel.gamma"}, {ID_EDIT_GAMMA, "panel.gamma"},
+            {ID_SLIDER_USB, "panel.usb"}, {ID_EDIT_USB, "panel.usb"},
+            {ID_SLIDER_WBR, "panel.wb_red"}, {ID_EDIT_WBR, "panel.wb_red"},
+            {ID_SLIDER_WBB, "panel.wb_blue"}, {ID_EDIT_WBB, "panel.wb_blue"},
+            {ID_BTN_AE_AUTO, "panel.ae"},
+            {ID_BTN_FOCUS_IN5000, "panel.focus_step"}, {ID_BTN_FOCUS_IN1000, "panel.focus_step"},
+            {ID_BTN_FOCUS_IN100, "panel.focus_step"}, {ID_BTN_FOCUS_IN10, "panel.focus_step"},
+            {ID_BTN_FOCUS_OUT10, "panel.focus_step"}, {ID_BTN_FOCUS_OUT100, "panel.focus_step"},
+            {ID_BTN_FOCUS_OUT1000, "panel.focus_step"}, {ID_BTN_FOCUS_OUT5000, "panel.focus_step"},
+            {ID_BTN_FOCUS_STOP, "panel.focus_stop"},
+            {ID_EDIT_FOCUS_GOTO, "panel.focus_target"}, {ID_BTN_FOCUS_GOTO, "panel.focus_goto"},
+            {ID_BTN_AUTOFOCUS, "panel.autofocus"},
+            {ID_BTN_MOUNT_CTRL, "panel.mount_ctrl"}, {ID_BTN_CABLES, "panel.cables"},
+            {ID_BTN_RIGSETUP, "panel.rig_setup"}, {ID_BTN_READY, "panel.ready"},
+            {ID_BTN_SYNC, "panel.planet_lock"},
+            {ID_EDIT_GOTO_TARGET, "panel.goto_target"}, {ID_BTN_GOTO_FIND, "panel.goto"},
+            {ID_BTN_SOLVE_SYNC, "panel.solve_sync"},
+            {ID_COMBO_PROFILE, "panel.profile"}, {ID_BTN_PROFILE_LOAD, "panel.profile_load"},
+            {ID_BTN_PROFILE_SAVE, "panel.profile_save"}, {ID_BTN_PROFILE_EDIT, "panel.profile_edit"},
+            {ID_EDIT_FILE_PREFIX, "panel.prefix"}, {ID_BTN_BROWSE_DIR, "panel.browse"},
+            {ID_COMBO_FRAME_TYPE, "panel.frame_type"}, {ID_COMBO_CAPTURE_FORMAT, "panel.format"},
+            {ID_EDIT_OUTPUT_DIR, "panel.output_dir"},
+            {ID_BTN_PLAY, "panel.play"}, {ID_BTN_TO_SER, "panel.to_ser"},
+            {ID_RADIO_FRAMES, "panel.limit_frames"}, {ID_EDIT_LIMIT_FRAMES, "panel.limit_frames"},
+            {ID_RADIO_TIME, "panel.limit_time"}, {ID_EDIT_LIMIT_TIME, "panel.limit_time"},
+            {ID_EDIT_GATE_THRESHOLD, "panel.gate_threshold"}, {ID_BTN_GATE_ENABLE, "panel.gate"},
+            {ID_BTN_RECORD, "panel.record"},
+        };
+        m_tips.Create(m_panelHwnd, GetPrivateProfileIntA("Rig", "Tooltips", 1,
+                          raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
+        m_tips.AddAll(kTips);
+    }
 
     ShowWindow(m_panelHwnd, SW_SHOW);
     return true;
