@@ -24,7 +24,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested |  | gated 1, wired 5 |
 | 157 | Reliability qualification | Emulator-tested |  | gated 2, written 5 |
 | 154 | The hand-written network code | Emulator-tested |  | gated 1 |
-| 132 | The instrument UI | Emulator-tested |  | gated 1, written 15 |
+| 132 | The instrument UI | Emulator-tested | NEW | gated 1, written 16 |
 | 114 | Seeing-aware runs | Emulator-tested |  | gated 1 |
 | 113 | Autorun | Emulator-tested |  | gated 1 |
 | 112 | The camera controls review | Emulator-tested |  | gated 1 |
@@ -71,7 +71,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 167 | Autofocus that a donut cannot fool | Written, untested |  | written 2 |
 | 166 | The app first, Dash second | Written, untested |  | written 5 |
 | 165 | The sky's weather without Leoben | Written, untested |  | written 3 |
-| 161 | Focus that is safe, calibrated and stated with an error bar | Written, untested |  | written 8 |
+| 161 | Focus that is safe, calibrated and stated with an error bar | Written, untested | NEW | written 10 |
 | 159 | QHY cameras | Written, untested |  | written 1 |
 | 156 | An unattended live-sky test run, handed to Claude Code | Written, untested |  | written 5 |
 | 155 | Turning "unproven" into a number, and hygiene | Written, untested |  | written 3 |
