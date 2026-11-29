@@ -941,8 +941,8 @@ static int RunApp(bool useEmulator) {
     const int screenH  = GetSystemMetrics(SM_CYSCREEN);
 
     Log("==============================================\n");
-    Log("  RADUKCAPTURE v%s  (built %s %s) %s\n",
-        RADUK_VERSION_A, __DATE__, __TIME__,
+    Log("  RADUKCAPTURE v%s %s  (built %s %s) %s\n",
+        RADUK_VERSION_A, RADUK_STAGE, __DATE__, __TIME__,
         useEmulator ? "[EMULATOR]" : "");
     Log("==============================================\n\n");
 
@@ -1835,8 +1835,8 @@ static int RunApp(bool useEmulator) {
         }
     });
     wchar_t title[128];
-    swprintf(title, 128, L"RadukCapture v%s  [build %hs %hs]%s",
-             RADUK_VERSION_W, __DATE__, __TIME__,
+    swprintf(title, 128, L"RadukCapture v%s %s  [build %hs %hs]%s",
+             RADUK_VERSION_W, RADUK_STAGE_W, __DATE__, __TIME__,
              useEmulator ? L"  [EMULATOR]" : L"");
     if (!window.Create(title, screenW, screenH)) {
         Log("[FATAL] Window creation failed\n");
@@ -8609,6 +8609,7 @@ static int RunApp(bool useEmulator) {
         st.stamp = stampBuf;
         st.night = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
         st.version = RADUK_VERSION_A;
+        st.stage = RADUK_STAGE;   // release plan A2
 #ifdef RADUK_EMULATOR
         st.emulator = true;
 #endif
