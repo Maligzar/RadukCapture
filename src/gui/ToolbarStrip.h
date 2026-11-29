@@ -336,7 +336,7 @@ public:
     }
 
     // Phase 181.1: F1 over a tooltip opens the Help at that section.
-    void SetHelpCallback(std::function<void(const std::string&)> cb) { m_onHelp = std::move(cb); }
+    void SetTipHelpCallback(std::function<void(const std::string&)> cb) { m_onTipHelp = std::move(cb); }
 
 private:
     int m_fullW = 3840, m_fullH = 2160;   // until a camera reports its own (phase 149.0)
@@ -547,10 +547,10 @@ private:
                 }
                 break;
             case WM_HELP:     // phase 181.1: F1 opens the Help where the tip points
-                if (self && self->m_onHelp) {
+                if (self && self->m_onTipHelp) {
                     std::string sec = self->m_tipsRail.ShowingSection("");
                     if (sec.empty()) sec = self->m_tipsView.ShowingSection("Toolbar (top strip)");
-                    self->m_onHelp(sec);
+                    self->m_onTipHelp(sec);
                 }
                 return TRUE;
         }
@@ -560,7 +560,7 @@ private:
     HWND  m_hwnd       = nullptr;
     HWND  m_viewHwnd   = nullptr;
     Tooltips m_tipsRail, m_tipsView;                        // phase 181.1
-    std::function<void(const std::string&)> m_onHelp;       // phase 181.1
+    std::function<void(const std::string&)> m_onTipHelp;    // phase 181.1 (m_onHelp is the HELP button)
     HFONT m_fontIcon   = nullptr;
     HWND  m_mainHwnd   = nullptr;
     HFONT m_font       = nullptr;
