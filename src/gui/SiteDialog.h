@@ -24,6 +24,8 @@
 #endif
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
+#include "Tooltips.h"   // phase 181.2b
 #include <windows.h>
 #include <commctrl.h>
 #include <cstdio>
@@ -108,8 +110,8 @@ inline SiteDialogResult AskForSite(HWND owner, HWND panel,
     HWND eElev = mk(L"EDIT", L"0", WS_BORDER | ES_AUTOHSCROLL, 212, y, 120, 22, ID_ELEV);
     y += 36;
 
-    HWND bOk   = mk(L"BUTTON", L"Save to rig.ini", BS_DEFPUSHBUTTON, DW - 250, y, 130, 26, ID_OK);
-    HWND bSkip = mk(L"BUTTON", L"Skip",            BS_PUSHBUTTON,    DW - 112, y, 90,  26, ID_SKIP);
+    HWND bOk   = mk(L"BUTTON", L"Save to rig.ini", BS_OWNERDRAW, DW - 250, y, 130, 26, ID_OK);
+    HWND bSkip = mk(L"BUTTON", L"Skip",            BS_OWNERDRAW,    DW - 112, y, 90,  26, ID_SKIP);
     (void)bOk; (void)bSkip;
 
     struct State { bool done = false; SiteDialogResult* out = nullptr; };
@@ -121,6 +123,10 @@ inline SiteDialogResult AskForSite(HWND owner, HWND panel,
                                      UINT_PTR, DWORD_PTR) {
             auto* s = (State*)GetWindowLongPtrW(h, GWLP_USERDATA);
             if (!s) return DefSubclassProc(h, m, wp, lp);
+            {   // phase 178.3b: buttons, fields and labels on the tokens
+                LRESULT fr = 0;
+                if (raduk::gui::flat::HandleMessage(h, m, wp, lp, fr)) return fr;
+            }
             if (m == WM_COMMAND) {
                 int id = LOWORD(wp);
                 if (id == ID_SKIP) { s->done = true; return 0; }
@@ -183,6 +189,17 @@ inline SiteDialogResult AskForSite(HWND owner, HWND panel,
     SetFocus(eLat);
     (void)eLon; (void)eElev;
 
+    // Phase 181.2b: each control's tip, from the Help's "Every control,
+    // in one line". Lives until the dialog is destroyed below.
+    Tooltips tips;
+    tips.Create(dlg);
+    {
+        static const Tooltips::ById kTips[] = {
+            {ID_LAT, "site.lat"}, {ID_LON, "site.lon"}, {ID_ELEV, "site.elev"},
+            {ID_OK, "site.save"}, {ID_SKIP, "site.skip"},
+        };
+        tips.AddAll(kTips);
+    }
     MSG msg = {};
     while (!st.done) {
         if (!GetMessageW(&msg, nullptr, 0, 0)) break;   // WM_QUIT propagates

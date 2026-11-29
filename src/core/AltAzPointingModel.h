@@ -1,0 +1,237 @@
+#pragma once
+// Phase 176.2: an alt-az pointing model, fitted in the mount's own frame.
+//
+// Why: a NexStar on Quick Align plus a sync is right at the synced point and
+// nowhere else. Its real errors are physical and live in alt/az: the base
+// not level, the tube not square to the altitude axis, the axes not square,
+// the zero points off. Two hours later the target sits at a different alt/az
+// where those errors are different, and the GoTo misses by degrees. The old
+// map (sky/PointingModel.h) was keyed by RA/Dec, which is the wrong frame:
+// a correction recorded at an RA/Dec is applied two hours later where that
+// RA/Dec no longer is.
+//
+// The terms are the standard alt-az set used by telescope-pointing software
+// (TPoint and its descendants), so a handful of well-spread points
+// determine them and they extrapolate sensibly:
+//
+//   IA    azimuth zero point
+//   IE    altitude zero point
+//   CA    collimation (tube not square to the altitude axis)
+//   NPAE  altitude axis not square to the azimuth axis
+//   AN    azimuth axis tilted north-south
+//   AW    azimuth axis tilted east-west
+//
+// Correction, true minus mount, all in degrees (h = altitude, A = azimuth):
+//   dh            = IE + AN cos A + AW sin A
+//   dA cos h      = IA cos h + CA + NPAE sin h + (AN sin A - AW cos A) sin h
+//
+// Sign conventions differ between packages; these are internally consistent,
+// which is all a fit-and-apply model needs.
+//
+// It never extrapolates terms it cannot determine: under 3 points only the
+// two zero points; if the six-term solution is ill-conditioned (points
+// bunched together), it falls back to four terms (zero points and tilt),
+// then two.
+//
+// Pure: no I/O, no Windows. tests/altaz_pointing_model.cpp.
+
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace raduk::core {
+
+struct AltAzPoint {
+    double mAlt = 0, mAz = 0;   // where the mount said it pointed
+    double tAlt = 0, tAz = 0;   // where it really pointed (target centred)
+    double t    = 0;            // seconds since 1970, for age
+    std::string src;            // "align", "lock", "solve"
+};
+
+class AltAzPointingModel {
+public:
+    enum Term { IA = 0, IE, CA, NPAE, AN, AW, NTERMS };
+    static const char* TermName(int i) {
+        static const char* n[] = {"IA", "IE", "CA", "NPAE", "AN", "AW"};
+        return (i >= 0 && i < NTERMS) ? n[i] : "?";
+    }
+
+    void Clear() { m_pts.clear(); m_p.fill(0); m_nTerms = 0; m_rms = 0; }
+    void Add(const AltAzPoint& p) { m_pts.push_back(p); }
+    // Keep the newest maxPoints.
+    void Trim(size_t maxPoints) {
+        if (m_pts.size() > maxPoints) m_pts.erase(m_pts.begin(), m_pts.begin() + (m_pts.size() - maxPoints));
+    }
+    const std::vector<AltAzPoint>& Points() const { return m_pts; }
+    int    TermsUsed() const { return m_nTerms; }
+    double Param(int i) const { return m_p[i]; }
+    double RmsArcmin() const { return m_rms * 60.0; }
+    bool   Active() const { return m_nTerms > 0; }
+
+    // Fit as many terms as the points support. Returns the number used.
+    int Fit() {
+        m_p.fill(0); m_nTerms = 0; m_rms = 0;
+        const int n = (int)m_pts.size();
+        if (n == 0) return 0;
+        static const int set6[] = {IA, IE, CA, NPAE, AN, AW};
+        static const int set4[] = {IA, IE, AN, AW};
+        static const int set2[] = {IA, IE};
+        if (n >= 3 && Solve(set6, 6)) m_nTerms = 6;
+        else if (n >= 2 && Solve(set4, 4)) m_nTerms = 4;
+        else if (Solve(set2, 2)) m_nTerms = 2;
+        if (m_nTerms) m_rms = ComputeRms();
+        return m_nTerms;
+    }
+
+    // Correction (true minus mount) at a mount position, degrees.
+    void Correction(double mAlt, double mAz, double& dAlt, double& dAz) const {
+        double r[2][NTERMS];
+        Rows(mAlt, mAz, r);
+        double dh = 0, dAc = 0;
+        for (int i = 0; i < NTERMS; ++i) { dh += r[0][i] * m_p[i]; dAc += r[1][i] * m_p[i]; }
+        dAlt = dh;
+        const double c = std::cos(mAlt * D2R);
+        dAz = dAc / (c > 0.05 ? c : 0.05);
+    }
+
+    // Where the mount must be told to go so that it really points at
+    // (tAlt, tAz). The correction is evaluated at the mount position, so
+    // this iterates; three passes converge to far under an arcsecond for
+    // corrections of a few degrees.
+    void MountForTrue(double tAlt, double tAz, double& mAlt, double& mAz) const {
+        mAlt = tAlt; mAz = tAz;
+        for (int k = 0; k < 8; ++k) {
+            double dh, dA;
+            Correction(mAlt, mAz, dh, dA);
+            mAlt = tAlt - dh;
+            mAz  = Wrap360(tAz - dA);
+        }
+    }
+
+    // Residual of point i after the fit, on-sky arcminutes.
+    double ResidualArcmin(size_t i) const {
+        const auto& p = m_pts[i];
+        double dh, dA; Correction(p.mAlt, p.mAz, dh, dA);
+        const double eh = (p.tAlt - p.mAlt) - dh;
+        const double eA = (Wrap180(p.tAz - p.mAz) - dA) * std::cos(p.tAlt * D2R);
+        return std::sqrt(eh * eh + eA * eA) * 60.0;
+    }
+
+    // Phase 176.4: how far (degrees on the sky) a position is from the
+    // nearest point the model was fitted from; -1 with no points. A target
+    // far from every point is where the model is extrapolating.
+    double NearestPointDeg(double alt, double az) const {
+        double best = -1;
+        for (const auto& p : m_pts) {
+            const double c = std::sin(alt * D2R) * std::sin(p.tAlt * D2R)
+                           + std::cos(alt * D2R) * std::cos(p.tAlt * D2R) * std::cos((az - p.tAz) * D2R);
+            const double d = std::acos(c > 1 ? 1 : (c < -1 ? -1 : c)) / D2R;
+            if (best < 0 || d < best) best = d;
+        }
+        return best;
+    }
+    double NewestT() const { double t = 0; for (const auto& p : m_pts) t = std::fmax(t, p.t); return t; }
+
+    std::string Summary() const {
+        std::ostringstream o;
+        char b[64];
+        o << "[POINT] model: " << m_pts.size() << " point(s), " << m_nTerms << " terms";
+        for (int i = 0; i < NTERMS; ++i)
+            if (m_p[i] != 0) { std::snprintf(b, sizeof b, " %s=%+.1f'", TermName(i), m_p[i] * 60.0); o << b; }
+        std::snprintf(b, sizeof b, ", rms %.1f'", RmsArcmin());
+        o << b;
+        return o.str();
+    }
+
+    // Persistence: one CSV line per point. Holds alt/az only (no site).
+    static std::string CsvHeader() { return "t,src,mount_alt,mount_az,true_alt,true_az\n"; }
+    std::string ToCsv() const {
+        std::string s = CsvHeader();
+        char b[160];
+        for (const auto& p : m_pts) {
+            std::snprintf(b, sizeof b, "%.0f,%s,%.5f,%.5f,%.5f,%.5f\n",
+                          p.t, p.src.empty() ? "-" : p.src.c_str(), p.mAlt, p.mAz, p.tAlt, p.tAz);
+            s += b;
+        }
+        return s;
+    }
+    // Replaces the points with those in the text; bad lines are skipped.
+    int FromCsv(const std::string& text) {
+        m_pts.clear();
+        std::istringstream in(text);
+        std::string line;
+        while (std::getline(in, line)) {
+            if (line.empty() || line[0] == 't') continue;
+            AltAzPoint p; char src[32] = {};
+            if (std::sscanf(line.c_str(), "%lf,%31[^,],%lf,%lf,%lf,%lf",
+                            &p.t, src, &p.mAlt, &p.mAz, &p.tAlt, &p.tAz) == 6) {
+                p.src = src; m_pts.push_back(p);
+            }
+        }
+        return (int)m_pts.size();
+    }
+
+    static double Wrap360(double d) { d = std::fmod(d, 360.0); return d < 0 ? d + 360.0 : d; }
+    static double Wrap180(double d) { d = Wrap360(d); return d > 180.0 ? d - 360.0 : d; }
+
+private:
+    static constexpr double D2R = 3.14159265358979323846 / 180.0;
+
+    // Design rows: r[0] for dh, r[1] for dA*cos(h).
+    static void Rows(double alt, double az, double r[2][NTERMS]) {
+        const double sh = std::sin(alt * D2R), ch = std::cos(alt * D2R);
+        const double sA = std::sin(az * D2R),  cA = std::cos(az * D2R);
+        r[0][IA] = 0;  r[0][IE] = 1; r[0][CA] = 0; r[0][NPAE] = 0; r[0][AN] = cA;      r[0][AW] = sA;
+        r[1][IA] = ch; r[1][IE] = 0; r[1][CA] = 1; r[1][NPAE] = sh; r[1][AN] = sA * sh; r[1][AW] = -cA * sh;
+    }
+
+    // Least squares over the chosen terms; false if ill-conditioned.
+    bool Solve(const int* terms, int k) {
+        double A[6][7] = {};
+        for (const auto& p : m_pts) {
+            double r[2][NTERMS];
+            Rows(p.mAlt, p.mAz, r);
+            const double y[2] = {p.tAlt - p.mAlt, Wrap180(p.tAz - p.mAz) * std::cos(p.mAlt * D2R)};
+            for (int e = 0; e < 2; ++e)
+                for (int i = 0; i < k; ++i) {
+                    for (int j = 0; j < k; ++j) A[i][j] += r[e][terms[i]] * r[e][terms[j]];
+                    A[i][k] += r[e][terms[i]] * y[e];
+                }
+        }
+        // Gaussian elimination with partial pivoting; a pivot far below the
+        // matrix's scale means the points cannot separate these terms.
+        double scale = 0;
+        for (int i = 0; i < k; ++i) scale = std::fmax(scale, std::fabs(A[i][i]));
+        if (scale <= 0) return false;
+        for (int c = 0; c < k; ++c) {
+            int piv = c;
+            for (int r = c + 1; r < k; ++r) if (std::fabs(A[r][c]) > std::fabs(A[piv][c])) piv = r;
+            if (std::fabs(A[piv][c]) < 1e-6 * scale) return false;
+            for (int j = 0; j <= k; ++j) std::swap(A[c][j], A[piv][j]);
+            for (int r = 0; r < k; ++r) {
+                if (r == c) continue;
+                const double f = A[r][c] / A[c][c];
+                for (int j = c; j <= k; ++j) A[r][j] -= f * A[c][j];
+            }
+        }
+        m_p.fill(0);
+        for (int i = 0; i < k; ++i) m_p[terms[i]] = A[i][k] / A[i][i];
+        return true;
+    }
+
+    double ComputeRms() const {
+        double s = 0;
+        for (size_t i = 0; i < m_pts.size(); ++i) { const double r = ResidualArcmin(i) / 60.0; s += r * r; }
+        return m_pts.empty() ? 0 : std::sqrt(s / m_pts.size());
+    }
+
+    std::vector<AltAzPoint>   m_pts;
+    std::array<double, NTERMS> m_p{};
+    int    m_nTerms = 0;
+    double m_rms = 0;   // degrees
+};
+
+} // namespace raduk::core

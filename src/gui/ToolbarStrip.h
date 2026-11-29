@@ -25,6 +25,8 @@
 #include "ToolbarLayout.h"
 #include "../core/HardwareLink.h"   // Phase 46: what the [HW] button shows
 #include "../core/TestProbe.h"      // Phase 125: scenarios read the labels
+#include "../core/RigConfig.h"
+#include "Tooltips.h"                // phase 181.1
 #include <windows.h>
 #include <commctrl.h>
 #include <uxtheme.h>
@@ -41,7 +43,8 @@ namespace raduk::gui {
 // widest field -- the one to come back to when a crop went wrong.
 struct ResPreset { const wchar_t* label; int w; int h; };
 static constexpr ResPreset kResPresets[] = {
-    { L"FULL", 3840, 2160 },   // whole sensor, widest FOV
+    { L"FULL",    0,    0 },   // whole sensor, widest FOV: the camera's own size
+                               // (phase 149.0), set by SetFullSensor
     { L"1920", 1920, 1080 },
     { L"1280", 1280,  960 },   // what [ROI] crops to
     { L"640",   640,  480 },   // high frame rate
@@ -57,6 +60,11 @@ static_assert(ID_TB_RES_640 - ID_TB_RES_FULL + 1 == kResPresetCount,
 
 class ToolbarStrip {
 public:
+    // Phase 149.0: FULL is the connected camera's sensor, not a number in code.
+    void SetFullSensor(int w, int h) { if (w > 0 && h > 0) { m_fullW = w; m_fullH = h; } }
+    int  PresetW(int i) const { return kResPresets[i].w > 0 ? kResPresets[i].w : m_fullW; }
+    int  PresetH(int i) const { return kResPresets[i].h > 0 ? kResPresets[i].h : m_fullH; }
+
     ToolbarStrip() = default;
     ~ToolbarStrip() {
         if (m_viewHwnd) { DestroyWindow(m_viewHwnd); m_viewHwnd = nullptr; }
@@ -123,6 +131,7 @@ public:
 
         BuildButtons();
         PlaceButtons(h);
+        AddTips();
         printf("[ToolbarStrip] Created (%dx%d)\n", w, h);
         return true;
     }
@@ -175,6 +184,10 @@ public:
     void SetDashCallback    (std::function<void()> cb) { m_onDash     = cb; }
     // Phase 124: every session's figures, built and opened as a page.
     void SetStatsCallback   (std::function<void()> cb) { m_onStats    = cb; }
+    // Phase 162b: opens or closes the Moon map, as Y does.
+    void SetMoonCallback    (std::function<void()> cb) { m_onMoon     = cb; }
+    void SetReportCallback  (std::function<void()> cb) { m_onReport   = cb; }   // phase 171
+    void SetToolsCallback   (std::function<void()> cb) { m_onTools    = cb; }   // 2026-11-28
     // Phase 125: press a button by its resting label, as a scenario does.
     bool PressByLabel(const std::wstring& name) {
         auto match = [&](const ToolbarItem& d) { return _wcsicmp(d.label, name.c_str()) == 0; };
@@ -228,8 +241,7 @@ public:
         // [ROI] that is not 1280x960 because the sensor clamped it.
         // Every preset reads inactive, which is correct: none is live.
         for (int i = 0; i < kResPresetCount; i++) {
-            const bool active = (kResPresets[i].w == roiW &&
-                                 kResPresets[i].h == roiH);
+            const bool active = (PresetW(i) == roiW && PresetH(i) == roiH);
             Toggle(ID_TB_RES_FULL + i, kResPresets[i].label, active);
         }
         Toggle(ID_TB_BIT8,  L"8b",  bits == 8);
@@ -299,6 +311,9 @@ public:
             case ID_TB_HW:       if (m_onHardware) m_onHardware(); return true;
             case ID_TB_DASH:     if (m_onDash)     m_onDash();     return true;
             case ID_TB_STATS:    if (m_onStats)    m_onStats();    return true;
+            case ID_TB_MOON:     if (m_onMoon)     m_onMoon();     return true;
+            case ID_TB_REPORT:   if (m_onReport)   m_onReport();   return true;
+            case ID_TB_TOOLS:    if (m_onTools)    m_onTools();    return true;
             case ID_TB_STACK:    if (m_onStack)    m_onStack();    return true;
             case ID_TB_FOLLOW:   if (m_onFollow)   m_onFollow();   return true;
             case ID_TB_DEROT:    if (m_onDerot)    m_onDerot();    return true;
@@ -310,7 +325,7 @@ public:
             case ID_TB_RES_640: {
                 const int i = id - ID_TB_RES_FULL;
                 if (m_onRes && i >= 0 && i < kResPresetCount)
-                    m_onRes(kResPresets[i].w, kResPresets[i].h);
+                    m_onRes(PresetW(i), PresetH(i));
                 return true;
             }
             case ID_TB_BIT8:     if (m_onBits)     m_onBits(8);    return true;
@@ -320,7 +335,12 @@ public:
         return false;
     }
 
+    // Phase 181.1: F1 over a tooltip opens the Help at that section.
+    void SetTipHelpCallback(std::function<void(const std::string&)> cb) { m_onTipHelp = std::move(cb); }
+
 private:
+    int m_fullW = 3840, m_fullH = 2160;   // until a camera reports its own (phase 149.0)
+
     // Idle, on its way (searching, or two devices of three), and on.
     // Night vision flattens hue, so the three differ in shape as well as
     // colour: nothing, an outline, a filled face with a bar under it.
@@ -354,6 +374,28 @@ private:
         m_state[i] = s;
         m_text[i]  = label;
         if (m_btn[i]) InvalidateRect(m_btn[i], nullptr, FALSE);
+    }
+
+    // Phase 181.1: the rail's and the view row's tips, from the Help's
+    // "Every control, in one line" (tools/help_tips.py --check in CI).
+    void AddTips() {
+        const bool on = GetPrivateProfileIntA("Rig", "Tooltips", 1,
+                            raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+        static const Tooltips::ById kRail[] = {
+            {ID_TB_MAP, "tb.map"}, {ID_TB_GOTO, "tb.goto"}, {ID_TB_MOON, "tb.moon"},
+            {ID_TB_RUNS, "tb.runs"}, {ID_TB_STACK, "tb.stack"}, {ID_TB_STATS, "tb.stats"},
+            {ID_TB_DASH, "tb.dash"}, {ID_TB_AI, "tb.ai"}, {ID_TB_HW, "tb.hw"},
+            {ID_TB_TOOLS, "tb.tools"}, {ID_TB_REPORT, "tb.report"}, {ID_TB_HELP, "tb.help"},
+            {ID_TB_EXIT, "tb.exit"},
+        };
+        static const Tooltips::ById kView[] = {
+            {ID_TB_COLOR, "tb.color"}, {ID_TB_RETICLE, "tb.reticle"},
+            {ID_TB_CLIP, "tb.clip"}, {ID_TB_GHOST, "tb.ghost"},
+        };
+        m_tipsRail.Create(m_hwnd, on);
+        m_tipsRail.AddAll(kRail);
+        m_tipsView.Create(m_viewHwnd, on);
+        m_tipsView.AddAll(kView);
     }
 
     void BuildButtons() {
@@ -497,12 +539,28 @@ private:
             case WM_COMMAND:
                 if (self) self->HandleCommand(wParam);
                 return 0;
+            case WM_NOTIFY:   // phase 181.1: tooltip colours, and which tip shows
+                if (self) {
+                    LRESULT r;
+                    if (self->m_tipsRail.HandleNotify(lParam, r)) return r;
+                    if (self->m_tipsView.HandleNotify(lParam, r)) return r;
+                }
+                break;
+            case WM_HELP:     // phase 181.1: F1 opens the Help where the tip points
+                if (self && self->m_onTipHelp) {
+                    std::string sec = self->m_tipsRail.ShowingSection("");
+                    if (sec.empty()) sec = self->m_tipsView.ShowingSection("Toolbar (top strip)");
+                    self->m_onTipHelp(sec);
+                }
+                return TRUE;
         }
         return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
 
     HWND  m_hwnd       = nullptr;
     HWND  m_viewHwnd   = nullptr;
+    Tooltips m_tipsRail, m_tipsView;                        // phase 181.1
+    std::function<void(const std::string&)> m_onTipHelp;    // phase 181.1 (m_onHelp is the HELP button)
     HFONT m_fontIcon   = nullptr;
     HWND  m_mainHwnd   = nullptr;
     HFONT m_font       = nullptr;
@@ -529,6 +587,9 @@ private:
     std::function<void()> m_onHardware;
     std::function<void()> m_onDash;
     std::function<void()> m_onStats;
+    std::function<void()> m_onMoon;   // phase 162b
+    std::function<void()> m_onReport; // phase 171
+    std::function<void()> m_onTools;  // 2026-11-28
     std::function<void()> m_onStack;
     std::function<void()> m_onFollow;
     std::function<void()> m_onDerot;

@@ -23,6 +23,8 @@
 
 #include "WindowChrome.h"
 #include "Theme.h"
+#include "FlatControls.h"   // phase 178.3b
+#include "Tooltips.h"   // phase 181.2
 #include <windows.h>
 #include <string>
 #include <vector>
@@ -274,7 +276,7 @@ private:
 
         // Clear button
         m_btnClear = CreateWindowExW(0, L"BUTTON", L"Clear",
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW,
             cw - PAD - 66, PAD, 66, SH,
             m_hwnd, (HMENU)ID_CLEAR, GetModuleHandle(nullptr), nullptr);
 
@@ -284,6 +286,9 @@ private:
             ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL,
             PAD, SH + PAD*2, cw - PAD*2, ch - SH - PAD*3,
             m_hwnd, (HMENU)ID_CONTENT, GetModuleHandle(nullptr), nullptr);
+        m_tips.Create(m_hwnd);   // phase 181.2
+        m_tips.Add(m_editSearch, "help.filter");
+        m_tips.Add(m_btnClear, "help.clear");
 
         // Monospace font for content
         HFONT monoFont = CreateFontW(
@@ -458,6 +463,10 @@ private:
             self = reinterpret_cast<HelpWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
         }
 
+        {   // phase 178.3b: flat button faces and fields
+            LRESULT fr = 0;
+            if (raduk::gui::flat::HandleButtonsAndFields(msg, wp, lp, fr)) return fr;
+        }
         switch (msg) {
             case WM_SIZE:
                 if (self) self->OnResize(LOWORD(lp), HIWORD(lp));
@@ -515,6 +524,7 @@ private:
     enum : int { ID_SEARCH = 4100, ID_CONTENT = 4101, ID_CLEAR = 4102 };
 
     // ── Members ───────────────────────────────────────────────
+    Tooltips m_tips;   // phase 181.2
     HWND            m_hwnd        = nullptr;
     HWND            m_parent      = nullptr;
     HWND            m_editSearch  = nullptr;

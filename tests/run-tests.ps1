@@ -36,17 +36,81 @@ $Tests = @(
     @{ Name = "mount_jog";         Sources = @() }
     @{ Name = "planet_apparent_size"; Sources = @() }
     @{ Name = "profile_notes";     Sources = @() }
+    @{ Name = "profile_per_target"; Sources = @() }
+    @{ Name = "focus_verdict";     Sources = @() }
     @{ Name = "recentre";          Sources = @() }
     @{ Name = "observation_record"; Sources = @() }
     @{ Name = "hardware_link";     Sources = @() }
     @{ Name = "ws_protocol";       Sources = @("src\net\APEXTelemetry.cpp"); Asan = $true }
     @{ Name = "ws_fuzz";           Sources = @("src\net\APEXTelemetry.cpp"); Asan = $true }
-    @{ Name = "ws_server_loopback"; Sources = @("src\net\WebSocketServer.cpp"); Asan = $true }
+    @{ Name = "ws_server_loopback"; Sources = @("src\net\WebSocketServer.cpp", "src\net\APEXTelemetry.cpp"); Asan = $true }
     @{ Name = "preview_frame";     Sources = @("src\net\PreviewStreamer.cpp") }
     @{ Name = "dashboard_launch";  Sources = @() }
     @{ Name = "telemetry_night";   Sources = @("src\net\APEXTelemetry.cpp") }
     @{ Name = "dock_geometry";     Sources = @() }
+    @{ Name = "capture_wedge";     Sources = @() }
+    @{ Name = "seeing_tally";      Sources = @() }
+    @{ Name = "drop_ledger";       Sources = @() }
+    @{ Name = "ser_drop_audit";    Sources = @() }
+    @{ Name = "pixel_format";      Sources = @() }
+    @{ Name = "net_policy";        Sources = @() }
+    @{ Name = "app_feed";          Sources = @() }
+    @{ Name = "af_controller";     Sources = @() }
+    @{ Name = "rec_controller";    Sources = @() }
+    @{ Name = "autorun_controller"; Sources = @() }
+    @{ Name = "precession";      Sources = @() }
+    @{ Name = "pointing_record"; Sources = @() }
+    @{ Name = "hand_control_check"; Sources = @() }
+    @{ Name = "locate_search";   Sources = @() }
+    @{ Name = "altaz_pointing_model"; Sources = @() }
+    @{ Name = "tool_runner";     Sources = @() }
+    @{ Name = "feature_confirm"; Sources = @() }
+    @{ Name = "text_fit";        Sources = @() }
+    @{ Name = "handback_watch";  Sources = @() }
+    @{ Name = "follow_crossing"; Sources = @() }
+    @{ Name = "centroid_bias";   Sources = @() }
+    @{ Name = "sky_rates";       Sources = @() }
+    @{ Name = "status_fit";      Sources = @() }
+    @{ Name = "runs_baseline"; Sources = @() }
+    @{ Name = "recording_cap";   Sources = @() }
+    @{ Name = "hand_step";       Sources = @() }
+    @{ Name = "flush_status";    Sources = @() }
+    @{ Name = "focus_panel_text"; Sources = @() }
+    @{ Name = "temp_text";       Sources = @() }
+    @{ Name = "clock_text";      Sources = @() }
+    @{ Name = "emu_fault";         Sources = @() }
+    @{ Name = "slew_watch";        Sources = @() }
+    @{ Name = "device_identity";   Sources = @() }
+    @{ Name = "camera_replug";     Sources = @() }
+    @{ Name = "acquire_frame";     Sources = @() }
+    @{ Name = "fault_injection";   Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
+    @{ Name = "app_headless";      Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
+    @{ Name = "imaging_train";     Sources = @() }
     @{ Name = "leoben_weather";    Sources = @() }
+    @{ Name = "sky_weather";       Sources = @() }
+    @{ Name = "sky_weather_client"; Sources = @() }
+    @{ Name = "site_weather";      Sources = @() }
+    @{ Name = "validation_log";    Sources = @() }
+    @{ Name = "sky_run";           Sources = @() }
+    @{ Name = "sky_run_controller"; Sources = @() }
+    @{ Name = "park_controller"; Sources = @() }
+    @{ Name = "sky_run_view"; Sources = @() }
+    @{ Name = "weather_view"; Sources = @() }
+    @{ Name = "af_keep"; Sources = @() }
+    @{ Name = "focus_donut"; Sources = @() }
+    @{ Name = "rgb_align"; Sources = @() }
+    @{ Name = "tracking_state"; Sources = @() }
+    @{ Name = "pad_map"; Sources = @() }
+    @{ Name = "tracking_confirm"; Sources = @() }
+    @{ Name = "af_sweep_judge"; Sources = @() }
+    @{ Name = "guide_windup"; Sources = @() }
+    @{ Name = "disk_budget"; Sources = @() }
+    @{ Name = "dark_plan"; Sources = @() }
+    @{ Name = "focus_history"; Sources = @() }
+    @{ Name = "focus_replay"; Sources = @() }
+    @{ Name = "focus_temp_model"; Sources = @() }
+    @{ Name = "screen_rotation"; Sources = @() }
+    @{ Name = "problem_report"; Sources = @() }
     @{ Name = "mutual_events";     Sources = @() }
     @{ Name = "sntp_offset";       Sources = @() }
     @{ Name = "phemu_sheet";       Sources = @() }
@@ -55,8 +119,17 @@ $Tests = @(
     @{ Name = "exposure_band";     Sources = @() }
     @{ Name = "display_stretch";   Sources = @() }
     @{ Name = "af_direction_fit";  Sources = @() }
+    @{ Name = "focuser_safety";    Sources = @() }
+    @{ Name = "focus_replace";     Sources = @() }
+    @{ Name = "focuser_trust";     Sources = @() }
+    @{ Name = "af_exposure_window"; Sources = @() }
+    @{ Name = "af_sample_window";  Sources = @() }
+    @{ Name = "af_overshoot";      Sources = @() }
+    @{ Name = "focus_calibration"; Sources = @() }
+    @{ Name = "ring_monotonic";    Sources = @() }
     @{ Name = "af_readiness";      Sources = @() }
     @{ Name = "jupiter_events";    Sources = @() }
+    @{ Name = "jupiter_plan";      Sources = @() }
     @{ Name = "omm_elements";      Sources = @() }
     @{ Name = "ser_timestamp_midpoint"; Sources = @() }
     @{ Name = "paths_resolution"; Sources = @() }
@@ -67,6 +140,7 @@ $Tests = @(
     @{ Name = "plate_scale_check"; Sources = @() }
     @{ Name = "emulator_target_size"; Sources = @() }
     @{ Name = "emulator_star_psf"; Sources = @() }
+    @{ Name = "emulator_targets";  Sources = @() }
     @{ Name = "lunar_surface";    Sources = @() }
     @{ Name = "star_metrics";     Sources = @() }
     @{ Name = "night_hierarchy";  Sources = @() }
@@ -88,10 +162,24 @@ $Tests = @(
     @{ Name = "target_finder";    Sources = @() }
     @{ Name = "rate_guide";       Sources = @() }
     @{ Name = "tracking_emulator"; Sources = @() }
+    @{ Name = "tracking_transit"; Sources = @() }   # phase 175.0: a lock held through the meridian
+    @{ Name = "geometry_reuse"; Sources = @() }
+    @{ Name = "rate_fold"; Sources = @() }
+    @{ Name = "ae_rebalance"; Sources = @() }
+    @{ Name = "seeing_display"; Sources = @() }
+    @{ Name = "log_archive"; Sources = @() }
+    @{ Name = "goto_miss"; Sources = @() }
     @{ Name = "autofocus_saturn"; Sources = @() }
     @{ Name = "focus_metric";     Sources = @() }
+    @{ Name = "focus_metric_compare"; Sources = @() }
     @{ Name = "neo_list";         Sources = @() }
     @{ Name = "mosaic_run";      Sources = @() }
+    @{ Name = "moon_map";        Sources = @() }
+    @{ Name = "moon_map_run";    Sources = @() }
+    @{ Name = "lunar_gazetteer"; Sources = @() }
+    @{ Name = "moon_render";     Sources = @() }
+    @{ Name = "moon_tile";       Sources = @() }
+    @{ Name = "night_plan";      Sources = @() }
     @{ Name = "camera_panel";    Sources = @() }
     @{ Name = "camera_controls"; Sources = @() }
     @{ Name = "exposure_rails"; Sources = @() }
@@ -122,6 +210,7 @@ $Tests = @(
     @{ Name = "tone_synth";      Sources = @() }
     @{ Name = "dark_scrollbars"; Sources = @() }
     @{ Name = "crash_diag";      Sources = @() }
+    @{ Name = "report_dialog";   Sources = @() }
     @{ Name = "fits_to_ser";     Sources = @() }
     @{ Name = "fits_batch";      Sources = @() }
     @{ Name = "ser_reader";      Sources = @("src\core\SERWriter.cpp", "src\core\FITSWriter.cpp"); Asan = $true }
@@ -146,6 +235,9 @@ if (-not (Test-Path $vcvars)) {
 # EAF_focuser.h.
 $inc = "/I `"$root\src`" /I `"$root\external\ASI_SDK\include`" /I `"$root\external\EAF_SDK\include`""
 $failed = 0
+# Phase 153.0: each failure's last lines, repeated in the summary, so the
+# end of a long CI log says what failed and why.
+$failedTails = @()
 
 # ── sqlite3.dll beside the test binaries ────────────────────
 #
@@ -213,14 +305,17 @@ foreach ($t in $Tests) {
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[FAIL] $name did not compile:"
         $buildLog | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" }
+        $failedTails += ,@("$name (did not compile)", @($buildLog | Select-Object -Last 15))
         $failed++
         continue
     }
 
     Write-Host "--- running $name ---"
-    & $exe
+    $runOut = @()
+    & $exe 2>&1 | ForEach-Object { Write-Host $_; $runOut += "$_" }
     if ($LASTEXITCODE -ne 0) {
         Write-Host "[FAIL] $name"
+        $failedTails += ,@($name, @($runOut | Select-Object -Last 40))
         $failed++
     } else {
         Write-Host "[OK]   $name"
@@ -236,5 +331,10 @@ if ($failed -eq 0) {
 } else {
     Write-Host " $failed of $($Tests.Count) TEST(S) FAILED"
     Write-Host "============================================================"
+    foreach ($ft in $failedTails) {
+        Write-Host ""
+        Write-Host "--- $($ft[0]): its last lines ---"
+        $ft[1] | ForEach-Object { Write-Host "    $_" }
+    }
     exit 1
 }

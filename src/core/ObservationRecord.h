@@ -148,6 +148,21 @@ struct ObservationRecord {
     double      clockOffsetMs  = kObsUnknown;   // UTC minus the PC clock
     // Phase 142: "queued" when the run was put on the night's DeTeCt list.
     std::string detect;
+    // Phase 144.1: what was on Jupiter's disc as the run started ("Red
+    // Spot 12 min past the meridian; Io shadow transit"), from the Red
+    // Spot model and Horizons' moon events. Empty: not Jupiter, or nothing.
+    std::string jupiterDisc;
+    // Phase 146.0: every frame the run did not keep, accounted
+    // (DropLedger.h). camera: the camera's own name (CameraInfo.name),
+    // so each camera keeps its own figures. -1 / unknown when not known.
+    std::string camera;
+    int         droppedSdk      = -1;   // this run's share of the SDK's count
+    int         skippedByChoice = -1;   // gate shut or paused
+    int         timestampGaps   = -1;
+    int         framesUnexplained = -1; // implied by gaps, reported by nobody
+    double      medianIntervalMs = kObsUnknown;
+    double      effectiveFps     = kObsUnknown;
+    std::string rateLimit;              // "transfer" or "exposure"
 
     bool HasMountPosition() const {
         return ObsKnown(raHours) && ObsKnown(decDeg);
@@ -287,6 +302,7 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     o += "#       colour=BAYERPAT site_lat_deg=SITELAT site_lon_deg=SITELONG\n";
     o += "#       air_temp_c=AMBTEMP humidity_pct=HUMIDITY pressure_hpa=PRESSURE\n";
     o += "#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK\n";
+    o += "#       jupiter_disc=JUPDISC\n";
     o += "#\n";
 
     char fv[48];
@@ -362,6 +378,15 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Int(o, "clock_confirmed", r.clockConfirmed, r.clockConfirmed >= 0);
     Num(o, "clock_offset_ms", r.clockOffsetMs, 1);
     Str(o, "detect",          r.detect);
+    Str(o, "jupiter_disc",    r.jupiterDisc);
+    Str(o, "camera",             r.camera);
+    Int(o, "dropped_sdk",        r.droppedSdk,        r.droppedSdk >= 0);
+    Int(o, "skipped_by_choice",  r.skippedByChoice,   r.skippedByChoice >= 0);
+    Int(o, "timestamp_gaps",     r.timestampGaps,     r.timestampGaps >= 0);
+    Int(o, "frames_unexplained", r.framesUnexplained, r.framesUnexplained >= 0);
+    Num(o, "median_interval_ms", r.medianIntervalMs, 3);
+    Num(o, "effective_fps",      r.effectiveFps, 2);
+    Str(o, "rate_limit",         r.rateLimit);
     return o;
 }
 
@@ -568,6 +593,15 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "clock_confirmed") { double c = -1; if (ToDouble(v, c)) r.clockConfirmed = (int)c; }
         else if (k == "clock_offset_ms") ToDouble(v, r.clockOffsetMs);
         else if (k == "detect")          r.detect = v;
+        else if (k == "jupiter_disc")    r.jupiterDisc = v;
+        else if (k == "camera")              r.camera = v;
+        else if (k == "dropped_sdk")         ToInt(v, r.droppedSdk);
+        else if (k == "skipped_by_choice")   ToInt(v, r.skippedByChoice);
+        else if (k == "timestamp_gaps")      ToInt(v, r.timestampGaps);
+        else if (k == "frames_unexplained")  ToInt(v, r.framesUnexplained);
+        else if (k == "median_interval_ms")  ToDouble(v, r.medianIntervalMs);
+        else if (k == "effective_fps")       ToDouble(v, r.effectiveFps);
+        else if (k == "rate_limit")          r.rateLimit = v;
         // anything else: a later version's field, ignored
     }
 

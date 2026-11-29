@@ -12,9 +12,13 @@ It is a custom, open-source alternative in the space occupied by FireCapture
 and SharpCap, aimed at one goal: the most surface detail a planetary rig can
 deliver. No frameworks, no .NET, no Qt. The whole application runs with no
 hardware attached, through device emulators that follow the real ZWO SDK and
-NexStar semantics.
+NexStar semantics. It never needs an internet connection: everything it fetches
+online is an optional extra with a local cache.
 
-Version 3.0.0, source release. Developed through phase 133, and first used
+Planetary imaging comes first. Deep-sky objects and stars, with the ASI678MC
+and the ZWO cameras that follow it, are planned (see [Status](#status)).
+
+Version 3.3, source release (the title bar shows the exact build; the number moves with every merge, see `src/Version.h`). Developed through phase 145, and first used
 under the sky on 2026-11-07.
 
 ## Who this is for
@@ -57,6 +61,13 @@ under the sky on 2026-11-07.
   crash by recovering every whole frame on disk
 - **Fade warning** when the target dims steadily during autofocus or a
   recording, naming dew when the weather feed's dew risk is up
+- **Recording that survives the disk and the process**: a failed or filling
+  disk stops the run cleanly and says so, the file's frame count is kept
+  current on disk during the run, a stalled camera restarts in about 1.5 s,
+  and an empty run leaves nothing behind
+- **Records good enough to submit**: the filter, Jupiter's central meridians,
+  the clock check and what was on the disc in every observation record and
+  FITS header, and a nightly submission sheet
 
 ### Tracking and pointing
 
@@ -75,6 +86,9 @@ under the sky on 2026-11-07.
   topocentric parallax
 - **Lunar and solar mosaics** planned and executed, re-aiming every panel at
   the target's live position so the mosaic closes
+- **The Moon map**: the whole Moon by quadrant and section, filled in over as
+  many nights as it takes, green when every section is captured and ready
+  for a stitching program
 - **Mount safety**: runaway watchdog, cord-wrap veto, keep-out sector and an
   unconditional stop
 
@@ -89,13 +103,41 @@ under the sky on 2026-11-07.
   JPL Horizons and followed from the map
 - **Any JPL Horizons target**, and **image-only tracking** that follows
   whatever is in the frame with no prediction at all
+- **Satellite elements as OMM**, so objects with six-digit catalogue numbers
+  (CelesTrak's five-digit numbers ran out in 2026) are not lost
+
+### Jupiter and science
+
+- **Jupiter's events**: the central meridians, the Great Red Spot's transits
+  (from a longitude you keep current), and every moon's transits, shadow
+  transits, occultations and eclipses, judged for your site on `J`
+- **Autorun planned around them**: on Jupiter, a focus sweep waits while the
+  Red Spot is near the meridian or a shadow is on the disc, and each run is
+  noted with what it shows
+- **Galilean mutual events** for IMCCE's PHEMU campaign: predictions, a
+  recording mode with the PC clock checked by NTP and the settings locked,
+  IMCCE's observation sheet, and a light-curve tool
+- **Impact-flash coverage**: each Jupiter run listed for DeTeCt, with the
+  night's minutes counted
+- **Seeing forecast against the measured sky**: an hourly log line beside
+  7Timer's seeing and the jet stream, when the Leoben weather service sends
+  them
 
 ### Focus, exposure and quality
 
-- **ZWO EAF V-curve autofocus** with per-position averaging, a parabola fit it
-  will reject, and an honest report when focus got worse
-- **Auto-exposure**, a light ladder, typed values on every camera control,
-  and capture quality gating
+- **Two-stage autofocus** for the ZWO EAF: a coarse V-curve on the planet's
+  half-flux diameter, then a fine pass on edge contrast (Tenengrad, noise-gated,
+  20 frames a point at the 75th percentile) that sharpens a large disc and
+  focuses a frame-filling Moon on its surface; a fade during the pass is
+  corrected, and an honest report says when focus got worse
+- **Backlash handled in software**: every focuser move ends one way, set so
+  the last travel pushes the SCT's mirror against gravity, the backlash is
+  measured on every sweep, and AUTO FOCUS says NOT NOW, and why, when focus
+  cannot work
+- **Exposure set by the planet**: auto-exposure meters the target, not the
+  frame, within a per-planet exposure band, and an automatic display stretch
+  makes short exposures easy to see without touching the data
+- **Typed values on every camera control**, and capture quality gating
 - **Seeing score, sharpness graph, histograms and clipping**
 - **Quick-look stacker**: an aligned, quality-gated preview stack while you
   record, plus a one-button handoff to AutoStakkert
@@ -118,6 +160,9 @@ under the sky on 2026-11-07.
   collimation rings, framing box), and a five-second framing boost
 - **Five-monitor workspace** with a one-monitor fallback, an audience share
   view, and an object panel backed by a knowledge database
+- **Panels that dock together**: they snap like building blocks, move and
+  resize as a group, fill a monitor with F11, or go into a dock window by
+  drag and drop, and the layout is remembered
 - **Readiness check** that stays silent when the rig is fine
 - **Local AI assistant** (Ollama) given the help file and a live session
   snapshot: mount position, camera settings, capture format, display modes
@@ -143,7 +188,8 @@ under the sky on 2026-11-07.
 
 | Item | Status |
 |---|---|
-| ZWO ASI678MC (Sony IMX678, 3840x2160, 2.0 um, RGGB, USB 3) | Primary camera. Other ZWO ASI cameras use the same SDK path but are untested |
+| ZWO ASI678MC (Sony IMX678, 3840x2160, 2.0 um, RGGB, USB 3) | Primary camera. Other ZWO ASI cameras use the same SDK path but are untested. Reading every figure from the camera, cooled cameras, long exposures and a guide camera are planned (phase 149) |
+| ZWO EFW filter wheel | Planned (phase 149) |
 | ZWO EAF | Supported through the ZWO EAF SDK |
 | Celestron NexStar 8SE, StarSense hand control | Direct serial protocol, or ASCOM (CPWI preferred) |
 | Other ASCOM telescopes | Through the ASCOM path; tested against the ASCOM telescope simulator |
@@ -177,14 +223,137 @@ asserts status. The order of what remains is in
 [docs/ROADMAP-Next.md](docs/ROADMAP-Next.md) and section 13 of
 [RadukCapture-Architecture.md](RadukCapture-Architecture.md).
 
-In progress: phase 132, the instrument UI, has stages 132.0 to 132.9 written
-and 132.10 planned. Phase 133's remaining stages, the field proof of the
-night's fixes, need a clear night. Not built: AVI output, multi-star FWHM, a
-Bahtinov focus aid, deep-sky annotation and stellar photometry. Polar
-alignment is backlogged because the mount is alt-az with no wedge.
-Calibration frames are a preview aid only; recordings stay raw. Full
-stacking is deliberately out of scope, since AutoStakkert does it better.
-There is no installer or binary download yet.
+Built since the first night, and waiting on the sky: two-stage autofocus with
+the backlash handled (phases 139 and 145), exposure set by the planet (140),
+recording hardening (135), Jupiter's events and the science records (136 to
+144), and docking panels (134). In progress: phase 132.10c, the dashboard's
+panels. Phase 133's remaining stages, the field proof of the first night's
+fixes, need a clear night.
+
+**Planned next** (each with a plan in [docs/](docs/)):
+1. Phase 146: the real camera's throughput, measured over real USB.
+2. Phase 149: ready for any ZWO camera (cooling, long single exposures, a second camera, the filter wheel).
+3. Phase 151: airplane mode proven, with a prefetch for nights away from a connection.
+4. Phases 147 and 148: uncompressed AVI, and TIFF.
+5. Phase 150: deep-sky imaging.
+6. Phase 152, last: the AI assistant revisited, with the best model the hardware allows and StarMachine's as the fallback.
+
+Not built: AVI and TIFF output, deep-sky sequences, multi-star FWHM, a Bahtinov
+focus aid, deep-sky annotation and stellar photometry. Polar alignment is
+backlogged because the mount is alt-az with no wedge. Calibration frames are a
+preview aid only; recordings stay raw. Full stacking is deliberately out of
+scope, since AutoStakkert does it better. There is no installer or binary
+download yet.
+
+### Feature status, by evidence
+
+Every phase, labelled by what has actually been shown: under a real sky, on
+the real rig indoors, only in the emulator and bench tests, or not run at all.
+
+<!-- feature-table:start -->
+*Generated by `tools/feature_table.py` from `docs/PHASE-STATUS.md`, the owner's sky confirmations and the Help history. Do not edit by hand.*
+
+| Status | Phases |
+|---|---|
+| Rig-tested | 1 |
+| Emulator-tested | 40 |
+| Written, untested | 35 |
+| Planned | 13 |
+
+**NEW** means changed since the last sky night's build (3.3.86).
+
+| Phase | Feature | Status | New | Evidence |
+|---|---|---|---|---|
+| 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |
+| 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
+| 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested | NEW | gated 1, written 5 |
+| 163 | A night plan for planets and stars | Emulator-tested |  | gated 1, wired 1 |
+| 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested |  | gated 1, wired 5 |
+| 157 | Reliability qualification | Emulator-tested |  | gated 2, written 5 |
+| 154 | The hand-written network code | Emulator-tested |  | gated 1 |
+| 132 | The instrument UI | Emulator-tested | NEW | gated 1, written 16 |
+| 114 | Seeing-aware runs | Emulator-tested |  | gated 1 |
+| 113 | Autorun | Emulator-tested |  | gated 1 |
+| 112 | The camera controls review | Emulator-tested |  | gated 1 |
+| 111 | The toolbar's two rows | Emulator-tested |  | gated 1 |
+| 110 | Plate scale check on every solve | Emulator-tested |  | gated 1 |
+| 109 | Surface lock | Emulator-tested |  | gated 1 |
+| 108 | The derotation limit | Emulator-tested |  | gated 1 |
+| 107 | ROI following | Emulator-tested |  | gated 1 |
+| 106 | FITS output | Emulator-tested |  | measured bench 1, wired 1 |
+| 105 | The recording timer that never counted | Emulator-tested |  | wired 1, written 1 |
+| 104 | The share view's caption, on the audience screen | Emulator-tested |  | gated 1, wired 1, written 1 |
+| 103 | The object panel's narrative left the window | Emulator-tested |  | gated 1, wired 1, written 1 |
+| 102 | The two buttons wired to nothing | Emulator-tested |  | wired 1, written 1 |
+| 101 | The saved panel open/closed state, applied | Emulator-tested |  | gated 1 |
+| 101b | The restore that startup overrode | Emulator-tested |  | wired 1, written 1 |
+| 100 | Docking deleted, exposure rails enforced | Emulator-tested |  | gated 1 |
+| 99 | Dead code sweep | Emulator-tested |  | gated 1 |
+| 98 | Camera panel review | Emulator-tested |  | gated 1 |
+| 97 | Solar / lunar framing | Emulator-tested |  | gated 1 |
+| 96 | Visual system that survives the dark | Emulator-tested |  | gated 2 |
+| 94 | Real sky in the emulator | Emulator-tested |  | backlogged 2, gated 1 |
+| 93 | Variable-rate slew, and the render pass | Emulator-tested |  | gated 1 |
+| 92 | Object panel | Emulator-tested |  | gated 1 |
+| 91 | Emulator field of view | Emulator-tested |  | measured bench 1 |
+| 48 | Framing recall ("go to previous image") | Emulator-tested |  | gated 1, wired 1 |
+| 47 | Click to recentre | Emulator-tested |  | gated 1 |
+| 47b | Pixel position readout + directional rose | Emulator-tested |  | gated 1, written 1 |
+| 46 | Connect / disconnect all hardware | Emulator-tested |  | gated 1, wired 1, written 1 |
+| 42 | Five-monitor workspace | Emulator-tested |  | wired 1 |
+| 36 | Sensor analysis / smart histogram | Emulator-tested |  | gated 1 |
+| 35 | ADC alignment tool | Emulator-tested |  | gated 1 |
+| 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
+| 179 | Alpha now, Beta later (release plan) | Written, untested | NEW | written 1 |
+| 177 | One executable: the tools inside RadukCapture.exe | Written, untested | NEW | written 1 |
+| 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 7 |
+| 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 4 |
+| 174 | A focus history that learns | Written, untested | NEW | written 5 |
+| 173 | RUN DARKS | Written, untested |  | written 1 |
+| 172 | A game controller, and the night's tracking fixes | Written, untested |  | written 1 |
+| 171 | Report a problem to Claude, from the app | Written, untested |  | written 1 |
+| 170 | Auto-exposure settles on its own path | Written, untested |  | written 1 |
+| 169 | Manual focus, one behaviour from every control | Written, untested |  | written 2 |
+| 168 | RGB ALIGN corrects the dispersion it computes | Written, untested |  | written 1 |
+| 167 | Autofocus that a donut cannot fool | Written, untested |  | written 2 |
+| 166 | The app first, Dash second | Written, untested |  | written 5 |
+| 165 | The sky's weather without Leoben | Written, untested |  | written 3 |
+| 161 | Focus that is safe, calibrated and stated with an error bar | Written, untested |  | written 8 |
+| 159 | QHY cameras | Written, untested |  | written 1 |
+| 156 | An unattended live-sky test run, handed to Claude Code | Written, untested |  | written 5 |
+| 155 | Turning "unproven" into a number, and hygiene | Written, untested |  | written 3 |
+| 153 | Taking the wiring out of main.cpp | Written, untested |  | written 4 |
+| 151 | Airplane mode: no internet, ever | Written, untested |  | written 2 |
+| 149 | Ready for any ZWO camera | Written, untested |  | written 2 |
+| 146 | The real camera's throughput, measured indoors | Written, untested |  | written 1 |
+| 145 | Autofocus in two stages | Written, untested |  | written 2 |
+| 144 | Jupiter's events put to work | Written, untested |  | written 2 |
+| 143 | Records good enough to submit | Written, untested |  | written 1 |
+| 142 | Jupiter impact flashes through DeTeCt | Written, untested |  | written 1 |
+| 141 | Galilean mutual events, the 2026-27 season | Written, untested |  | written 3 |
+| 140 | Exposure set by the planet, and a view bright enough to use | Written, untested |  | written 4 |
+| 139 | Focus that respects backlash, and says when it can work | Written, untested |  | written 2 |
+| 138 | Seeing forecast against the measured sky | Written, untested |  | written 1 |
+| 137 | Jupiter events: the moons and the Red Spot | Written, untested |  | written 1 |
+| 136 | Satellite elements as OMM | Written, untested |  | written 1 |
+| 135 | Recording that survives the disk and the process | Written, untested |  | written 5 |
+| 134 | Panels that dock together | Written, untested |  | written 7 |
+| 133 | Field proof for the 2026-11-07 night | Written, untested |  | written 4 |
+| 164 | Does the night choose the exposure? | Planned |  | - |
+| 160 | Player One cameras | Planned |  | - |
+| 158 | Focus through the night | Planned |  | - |
+| 152 | The AI assistant, solved rather than benched | Planned |  | - |
+| 150 | Deep sky and stars | Planned |  | - |
+| 148 | TIFF: 16-bit snapshot, sequence recording, SER to TIFF | Planned |  | - |
+| 147 | Uncompressed AVI recording | Planned |  | - |
+| 43 | Deep sky image annotation | Planned |  | - |
+| 34 | Solar / lunar framing | Planned |  | - |
+| 33 | Stellar photometry | Planned |  | - |
+| 20 | Distribution / ASCOM support | Planned |  | - |
+| 19 | Multi-session stats dashboard | Planned |  | - |
+| 18 | AVI output | Planned |  | - |
+<!-- feature-table:end -->
 
 ## Getting started from a fresh clone
 

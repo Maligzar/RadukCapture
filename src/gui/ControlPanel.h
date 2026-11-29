@@ -16,6 +16,7 @@
 #include <commctrl.h>
 #include <functional>
 #include "../core/TestProbe.h"
+#include "../core/FocusPanelText.h"
 #include <vector>
 #include <string>
 #include <array>
@@ -26,6 +27,7 @@
 #include "../core/IMount.h"
 #include "../core/FrameAnalyzer.h"
 #include "../core/TextConv.h"
+#include "Tooltips.h"   // phase 181.1
 
 #pragma comment(lib, "comctl32.lib")
 
@@ -115,7 +117,7 @@ public:
     void SyncFromCamera();
     // Phase 112: for whatever wants the sliders watched.
     void ShowCameraSection() {
-        if (IsCollapsed(Section::Camera)) ToggleCollapse(Section::Camera);
+        ShowSection(Section::Camera);
     }
 
     // Phase 120: the buttons on the tabs that ToolbarStrip still drives.
@@ -139,8 +141,8 @@ public:
     // sent the mount somewhere nobody had asked for.
     //
     // Writes the cache unconditionally and the control only if it
-    // exists: TELESCOPE is collapsible, and a map click with the
-    // section shut is the normal case.
+    // exists: TELESCOPE is on the MOUNT tab, and a map click with
+    // another tab showing is the normal case.
     void SetGoToTarget(const std::string& name) {
         if (name.empty()) return;
         wchar_t w[64] = {};
@@ -211,6 +213,8 @@ public:
     }
 
     // ── Callbacks ─────────────────────────────────────────────
+    // Phase 181.1: F1 over a tooltip opens the Help at that section.
+    void SetHelpCallback(std::function<void(const std::string&)> cb) { m_onHelp = std::move(cb); }
     void SetProfileLoadCallback(std::function<void(int)> cb)        { m_onProfileLoad      = cb; }
     void SetProfileSaveCallback(std::function<void(int)> cb)        { m_onProfileSave      = cb; }
     void SetProfileEditCallback(std::function<void(int)> cb)        { m_onProfileEdit      = cb; }
@@ -224,6 +228,10 @@ public:
     // Phase 9 — autofocus
     // cb(true) = start autofocus; cb(false) = abort
     void SetAutofocusCallback(std::function<void(bool)> cb) { m_onAutofocus = cb; }
+    void SetCalibrateFocusCallback(std::function<void()> cb) { m_onCalibrateFocus = cb; }   // 161.3
+    // Phase 157.0e: GO TO refused because the position is in doubt asks the
+    // owner (returns whether it is trusted afterwards).
+    void SetFocuserTrustPrompt(std::function<bool()> cb) { m_trustPrompt = std::move(cb); }
     // Mount controller button — clicked to show/reposition the floating panel
     void SetMountCtrlCallback(std::function<void()> cb) { m_onMountCtrl = cb; }
     // Phase 67: "cables dressed" zeroes the cord-wrap total. It is the
@@ -304,6 +312,14 @@ public:
         if (m_lblRGBAlign) {
             wchar_t buf[24]; swprintf(buf, 24, L"ALIGN  %+d px", shift);
             SetWindowTextW(m_lblRGBAlign, buf);
+        }
+    }
+    void SetRGBAlignLabelOff() {
+        // Only when it changes: this runs every readout tick.
+        if (m_lblRGBAlign) {
+            wchar_t cur[24] = {};
+            GetWindowTextW(m_lblRGBAlign, cur, 24);
+            if (wcscmp(cur, L"ALIGN  off") != 0) SetWindowTextW(m_lblRGBAlign, L"ALIGN  off");
         }
     }
 
@@ -467,6 +483,11 @@ public:
     void SetProfileNames(const std::vector<std::string>& names);
     void SetActiveProfile(int index);
 
+    // 2026-11-24: a stopped recording still draining from RAM to disk.
+    // The status line shows `line` (core/FlushStatus.h) and RECORD reads
+    // FLUSHING in amber until it ends.
+    void SetFlushStatus(bool flushing, const std::wstring& line);
+    bool Flushing() const { return m_flushOn; }
     void UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
                               uint32_t framesDropped, double elapsedSec,
                               uint64_t bufferUsed, uint64_t bufferTotal,
@@ -624,6 +645,8 @@ private:
     double   m_paintDiskTotalGB = 1.0;
     bool     m_paintRecording   = false;
     bool     m_recordPaused     = false;  // Phase 41: amber PAUSED state on RECORD button
+    bool         m_flushOn = false;      // 2026-11-24
+    std::wstring m_flushLine;
     uint32_t m_paintFrames      = 0;
     uint32_t m_paintDrops       = 0;
     double   m_paintElapsed     = 0.0;
@@ -667,19 +690,9 @@ private:
         for (auto h : hs) TagControl(h, s);
     }
 
-    // Collapse state. Every collapsible section starts COLLAPSED - see
-    // InitCollapsed(), called from Create().
-    std::unordered_map<Section, bool> m_collapsed;
     std::function<void(int, HWND)> m_stripAdopt;
     std::function<void(const DRAWITEMSTRUCT*)> m_stripDraw;
     std::function<void(int)> m_stripCommand;
-    void InitCollapsed() {
-        for (Section s : { Section::Image,
-                           Section::Camera, Section::EAF, Section::Mount,
-                           Section::Capture, Section::Notes,
-                           Section::Status })
-            m_collapsed[s] = true;
-    }
 
     // Values the user has typed or chosen, kept ACROSS a rebuild.
     //
@@ -715,10 +728,9 @@ private:
     // Which profile m_ui.notes belongs to. It lives beside the cache
     // because the two are only meaningful together.
     std::string m_notesProfile;
-    std::unordered_map<HWND, Section> m_headerSection;
-    // Phase 120: the sections became tabs. A section in the current tab
-    // is open and the rest are absent, which is what collapsed already
-    // meant to everything that builds or reads them.
+    // Phase 120: the sections became tabs. A section in the current tab is
+    // built; the rest are absent. (The collapsible headers that came before
+    // the tabs, and their chevrons, were removed 2026-11-28.)
     static int TabOf(Section s) {
         switch (s) {
             case Section::Image: case Section::Camera: return 0;
@@ -727,7 +739,7 @@ private:
             default:                                   return 3;
         }
     }
-    bool IsCollapsed(Section s) const { return TabOf(s) != m_tab; }
+    bool InTab(Section s) const { return TabOf(s) == m_tab; }
     int  m_tab = 0;
     void SetTab(int tab) {
         if (tab == m_tab) return;
@@ -735,51 +747,8 @@ private:
         m_scrollY = 0;
         RebuildControls(PANEL_WIDTH, true);
     }
-    // There is no GDI-painted strip any more.
-    //
-    // STATUS was the last of it, and it was the last thing the panel
-    // painted onto its OWN dc rather than building from child controls.
-    // That put it on a different plane from every other section: the
-    // children are clipped and composited over the parent, while the
-    // strip went underneath them, so each collapse toggle -- which
-    // destroys and recreates every child -- left the parent's painted
-    // strip showing through wherever a child had been. It also meant
-    // the STATUS header was drawn by a different code path from all the
-    // others, so collapsed it did not line up with them.
-    //
-    // Kept as a function returning zero rather than deleted, because
-    // the scroll extent maths reads it in several places and a zero is
-    // clearer there than removing the term.
-    int GdiStripHeight() const { return 0; }
-    void ToggleCollapse(Section s) {
-        // Anything asking for a section means show me it.
-        if (TabOf(s) != m_tab) SetTab(TabOf(s));
-        return;
-        // Preserve scroll position so panel doesn't jump to top on collapse
-        int savedScroll = m_scrollY;
-        m_collapsed[s] = !IsCollapsed(s);
-        RebuildControls(PANEL_WIDTH, true);
-        // Restore scroll if it's still valid within the new content height
-        if (savedScroll > 0) {
-            RECT cr; GetClientRect(m_panelHwnd, &cr);
-            int maxScroll = m_contentBottom + GdiStripHeight() - cr.bottom;
-            if (maxScroll > 0) {
-                int restored = savedScroll < maxScroll ? savedScroll : maxScroll;
-                SCROLLINFO si = {};
-                si.cbSize = sizeof(si); si.fMask = SIF_POS;
-                si.nPos = restored;
-                SetScrollInfo(m_panelHwnd, SB_VERT, &si, TRUE);
-                ScrollWindowEx(m_panelHwnd, 0, -restored, nullptr, nullptr,
-                               nullptr, nullptr, SW_SCROLLCHILDREN | SW_INVALIDATE);
-                m_scrollY = restored;
-            }
-        }
-    }
-    // Subclass proc for clickable section headers
-    static LRESULT CALLBACK HeaderClickProc(HWND hwnd, UINT msg, WPARAM wParam,
-                                              LPARAM lParam, UINT_PTR id, DWORD_PTR data);
-
-    // Control IDs for collapse headers
+    // Anything asking for a section means show me it: its tab.
+    void ShowSection(Section s) { if (TabOf(s) != m_tab) SetTab(TabOf(s)); }
 
 
     // ── Window handles ─────────────────────────────────────────
@@ -789,6 +758,39 @@ private:
 
     raduk::core::ASICamera*    m_camera  = nullptr;
     raduk::core::EAFFocuser*   m_focuser = nullptr;
+    // Phase 161.0a: a focuser move that was refused says so on the focus
+    // status line, and a move past the travel guard is asked for twice.
+    raduk::core::FarMoveConfirm m_farFocusMove;
+    std::function<bool()> m_trustPrompt;   // phase 157.0e
+    void FocusMoveSaid(bool moved, bool relative = false) {
+        if (!m_focuser) return;
+        if (moved) {
+            // Phase 169.1: a move sent while the focuser travelled stops
+            // that move and replaces it. Say so, rather than leave a press
+            // that seemed to do something else.
+            const int was = m_focuser->LastReplacedTarget();
+            if (was >= 0) {
+                wchar_t b[128];
+                swprintf(b, 128, relative ? L"Focuser: added to the move in flight (it was going to %d)"
+                                          : L"Focuser: replaced the move in flight to %d", was);
+                SetAutofocusStatus(b);
+            }
+            return;
+        }
+        SetAutofocusStatus((L"Focuser did not move: " +
+                            raduk::core::ToWide(m_focuser->LastRefusal())).c_str());
+    }
+    // 2026-11-24: every press says what it did on the panel's Last line.
+    void FocusStep(int steps) {
+        if (!m_focuser) return;
+        int from = -1;
+        if (!m_focuser->TryGetPosition(from)) from = -1;
+        const bool moved = m_focuser->MoveRelative(steps);
+        SetFocusLast(raduk::core::FocusLastLine(steps, from, moved,
+                     moved ? std::string() : m_focuser->LastRefusal(),
+                     moved ? m_focuser->LastReplacedTarget() : -1));
+        FocusMoveSaid(moved, true);
+    }
     raduk::core::IMount*       m_mount   = nullptr;
 
     // ── Camera controls ────────────────────────────────────────
@@ -816,6 +818,8 @@ private:
     HWND m_lblFocusPos = nullptr, m_lblFocusTemp = nullptr;
     HWND m_editFocusGoto = nullptr, m_btnFocusGoto = nullptr;
     HWND m_btnFocusStop = nullptr;
+    HWND m_lblFocusState = nullptr, m_lblFocusLast = nullptr;   // 2026-11-24
+    void SetFocusLast(const std::wstring& t) { if (m_lblFocusLast) SetWindowTextW(m_lblFocusLast, t.c_str()); }
     HWND m_btnFocusIn5000 = nullptr, m_btnFocusIn1000 = nullptr;
     HWND m_btnFocusOut1000 = nullptr, m_btnFocusOut5000 = nullptr;
     HWND m_btnFocusIn100 = nullptr, m_btnFocusIn10 = nullptr;
@@ -995,11 +999,15 @@ private:
         ID_EDIT_NOTES = 1900,
         ID_BTN_TO_SER,          // 2026-11-11: FITS cubes to SER
         ID_BTN_PLAY,            // 2026-11-10: a SER in the PLAY window
+        ID_LBL_FOCUS_STATE,     // 2026-11-24: the FOCUSER panel's state line
+        ID_LBL_FOCUS_LAST,      // and what the last press did
     };
 
     // ── Callbacks ─────────────────────────────────────────────
     std::function<void(int)>  m_onProfileLoad;
     std::function<void(int)>  m_onProfileSave;
+    std::function<void(const std::string&)> m_onHelp;   // phase 181.1
+    Tooltips                  m_tips;                     // phase 181.1
     std::function<void(int)>  m_onProfileEdit;   // ← new EDIT callback
     std::function<void()>     m_onZoomCycle;
     std::function<void()>     m_onFullscreenToggle;
@@ -1008,6 +1016,7 @@ private:
     std::function<void(const std::string&)> m_onGoTo;
     std::function<void()>                   m_onSolveSync;
     std::function<void(bool)>               m_onAutofocus;  // Phase 9
+    std::function<void()>                   m_onCalibrateFocus;   // phase 161.3
     std::function<void()>                   m_onMountCtrl;  // floating mount controller toggle
     std::function<void()>                   m_onCablesDressed;  // cord-wrap reset
     std::function<void()>                   m_onRigSetup;

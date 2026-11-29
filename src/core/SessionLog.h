@@ -18,6 +18,8 @@
 #include <mutex>
 #include "Paths.h"
 #include "TestProbe.h"
+#include "RigConfig.h"   // phase 149.0: the telescope and camera names
+#include "CoreLog.h"
 
 namespace raduk::core {
 
@@ -63,7 +65,7 @@ public:
 
         m_path = logPath;
         WriteHeader();
-        printf("[SessionLog] Opened: %s\n", logPath.c_str());
+        raduk::core::CoreLog("[SessionLog] Opened: %s\n", logPath.c_str());
         return true;
     }
 
@@ -159,6 +161,8 @@ public:
     void Profile(const char* fmt, ...) { va_list a; va_start(a, fmt); WriteV("PROFILE", fmt, a); va_end(a); }
     void Safety(const char* fmt, ...)  { va_list a; va_start(a, fmt); WriteV("SAFETY",  fmt, a); va_end(a); }
     void System(const char* fmt, ...)  { va_list a; va_start(a, fmt); WriteV("SYSTEM",  fmt, a); va_end(a); }
+    void Seeing(const char* fmt, ...)  { va_list a; va_start(a, fmt); WriteV("SEEING",  fmt, a); va_end(a); }   // phase 138
+    void WxCmp(const char* fmt, ...)   { va_list a; va_start(a, fmt); WriteV("WXCMP",   fmt, a); va_end(a); }   // phase 165.2
 
 private:
     void WriteV(const char* category, const char* fmt, va_list args) {
@@ -195,9 +199,11 @@ private:
             "# RadukCapture Session Log\n"
             "# Started: %s\n"
             "# Machine: %s\n"
-            "# Telescope: Celestron 8SE  Camera: ZWO ASI678MC\n"
+            "# Telescope: %s  Camera: %s\n"
             "# ============================================================\n\n",
-            timebuf, machine);
+            timebuf, machine,
+            // Phase 149.0: from rig.ini, the last camera seen.
+            RigConfig::Get().telescopeName.c_str(), RigConfig::Get().cameraName.c_str());
         fflush(m_file);
     }
 

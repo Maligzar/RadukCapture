@@ -4,6 +4,8 @@
 // ============================================================
 
 #include "FrameAnalyzer.h"
+#include "ThreadName.h"
+#include "CoreLog.h"
 
 namespace raduk::core {
 
@@ -11,7 +13,7 @@ void FrameAnalyzer::Start() {
     if (m_running.load()) return;
     m_running.store(true);
     m_thread = std::thread(&FrameAnalyzer::Run, this);
-    printf("[FrameAnalyzer] Started\n");
+    raduk::core::CoreLog("[FrameAnalyzer] Started\n");
 }
 
 void FrameAnalyzer::Stop() {
@@ -19,7 +21,7 @@ void FrameAnalyzer::Stop() {
     m_running.store(false);
     m_hasWork.store(true); // wake thread so it exits
     if (m_thread.joinable()) m_thread.join();
-    printf("[FrameAnalyzer] Stopped\n");
+    raduk::core::CoreLog("[FrameAnalyzer] Stopped\n");
 }
 
 void FrameAnalyzer::Submit(const FrameSlot* slot) {
@@ -36,6 +38,7 @@ void FrameAnalyzer::Submit(const FrameSlot* slot) {
         m_pendingW        = slot->width;
         m_pendingH        = slot->height;
         m_pendingBitDepth = slot->bitDepth;
+        m_pendingTimeUs   = slot->timestamp;
     }
     m_hasWork.store(true, std::memory_order_release);
 }
@@ -47,6 +50,7 @@ AnalysisResult FrameAnalyzer::GetResult() {
 }
 
 void FrameAnalyzer::Run() {
+    NameThisThread(L"Raduk analyser");   // 135.5
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 
     while (m_running.load()) {
@@ -60,19 +64,21 @@ void FrameAnalyzer::Run() {
 
         // Grab pending frame
         std::vector<uint8_t> buf;
-        uint32_t w, h; uint8_t bd;
+        uint32_t w, h; uint8_t bd; uint64_t frameTimeUs = 0;
         {
             std::lock_guard<std::mutex> lk(m_frameMutex);
             buf = m_frameBuffer;
             w   = m_pendingW;
             h   = m_pendingH;
             bd  = m_pendingBitDepth;
+            frameTimeUs = m_pendingTimeUs;
         }
 
         if (buf.empty() || w == 0 || h == 0) continue;
 
         AnalysisResult r;
         r.valid  = true;
+        r.frameTimeUs = frameTimeUs;
         r.width  = w;
         r.height = h;
         r.histogram.fill(0);

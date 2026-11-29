@@ -25,12 +25,14 @@
 #ifndef NOMINMAX
 #define NOMINMAX  // keep windows.h min/max macros away from std::min/max
 #endif
+#include "ImagingTrain.h"   // phase 149.0
 #include <windows.h>
 #include <string>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
+#include "CoreLog.h"
 
 namespace raduk::core {
 
@@ -97,7 +99,7 @@ struct RigConfig {
     bool AdoptSite(double latDeg, double lonDeg, double elevM,
                    const char* source) {
         if (siteValid && siteSource == "manual") {
-            printf("[RigConfig] Keeping the manual site; ignoring %s\n", source);
+            raduk::core::CoreLog("[RigConfig] Keeping the manual site; ignoring %s\n", source);
             return false;
         }
         if (latDeg < -90 || latDeg > 90 || lonDeg < -180 || lonDeg > 180)
@@ -112,7 +114,7 @@ struct RigConfig {
             siteElevationM = elevM;
         siteSource     = source;
         siteValid      = true;
-        printf("[RigConfig] Site adopted from %s: %.1f%c %.1f%c\n", source,
+        raduk::core::CoreLog("[RigConfig] Site adopted from %s: %.1f%c %.1f%c\n", source,
                latDeg < 0 ? -latDeg : latDeg, latDeg < 0 ? 'S' : 'N',
                lonDeg < 0 ? -lonDeg : lonDeg, lonDeg < 0 ? 'W' : 'E');
         Save();
@@ -132,10 +134,72 @@ struct RigConfig {
         return 2.0 * R * std::asin(std::sqrt(a < 0 ? 0 : (a > 1 ? 1 : a)));
     }
 
-    // Optics / sensor (nominal)
-    float  plateScaleArcsecPx = 0.203f;  // 8SE 2032mm + 2.0um pixels
+    // Optics / sensor. Phase 149.0: plateScaleArcsecPx is the EFFECTIVE
+    // scale every caller reads, set by ApplyTrain() from the imaging train:
+    // the measured figure when there is one, else derived from the camera's
+    // pixel size and the focal length. It is still written to rig.ini, for
+    // reading, but no longer read back as a setting.
+    // UNVERIFIED(item 3): plate-solve one frame; the derived 0.203"/px has never met a solve
+    float  plateScaleArcsecPx = 0.203f;
+    float  focalLengthMm = 2032.0f;          // FocalLengthMm
+    float  focalReducer  = 1.0f;             // FocalReducer: 0.63 reducer, 2 Barlow
+    float  plateScaleMeasuredArcsecPx = 0.0f;// PlateScaleMeasuredArcsecPx; 0 = not measured
+    std::string telescopeName = "Celestron 8SE";   // TelescopeName
+    // The last camera seen (CameraName, CameraWidth, CameraHeight,
+    // CameraPixelUm, CameraColor). First-run defaults: this rig's camera,
+    // until one connects and NoteCamera() replaces them.
+    std::string cameraName    = "ZWO ASI678MC";
+    int         cameraWidth   = 3840;
+    int         cameraHeight  = 2160;
+    float       cameraPixelUm = 2.0f;
+    bool        cameraColor   = true;
+
+    ImagingTrain Train() const {
+        ImagingTrain t;
+        t.camera = cameraName; t.telescope = telescopeName;
+        t.sensorW = cameraWidth; t.sensorH = cameraHeight;
+        t.pixelUm = cameraPixelUm; t.color = cameraColor;
+        t.focalMm = focalLengthMm; t.reducer = focalReducer;
+        t.measuredArcsecPx = plateScaleMeasuredArcsecPx;
+        return t;
+    }
+    // Sets the effective plate scale from the train.
+    void ApplyTrain() {
+        const double s = Train().ArcsecPx();
+        if (s > 0.01 && s < 20.0) plateScaleArcsecPx = (float)s;
+    }
+    // A camera connected: remember it, recompute the scale, save those keys.
+    // Returns true when anything changed.
+    bool NoteCamera(const std::string& name, int w, int h, double pixelUm, bool color) {
+        if (w <= 0 || h <= 0 || !(pixelUm > 0)) return false;
+        const bool same = name == cameraName && w == cameraWidth && h == cameraHeight &&
+                          std::fabs(pixelUm - cameraPixelUm) < 1e-3 && color == cameraColor;
+        cameraName = name; cameraWidth = w; cameraHeight = h;
+        cameraPixelUm = (float)pixelUm; cameraColor = color;
+        ApplyTrain();
+        if (!same) SaveCamera();
+        return !same;
+    }
+    void SaveCamera() const {
+        const std::string p = IniPath();
+        char buf[64];
+        WritePrivateProfileStringA("Rig", "CameraName", cameraName.c_str(), p.c_str());
+        snprintf(buf, sizeof(buf), "%d", cameraWidth);  WritePrivateProfileStringA("Rig", "CameraWidth", buf, p.c_str());
+        snprintf(buf, sizeof(buf), "%d", cameraHeight); WritePrivateProfileStringA("Rig", "CameraHeight", buf, p.c_str());
+        snprintf(buf, sizeof(buf), "%.3f", cameraPixelUm); WritePrivateProfileStringA("Rig", "CameraPixelUm", buf, p.c_str());
+        WritePrivateProfileStringA("Rig", "CameraColor", cameraColor ? "1" : "0", p.c_str());
+        snprintf(buf, sizeof(buf), "%.4f", plateScaleArcsecPx); WritePrivateProfileStringA("Rig", "PlateScaleArcsecPx", buf, p.c_str());
+    }
     // Phase 108: sets the resolution a run can lose to rotation.
     float  apertureMm = 203.0f;
+    // Phase 161.3: the central obstruction as a fraction of the aperture's
+    // diameter. CALIBRATE FOCUS turns the growth of a defocused image into
+    // focal-plane travel per step, and the size of the hole in that image
+    // is part of the sum. 0.34 is the 8SE's secondary baffle over its 203
+    // mm; a refractor is 0.
+    //   CentralObstruction=0.34
+    // UNVERIFIED(item 59): the 8SE's obstruction, measured on a defocused star (hole diameter over disc diameter)
+    float  centralObstruction = 0.34f;
     // Phase 77: hand each finished recording to AutoStakkert
     // automatically. Off by default - stacking is minutes of CPU and
     // should be opted into, not sprung on someone mid-session.
@@ -169,14 +233,56 @@ struct RigConfig {
     bool        derotationStop = false;
     bool        winJuposNames  = true;
 
+    // Phase 157.0c: an auto-acquire (PLANET LOCK) finds and calibrates on a
+    // wide frame, then returns to the profile's frame once it ends. Max
+    // 0 means the whole sensor.
+    bool        acquireWide     = true;
+    int         acquireWideMaxW = 0;
+    int         acquireWideMaxH = 0;
+
+    // Phase 162: the Moon map. Sections along one side of a quadrant; 0
+    // sizes them for the frame, so one always fits at any camera angle.
+    int         moonMapSectionsPerSide = 0;
+    // Lock on the surface before each section's run, and a focus sweep
+    // every so many sections (0 never). Starting figures, not measured.
+    bool        moonMapLock         = true;
+    int         moonMapRefocusEvery = 10;
+    float       moonMapSettleSec    = 8.0f;
+
+    // Phase 163: the Tonight tab's night plan for planets and stars. Each
+    // ticked target gets one visit in GOOD (45-60) or PRIME (60+): an
+    // overhead of slew + lock + focus, then this much imaging. The Sun
+    // limit is off at 90 (daylight allowed); the Sun distance is safety.
+    // Starting figures, not measured.
+    float       nightPlanVisitMin     = 20.0f;
+    float       nightPlanMinVisitMin  = 5.0f;
+    float       nightPlanSettleSec    = 20.0f;   // after a slew; the slew itself at SatSlewDegPerSec
+    float       nightPlanLockSec      = 180.0f;
+    float       nightPlanFocusSec     = 120.0f;
+    float       nightPlanSunMaxDeg    = 90.0f;
+    float       nightPlanSunAvoidDeg  = 30.0f;
+    float       nightPlanPassMarginSec = 120.0f;
+    // Plan only this many hours from now; 0 plans to astronomical dawn.
+    float       nightPlanHours         = 0.0f;
+
     // Phase 113: a sequence of runs. Starting figures, not measured ones.
     int         autorunRuns         = 10;
     float       autorunGapSec       = 15.0f;
     int         autorunRefocusEvery = 3;
     float       autorunMinAltDeg    = 20.0f;
     // Phase 114: the bar as a percentage of tonight's best. 0 never waits.
+    // UNVERIFIED(item 37): seeing figure logged beside the eye through a change in the sky
     int         autorunSeeingPct     = 80;
     float       autorunSeeingHoldSec = 180.0f;
+    // Phase 144: on Jupiter, a due focus sweep waits out a prime spell
+    // (the Red Spot near the meridian, a moon or shadow on the disc) for
+    // this many minutes at most. 0 never waits. A starting figure.
+    float       autorunPrimeDeferMin = 30.0f;
+    // 2026-11-24: RUNS is pressed centred and in focus, and that focuser
+    // position is the sequence's baseline. A refocus that fails, or ends
+    // further than this many steps from it, goes back to the baseline.
+    // UNVERIFIED(item 65): refocus results logged against the baseline over a sequence
+    int         runsFocusMaxDrift    = 2000;
     // Phase 128: near-Earth objects fainter than this stay off the sky
     // map. 16 is a guess at what the 8SE and the 678MC show in a few
     // seconds of video; the night will say.
@@ -249,6 +355,13 @@ struct RigConfig {
     // one is fitted. Everything ADC -- the preview arrow, the FOCUSER
     // readout and the Shift+A alignment window -- keys off this.
     bool adcFitted = false;
+    // Phase 168: where the zenith lies in the camera's frame, degrees
+    // clockwise from the frame's top, for the preview's RGB ALIGN. On an
+    // alt-az mount it is fixed to the camera: jog up in altitude and watch
+    // which way the target moves in the frame; the zenith is the opposite.
+    // 180 (zenith toward the bottom) is what RGB ALIGN always assumed.
+    //   CameraZenithAngleDeg=180
+    float cameraZenithAngleDeg = 180.0f;
 
     // Phase 12b: unprompted advice from the local LLM. Off by default --
     // it costs GPU time and not everyone wants a running commentary.
@@ -359,6 +472,34 @@ struct RigConfig {
     std::string leobenUrl;
     std::string leobenToken;
 
+    // Phase 165.2: where the weather comes from. internal = RadukCapture
+    // fetches it itself (Open-Meteo, 7Timer, NWS; through the Offline
+    // switch, never without a site); leoben = Leoben only, as before;
+    // both = internal, with Leoben standing in and a WXCMP line in the
+    // session log comparing the two; off = none. Unset: "both" when a
+    // LeobenUrl is set, else "internal" (core/SiteWeather.h).
+    //   WeatherSource=internal
+    std::string weatherSource;
+
+    // Phase 156.1: the unattended sky run's hard limits. It refuses to start
+    // until all three are set (core/SkyRun.h), and never widens them.
+    //   SkyHorizon=0:15,90:25,180:20,270:15   azimuth:lowest altitude, interpolated
+    //   SkySlewAltMax=85                      the highest altitude it may slew to
+    //   SkySlewAz=0..360                      the azimuth range (0..360: no limit,
+    //                                         set on purpose; 300..60 wraps north)
+    std::string skyHorizon, skySlewAltMax, skySlewAz;
+    // The star-field group's stars, from the owner's list, in his order:
+    //   SkyStars=Vega,Arcturus,Capella
+    // and the dark window: the run works while the Sun is below this.
+    //   SkyDarkSunAltDeg=-10
+    std::string skyStars;
+    double      skyDarkSunAltDeg = -10.0;
+    // Where the run, the PARK button and Dash park the tube: az:alt. The
+    // app converts it to RA/Dec for the moment, GoTos it, and turns
+    // tracking off. No default (phase 156.2a, the owner, 2026-11-21).
+    //   SkyParkAltAz=0:5
+    std::string skyParkAltAz;
+
     // Phase 141.1, the PHEMU event recording. The time server the PC
     // clock is checked against before and after an event (UDP 123), and
     // the name IMCCE's observation sheet gives this site and telescope:
@@ -366,6 +507,15 @@ struct RigConfig {
     //   TimeServer=pool.ntp.org
     //   PhemuSite=Home_8SE
     std::string timeServer = "pool.ntp.org";
+
+    // Phase 151.0. Offline=1: never try the internet (JPL, CelesTrak,
+    // IMCCE, an internet time server). Everything that needs it keeps
+    // what it has cached and says it is offline. Without it the app
+    // notices a missing network by itself and stops trying for ten
+    // minutes at a time. LAN hosts (Leoben, Ollama, a local time server)
+    // are unaffected.
+    //   Offline=0
+    int         offline = 0;
     std::string phemuSite  = "RadukCapture_8SE";
 
     // Phase 139. The focuser's backlash in steps: the knob's slack plus
@@ -382,6 +532,27 @@ struct RigConfig {
     //   FocuserOneSidedMoves=1
     int  focuserBacklashSteps = -1;
     bool focuserOneSidedMoves = true;
+    // Phase 161.2: how far a one-sided move goes past its target before
+    // coming back, in steps. It has only to exceed the knob's real slack;
+    // a larger figure costs a little time and nothing else. -1 (the
+    // default): three times the backlash figure, at least 1500.
+    //   FocuserOvershootSteps=-1
+    int  focuserOvershootSteps = -1;
+    // Phase 161.0a: the furthest one focuser command may travel, in steps.
+    // A longer move is refused and says so; the panel's GO TO asks for a
+    // second press and then makes it. Autofocus stays within this of
+    // where it started. The default is about two turns of the 8SE's knob.
+    // 0 turns the guard off.
+    //   FocuserMaxTravelSteps=12000
+    int  focuserMaxTravelSteps = 12000;
+    // Phase 145.4: which way every move ends, "out" (rising step numbers)
+    // or "in". Set it so the last travel pushes the 8SE's primary toward
+    // the corrector, against gravity; which that is depends on the EAF's
+    // mounting and reverse setting (the help says how to check).
+    std::string focuserFinalDirection = "out";
+    // Phase 145.3: after the coarse HFD sweep, a fine pass on the edge
+    // metric; 0 is the routine as it was before.
+    bool autofocusFineStage = true;
 
     // Phase 137. The Great Red Spot's System II longitude, measured on a
     // date, and its drift. Published figures disagree (Sky & Telescope
@@ -417,7 +588,11 @@ struct RigConfig {
         };
         wf("SiteLatDeg", siteLatDeg);
         wf("SiteLonDeg", siteLonDeg);
-        wf("PlateScaleArcsecPx", plateScaleArcsecPx);
+        wf("PlateScaleArcsecPx", plateScaleArcsecPx);   // the effective figure, for reading
+        wf("FocalLengthMm", focalLengthMm);
+        wf("FocalReducer", focalReducer);
+        wf("PlateScaleMeasuredArcsecPx", plateScaleMeasuredArcsecPx);
+        ws("TelescopeName", telescopeName);
         ws("FilterName", filterName);
         wf("FilterLowNm",  filterLowNm);
         wf("FilterHighNm", filterHighNm);
@@ -425,20 +600,43 @@ struct RigConfig {
         ws("RoiFollow", roiFollow ? "1" : "0");
         ws("DerotationStop", derotationStop ? "1" : "0");
         ws("WinJuposNames", winJuposNames ? "1" : "0");
+        ws("AcquireWide", acquireWide ? "1" : "0");
+        wf("AcquireWideMaxW", acquireWideMaxW);
+        wf("AcquireWideMaxH", acquireWideMaxH);
         wf("AutorunRuns", autorunRuns);
         wf("AutorunGapSec", autorunGapSec);
         wf("AutorunRefocusEvery", autorunRefocusEvery);
         wf("PointingMapApply", pointingMapApply);
         wf("AutorunMinAltDeg", autorunMinAltDeg);
+        wf("MoonMapSectionsPerSide", moonMapSectionsPerSide);
+        wf("MoonMapLock", moonMapLock ? 1 : 0);
+        wf("MoonMapRefocusEvery", moonMapRefocusEvery);
+        wf("MoonMapSettleSec", moonMapSettleSec);
+        wf("NightPlanVisitMin", nightPlanVisitMin);
+        wf("NightPlanMinVisitMin", nightPlanMinVisitMin);
+        wf("NightPlanSettleSec", nightPlanSettleSec);
+        wf("NightPlanLockSec", nightPlanLockSec);
+        wf("NightPlanFocusSec", nightPlanFocusSec);
+        wf("NightPlanSunMaxDeg", nightPlanSunMaxDeg);
+        wf("NightPlanSunAvoidDeg", nightPlanSunAvoidDeg);
+        wf("NightPlanPassMarginSec", nightPlanPassMarginSec);
+        wf("NightPlanHours", nightPlanHours);
         wf("AutorunSeeingPct", autorunSeeingPct);
         wf("AutorunSeeingHoldSec", autorunSeeingHoldSec);
+        wf("AutorunPrimeDeferMin", autorunPrimeDeferMin);
+        wf("RunsFocusMaxDrift", runsFocusMaxDrift);
         wf("FocuserBacklashSteps", focuserBacklashSteps);
         ws("FocuserOneSidedMoves", focuserOneSidedMoves ? "1" : "0");
+        wf("FocuserMaxTravelSteps", focuserMaxTravelSteps);
+        wf("FocuserOvershootSteps", focuserOvershootSteps);
+        ws("FocuserFinalDirection", focuserFinalDirection);
+        ws("AutofocusFineStage", autofocusFineStage ? "1" : "0");
         wf("GrsLonSys2", grsLonSys2);
         ws("GrsEpoch", grsEpoch);
         wf("GrsDriftDegPerMonth", grsDriftDegPerMonth);
         wf("NeoMagLimit", neoMagLimit);
         wf("ApertureMm", apertureMm);
+        wf("CentralObstruction", centralObstruction);
         ws("AutoStackOnStop", autoStackOnStop ? "1" : "0");
         ws("AutoStakkertPath", autoStakkertPath);
         wf("GuideRateArcsecPerSec", guideRateArcsecPerSec);
@@ -479,7 +677,7 @@ struct RigConfig {
                                    p.c_str());
         WritePrivateProfileStringA("Rig", "MountPort",
                                    mountPort.c_str(), p.c_str());
-        printf("[RigConfig] Saved %s\n", p.c_str());
+        raduk::core::CoreLog("[RigConfig] Saved %s\n", p.c_str());
     }
 
 public:   // IniPath: main.cpp keeps the last target in [Session] beside the rest
@@ -549,6 +747,7 @@ private:
         cfg.panelSnap             = rf("PanelSnap", 1.0) != 0.0;
         cfg.overlayTelemetry      = rf("OverlayTelemetry", 1.0) != 0.0;
         cfg.adcFitted             = rf("ADCFitted", 0.0) != 0.0;
+        cfg.cameraZenithAngleDeg  = (float)rf("CameraZenithAngleDeg", cfg.cameraZenithAngleDeg);
         cfg.advisoryEnabled       = rf("AdvisoryEnabled", 0.0) != 0.0;
         cfg.advisoryIntervalS     = (int)rf("AdvisoryIntervalS", 180.0);
         if (cfg.advisoryIntervalS < 30 || cfg.advisoryIntervalS > 3600)
@@ -591,7 +790,36 @@ private:
             GetPrivateProfileStringA("Rig", "SiteSource", "", sbuf, sizeof(sbuf), p.c_str());
             cfg.siteSource = sbuf[0] ? sbuf : (cfg.siteValid ? "manual" : "");
         }
-        cfg.plateScaleArcsecPx    = (float)rf("PlateScaleArcsecPx", cfg.plateScaleArcsecPx);
+        // Phase 149.0: the imaging train. PlateScaleArcsecPx is no longer
+        // read as a setting -- except once, to keep a figure someone set by
+        // hand: an old rig.ini whose value is more than 1% from the derived
+        // nominal one, with no measured key yet, becomes the measured one.
+        cfg.focalLengthMm  = (float)rf("FocalLengthMm", cfg.focalLengthMm);
+        cfg.focalReducer   = (float)rf("FocalReducer", cfg.focalReducer);
+        cfg.plateScaleMeasuredArcsecPx = (float)rf("PlateScaleMeasuredArcsecPx", -1.0);
+        cfg.telescopeName  = rs("TelescopeName", cfg.telescopeName);
+        cfg.cameraName     = rs("CameraName", cfg.cameraName);
+        cfg.cameraWidth    = (int)rf("CameraWidth", cfg.cameraWidth);
+        cfg.cameraHeight   = (int)rf("CameraHeight", cfg.cameraHeight);
+        cfg.cameraPixelUm  = (float)rf("CameraPixelUm", cfg.cameraPixelUm);
+        cfg.cameraColor    = rs("CameraColor", cfg.cameraColor ? "1" : "0") == "1";
+        if (!(cfg.focalLengthMm > 50.0f && cfg.focalLengthMm < 50000.0f)) cfg.focalLengthMm = 2032.0f;
+        if (!(cfg.focalReducer > 0.1f && cfg.focalReducer < 10.0f)) cfg.focalReducer = 1.0f;
+        if (cfg.cameraWidth <= 0 || cfg.cameraHeight <= 0 || cfg.cameraWidth > 65536 || cfg.cameraHeight > 65536) {
+            cfg.cameraWidth = 3840; cfg.cameraHeight = 2160;
+        }
+        if (!(cfg.cameraPixelUm > 0.5f && cfg.cameraPixelUm < 50.0f)) cfg.cameraPixelUm = 2.0f;
+        if (cfg.plateScaleMeasuredArcsecPx < 0.0f) {
+            const float legacy = (float)rf("PlateScaleArcsecPx", 0.0);
+            cfg.plateScaleMeasuredArcsecPx = 0.0f;
+            const double nominal = cfg.Train().NominalArcsecPx();
+            if (legacy > 0.01f && legacy < 20.0f && nominal > 0 &&
+                std::fabs(legacy - nominal) > 0.01 * nominal)
+                cfg.plateScaleMeasuredArcsecPx = legacy;
+        }
+        if (!(cfg.plateScaleMeasuredArcsecPx > 0.01f && cfg.plateScaleMeasuredArcsecPx < 20.0f))
+            cfg.plateScaleMeasuredArcsecPx = 0.0f;
+        cfg.ApplyTrain();
         cfg.filterName            = rs("FilterName", cfg.filterName);
         cfg.filterLowNm           = (float)rf("FilterLowNm",  cfg.filterLowNm);
         cfg.filterHighNm          = (float)rf("FilterHighNm", cfg.filterHighNm);
@@ -599,22 +827,59 @@ private:
         cfg.roiFollow             = rs("RoiFollow", cfg.roiFollow ? "1" : "0") == "1";
         cfg.derotationStop        = rs("DerotationStop", cfg.derotationStop ? "1" : "0") == "1";
         cfg.winJuposNames         = rs("WinJuposNames", cfg.winJuposNames ? "1" : "0") == "1";
+        cfg.acquireWide           = rs("AcquireWide", cfg.acquireWide ? "1" : "0") == "1";
+        cfg.acquireWideMaxW       = (int)rf("AcquireWideMaxW", cfg.acquireWideMaxW);
+        cfg.acquireWideMaxH       = (int)rf("AcquireWideMaxH", cfg.acquireWideMaxH);
+        if (cfg.acquireWideMaxW < 0) cfg.acquireWideMaxW = 0;
+        if (cfg.acquireWideMaxH < 0) cfg.acquireWideMaxH = 0;
         cfg.autorunRuns           = (int)rf("AutorunRuns", cfg.autorunRuns);
         cfg.autorunGapSec         = (float)rf("AutorunGapSec", cfg.autorunGapSec);
         cfg.autorunRefocusEvery   = (int)rf("AutorunRefocusEvery", cfg.autorunRefocusEvery);
         cfg.pointingMapApply      = (int)rf("PointingMapApply", cfg.pointingMapApply);
         if (cfg.pointingMapApply < 0 || cfg.pointingMapApply > 2) cfg.pointingMapApply = 0;
         cfg.autorunMinAltDeg      = (float)rf("AutorunMinAltDeg", cfg.autorunMinAltDeg);
+        cfg.moonMapSectionsPerSide = (int)rf("MoonMapSectionsPerSide", cfg.moonMapSectionsPerSide);
+        if (cfg.moonMapSectionsPerSide < 0 || cfg.moonMapSectionsPerSide > 12) cfg.moonMapSectionsPerSide = 0;
+        cfg.moonMapLock           = rf("MoonMapLock", cfg.moonMapLock ? 1 : 0) != 0;
+        cfg.moonMapRefocusEvery   = (int)rf("MoonMapRefocusEvery", cfg.moonMapRefocusEvery);
+        if (cfg.moonMapRefocusEvery < 0) cfg.moonMapRefocusEvery = 0;
+        cfg.moonMapSettleSec      = (float)rf("MoonMapSettleSec", cfg.moonMapSettleSec);
+        if (cfg.moonMapSettleSec < 4.0f) cfg.moonMapSettleSec = 4.0f;   // outlasts the GoTo's own 3 s
+        auto clampF = [](float v, float lo, float hi, float dflt) {
+            return (v >= lo && v <= hi) ? v : dflt;   // NaN fails both
+        };
+        cfg.nightPlanVisitMin    = clampF((float)rf("NightPlanVisitMin", cfg.nightPlanVisitMin), 2.0f, 240.0f, 20.0f);
+        cfg.nightPlanMinVisitMin = clampF((float)rf("NightPlanMinVisitMin", cfg.nightPlanMinVisitMin), 1.0f, 240.0f, 5.0f);
+        if (cfg.nightPlanMinVisitMin > cfg.nightPlanVisitMin) cfg.nightPlanMinVisitMin = cfg.nightPlanVisitMin;
+        cfg.nightPlanSettleSec   = clampF((float)rf("NightPlanSettleSec", cfg.nightPlanSettleSec), 0.0f, 600.0f, 20.0f);
+        cfg.nightPlanLockSec     = clampF((float)rf("NightPlanLockSec", cfg.nightPlanLockSec), 0.0f, 1800.0f, 180.0f);
+        cfg.nightPlanFocusSec    = clampF((float)rf("NightPlanFocusSec", cfg.nightPlanFocusSec), 0.0f, 1800.0f, 120.0f);
+        cfg.nightPlanSunMaxDeg   = clampF((float)rf("NightPlanSunMaxDeg", cfg.nightPlanSunMaxDeg), -90.0f, 90.0f, 90.0f);
+        cfg.nightPlanSunAvoidDeg = clampF((float)rf("NightPlanSunAvoidDeg", cfg.nightPlanSunAvoidDeg), 10.0f, 90.0f, 30.0f);
+        cfg.nightPlanPassMarginSec = clampF((float)rf("NightPlanPassMarginSec", cfg.nightPlanPassMarginSec), 0.0f, 1800.0f, 120.0f);
+        cfg.nightPlanHours       = clampF((float)rf("NightPlanHours", cfg.nightPlanHours), 0.0f, 24.0f, 0.0f);
         cfg.autorunSeeingPct      = (int)rf("AutorunSeeingPct", cfg.autorunSeeingPct);
         cfg.autorunSeeingHoldSec  = (float)rf("AutorunSeeingHoldSec", cfg.autorunSeeingHoldSec);
+        cfg.autorunPrimeDeferMin  = (float)rf("AutorunPrimeDeferMin", cfg.autorunPrimeDeferMin);
+        if (!(cfg.autorunPrimeDeferMin >= 0.0f) || cfg.autorunPrimeDeferMin > 120.0f) cfg.autorunPrimeDeferMin = 30.0f;
+        cfg.runsFocusMaxDrift     = (int)rf("RunsFocusMaxDrift", cfg.runsFocusMaxDrift);
+        if (cfg.runsFocusMaxDrift < 100 || cfg.runsFocusMaxDrift > 50000) cfg.runsFocusMaxDrift = 2000;
         cfg.focuserBacklashSteps  = (int)rf("FocuserBacklashSteps", cfg.focuserBacklashSteps);
         if (cfg.focuserBacklashSteps < -1 || cfg.focuserBacklashSteps > 20000) cfg.focuserBacklashSteps = -1;
         cfg.focuserOneSidedMoves  = rs("FocuserOneSidedMoves", cfg.focuserOneSidedMoves ? "1" : "0") == "1";
+        cfg.focuserMaxTravelSteps = (int)rf("FocuserMaxTravelSteps", cfg.focuserMaxTravelSteps);
+        if (cfg.focuserMaxTravelSteps < 0 || cfg.focuserMaxTravelSteps > 600000) cfg.focuserMaxTravelSteps = 12000;
+        cfg.focuserOvershootSteps = (int)rf("FocuserOvershootSteps", cfg.focuserOvershootSteps);
+        if (cfg.focuserOvershootSteps < -1 || cfg.focuserOvershootSteps > 20000) cfg.focuserOvershootSteps = -1;
+        cfg.focuserFinalDirection = rs("FocuserFinalDirection", cfg.focuserFinalDirection) == "in" ? "in" : "out";
+        cfg.autofocusFineStage    = rs("AutofocusFineStage", cfg.autofocusFineStage ? "1" : "0") == "1";
         cfg.grsLonSys2            = rf("GrsLonSys2", cfg.grsLonSys2);
         cfg.grsEpoch              = rs("GrsEpoch", cfg.grsEpoch);
         cfg.grsDriftDegPerMonth   = rf("GrsDriftDegPerMonth", cfg.grsDriftDegPerMonth);
         cfg.neoMagLimit           = (float)rf("NeoMagLimit", cfg.neoMagLimit);
         cfg.apertureMm            = (float)rf("ApertureMm", cfg.apertureMm);
+        cfg.centralObstruction    = (float)rf("CentralObstruction", cfg.centralObstruction);
+        if (!(cfg.centralObstruction >= 0.0f) || cfg.centralObstruction > 0.9f) cfg.centralObstruction = 0.34f;
         cfg.autoStackOnStop       = rs("AutoStackOnStop", cfg.autoStackOnStop ? "1" : "0") == "1";
         cfg.autoStakkertPath      = rs("AutoStakkertPath", cfg.autoStakkertPath);
         cfg.guideRateArcsecPerSec = (float)rf("GuideRateArcsecPerSec", cfg.guideRateArcsecPerSec);
@@ -632,7 +897,15 @@ private:
         cfg.wsLanOpen   = rs("WsLanOpen", "0") == "1";
         cfg.leobenUrl   = rs("LeobenUrl", "");
         cfg.leobenToken = rs("LeobenToken", "");
+        cfg.weatherSource = rs("WeatherSource", "");
+        cfg.skyHorizon    = rs("SkyHorizon", "");
+        cfg.skySlewAltMax = rs("SkySlewAltMax", "");
+        cfg.skySlewAz     = rs("SkySlewAz", "");
+        cfg.skyStars      = rs("SkyStars", "");
+        cfg.skyParkAltAz  = rs("SkyParkAltAz", "");
+        cfg.skyDarkSunAltDeg = rf("SkyDarkSunAltDeg", cfg.skyDarkSunAltDeg);
         cfg.timeServer  = rs("TimeServer", cfg.timeServer);
+        cfg.offline     = (int)rf("Offline", cfg.offline) != 0 ? 1 : 0;
         if (cfg.timeServer.empty()) cfg.timeServer = "pool.ntp.org";
         cfg.phemuSite   = rs("PhemuSite", cfg.phemuSite);
         if (cfg.phemuSite.empty()) cfg.phemuSite = "RadukCapture_8SE";
@@ -644,7 +917,7 @@ private:
         // phase exists to prevent.
         if (cfg.siteLatDeg < -90 || cfg.siteLatDeg > 90 ||
             cfg.siteLonDeg < -180 || cfg.siteLonDeg > 180) {
-            printf("[RigConfig] Site out of range (%.4f,%.4f) - treating as unset\n",
+            raduk::core::CoreLog("[RigConfig] Site out of range (%.4f,%.4f) - treating as unset\n",
                    cfg.siteLatDeg, cfg.siteLonDeg);
             cfg.siteLatDeg = 0.0;
             cfg.siteLonDeg = 0.0;
@@ -688,7 +961,7 @@ private:
             while (delta < -180.0) delta += 360.0;
             if (delta < 0) delta = -delta;
             if (delta > 20.0) {
-                printf("[RigConfig] WARNING: longitude %.2f is %.0f deg from the "
+                raduk::core::CoreLog("[RigConfig] WARNING: longitude %.2f is %.0f deg from the "
                        "timezone centre %.0f - the site or the clock is wrong\n",
                        cfg.siteLonDeg, delta, tzCentreLon);
             }
@@ -698,7 +971,7 @@ private:
         // screenshots; one decimal is about 11 km, which names a town
         // rather than a house, and is plenty to confirm the right site.
         if (cfg.siteValid) {
-            printf("[RigConfig] site=%.1f%c %.1f%c (%s) elev=%.0fm\n",
+            raduk::core::CoreLog("[RigConfig] site=%.1f%c %.1f%c (%s) elev=%.0fm\n",
                    cfg.siteLatDeg < 0 ? -cfg.siteLatDeg : cfg.siteLatDeg,
                    cfg.siteLatDeg < 0 ? 'S' : 'N',
                    cfg.siteLonDeg < 0 ? -cfg.siteLonDeg : cfg.siteLonDeg,
@@ -706,11 +979,11 @@ private:
                    cfg.siteSource.empty() ? "manual" : cfg.siteSource.c_str(),
                    cfg.siteElevationM);
         } else {
-            printf("[RigConfig] SITE NOT SET - alt/az tracking, the sky map and "
+            raduk::core::CoreLog("[RigConfig] SITE NOT SET - alt/az tracking, the sky map and "
                    "the ADC model all need one. Set SiteLatDeg and SiteLonDeg "
                    "in %s\n", p.c_str());
         }
-        printf("[RigConfig] scale=%.3f\"/px guide=%.1f\"/s port=%s (%s)\n",
+        raduk::core::CoreLog("[RigConfig] scale=%.3f\"/px guide=%.1f\"/s port=%s (%s)\n",
                cfg.plateScaleArcsecPx, cfg.guideRateArcsecPerSec,
                cfg.mountPort.empty() ? "auto" : cfg.mountPort.c_str(), p.c_str());
         return cfg;

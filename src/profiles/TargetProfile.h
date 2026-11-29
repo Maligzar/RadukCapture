@@ -29,11 +29,7 @@
 
 #include <string>
 #include <cstdio>
-#ifdef RADUK_EMULATOR
-#  include "ASICamera2Stub.h"
-#else
-#  include "ASICamera2.h"
-#endif
+#include "../core/PixelFormat.h"   // phase 149.0b: no vendor header here any more
 
 namespace raduk::profiles {
 
@@ -123,6 +119,7 @@ struct CameraRails {
             r.why = "lucky imaging: under a millisecond oversamples the "
                     "seeing, over fifty blurs the rotation";
             r.advisory = true;
+            // UNVERIFIED(item 35): where AE settles on a real planet, and the sharpness and noise there
             r.expKneeMs = 20.0; r.gainKnee = 350;
             // A planet wants HCG. The Moon and the focus profiles sit
             // below it on purpose, and a floor would snap them up.
@@ -162,6 +159,11 @@ struct TargetProfile {
     std::string name;
     std::string filename;
     std::string targetType;  // "planet", "moon", "dso", "star"
+    // The camera these settings were made for, as the SDK names it
+    // ("ZWO ASI678MC"). Empty = any camera. Selecting a profile for a
+    // target prefers one whose camera is the one connected, so a second
+    // camera can carry its own settings for the same target.
+    std::string camera;
 
     // ── Phase 100: the rail this profile is held to ────────────
     //
@@ -203,7 +205,9 @@ struct TargetProfile {
     // STARTING POINTS from amateur practice for an 8-inch at f/10, not
     // measurements; clear-night item 55 (the exposure ladder) is how to
     // set them, in the profile's .ini under [exposure_band].
+    // UNVERIFIED(item 55): the exposure ladder sets each target's floor
     double      bandFloorMs  = 0.0;
+    // UNVERIFIED(item 55): the exposure ladder sets each target's ceiling
     double      bandCeilMs   = 0.0;
     bool HasBand() const { return bandFloorMs > 0.0 && bandCeilMs > bandFloorMs; }
 
@@ -234,7 +238,11 @@ struct TargetProfile {
     int         roiWidth     = 1280;
     int         roiHeight    = 960;
     int         binning      = 1;
-    ASI_IMG_TYPE imgType     = ASI_IMG_RAW8;
+    raduk::core::ImageType imgType = raduk::core::ImageType::Raw8;   // phase 149.0b
+    // The file format version this profile was read from (phase 149.0b):
+    // 1 means it still carries ZWO's integer and is rewritten at
+    // version 2 on its next save. Not saved itself.
+    int         formatVersionRead = raduk::core::kProfileFormatVersion;
 
     // ── Focuser ────────────────────────────────────────────────
     int         focusPosition = CameraRails::EAF_SAFE_DEFAULT;
@@ -323,7 +331,7 @@ inline TargetProfile DefaultJupiter() {
     p.roiWidth    = 640;
     p.roiHeight   = 480;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.limitValue  = 5000;      // ~60s at 80fps — plenty for lucky imaging
     p.limitType   = "frames";
     p.filePrefix  = "Jupiter_";
@@ -355,7 +363,7 @@ inline TargetProfile DefaultSaturn() {
     p.roiWidth    = 640;
     p.roiHeight   = 480;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.limitValue  = 5000;
     p.limitType   = "frames";
     p.filePrefix  = "Saturn_";
@@ -386,7 +394,7 @@ inline TargetProfile DefaultMars() {
     p.roiWidth    = 640;
     p.roiHeight   = 480;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.limitValue  = 5000;
     p.limitType   = "frames";
     p.filePrefix  = "Mars_";
@@ -417,7 +425,7 @@ inline TargetProfile DefaultVenus() {
     p.roiWidth    = 640;
     p.roiHeight   = 480;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.limitValue  = 3000;
     p.limitType   = "frames";
     p.filePrefix  = "Venus_";
@@ -452,7 +460,7 @@ inline TargetProfile DefaultMercury() {
     p.roiWidth    = 640;
     p.roiHeight   = 480;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.focusPosition = 168800;
     p.limitValue  = 3000;
     p.limitType   = "frames";
@@ -480,7 +488,7 @@ inline TargetProfile DefaultUranus() {
     p.roiWidth    = 640;
     p.roiHeight   = 480;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.focusPosition = 168800;
     p.limitValue  = 2000;
     p.limitType   = "frames";
@@ -508,7 +516,7 @@ inline TargetProfile DefaultNeptune() {
     p.roiWidth    = 640;
     p.roiHeight   = 480;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.focusPosition = 168800;
     p.limitValue  = 1500;
     p.limitType   = "frames";
@@ -538,7 +546,7 @@ inline TargetProfile DefaultMoon() {
     p.roiWidth    = 1920;
     p.roiHeight   = 1080;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.limitValue  = 500;
     p.limitType   = "frames";
     p.filePrefix  = "Moon_";
@@ -566,15 +574,15 @@ inline TargetProfile DefaultDSO() {
     p.wbBlue      = 47;
     p.usbBandwidth = 80;
     p.highSpeed   = false;     // no need for high speed — long subs
-    p.roiWidth    = 3840;
-    p.roiHeight   = 2160;      // full sensor for maximum field
+    p.roiWidth    = 0;         // 0 = the full sensor, whatever the camera
+    p.roiHeight   = 0;         // (phase 149.0)
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW16;  // 16-bit for stacking headroom
+    p.imgType     = raduk::core::ImageType::Raw16;  // 16-bit for stacking headroom
     p.limitType   = "time";
     p.limitValue  = 1800;      // 30 min session = many 60s subs
     p.filePrefix  = "DSO_";
     p.histogram_target = "10-30% peak (faint DSO)";
-    p.notes = "RAW16 for stacking. Full sensor 3840x2160. "
+    p.notes = "RAW16 for stacking. Full sensor. "
               "HCG active at gain 300 (0.8e read noise). "
               "60s subs at a Bortle 4 site is a good starting point. "
               "Dark frames at same gain/temp improve stack quality. "
@@ -598,7 +606,7 @@ inline TargetProfile DefaultStar() {
     p.roiWidth    = 640;
     p.roiHeight   = 480;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.limitValue  = 500;
     p.limitType   = "frames";
     p.filePrefix  = "Star_";
@@ -629,7 +637,7 @@ inline TargetProfile DefaultPlanetFocus() {
     p.roiWidth    = 1920;
     p.roiHeight   = 1080;
     p.binning     = 1;
-    p.imgType     = ASI_IMG_RAW8;
+    p.imgType     = raduk::core::ImageType::Raw8;
     p.limitValue  = 0;         // no capture limit — focus mode only
     p.limitType   = "frames";
     p.filePrefix  = "Focus_";

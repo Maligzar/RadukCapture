@@ -114,8 +114,6 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
 .moon-phase-icon { width:56px; height:56px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#c8d8e8,#4a6070); position:relative; flex-shrink:0; }
 .moon-phase-icon .shadow { position:absolute; inset:0; border-radius:50%; }
 .moon-info .mi-phase{font-size:13px;font-weight:600;color:var(--d-text-bright)}.moon-info .mi-illum{font-family:'Space Mono',monospace;font-size:11px;color:var(--d-text-dim);margin-top:2px}.moon-info .mi-rise{font-size:20px;color:var(--d-text-dim);margin-top:3px}
-.nasa-event { padding:9px 11px; background:color-mix(in srgb, var(--deep) 80%, transparent); border:1px solid var(--d-border); border-left:3px solid var(--d-purple); margin-bottom:5px; }
-.nasa-event .ne-title{font-size:12px;font-weight:600;color:var(--d-text-bright)}.nasa-event .ne-date{font-family:'Space Mono',monospace;font-size:10px;color:var(--d-purple);margin-top:2px}.nasa-event .ne-desc{font-size:10px;color:var(--d-text-dim);margin-top:3px;line-height:1.5}
 .notice { padding:7px 11px; border-left:3px solid; background:color-mix(in srgb, var(--deep) 60%, transparent); margin-bottom:5px; font-size:10px; line-height:1.5; }
 .notice-clear{border-color:var(--d-green)}.notice-warn{border-color:var(--d-amber)}.notice-danger{border-color:var(--d-red)}
 .notice .n-header{font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:10px;margin-bottom:2px}
@@ -170,6 +168,11 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
 .rc-ctrl-btn.green { border-color:var(--d-green);  color:var(--d-green);   background:color-mix(in srgb, var(--live) 7%, transparent); }
 .rc-ctrl-btn.red   { border-color:var(--d-red);    color:var(--d-red);     background:color-mix(in srgb, var(--fault) 7%, transparent); }
 .rc-ctrl-btn:hover { filter:brightness(1.3); }
+/* Phase 157.0e: the focuser-trust card */
+.rc-trust { margin:6px 10px 4px; padding:6px 8px; border:1px solid var(--d-amber); border-radius:2px; }
+.rc-trust[hidden] { display:none; }
+.rc-trust-head { font-family:'Space Mono',monospace; font-size:9px; letter-spacing:1px; color:var(--d-amber); margin-bottom:2px; }
+.rc-trust-text { font-size:10px; line-height:1.35; color:var(--d-text-dim); padding:2px 0; }
 .rc-ctrl-btn.active { filter:brightness(1.5); }
 
 .rc-row { display:flex; align-items:center; justify-content:space-between; padding:5px 10px; border-bottom:1px solid rgba(13,32,53,.6); font-family:'Space Mono',monospace; font-size:11px; }
@@ -765,39 +768,45 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
     <div class="panel">
       <div class="panel-title">☁ SKY CONDITIONS</div>
       <div id="conditionBars">
-        <div class="condition-row"><div class="cond-label">CLOUD COVER</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-cloud" style="width:15%"></div></div><div class="cond-val" id="val-cloud" style="color:var(--d-green)">15%</div></div>
-        <div class="condition-row"><div class="cond-label">TRANSPARENCY</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-trans" style="width:82%"></div></div><div class="cond-val" id="val-trans" style="color:var(--d-green)">8.2/10</div></div>
-        <div class="condition-row"><div class="cond-label">SEEING</div><div class="cond-bar-wrap"><div class="cond-bar bar-warn" id="bar-see" style="width:60%"></div></div><div class="cond-val" id="val-see" style="color:var(--d-amber)">2.8″</div></div>
-        <div class="condition-row"><div class="cond-label">HUMIDITY</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-hum" style="width:22%"></div></div><div class="cond-val" id="val-hum" style="color:var(--d-green)">22%</div></div>
-        <div class="condition-row"><div class="cond-label">WIND</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-wind" style="width:30%"></div></div><div class="cond-val" id="val-wind" style="color:var(--d-green)">8 mph</div></div>
-        <div class="condition-row"><div class="cond-label">TEMP</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-temp" style="width:55%"></div></div><div class="cond-val" id="val-temp" style="color:var(--d-green)">62°F</div></div>
-        <div class="condition-row"><div class="cond-label">DEW POINT</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-dew" style="width:15%"></div></div><div class="cond-val" id="val-dew" style="color:var(--d-green)">28°F</div></div>
-        <div class="condition-row"><div class="cond-label">SMOKE/AQI</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-aqi" style="width:28%"></div></div><div class="cond-val" id="val-aqi" style="color:var(--d-green)">AQI 42</div></div>
+        <div class="condition-row"><div class="cond-label">CLOUD COVER</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-cloud" style="width:15%"></div></div><div class="cond-val" id="val-cloud" style="color:var(--d-green)">--</div></div>
+        <div class="condition-row"><div class="cond-label">TRANSPARENCY</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-trans" style="width:82%"></div></div><div class="cond-val" id="val-trans" style="color:var(--d-green)">--</div></div>
+        <div class="condition-row"><div class="cond-label">SEEING</div><div class="cond-bar-wrap"><div class="cond-bar bar-warn" id="bar-see" style="width:60%"></div></div><div class="cond-val" id="val-see" style="color:var(--d-amber)">--</div></div>
+        <div class="condition-row"><div class="cond-label">HUMIDITY</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-hum" style="width:22%"></div></div><div class="cond-val" id="val-hum" style="color:var(--d-green)">--</div></div>
+        <div class="condition-row"><div class="cond-label">WIND</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-wind" style="width:30%"></div></div><div class="cond-val" id="val-wind" style="color:var(--d-green)">--</div></div>
+        <div class="condition-row"><div class="cond-label">TEMP</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-temp" style="width:55%"></div></div><div class="cond-val" id="val-temp" style="color:var(--d-green)">--</div></div>
+        <div class="condition-row"><div class="cond-label">DEW POINT</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-dew" style="width:15%"></div></div><div class="cond-val" id="val-dew" style="color:var(--d-green)">--</div></div>
+        <div class="condition-row"><div class="cond-label">SMOKE/AQI</div><div class="cond-bar-wrap"><div class="cond-bar bar-good" id="bar-aqi" style="width:28%"></div></div><div class="cond-val" id="val-aqi" style="color:var(--d-green)">--</div></div>
       </div>
       <div class="weather-grid">
-        <div class="weather-cell"><div class="wc-label">PRESSURE</div><div class="wc-val" id="wc-pressure">29.92</div><div class="wc-sub">inHg</div></div>
-        <div class="weather-cell"><div class="wc-label">VISIBILITY</div><div class="wc-val" id="wc-vis">10+ mi</div><div class="wc-sub">EXCELLENT</div></div>
+        <div class="weather-cell"><div class="wc-label">PRESSURE</div><div class="wc-val" id="wc-pressure">--</div><div class="wc-sub">inHg</div></div>
+        <div class="weather-cell"><div class="wc-label">VISIBILITY</div><div class="wc-val" id="wc-vis">--</div><div class="wc-sub">EXCELLENT</div></div>
         <div class="weather-cell"><div class="wc-label">SUNSET</div><div class="wc-val" id="wc-sunset">--:--</div><div class="wc-sub">LOCAL <span class="tz-abbr"></span></div></div>
         <div class="weather-cell"><div class="wc-label">ASTRO DARK</div><div class="wc-val" id="wc-dark">--:--</div><div class="wc-sub">LOCAL <span class="tz-abbr"></span></div></div>
       </div>
+      <!-- Phase 165.4: where the reading came from, a refresh, and Open-Meteo's credit (CC BY 4.0). -->
+      <div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:9px;font-family:'Space Mono',monospace;color:var(--d-text-dim)">
+        <span id="wxSourceNote" style="flex:1">--</span>
+        <button class="hist-btn" id="wxRefresh" onclick="wxRefresh()" title="Fetch the weather again (the app's, when connected)">↻</button>
+      </div>
+      <div style="font-size:9px;color:var(--d-text-dim);margin-top:2px">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:var(--d-text-dim)">Open-Meteo.com</a></div>
     </div>
     <div class="panel">
       <div class="panel-title">💨 WIND</div>
       <div class="wind-compass-wrap">
         <canvas id="windCompass" width="90" height="90"></canvas>
         <div>
-          <div class="ws-speed" id="wind-speed">8</div><div class="ws-unit">mph sustained</div>
-          <div class="ws-dir" id="wind-dir">W · 270°</div>
-          <div class="ws-gust" id="wind-gust">Gusts: 12 mph</div>
-          <div id="wind-gust-gap" style="font-size:10px;color:var(--d-text-dim);margin-top:2px;font-family:'Space Mono',monospace">GAP: 4 mph</div>
-          <div id="wind-suitability" style="font-size:11px;color:var(--d-green);margin-top:5px">✓ Suitable for imaging</div>
+          <div class="ws-speed" id="wind-speed">--</div><div class="ws-unit">mph sustained</div>
+          <div class="ws-dir" id="wind-dir">--</div>
+          <div class="ws-gust" id="wind-gust">Gusts: --</div>
+          <div id="wind-gust-gap" style="font-size:10px;color:var(--d-text-dim);margin-top:2px;font-family:'Space Mono',monospace">GAP: --</div>
+          <div id="wind-suitability" style="font-size:11px;color:var(--d-text-dim);margin-top:5px">--</div>
         </div>
       </div>
-      <!-- Wind Stability Score (Star Machine Protocol) -->
+      <!-- Wind Stability Score (Dash's rule of thumb; phase 166.3 took out the one-telescope deductions) -->
       <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--d-border)">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-          <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--d-text-dim)">WIND STABILITY SCORE</div>
-          <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--d-text-dim)" id="wind-score-tier">8SE · f/10</div>
+          <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--d-text-dim)" title="Dash's own rule of thumb from wind and gusts; the app's verdict will replace it (165.3)">WIND STABILITY SCORE</div>
+          <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--d-text-dim)" id="wind-score-tier"></div>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
           <div style="font-family:'Space Mono',monospace;font-size:26px;line-height:1;font-weight:700" id="wind-stability-score">—</div>
@@ -845,16 +854,9 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
       <div style="text-align:center;margin-top:7px;font-size:10px;color:var(--d-text-dim);font-family:'Space Mono',monospace" id="skyTime">UPDATING...</div>
     </div>
 
-    <div style="display:flex;gap:1px;flex:0 0 auto">
-      <div class="panel" style="flex:1;min-width:0">
-        <div class="panel-title">🚀 NASA / EVENTS</div>
-        <div id="nasaEvents"></div>
-      </div>
-      <div class="panel" style="flex:1;min-width:0">
-        <div class="panel-title">✈ FAA / WILDFIRE</div>
-        <div id="faaNotices"></div>
-      </div>
-    </div>
+    <!-- Phase 166.3: the NASA / EVENTS and FAA / WILDFIRE panels were fixed
+         lists made up in this page (an ISS pass "tonight", "no active TFRs"),
+         not data. Dash shows only what the app knows, so they are gone. -->
 
   </div>
 
@@ -880,11 +882,9 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
 </div>
 <div class="data-sources">
   <div style="font-size:19px;color:var(--d-text-dim);letter-spacing:1px;margin-right:6px;font-family:'Space Mono',monospace">DATA:</div>
-  <div class="ds-item"><span class="status-dot ok"></span>OPEN-METEO</div>
-  <div class="ds-item"><span class="status-dot ok"></span>NASA DONKI</div>
-  <div class="ds-item"><span class="status-dot ok"></span>MOON CALC</div>
-  <div class="ds-item"><span class="status-dot ok"></span>STELLARIUM</div>
-  <div class="ds-item"><span class="status-dot warn"></span>FAA NOTAM</div>
+  <!-- Phase 166.3: these were status lights fixed in the page (NASA DONKI,
+       STELLARIUM and FAA NOTAM shown as answering, though nothing asked
+       them). The weather card says its real source. -->
   <div class="ds-item" style="margin-left:auto">LAST UPDATE: <span id="lastUpdate" style="color:var(--d-accent);font-family:'Space Mono',monospace">--:--</span></div>
 </div>
 </div>
@@ -952,11 +952,23 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
       <div class="rc-row"><span class="rk">POSITION</span><span class="rv" id="rcEAFPos">--</span></div>
       <div class="rc-row"><span class="rk">TEMPERATURE</span><span class="rv" id="rcEAFTemp">--</span></div>
       <div class="rc-row"><span class="rk">STATUS</span><span class="rv-dim" id="rcEAFStatus">--</span></div>
+      <!-- Phase 157.0e: the focuser came back with a number that disagrees
+           with the one saved. Shown only then; absolute moves wait for this. -->
+      <div class="rc-trust" id="rcEAFTrust" hidden>
+        <div class="rc-trust-head">POSITION IN DOUBT</div>
+        <div class="rc-row"><span class="rk">SAVED</span><span class="rv" id="rcEAFTrustSaved">--</span></div>
+        <div class="rc-row"><span class="rk">REPORTS</span><span class="rv" id="rcEAFTrustNow">--</span></div>
+        <div class="rc-trust-text" id="rcEAFTrustText"></div>
+        <div class="rc-btn-row" style="padding:4px 0 0">
+          <button class="rc-ctrl-btn green" id="rcEAFTrustRestore" onclick="rcFocuserTrust('restore')">PUT BACK --</button>
+          <button class="rc-ctrl-btn amber" id="rcEAFTrustAccept" onclick="rcFocuserTrust('accept')">KEEP --</button>
+        </div>
+      </div>
     </div>
 
     <!-- Mount telemetry -->
     <div class="rc-panel" style="flex:0 0 auto">
-      <div class="rc-title"><div class="rc-dot rc-dot-idle" id="rcDotMount"></div>MOUNT — CELESTRON 8SE</div>
+      <div class="rc-title"><div class="rc-dot rc-dot-idle" id="rcDotMount"></div>MOUNT</div>
       <div class="rc-row"><span class="rk">RA</span><span class="rv" id="rcRA">--h --m --s</span></div>
       <div class="rc-row"><span class="rk">DEC</span><span class="rv" id="rcDEC">+-- -- --</span></div>
       <div class="rc-row"><span class="rk">TRACKING</span><span class="rv-dim" id="rcTracking">--</span></div>
@@ -1182,6 +1194,62 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
         </div>
       </div>
 
+      <!-- Phase 162: the Moon map. The same commands as the app's Moon map
+           window (Y): green is captured, amber is wanted and in sunlight,
+           faint amber is on the terminator, dark is not lit tonight. -->
+      <div class="rc-ctrl-section" style="padding-bottom:6px">
+        <div class="rc-ctrl-section-title">MOON MAP</div>
+        <div class="rc-row"><span class="rk">PROJECT</span><span class="rv" id="rcMoonName">--</span></div>
+        <div class="rc-row"><span class="rk">SECTIONS</span><span class="rv" id="rcMoonCount">--</span></div>
+        <div class="rc-row"><span class="rk">STATE</span><span class="rv-dim" id="rcMoonState">--</span></div>
+        <div class="rc-row"><span class="rk">PICKED</span><span class="rv" id="rcMoonPicked">--</span></div>
+        <div id="rcMoonGrid" data-ready="0" style="display:grid;gap:1px;width:min(100%,260px);aspect-ratio:1;margin:6px auto;border-radius:50%;overflow:hidden"></div>
+        <div class="rc-btn-row" style="padding:0 0 4px">
+          <button class="rc-ctrl-btn green" id="rcMoonStart" onclick="rcSendCmd('moonmap','START')" title="Capture every wanted section in sunlight, or stop" style="flex:2">▶ START</button>
+          <button class="rc-ctrl-btn cyan"  id="rcMoonGoto"  onclick="rcSendCmd('moonmap','GOTO')"  title="Slew to the picked section; RECORD then files the run under it">GOTO</button>
+          <button class="rc-ctrl-btn cyan"  id="rcMoonMark"  onclick="rcSendCmd('moonmap','MARK')"  title="Mark the picked section captured">MARK</button>
+          <button class="rc-ctrl-btn red"   id="rcMoonClear" onclick="rcSendCmd('moonmap','CLEAR')" title="Forget the picked section's captures">CLEAR</button>
+        </div>
+        <div class="rc-btn-row" style="padding:0">
+          <button class="rc-ctrl-btn amber" id="rcMoonNew"  onclick="rcMoonNew()" title="Start a new map, sized for the Moon profile's frame. The current one is kept">NEW PROJECT</button>
+        </div>
+      </div>
+
+      <!-- Phase 163: the night plan for planets and stars. The same commands
+           as the GoTo panel's Tonight tab: tick targets, PLAN, then RUN.
+           Each visit is placed while its target is in GOOD (45-60 deg) or
+           PRIME (60 deg and up), around the passes ticked on Passes. -->
+      <div class="rc-ctrl-section" style="padding-bottom:6px" id="rcNightSection">
+        <div class="rc-ctrl-section-title">NIGHT PLAN</div>
+        <div class="rc-row"><span class="rk">STATE</span><span class="rv-dim" id="rcNightState">--</span></div>
+        <div class="rc-btn-row" style="padding:0 0 4px">
+          <select id="rcNightPick" title="Planets and stars that reach 45 deg before dawn" style="flex:2;min-width:0;background:var(--d-panel);color:var(--d-text);border:1px solid var(--d-border);border-radius:4px"></select>
+          <button class="rc-ctrl-btn cyan" id="rcNightTick" onclick="rcNightTickPicked()" title="Tick the picked target for the plan">TICK</button>
+        </div>
+        <div id="rcNightTicked" style="display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px"></div>
+        <div class="rc-btn-row" style="padding:0 0 4px">
+          <button class="rc-ctrl-btn amber" id="rcNightPlan"  onclick="rcSendCmd('nightplan','PLAN')"  title="Place each ticked target in its GOOD or PRIME time">PLAN</button>
+          <button class="rc-ctrl-btn green" id="rcNightRun"   onclick="rcSendCmd('nightplan','RUN')"   title="Run the plan, or stop it" style="flex:2">&#9654; RUN</button>
+          <button class="rc-ctrl-btn cyan"  id="rcNightPause" onclick="rcSendCmd('nightplan','PAUSE')" title="Pause to stay on the target as long as you like; CONTINUE plans the rest again from the sky then">PAUSE</button>
+          <button class="rc-ctrl-btn red"   id="rcNightClear" onclick="rcSendCmd('nightplan','CLEAR')" title="Untick everything and forget the plan">CLEAR</button>
+        </div>
+        <div id="rcNightRows" style="font-size:11px;line-height:1.35"></div>
+      </div>
+
+      <!-- Phase 156.2a: the unattended sky run. The app runs the night
+           (core/SkyRun.h); Dash starts it, shows it and stops it. -->
+      <div class="rc-ctrl-section" style="padding-bottom:6px;display:none" id="rcSkyRunSection">
+        <div class="rc-ctrl-section-title">SKY RUN</div>
+        <div class="rc-row"><span class="rk">STATE</span><span class="rv-dim" id="rcSkyRunState">--</span></div>
+        <div id="rcSkyRunStep" style="font-size:11px;margin:2px 0"></div>
+        <div id="rcSkyRunRefusals" style="font-size:11px;color:var(--d-red);margin:2px 0"></div>
+        <div class="rc-btn-row" style="padding:0 0 4px">
+          <button class="rc-ctrl-btn green" id="rcSkyRunStart" onclick="rcSendCmd('skyrun_start','all')" title="Check the rig, wait for the dark window, then run every test group that applies, and park at the end" style="flex:2">&#9654; SKY RUN</button>
+          <button class="rc-ctrl-btn red" id="rcSkyRunStop" onclick="rcSendCmd('skyrun_stop','')" title="Stop the run and park; what is left is not reached">STOP</button>
+        </div>
+        <div id="rcSkyRunRows" style="font-size:11px;line-height:1.35"></div>
+      </div>
+
       <!-- Mount jog -->
       <div class="rc-ctrl-section" style="padding-bottom:6px">
         <div class="rc-ctrl-section-title">MOUNT JOG</div>
@@ -1195,6 +1263,12 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
           <div></div>
           <button class="rc-ctrl-btn cyan" style="flex:none;width:32px;height:28px;padding:0" onclick="rcSendCmd('jog','S')">S</button>
           <div></div>
+        </div>
+        <!-- Phase 156.2a: park, a slew to rig.ini SkyParkAltAz, then tracking off.
+             Two taps, because a phone in a pocket should not move the scope. -->
+        <div id="rcParkRow" style="display:none;text-align:center;margin-top:4px">
+          <button class="rc-ctrl-btn amber" id="rcParkBtn" style="flex:none;width:120px;height:26px" onclick="rcParkPress()" title="Slew to the park position (rig.ini SkyParkAltAz), then tracking off">PARK</button>
+          <div id="rcParkState" style="font-size:10px;margin-top:3px;color:var(--d-text-dim)"></div>
         </div>
       </div>
     </div>
@@ -1513,8 +1587,8 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
       <div style="font-family:'Space Mono',monospace;font-size:18px;letter-spacing:2px;color:var(--d-text-dim);margin-bottom:8px">SOURCE COMPARISON</div>
       <div id="fcastSourceCompare" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px"></div>
 
-      <!-- Wind Stability Score (Star Machine Protocol) -->
-      <div style="font-family:'Space Mono',monospace;font-size:18px;letter-spacing:2px;color:var(--d-text-dim);margin-bottom:6px">💨 WIND STABILITY SCORE — 8SE STAR MACHINE PROTOCOL</div>
+      <!-- Wind Stability Score (Dash's rule of thumb; phase 166.3 took out the one-telescope deductions) -->
+      <div style="font-family:'Space Mono',monospace;font-size:18px;letter-spacing:2px;color:var(--d-text-dim);margin-bottom:6px">💨 WIND STABILITY SCORE (DASH'S RULE OF THUMB)</div>
       <div id="fcastWindStability" style="margin-bottom:16px"></div>
 
       <!-- Hourly imaging score -->
@@ -1876,6 +1950,107 @@ const apexStorage = {
 // Default location is unset — user configures via the location panel
 const DEFAULT_LAT=0.0, DEFAULT_LON=0.0, DEFAULT_LABEL="SET YOUR LOCATION";
 let LAT=DEFAULT_LAT, LON=DEFAULT_LON;
+// Phase 165.4 (and 151.4, rule 7): Dash asks the internet for nothing unless a
+// location is set and the app does not say it is offline (rig.ini Offline=1).
+// With the app connected and holding a fresh reading (165.2), the conditions
+// panel shows the app's weather and fetches none of its own.
+let rcWx = null, rcWxAt = 0, rcWxShown = -1, rcNetOffline = false;
+function dashLocationSet(){ return !(LAT === DEFAULT_LAT && LON === DEFAULT_LON); }
+function rcTelemetryLive(){ return rcWxAt > 0 && Date.now() - rcWxAt < 30000; }
+function dashMayFetch(){
+  if (!dashLocationSet()) return 'no location';
+  if (rcTelemetryLive() && rcNetOffline) return 'offline';
+  return '';
+}
+function rcAppWeather(){ return (rcWx && rcWx.wx_fresh && rcTelemetryLive()) ? rcWx : null; }
+function rcTakeWeather(d){
+  if (!('wx_configured' in d)) return;        // an app from before 3.3.36
+  rcWx = d; rcWxAt = Date.now(); rcNetOffline = !!d.net_offline;
+  if (d.wx_fresh && d.wx_fetched_unix !== rcWxShown) {
+    rcWxShown = d.wx_fetched_unix;
+    try { fetchWeather(); } catch(e) {}
+  }
+}
+// Phase 156.2a: the SKY RUN card. `skyrun_rows` is "group|target|status|detail"
+// rows joined by ';'. Text is set with textContent, never as HTML.
+const RC_SKY_ACTIVE = ['waiting-dark', 'running', 'holding', 'parking'];
+const RC_SKY_COLOUR = { passed: 'var(--d-green)', collected: 'var(--d-accent)', failed: 'var(--d-red)',
+  'aborted-stall': 'var(--d-red)', clouded: 'var(--d-amber)', running: 'var(--d-accent)' };
+function rcRenderSkyRun(data){
+  const sec = document.getElementById('rcSkyRunSection');
+  if (!sec) return;
+  if (typeof data.skyrun_phase !== 'string') { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  const phase = data.skyrun_phase;
+  const names = { idle: 'not started', refused: 'refused', 'waiting-dark': 'waiting for the dark window',
+    running: 'running', holding: 'holding', parking: 'parking', done: 'done' };
+  const st = document.getElementById('rcSkyRunState');
+  st.textContent = (names[phase] || phase) + (phase === 'done' && data.skyrun_reason ? ': ' + data.skyrun_reason : '');
+  st.className = RC_SKY_ACTIVE.includes(phase) ? 'rv-green' : 'rv-dim';
+  document.getElementById('rcSkyRunStep').textContent = RC_SKY_ACTIVE.includes(phase) ? (data.skyrun_step || '') : '';
+  const ref = document.getElementById('rcSkyRunRefusals');
+  ref.textContent = phase === 'refused' && data.skyrun_refusals ? 'Not started: ' + data.skyrun_refusals : '';
+  const active = RC_SKY_ACTIVE.includes(phase);
+  document.getElementById('rcSkyRunStart').disabled = active;
+  document.getElementById('rcSkyRunStop').disabled = !active || phase === 'parking';
+  const box = document.getElementById('rcSkyRunRows');
+  box.textContent = '';
+  (data.skyrun_rows || '').split(';').filter(r => r).forEach(r => {
+    const [group, target, status, detail] = r.split('|');
+    const line = document.createElement('div');
+    line.className = 'rc-skyrun-row';
+    const head = document.createElement('span');
+    head.textContent = group + ' on ' + target + ': ';
+    const stat = document.createElement('span');
+    stat.textContent = status;
+    stat.style.color = RC_SKY_COLOUR[status] || 'var(--d-text-dim)';
+    line.appendChild(head); line.appendChild(stat);
+    if (detail) { const d = document.createElement('span'); d.textContent = ' (' + detail + ')'; d.style.color = 'var(--d-text-dim)'; line.appendChild(d); }
+    box.appendChild(line);
+  });
+}
+
+// Phase 156.2a: park. The first tap arms for 4 s, the second sends.
+let rcParkArmedUntil = 0;
+function rcParkPress(){
+  const btn = document.getElementById('rcParkBtn');
+  if (!btn || btn.disabled) return;
+  const now = Date.now();
+  if (now < rcParkArmedUntil) {
+    rcParkArmedUntil = 0;
+    btn.textContent = 'PARK';
+    rcSendCmd('park', '');
+    return;
+  }
+  rcParkArmedUntil = now + 4000;
+  btn.textContent = 'TAP AGAIN TO PARK';
+  setTimeout(() => {
+    if (Date.now() >= rcParkArmedUntil && btn.textContent !== 'PARK') { rcParkArmedUntil = 0; btn.textContent = 'PARK'; }
+  }, 4100);
+}
+function rcRenderPark(data){
+  const row = document.getElementById('rcParkRow');
+  if (!row) return;
+  // An app from before park says nothing about it: no control, rather than one that does nothing.
+  if (typeof data.park_state !== 'string') { row.style.display = 'none'; return; }
+  row.style.display = '';
+  const btn = document.getElementById('rcParkBtn');
+  const st  = document.getElementById('rcParkState');
+  const set = data.park_set === true;
+  btn.disabled = !set || data.park_state === 'slewing';
+  let text = '', col = 'var(--d-text-dim)';
+  if (!set)                                { text = 'No park position: set SkyParkAltAz=az:alt in rig.ini'; col = 'var(--d-amber)'; }
+  else if (data.park_state === 'slewing')  { text = 'Parking: slewing to the park position'; col = 'var(--d-accent)'; }
+  else if (data.park_state === 'parked')   { text = 'PARKED, tracking off'; col = 'var(--d-green)'; }
+  else if (data.park_state === 'failed')   { text = 'Park failed: ' + (data.park_reason || 'no reason given'); col = 'var(--d-red)'; }
+  st.textContent = text;
+  st.style.color = col;
+}
+
+function wxRefresh(){
+  if (rcWs && rcWs.readyState === WebSocket.OPEN) rcSendCmd('weather_refresh', '');
+  fetchWeather();
+}
 let SITE_LABEL=DEFAULT_LABEL, SITE_ELEV="";
 // Site sky-quality details (user-entered; blank = not set)
 let SITE_BORTLE=0, SITE_SQM="", SITE_SKY_NOTES="";
@@ -2363,7 +2538,18 @@ function rcConnect() {
       };
       rcWs.onmessage = (e) => {
         if (e.data instanceof Blob) { rcDrawPreview(e.data); return; }
-        try { rcHandleData(JSON.parse(e.data)); } catch(ex) {}
+        let d;
+        try { d = JSON.parse(e.data); } catch(ex) { return; }
+        // 154.0a: without the token, Dash watches and can stop; the app
+        // answers anything else with this, not with telemetry.
+        if (d && d.type === 'refused') {
+          const why = 'Not sent: ' + (d.cmd || 'that command') +
+            ' needs the access token. Enter WsToken from rig.ini in the token box. Without it Dash can watch and STOP.';
+          rcSetSyncMsg(why, 'err');
+          rcLogSession('[RC] ' + why, 'err');
+          return;
+        }
+        try { rcHandleData(d); } catch(ex) {}
       };
       // A browser cannot see WHY a handshake failed: a refused token and a
       // closed port both arrive as onerror then onclose. Say both causes,
@@ -2382,6 +2568,7 @@ function rcConnect() {
       rcWs.onclose = () => {
         rcConnected = false; rcRunning = false; rcIsCapturing = false;
         rcClearPreview();
+        rcShowFocuserTrust(null);   // 157.0e
         rcSetStatus(false, false, null);
         document.getElementById('rcConnectBtn').textContent = 'CONNECT';
         document.getElementById('rcConnectBtn').className = 'rc-connect-btn connect';
@@ -2488,6 +2675,8 @@ function rcHandleData(data) {
   if (typeof data.night_vision === 'boolean') rcApplyNight(data.night_vision);
   rcRunning = !!data.rc_running;
   rcSetStatus(true, rcRunning, data.camera || null);
+  rcShowFocuserTrust(data);   // 157.0e: hidden unless the focuser's number is in doubt
+  rcTakeWeather(data);        // 165.4: the app's weather and its offline switch
 
   if (rcRunning) {
     // Camera
@@ -2497,8 +2686,13 @@ function rcHandleData(data) {
     rcSetVal('rcGamma',  data.gamma ?? '--');
     rcSetVal('rcWB',     (data.wb_red != null && data.wb_blue != null) ? `R:${data.wb_red} B:${data.wb_blue}` : '--');
     rcSetVal('rcUSB',    data.usb_bw != null ? data.usb_bw+'%' : '--');
-    rcSetVal('rcTemp',   data.sensor_temp != null ? data.sensor_temp.toFixed(1)+'°C' : '--');
-    rcSetVal('rcROI',    data.width && data.height ? `${data.width}×${data.height}` : '--');
+    rcSetVal('rcTemp',   rcTempCF(data.sensor_temp));   // 2026-11-24: C and F
+    // Phase 157.0c: WIDE while an auto-acquire has widened the frame to
+    // find and calibrate; it goes back to the profile's frame on its own.
+    {
+      const w = data.roi_w || data.width, h = data.roi_h || data.height;
+      rcSetVal('rcROI', w && h ? `${w}×${h}${data.acquire_wide ? ' WIDE' : ''}` : '--');
+    }
     rcSetVal('rcBitDepth', data.bit_depth ? data.bit_depth+'-bit' : '--');
     // HUD
     rcSetVal('rcHudFPS',  data.fps != null ? data.fps.toFixed(1) : '--');
@@ -2506,7 +2700,7 @@ function rcHandleData(data) {
     rcSetVal('rcHudGain', data.gain ?? '--');
     // EAF
     rcSetVal('rcEAFPos',  data.eaf_position != null ? data.eaf_position.toLocaleString() : '--');
-    rcSetVal('rcEAFTemp', data.eaf_temp != null ? data.eaf_temp.toFixed(1)+'°C' : '--');
+    rcSetVal('rcEAFTemp', rcTempCF(data.eaf_temp));
     const eafEl = document.getElementById('rcEAFStatus');
     if (eafEl) { eafEl.textContent = data.eaf_moving ? 'MOVING' : 'IDLE'; eafEl.className = 'rv ' + (data.eaf_moving ? 'rv-amber' : 'rv-dim'); }
     // Mount
@@ -2551,6 +2745,8 @@ function rcHandleData(data) {
     rcSetVal('rcDEC',      data.mount_dec || '+-- -- --');
     const trkEl = document.getElementById('rcTracking');
     if (trkEl) { trkEl.textContent = data.mount_tracking || '--'; trkEl.className = data.mount_tracking && data.mount_tracking !== 'OFF' ? 'rv-green' : 'rv-dim'; }
+    rcRenderPark(data);   // phase 156.2a
+    rcRenderSkyRun(data); // phase 156.2a
     // Capture
     const capturing = !!data.recording;
     rcUpdateCaptureDisplay(capturing, data);
@@ -2565,6 +2761,8 @@ function rcHandleData(data) {
     // Seeing
     if (data.seeing_score != null) rcUpdateSeeing(data.seeing_score, data.seeing_rms);
     rcSyncControlSliders(data);
+    rcUpdateMoonMap(data);   // phase 162
+    rcUpdateNightPlan(data); // phase 163
     // Session events
     if (data.session_events && Array.isArray(data.session_events)) {
       data.session_events.forEach(ev => rcLogSession(ev.msg, ev.type || 'info'));
@@ -2595,9 +2793,172 @@ function rcHandleData(data) {
   }
 }
 
+// 2026-11-24: a temperature in both units, "17.0°C / 62.6°F".
+// 2026-11-24: the weather arrives in Fahrenheit; shown in both units, "62°F / 17°C".
+function wxFC(f) { return f == null || !isFinite(f) ? '—' : Math.round(f) + '°F / ' + Math.round((f - 32) * 5 / 9) + '°C'; }
+function rcTempCF(c) { return c == null || !isFinite(c) ? '--' : c.toFixed(1) + '°C / ' + (c * 9 / 5 + 32).toFixed(1) + '°F'; }
 function rcSetVal(id, val, color) {
   const el = document.getElementById(id);
   if (el) { el.textContent = val; if (color) el.style.color = color; }
+}
+
+// ── Phase 162: the Moon map ─────────────────────────────────
+// The sections of an n-a-side grid, in the app's capture order. The same
+// walk as BuildMoonSections in src/sky/MoonMap.h: rows from the north,
+// each the other way from the one above, squares under 5% Moon left out.
+// `moonmap_cells` carries one letter a section in this order.
+function rcMoonSections(n) {
+  const out = [], full = 2 * n, step = 1 / n, SUB = 16;
+  for (let gr = 0; gr < full; gr++) for (let k = 0; k < full; k++) {
+    const gc = (gr % 2 === 0) ? k : full - 1 - k;
+    const x0 = -1 + gc * step, y0 = 1 - gr * step - step;
+    let inside = 0;
+    for (let j = 0; j < SUB; j++) for (let i = 0; i < SUB; i++) {
+      const x = x0 + (i + 0.5) * step / SUB, y = y0 + (j + 0.5) * step / SUB;
+      if (x * x + y * y <= 1) inside++;
+    }
+    if (inside / (SUB * SUB) < 0.05) continue;
+    const east = gc >= n, north = gr < n;
+    const col = east ? gc - n : n - 1 - gc, row = north ? n - 1 - gr : gr - n;
+    out.push({ id: (north ? 'N' : 'S') + (east ? 'E' : 'W') + '-' + String.fromCharCode(65 + row) + (col + 1), gr, gc });
+  }
+  return out;
+}
+
+// Phase 162c: the map is one long project, and a new one is started only
+// on purpose. When the current map holds captures the app asks for
+// CONFIRM, so Dash asks here and sends both.
+function rcMoonNew() {
+  const name = (document.getElementById('rcMoonName') || {}).textContent || '';
+  const count = (document.getElementById('rcMoonCount') || {}).textContent || '';
+  if (name && name !== '--' && name !== 'NO PROJECT' && !/^0 \//.test(count)) {
+    if (!confirm(`Start a new map? '${name}' (${count}) is kept in the archive.`)) return;
+    rcSendCmd('moonmap', 'NEW');
+    rcSendCmd('moonmap', 'CONFIRM');
+    return;
+  }
+  rcSendCmd('moonmap', 'NEW');
+}
+
+let rcMoonKey = '';
+function rcUpdateMoonMap(data) {
+  const grid = document.getElementById('rcMoonGrid');
+  if (!grid || data.moonmap_side === undefined) return;   // an older app
+  const n = data.moonmap_side || 0, cells = data.moonmap_cells || '';
+  rcSetVal('rcMoonName', data.moonmap_name || 'NO PROJECT');
+  rcSetVal('rcMoonCount', n ? `${data.moonmap_captured} / ${data.moonmap_total}` : '--');
+  rcSetVal('rcMoonPicked', data.moonmap_selected || '--');
+  const st = document.getElementById('rcMoonState');
+  if (st) {
+    let text = 'PRESS NEW', cls = 'rv-dim';
+    if (n && data.moonmap_running) { text = `RUN ${data.moonmap_section} ${data.moonmap_phase}`.toUpperCase(); cls = 'rv'; }
+    else if (n && data.moonmap_ready) { text = 'READY FOR MOSAIC'; cls = 'rv-green'; }
+    else if (n) { text = `${data.moonmap_lit} IN SUNLIGHT`; cls = data.moonmap_lit ? 'rv-amber' : 'rv-dim'; }
+    st.textContent = text; st.className = cls;
+  }
+  const btn = document.getElementById('rcMoonStart');
+  if (btn) btn.textContent = data.moonmap_running ? '■ STOP' : '▶ START';
+  grid.dataset.ready = data.moonmap_ready ? '1' : '0';
+
+  const key = [n, cells, data.moonmap_selected, data.moonmap_section].join('|');
+  if (key === rcMoonKey) return;
+  rcMoonKey = key;
+  grid.style.gridTemplateColumns = `repeat(${2 * n || 1}, 1fr)`;
+  const secs = n ? rcMoonSections(n) : [];
+  let html = '';
+  if (secs.length && secs.length === cells.length) {
+    const at = {};
+    secs.forEach((s, i) => { at[s.gr + ',' + s.gc] = { id: s.id, ch: cells[i] }; });
+    // Captured, wanted and lit, on the terminator, dark: by colour, and
+    // by brightness for night vision, where colour is gone.
+    const look = { C: ['var(--d-green)', 1], L: ['var(--d-amber)', .8], T: ['var(--d-amber)', .28], D: ['var(--d-text-dim)', .16] };
+    for (let gr = 0; gr < 2 * n; gr++) for (let gc = 0; gc < 2 * n; gc++) {
+      const c = at[gr + ',' + gc];
+      if (!c) { html += '<div></div>'; continue; }
+      const [bg, op] = look[c.ch] || look.D;
+      const ring = c.id === data.moonmap_section ? 'inset 0 0 0 2px var(--d-accent)'
+                 : c.id === data.moonmap_selected ? 'inset 0 0 0 2px var(--d-text)' : 'none';
+      html += `<div id="rcMoon_${c.id}" data-state="${c.ch}" title="${c.id}" ` +
+              `onclick="rcSendCmd('moonmap','SELECT ${c.id}')" ` +
+              `style="cursor:pointer;background:${bg};opacity:${op};box-shadow:${ring}"></div>`;
+    }
+  }
+  grid.innerHTML = html;
+}
+
+// ── Phase 163: the night plan ───────────────────────────────
+// `nightplan_rows` is "slew|runs|target|why|state" rows joined by ';'.
+function rcNightEsc(t) {
+  return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function rcNightId(name) { return String(name).replace(/[^A-Za-z0-9]/g, '_'); }
+function rcNightTickPicked() {
+  const sel = document.getElementById('rcNightPick');
+  if (sel && sel.value) rcSendCmd('nightplan', 'TICK ' + sel.value);
+}
+let rcNightCandKey = null, rcNightTickKey = null, rcNightRowsKey = null;
+function rcUpdateNightPlan(data) {
+  if (data.nightplan_state === undefined) return;   // an older app
+  const st = document.getElementById('rcNightState');
+  if (st) {
+    st.textContent = (data.nightplan_state || '--').toUpperCase();
+    st.className = data.nightplan_paused ? 'rv-amber' : data.nightplan_running ? 'rv' : (/^PLANNED/.test(data.nightplan_state) ? 'rv-amber' : 'rv-dim');
+  }
+  const run = document.getElementById('rcNightRun');
+  if (run) run.textContent = data.nightplan_running ? '■ STOP' : '▶ RUN';
+  const pause = document.getElementById('rcNightPause');
+  if (pause) pause.textContent = data.nightplan_paused ? 'CONTINUE' : 'PAUSE';
+  const sect = document.getElementById('rcNightSection');
+  if (sect) sect.dataset.running = data.nightplan_running ? '1' : '0';
+  if (sect) sect.dataset.paused = data.nightplan_paused ? '1' : '0';
+
+  const cands = data.nightplan_candidates || '';
+  if (cands !== rcNightCandKey) {
+    rcNightCandKey = cands;
+    const sel = document.getElementById('rcNightPick');
+    if (sel) {
+      const keep = sel.value;
+      const names = cands ? cands.split('|') : [];
+      sel.innerHTML = names.length
+        ? names.map(n => `<option value="${rcNightEsc(n)}">${rcNightEsc(n)}</option>`).join('')
+        : '<option value="">nothing reaches 45 deg</option>';
+      if (names.includes(keep)) sel.value = keep;
+    }
+  }
+
+  const ticked = data.nightplan_ticked || '';
+  if (ticked !== rcNightTickKey) {
+    rcNightTickKey = ticked;
+    const box = document.getElementById('rcNightTicked');
+    if (box) {
+      const names = ticked ? ticked.split('|') : [];
+      box.innerHTML = names.map(n =>
+        `<button class="rc-ctrl-btn cyan" style="flex:none;padding:2px 6px" id="rcNightT_${rcNightId(n)}" ` +
+        `data-name="${rcNightEsc(n)}" title="Untick ${rcNightEsc(n)}" ` +
+        `onclick="rcSendCmd('nightplan','UNTICK ' + this.dataset.name)">${rcNightEsc(n)} ✕</button>`).join('');
+    }
+  }
+
+  const rows = data.nightplan_rows || '';
+  const key = rows + '#' + data.nightplan_target;
+  if (key !== rcNightRowsKey) {
+    rcNightRowsKey = key;
+    const box = document.getElementById('rcNightRows');
+    if (box) {
+      const list = rows ? rows.split(';') : [];
+      box.innerHTML = list.map((r, i) => {
+        const [slew, runs, name, why, state] = r.split('|');
+        const planned = state !== 'not planned';
+        const active = planned && name === data.nightplan_target;
+        const cls = !planned ? 'rv-dim' : /^done/.test(state) ? 'rv-green' : /^skipped/.test(state) ? 'rv-amber' : 'rv';
+        return `<div id="rcNightRow_${i}" data-name="${rcNightEsc(name)}" data-state="${rcNightEsc(state)}" ` +
+               `style="padding:2px 0;border-bottom:1px solid var(--d-border)${active ? ';box-shadow:inset 3px 0 0 var(--d-accent)' : ''}">` +
+               `<span class="${cls}">${rcNightEsc(name)}</span> ` +
+               (planned ? `<span class="rk">${rcNightEsc(runs)}</span>` : '') +
+               `<div class="rk" style="font-size:10px">${rcNightEsc(why)} &middot; ${rcNightEsc(state)}</div></div>`;
+      }).join('') || '<div class="rk">tick planets or stars, then PLAN</div>';
+    }
+  }
 }
 
 // ── Capture display ─────────────────────────────────────────
@@ -2730,6 +3091,26 @@ function rcSendCmd(cmd, arg) {
     : JSON.stringify({cmd});
   rcWs.send(payload);
   rcLogSession('[CMD] ' + cmd + (arg ? ' → ' + arg : ''), 'info');
+}
+
+// Phase 157.0e: the focuser's number disagrees with the saved one. The
+// card shows both and sends the owner's answer; neither moves the motor.
+// An older RadukCapture sends no eaf_trusted, and the card stays hidden.
+function rcShowFocuserTrust(data) {
+  const card = document.getElementById('rcEAFTrust');
+  if (!card) return;
+  const doubt = !!data && data.rc_running && data.eaf_trusted === false;
+  card.hidden = !doubt;
+  if (!doubt) return;
+  const n = v => (v != null && v >= 0) ? Number(v).toLocaleString() : '--';
+  rcSetVal('rcEAFTrustSaved', n(data.eaf_saved_position));
+  rcSetVal('rcEAFTrustNow', n(data.eaf_position));
+  rcSetVal('rcEAFTrustText', data.eaf_trust_problem || '');
+  rcSetVal('rcEAFTrustRestore', 'PUT BACK ' + n(data.eaf_saved_position));
+  rcSetVal('rcEAFTrustAccept', 'KEEP ' + n(data.eaf_position));
+}
+function rcFocuserTrust(answer) {
+  rcSendCmd('focuser_trust', answer);
 }
 
 function rcToggleAF() {
@@ -3008,9 +3389,11 @@ function renderHourly(weatherData){
     if(!weatherData?.hourly?.time) return null;
     const idx = weatherData.hourly.time.findIndex(t => Math.abs(omLocalToDate(t).getTime()-h.getTime()) < 1800000);
     if(idx < 0) return null;
-    const cloud = weatherData.hourly.cloud_cover?.[idx] ?? 20;
-    const hum   = weatherData.hourly.relative_humidity_2m?.[idx] ?? 40;
-    const wind  = weatherData.hourly.wind_speed_10m?.[idx] ?? 8;
+    // 165.4: a missing value gives no score, not a guessed one.
+    const cloud = weatherData.hourly.cloud_cover?.[idx] ?? null;
+    const hum   = weatherData.hourly.relative_humidity_2m?.[idx] ?? null;
+    const wind  = weatherData.hourly.wind_speed_10m?.[idx] ?? null;
+    if (cloud === null || hum === null || wind === null) return null;
     const moon  = moonPhase(h);
     const gst = weatherData.hourly.wind_gusts_10m?.[idx] ?? null;
       return computeScore(cloud, hum, wind, moon.illumination, gst);
@@ -3193,15 +3576,14 @@ function renderTwilightCloud(t){
 }
 
 // ============================================================
-// WIND STABILITY SCORE — "Star Machine Protocol"
-// Step-function base score using the LOWER of sustained/gust tier,
-// then apply 8SE-specific physics penalties.
+// WIND STABILITY SCORE
+// Step-function base score using the LOWER of sustained/gust tier, less a
+// penalty when gusts run far above the sustained wind. Phase 166.3: the
+// focal-length and payload deductions written for one telescope are gone
+// (no rig in code, phase 149). This is still Dash's own rule of thumb; the
+// app's verdict replaces it when the app has one (165.3, then 166.5).
 // ============================================================
 function computeWindStabilityScore(wind, gust, opts) {
-  opts = opts || {};
-  const focalPenalty  = opts.focalPenalty  !== false; // default true (native f/10)
-  const payloadPenalty = opts.payloadPenalty !== false; // default true (heavy train)
-
   const g = (gust != null) ? gust : wind * 1.4;
 
   // Step 1: Base score — use the LOWER tier that both sustained AND gusts satisfy
@@ -3214,19 +3596,15 @@ function computeWindStabilityScore(wind, gust, opts) {
 
   // Step 2: Physics penalties
   let penalty = 0;
-  const focalDeduct  = focalPenalty  ? base * 0.15 : 0;   // -15% for f/10 @ 2032mm
-  const payloadDeduct = payloadPenalty ? 10 : 0;            // -10 pts for heavy train
   const gustGap = g - wind;
   const gustGapDeduct = gustGap > 10 ? 15 : 0;             // -15 pts if gap > 10 mph
-  penalty = focalDeduct + payloadDeduct + gustGapDeduct;
+  penalty = gustGapDeduct;
 
   const score = Math.max(0, Math.min(100, Math.round(base - penalty)));
 
   return {
     score,
     base,
-    focalDeduct: Math.round(focalDeduct),
-    payloadDeduct,
     gustGapDeduct,
     gustGap: Math.round(gustGap),
     tier: base >= 97 ? 'NEGLIGIBLE' : base >= 72 ? 'MARGINAL' : base >= 36 ? 'POOR' : 'DANGER',
@@ -3248,7 +3626,7 @@ function computeScore(cloud, hum, wind, moon, gust) {
   // Wind+Gust penalty — derived from Wind Stability Score (Star Machine Protocol)
   // Map WSS (0-100, higher=better) to a penalty so bad wind = big penalty
   const g = (gust != null) ? gust : wind * 1.4;
-  const wss = computeWindStabilityScore(wind, g, {focalPenalty:true, payloadPenalty:true});
+  const wss = computeWindStabilityScore(wind, g);
   // WSS 100 → 0 penalty; WSS 0 → 45 penalty (capped so wind can't solo-tank score to 0)
   const windGustPenalty = (1 - wss.score / 100) * 45;
 
@@ -3277,7 +3655,13 @@ function updateScoreBadge() {
 
   if (isImagingHour) {
     // We're in imaging hours — show live current score
-    const score = window.apexLiveScore ?? 50;
+    const score = window.apexLiveScore;
+    if (score === null || score === undefined) {   // 165.4: no reading, no score (it showed 50)
+      scoreEl.textContent = '--'; scoreEl.style.color = 'var(--d-text-dim)';
+      if(badgeTitleEl) badgeTitleEl.textContent = 'IMAGING SCORE · NOW';
+      labelEl.textContent = 'NO READING'; labelEl.style.color = 'var(--d-text-dim)';
+      return;
+    }
     scoreEl.textContent = score;
     if(badgeTitleEl) badgeTitleEl.textContent = 'IMAGING SCORE · NOW';
     if(score>=75){labelEl.textContent='EXCELLENT';labelEl.style.color='var(--d-green)';scoreEl.style.color='var(--d-green)';}
@@ -3331,82 +3715,151 @@ function updateBar(id,val,max,type){
   if(valEl)valEl.style.color=g?'var(--d-green)':w?'var(--d-amber)':'var(--d-red)';
 }
 
-async function fetchWeather(){
-  try{
-    const url=`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,pressure_msl,visibility,dew_point_2m&hourly=cloud_cover&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=2&timezone=${encodeURIComponent(TIMEZONE)}`;
-    const r=await fetch(url),data=await r.json(),c=data.current;
-    const cloud=c.cloud_cover||15,hum=c.relative_humidity_2m||22,wind=c.wind_speed_10m||8,windDir=c.wind_direction_10m||270,windGust=c.wind_gusts_10m||12,temp=Math.round(c.temperature_2m||62),dew=Math.round(c.dew_point_2m||28);
-    updateBar('cloud',cloud,100,'cloud');updateBar('hum',hum,100,'humidity');updateBar('wind',wind,30,'wind');updateBar('dew',dew,80,'dew');
-    document.getElementById('val-cloud').textContent=cloud+'%';document.getElementById('val-hum').textContent=hum+'%';document.getElementById('val-wind').textContent=Math.round(wind)+' mph';document.getElementById('val-temp').textContent=temp+'°F';document.getElementById('val-dew').textContent=dew+'°F';
-    document.getElementById('wc-pressure').textContent=(c.pressure_msl/33.863).toFixed(2);document.getElementById('wc-vis').textContent=c.visibility>=16000?'10+ mi':Math.round(c.visibility/1609)+' mi';
-    const dn=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
-    document.getElementById('wind-speed').textContent=Math.round(wind);document.getElementById('wind-dir').textContent=`${dn[Math.round(windDir/22.5)%16]} · ${Math.round(windDir)}°`;
-    const gustEl=document.getElementById('wind-gust');
-    gustEl.textContent=`Gusts: ${Math.round(windGust)} mph`;
-    // Color gust text based on WSS tier thresholds
-    gustEl.style.color = windGust<=14 ? 'var(--d-green)' : windGust<=22 ? 'var(--d-amber)' : 'var(--d-red)';
+// Phase 165.4: one reading for the conditions panel, in Dash's units (F, mph,
+// inHg), any field possibly null. A null shows "--": nothing is guessed (this
+// code used to show 15% cloud for a reply with no cloud figure, and score a
+// made-up sky when the fetch failed).
+function wxNum(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }
+function wxFromApp(d){
+  const f = c => c === null ? null : c * 9 / 5 + 32;
+  const mph = m => m === null ? null : m / 0.44704;
+  const msl = wxNum(d.wx_msl_hpa);
+  return { cloud: wxNum(d.wx_cloud_pct), hum: wxNum(d.wx_humidity_pct),
+           wind: mph(wxNum(d.wx_wind_ms)), windGust: mph(wxNum(d.wx_gust_ms)), windDir: null,
+           temp: f(wxNum(d.wx_temp_c)), dew: f(wxNum(d.wx_dew_c)),
+           pressureInHg: msl === null ? null : msl / 33.863, visMi: null,
+           source: 'FROM RADUKCAPTURE (' + (d.wx_source === 'leoben' ? 'LEOBEN' : 'ITS OWN FETCH') +
+                   ', ' + d.wx_age_min + ' MIN)' };
+}
+function wxFromOpenMeteo(c){
+  const msl = wxNum(c.pressure_msl), vis = wxNum(c.visibility);
+  return { cloud: wxNum(c.cloud_cover), hum: wxNum(c.relative_humidity_2m),
+           wind: wxNum(c.wind_speed_10m), windGust: wxNum(c.wind_gusts_10m), windDir: wxNum(c.wind_direction_10m),
+           temp: wxNum(c.temperature_2m), dew: wxNum(c.dew_point_2m),
+           pressureInHg: msl === null ? null : msl / 33.863, visMi: vis === null ? null : vis / 1609.344,
+           source: 'FROM OPEN-METEO, ASKED BY THIS BROWSER' };
+}
+function wxSetText(id, v, fmt){ const el = document.getElementById(id); if (el) el.textContent = v === null ? '--' : fmt(v); }
+function wxSetSource(text){ const el = document.getElementById('wxSourceNote'); if (el) el.textContent = text; }
 
-    // Gust gap indicator
-    const gapEl = document.getElementById('wind-gust-gap');
-    if (gapEl) {
+function renderConditions(r){
+  const v = r || {};
+  const n = k => (v[k] === undefined ? null : v[k]);
+  const cloud = n('cloud'), hum = n('hum'), wind = n('wind'), windGust = n('windGust'),
+        windDir = n('windDir'), temp = n('temp'), dew = n('dew');
+  const bar = (id, val, max, type) => {
+    if (val !== null) { updateBar(id, val, max, type); return; }
+    const b = document.getElementById('bar-' + id); if (b) { b.style.width = '0%'; b.className = 'cond-bar'; }
+    const e = document.getElementById('val-' + id); if (e) e.style.color = 'var(--d-text-dim)';
+  };
+  bar('cloud', cloud, 100, 'cloud'); bar('hum', hum, 100, 'humidity'); bar('wind', wind, 30, 'wind'); bar('dew', dew, 80, 'dew');
+  wxSetText('val-cloud', cloud, x => Math.round(x) + '%');
+  wxSetText('val-hum', hum, x => Math.round(x) + '%');
+  wxSetText('val-wind', wind, x => Math.round(x) + ' mph');
+  wxSetText('val-temp', temp, x => wxFC(x));   // 2026-11-24: F and C
+  wxSetText('val-dew', dew, x => Math.round(x) + '°F');
+  wxSetText('wc-pressure', n('pressureInHg'), x => x.toFixed(2));
+  wxSetText('wc-vis', n('visMi'), x => x >= 9.95 ? '10+ mi' : Math.round(x) + ' mi');
+  wxSetText('wind-speed', wind, x => String(Math.round(x)));
+  const dn = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  wxSetText('wind-dir', windDir, x => `${dn[Math.round(x / 22.5) % 16]} · ${Math.round(x)}°`);
+  const gustEl = document.getElementById('wind-gust');
+  if (gustEl) {
+    gustEl.textContent = windGust === null ? 'Gusts: --' : `Gusts: ${Math.round(windGust)} mph`;
+    gustEl.style.color = windGust === null ? 'var(--d-text-dim)'
+      : windGust <= 14 ? 'var(--d-green)' : windGust <= 22 ? 'var(--d-amber)' : 'var(--d-red)';
+  }
+  const gapEl = document.getElementById('wind-gust-gap');
+  if (gapEl) {
+    if (wind === null || windGust === null) { gapEl.textContent = 'GAP: --'; gapEl.style.color = 'var(--d-text-dim)'; }
+    else {
       const gap = Math.round(windGust - wind);
       gapEl.textContent = `GAP: ${gap} mph${gap > 10 ? ' ⚠ UNPREDICTABLE' : ''}`;
       gapEl.style.color = gap > 10 ? 'var(--d-red)' : gap > 6 ? 'var(--d-amber)' : 'var(--d-text-dim)';
     }
+  }
 
-    // Wind Stability Score (Star Machine Protocol)
-    const wss = computeWindStabilityScore(wind, windGust, {focalPenalty:true, payloadPenalty:true});
+  // Wind Stability Score (Star Machine Protocol): only with a wind and a gust.
+  const wssScoreEl = document.getElementById('wind-stability-score');
+  const wssLabelEl = document.getElementById('wind-stability-label');
+  const wssVerdictEl = document.getElementById('wind-stability-verdict');
+  const wssBarEl = document.getElementById('wind-stability-bar');
+  const wssTierEl = document.getElementById('wind-score-tier');
+  const wssPenaltyEl = document.getElementById('wind-penalty-breakdown');
+  const suitEl = document.getElementById('wind-suitability');
+  if (wind !== null && windGust !== null) {
+    const wss = computeWindStabilityScore(wind, windGust);
     const wssCol = wss.score >= 85 ? 'var(--d-green)' : wss.score >= 65 ? 'var(--d-accent)' : wss.score >= 40 ? 'var(--d-amber)' : 'var(--d-red)';
-    const wssScoreEl    = document.getElementById('wind-stability-score');
-    const wssLabelEl    = document.getElementById('wind-stability-label');
-    const wssVerdictEl  = document.getElementById('wind-stability-verdict');
-    const wssBarEl      = document.getElementById('wind-stability-bar');
-    const wssTierEl     = document.getElementById('wind-score-tier');
-    const wssPenaltyEl  = document.getElementById('wind-penalty-breakdown');
     if (wssScoreEl)   { wssScoreEl.textContent = wss.score; wssScoreEl.style.color = wssCol; }
     if (wssLabelEl)   { wssLabelEl.textContent = wss.verdict; wssLabelEl.style.color = wssCol; }
     if (wssVerdictEl) { wssVerdictEl.textContent = `BASE ${wss.base} · TIER: ${wss.tier}`; }
     if (wssBarEl)     { wssBarEl.style.width = wss.score + '%'; wssBarEl.style.background = wssCol; }
-    if (wssTierEl)    { wssTierEl.textContent = `8SE · f/10 · ${Math.round(wind)}↑${Math.round(windGust)} mph`; }
+    if (wssTierEl)    { wssTierEl.textContent = `${Math.round(wind)}↑${Math.round(windGust)} mph`; }
     if (wssPenaltyEl) {
       let parts = [];
-      if (wss.focalDeduct)   parts.push(`−${wss.focalDeduct}pts f/10 focal`);
-      if (wss.payloadDeduct) parts.push(`−${wss.payloadDeduct}pts payload`);
       if (wss.gustGapDeduct) parts.push(`−${wss.gustGapDeduct}pts gust gap (${wss.gustGap}mph)`);
       wssPenaltyEl.textContent = parts.length ? 'PENALTIES: ' + parts.join(' · ') : 'NO PENALTIES APPLIED';
     }
+    if (suitEl) {
+      if (wss.score >= 85)      { suitEl.textContent='✓ GO — High-res imaging viable';      suitEl.style.color='var(--d-green)'; }
+      else if (wss.score >= 65) { suitEl.textContent='⚠ CAUTION — Lucky imaging / short exp'; suitEl.style.color='var(--d-accent)'; }
+      else if (wss.score >= 40) { suitEl.textContent='⚠ LOW RES ONLY — focal reducer recommended'; suitEl.style.color='var(--d-amber)'; }
+      else                      { suitEl.textContent='✗ NO-GO — too windy to image';         suitEl.style.color='var(--d-red)'; }
+    }
+  } else {
+    if (wssScoreEl)   { wssScoreEl.textContent = '--'; wssScoreEl.style.color = 'var(--d-text-dim)'; }
+    if (wssLabelEl)   { wssLabelEl.textContent = 'NO WIND READING'; wssLabelEl.style.color = 'var(--d-text-dim)'; }
+    if (wssVerdictEl) wssVerdictEl.textContent = '';
+    if (wssBarEl)     wssBarEl.style.width = '0%';
+    if (wssTierEl)    wssTierEl.textContent = '';
+    if (wssPenaltyEl) wssPenaltyEl.textContent = '';
+    if (suitEl)       { suitEl.textContent = '-- no wind reading'; suitEl.style.color = 'var(--d-text-dim)'; }
+  }
+  drawWindCompass(windDir === null ? 0 : windDir, wind === null ? 0 : wind);
+  // The live score needs cloud, humidity and wind; without them there is none.
+  if (cloud !== null && hum !== null && wind !== null) {
+    const m = moonPhase(new Date());
+    updateScore(computeScore(cloud, hum, wind, m.illumination, windGust === null ? undefined : windGust));
+  } else {
+    updateScore(null);
+  }
+  // Update ADC altitude display with Jupiter alt
+  const jup = getPlanetsByAltitude(new Date()).find(p => p.name === 'Jupiter');
+  // (The page has no adcAlt; the old code threw here whenever Jupiter was up,
+  // and its catch then showed made-up conditions. Guarded since 165.4.)
+  const adcAltEl = document.getElementById('adcAlt');
+  if (jup && jup.alt > 0 && adcAltEl) { adcAltEl.textContent = jup.alt + '°'; updateADC(); }
+}
 
-    // Dynamic suitability label (now consistent with WSS verdict)
-    const suitEl=document.getElementById('wind-suitability');
-    if (wss.score >= 85)      { suitEl.textContent='✓ GO — High-res imaging viable';      suitEl.style.color='var(--d-green)'; }
-    else if (wss.score >= 65) { suitEl.textContent='⚠ CAUTION — Lucky imaging / short exp'; suitEl.style.color='var(--d-accent)'; }
-    else if (wss.score >= 40) { suitEl.textContent='⚠ LOW RES ONLY — focal reducer recommended'; suitEl.style.color='var(--d-amber)'; }
-    else                      { suitEl.textContent='✗ NO-GO — Do not deploy 8SE';          suitEl.style.color='var(--d-red)'; }
-    drawWindCompass(windDir,wind);
-    const m=moonPhase(new Date());updateScore(computeScore(cloud,hum,wind,m.illumination,windGust));
-    // Update ADC altitude display with Jupiter alt
-    const jup=getPlanetsByAltitude(new Date()).find(p=>p.name==='Jupiter');
-    if(jup&&jup.alt>0){document.getElementById('adcAlt').textContent=jup.alt+'°';updateADC();}
-    renderHourly(data);window.lastWeatherData=data;const st=getSunTimes(new Date());renderTwilightCloud(st);return{cloud,hum,wind,windDir,windGust};
-  }catch(e){
-    drawWindCompass(270,8);const m=moonPhase(new Date());updateScore(computeScore(15,22,8,m.illumination));renderHourly(null);
+async function fetchWeather(){
+  const app = rcAppWeather();
+  if (app) {
+    const r = wxFromApp(app);
+    renderConditions(r); wxSetSource(r.source);
+    return r;
+  }
+  const why = dashMayFetch();
+  if (why) {
+    renderConditions(null); renderHourly(null);
+    wxSetSource(why === 'offline' ? 'NO FORECAST OFFLINE (RIG.INI OFFLINE=1)'
+                                  : 'NO FORECAST: SET YOUR LOCATION (OR CONNECT TO RADUKCAPTURE)');
+    return null;
+  }
+  try {
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,pressure_msl,visibility,dew_point_2m&hourly=cloud_cover&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=2&timezone=${encodeURIComponent(TIMEZONE)}`;
+    const res = await fetch(url), data = await res.json();
+    if (!data || !data.current) throw new Error((data && data.reason) || 'no current conditions in the reply');
+    const r = wxFromOpenMeteo(data.current);
+    renderConditions(r); wxSetSource(r.source);
+    renderHourly(data); window.lastWeatherData = data;
+    const st = getSunTimes(new Date()); renderTwilightCloud(st);
+    return r;
+  } catch(e) {
+    renderConditions(null); renderHourly(null);
+    wxSetSource('WEATHER NOT REACHABLE: ' + String(e && e.message || e).toUpperCase());
     return null;
   }
 }
-
-function renderNASAEvents(){
-  const el=document.getElementById('nasaEvents');el.innerHTML='';
-  [{title:'ISS Pass',date:'Tonight 8:42 PM',desc:'Max elevation 72° · NW to SE · Mag -3.8 · 6 min'},{title:'Mars Post-Opposition',date:'Best Now – Apr 2026',desc:'7.8″ disc · Surface detail · Polar cap visible'},{title:'Jupiter Favorable',date:'Mar 2026',desc:'38″ disc · GRS transit times available · All 4 moons'}].forEach(ev=>{
-    const d=document.createElement('div');d.className='nasa-event';d.innerHTML=`<div class="ne-title">${ev.title}</div><div class="ne-date">${ev.date}</div><div class="ne-desc">${ev.desc}</div>`;el.appendChild(d);
-  });
-}
-function renderFAANotices(){
-  const el=document.getElementById('faaNotices');el.innerHTML='';
-  [{type:'clear',header:'FAA NOTAM',text:'No active TFRs within 50nm. Airspace clear.'},{type:'clear',header:'WILDFIRE/SMOKE',text:'No active fires within 100mi. AQI 42 — Good.'},{type:'warn',header:'DEER VALLEY DVT',text:'Active until 11 PM. Low-altitude strobes S.'}].forEach(n=>{
-    const d=document.createElement('div');d.className=`notice notice-${n.type}`;d.innerHTML=`<div class="n-header">${n.header}</div>${n.text}`;el.appendChild(d);
-  });
-}
-
 
 // ============================================================
 // MAIN REFRESH
@@ -3418,9 +3871,11 @@ async function refreshAll(){
   const targets=getTargetsByAltitude(now);
   renderPlanets(planets);renderTargets(targets);drawSkyMap(targets,planets);
   await fetchWeather();
-  updateMoon();updateSunTimes();renderLightPollution();renderSeeingBars();renderNASAEvents();renderFAANotices();
+  updateMoon();updateSunTimes();renderLightPollution();renderSeeingBars();
   setTimeout(()=>{ try{ refreshSkyUI(); }catch(e){} }, 3500);
-  document.getElementById('val-aqi').textContent='AQI 42';document.getElementById('val-trans').textContent='8.2/10';document.getElementById('val-see').textContent='2.8″';
+  // Phase 165.4: there is no source for these yet, so they say so (they read
+  // AQI 42, 8.2/10 and 2.8" whatever the sky did).
+  document.getElementById('val-aqi').textContent='--';document.getElementById('val-trans').textContent='--';document.getElementById('val-see').textContent='--';
   document.getElementById('lastUpdate').textContent=now.toLocaleTimeString('en-US',{timeZone:TIMEZONE,hour:'2-digit',minute:'2-digit'});
 }
 
@@ -3465,7 +3920,7 @@ let wsManualDisconnect = false;
 const WS_SYNCED_FIELDS = [
   'gain','exposure_ms','fps','frames_captured','frames_dropped',
   'quality_pct','recording','target','filter','camera',
-  'roi_w','roi_h','bit_depth','debayer','flip_x','flip_y',
+  'roi_w','roi_h','acquire_wide','bit_depth','debayer','flip_x','flip_y',
   'gamma','brightness','wb_red','wb_blue','usb_speed',
   'ram_used_mb','rc_running','capture_file','session_events',
 ];
@@ -3615,7 +4070,10 @@ function wsApplyState(data) {
   wsLastStateTime = Date.now();
 
   const fcWasRunning = wsRCRunning;
-  wsFCRunning = !!data.rc_running;
+  // 2026-11-16: this assigned wsFCRunning (a name left from the FC -> RC
+  // rename), so wsRCRunning stayed false: the telemetry strip (TARGET, ROI,
+  // ...) never showed and "RadukCapture detected" was never logged.
+  wsRCRunning = !!data.rc_running;
   wsSetStatus(true, wsRCRunning, data.camera || null);
 
   // If FC just started, log it
@@ -3775,10 +4233,14 @@ function updateTelemetryGrid(data) {
     { label:'EXP',     val: data.exposure_ms !== undefined ? data.exposure_ms.toFixed(2)+'ms' : '--' },
     { label:'FPS',     val: data.fps       !== undefined ? parseFloat(data.fps).toFixed(1) : '--' },
     { label:'FRAMES',  val: data.frames_captured !== undefined ? data.frames_captured.toLocaleString() : '--' },
-    { label:'ROI',     val: data.roi_w && data.roi_h ? `${data.roi_w}×${data.roi_h}` : '--' },
+    // Phase 157.0c: the frame, and WIDE while an acquire has widened it to
+    // find and calibrate (it returns to the profile's frame on its own).
+    { label:'ROI',     id:'rcTelROI',
+      val: data.roi_w && data.roi_h
+           ? `${data.roi_w}×${data.roi_h}${data.acquire_wide ? ' WIDE' : ''}` : '--' },
   ];
   grid.innerHTML = items.map(i =>
-    `<div style="background:rgba(0,0,0,.3);padding:4px 6px;border-radius:2px">
+    `<div ${i.id ? `id="${i.id}" ` : ''}style="background:rgba(0,0,0,.3);padding:4px 6px;border-radius:2px">
        <div style="font-family:'Space Mono',monospace;font-size:8px;color:var(--d-text-dim)">${i.label}</div>
        <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--d-accent)">${i.val}</div>
      </div>`
@@ -3977,6 +4439,14 @@ function recordReliabilityComparison(date, actualCloud, actualScore) {
 async function loadForecast() {
   const strip = document.getElementById('fcastStrip');
   const nb    = document.getElementById('fcastNightband');
+  // Phase 165.4 (rule 7): no location, or the app offline, and nothing is asked.
+  const why = dashMayFetch();
+  if (why) {
+    strip.innerHTML = '<div class="fcast-loading">' + (why === 'offline'
+      ? 'NO FORECAST OFFLINE (RIG.INI OFFLINE=1)' : 'NO FORECAST: SET YOUR LOCATION FIRST') + '</div>';
+    nb.innerHTML = '';
+    return;
+  }
   strip.innerHTML = '<div class="fcast-loading">◌ FETCHING MULTI-SOURCE FORECAST DATA...</div>';
   nb.innerHTML = '';
   document.getElementById('fcastDetailContent').style.display = 'none';
@@ -4298,7 +4768,7 @@ function processForecastData() {
       hours:omHrs, hourlyScores, nightScore,
       avgCloud: Math.round(omNightCloud), avgWind: omNightWind, avgHum: omNightHum,
       avgGust: omNightGust ? Math.round(omNightGust) : null,
-      windStability: computeWindStabilityScore(omNightWind||10, omNightGust, {focalPenalty:true, payloadPenalty:true}),
+      windStability: omNightWind != null ? computeWindStabilityScore(omNightWind, omNightGust) : null,   // 166.3: no reading, no score (it used to assume 10 mph)
       tempMax: daily.temperature_2m_max ? Math.round(daily.temperature_2m_max[di]) : null,
       tempMin: daily.temperature_2m_min ? Math.round(daily.temperature_2m_min[di]) : null,
       precipSum: daily.precipitation_sum ? daily.precipitation_sum[di] : 0,
@@ -4373,7 +4843,7 @@ function renderForecastStrip() {
         <div class="fday-row"><span class="fday-key">WIND</span><span class="fday-val">${d.avgWind} mph</span></div>
         <div class="fday-row"><span class="fday-key">GUSTS</span><span class="fday-val" style="color:${d.avgGust&&d.avgGust>22?'var(--d-red)':d.avgGust&&d.avgGust>14?'var(--d-amber)':'var(--d-green)'}">${d.avgGust?d.avgGust+' mph':'—'}</span></div>
         <div class="fday-row"><span class="fday-key">WSS</span><span class="fday-val" style="color:${d.windStability.score>=85?'var(--d-green)':d.windStability.score>=65?'var(--d-accent)':d.windStability.score>=40?'var(--d-amber)':'var(--d-red)'}">${d.windStability.score}</span></div>
-        <div class="fday-row"><span class="fday-key">HI/LO</span><span class="fday-val">${d.tempMax!==null?d.tempMax+'°':'—'}/${d.tempMin!==null?d.tempMin+'°':'—'}</span></div>
+        <div class="fday-row"><span class="fday-key">HI/LO</span><span class="fday-val">${d.tempMax!==null?wxFC(d.tempMax):'—'} / ${d.tempMin!==null?wxFC(d.tempMin):'—'}</span></div>
         <div class="fday-row"><span class="fday-key">PRECIP</span><span class="fday-val">${d.precipSum>0?d.precipSum.toFixed(2)+'"':'none'}</span></div>
       </div>
       <div class="fday-moon">${moonEmoji(d.moon.phase)}</div>
@@ -4451,8 +4921,6 @@ function renderWindStabilitySummary(d) {
   const col = wss.score >= 85 ? 'var(--d-green)' : wss.score >= 65 ? 'var(--d-accent)' : wss.score >= 40 ? 'var(--d-amber)' : 'var(--d-red)';
   const gustStr = d.avgGust ? `${d.avgWind}↑${d.avgGust} mph` : `${d.avgWind} mph`;
   let penaltyHtml = '';
-  if (wss.focalDeduct)    penaltyHtml += `<span style="color:var(--d-amber)">−${wss.focalDeduct}pts</span> f/10 focal &nbsp;`;
-  if (wss.payloadDeduct)  penaltyHtml += `<span style="color:var(--d-amber)">−${wss.payloadDeduct}pts</span> payload &nbsp;`;
   if (wss.gustGapDeduct)  penaltyHtml += `<span style="color:var(--d-red)">−${wss.gustGapDeduct}pts</span> gust gap (${wss.gustGap}mph) &nbsp;`;
   if (!penaltyHtml)       penaltyHtml = '<span style="color:var(--d-green)">No penalties</span>';
   el.innerHTML = `
@@ -4802,8 +5270,8 @@ function doDetectLocation() {
       document.getElementById('locDetectPreview').textContent =
         locPendingLat.toFixed(5)+'°N  ' + Math.abs(locPendingLon).toFixed(5)+'°W';
       locPendingLabel = 'DETECTED LOCATION';
-      // Try reverse geocode for a nice label
-      fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+locPendingLat+'&lon='+locPendingLon)
+      // Try reverse geocode for a nice label (not when the app is offline)
+      if (!(rcTelemetryLive() && rcNetOffline)) fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+locPendingLat+'&lon='+locPendingLon)
         .then(r=>r.json()).then(d=>{
           const city = d.address?.city||d.address?.town||d.address?.village||d.address?.county||'';
           const state = d.address?.state_code||d.address?.state||'';
@@ -4824,6 +5292,10 @@ function doDetectLocation() {
 async function doGeocodeAddress() {
   const addr = document.getElementById('locAddressInput').value.trim();
   if (!addr) { locSetStatus('locAddressStatus','⚠ Please enter an address','err'); return; }
+  if (rcTelemetryLive() && rcNetOffline) {
+    locSetStatus('locAddressStatus','⚠ Offline (rig.ini Offline=1): enter the coordinates by hand','err');
+    return;
+  }
   locSetStatus('locAddressStatus','◌ Looking up coordinates...','info');
   document.getElementById('locAddressPreview').textContent='';
   try {
@@ -5104,7 +5576,7 @@ function renderHistoryTable() {
         <td>${fmt(e.cloud,'%')}</td>
         <td>${fmt(e.humidity,'%')}</td>
         <td>${fmt(e.wind,' mph')}</td>
-        <td>${e.temp != null ? Math.round(e.temp)+'°F' : '—'}</td>
+        <td>${e.temp != null ? wxFC(e.temp) : '—'}</td>
         <td>${e.seeing != null ? e.seeing : '—'}</td>
         <td>${fmt(e.moon,'%')}</td>
         <td>${condPill(e.cloud)}</td>
@@ -5422,8 +5894,10 @@ refreshHistoryUI();
           hum: parseInt(humEl.textContent)||22,
           wind: parseInt(windEl.textContent)||8,
           windGust: window.lastWeatherData?.current?.wind_gusts_10m ? Math.round(window.lastWeatherData.current.wind_gusts_10m) : null,
-          temp: window.lastWeatherData?.current?.temperature_2m != null ? Math.round(window.lastWeatherData.current.temperature_2m * 9/5 + 32) : null,
-          dewPoint: window.lastWeatherData?.current?.dew_point_2m != null ? Math.round(window.lastWeatherData.current.dew_point_2m * 9/5 + 32) : null,
+          // 2026-11-24: already Fahrenheit (the forecast is fetched with temperature_unit=fahrenheit);
+          // this converted it a second time, logging a 60 F night as 140.
+          temp: window.lastWeatherData?.current?.temperature_2m != null ? Math.round(window.lastWeatherData.current.temperature_2m) : null,
+          dewPoint: window.lastWeatherData?.current?.dew_point_2m != null ? Math.round(window.lastWeatherData.current.dew_point_2m) : null,
           pressure: window.lastWeatherData?.current?.pressure_msl != null ? Math.round(window.lastWeatherData.current.pressure_msl / 33.863 * 100)/100 : null,
           visibility: window.lastWeatherData?.current?.visibility != null ? (window.lastWeatherData.current.visibility / 1000).toFixed(1) + ' mi' : null,
         };
@@ -5564,7 +6038,7 @@ function renderSkyTable() {
       <td>${e.cloud != null ? e.cloud+'%' : '—'}</td>
       <td>${e.humidity != null ? e.humidity+'%' : '—'}</td>
       <td>${e.wind != null ? e.wind : '—'}</td>
-      <td>${e.temp != null ? e.temp+'°' : '—'}</td>
+      <td>${e.temp != null ? wxFC(e.temp) : '—'}</td>
       <td>${e.moon != null ? e.moon+'%' : '—'}</td>
       <td>${skyCondLabel(e.cloud||0)}</td>
       <td>${e.seeing != null ? e.seeing : '—'}</td>

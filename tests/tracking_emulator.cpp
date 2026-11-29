@@ -18,86 +18,13 @@
 //    3. Reset, then lock again: LOCKED again and centred.
 //    4. A new GoTo, then lock: LOCKED and centred, not stuck centring.
 //    5. A GoTo while guiding hands the mount back first.
+//   Locks 3 and 4 keep the first lock's response and re-measure only the
+//   rates (phase 172 finding 11); 5b turns that off and locks in full.
 //
 //  Real time: about three minutes; progress is printed as it goes.
 // ============================================================
 
-#include "core/MountEmulator.h"
-#include "core/CentroidTracker.h"
-#include "core/CentroidTracker.cpp"
-
-#include <atomic>
-#include <chrono>
-#include <cmath>
-#include <cstdio>
-#include <cstdlib>
-#include <string>
-#include <thread>
-
-using namespace raduk::core;
-using clk = std::chrono::steady_clock;
-
-static int g_fail = 0;
-static void Check(bool ok, const std::string& what, const std::string& detail = "") {
-    printf("  [%s] %-58s %s\n", ok ? "PASS" : "FAIL", what.c_str(), detail.c_str());
-    fflush(stdout);
-    if (!ok) g_fail++;
-}
-
-static constexpr uint32_t W = 1280, H = 960;
-
-struct Rig {
-    MountEmulator m;
-    CentroidTracker t;
-    double pRA = 0, pDec = 0;            // the planet, fixed on the sky
-    std::atomic<bool> feed{true};
-    std::atomic<float> ex{0}, ey{0};     // last error from centre, px
-    std::atomic<bool> inFrame{false};
-    std::thread feeder;
-    std::string calMsg; bool calDone = false, calOk = false;
-    std::string abortMsg;
-
-    // Where the planet lands on the sensor, from the mount's axes.
-    bool Pixel(float& x, float& y) {
-        double aM = 0, zM = 0, aP = 0, zP = 0;
-        if (!m.GetAltAz(aM, zM)) return false;
-        RADecToAltAzNow(pRA, pDec, aP, zP);
-        const double scale = RigConfig::Get().plateScaleArcsecPx;
-        const double dx = ShortestTurnDeg(zM, zP) * std::cos(aM * 0.0174533) * 3600.0 / scale;
-        const double dy = -(aP - aM) * 3600.0 / scale;
-        x = (float)(W * 0.5 + dx); y = (float)(H * 0.5 + dy);
-        return x > 0 && x < W && y > 0 && y < H;
-    }
-    void Start() {
-        feeder = std::thread([this] {
-            while (feed.load()) {
-                float x, y;
-                const bool ok = Pixel(x, y);
-                inFrame.store(ok);
-                if (ok) { t.SubmitCentroid(x, y, W, H); ex.store(x - W * 0.5f); ey.store(y - H * 0.5f); }
-                else t.SubmitCentroidLost();
-                std::this_thread::sleep_for(std::chrono::milliseconds(200));   // ~5 analyses/s
-            }
-        });
-    }
-    void Stop() { feed.store(false); if (feeder.joinable()) feeder.join(); }
-    float Err() const { return std::hypot(ex.load(), ey.load()); }
-
-    // Tick the tracker as main.cpp does until LOCKED, failure or timeout.
-    AcquisitionStage RunUntilLocked(int timeoutS) {
-        const auto end = clk::now() + std::chrono::seconds(timeoutS);
-        while (clk::now() < end) {
-            t.Tick();
-            const auto s = t.Stage();
-            if (s == AcquisitionStage::Locked) return s;
-            if (calDone && !calOk) return s;
-            if (!abortMsg.empty()) return s;
-            if (s == AcquisitionStage::Off) return s;
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-        }
-        return t.Stage();
-    }
-};
+#include "TrackingRig.h"   // the rig, shared with tracking_transit
 
 static void RunModel(bool nexstar) {
     printf("\n== %s ==\n", nexstar ? "RADUK_EMU_NEXSTAR=1 (the measured 8SE)" : "default emulator");
@@ -157,6 +84,8 @@ static void RunModel(bool nexstar) {
     st = r.RunUntilLocked(150);
     Check(st == AcquisitionStage::Locked, "reaches LOCKED again", AcquisitionStageName(st));
     Check(r.inFrame.load() && r.Err() <= 15.0f, "centred again", std::to_string((int)r.Err()) + " px");
+    // Finding 11: the second lock keeps the first one's response.
+    Check(r.calOk && r.calMsg.rfind("quick:", 0) == 0, "the second lock is a quick calibration", r.calMsg);
 
     printf("  4. a new GoTo from the map, then lock (calibration under 15 min old)\n");
     r.t.Reset();                          // what main.cpp's GoTo-complete does
@@ -171,6 +100,8 @@ static void RunModel(bool nexstar) {
     st = r.RunUntilLocked(150);
     Check(st == AcquisitionStage::Locked, "reaches LOCKED after the GoTo", AcquisitionStageName(st));
     Check(r.inFrame.load() && r.Err() <= 15.0f, "centred after the GoTo", std::to_string((int)r.Err()) + " px");
+    // A GoTo changes the rates, not the geometry: still quick, still centred.
+    Check(r.calOk && r.calMsg.rfind("quick:", 0) == 0, "the lock after the GoTo is a quick calibration", r.calMsg);
 
     if (st == AcquisitionStage::Locked) {
         printf("  5. a GoTo while guiding: the mount is handed back first\n");
@@ -182,6 +113,32 @@ static void RunModel(bool nexstar) {
         r.t.Tick();
         Check(lost, "the main thread is told to reset");
         r.t.Reset();
+    }
+
+    printf("  5b. QuickRecalibrate off: the full calibration, and LOCKED\n");
+    {
+        r.t.Reset();
+        r.t.SetQuickRecalibrate(false);
+        r.calDone = false; r.abortMsg.clear();
+        std::this_thread::sleep_for(std::chrono::seconds(2));
+        const bool full = r.t.StartAutoAcquire(why);
+        Check(full, "auto-acquire starts", why);
+        const auto fs = r.RunUntilLocked(150);
+        Check(fs == AcquisitionStage::Locked, "reaches LOCKED with a full calibration", AcquisitionStageName(fs));
+        Check(r.calOk && r.calMsg.rfind("app-driven:", 0) == 0, "the calibration was the full one", r.calMsg);
+        r.t.SetQuickRecalibrate(true);
+        r.t.Reset();
+    }
+
+    printf("  6. a RESET part way through ends the sequence\n");
+    {
+        // 157.0c: main.cpp calls Tick only while the stage is not Off, so
+        // Reset itself must end it; a stale flag kept the wide acquire
+        // frame on after Dash's RESET.
+        const bool fourth = r.t.StartAutoAcquire(why);
+        Check(fourth && r.t.AutoAdvancing(), "auto-acquire starts", why);
+        r.t.Reset();
+        Check(!r.t.AutoAdvancing(), "Reset ends the auto-acquire sequence");
     }
     r.t.Reset();
     r.Stop();

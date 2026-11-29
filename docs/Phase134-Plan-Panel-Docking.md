@@ -440,3 +440,117 @@ Ctrl+Shift+Home gathers the dock but leaves docked panels in their slots.
 - Undock, and Shift-drag out;
 - close the dock: everything returns;
 - in night vision, the dock is red only.
+
+### 134.5, 2026-11-12: the dock and a fullscreen group are remembered
+
+**Order.** This stage was done before 134.4b. A dock forgotten on every
+start costs more in the field than having to dock by menu, and this stage
+is smaller and lower in risk. 134.4b is still to come.
+
+**Its own file, not `workspace.ini`.** The plan put a `docked=` token and a
+`[dock.N]` line in `workspace.ini`. That would not survive:
+`WorkspaceLayout::Save` reopens the file with `"w"` and rewrites it whole,
+and its loader keeps only `[monitors.N]` sections. Any line of ours would be
+erased by the next Ctrl+Shift+End. So the state goes in `dock.ini`, beside
+`workspace.ini`, resolved the same way and ignored by git the same way.
+
+**The format** (`dock::DockState`, `DockStateText`, `ParseDockState`) is
+key=value lines: `tree=` in the split-tree text form, `visible=`,
+`fullscreen=`, `rect=x,y,w,h` for the dock's normal rectangle, and
+`groupfull=` with one member's role. Comments, unknown keys, CRLF and a
+damaged value each cost only that one setting.
+
+**Saving.** Ctrl+Shift+End records the role of any group in fullscreen,
+restores it as 134.3 does, and saves `workspace.ini`. It then writes
+`dock.ini` and puts the group straight back into fullscreen, so saving never
+disturbs the view. The confirmation toast says whether the dock and the
+group were saved, and says so loudly if `dock.ini` could not be written.
+
+**Restoring at start.** This happens after the player, the last panel, is
+registered. `DockWindow::Restore`:
+1. parses the tree;
+2. prunes it, with `dock::PruneRoles`, to panels that are registered and
+   open, so a panel the operator closed stays closed;
+3. places the dock at its saved rectangle;
+4. adopts each panel and relays out;
+5. goes fullscreen if it was.
+
+A saved group fullscreen is then re-entered through its member's role. One
+`[DOCK]` log line says what came back. `Dock()` now shares `Adopt()` with
+`Restore()`, so a restored panel is set up exactly as a docked one.
+
+**Gated.** `tests/dock_geometry.cpp` section 7 checks that:
+- the text round-trips, including a rectangle at negative coordinates;
+- an empty file means no dock;
+- CRLF, comments, unknown keys and a damaged rectangle are handled;
+- a zero size or a fifth number is refused;
+- pruning collapses splits, pruning everything leaves no dock, and keeping
+  everything changes nothing.
+
+**Not seen.** Owner check on the rig:
+- dock three panels, drag a bar, press Ctrl+Shift+End and restart: the dock
+  comes back as it was;
+- the same with the dock fullscreen;
+- the same with a group in fullscreen;
+- close a docked panel and restart: it stays closed;
+- delete `dock.ini`: no dock appears.
+
+### 134.4b, 2026-11-12: drag a panel onto the dock
+
+**Zones.** `dock::ZoneAt` gives the zone under the cursor over the dock's
+content area: a band a quarter deep along each edge, and the middle. In a
+corner the nearer edge wins, and outside the area there is no zone.
+`dock::ZoneRect` gives the area to highlight: half the area on the edge's
+side, or the whole area for the middle. `dock::Insert` builds the tree after
+a drop. An edge zone puts the panel on that side of everything already
+docked, half and half. The middle is `Append`. Into an empty dock, the panel
+is the whole tree.
+
+**Hover and drop.** While a registered panel is dragged on its own,
+`panel_dock::DragMove` passes the cursor position to the dock window, which
+works out the zone. The highlight is a layered window owned by the dock. It
+is click-through (`WS_EX_TRANSPARENT`, `HTTRANSPARENT`), never activates,
+and is filled with `ACCENT` through `Theme::Brush`, so it is red in night
+vision at alpha 90. On `WM_EXITSIZEMOVE`, `EndDrag(hwnd)` commits: if the
+panel was over a zone, `Dock(h, zone)` runs; otherwise the highlight simply
+goes.
+
+**Limits:**
+- **Panels in a group.** A panel being dragged as part of a group never
+  shows zones. Shift-drag it out first, so a group is never half-docked by
+  accident.
+- **The dock itself.** Dragging the dock, a docked panel, or anything over a
+  fullscreen dock shows nothing.
+- **The first panel.** It still goes in through Dock on its title menu,
+  because an empty dock is closed.
+
+**Gated.** `tests/dock_geometry.cpp` section 6c checks:
+- each edge, the middle and the outside, to the pixel;
+- the corner rule and an empty area;
+- the highlight rectangles;
+- `Insert` for left, bottom, the middle and an empty dock.
+
+**Phase 134 is complete at the bench.** Every stage is written and gated.
+None has been seen on the rig yet. The owner checks for each stage are in
+its own section above.
+
+**Not seen.** Owner check on the rig:
+- with the dock open, drag Histogram over each edge and the middle, and the
+  highlight follows;
+- release, and it docks there;
+- drag away before releasing, and nothing docks;
+- the highlight is red in night vision.
+
+## Versioning
+
+Every pull request for this plan bumps PATCH in `src/Version.h` (3.1.0 to 3.1.1)
+and adds its row, with that version, to the Phase History in
+`RadukCapture-Help.md`. The pull request that completes the phase bumps MINOR
+instead and resets PATCH (3.1.4 to 3.2.0). MAJOR and a git tag are the
+owner's call at a release. CI fails any pull request that does not raise the
+version above the base branch's. When two pull requests in flight both bump,
+the second to merge resolves `Version.h` to the higher of the two plus one
+PATCH. The rule is the owner's, 2026-11-12, and is written out in
+`src/Version.h`.
+
+Phase 134 is complete and shipped in 3.1.0, the catch-up, before this rule existed. Any follow-up fix after rig testing bumps PATCH.

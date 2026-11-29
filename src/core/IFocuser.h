@@ -36,6 +36,11 @@
 //   them knows it has an emulator.
 // ============================================================
 
+#include <string>
+#include "DeviceIdentity.h"
+#include "FocuserGuard.h"
+#include "FocuserTrust.h"
+
 namespace raduk::core {
 
 class IFocuser {
@@ -62,10 +67,46 @@ public:
     // stays true until the second leg is done. MoveToDirect is one leg,
     // for autofocus's sweep, which measures both directions on purpose.
     virtual bool MoveToDirect(int position) = 0;
+    // Phase 161.0a: no move starts from a position that could not be
+    // read, goes outside the focuser's range, or travels further than
+    // the guard (rig.ini FocuserMaxTravelSteps; 0: off) in one command.
+    // A refused move returns false and LastRefusal() says why.
+    // MoveToFar is MoveTo with the travel guard overridden, for a caller
+    // that has asked the operator twice. MoveRelative adds to the
+    // commanded target while a move is in flight.
+    virtual bool MoveToFar(int position) = 0;
+    // Phase 161.0b: stop wins. Stop() advances the stop generation, under
+    // the lock every move takes. A caller making a sequence of moves
+    // (autofocus) takes StopGeneration() when it starts and passes it
+    // with each move; once any Stop() has returned, a move carrying the
+    // older generation is refused (MoveRefusal::Stopped) and the motor
+    // does not turn. oneSided: as MoveTo, else one leg as MoveToDirect.
+    // The travel guard is the caller's here: autofocus holds every
+    // target within the guard of where its sweep STARTED, which is the
+    // bound that matters, so a hop across that span is not refused.
+    virtual unsigned StopGeneration() const = 0;
+    virtual bool MoveInSequence(unsigned generation, int position, bool oneSided) = 0;
+    // Commands the second leg of a one-sided move once the first is
+    // done, and notices a move that stopped short. IsMoving() does the
+    // same on the way to its answer; the app also calls this from its
+    // 500 ms tick, so a move's second half never waits on a question.
+    virtual void Service() = 0;
+    virtual void SetMaxTravel(int steps) = 0;
+    virtual int  MaxTravel() const = 0;
+    virtual MoveRefusal LastRefusalKind() const = 0;
+    virtual std::string LastRefusal() const = 0;
     virtual void SetApproachBacklash(int steps) = 0;   // 0: off
     virtual int  ApproachBacklash() const = 0;
+    // Phase 145.4: which way that final travel goes, +1 outward (rising
+    // numbers, the default) or -1 inward (rig.ini FocuserFinalDirection).
+    virtual void SetApproachDirection(int dir) = 0;
 
     // ── Readout ────────────────────────────────────────────────
+    // Phase 161.0a: TryGetPosition is false when the read failed.
+    // GetPosition never invents a number: after a failed read it returns
+    // the last good one. Anything that MOVES from a position, or saves
+    // one, uses TryGetPosition.
+    virtual bool  TryGetPosition(int& position) const = 0;
     virtual int   GetPosition() const = 0;
     virtual int   GetMaxPosition() const = 0;
     virtual float GetTemperature() const = 0;
@@ -77,6 +118,33 @@ public:
 
     // ── Identity ───────────────────────────────────────────────
     virtual int FocuserId() const = 0;
+    // Phase 157.3: model, firmware, SDK and serial (DeviceIdentity.h).
+    virtual DeviceIdentity Identity() const { return {}; }
+
+    // ── Phase 157.0e: is the number the focuser reports the one it had? ──
+    // The record of the last position (FocuserTrust.h), set before Open.
+    // Empty: no record, always trusted. Defaults here so a test's fake
+    // focuser need not care.
+    virtual void SetPositionMemory(const std::string& /*path*/) {}
+    // False after an open whose number disagreed with the record. Until
+    // the owner answers, every absolute move (GO TO, a profile's
+    // position, autofocus, a refocus) is refused (MoveRefusal::Untrusted);
+    // a relative step still works.
+    virtual bool PositionTrusted() const { return true; }
+    // Empty while trusted; else both numbers and what to do.
+    virtual std::string TrustProblem() const { return {}; }
+    // The number saved when it was last used, -1 if none (for Dash's card).
+    virtual int SavedPosition() const { return -1; }
+    // The owner: the focuser's number is right. Records it. No motion.
+    virtual bool AcceptReportedPosition() { return true; }
+    // The owner: put the saved number back (EAFResetPostion). No motion.
+    virtual bool RestoreSavedPosition() { return false; }
+    // After an unplug: close, find the same focuser (by serial), open it,
+    // and judge its number as on any open. Never moves anything.
+    virtual bool Reconnect() { return false; }
+    // Phase 169.1: when the last move command stopped a move in flight and
+    // replaced it, that move's target; -1 when it replaced none.
+    virtual int LastReplacedTarget() const { return -1; }
 };
 
 } // namespace raduk::core

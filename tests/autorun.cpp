@@ -42,6 +42,9 @@ struct Rig {
     double   altDeg     = 45.0;
     bool     disk       = true;
     bool     seeing     = true;
+    bool     prime      = false;
+    bool     acquiring  = false;
+    bool     flushing   = false;   // 2026-11-24
 
     bool     recording = false;
     bool     focusing  = false;
@@ -75,6 +78,9 @@ struct Rig {
             in.altDeg      = altDeg;
             in.diskHasRoom = disk;
             in.seeingOpen  = seeing;
+            in.prime       = prime;
+            in.acquiring   = acquiring;
+            in.flushing    = flushing;
         }
         switch (ar.Tick(now, in)) {
         case AR::Action::StartRun:
@@ -373,6 +379,62 @@ static void TestSeeingHold() {
     }
 }
 
+// Phase 157.0c, found by the 4-hour soak: RUNS pressed while acquisition
+// was on its wide frame started a sweep, and the lock put the profile's
+// frame back under it, 28 times in 30.
+// 2026-11-24: the last run still going from RAM to disk holds the next.
+static void TestWaitsForFlush() {
+    printf("waiting for the last run to reach disk\n");
+    Rig r;
+    auto c = r.Config(); c.refocusEvery = 0;
+    r.flushing = true;
+    r.ar.Start(c, r.now);
+    r.RunFor(120.0);
+    Check(r.runsStarted == 0 && r.ar.Running(), "no run while flushing, and the sequence waits");
+    r.flushing = false;
+    r.RunFor(3.0);
+    Check(r.runsStarted == 1, "the run starts when the flush ends");
+}
+
+static void TestWaitsForAcquisition() {
+    printf("waiting for acquisition to end\n");
+    {
+        Rig r;
+        r.acquiring  = true;
+        r.targetSeen = false;     // not found yet on the wide frame
+        r.ar.Start(r.Config(), r.now);
+        r.RunFor(r.Config().holdLimitSec + 30.0);
+        Check(r.sweeps == 0 && r.runsStarted == 0, "no sweep and no run while acquiring");
+        Check(r.ar.HoldingForAcquisition(), "and it says so");
+        Check(r.ar.Running(), "and an unseen target is not counted against it");
+        r.acquiring = false; r.targetSeen = true;
+        r.RunFor(3.0);
+        Check(r.sweeps == 1 && !r.ar.HoldingForAcquisition(), "the sweep starts when it ends");
+        r.RunOut();
+        Check(r.ar.State() == AR::Phase::Complete && r.runsStarted == 4, "and the runs follow");
+    }
+    {
+        Rig r;
+        auto c = r.Config(); c.refocusEvery = 0;
+        r.acquiring = true;
+        r.ar.Start(c, r.now);
+        r.RunFor(30.0);
+        Check(r.runsStarted == 0, "a run with no sweep due waits too");
+        r.acquiring = false;
+        r.RunFor(3.0);
+        Check(r.runsStarted == 1, "and starts when it ends");
+    }
+    {
+        Rig r;
+        auto c = r.Config(); c.acquireHoldSec = 60.0;
+        r.acquiring = true;
+        r.ar.Start(c, r.now);
+        r.RunFor(70.0);
+        Check(r.ar.State() == AR::Phase::Failed && r.ar.Reason() == "acquisition did not finish",
+              "an acquisition that never ends is a failure, not a hang");
+    }
+}
+
 static void TestRefusedRun() {
     printf("a recording that will not start\n");
     Rig r;
@@ -437,6 +499,61 @@ static void TestFocus() {
         r.ar.Start(r.Config(), r.now);
         r.RunOut();
         Check(r.runsStarted == 4, "a refused sweep does not stop the runs");
+    }
+}
+
+// Phase 144: a due sweep waits out a prime spell (the Red Spot near the
+// meridian, a moon or shadow on the disc), for a while at most.
+static void TestPrimeDefersFocus() {
+    printf("a prime spell puts the sweep off\n");
+    {
+        Rig r;
+        auto c = r.Config(); c.deferFocusInPrime = true;
+        r.ar.Start(c, r.now);
+        r.RunOut();
+        Check(r.Order() == "FRRFRR", "off-spell, the cadence is unchanged");
+        Check(r.ar.FocusDeferred() == 0, "and nothing is counted as put off");
+    }
+    {
+        Rig r;
+        r.prime = true;
+        auto c = r.Config(); c.deferFocusInPrime = false;
+        r.ar.Start(c, r.now);
+        r.RunOut();
+        Check(r.Order() == "FRRFRR", "with the setting off, a spell changes nothing");
+    }
+    {
+        Rig r;
+        r.prime = true;
+        auto c = r.Config(); c.deferFocusInPrime = true; c.primeDeferMaxSec = 100000.0;
+        r.ar.Start(c, r.now);
+        r.RunOut();
+        Check(r.Order() == "RRRR", "through a long spell, runs and no sweep");
+        Check(r.ar.FocusDeferred() == 4, "each run counted as recorded with a sweep due");
+        Check(r.ar.State() == AR::Phase::Complete, "and the sequence still completes");
+    }
+    {
+        // The spell ends after the second run: the owed sweep comes next.
+        Rig r;
+        r.prime = true;
+        auto c = r.Config(); c.deferFocusInPrime = true; c.primeDeferMaxSec = 100000.0;
+        r.ar.Start(c, r.now);
+        while (r.runsStarted < 2 && r.ar.Running()) r.Advance();
+        r.prime = false;
+        r.RunOut();
+        Check(r.Order() == "RRFRR", "the sweep follows the spell's end");
+        Check(!r.ar.DeferringFocus(), "and the deferral is over");
+    }
+    {
+        // 180 s runs and a 15 s gap: the second check is inside 300 s,
+        // the third is past it, so the sweep goes ahead mid-spell.
+        Rig r;
+        r.prime = true;
+        auto c = r.Config(); c.deferFocusInPrime = true; c.primeDeferMaxSec = 300.0;
+        r.ar.Start(c, r.now);
+        r.RunOut();
+        Check(r.Order() == "RRFRR", "a spell longer than the limit gets its sweep");
+        Check(r.ar.FocusDeferred() == 2, "after two runs put it off");
     }
 }
 
@@ -618,9 +735,12 @@ int main() {
     TestDisk();
     TestTargetLost();
     TestSeeingHold();
+    TestWaitsForAcquisition();
+    TestWaitsForFlush();
     TestRefusedRun();
     TestCameraDied();
     TestFocus();
+    TestPrimeDefersFocus();
     TestEmptyRuns();
     TestStops();
     TestRestart();

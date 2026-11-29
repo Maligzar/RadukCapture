@@ -24,6 +24,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <thread>
+#include <chrono>
 #include <vector>
 
 using namespace raduk::core;
@@ -126,6 +128,85 @@ int main() {
         for (uint64_t t : w.stamps) if (t != 5555) stale = true;
         Check(w.written == 1 && !stale, "only its own frame was written",
               std::to_string(w.written.load()) + " frame(s)");
+    }
+
+    printf("\n1b. A slow disk: the end of the run waits live (2026-11-22, 03:07)\n");
+    {
+        // A 1280x960 16-bit run filled the write buffer on a slow disk, and
+        // StopRecording froze the window while it drained; the watchdog
+        // stopped the mount and Windows closed the app as hung. Now the
+        // wait calls the drain hook, with the frames left, until it is done.
+        CaptureManager cm;
+        CaptureConfig cfg;
+        cfg.outputDir = dir; cfg.filePrefix = "wslow";
+        cfg.limitType = LimitType::Frames; cfg.limitFrames = 100000;
+        cm.SetConfig(cfg);
+        StubWriter w;                         // 2 ms a frame: 300 frames take ~0.6 s
+        cm.SetWriterOverride(&w);
+        cm.SetFreeSpaceProbe([](const std::string&) { return UINT64_MAX; });
+        std::atomic<int> hookCalls{0};
+        std::atomic<uint64_t> firstPending{0}, lastPending{999999};
+        cm.SetDrainWaitHook([&](uint64_t pending) {
+            if (hookCalls++ == 0) firstPending = pending;
+            lastPending = pending;
+        });
+        Check(cm.StartRecording(W, H, 8), "recording starts");
+        int accepted = 0;
+        for (int i = 0; i < 300; ++i) {
+            slot.timestamp = (uint64_t)(20000 + i);
+            if (cm.SubmitFromCaptureThread(&slot)) ++accepted;
+        }
+        cm.StopRecording(true);
+        Check(hookCalls.load() >= 2, "the wait called the hook while the writer drained",
+              std::to_string(hookCalls.load()) + " calls");
+        Check(firstPending.load() > 0, "with frames still to write",
+              std::to_string(firstPending.load()));
+        Check(lastPending.load() == 0, "and told it when the writer was done");
+        Check(w.written == accepted, "every accepted frame was written",
+              std::to_string(w.written.load()) + " of " + std::to_string(accepted));
+        Check(!cm.IsRecording(), "the run is closed");
+    }
+
+    printf("\n1c. STOP returns at once and the drain finishes later (2026-11-24)\n");
+    {
+        // The window thread waited for a full buffer to drain and the app
+        // froze again. RequestStop returns; Flushing() says the drain is on;
+        // a new recording is refused; ServiceStop() closes the file.
+        CaptureManager cm;
+        CaptureConfig cfg;
+        cfg.outputDir = dir; cfg.filePrefix = "wasync";
+        cfg.limitType = LimitType::Frames; cfg.limitFrames = 100000;
+        cm.SetConfig(cfg);
+        StubWriter w;                         // 2 ms a frame
+        cm.SetWriterOverride(&w);
+        cm.SetFreeSpaceProbe([](const std::string&) { return UINT64_MAX; });
+        std::atomic<int> completes{0};
+        cm.SetOnComplete([&](const std::string&, bool) { ++completes; });
+        Check(cm.StartRecording(W, H, 8), "recording starts");
+        int accepted = 0;
+        for (int i = 0; i < 300; ++i) {
+            slot.timestamp = (uint64_t)(30000 + i);
+            if (cm.SubmitFromCaptureThread(&slot)) ++accepted;
+        }
+        const auto t0 = std::chrono::steady_clock::now();
+        cm.RequestStop(true);
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        Check(took < 0.1, "STOP returned at once", std::to_string(took) + " s");
+        Check(!cm.IsRecording() && cm.Flushing() && cm.FlushPending() > 0,
+              "no longer recording, and flushing", std::to_string(cm.FlushPending()) + " pending");
+        Check(cm.FlushStartPending() > 0, "with the count it started from");
+        Check(!cm.StartRecording(W, H, 8), "a new recording is refused while it flushes");
+        Check(completes.load() == 0, "the file is not finished yet");
+        int passes = 0;
+        while (!cm.ServiceStop() && passes < 2000) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            ++passes;
+        }
+        Check(!cm.Flushing() && completes.load() == 1, "the loop finished it, once");
+        Check(w.written == accepted, "every accepted frame was written",
+              std::to_string(w.written.load()) + " of " + std::to_string(accepted));
+        Check(cm.StartRecording(W, H, 8), "and the next recording can start");
+        cm.StopRecording(true);
     }
 
     printf("\n2. The disk runs low\n");

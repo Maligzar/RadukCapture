@@ -21,6 +21,13 @@ visible from this site:** planets, satellites, rockets and the like, so
 faint deep-sky work ranks below all of them. A release may come months or years
 from now: [`Plan-Installer-And-Release-PARKED.md`](Plan-Installer-And-Release-PARKED.md).
 
+**The app first, Dash second (the owner, 2026-11-21).** Dash is a
+secondary option, for an iPhone or iPad and for automated testing, and is
+never used in place of the app. Every control and reading lives in the
+app first; Dash mirrors it. A plan that puts a feature's only control in
+Dash is corrected before it is built. The debt this left is
+[Phase 166](Phase166-Plan-App-First.md), and 156.2c.
+
 **This file is the source of truth for planning, set by the owner on
 2026-11-11.** Work planned anywhere else (a pull request, a phase plan, a
 research note, a chat) is not queued until it has a row in [Next, in
@@ -1270,6 +1277,95 @@ concludes the document is unreliable.
 ---
 
 <a name="data-sources"></a>
+<a name="strategic-review-2026-11-13"></a>
+## The 2026-11-13 strategic review, mapped
+
+The owner brought a strategic roadmap review on 2026-11-13 and asked to
+add its recommendations unless they were already planned. Its sequence was:
+1. stabilize;
+2. planetary excellence;
+3. hardware;
+4. science;
+5. professional distribution.
+
+It also proposed releases 3.4 to 4.0, success metrics, and a license review.
+
+**Already planned or built, so not added:**
+
+| Recommendation | Covered by |
+|---|---|
+| Capture integrity, drops, buffers, a throughput benchmark | 146 (drop ledger, `ser_drop_audit`, 146.2), 135, P4.3 |
+| Timestamps, crash recovery | 135.2 (live headers), 141 (SNTP), 146 |
+| Tracking and autofocus accuracy and repeatability | 133, 139, 145; clear-night items 47, 53, 58 |
+| Structured logging | 155 (CoreLog) |
+| Measured values rather than passed tests | 155.2 (the register), 155.4 (the validation mode), 156 |
+| A hardware-in-the-loop procedure, field sessions | 156 (the unattended sky run), 133 |
+| Seeing assessment, trends, thresholds, reports | 114, 124 (`[STATS]`), 138, 155.4 |
+| Capture scheduling by altitude, rotation, derotation and events | 108, 113, 114, 118, 144 |
+| Multi-pass autofocus, backlash, curve analysis, planet metrics | 139, 145 |
+| ADC assistance, ROI, derotation | the ADC window (item 12), 107, 108 |
+| A device abstraction, capabilities, diagnostics | 149.0b, 149.1, 153 |
+| Jupiter transits, the Red Spot, mutual events, reports | 137, 141, 143, 144 |
+| Satellites: SGP4, passes, element age | 116 to 122, 136, 151.1 |
+| Lunar features, libration, mosaics | 97, 115 |
+| Observation records with a versioned schema | 48 (`raduk-observation 1`), 143 |
+| AutoStakkert, WinJUPOS, ASTAP, Siril, PIPP, PixInsight | `[STACK]`, 108, the solver; SER and FITS are their formats |
+| Layered architecture, mount safety apart from the UI | 153, and the architecture document |
+| The license | P5.7: decided 2026-11-01, PolyForm Noncommercial stays |
+
+**Added:**
+- Phase 157 (reliability qualification);
+- 149.6 (RGB sequencing on a mono camera);
+- Phase 158 (focus through the night);
+- the backlog row in the ranked summary.
+
+**Reopened by the owner and adopted:**
+- QHY and Player One cameras (phases 159 and 160);
+- deep sky moved after 4.0 (phase 150, with 149.2 and 149.3);
+- the release milestones 3.4 to 4.0, with MINOR now marking a milestone.
+
+**Kept as decided:** the installer, updater, beta group and public
+documentation stay parked (owner, 2026-11-01:
+[`Plan-Installer-And-Release-PARKED.md`](Plan-Installer-And-Release-PARKED.md)).
+The review's beginner and advanced modes and its first-run wizard serve
+adoption, which the owner has said is not a goal. They are left with the
+parked plan.
+
+## The 2026-11-17 ChatGPT review, mapped
+
+The owner brought ChatGPT's "flagship platform modernization" review on 2026-11-17 and asked for each recommendation to be steelmanned, added if it held up, and explored where uncertain. Most of it restates the README and the 2026-11-13 mapping above: the same P0 to P5 programmes and the same 3.4 to 4.0 milestones. Its closing request for a ZIP of the repository does not apply, because the review was done in the repository. Each point was checked against the code.
+
+**Already planned or built, so not added:**
+
+| Recommendation | Covered by |
+|---|---|
+| Keep the capture thread off disk, serial and locks | The architecture as built (ring buffer, `WriteBuffer`) |
+| Multi-hour capture, disk full, camera timeout, independent SER/FITS checks | 157.0 to 157.2, 135.1, 135.3 |
+| USB disconnect and reconnect (camera) | 3.3.25: `ICamera::Reconnect`, the emulator's handle now dies on an unplug like the SDK's |
+| Focuser safety as mandatory | 161.0 to 161.2, written; release 3.4 |
+| `main.cpp` as a testing risk, a layered core | 153 (`AppCore`, the controllers) |
+| Adaptive exposure (as a fixed band), seeing-aware runs | 140.1, 140.2, 114 (see 164 below for the adaptive part) |
+| Frame quality, ROI, ADC, feature tracking | 107, 109, 157.0c, the ADC window, the quick-look stacker (live, aligned, quality-gated) |
+| Focus drift, refocus | 158 |
+| Vendor-independent cameras, QHY, Player One, mono, filter wheel, more than one camera | 149.1, 149.4 to 149.6, 159, 160 |
+| Guide camera, deep sky | 150, after 4.0 by the owner's word |
+| Dew or haze, whether a target is still worth it | `FadeWatch` (133.2), 114's seeing hold |
+| Recording windows, session comparison, nightly reports | 113, 144, 124 (`[STATS]`), 143 |
+| Observation records, science export, satellites, lunar | 48, 143, 116 to 122, 162, the 3.7 science backlog |
+| Keep PolyForm Noncommercial | P5.7, decided 2026-11-01 |
+| Don't build ahead of validation | The ranking rule at the top of this file, and `UNVERIFIED.md` |
+
+**Not added, with why:**
+- **Multi-region quality analysis while capturing.** That is the stacker's job (AutoStakkert's alignment points). At capture, one figure per frame is what decides a run.
+- **Installer and distribution (its P5).** Parked by the owner, 2026-11-01. Adoption is not a goal.
+
+**Added:**
+- **154.0a, moved into release 3.4 by the owner the same day, and written (3.3.26).** The token for hardware commands, which 154.3 already planned, pulled forward on its own. Checked: the rig runs `WsLanOpen=1`, a tokenless LAN client gets every command, and the handshake checks no `Origin`. So a web page on any device on the home network can try to drive the telescope. The review saw an inconsistency between documents; the code shows the gap is real and switched on.
+- **157.0d.** A slow-disk fault, and quitting mid-recording, in the fault harness. Both are handled by design, and neither is gated.
+- **157.0e.** The focuser re-opened after an unplug, distrusting its position when it comes back different. Explored: EAF owners report losing position on power loss, and the app saves no last position to compare against. The mount gets no automatic reconnect.
+- **Phase 164, exploratory.** Whether the best exposure moves with the night's seeing. Clear-night item 55 on three nights decides whether anything is built.
+- **A written rule in 152.** The assistant advises and never acts on hardware. True today; written down before a stronger model makes tools tempting.
+
 ## Data sources
 
 **Reviewed 2026-11-11.** Evidence and sources in
@@ -1379,6 +1475,32 @@ at `2fb9c5e` on 2026-11-11, and again at `aa44131` the same evening.
 
 ### Next, in order
 
+**Versioning, from 2026-11-12 (the owner's rule).** Every pull request on
+this list does three things with the version:
+
+- **Every pull request** bumps PATCH in `src/Version.h` and adds its row,
+  with that version, to the Phase History in `RadukCapture-Help.md`.
+- **MINOR marks a release milestone (from 2026-11-13)**: 3.4 reliability,
+  3.5 planetary, 3.6 hardware, 3.7 science, then 4.0. A milestone is cut
+  only when its acceptance (below) holds, after a feature freeze and a
+  regression run. Completing a phase no longer bumps MINOR; where a phase
+  plan's Versioning section says it does, read PATCH.
+- **MAJOR and a git tag** are the owner's call, at a release.
+
+**Checked by CI.** A pull request that does not raise the version above
+`master`'s fails the `windows` check, the one that gates merging.
+
+**Why it is enforced.** The header of `Version.h` had said "bumped on every
+push" since October, yet the number stayed at 3.0.0 through about seventy
+merges, #73 to #144. 3.1.0 is the catch-up.
+
+**Two pull requests at once.** When two in flight both bump, the second to
+merge resolves to the higher number plus one PATCH.
+
+**Older plans.** The plans for phases before 130 are finished history and
+are not edited. Every plan with open stages now carries a Versioning
+section.
+
 **Updated 2026-11-12.** #134 to #137 are merged (exposure, focus
 backlash, tracking, 135.1). The tracking fixes of 2026-11-12 (#136):
 the emulator now runs the measured 8SE mount model, every LOCK
@@ -1463,7 +1585,230 @@ bench order, top first:
 13. **135.3 to 135.5 (row 35).** Wedge recovery in seconds rather than
    ten, empty files removed, thread names.
 14. **Phase 138, the seeing forecast logged against the measured sky
-   (row 38), size S.** The Leoben half is Leoben's work.
+   (row 38), size S.** **The RadukCapture half was written on 2026-11-12, as
+   3.1.1:** an hourly `SEEING` line in the session log. The Leoben half is
+   Leoben's work, in its own repository: the plan names the three keys it
+   must send. After that come about ten clear nights.
+15. **Phase 144, Jupiter's events put to work (row 44), size S.** Chosen by
+   the owner 2026-11-12 when the order above was used up. **Written
+   2026-11-12, as 3.2.0:** Autorun on Jupiter puts a due sweep off through
+   a Red Spot or moon spell, the run list notes what was on the disc, and
+   the assistant's snapshot carries the next 8 hours. Merged as #146.
+   **144.1 written 2026-11-12, as 3.2.1:** the same line in the
+   observation record and FITS. Owes clear-night item 57.
+16. **Phase 145, autofocus in two stages (row 45), size M.** From the
+   owner's advice on focus measures and EAF backlash, 2026-11-12, the
+   two-stage design chosen by the owner. **Written 2026-11-12, as 3.3.0:**
+   a fine pass on edge contrast after the coarse HFD sweep, the Moon
+   focused on its surface, and `FocuserFinalDirection`. Owes clear-night
+   item 58.
+   **Merged as #148 (3.3.0), with 145.5.**
+**From 2026-11-13 every phase follows [Phase 149's rules](Phase149-Plan-Any-ZWO-Camera.md#rules-for-every-phase-from-146-on)**:
+no camera model, resolution, bit depth or plate scale in code; mono
+and colour alike; frames that may take minutes; and **nothing ever
+needs the internet** (airplane mode, rule 7, [Phase 151](Phase151-Plan-Airplane-Mode.md)).
+The owner's direction: deep sky and stars too, in the ZWO family, and
+the app works with no connection at all.
+
+**Re-ordered 2026-11-13 after the owner's review, by leverage; grouped
+into release milestones the same day** (the strategic review, adopted by
+the owner: see [the mapping](#strategic-review-2026-11-13)). Items keep
+their numbers; a milestone is cut only when its acceptance holds.
+
+#### Release 3.4: reliability and validation
+
+Acceptance: no unexplained drops in the qualification runs, the safety
+paths pass fault injection, and one unattended sky run completes.
+
+16b. **Phase 165 (row 65), the weather without Leoben**: 165.0 and
+    165.1 take a second PC out of the night; 165.2's parity nights
+    decide when Leoben stops being needed.
+
+17. **Phase 146 (row 46), size S**, with **155.1, 155.2 and 155.5's clip
+   tool**: the real camera's throughput indoors, and the first real clips
+   cut from the 2026-11-07 recordings. **146.0 and 146.1 written
+   2026-11-13 (3.3.3)**: the drop ledger and `ser_drop_audit`. Next: the
+   owner's indoor runs (146.2). **155.1 and 155.2 written 2026-11-13
+   (3.3.6)**: 20 `UNVERIFIED(item N)` tags and `docs/UNVERIFIED.md`, kept
+   in step by CI. The clip tool waits for the real recordings. **155's
+   hygiene written 2026-11-13 (3.3.7)**: core `printf` to `CoreLog`, and
+   three dead tracker entry points removed.
+18. **149.0 and 149.0b (row 49), size S-M**: one description of the imaging
+   train, and the app's own `PixelFormat` with versioned profiles, while
+   there is one backend. **149.0b written 2026-11-13 (3.3.4). 149.0 written
+   2026-11-13 (3.3.5).**
+19. **153.0 (row 53), size M**: `AppCore` and the headless harness. From
+   here, new wiring goes into controllers. **Written 2026-11-13 (3.3.10)**:
+   the core owns the devices and pipeline, the autofocus feeds moved, and
+   `app_headless` runs connect, focus and record in groups.
+20. **Phase 151.0 and 151.1 (row 51)**: airplane mode proven. **151.0 written
+   2026-11-13 (3.3.8)**: `Offline=1`, the automatic back-off, and "offline"
+   in place of fetch errors. Next: 151.1, each cache's age, after 153.0
+   (agreed 2026-11-13): its age line goes into several screens, and
+   153.0 is about to move that wiring into controllers.
+21. **155.3 to 155.5 (row 55)**: the plate scale from solves, the validation
+   mode, the replay camera with real clips in CI.
+22. **153.1 and 153.2 (row 53)**: the autofocus and recording controllers,
+   ahead of AVI and TIFF, which add recording wiring. **153.1 written
+   2026-11-14 (3.3.11)**: `AutofocusController`. **153.2 written 2026-11-14
+   (3.3.12)**: `RecordingController`.
+23. **Phase 157 (row 57), reliability qualification**: fault injection, a
+   soak, SER and FITS read back by independent readers in CI, and the
+   qualification report. 157.0 can start once 153.0's harness exists.
+   **157.0's first part written 2026-11-14 (3.3.15)**: the emulator's
+   faults and their test, and a camera dying mid-run now ends the run.
+   **157.0b written (3.3.16)**: the GoTo panel's slew timeout. **157.1 and
+   157.2 written 2026-11-15 (3.3.19)**: the soak script and the independent
+   SER/FITS checks on CI. The trial soaks found LOCK refused at Polaris and
+   no recentring after a GoTo's pointing error (both in the plan, owed).
+   **Next, first: 157.0c, set by the owner 2026-11-15 while watching the
+   soak.** Acquisition and calibration switch from the small ROI to a
+   large frame, lock and centre there, then return to the ROI. On
+   640x480 a recalibration left the star almost off screen with tracking
+   unable to centre it. Then a full 4-hour soak on the imaging PC, then
+   157.3, the report.
+   **157.0c written 2026-11-16 (3.3.20)**: `WideAcquire`, its scenario and
+   Dash spec; a 30-minute soak made 4 locks in 4 cycles, none refused. Also
+   fixed: RESET left an auto-acquire marked running, and Dash's telemetry
+   strip never showed. Owed: Dash's profile picker never reaches the app;
+   the soak rerun alone with astropy installed, then the 4-hour one.
+   **Emulator targets, 2026-11-15 (3.3.19), asked for by the owner while
+   watching the soak:** an unnamed star draws as a white star, not Jupiter;
+   Mars has markings and a cap; Mercury, Venus and Mars show tonight's phase.
+   **Owed, phase 2 (the owner's words): each star coloured by its spectral
+   type** from the catalog, and Mars's real sub-Earth latitude and central
+   meridian.
+   **Dash tests with Playwright written 2026-11-15 (3.3.17)**: `docs/TESTING.md`
+   and `tests/web`. The owner's rules: every control at the telescope is
+   reachable from Dash and tested through it; the suites run themselves
+   and Claude reviews the results. Found 151.4 (Dash's weather fetch).
+24. **Phase 156 (row 56), the unattended live-sky test run**, after the
+   validation mode (155.4) it consumes and the controllers (153.1-153.2)
+   it drives. Its CI dress rehearsal (156.5) can start once 153.0's
+   harness exists. Added by the owner 2026-11-13.
+   **156.1 to 156.3b's rules merged 2026-11-21 (3.3.38). 156.2a merged
+   2026-11-21 (3.3.39)**: the run in the app, the tracking group, park
+   (`SkyParkAltAz`) and Dash's SKY RUN card. **156.2b written (3.3.40)**:
+   the planet group, and a status per checklist item. **156.4 written
+   (3.3.45)**: the bundle and the hand-off to Claude Code. Next: the
+   remaining groups (156.2d the star field, 156.2e Jupiter and the Moon).
+24d. **166.0, then 156.2c (rows 66, 56), the app first: both written
+   2026-11-21 (3.3.45)** (the owner,
+   2026-11-21): the rule enforced on CI (every remote command has a native
+   control), then **SKY RUN in the app**, ahead of 156.4, so the first real
+   sky run is started from the app. Then 166.1 (the weather view and ↻ in
+   the app; written 3.3.45), 166.2 (park state in the mount window; written 3.3.45),
+   166.3 (Dash's invented content removed; written 3.3.45), 166.4
+   (nothing the app needs is computed only while Dash is connected;
+   audited), 166.5 (the rest of what Dash computes for itself, after
+   165.3 and the hourly forecast parser). Plan in [`Phase166-Plan-App-First.md`](Phase166-Plan-App-First.md).
+   The remaining 156 groups (the star field, then Jupiter and the Moon) are
+   renumbered 156.2d and 156.2e.
+
+24a. **161.0 to 161.2 (row 61), focuser safety, threads and overshoot**:
+   a failed position read can no longer start a move, every move is
+   checked and stoppable, and the overshoot stops depending on the
+   backlash figure. Bench only, and ahead of any sweep on the sky.
+   Planned 2026-11-14 from the first-principles review. **161.0a written
+   2026-11-14 (3.3.14)**: `FocuserGuard.h`, gated by `focuser_safety`. **161.0b
+   written 2026-11-14 (3.3.14)**: the command lock and the stop generation.
+   **161.1 written 2026-11-14 (3.3.14)**: completion on the loop's thread,
+   the forward-only ring, samples tied to their frames. **161.2 written
+   2026-11-14 (3.3.14)**: `FocuserOvershootSteps`.
+   Model: **Fable** for 161.0b (stop wins: the command lock and abort
+   generation) and 161.1 (threads, the ring); **Opus** for 161.0a (reads,
+   guards, arrival checks, the emulator's faults) and 161.2. The table
+   and the rule are in the plan.
+
+24b. **154.0a (row 54), the hardware-command token, size S**: moved into
+   3.4 by the owner 2026-11-17 (the ChatGPT review, mapped above), and
+   built next at the owner's word. **Written 2026-11-17 (3.3.26)**: a
+   tokenless `WsLanOpen` client watches and stops; a browser page from an
+   internet origin is refused; Dash says why a command was refused.
+24c. **157.0d and 157.0e (row 57)**: a slow disk and quitting mid-run in
+   the fault harness; the focuser re-opened after an unplug, with its
+   position distrusted when it comes back different. **157.0d written
+   2026-11-18 (3.3.27)**: `disk-slow`, quitting through `AppCore`, and a
+   live warning on the first overrun, which the test found was said only
+   at the end and blamed USB. **157.0e written 2026-11-18 (3.3.31)**: the
+   focuser's position saved and checked on every open, absolute moves
+   refused while it disagrees until the owner answers, and a re-open by
+   serial after an unplug, with Dash's POSITION IN DOUBT card. Owes: a run
+   on the real EAF.
+
+#### Release 3.5: planetary excellence
+
+Acceptance: autofocus repeatable across sessions, and the seeing figure
+checked against the eye (clear-night items 1, 37, 55, 57 and 58).
+
+25b. **Phase 164 (row 64), exploratory**: whether the best exposure moves
+    with the seeing. 164.0 is clear-night item 55 on three nights, and no
+    code; it decides whether 164.1 or 164.2 is built.
+
+25. **Phase 158 (row 58), focus through the night**: the focus history,
+    and a refocus when focus drifts.
+25a. **161.3 to 161.6 (row 61)**: the focuser calibrated on the sky
+    (um per step, slack, repeatability, settle), the sweep in units of
+    the critical focus zone, and a result with an error bar. 158 builds
+    on its figures. **161.3's routine written 2026-11-14 (3.3.14)**:
+    CALIBRATE FOCUS; its run on the sky is clear-night item 59.
+    Model: **Fable** for 161.3, 161.4 and 161.5a (the noise gate);
+    **Opus** for 161.5b (the region, the green option) and 161.6.
+25c. **162c to 162g (row 62), the Moon map as a project of many months**
+    (the owner, 2026-11-18). Opening the map resumes the active project
+    until it is complete, and only a confirmed NEW PROJECT starts another;
+    the LRO WAC imagery and the IAU gazetteer kept in `data/`; tonight's
+    lit Moon under the grid, with the owner's own captures as its tiles;
+    tonight's suggestion, a journal, milestones and a card per section;
+    the Sky map's Moon tied to the map both ways. Plan in
+    [`Phase162-Plan-Moon-Map-Long-Project.md`](Phase162-Plan-Moon-Map-Long-Project.md).
+    Placed in 3.5 for now; the owner may move it. **162c written
+    2026-11-18 (3.3.29)**: the map resumes the active project, NEW asks
+    first, the archive is looked at only. **162d written (3.3.30)**:
+    the IAU gazetteer and the LRO map kept in `data/`, names on the map.
+    **162e written 2026-11-19 (3.3.32)**: tonight's lit Moon under the
+    grid, the owner's own tiles in captured cells, zoom and pan. 162f is
+    next.
+26. **Phases 147 and 148 (rows 47, 48)**: AVI, then TIFF.
+27. **149.5 and 149.6 (row 49)**: the ZWO filter wheel, then RGB sequencing
+    on a mono camera.
+
+#### Release 3.6: hardware
+
+Acceptance: each new backend connects, recovers from a disconnect and
+records, with nothing lost on ZWO.
+
+28. **149.1 and 149.4 (row 49)**: capabilities, not models, then more than
+    one camera.
+29. **Phases 159 and 160 (rows 59, 60)**: QHY, then Player One, each
+    `BUILT, NOT VALIDATED` until a camera of that make is run.
+
+#### Release 3.7: science
+
+Acceptance: predictions checked against reference data, and a saved
+record reproduces its observation.
+
+30. **The owed items of 137, 141, 143 and 144**: a live CelesTrak fetch,
+    one mutual event recorded and reduced, DeTeCt over a night's folder,
+    the Red Spot's longitude from a recent measurement.
+31. **The science backlog**: a cross-session export of every observation
+    record as CSV and JSON (rows below).
+
+#### Release 4.0: the platform
+
+32. **The rest of 153 and Phase 154 (rows 53, 54).**
+33. **Phase 152 (row 52), last before 4.0, by the owner's word.**
+    Lowest priority of the planned work. The installer stays parked
+    (owner, 2026-11-01) unless the owner unparks it.
+
+#### After 4.0 (P3): deep sky
+
+34. **Phase 150 (row 50)**, with **149.2 (cooling) and 149.3 (long
+    exposures)**. Moved here by the owner 2026-11-13: deep sky waits
+    until the planetary product has proven itself.
+
+155's hygiene list (printf, dead entry points) was written 2026-11-13
+(3.3.7).
 
 A clear night still goes first, to 133.3 and 133.4, and the plate scale
 needs D80 installed before that night (see [Blocked on
@@ -1564,12 +1909,31 @@ consolidated](#live-sky-debt-consolidated).
 | 35 | **Phase 135: recording that survives the disk and the process** - PLANNED 2026-11-07 in PR #91 as "133", renumbered and **QUEUED 2026-11-11** | Bench | S-M, in 5 stages | Category 1. Found by the comparison against seeing-things/zwo. 135.1: a failed write ends the writer thread and leaves the run recording into a buffer nobody drains; a disk check stops cleanly before the volume fills. 135.2: the SER header's frame count is written once a second, not only at close. 135.3: the wedge restart the code calls ~500 ms is at least 10 s. 135.4: zero-frame files removed. 135.5: thread names. 135.1 and 135.2 lead the bench; the rest follows 134. [`Phase135-Plan-Recording-Hardening.md`](Phase135-Plan-Recording-Hardening.md) |
 | 36 | **Phase 136: satellite elements as OMM, and more of them** - QUEUED 2026-11-11, plan to write | Bench | S | Category 3. CelesTrak's five-digit catalog numbers ran out on 2026-07-11 and TLE cannot carry six. `SatDesk.h:356` fetches `FORMAT=tle` and `Sgp4.h:132` reads a five-digit field, so the newest rocket bodies, the primary targets, never arrive and nothing says so. Fetch OMM JSON (same mean elements, SGP4 unchanged), widen from `visual` to `stations` and recent launches, and take the ISS from CelesTrak's supplemental elements, fitted forward from NASA's own ephemeris. Gate: an OMM fixture with a six-digit catalog number propagates and appears on the map. Owes: one live fetch, since this review could not reach CelesTrak. [`Data-Sources-2026-11-11.md`](../research_notes/Data-Sources-2026-11-11.md) finding 1 |
 | 37 | **Phase 137: Jupiter events, the moons and the Red Spot** - QUEUED 2026-11-11, plan to write | Bench, then one clear night | M | Category 4, season-bound (opposition about 2027-02-10). Nothing outside the emulator knows when a moon or its shadow crosses the disc, or when the Red Spot is on the meridian, and those decide which hour of a Jupiter night is worth the derotation window. Moon events from Horizons' per-moon visibility codes (tested live 2026-11-11); shadow transits from the Sun-moon line against the disc, using the Horizons vectors `Ephemeris.h` already fetches, cached at dusk; Red Spot transits from the System II meridian and a `rig.ini` longitude with an epoch, a drift rate and a staleness warning, because published longitudes disagree and each degree is 1.65 minutes. Into the imaging windows, Autorun and the assistant's snapshot. Later: measure the spot's longitude from our own SER captures. [`Data-Sources-2026-11-11.md`](../research_notes/Data-Sources-2026-11-11.md) finding 3 |
-| 38 | **Phase 138: seeing forecast against the measured sky** - QUEUED 2026-11-11, plan to write | Bench (RadukCapture), and Leoben | S | Category 4, slowly. Leoben passes through 7Timer's seeing field (it must follow 7Timer's new 302 redirect) and Open-Meteo's 200 and 250 hPa winds (km/h; 126 km/h is the bad-seeing line); `LeobenConditions` gains the fields; the session log writes each night's forecast beside `SeeingMonitor`'s median. After about ten nights the log says which source, if any, predicts this site. meteoblue's paid seeing waits for that answer. Pairs with Phase 114. [`Data-Sources-2026-11-11.md`](../research_notes/Data-Sources-2026-11-11.md) finding 4 |
+| 38 | **Phase 138: seeing forecast against the measured sky** - QUEUED 2026-11-11; **RadukCapture half WRITTEN 2026-11-12 (3.1.1)**, plan in [`Phase138-Plan-Seeing-Forecast.md`](Phase138-Plan-Seeing-Forecast.md), with the three keys Leoben must send | Bench (RadukCapture), and Leoben | S | Category 4, slowly. Leoben passes through 7Timer's seeing field (it must follow 7Timer's new 302 redirect) and Open-Meteo's 200 and 250 hPa winds (km/h; 126 km/h is the bad-seeing line); `LeobenConditions` gains the fields; the session log writes each night's forecast beside `SeeingMonitor`'s median. After about ten nights the log says which source, if any, predicts this site. meteoblue's paid seeing waits for that answer. Pairs with Phase 114. [`Data-Sources-2026-11-11.md`](../research_notes/Data-Sources-2026-11-11.md) finding 4 |
+| 44 | **Phase 144: Jupiter's events put to work** - chosen by the owner 2026-11-12; **WRITTEN 2026-11-12 (3.2.0)**, plan in [`Phase144-Plan-Jupiter-Events-At-Work.md`](Phase144-Plan-Jupiter-Events-At-Work.md) | Bench, then one clear night | S | Category 4, season-bound (opposition about 2027-02-10). Phase 137 listed the Red Spot and moon events but nothing used them. Autorun on Jupiter no longer spends a Red Spot or shadow transit on a focus sweep (30 min at most), the run list says what each run shows, and the assistant can answer when the Red Spot is up. Owes clear-night item 57 |
 | 41 | **Phase 141: Galilean mutual events, the 2026-27 season** - PLANNED 2026-11-11 | Bench, then clear nights through January | S-M, in 3 stages | The owner asked how the app can contribute to science. Around each Jupiter equinox the Galilean moons eclipse and occult each other, and IMCCE's PHEMU campaign collects amateur light curves to refine their orbits. This season runs May 2026 to August 2027, equinox 2026-12-16, most eclipses October to January. **141.0** the season's predictions filtered to the site; **141.1** an event recording with settings locked, ROI-following off and the clock checked (B4 promoted); **141.2** the light curve from the SERs, which can follow the season. [`Science-Contributions-Plan.md`](Science-Contributions-Plan.md) |
 | 42 | **Phase 142: Jupiter impact flashes through DeTeCt** - PLANNED 2026-11-11 | Bench | S | Hand every Jupiter recording to DeTeCt, the open-source amateur flash detector, as the app already hands recordings to AutoStakkert, and keep the result with the capture so coverage can be reported; empty hours count toward the impact rate. No detector of our own. First check DeTeCt reads this app's SER files. [`Science-Contributions-Plan.md`](Science-Contributions-Plan.md) |
 | 43 | **Phase 143: records good enough to submit** - PLANNED 2026-11-11 | Bench | S | Central meridian longitudes, the filter and whether the clock was confirmed, in the observation record and FITS header, and a per-session sheet of what PVOL asks for. This is the visible-light version of the long Saturn baseline the owner raised, which amateurs largely keep. [`Science-Contributions-Plan.md`](Science-Contributions-Plan.md) |
 | 40 | **Phase 140: exposure set by the planet, and a view bright enough to use** - PLANNED 2026-11-11 from the owner's report | Bench, then the sky | S-M, in 4 stages | Raised by the owner: AE keeps pushing exposure far too high, every SER in the capture folder is overexposed, and short high-gain exposures are hard to see. Found in the code: AE steers on the 99.9th percentile of the **whole frame**, which on Saturn at the full sensor (about 0.07% of the frame) lands on the sky, and its clip guard needs 1.5% of the frame clipped, more than any planet covers here. **140.0** audits the captures: **done 2026-11-11**, 39 of 41 files unclipped, Saturn mostly at 19-42% of full scale and 0.1-2 ms, two Uranus files clipped where AE metered the sky. **140.1** meters the target and counts clipping on the target. **140.2** a per-planet exposure band, floor and ceiling, so exposure is lengthened before gain is raised past the HCG floor. **140.3** stretches the live view for the eye on the target, display only and labelled. [`Phase140-Plan-Planet-Exposure.md`](Phase140-Plan-Planet-Exposure.md) |
 | 39 | **Phase 139: focus that respects backlash, and says when it can work** - PLANNED 2026-11-11 from the owner's report | Bench, then one clear night | S-M, in 4 stages | Raised by the owner: returning to the step number where focus was sharp gives a blur, and going away and coming back sometimes restores it. The EAF counts motor steps, not mirror position, so outward and inward arrivals at one number are a backlash apart. Two consequences in the code: the out-and-back sweep (F9) averages two V-curves shifted against each other, and the 200-step final overshoot is a guess while the EAF firmware's own backlash is never read. **139.0** logs the firmware backlash and both sweep directions. **139.1** fits one direction and applies the measured backlash once. **139.2** makes manual moves approach from one side, which is the owner's fix. **139.3** is the owner's request: an AUTO FOCUS indicator, READY or NOT NOW with one reason, judged from what is in the frame. **This reverses Phase 133's "no autofocus redesign"; the owner approved the redesign on 2026-11-11 without waiting for a night's measurement.** [`Phase139-Plan-Focus-Backlash-And-Readiness.md`](Phase139-Plan-Focus-Backlash-And-Readiness.md) |
+| 45 | **Phase 145: autofocus in two stages** - from the owner's advice 2026-11-12, design chosen by the owner; **WRITTEN 2026-11-12 (3.3.0)**, plan in [`Phase145-Plan-Two-Stage-Focus.md`](Phase145-Plan-Two-Stage-Focus.md) | Bench, then one clear night | M | Category 1. HFD barely moves near focus on a big disc and has nothing to measure on a full-frame Moon; an edge-contrast fine pass, many frames a point, fixes both, and the final focuser direction becomes a setting so the last travel can push the mirror against gravity. Owes clear-night item 58 |
+| 46 | **Phase 146: the real camera's throughput, measured indoors** - chosen by the owner 2026-11-13 from the comparison | Bench, then the owner indoors (no sky) | S | Throughput carries 25% of the comparison's weight and its score rests on emulator figures. A drop ledger and a SER audit tool, then about 30 minutes with a capped camera. [`Phase146-Plan-Real-Camera-Throughput.md`](Phase146-Plan-Real-Camera-Throughput.md) |
+| 47 | **Phase 147: uncompressed AVI recording** - asked for by the owner 2026-11-13 | Bench | M | Compatibility with tools that want AVI. 8-bit only, timestamps in the sidecar, OpenDML for full-sensor runs. [`Phase147-Plan-AVI-Recording.md`](Phase147-Plan-AVI-Recording.md) |
+| 48 | **Phase 148: TIFF** - asked for by the owner 2026-11-13 | Bench | M | A 16-bit snapshot of the data, TIFF-sequence recording, and SER to TIFF. [`Phase148-Plan-TIFF.md`](Phase148-Plan-TIFF.md) |
+| 49 | **Phase 149: ready for any ZWO camera** - the owner's direction 2026-11-13 | Bench | M, in 6 stages | Deep sky and stars, with this camera and its successors. Removes the ASI678MC assumptions, adds capabilities, cooling, single long exposures, more than one camera, and the filter wheel. Its rules bind every phase from 146 on. [`Phase149-Plan-Any-ZWO-Camera.md`](Phase149-Plan-Any-ZWO-Camera.md) |
+| 50 | **Phase 150: deep sky and stars** - outlined 2026-11-13 | Bench, then the sky | L | Sequences, calibration, star focus, star guiding, dithering. The alt-az mount limits subs; planned after 149.3. [`Phase150-Plan-Deep-Sky-Outline.md`](Phase150-Plan-Deep-Sky-Outline.md) |
+| 51 | **Phase 151: airplane mode** - the owner's requirement 2026-11-13 | Bench | S | An internet connection is never required. Four services are used today (JPL Horizons, CelesTrak, IMCCE, pool.ntp.org), all as enrichments with caches; this proves offline start-up and every flow, shows each cache's age, and adds a prefetch before a trip. Rule 7 for every phase. [`Phase151-Plan-Airplane-Mode.md`](Phase151-Plan-Airplane-Mode.md) |
+| 52 | **Phase 152: the AI assistant, solved rather than benched** - the owner 2026-11-13, **lowest priority** | Bench, then the owner's two machines | M | The model never changed since it was boxed in, and the check that would widen the box was never written. Preferred model where the hardware allows (benchmarked on the RTX 4090 PC), StarMachine's model as the fallback, both tested. Supersedes P3.6 option A. [`Phase152-Plan-AI-Assistant-Revisited.md`](Phase152-Plan-AI-Assistant-Revisited.md) |
+| 53 | **Phase 153: taking the wiring out of main.cpp** - the owner's review 2026-11-13 | Bench | L, about 6 PRs | The largest untested surface becomes the most tested: an `AppCore` driven headless, then a controller per subsystem. [`Phase153-Plan-Main-Decomposition.md`](Phase153-Plan-Main-Decomposition.md) |
+| 54 | **Phase 154: the hand-written network code** - the owner's review 2026-11-13 | Bench | M | Coverage-guided fuzzing first, then a decision with evidence. [`Phase154-Plan-Network-Surface.md`](Phase154-Plan-Network-Surface.md) |
+| 55 | **Phase 155: turning "unproven" into a number, and hygiene** - the owner's review 2026-11-13 | Bench, then real nights | M | A register of unverified constants, a validation mode, real recordings replayed in CI; printf, dead code. [`Phase155-Plan-Constants-And-Hygiene.md`](Phase155-Plan-Constants-And-Hygiene.md) |
+| 56 | **Phase 156: an unattended live-sky test run, handed to Claude Code** - the owner 2026-11-13 | The sky, then Claude Code on the imaging PC | L | The automated tests run under a real sky on the hardware build: targets outside the horizon limits skipped, failures recorded and passed over, a stop on clouds, a lost target or a stalled device, a park at the end. The checklist is updated with what passed, failed or was skipped, and the night's results go to Claude Code, which writes findings and opens a draft PR. [`Phase156-Plan-Live-Sky-Test-Run.md`](Phase156-Plan-Live-Sky-Test-Run.md) |
+| 57 | **Phase 157: reliability qualification** - the strategic review, 2026-11-13 | Bench (emulator), CI | M | Fault injection with the safe outcome asserted, a multi-hour soak, SER and FITS read back by independent readers in CI, and a qualification report of what was actually measured. Release 3.4. [`Phase157-Plan-Reliability-Qualification.md`](Phase157-Plan-Reliability-Qualification.md) |
+| 58 | **Phase 158: focus through the night** - the strategic review, 2026-11-13 | Bench, then nights | S-M | A focus history with the EAF's temperature, a refocus when focus drifts rather than only every N runs, then temperature compensation. Release 3.5. [`Phase158-Plan-Focus-Through-The-Night.md`](Phase158-Plan-Focus-Through-The-Night.md) |
+| 59 | **Phase 159: QHY cameras** - reopened by the owner 2026-11-13 | Bench, then a QHY camera | M | An `ICamera` backend behind 149.1's capabilities. Release 3.6. [`Phase159-160-Plan-QHY-And-Player-One.md`](Phase159-160-Plan-QHY-And-Player-One.md) |
+| 60 | **Phase 160: Player One cameras** - reopened by the owner 2026-11-13 | Bench, then a Player One camera | M | The same shape on Player One's SDK. Release 3.6 |
+| 65 | **Phase 165: the sky's weather without Leoben** - the owner 2026-11-19 | Bench, CI, then nights | M | Leoben's astroweather ported into RadukCapture under `NetPolicy` (Rule 7), with site and rig from `rig.ini` (Phase 149): parsers and tables, a fetcher with a cache, a source switch with parity nights, a planetary verdict, and Dash reading the app's weather (closes 151.4). [`Phase165-Plan-Sky-Weather-Without-Leoben.md`](Phase165-Plan-Sky-Weather-Without-Leoben.md). Release 3.4 (suggested) |
+| — | **Backlog, unscheduled** - the strategic review, 2026-11-13 | Bench | S each | A cross-session export of every observation record (CSV, JSON), planned for release 3.7. Unplaced: a Stellarium target handoff (its plugin on this PC), lunar feature measurement, and a mosaic quality check |
 | 34 | **Phase 134: panels that dock together** - PLANNED 2026-11-11, defaults approved by the owner 2026-11-11 | Bench, then eyes on a screen | L, in 6 stages | Asked for by the owner: the operator panels (Histogram, Status, Sharpness, Temperature, ADC, both sky maps, GoTo, the player) snap together like Lego. Groups are derived from geometry, move as one and resize along shared edges, and F11 fills a monitor with the group. **134.0 to 134.4a merged (#126 to #129, #131). 134.4b (drag onto the dock, drop zones) and 134.5 (persistence) wait at row 34's place in the order (2026-11-11).** A dock window holds panels in a split tree and can go fullscreen. Panels are positioned, not reparented. Shift+drag pulls one out; the snap distance is 12 px. 134.0 is pure geometry and tests, with no pixel changes. [`Phase134-Plan-Panel-Docking.md`](Phase134-Plan-Panel-Docking.md) |
 | 33 | **Phase 133: field proof for the 2026-11-07 night** - PLANNED 2026-11-08, **ahead of 132.3e at the owner's word** | Bench, then one clear night | M | The night's fixes are merged (#105), but only guiding and the target finder are proven on the sky. Autofocus has not run a sweep on the sky, four guiding fixes are bench-only, and the ~8° pointing error is open. Category 1 and 3 by the ranking above. The emulated mount learns the NexStar behaviours measured that night, and the scenarios gate the guiding fixes indoors. [`Phase133-Plan-Field-Proof.md`](Phase133-Plan-Field-Proof.md) |
 | 32 | **Phase 132: the instrument UI** - PLANNED 2026-11-07, **PRIORITIZED by the owner 2026-11-07: first on the bench** | Bench, then eyes on a screen | L, in 11 stages | Asked for by the owner: away from the generic neon-cyan look toward a precision instrument (warm graphite, one muted accent, engraved hairlines, small-caps labels, tabular readouts). It also covers the HTML pages, which the app will write itself from its own tokens and embedded fonts. By the categories above it is category 5, but the owner has put it ahead of every other bench item, including row 7. It still ranks below the clear-night items, which need sky rather than bench time. Next stage: 132.10b, the dashboard restyle (132.0 to 132.9 and 132.10a are written). **132.10b also takes in PR #95's behaviour that `master` lacks** (listed under [Open pull requests](#open-pull-requests)), and comes after 135.1 and 135.2. It is built to be paused: one PR per stage, `master` field-ready between them, and a visual baseline diff (132.0) ahead of any pixel change. 132.1 drops the 10% green from night vision, which sits near the rods' peak and is the one stage that changes what the eye receives. It finishes 96.4b and 119.5 rather than restarting them. [`Phase132-Plan-Instrument-UI.md`](Phase132-Plan-Instrument-UI.md) |
@@ -1990,7 +2354,10 @@ depend on them:
 
 ### Backlog — raised, not yet scheduled
 
-#### B1 · The object panel clips its text, and bleeds it over the diagram
+#### B1 · The object panel clips its text, and bleeds it over the diagram — DONE 2026-11-12
+
+**Closed 2026-11-12 (3.2.1), from the owner's report that a star's panel bled over the rest of the window.** The star case was still open: with no mythology column, the summary took the full width from beside the scale diagram and painted across it. It now goes beside the diagram, the derived lines' width, or below it at full width, whichever fits at the larger size (`objectpanel::PlaceSoloColumn`). Each derived line gets the height its wrap needs (`DerivedLineHeight`), so a wrapped line keeps its second row. Gated by `tests/object_panel_fit.cpp`. Still an estimate from an average advance, not a DirectWrite measurement; the clip stays as the backstop. Not yet seen on a screen.
+
 
 **Phase 103 closed the clipping and the bleed.** The third instance is
 only half closed: `Text` now clips to its rect, so a wrapped derived line
@@ -2218,3 +2585,13 @@ this round:
   `sleep_for` rounding to the Windows timer tick, not render cost.
   With the cap lifted, a real recording sustained 293 MB/s with no
   drops. Only the real camera over real USB is still untested.
+
+## Tech debt
+
+- **Uranus has no ALIGN option** (the owner, 2026-11-24; noted, not yet
+  coded). The ALIGN list that feeds the pointing map offers bright stars
+  and some planets but not Uranus, so a night spent on Uranus cannot add
+  points to the map or improve its accuracy. Wanted: any solar-system
+  target the app can compute (Uranus, Neptune, and the rest) offered for
+  ALIGN like the planets already there, with its position computed for
+  the moment of the align.

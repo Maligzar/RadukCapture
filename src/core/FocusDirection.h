@@ -30,7 +30,10 @@
 //  Gated by tests/af_direction_fit.cpp.
 // ============================================================
 
+#include <cstdio>
+#include <string>
 #include <algorithm>
+#include <cstdint>
 #include <cmath>
 #include <mutex>
 #include <vector>
@@ -97,24 +100,31 @@ inline DirectionFit FitDirections(const std::vector<int>& pos,
     return f;
 }
 
-// 139.2. Outward is rising step numbers, the direction autofocus makes
-// its final approach in. A move is made in one leg when it already ends
-// outward with the slack taken up; otherwise it first goes to
-// target - backlash and then comes up.
+// 139.2. Every move ends travelling the FINAL direction with the slack
+// taken up: outward (rising step numbers, dir +1) by default, inward
+// (dir -1) when rig.ini FocuserFinalDirection=in (phase 145.4). Which of
+// the two pushes the 8SE's primary toward the corrector, against gravity,
+// depends on how the EAF is mounted and its reverse setting, so the owner
+// sets it once. A move is one leg when it already ends the final way with
+// the slack taken up; otherwise it first goes a backlash past the target
+// on the other side, and then comes back.
 struct OneSidedApproach {
     int  backlash = 0;        // 0: off, every move in one leg
-    bool loadedUp = false;    // the slack is taken up outward right now
+    int  dir      = 1;        // +1 finish outward, -1 finish inward
+    bool loadedUp = false;    // the slack is taken up the final way right now
 
     // The first leg's target, or `to` when one leg will do.
     int ViaFor(int from, int to) const {
         if (backlash <= 0 || to == from) return to;
-        if (to > from && (loadedUp || to - from >= backlash)) return to;
-        return (std::max)(0, to - backlash);
+        const int d = (to - from) * (dir < 0 ? -1 : 1);
+        if (d > 0 && (loadedUp || d >= backlash)) return to;
+        return dir < 0 ? to + backlash : (std::max)(0, to - backlash);
     }
     // Record a leg that was commanded and completed.
     void Moved(int from, int to) {
-        if (to > from) { if (loadedUp || to - from >= backlash) loadedUp = true; }
-        else if (to < from) loadedUp = false;
+        const int d = (to - from) * (dir < 0 ? -1 : 1);
+        if (d > 0) { if (loadedUp || d >= backlash) loadedUp = true; }
+        else if (d < 0) loadedUp = false;
     }
 };
 
@@ -124,6 +134,13 @@ class ApproachSequencer {
 public:
     void SetBacklash(int b) { std::lock_guard<std::mutex> lk(m_mx); m_a.backlash = (std::max)(0, b); }
     int  Backlash() const   { std::lock_guard<std::mutex> lk(m_mx); return m_a.backlash; }
+    // Phase 145.4: +1 finish outward, -1 inward. A change forgets the slack.
+    void SetDirection(int d) {
+        std::lock_guard<std::mutex> lk(m_mx);
+        const int nd = d < 0 ? -1 : 1;
+        if (nd != m_a.dir) { m_a.dir = nd; m_a.loadedUp = false; }
+    }
+    int  Direction() const  { std::lock_guard<std::mutex> lk(m_mx); return m_a.dir; }
 
     // A one-sided move from `from` to `to`: returns the leg to command now.
     int Begin(int from, int to) {
@@ -161,6 +178,278 @@ private:
     OneSidedApproach   m_a;
     int                m_pending = -1;
 };
+
+// ── Phase 145.3: the fine stage's arithmetic ────────────────────
+//
+// The coarse sweep (HFD) finds roughly where focus is and how wide its
+// curve is; the fine pass then sweeps a narrow span on the edge metric,
+// every point approached the final way, many frames a point.
+
+// The value at fraction p (0..1) of the sorted scores: the 75th
+// percentile is the focus as it looks in the steadier moments, which is
+// what lucky imaging keeps. 0 for no scores.
+inline float ScorePercentile(std::vector<float> v, float p) {
+    if (v.empty()) return 0.0f;
+    std::sort(v.begin(), v.end());
+    const float k = (std::max)(0.0f, (std::min)(1.0f, p)) * (float)(v.size() - 1);
+    const size_t i = (size_t)k;
+    if (i + 1 >= v.size()) return v.back();
+    return v[i] + (v[i + 1] - v[i]) * (k - (float)i);
+}
+
+// The fine span: the coarse curve's width where it is within 10% of its
+// peak, at least 2 backlashes and 120 steps (or 7 points sit inside the
+// slack and seeing), at most two coarse steps (it was bracketed by them).
+// Phase 167: the same-sky A/B's verdict, once autofocus's result has
+// measured worse than where it began. startNow and fit are the coarse
+// score (1000/HFD) back at the start and at the result, under one sky;
+// eStart and eFit the edge metric's, when the fine pass ran (haveEdge).
+// True keeps the result, false returns to the start.
+//   - HFD a tenth better at the start: the start wins, whatever the edge
+//     metric says. HFD stays honest far from focus, where an edge score
+//     can be misled (the owner's donut, 2026-11-21).
+//   - Otherwise near focus, where HFD is flat, the edge metric judges
+//     when it has scores; else HFD within 5%.
+inline bool KeepAfterAB(float startNow, float fit, bool haveEdge, float eStart, float eFit) {
+    if (!(startNow > 0.0f)) return false;
+    if (startNow > fit * 1.10f) return false;
+    if (haveEdge) return eFit >= eStart * 0.95f;
+    return fit >= startNow * 0.95f;
+}
+
+// Phase 167.5 (the owner at the scope, 2026-11-22, 23:10): Saturn faded
+// about fourfold in haze halfway through the outward pass and stayed faded
+// for two minutes. The return pass read 4.5-4.8% at every position, where
+// the outward pass had read 14.6% at the same places a minute before; the
+// averaged curve was a fade, not a focus curve, and autofocus moved 2,700
+// steps inward of a start that was already in focus. These judge the sweep
+// before anything is fitted to it.
+
+struct SweepJudgement {
+    bool        usable = true;
+    float       medianRatio = 1.0f;   // out/back disagreement, max over min, median over positions
+    float       spread = 0.0f;        // (max - min) / max of the averaged scores
+    std::string why;                  // empty when usable
+};
+
+// out[i] and back[i] are each position's score going out and coming back
+// (0 or less: not measured). A focus curve measured twice reads about the
+// same at each place; backlash moves the two curves sideways by a fraction
+// of a step, which the median over positions ignores. A sky that changed
+// between the passes does not: tonight's median was 3.1x.
+//   maxMedianRatio  above it, the sky changed between the passes (1.5).
+//   minSpread       below it, there is no peak to fit, only noise (0.10).
+inline SweepJudgement JudgeSweep(const std::vector<float>& out, const std::vector<float>& back,
+                                 float maxMedianRatio = 1.5f, float minSpread = 0.10f) {
+    SweepJudgement j;
+    const size_t n = (std::min)(out.size(), back.size());
+    std::vector<float> ratios, means;
+    for (size_t i = 0; i < n; ++i) {
+        const float a = out[i], b = back[i];
+        if (a > 0.0f && b > 0.0f) {
+            ratios.push_back((std::max)(a, b) / (std::min)(a, b));
+            means.push_back(0.5f * (a + b));
+        } else if (a > 0.0f || b > 0.0f) {
+            means.push_back(a > 0.0f ? a : b);
+        }
+    }
+    if (!ratios.empty()) {
+        std::vector<float> r = ratios;
+        std::sort(r.begin(), r.end());
+        const size_t m = r.size();
+        j.medianRatio = (m % 2) ? r[m / 2] : 0.5f * (r[m / 2 - 1] + r[m / 2]);
+    }
+    if (!means.empty()) {
+        float lo = means[0], hi = means[0];
+        for (float v : means) { lo = (std::min)(lo, v); hi = (std::max)(hi, v); }
+        j.spread = hi > 0.0f ? (hi - lo) / hi : 0.0f;
+    }
+    char b[200];
+    if (j.medianRatio > maxMedianRatio) {
+        j.usable = false;
+        std::snprintf(b, sizeof(b),
+                      "the same positions scored %.1fx differently going out and coming back: "
+                      "the sky changed during the sweep", j.medianRatio);
+        j.why = b;
+    } else if (means.size() >= 3 && j.spread < minSpread) {
+        j.usable = false;
+        std::snprintf(b, sizeof(b),
+                      "the scores varied only %.0f%% across the sweep: no focus peak, only noise",
+                      100.0f * j.spread);
+        j.why = b;
+    }
+    return j;
+}
+
+// The same-sky A/B's guard: the start re-measured now against the start
+// measured before the sweep. Under half (tonight: 4.6 against 14.6) the
+// target faded so far that start and fit cannot be told apart, and the fit
+// came from faded data: go back to the start.
+inline bool FadedTooFar(float startNow, float startBefore, float frac = 0.5f) {
+    return startBefore > 0.0f && startNow > 0.0f && startNow < startBefore * frac;
+}
+
+// Whether one pass of a sweep found a peak: its best score inside the
+// range (not at either end) and at least `minRise` times both end scores.
+// 1.15: case 3 coming back rose to 20.0 and ended at 17.1 (1.17x), a real
+// peak; tonight's flat passes reached 1.01x and 1.04x.
+// 2026-11-22: tonight's passes had none (14.6% flat then the fade; 4.6%
+// flat), while autofocus_saturn's "fades through the sweep" (case 3) rose
+// from 19% to 43% and fell to 17% going out, and from 1% to 20% coming back.
+inline bool PassHasPeak(const std::vector<float>& sc, float minRise = 1.15f) {
+    std::vector<float> v;
+    for (float x : sc) if (x > 0.0f) v.push_back(x);
+    if (v.size() < 3) return false;
+    size_t k = 0;
+    for (size_t i = 1; i < v.size(); ++i) if (v[i] > v[k]) k = i;
+    if (k == 0 || k + 1 == v.size()) return false;
+    return v[k] >= minRise * v.front() && v[k] >= minRise * v.back();
+}
+
+// The A/B's verdict on a fade. The start stands only when the target faded
+// to under half AND neither pass of the sweep found a peak AND the passes
+// do not agree by position (PassesAgree): then the curve
+// was the fade (2026-11-22, 23:10: 4.6 against 14.6, no peak either way).
+// A fade alone is not enough, nor a fade with the passes disagreeing: in
+// autofocus_saturn's case 3 the target fades through the whole sweep, the
+// passes disagree 4.45x, and each still peaks where focus is; its fit is
+// right. (The first rule, fade plus disagreement, failed that case on CI.)
+// The two passes tell the same story by POSITION: each swings well over
+// its own range (1.3x), and they rise and fall together across the sweep
+// (correlation 0.7 or more). Then the curve is focus, even with focus near
+// an end of the sweep where neither pass can show a peak. CI's
+// autofocus_saturn case 9 (2026-11-22): focus 500 steps inside the sweep's
+// end, passes 12x and 16x, together; the night of 2026-11-22 23:10 was the
+// opposite: the return pass flat at 1.07x, so position explained nothing.
+// 2026-11-28 (the 2026-11-23 false SUCCESS): when the fine pass could not
+// confirm focus, the coarse peak is kept only if BOTH passes of the coarse
+// sweep saw it. On the 23rd only the outward pass had a peak (outward 181884,
+// inward none), the fine pass was unbracketed twice, and the sweep kept the
+// one-sided peak and called it SUCCESS 11,000 steps from focus. -1 is "no
+// peak" from FitDirections.
+inline bool KeepCoarseWithoutFine(int outwardPeak, int inwardPeak) {
+    return outwardPeak >= 0 && inwardPeak >= 0;
+}
+
+inline bool PassesAgree(const std::vector<float>& out, const std::vector<float>& back,
+                        float minRange = 1.3f, float minCorr = 0.7f) {
+    const size_t n = (std::min)(out.size(), back.size());
+    std::vector<double> a, b;
+    for (size_t i = 0; i < n; ++i)
+        if (out[i] > 0.0f && back[i] > 0.0f) { a.push_back(out[i]); b.push_back(back[i]); }
+    if (a.size() < 3) return false;
+    auto range = [](const std::vector<double>& v) {
+        const auto mm = std::minmax_element(v.begin(), v.end());
+        return *mm.first > 0.0 ? *mm.second / *mm.first : 0.0;
+    };
+    if (range(a) < minRange || range(b) < minRange) return false;
+    double ma = 0, mb = 0;
+    for (size_t i = 0; i < a.size(); ++i) { ma += a[i]; mb += b[i]; }
+    ma /= a.size(); mb /= b.size();
+    double sab = 0, saa = 0, sbb = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb);
+    }
+    if (saa <= 0.0 || sbb <= 0.0) return false;
+    return sab / std::sqrt(saa * sbb) >= minCorr;
+}
+
+inline bool SweepSpoiledByFade(float startNow, float startBefore,
+                               const std::vector<float>& outScore,
+                               const std::vector<float>& backScore) {
+    if (!FadedTooFar(startNow, startBefore)) return false;
+    if (PassHasPeak(outScore) || PassHasPeak(backScore)) return false;
+    return !PassesAgree(outScore, backScore);
+}
+
+inline int FineSpanFrom(const std::vector<int>& pos, const std::vector<float>& score, int backlash) {
+    const int n = (int)(std::min)(pos.size(), score.size());
+    if (n < 2) return 0;
+    int lo = pos[0], hi = pos[0];
+    for (int i = 1; i < n; ++i) { lo = (std::min)(lo, pos[i]); hi = (std::max)(hi, pos[i]); }
+    const int coarseStep = (hi - lo) / (n - 1);
+    float pk = score[0];
+    for (int i = 1; i < n; ++i) pk = (std::max)(pk, score[i]);
+    int wlo = INT32_MAX, whi = INT32_MIN;
+    for (int i = 0; i < n; ++i)
+        if (score[i] >= 0.9f * pk) { wlo = (std::min)(wlo, pos[i]); whi = (std::max)(whi, pos[i]); }
+    int span = (whi > wlo) ? whi - wlo : 2 * coarseStep;
+    const int floorSpan = (std::max)(2 * backlash, 120);
+    const int ceilSpan  = (std::max)(floorSpan, 2 * coarseStep);
+    return (std::max)(floorSpan, (std::min)(span, ceilSpan));
+}
+
+// The fine pass's positions in the order they are visited: `points`
+// across `span` centred on `center`, travelling the final way (rising for
+// dir +1), kept within [minStep, maxStep].
+inline std::vector<int> FineSweepPositions(int center, int span, int points, int dir,
+                                           int minStep, int maxStep) {
+    std::vector<int> out;
+    if (points < 3 || span <= 0) return out;
+    int lo = center - span / 2, hi = lo + span;
+    if (lo < minStep) { hi += minStep - lo; lo = minStep; }
+    if (hi > maxStep) { lo -= hi - maxStep; hi = maxStep; }
+    lo = (std::max)(lo, minStep);
+    for (int i = 0; i < points; ++i)
+        out.push_back(lo + (int)std::lround((double)(hi - lo) * i / (points - 1)));
+    if (dir < 0) std::reverse(out.begin(), out.end());
+    return out;
+}
+
+// ── Phase 145.5: a fade during the fine pass ────────────────────
+//
+// The fine pass visits its points one way only, so a target dimming as
+// it goes (dew, haze: 2026-11-08) lowers the later points and pulls the
+// fit toward the first. The coarse sweep cancels that by averaging out
+// and back; the fine pass instead scores its centre point again at the
+// end, and the ratio of the two readings says how much the light moved.
+
+// Second centre reading over the first; 1 when either is missing.
+inline float FadeRatio(float firstCentre, float againCentre) {
+    if (!(firstCentre > 0.0f) || !(againCentre > 0.0f)) return 1.0f;
+    return againCentre / firstCentre;
+}
+
+enum class FadeAction { None, Correct, GiveUp };
+
+// Within 10%: seeing alone does that. Under 60%: too much changed to fit.
+inline FadeAction FadeVerdict(float ratio) {
+    // UNVERIFIED(item 58): the fine-pass fade-check ratio on a clear, steady night
+    if (ratio >= 0.9f && ratio <= 1.0f / 0.9f) return FadeAction::None;
+    // UNVERIFIED(item 58): a real fade (dew or cloud) during a fine pass, and whether correcting helped
+    if (ratio >= 0.6f && ratio <= 1.0f / 0.6f) return FadeAction::Correct;
+    return FadeAction::GiveUp;
+}
+
+// Undo a fade taken as linear in time. The centre was read at tFirst and
+// again at tEnd, `ratio` apart, so the light at time t relative to tFirst
+// is 1 + (ratio - 1) * (t - tFirst) / (tEnd - tFirst); every score is
+// brought to the light at tFirst.
+inline std::vector<float> FadeCorrect(const std::vector<float>& score, const std::vector<double>& t,
+                                      float ratio, double tFirst, double tEnd) {
+    std::vector<float> out(score);
+    if (!(tEnd > tFirst)) return out;
+    for (size_t i = 0; i < out.size() && i < t.size(); ++i) {
+        const double f = 1.0 + ((double)ratio - 1.0) * (t[i] - tFirst) / (tEnd - tFirst);
+        if (f > 0.05) out[i] = (float)(out[i] / f);
+    }
+    return out;
+}
+
+// Phase 161.2: how far a one-sided move goes past its target before it
+// comes back. Unlike the backlash figure this has only to be LARGER than
+// the slack; too large costs a second or two a move, too small leaves the
+// mirror somewhere inside the slack and a step number stops meaning one
+// focus position. rigSteps < 0 means rig.ini does not set it: three times
+// the backlash figure, and not less than 1,500 steps (a quarter of a turn
+// of the 8SE's knob at the EAF's 5,760 steps a turn).
+// UNVERIFIED(item 59): the default overshoot exceeds the 8SE's real slack (reverse in 10-step moves until the image changes)
+inline constexpr int kMinDefaultOvershootSteps = 1500;
+inline int ResolveOvershoot(int rigSteps, int backlash, const char** source) {
+    if (rigSteps >= 0) { if (source) *source = "rig.ini FocuserOvershootSteps"; return rigSteps; }
+    if (source) *source = "3 x the backlash figure, at least 1500, not measured";
+    return (std::max)(3 * (std::max)(0, backlash), kMinDefaultOvershootSteps);
+}
 
 // Which backlash figure to use until the sky measures one. rigSteps < 0
 // means rig.ini does not set it.

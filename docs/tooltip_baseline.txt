@@ -1,0 +1,4 @@
+# Phase 181.4: controls still without a tooltip, per file.
+# tools/tooltip_coverage.py fails if a count rises or a new file appears.
+src/gui/GoToPanel.h 8
+src/main.cpp 7

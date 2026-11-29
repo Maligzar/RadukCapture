@@ -63,6 +63,7 @@
 #include <string>
 #include <deque>
 #include <algorithm>
+#include "GuideLaw.h"   // RateFoldState (phase 172 finding 4)
 
 namespace raduk::core {
 
@@ -107,6 +108,10 @@ struct GuideCalibration {
     // azimuth response by cos(alt_now)/cos(alt_cal) on alt-az mounts.
     float altDeg = -1.0f;
     std::chrono::steady_clock::time_point when{};
+    // Phase 172 finding 11: what a later lock checks before keeping this
+    // response (GuideSolve.h CanReuseGeometry). 0 = not known.
+    unsigned frameW = 0, frameH = 0;
+    float axisSignAz = 0.0f, axisSignAlt = 0.0f;
 };
 
 class CentroidTracker {
@@ -220,7 +225,6 @@ public:
 
     void SetLostCallback(std::function<void()> cb)            { m_onLost  = std::move(cb); }
     void SetDwellCallback(std::function<void()> cb)           { m_onDwell = std::move(cb); }
-    void SetDriftCallback(std::function<void(float,float)> cb){ m_onDrift = std::move(cb); }
     // Fired from Tick() (main thread) when a calibration attempt finishes:
     // (success, human-readable summary/reason).
     // Phase 65: fired from Tick() when auto-acquire reaches Locked, so
@@ -228,6 +232,25 @@ public:
     // via the ROI button, which logs for itself.
     void SetAutoLockedCallback(std::function<void()> cb) { m_onAutoLocked = cb; }
 
+    // Phase 172 finding 11: a lock may keep the last calibration's response
+    // and re-measure only the rates (GuideSolve.h CanReuseGeometry). Off =
+    // a full calibration every time (rig.ini QuickRecalibrate=0).
+    // Phase 175.0: the lock's base rates from the sky model (core/SkyRates.h)
+    // every tick, at the mount's own alt/az and this latitude, instead of
+    // the rate measured once at calibration. rig.ini LockFeedForward=0 is
+    // the old behaviour.
+    void SetFeedForward(bool on, double latDeg) { m_ffOn.store(on); m_ffLatDeg.store(latDeg); }
+    bool FeedForward() const          { return m_ffOn.load(); }
+    // Phase 175.2: seconds the integral is held when the sky model's alt
+    // rate changes sign (the gears take up their slack). Phase 175.3: above
+    // this altitude the lock makes no image corrections (the zenith).
+    void SetReversalHoldSec(float s)  { m_revHoldSec.store(s > 0.0f ? s : 0.0f); }
+    void SetZenithLockoutDeg(float d) { m_zenithDeg.store(d); }
+    // Phase 175.1: how many times tracking has been handed back to the hand
+    // control; the app watches the mount's RA/Dec after each one.
+    unsigned HandBackCount() const     { return m_handBacks.load(); }
+    void SetQuickRecalibrate(bool on) { m_quickRecal.store(on); }
+    bool QuickRecalibrate() const     { return m_quickRecal.load(); }
     void SetCalibrationCallback(std::function<void(bool, const std::string&)> cb) {
         m_onCalibration = std::move(cb);
     }
@@ -276,16 +299,22 @@ public:
     // next Tick. Thread-safe; does not join the correction thread.
     void YieldMount(const char* why);
 
-    // Direct entry to Centering — only valid with a measured calibration.
-    // (The Calibrating stage transitions here itself on success.)
-    void StartCentering();
-
     bool HasCalibration() const;
 
     // The capture format changed (size or position of the box). The
     // guider holds its rates and re-references instead of reading the
     // jump as a runaway. Any thread.
-    void NotifyFrameChanged() { m_frameChanged.store(true); }
+    // Phase 157.0c: the stable and dwell counts restart too. They count
+    // valid centroids, not still ones, so a count built on the old frame
+    // would let calibration start on a target that has just jumped.
+    void NotifyFrameChanged() {
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            m_stableCount = 0;
+            m_dwellCount  = 0;
+        }
+        m_frameChanged.store(true);
+    }
 
     // A guide "pulse" on this mount: the axis is driven at its own
     // tracking rate plus or minus GUIDE_OFFSET_AS for ms, then tracking
@@ -307,7 +336,6 @@ public:
     static constexpr float GUIDE_KI         = 0.05f;  // 1/s^2
     static constexpr float GUIDE_MAX_CORR_AS = 30.0f; // "/s either way
     GuideCalibration Calibration() const;
-    void ClearCalibration();
 
     // Only callable once IsDwellMet() is true
     void StartLocked();
@@ -324,6 +352,9 @@ public:
     // Legacy: code that checked IsRunning() gets true whenever the tracker
     // may be pulsing the mount (Calibrating, Centering or Locked).
     bool IsRunning() const;
+    // True while PLANET LOCK drives the axes itself and the hand control's
+    // tracking is OFF on purpose (core/TrackingState.h). 2026-11-22.
+    bool IsAppDriving() const { return m_appDriving.load(); }
 
     // ── Jog suspend ───────────────────────────────────────────
     void SuspendCorrections() { m_suspended.store(true);  }
@@ -439,6 +470,14 @@ private:
     std::function<void()>        m_onAutoLocked;
     std::atomic<bool>            m_autoAdvance{false};
     std::atomic<bool>            m_calPending{false};
+    std::atomic<bool>            m_quickRecal{true};   // finding 11
+    std::atomic<bool>            m_ffOn{false};         // phase 175.0: main.cpp turns it on with the latitude
+    std::atomic<double>          m_ffLatDeg{0.0};
+    float                        m_ffOffset[2] = { 0.0f, 0.0f };   // learned on top of the model, under m_mutex
+    bool                         m_ffLogged = false;
+    std::atomic<float>           m_revHoldSec{3.0f};    // phase 175.2
+    std::atomic<float>           m_zenithDeg{87.0f};    // phase 175.3
+    std::atomic<unsigned>        m_handBacks{0};        // phase 175.1    // the model against the calibration, once per calibration
     std::atomic<bool>            m_calSuccess{false};
     std::atomic<float>           m_driftRA{0.0f};
     std::atomic<float>           m_driftDec{0.0f};
@@ -450,6 +489,7 @@ private:
     bool   m_ratesValid = false;
     float  m_axisSign[2]    = { 1.0f, 1.0f };   // encoder sign of command direction 0
     float  m_baseRateAs[2]  = { 0.0f, 0.0f };   // measured tracking rates, encoder "/s
+    RateFoldState m_rateFold[2];                 // finding 4 (GuideLaw.h), under m_mutex
     float  m_integAs[2]     = { 0.0f, 0.0f };   // integral correction, "/s
     // True while this app has taken the axes from the hand control.
     std::atomic<bool> m_appDriving{false};
@@ -462,7 +502,6 @@ private:
     // ── Main-thread callbacks ──────────────────────────────────
     std::function<void()>            m_onLost;
     std::function<void()>            m_onDwell;
-    std::function<void(float,float)> m_onDrift;
     std::function<void(bool, const std::string&)> m_onCalibration;
     std::function<void(const std::string&)>       m_onAbort;
     std::atomic<bool> m_abortPending{false};

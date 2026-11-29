@@ -4,26 +4,29 @@
 // ============================================================
 
 #include "CaptureThread.h"
+#include "ThreadName.h"
+#include "WedgeBudget.h"
 #include <cstdio>
 #include <thread>
 #include <chrono>
+#include "CoreLog.h"
 
 namespace raduk::core {
 
 bool CaptureThread::Start(ICamera& camera, RingBuffer& ringBuffer,
                            double exposureMs, int cpuCore) {
     if (m_running.load()) {
-        printf("[CaptureThread] Already running\n");
+        raduk::core::CoreLog("[CaptureThread] Already running\n");
         return false;
     }
 
     if (!camera.IsOpen()) {
-        printf("[CaptureThread] Camera not open\n");
+        raduk::core::CoreLog("[CaptureThread] Camera not open\n");
         return false;
     }
 
     if (!ringBuffer.IsAllocated()) {
-        printf("[CaptureThread] Ring buffer not allocated\n");
+        raduk::core::CoreLog("[CaptureThread] Ring buffer not allocated\n");
         return false;
     }
 
@@ -45,7 +48,7 @@ bool CaptureThread::Start(ICamera& camera, RingBuffer& ringBuffer,
 
     // Start video capture on the camera
     if (!m_camera->StartVideoCapture()) {
-        printf("[CaptureThread] Failed to start video capture\n");
+        raduk::core::CoreLog("[CaptureThread] Failed to start video capture\n");
         return false;
     }
 
@@ -53,7 +56,7 @@ bool CaptureThread::Start(ICamera& camera, RingBuffer& ringBuffer,
     m_running.store(true, std::memory_order_release);
     m_thread = std::thread(&CaptureThread::Run, this);
 
-    printf("[CaptureThread] Started (exposure=%.2fms, core=%d)\n",
+    raduk::core::CoreLog("[CaptureThread] Started (exposure=%.2fms, core=%d)\n",
            exposureMs, cpuCore);
     return true;
 }
@@ -71,7 +74,7 @@ void CaptureThread::Stop() {
         m_camera->StopVideoCapture();
     }
 
-    printf("[CaptureThread] Stopped — %llu frames captured, %llu timeouts, "
+    raduk::core::CoreLog("[CaptureThread] Stopped — %llu frames captured, %llu timeouts, "
            "%d SDK drops, %llu overruns\n",
            m_stats.framesCaptured.load(),
            m_stats.timeouts.load(),
@@ -100,25 +103,31 @@ void CaptureThread::Run() {
     m_fpsStartTime = Timestamp::Now();
     m_fpsFrameCount = 0;
 
-    printf("[CaptureThread] Capture loop running — %dx%d %s (%d bytes/frame)\n",
+    raduk::core::CoreLog("[CaptureThread] Capture loop running — %dx%d %s (%d bytes/frame)\n",
            roiWidth, roiHeight,
            (roiType == ImageType::Raw16) ? "RAW16" : "RAW8",
            frameSizeBytes);
 
-    // Phase 58 (review C4 / Architecture §6.3): pipeline-wedge detection.
-    // 20 consecutive timeouts (~500ms of no frames at planetary exposures)
-    // triggers RestartCapture (stop → 100ms USB settle → start). A removed
+    // Phase 58 (review C4 / Architecture §6.3): pipeline-wedge detection,
+    // measured in time since phase 135.3 (WedgeBudget.h). Nothing arriving
+    // for max(1.5 s, 10 frame intervals) triggers RestartCapture (stop →
+    // 100ms USB settle → start). It was 20 consecutive timeouts, said to be
+    // ~500 ms and really at least 10 s, each timeout being 2 x exposure +
+    // 500 ms. A removed
     // camera (immediate SDK error) backs off instead of busy-spinning this
     // TIME_CRITICAL thread, retries the restart each second, and flags
     // cameraFault for the UI until frames flow again.
-    constexpr int WEDGE_TIMEOUT_COUNT = 20;
-    int  consecTimeouts = 0;
+    NameThisThread(L"Raduk capture");   // 135.5
+    WedgeClock wedge;
+    wedge.Reset(Timestamp::Now());
     bool faultLogged = false;
 
     while (m_running.load(std::memory_order_relaxed)) {
-        // Calculate timeout: 2x exposure + 500ms safety margin
+        // ZWO's per-call timeout, 2x exposure + 500ms, capped at the wedge
+        // budget so one call cannot outlast it (135.3).
         double expMs = m_exposureMs.load(std::memory_order_relaxed);
-        int timeoutMs = static_cast<int>(expMs * 2.0) + 500;
+        const double budgetMs = WedgeBudgetMs(expMs, m_stats.fps.load(std::memory_order_relaxed));
+        int timeoutMs = CallTimeoutMs(expMs, budgetMs);
 
         // Acquire a slot from the ring buffer
         FrameSlot* slot = m_ringBuffer->AcquireWriteSlot();
@@ -137,9 +146,9 @@ void CaptureThread::Run() {
                                            timeoutMs, frameErr);
 
         if (gotFrame) {
-            consecTimeouts = 0;
+            wedge.OnFrame(Timestamp::Now());
             if (m_stats.cameraFault.exchange(false))
-                printf("[CaptureThread] Camera recovered — frames flowing again\n");
+                raduk::core::CoreLog("[CaptureThread] Camera recovered — frames flowing again\n");
             faultLogged = false;
 
             // Fill metadata
@@ -155,12 +164,8 @@ void CaptureThread::Run() {
             slot->width = roiWidth;
             slot->height = roiHeight;
             slot->bitDepth = bitDepth;
-            // FrameSlot still carries the vendor enum, and so does
-            // TargetProfile, which persists it to rig.ini as an int.
-            // Converting those is a persistence change, not an
-            // interface one, so the conversion stops here rather than
-            // rippling into saved profiles.
-            slot->imgType = asimap::ToAsi(roiType);
+            // Phase 149.0b: the slot carries the app's own format.
+            slot->imgType = roiType;
 
             // Hand it to the recorder BEFORE committing to the ring.
             //
@@ -199,23 +204,33 @@ void CaptureThread::Run() {
                 m_stats.cameraFault.store(true, std::memory_order_relaxed);
                 if (!faultLogged) {
                     faultLogged = true;
-                    printf("[CaptureThread] *** CAMERA FAULT: %s — attempting "
+                    raduk::core::CoreLog("[CaptureThread] *** CAMERA FAULT: %s — attempting "
                            "recovery every 1s ***\n",
                            Describe(frameErr));
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-                if (m_running.load(std::memory_order_relaxed) &&
-                    m_camera->RestartCapture()) {
-                    printf("[CaptureThread] RestartCapture succeeded after fault\n");
-                    m_stats.restarts.fetch_add(1, std::memory_order_relaxed);
+                // A restart on the same handle first: cheap, and enough
+                // when the handle survived. A real unplug kills the
+                // handle, and then only closing, finding and re-opening
+                // the camera brings it back (ICamera::Reconnect).
+                if (m_running.load(std::memory_order_relaxed)) {
+                    if (m_camera->RestartCapture()) {
+                        raduk::core::CoreLog("[CaptureThread] RestartCapture succeeded after fault\n");
+                        m_stats.restarts.fetch_add(1, std::memory_order_relaxed);
+                    } else if (m_camera->Reconnect()) {
+                        raduk::core::CoreLog("[CaptureThread] Camera re-opened after a USB drop, "
+                               "settings restored\n");
+                        m_stats.restarts.fetch_add(1, std::memory_order_relaxed);
+                        m_stats.reconnects.fetch_add(1, std::memory_order_relaxed);
+                    }
                 }
+                wedge.Reset(Timestamp::Now());   // a fault is not also a wedge
             } else {
-                // Timeout — count toward §6.3 pipeline-wedge detection
+                // Timeout — §6.3 pipeline-wedge detection, in time
                 m_stats.timeouts.fetch_add(1, std::memory_order_relaxed);
-                if (++consecTimeouts >= WEDGE_TIMEOUT_COUNT) {
-                    consecTimeouts = 0;
-                    printf("[CaptureThread] Pipeline wedge (%d consecutive "
-                           "timeouts) — RestartCapture\n", WEDGE_TIMEOUT_COUNT);
+                if (wedge.OnTimeout(Timestamp::Now(), budgetMs)) {
+                    raduk::core::CoreLog("[CaptureThread] Pipeline wedge (no frame for %.0f ms) "
+                           "— RestartCapture\n", budgetMs);
                     m_stats.restarts.fetch_add(1, std::memory_order_relaxed);
                     if (!m_camera->RestartCapture())
                         m_stats.cameraFault.store(true, std::memory_order_relaxed);

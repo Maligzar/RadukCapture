@@ -131,6 +131,13 @@ public:
     // ── Jog slewing ────────────────────────────────────────────
     virtual bool SlewFixed(int axis, int direction, int rate) = 0;
     virtual void StopSlew(int axis) = 0;
+    // Phase 175.1: stop both axes and return once the stops have actually
+    // gone out. A driver that queues motion (the NexStar) must not let a
+    // queued stop land after a tracking command that follows it.
+    virtual bool StopAxesAndWait(int timeoutMs) { (void)timeoutMs; StopSlew(0); StopSlew(1); return true; }
+    // Phase 176.3: a warning about the hand control's own clock or site,
+    // found at connect; empty when they agree with the app or were not read.
+    virtual std::string HandControlWarning() const { return {}; }
 
     // Slew at an arbitrary rate, in arcseconds per second.
     //

@@ -38,6 +38,7 @@
 #define NOMINMAX
 #endif
 
+#include "ThreadName.h"
 #include <windows.h>
 #include <string>
 #include <cstdio>
@@ -51,6 +52,8 @@
 #include <ctime>
 #include <chrono>
 #include "IMount.h"
+#include "CoreLog.h"
+#include "EmuFault.h"   // phase 157.0
 
 namespace raduk::core {
 
@@ -76,16 +79,22 @@ public:
             m_nexstar = ns && ns[0] == '1';
             m_nsValid = false;
             if (m_nexstar)
-                printf("[MountEmulator] NexStar semantics: commands replace tracking, "
+                raduk::core::CoreLog("[MountEmulator] NexStar semantics: commands replace tracking, "
                        "azimuth mirrored, tracking mis-set\n");
         }
+        // Phase 157.0: RADUK_EMU_FAULT=slew-stuck@T: from T s, a GoTo
+        // never arrives (the mount reports it is still slewing).
+        m_stuckArmed = ActiveEmuFault("slew-stuck", m_stuck);
+        m_connectedAt = std::chrono::steady_clock::now();
+        if (m_stuckArmed)
+            raduk::core::CoreLog("[MountEmulator] slew-stuck injection armed at t+%.0fs\n", m_stuck.startSec);
         // Start with Jupiter's approximate RA/DEC (good test target)
         m_raHours   = 5.5833;  // ~05h 35m (near Orion)
         m_decDeg    = -5.3833; // ~-05° 23'
         m_tracking  = ALT_AZ;
         // Start the simulation thread
         m_simThread = std::thread(&MountEmulator::SimLoop, this);
-        printf("[MountEmulator] Connected on %s — simulating NexStar 8SE\n",
+        raduk::core::CoreLog("[MountEmulator] Connected on %s — simulating NexStar 8SE\n",
                comPort.c_str());
         return true;
     }
@@ -94,7 +103,7 @@ public:
         if (!m_connected) return;
         m_connected = false;
         if (m_simThread.joinable()) m_simThread.join();
-        printf("[MountEmulator] Disconnected\n");
+        raduk::core::CoreLog("[MountEmulator] Disconnected\n");
     }
 
     bool IsConnected() const override { return m_connected; }
@@ -144,7 +153,7 @@ public:
         m_gotoRA  = raHours;
         m_gotoDec = decDegrees;
         m_slewing = true;
-        printf("[MountEmulator] GoTo RA=%.4f DEC=%.4f\n", raHours, decDegrees);
+        raduk::core::CoreLog("[MountEmulator] GoTo RA=%.4f DEC=%.4f\n", raHours, decDegrees);
         return true;
     }
 
@@ -154,7 +163,7 @@ public:
 
     void CancelGoTo() override {
         m_slewing = false;
-        printf("[MountEmulator] GoTo cancelled\n");
+        raduk::core::CoreLog("[MountEmulator] GoTo cancelled\n");
     }
 
     // ── Safety — NexStarMount compatibility stubs ──────────────
@@ -201,7 +210,7 @@ public:
     bool SetTrackingMode(TrackingMode mode) override {
         std::lock_guard<std::mutex> lk(m_mutex);
         m_tracking = mode;
-        printf("[MountEmulator] Tracking: %s\n", TrackingModeName(mode));
+        raduk::core::CoreLog("[MountEmulator] Tracking: %s\n", TrackingModeName(mode));
         return true;
     }
 
@@ -219,7 +228,7 @@ public:
         const double as = (direction == 0) ? arcsecPerSec : -arcsecPerSec;
         if (axis == 0) { m_slewAsRA  = as; m_slewRateRA  = 0; }
         else           { m_slewAsDec = as; m_slewRateDec = 0; }
-        printf("[MountEmulator] SlewVariable axis=%d dir=%d %.2f arcsec/s\n",
+        raduk::core::CoreLog("[MountEmulator] SlewVariable axis=%d dir=%d %.2f arcsec/s\n",
                axis, direction, arcsecPerSec);
         return true;
     }
@@ -239,7 +248,7 @@ public:
             m_slewRateDec = (direction == 0) ? rate : -rate;
         }
         if (rate > 0) {
-            printf("[MountEmulator] Slew axis=%d dir=%d rate=%d\n",
+            raduk::core::CoreLog("[MountEmulator] Slew axis=%d dir=%d rate=%d\n",
                    axis, direction, rate);
         }
         return true;
@@ -249,7 +258,7 @@ public:
         std::lock_guard<std::mutex> lk(m_mutex);
         if (axis == 0) { m_slewRateRA  = 0; m_slewAsRA  = 0.0; }
         else           { m_slewRateDec = 0; m_slewAsDec = 0.0; }
-        printf("[MountEmulator] Stop axis=%d\n", axis);
+        raduk::core::CoreLog("[MountEmulator] Stop axis=%d\n", axis);
     }
 
     // ── Sync ───────────────────────────────────────────────────
@@ -259,7 +268,7 @@ public:
         m_raHours = raHours;
         m_decDeg  = decDegrees;
         m_nsValid = false;   // 133.1: the encoders re-seat on the next tick
-        printf("[MountEmulator] Sync to RA=%.4f DEC=%.4f\n", raHours, decDegrees);
+        raduk::core::CoreLog("[MountEmulator] Sync to RA=%.4f DEC=%.4f\n", raHours, decDegrees);
         return true;
     }
 
@@ -324,6 +333,7 @@ private:
 
     // Handles: sidereal drift, GoTo slewing, manual jog
     void SimLoop() {
+        NameThisThread(L"Raduk mount emulator");   // 135.5
         // Degrees per arcsecond per tick (10Hz)
         // Sidereal rate: 15 arcsec/sec = 15/3600 deg/sec = 0.0015 deg/tick at 10Hz
         const double SIDEREAL_DEG_PER_TICK = 15.0 / 3600.0 / 10.0;
@@ -334,7 +344,10 @@ private:
             {
                 std::lock_guard<std::mutex> lk(m_mutex);
 
-                if (m_slewing) {
+                if (m_slewing && m_stuckArmed && m_stuck.InEffect(
+                        std::chrono::duration<double>(std::chrono::steady_clock::now() - m_connectedAt).count())) {
+                    // Phase 157.0: stuck. Still slewing, going nowhere.
+                } else if (m_slewing) {
                     m_nsValid = false;   // 133.1: re-read the axes after a GoTo
                     // GoTo: move toward target
                     double dRA  = m_gotoRA  - m_raHours;
@@ -356,7 +369,7 @@ private:
                         m_targetRA  = m_gotoRA;
                         m_targetDec = m_gotoDec;
                         m_slewing = false;
-                        printf("[MountEmulator] GoTo complete (sim pointing error 45\"/25\")\n");
+                        raduk::core::CoreLog("[MountEmulator] GoTo complete (sim pointing error 45\"/25\")\n");
                     } else {
                         // Along the axes, as the real fork slews: both
                         // move at once, each at most GOTO_DEG_PER_TICK.
@@ -480,7 +493,7 @@ private:
             bool over = false;
             if (m_slewAsRA  != 0.0 && std::fabs(m_slewAsRA)  < kNsOverwriteBelowAs) { m_slewAsRA  = 0.0; over = true; }
             if (m_slewAsDec != 0.0 && std::fabs(m_slewAsDec) < kNsOverwriteBelowAs) { m_slewAsDec = 0.0; over = true; }
-            if (over) printf("[MountEmulator] hand control tracking overwrote a variable rate\n");
+            if (over) raduk::core::CoreLog("[MountEmulator] hand control tracking overwrote a variable rate\n");
         }
         auto commanded = [](double as, int preset) {
             if (as != 0.0) return as;
@@ -528,13 +541,17 @@ private:
             case GuideDirection::West:  az  -= nudgeDeg; break;
         }
         AltAzToRADecNow(alt, az, m_raHours, m_decDeg);
-        printf("[MountEmulator] PulseGuide dir=%d %dms\n", (int)dir, durationMs);
+        raduk::core::CoreLog("[MountEmulator] PulseGuide dir=%d %dms\n", (int)dir, durationMs);
         return true;
     }
 
     bool IsPulseGuiding() override { return false; } // emulator: instantaneous
 
     bool        m_connected = false;
+    // Phase 157.0: fault injection.
+    bool        m_stuckArmed = false;
+    EmuFault    m_stuck;
+    std::chrono::steady_clock::time_point m_connectedAt{};
     std::string m_comPort;
 
     // Position (protected by m_mutex)

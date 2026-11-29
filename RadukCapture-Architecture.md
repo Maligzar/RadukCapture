@@ -1,7 +1,7 @@
 # RadukCapture: Architecture and Roadmap
 
 Planetary capture software for the ZWO ASI678MC, ZWO EAF and Celestron 8SE.
-Version 3.0.0 (`src/Version.h`). Rewritten 2026-11-01, through phase 131;
+Version 3.1 (`src/Version.h`, which also says how the number moves). Rewritten 2026-11-01, through phase 131;
 updated 2026-11-11 through phase 133, with 132.10a written and 134 planned.
 
 This file describes how the application is built, what exists, and what is
@@ -161,7 +161,8 @@ not go through it.
 
 `ICamera` is brand-neutral, and the capture hot path names no vendor type.
 `FrameSlot::imgType` and `TargetProfile::imgType` keep the ZWO enum, because
-the second persists to saved profiles.
+the second persists to saved profiles. Phase 149.0b plans a RadukCapture
+`PixelFormat` and versioned profiles that migrate on load.
 
 The mount path tries ASCOM first, when CPWI is running, then NexStar serial
 direct. Simulators are refused unless `AscomProgId` in `rig.ini` names one.
@@ -330,13 +331,21 @@ src\
 ├── sky\        Catalogue, ephemeris, solving, WCS, mosaics
 ├── net\        WebSocket, telemetry, preview stream, Leoben
 ├── profiles\   Target profiles
-└── main.cpp    Startup and all callback wiring
+├── app\        AppCore (phase 153): the core apart from the window, its
+│               clock and UI-sink seams, and the controllers as they move out
+└── main.cpp    Startup and the callback wiring not yet moved
 ```
 
-`src/analysis`, `src/bridge` and `src/writers` are empty directories.
+There are no empty directories in the repository (git does not track them);
+`src/analysis`, `src/bridge` and `src/writers` existed only in a local working
+copy (corrected 2026-11-13, phase 155).
 
 `main.cpp` is the largest risk in the tree: most `owes:` clauses in the status
-file come down to wiring there, which no test reaches.
+file come down to wiring there, which no test reaches. Phase 153 takes the
+wiring into an `AppCore` and tested controllers. 153.0 (2026-11-13) moved the
+devices and the frame pipeline into `src/app/AppCore.h`, and the autofocus
+feeds into `src/app/AutofocusFeed.h`. `tests/app_headless.cpp` builds the same
+core on the emulators and runs it without a window, in groups.
 
 Data outside `src`: `data/object_knowledge.db`, `data/pointing_model.csv`,
 `profiles/*.ini`, `rig.ini` beside the executable, `captures/`, `logs/`, and
@@ -365,9 +374,11 @@ a run. Autorun has its own limit for that reason.
 
 ### 6.3 Fault tolerance and auto-recovery
 
-The capture thread distinguishes a timeout from a camera fault. Repeated
-timeouts count as a pipeline wedge and call `RestartCapture()`: stop, a 100 ms
-USB settle, start. A fault such as a USB drop returns from the SDK at once, so
+The capture thread distinguishes a timeout from a camera fault. When no frame
+has arrived for max(1.5 s, 10 frame intervals) (phase 135.3,
+`src/core/WedgeBudget.h`; it was 20 consecutive timeouts, at least 10 s), it is
+a pipeline wedge and calls `RestartCapture()`: stop, a 100 ms USB settle, start.
+Each SDK call keeps ZWO's 2 x exposure + 500 ms timeout, capped at that budget. A fault such as a USB drop returns from the SDK at once, so
 the thread sets `cameraFault` and retries a restart once a second rather than
 spinning. Restarts are counted in `m_stats.restarts`.
 
@@ -571,6 +582,7 @@ scenario is the way to retire a row below.
 | A real fetch from Leoben on Elminster | Needs `expose_lan`, `LEOBEN_API_TOKEN`, `LeobenUrl` and `LeobenToken` |
 | `Ctrl+Shift+G` framing restore | Needs a guide calibration |
 | Visual system in a dark room | Clear-night item 16 and item 17 |
+| Airplane mode (151.0) | Run `tests\run-scenarios.ps1 offline`; then disable the network adapter, start the app, and time start-up against a normal one. The log should show `[NET]` lines and nothing should wait |
 
 ### 13.3 New capability, next in direction
 
@@ -608,9 +620,10 @@ scenario is the way to retire a row below.
 - Should dark subtraction feed the sharpness metric? It would help focusing
   and would move the gate and `SHARP_CEIL`, so it needs before and after
   numbers from a real night.
-- `CentroidTracker`'s unreachable entry points stand for now: `StartCentering`,
-  `ClearCalibration`, `SetDriftCallback`, `AutoAdvancing`, `DwellCount` and
-  `GUIDE_RATE_AS_PER_S`.
+- `CentroidTracker`'s `StartCentering`, `ClearCalibration` and
+  `SetDriftCallback` were removed in phase 155 (the owner's call: Centering is
+  reached through calibration's auto-advance). `AutoAdvancing`, `DwellCount`
+  and `GUIDE_RATE_AS_PER_S` stand for now.
 
 ### 13.7 Parked, backlogged, dropped
 
@@ -629,4 +642,4 @@ scenario is the way to retire a row below.
 
 ---
 
-*RadukCapture 3.0.0*
+*RadukCapture 3.1*

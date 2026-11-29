@@ -3,18 +3,28 @@
 // Out-of-line definitions for CaptureManager.h.
 // ============================================================
 
+#include <chrono>
+#include <thread>
 #include "CaptureManager.h"
+#include "ThreadName.h"
+#include <cstdio>
 #include "DerotationLimit.h"
 #include "DiskGuard.h"
 #include "../sky/JupiterEvents.h"   // phase 143: central meridians
 
 #include <cmath>
+#include "CoreLog.h"
 
 namespace raduk::core {
 
 bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     if (m_status.recording.load()) {
         Say("Already recording");
+        return false;
+    }
+    // 2026-11-24: the last recording is still going from RAM to disk.
+    if (m_stopPending.load()) {
+        Say("Still writing the last recording from RAM: wait for FLUSHING to end");
         return false;
     }
 
@@ -58,10 +68,12 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     GlobalMemoryStatusEx(&mem);
 
     const double planFps = (m_lastKnownFps > 1.0) ? m_lastKnownFps : 60.0;
-    const int slots = PlanWriteBufferSlots(
+    const int planned = PlanWriteBufferSlots(
         m_config.limitType == LimitType::Frames ? m_config.limitFrames : 0,
         m_config.limitType == LimitType::Time   ? m_config.limitTimeSec : 0.0,
         planFps, frameBytes, mem.ullAvailPhys);
+    const int slots = (m_config.writeBufferCap > 0 && planned > m_config.writeBufferCap)
+                    ? m_config.writeBufferCap : planned;   // phase 157.0d
 
     {
         char b[220];
@@ -77,7 +89,7 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
         m_writeBuffer.NumSlots() != slots ||
         m_writeBuffer.SlotCapacity() < frameBytes) {
         if (!m_writeBuffer.Allocate(slots, frameBytes)) {
-            printf("[CaptureManager] Write buffer allocation FAILED "
+            raduk::core::CoreLog("[CaptureManager] Write buffer allocation FAILED "
                    "(%d x %zu bytes) — recording not started\n",
                    slots, frameBytes);
             std::lock_guard<std::mutex> lk(m_mutex);
@@ -113,8 +125,13 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
         return false;
     }
 
+    // Phase 146.0: this run's ledger, charged only its own SDK drops.
+    m_ledger.Begin(m_sdkDropSource ? m_sdkDropSource() : 0);
+    m_skippedByChoice.store(0);
+
     // Reset stats
     m_status.framesRecorded.store(0);
+    m_speed.Reset();
     m_status.framesDropped.store(0);
     m_status.bytesWritten.store(0);
     m_paused.store(false);  // always start unpaused
@@ -141,7 +158,8 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
 
     // Start writer thread
     m_writerRunning.store(true);
-    m_writerThread = std::thread(&CaptureManager::WriterLoop, this);
+    m_writerDone.store(false);
+    m_writerThread = std::thread([this]() { WriterLoop(); m_writerDone.store(true); });
 
     m_status.recording.store(true);
 
@@ -152,6 +170,11 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
 }
 
 void CaptureManager::StopRecording(bool normal) {
+    RequestStop(normal);
+    WaitForFlush();
+}
+
+void CaptureManager::RequestStop(bool normal) {
     if (!m_status.recording.load()) return;
 
     m_status.recording.store(false);
@@ -178,7 +201,68 @@ void CaptureManager::StopRecording(bool normal) {
 
     // Signal writer thread to finish draining and exit
     m_writerRunning.store(false);
-    if (m_writerThread.joinable()) m_writerThread.join();
+    const uint64_t pending0 = m_writeBuffer.Pending();
+    if (m_writerThread.joinable() && !m_writerDone.load() && pending0 > 0) {
+        // 2026-11-24: frames still in RAM. The window thread does not wait
+        // for them: ServiceStop() finishes once the writer has drained.
+        char b[200];
+        snprintf(b, sizeof(b), "Flushing the recording: %llu frames still to write from RAM; "
+                 "the app stays live meanwhile", (unsigned long long)pending0);
+        Say(b);
+        m_stopNormal = normal;
+        m_flushStartPending.store(pending0);
+        m_flushT0 = std::chrono::steady_clock::now();
+        m_stopPending.store(true);
+        return;
+    }
+    // Nothing waiting: the writer ends within a frame's write.
+    const auto t0 = std::chrono::steady_clock::now();
+    while (m_writerThread.joinable() && !m_writerDone.load())
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    FinishStop(normal, pending0, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+}
+
+double CaptureManager::FlushElapsedSec() const {
+    if (!m_stopPending.load()) return 0.0;
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - m_flushT0).count();
+}
+
+bool CaptureManager::ServiceStop() {
+    if (!m_stopPending.load()) return false;
+    if (m_drainHook) m_drainHook(m_writeBuffer.Pending());
+    if (!m_writerDone.load()) return false;
+    const double secs = FlushElapsedSec();
+    m_stopPending.store(false);
+    FinishStop(m_stopNormal, m_flushStartPending.load(), secs);
+    m_flushStartPending.store(0);
+    return true;
+}
+
+void CaptureManager::WaitForFlush() {
+    while (m_stopPending.load()) {
+        if (!ServiceStop()) std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+}
+
+void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs) {
+    if (m_writerThread.joinable()) {
+        m_writerThread.join();
+        if (pending0 > 0 || drainSecs > 1.0) {
+            char b[160];
+            snprintf(b, sizeof(b), "Finished writing: %llu frames were waiting, took %.1f s",
+                     (unsigned long long)pending0, drainSecs);
+            Say(b);
+        }
+        if (m_drainHook) m_drainHook(0);
+        const double mbs = m_speed.MBs();
+        if (mbs > 0.0) {
+            char b[160];
+            snprintf(b, sizeof(b), "This disk wrote %.0f MB/s on this run (%.1f GB, busy time)",
+                     mbs, m_speed.Bytes() / 1.0e9);
+            Say(b);
+            if (m_speedReport) m_speedReport(m_writer->Path(), mbs);
+        }
+    }
 
     // Phase 135.1: a failed write left frames in RAM that will never
     // reach this file. Counted as dropped, said, and discarded.
@@ -195,6 +279,28 @@ void CaptureManager::StopRecording(bool normal) {
     } else if (DiskStopped() == DiskStop::DiskFull) {
         std::lock_guard<std::mutex> lk(m_mutex);
         m_status.lastError = "Stopped: the disk is nearly full";
+    }
+
+    // Phase 146.0: every frame this run did not keep, accounted. The
+    // writer thread has been joined, so the ledger is ours alone now.
+    {
+        const DropReport dr = m_ledger.Finish(m_sdkDropSource ? m_sdkDropSource() : 0,
+                                              m_status.framesDropped.load(),
+                                              m_skippedByChoice.load(),
+                                              m_obs.exposureMs > 0 ? m_obs.exposureMs : 0.0);
+        m_obs.droppedSdk      = (int)dr.droppedSdk;
+        m_obs.skippedByChoice = (int)dr.skippedByChoice;
+        if (dr.haveTiming) {
+            m_obs.timestampGaps     = (int)dr.gaps;
+            m_obs.framesUnexplained = (int)dr.unexplained;
+            m_obs.medianIntervalMs  = dr.medianIntervalMs;
+            m_obs.effectiveFps      = dr.effectiveFps;
+            m_obs.rateLimit         = dr.exposureLimited ? "exposure" : "transfer";
+        }
+        Say("Frames: " + DropLine(dr, m_obs.camera));
+        if (m_log) m_log->Capture("Frames: %s", DropLine(dr, m_obs.camera).c_str());
+        std::lock_guard<std::mutex> lk(m_mutex);
+        m_lastDrops = dr;
     }
 
     // Remember the finished file before closing, so the caller can
@@ -230,6 +336,31 @@ void CaptureManager::StopRecording(bool normal) {
     // Close the writer (finalizes the file, writes the quality sidecar)
     m_writer->NoteObservation(m_obs);
     m_writer->Close();
+
+    // Phase 135.4: a run that recorded nothing (a closed gate, an abort
+    // before the first frame) leaves no file behind: no header-only SER
+    // or FITS, no sidecar, no WinJUPOS name, no observation record, no
+    // DeTeCt or submission line pointing at it. Those files looked like
+    // runs in the morning and in AutoStakkert's file list.
+    if (m_status.framesRecorded.load() == 0 && !m_lastPath.empty()) {
+        const std::string gone = m_lastPath;
+        std::string qual = gone;
+        const size_t dot = qual.rfind('.');   // CaptureWriter names it this way
+        if (dot != std::string::npos) qual.resize(dot);
+        qual += "_quality.txt";
+        const bool removed = std::remove(gone.c_str()) == 0;
+        std::remove(qual.c_str());   // usually absent: no frames, no scores
+        Say(std::string(removed ? "No frames recorded - removed the empty file " : "No frames recorded - could not remove ") + gone);
+        m_lastPath.clear();
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            m_status.currentFile.clear();
+        }
+        raduk::core::CoreLog("[CaptureManager] Recording stopped: 0 frames, nothing kept\n");
+        if (m_log) m_log->Capture("Recording stopped: 0 frames, nothing kept");
+        if (m_onComplete) m_onComplete(std::string(), normal);
+        return;
+    }
 
     // Phase 108: here, because the middle of the run is known only now,
     // and ahead of the observation record, which names the file.
@@ -299,7 +430,7 @@ void CaptureManager::StopRecording(bool normal) {
         if (f) fclose(f);
         if (fopen_s(&f, sheet.c_str(), "ab") == 0 && f) {
             if (fresh) fputs(SubmissionSheetHeader().c_str(), f);
-            fputs(SubmissionSheetLine(m_obs, kCaptureTelescope, kCaptureInstrument).c_str(), f);
+            fputs(SubmissionSheetLine(m_obs, CaptureTelescope().c_str(), CaptureInstrument().c_str()).c_str(), f);
             fclose(f);
         }
     }
@@ -309,7 +440,7 @@ void CaptureManager::StopRecording(bool normal) {
     double   mb     = m_status.bytesWritten.load() / (1024.0 * 1024.0);
     double   secs   = m_status.elapsedSec.load();
 
-    printf("[CaptureManager] Recording stopped: %u frames  %u drops  %.1f MB  %.1fs\n",
+    raduk::core::CoreLog("[CaptureManager] Recording stopped: %u frames  %u drops  %.1f MB  %.1fs\n",
            frames, drops, mb, secs);
 
     if (m_log) m_log->Capture("Recording stopped: %u frames  %u drops  %.1f MB  %.1fs",
@@ -380,7 +511,7 @@ bool CaptureManager::SubmitFromCaptureThread(const FrameSlot* slot) {
     // Phase 135.1: the disk has stopped the run; nothing more goes in.
     if (m_diskStop.load(std::memory_order_relaxed) != 0) return false;
     if (!slot || !slot->data) return false;
-    if (m_paused.load()) return false;
+    if (m_paused.load()) { m_skippedByChoice.fetch_add(1, std::memory_order_relaxed); return false; }
 
     // Limits are checked here but acted on elsewhere. StopRecording()
     // joins the writer thread, and with a buffer sized to a whole run
@@ -418,7 +549,10 @@ bool CaptureManager::SubmitFromCaptureThread(const FrameSlot* slot) {
 
     // A gated frame is deliberately skipped, not lost, so it must not
     // count as a drop.
-    if (!m_gateOpen.load(std::memory_order_relaxed)) return false;
+    if (!m_gateOpen.load(std::memory_order_relaxed)) {
+        m_skippedByChoice.fetch_add(1, std::memory_order_relaxed);   // phase 146.0
+        return false;
+    }
 
     const bool ok = m_writeBuffer.Push(
         slot->data, slot->dataSize, slot->timestamp,
@@ -443,7 +577,7 @@ bool CaptureManager::SubmitFrame(const FrameSlot* slot, float sharpness,
     if (!slot || !slot->data) return false;
 
     // Phase 41 — Pause: skip frames without closing the SER file
-    if (m_paused.load()) return false;
+    if (m_paused.load()) { m_skippedByChoice.fetch_add(1, std::memory_order_relaxed); return false; }
 
     uint32_t recorded = m_status.framesRecorded.load();
     if (m_config.limitType == LimitType::Frames &&
@@ -493,6 +627,7 @@ uint64_t CaptureManager::FreeBytesAt(const std::string& path) const {
 }
 
 void CaptureManager::WriterLoop() {
+    NameThisThread(L"Raduk writer");   // 135.5
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     Say("Writer thread started");
     const std::string path = m_writer->Path();
@@ -540,13 +675,25 @@ void CaptureManager::WriterLoop() {
         float realSharp = SharpnessPercent(
             BayerLaplacianVariance(slot->data, slot->width, slot->height,
                                    slot->bitDepth, ccx, ccy));
+        // Phase 157.0d: the slow-disk fault, inside its window.
+        if (const int slowMs = m_slowMs.load(std::memory_order_relaxed)) {
+            const double t = std::chrono::duration<double>(
+                std::chrono::steady_clock::now() - m_startTime).count();
+            if (t >= m_slowStartSec && (m_slowDurSec < 0.0 || t < m_slowStartSec + m_slowDurSec))
+                Sleep((DWORD)slowMs);
+        }
+        const auto tw0 = std::chrono::steady_clock::now();
         bool ok = m_writer->WriteFrame(slot->data, slot->dataSize,
                                       slot->timestampUs, realSharp);
+        // 2026-11-22: the disk's own speed, from the time spent writing.
+        m_speed.Add((double)slot->dataSize,
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - tw0).count());
         m_writeBuffer.Pop();
 
         if (ok) {
             m_status.framesRecorded.fetch_add(1);
             m_status.bytesWritten.fetch_add(slot->dataSize);
+            m_ledger.OnWritten(slot->timestampUs);   // phase 146.0
         } else {
             // Phase 135.1: raise the flag before leaving, so the capture
             // thread stops submitting and the render loop ends the run.

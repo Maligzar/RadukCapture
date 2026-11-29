@@ -174,6 +174,14 @@ public:
         IMount* b = Backend();
         if (b) b->StopSlew(axis);
     }
+    bool StopAxesAndWait(int timeoutMs) override {
+        IMount* b = Backend();
+        return b ? b->StopAxesAndWait(timeoutMs) : false;
+    }
+    std::string HandControlWarning() const override {
+        IMount* b = Backend();
+        return b ? b->HandControlWarning() : std::string();
+    }
     bool SlewVariable(int axis, int direction, double arcsecPerSec) override {
         IMount* b = Backend();
         return b ? b->SlewVariable(axis, direction, arcsecPerSec) : false;

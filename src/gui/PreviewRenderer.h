@@ -23,6 +23,7 @@
 #include "core/CalibrationFrames.h"
 #include "../core/FrameAnalyzer.h"
 #include "../core/QuickLookStacker.h"
+#include "Tooltips.h"   // phase 181.3b
 
 namespace raduk::gui {
 
@@ -75,6 +76,15 @@ public:
     // meaningful with no frame at all, and a panel that vanishes
     // whenever the planet drifts out of the centroid is worse than one
     // showing its last reading.
+    // Phase 181.3b: the side panel under a point (DIPs), for the preview's
+    // hover tips; nullptr over the image itself.
+    const char* TipKeyAt(float x, float y) const {
+        auto in = [&](const D2D1_RECT_F& r) { return r.right > r.left && x >= r.left && x < r.right && y >= r.top && y < r.bottom; };
+        if (in(m_histRect)) return Tooltips::TipKey("preview.histogram");
+        if (in(m_tempRect)) return Tooltips::TipKey("preview.temps");
+        return nullptr;
+    }
+
     void DrawSidePanels(const raduk::core::AnalysisResult& analysis,
                         bool analysisValid,
                         int previewX, int previewWidth, int windowHeight,
@@ -127,8 +137,11 @@ public:
     int  SensorW() const { return m_sensorW; }
     int  SensorH() const { return m_sensorH; }
 
-    static constexpr int MAX_SENSOR_W = 3840;
-    static constexpr int MAX_SENSOR_H = 2160;
+    // Phase 149.0: the full sensor is the connected camera's, set by main
+    // from CameraInfo (the defaults hold only until it is).
+    void SetSensorMax(int w, int h) { if (w > 0 && h > 0) { m_maxSensorW = w; m_maxSensorH = h; } }
+    int  SensorMaxW() const { return m_maxSensorW; }
+    int  SensorMaxH() const { return m_maxSensorH; }
 
     // ── Debayer control ────────────────────────────────────────
     DebayerMode GetDebayerMode() const  { return m_debayerMode; }
@@ -280,6 +293,16 @@ public:
         }
     }
     ZoomMode CurrentZoom() const { return m_zoom; }
+    // 2026-11-24, the owner: "I clicked CENTROID and the planet became out
+    // of focus without the focuser moving at all." Acquisition widens the
+    // camera's frame to the whole sensor to find and calibrate (phase
+    // 157.0c); at FIT the preview then drew six times the area in the same
+    // window, so the planet shrank to a third and its detail averaged away.
+    // While the frame is widened, FIT keeps the scale it had for the frame
+    // before (w x h): the wide frame is centred where that one was, so the
+    // view is the same picture. 0, 0 lets go.
+    void HoldViewScale(int w, int h) { m_viewHoldW = w > 0 ? w : 0; m_viewHoldH = h > 0 ? h : 0; }
+    bool ViewScaleHeld() const { return m_viewHoldW > 0 && m_viewHoldH > 0; }
     const wchar_t* ZoomLabel() const {
         switch (m_zoom) {
             case ZoomMode::Fit:  return L"FIT";
@@ -472,6 +495,7 @@ public:
     // sit on screen reading as defocus.
     void SetStarFigure(const sharpness::StarFigure& f) { m_starFigure = f; }
     const sharpness::StarFigure& StarFigure() const { return m_starFigure; }
+    void SetFocusFigure(const sharpness::FocusFigure& f) { m_focusFigure = f; }
 
     void SetRoseEnabled(bool e) { m_roseOn = e; }
     bool RoseEnabled()    const { return m_roseOn; }
@@ -571,6 +595,7 @@ public:
     }
 
 private:
+    D2D1_RECT_F m_histRect{}, m_tempRect{};   // phase 181.3b, as last drawn
     void DebayerRGGB(const uint8_t* raw, uint8_t* rgb, int width, int height, int bitDepth);
     D2D1_RECT_F CalculateZoomedRect(int frameW, int frameH, int previewX, int previewW, int previewH);
     // Brush lifecycle, separate from Init/Release so a palette change
@@ -643,6 +668,7 @@ private:
     float                   m_reticleDY     = 0.0f;   // fraction of height
     float                   m_reticleRot    = 0.0f;   // degrees
     ZoomMode                m_zoom          = ZoomMode::Fit;
+    int                     m_viewHoldW = 0, m_viewHoldH = 0;   // 2026-11-24: FIT's scale held through a wide acquisition
     DebayerMode             m_debayerMode   = DebayerMode::Color;
 
     // ADC overlay
@@ -675,6 +701,7 @@ private:
     double                  m_fieldRotRate  =
         raduk::sky::DefaultFieldRotationDegPerHour();
     sharpness::StarFigure   m_starFigure{};   // phase 95
+    sharpness::FocusFigure  m_focusFigure{};  // 2026-11-15
     bool                    m_roseOn        = true;
     bool                    m_hasJog        = false;
     float                   m_jogEx = 0.0f, m_jogEy = 0.0f;
@@ -773,8 +800,10 @@ private:
     int                     m_pendingROIY   = 0;
     std::chrono::steady_clock::time_point m_confirmTime;
 
-    int                     m_sensorW       = MAX_SENSOR_W;
-    int                     m_sensorH       = MAX_SENSOR_H;
+    int                     m_maxSensorW    = 3840;   // until SetSensorMax (phase 149.0)
+    int                     m_maxSensorH    = 2160;
+    int                     m_sensorW       = 3840;
+    int                     m_sensorH       = 2160;
 };
 
 } // namespace raduk::gui

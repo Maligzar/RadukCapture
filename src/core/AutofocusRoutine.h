@@ -48,6 +48,9 @@
 
 #include "DeviceFactory.h"
 #include "FocusDirection.h"   // phase 139
+#include "CoreLog.h"
+#include "Timestamp.h"      // phase 161.1
+#include "FocusCalibration.h"   // phase 161.3
 
 namespace raduk::core {
 
@@ -60,17 +63,58 @@ namespace raduk::core {
 
 inline constexpr int MAX_EXTRA_SWEEPS = 2;
 
+// Phase 161 (the owner, 2026-11-14: auto-exposure is part of autofocus,
+// not only what runs before it). AE settles before the sweep on whatever
+// focus the rig was left at. A defocused disc is spread out and dim, so
+// that exposure can clip once the coarse sweep has gathered the light
+// back up, and a clipped limb is exactly what the fine pass reads. So
+// between the stages the routine goes to the coarse result, lets AE look
+// again there, and holds it again for the fine pass. Both scores divide
+// exposure out, so a change BETWEEN the stages costs nothing; a change
+// inside one would bend its curve, and stays held. This is the longest
+// the routine waits for AE to say it is done.
+// UNVERIFIED(item 58): AE settles at the coarse focus inside this, on a planet at the gain the night needs
+inline constexpr int AF_EXPOSURE_WINDOW_MS = 10000;
+
 struct AutofocusParams {
     int   scanRange     = 6000;  // total steps to sweep (±3000 from start)
     int   nSteps        = 11;    // number of sample positions (odd preferred)
     int   framesPerStep = 8;     // frames to average sharpness at each position
     int   settleMs      = 600;   // ms to wait after EAF stops moving
-    int   backlash      = 200;   // steps of backlash compensation on final move
+    int   backlash      = 200;   // the knob's slack as MEASURED, in steps
                                  // (phase 139: from rig.ini or the EAF, see
-                                 // ResolveBacklash in FocusDirection.h)
+                                 // ResolveBacklash in FocusDirection.h).
+                                 // Since 161.2 used only for the coarse
+                                 // result's half-backlash shift and the fine
+                                 // span's floor.
+    // Phase 161.2: how far a move goes PAST before it comes back the
+    // final way. It has only to exceed the slack, whatever that is, and
+    // costs only time; the backlash figure has to be right. One number
+    // did both jobs, so an under-measured backlash also meant an
+    // overshoot too short to take the slack up. 0: use `backlash`, as
+    // before (see ResolveOvershoot in FocusDirection.h).
+    int   overshoot     = 0;
     float minSharpness  = 2.0f;  // abort if peak never exceeds this (no star/planet)
     int   maxStepBound  = 600000;// clamp to EAF physical range
     int   minStepBound  = 0;
+
+    // Phase 145. The final travel's direction (+1 outward, -1 inward,
+    // rig.ini FocuserFinalDirection), and the fine pass: after the coarse
+    // HFD sweep, `finePoints` positions across the coarse curve's width,
+    // each approached the final way, scored on the edge metric from
+    // `fineFrames` frames and kept at their `finePercentile`.
+    int   finalDir       = 1;
+    bool  fineStage      = true;   // rig.ini AutofocusFineStage
+    int   finePoints     = 7;
+    int   fineFrames     = 20;
+    float finePercentile = 0.75f;
+    int   fineOnlySpan   = 2400;   // a frame-filling target: no coarse curve
+
+    // Phase 161: how long AE may take at the coarse result before the
+    // fine pass (see AF_EXPOSURE_WINDOW_MS). 0: no window, AE held from
+    // the first move to the last, as before. The app sets it; a test
+    // that does not answer for AE leaves it 0.
+    int   exposureWindowMs = 0;
 };
 
 // ── State machine ─────────────────────────────────────────────
@@ -100,6 +144,40 @@ struct AFSample {
 };
 
 // ── Result ────────────────────────────────────────────────────
+// Phase 155.4b: what one sweep measured, beyond its result, for the
+// validation log (core/ValidationLog.h). Filled on the sweep's thread and
+// read in the completion callback, which runs on that thread too. -1 or
+// empty is "not measured on this sweep".
+struct AFDiagnostics {
+    int   coarsePeak = -1;          // the coarse (HFD) sweep's position
+    int   finePeak = -1;            // the fine pass's fit, when it gave one
+    bool  fineUsed = false;         // the final position came from the fine pass
+    int   dirOutward = -1, dirInward = -1;   // each direction's peak (139.0)
+    int   backlashThisSweep = -1;   // outward minus inward, on THIS sweep
+    int   finePasses = 0;
+    float fadeRatio = 0.0f;         // the last fine pass's centre-again ratio
+    std::string fadeAction;         // "steady" | "corrected" | "gave up"
+    std::string sweepVoid;          // 167.5: why the sweep was not trusted, empty if it was
+    bool  skyChanged = false;       // 167.5: kept a fit after the sky changed; not a focus reference
+    float sweepRatio = 1.0f;        // 167.5: the last coarse sweep's out/back median disagreement
+    // Phase 174.0 (focus history): the last coarse sweep as data, each
+    // position's score going out and coming back and the planet's peak
+    // brightness there (a fade shows in the peak before the score), and
+    // the same-sky A/B's readings when it ran.
+    std::vector<int>   coarsePos;
+    std::vector<float> coarseOut, coarseBack;
+    std::vector<int>   coarsePeakOut, coarsePeakBack;
+    bool  abRan = false;
+    float abStartBefore = 0, abStartNow = 0, abFit = 0, abEdgeStart = 0, abEdgeFit = 0;
+    std::string abVerdict;          // "kept fit" | "start stands" | "start stands (fade)"
+    int   fadesCorrected = 0;       // fine passes this sweep that corrected for a fade
+    // The last fine pass, in the order travelled: position, edge score,
+    // and each point's frame-to-frame spread relative to its median.
+    std::vector<int>   finePos;
+    std::vector<float> fineScore;
+    std::vector<float> fineSpread;
+};
+
 struct AFResult {
     bool  success      = false;
     int   bestPosition = 0;
@@ -127,7 +205,7 @@ public:
 
     // ── Setup ─────────────────────────────────────────────────
     void SetFocuser(EAFFocuser* f)       { m_focuser = f; }
-    void SetParams(const AutofocusParams& p) { m_params = p; }
+    void SetParams(const AutofocusParams& p) { m_baseParams = p; m_params = p; }
 
     // Callback fires on completion from the scan thread.
     // Do NOT call Win32 UI functions from this callback —
@@ -139,25 +217,76 @@ public:
     // ── Control ───────────────────────────────────────────────
     // Start a scan from the given position.
     // Returns false if already running or no focuser set.
-    bool Start(int currentPosition) {
+    // fineOnly (phase 145.3): the target fills the frame (the Moon), so
+    // there is no disc for the coarse HFD sweep; the fine pass alone runs,
+    // round the current position.
+    // Phase 161.3: CALIBRATE FOCUS, from a position already in focus (run
+    // autofocus first). Measures what a step does: how well a position
+    // repeats, the knob's slack, and the growth of the half-flux diameter
+    // with defocus on both sides. The focuser returns to where it began.
+    // The result is Calibration(), valid once the completion has fired.
+    bool StartCalibration(int currentPosition) {
+        m_calibrate = true;
+        const bool ok = Start(currentPosition, false);
+        if (!ok) m_calibrate = false;
+        return ok;
+    }
+    bool Calibrating() const { return m_runCalibration; }
+    FocusCalibration Calibration() const {
+        std::lock_guard<std::mutex> lk(m_calMutex);
+        return m_cal;
+    }
+
+    bool Start(int currentPosition, bool fineOnly = false) {
         if (m_state.load() == AFState::Scanning ||
             m_state.load() == AFState::Moving)
             return false;
         if (!m_focuser || !m_focuser->IsOpen())
             return false;
+        // Phase 157.0e: no sweep from a number in doubt (AutofocusController
+        // says why; this is the backstop for any other caller).
+        if (!m_focuser->PositionTrusted()) {
+            SetStatus(("Autofocus refused: " + m_focuser->TrustProblem()).c_str());
+            return false;
+        }
 
         m_abortFlag.store(false);
+        m_runCalibration = m_calibrate;   // 161.3: this run's kind
+        m_calibrate = false;
+        m_stopGen = m_focuser->StopGeneration();   // 161.0b: this run's
+        m_aeWindow.store(false);
+        m_aeSettled.store(false);
+        m_moveError.clear();
+        // Phase 161.0a: the sweep stays inside the focuser's own range and
+        // within the travel guard of where it started, whatever it finds.
+        m_params = m_baseParams;
+        {
+            const int top = m_focuser->GetMaxPosition();
+            if (top > 0 && m_params.maxStepBound > top) m_params.maxStepBound = top;
+            const int guard = m_focuser->MaxTravel();
+            if (guard > 0) {
+                m_params.minStepBound = (std::max)(m_params.minStepBound, currentPosition - guard);
+                m_params.maxStepBound = (std::min)(m_params.maxStepBound, currentPosition + guard);
+            }
+        }
+        m_fineOnly = fineOnly;
+        m_fastNeeded.store(0);
         m_startPosition = currentPosition;
         m_samples.clear();
         m_pendingSharpness.store(-1.0f);
-        m_sharpnessSamples.clear();
-        m_centValidSamples.clear();
-        m_centPeakSamples.clear();
-        m_samplesNeeded.store(0);
+        DisarmSamples();
+        ClearSamples();
+        m_staleDropped.store(0);
         SetStatus("Autofocus starting...");
 
         // Reap the previous (finished) scan thread before starting a new one
         if (m_thread.joinable()) m_thread.join();
+        m_diag = AFDiagnostics{};   // 155.4b: this sweep's figures only, once the last thread is gone
+        // Phase 161.1: running from this instant, not from whenever the
+        // thread gets to say so. In that gap IsRunning() was false with a
+        // sweep on its way: a second Start() would have joined a live
+        // thread and held the caller for the whole sweep.
+        m_state.store(AFState::Scanning);
         m_thread = std::thread(&AutofocusRoutine::ScanThread, this);
         return true;
     }
@@ -187,8 +316,14 @@ public:
     // centroidValid/centroidPeak are diagnostic only: the sharpness crop
     // follows the centroid, so a step where the centroid kept dropping out
     // measured something other than focus.
+    // Phase 161.1, frameTimeUs: when the frame behind this score was
+    // taken (0: not known, as in a test). The analyser runs about twice a
+    // second, so a result arriving just after a window opens was measured
+    // on a frame from up to half a second earlier, while the mirror was
+    // still settling. A score from a frame taken before the window opened
+    // is left out.
     void SubmitSharpness(float sharpness, bool centroidValid = true,
-                         int centroidPeak = -1) {
+                         int centroidPeak = -1, uint64_t frameTimeUs = 0) {
         // Gate on m_samplesNeeded, not on state == Scanning. The final
         // verification after the move runs in state Moving (set before it),
         // so a Scanning-only gate collected NOTHING there: finalSharp was
@@ -200,6 +335,10 @@ public:
         if (st != AFState::Scanning && st != AFState::Moving) return;
         int needed = m_samplesNeeded.load();
         if (needed <= 0) return;
+        if (frameTimeUs != 0 && frameTimeUs < m_notBeforeUs.load()) {
+            m_staleDropped.fetch_add(1);
+            return;
+        }
         // Accumulate in a small local buffer
         m_sharpnessMutex.lock();
         m_sharpnessSamples.push_back(sharpness);
@@ -207,6 +346,32 @@ public:
         m_centPeakSamples.push_back(centroidPeak);
         m_sharpnessMutex.unlock();
     }
+
+    // ── Phase 145.2: the fine pass's scores ───────────────────
+    // The render loop asks WantsFastScores() and, while it is true, scores
+    // the newest frame on the edge metric (FocusMetric.h) up to 30 times a
+    // second and submits each here. Only inside a collection window.
+    bool WantsFastScores() const { return m_fastNeeded.load() > 0; }
+    void SubmitFastScore(float score, uint64_t frameTimeUs = 0) {
+        if (m_fastNeeded.load() <= 0) return;
+        if (frameTimeUs != 0 && frameTimeUs < m_fastNotBeforeUs.load()) {
+            m_staleDropped.fetch_add(1);
+            return;
+        }
+        std::lock_guard<std::mutex> lk(m_fastMutex);
+        m_fastScores.push_back(score);
+    }
+    bool FineOnly() const { return m_fineOnly; }
+    // Phase 161.1: scores left out because their frame predated the window.
+    int  StaleDropped() const { return m_staleDropped.load(); }
+
+    // ── Phase 161: AE between the stages ──────────────────────
+    // True while the routine is parked at the coarse result waiting for
+    // auto-exposure. The loop that ticks AE releases its hold for as long
+    // as this is true, and calls ExposureSettled() when AE has looked and
+    // has nothing to change (or cannot act at all).
+    bool WantsExposure() const { return m_aeWindow.load(); }
+    void ExposureSettled() { if (m_aeWindow.load()) m_aeSettled.store(true); }
 
     // ── State queries (main thread safe — atomics only) ───────
     AFState     State()      const { return m_state.load(); }
@@ -219,6 +384,12 @@ public:
     int         BestPosition() const { return m_bestPosition.load(); }
     // Phase 139.0: the last sweep's outward minus inward peak, -1 if none.
     int         MeasuredBacklash() const { return m_measuredBacklash.load(); }
+    // Phase 155.4: the backlash this sweep used, for the validation log.
+    // Read it from the completion callback, which runs on the sweep's thread.
+    int         BacklashInUse() const { return m_params.backlash; }
+    // Phase 155.4b: this sweep's own figures. Read from the completion
+    // callback (the sweep's thread); a new Start() clears them.
+    const AFDiagnostics& Diagnostics() const { return m_diag; }
     float       BestSharpness()const { return m_bestSharpness.load(); }
 
     // Status text — safe to read from any thread (atomic string via index trick)
@@ -235,6 +406,8 @@ private:
     void ScanThread() {
         m_state.store(AFState::Scanning);
         m_notBracketed = false;
+        if (m_runCalibration) { RunCalibration(); return; }
+        if (m_fineOnly) { RunFineOnly(); return; }
 
         // Build list of positions to sample
         int half = m_params.scanRange / 2;
@@ -265,10 +438,7 @@ private:
             // could reallocate underneath a clear() - a data race on
             // the vector's internal pointers. The two other collection
             // points below already order it this way.
-            m_sharpnessSamples.clear();
-            m_centValidSamples.clear();
-            m_centPeakSamples.clear();
-            m_samplesNeeded.store(3);
+            ArmSamples(3);
             WaitForSamples(3, 6000);   // 3 fresh analyses at ~2Hz = ~1.5s
             m_sharpnessMutex.lock();
             if (!m_sharpnessSamples.empty()) {
@@ -277,7 +447,7 @@ private:
                 startSharpness = sum / m_sharpnessSamples.size();
             }
             m_sharpnessMutex.unlock();
-            m_samplesNeeded.store(0);
+            DisarmSamples();
         }
 
         // ── Sweep ─────────────────────────────────────────────
@@ -307,6 +477,7 @@ private:
         // difference is the backlash measured on the sky.
         std::vector<float> outScore((size_t)n, 0.0f), backScore((size_t)n, 0.0f);
         std::vector<int>   posAt((size_t)n, 0);
+        std::vector<int>   peakOut((size_t)n, -1), peakBack((size_t)n, -1);   // 174.0
         for (int v = 0; v < 2 * n; v++) {
             const int i = (v < n) ? v : (2 * n - 1 - v);
             if (m_abortFlag.load()) {
@@ -329,20 +500,17 @@ private:
             // half a backlash high, the first two points were that much
             // closer at the mirror than in steps, and seeing noise made a
             // false peak between them (tests/autofocus_saturn.cpp, case 4).
-            if (v == 0 && m_params.backlash > 0) {
-                const int below = (std::max)(m_params.minStepBound, pos - m_params.backlash);
-                m_focuser->MoveToDirect(below);
-                if (!WaitForMove()) {
-                    Finish(false, m_startPosition, 0.0f, startSharpness, "EAF move timed out");
+            if (v == 0 && Over() > 0) {
+                const int below = (std::max)(m_params.minStepBound, pos - Over());
+                if (!GoDirect(below)) {
+                    Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
                     return;
                 }
             }
-            m_focuser->MoveToDirect(pos);
-
-            // Wait for motion to complete
-            if (!WaitForMove()) {
-                Finish(false, m_startPosition, 0.0f, startSharpness,
-                       "EAF move timed out");
+            // Phase 161.0a: accepted, finished, and where it was sent, or
+            // the sweep ends here with the motor stopped.
+            if (!GoDirect(pos)) {
+                Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
                 return;
             }
 
@@ -357,10 +525,7 @@ private:
 
             // Collect sharpness samples
             int fp = (std::max)(2, (m_params.framesPerStep + 1) / 2);   // per visit
-            m_sharpnessSamples.clear();
-            m_centValidSamples.clear();
-            m_centPeakSamples.clear();
-            m_samplesNeeded.store(fp);
+            ArmSamples(fp);
 
             // Timeout budget: samples now arrive only on a FRESH analyzer
             // result (~2Hz), not on every render tick, so framesPerStep=8
@@ -372,7 +537,7 @@ private:
                        "%d frames, V-curve point is noisier than intended\n",
                        pos, fp);
             }
-            m_samplesNeeded.store(0);
+            DisarmSamples();
 
             // Compute mean sharpness at this position
             float meanSharp = 0.0f;
@@ -417,6 +582,7 @@ private:
 
             posAt[(size_t)i] = pos;
             if (nSamples > 0) (v < n ? outScore : backScore)[(size_t)i] = meanSharp;
+            (v < n ? peakOut : peakBack)[(size_t)i] = peakMax;   // 174.0
             Emit("[AF] Step %d/%d (%s)  pos=%d  sharp=%.1f%%  (%d samples, "
                  "%d distinct, centroid %d/%d ok, peak %d-%d)\n",
                  v + 1, 2 * n, v < n ? "out" : "back", pos, meanSharp, nSamples, nDistinct,
@@ -443,12 +609,34 @@ private:
             auto P = [](const CurvePeak& c) { return c.ok ? (int)std::lround(c.pos) : -1; };
             Emit("[AF] Direction fits: outward=%d inward=%d averaged=%d (-1: no peak)\n",
                  P(df.out), P(df.back), P(df.mean));
+            m_diag.dirOutward = P(df.out);
+            m_diag.dirInward = P(df.back);
             if (df.haveBacklash) {
                 m_measuredBacklash.store((int)std::lround(df.backlash));
+                m_diag.backlashThisSweep = (int)std::lround(df.backlash);
                 Emit("[AF] Backlash measured on this sweep: %d steps (outward peak minus "
                      "inward); in use: %d. Set FocuserBacklashSteps in rig.ini once "
                      "several sweeps agree.\n", (int)std::lround(df.backlash), m_params.backlash);
             }
+        }
+
+        // Phase 167.5 (2026-11-22, 23:10): the sweep's own figures. Alone
+        // they decide nothing: as rules they failed good sweeps in CI (a
+        // planet's coarse score is flat near focus, app_headless 3%; a large
+        // backlash makes the passes differ 2x, af_overshoot). The A/B below
+        // uses the disagreement only when the start has also faded under half
+        // (SweepSpoiledByFade).
+        {
+            const SweepJudgement sj = JudgeSweep(outScore, backScore);
+            m_diag.sweepRatio = sj.medianRatio;
+            m_diag.coarsePos = posAt;            // 174.0: the last coarse pass, as data
+            m_diag.coarseOut = outScore;
+            m_diag.coarseBack = backScore;
+            m_diag.coarsePeakOut = peakOut;
+            m_diag.coarsePeakBack = peakBack;
+            Emit("[AF] Sweep check (used only with a faded start): out/back median ratio %.2f, spread %.0f%%%s%s\n",
+                 sj.medianRatio, 100.0f * sj.spread, sj.usable ? "" : " - would flag: ",
+                 sj.usable ? "" : sj.why.c_str());
         }
 
         // ── Fit parabola to find best position ────────────────
@@ -473,8 +661,10 @@ private:
         if (bestPos < 0 && m_notBracketed) {
             // Still at an end after the extra sweeps: do not drive to the
             // edge of a range that never contained focus.
-            m_focuser->MoveTo(m_startPosition);
-            WaitForMove();
+            if (!GoOneSided(m_startPosition)) {
+                Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                return;
+            }
             Finish(false, m_startPosition, 0.0f, startSharpness,
                    "focus never bracketed after extra sweeps - left at the start; "
                    "check the target is in the frame");
@@ -491,12 +681,16 @@ private:
                 if (s.sharpness > bestS) { bestS = s.sharpness; bestPos = s.position; }
             }
         }
-        // Phase 139.1: from the mirror's focus to the step an outward
-        // approach lands it there (see the sweep above).
+        // Phase 139.1: from the mirror's focus to the step a final-way
+        // approach lands it there (see the sweep above). Phase 145.4: the
+        // final way is outward (+) or inward (-), so the shift follows it.
+        const int dir = m_params.finalDir < 0 ? -1 : 1;
         if (m_params.backlash > 0) {
-            const int shifted = (std::min)(m_params.maxStepBound, bestPos + m_params.backlash / 2);
-            Emit("[AF] Averaged peak %d is the mirror's focus; +%d (half the backlash in use) "
-                 "for the outward approach -> %d\n", bestPos, shifted - bestPos, shifted);
+            int shifted = bestPos + dir * m_params.backlash / 2;
+            shifted = (std::max)(m_params.minStepBound, (std::min)(m_params.maxStepBound, shifted));
+            Emit("[AF] Averaged peak %d is the mirror's focus; %+d (half the backlash in use) "
+                 "for the %s approach -> %d\n", bestPos, shifted - bestPos,
+                 dir > 0 ? "outward" : "inward", shifted);
             bestPos = shifted;
         }
 
@@ -510,37 +704,95 @@ private:
             return;
         }
 
+        // ── Phase 145.3: the fine pass ─────────────────────────
+        // The coarse sweep's HFD finds focus to within its flat bottom; the
+        // edge metric, many frames a point, every point approached the
+        // final way, narrows it. Any failure keeps the coarse result.
+        bool fineUsed = false;   // the final position came from the fine pass
+        if (m_params.fineStage) {
+            std::vector<int> cp;
+            std::vector<float> cs;
+            for (const auto& smp : m_samples) { cp.push_back(smp.position); cs.push_back(smp.sharpness); }
+            const int span = FineSpanFrom(cp, cs, m_params.backlash);
+            // A flat-topped coarse curve (a big disc) can put its peak a
+            // coarse step from focus, at the fine span's edge: one more
+            // fine pass, centred on that end, as the coarse sweep does.
+            // Phase 161: AE looks again at the coarse focus, where the
+            // light is gathered up, before the fine pass reads the edges.
+            if (!SettleExposure(bestPos)) {
+                Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                return;
+            }
+            m_diag.coarsePeak = bestPos;   // 155.4b
+            int endBest = -1;
+            int fine = FineSweep(bestPos, span, nullptr, &endBest);
+            if (fine < 0 && endBest >= 0 && !m_abortFlag.load()) {
+                Emit("[AF] Fine pass again, centred on %d\n", endBest);
+                fine = FineSweep(endBest, span, nullptr, nullptr);
+            }
+            if (m_abortFlag.load() || MoveFailed()) {
+                Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                return;
+            }
+            if (fine >= 0) {
+                m_diag.finePeak = fine;
+                m_diag.fineUsed = true;
+                Emit("[AF] Fine pass: %d (coarse %d, %+d)\n", fine, bestPos, fine - bestPos);
+                bestPos = fine;
+                fineUsed = true;
+            } else if (!KeepCoarseWithoutFine(m_diag.dirOutward, m_diag.dirInward)) {
+                // 2026-11-28: no fine result, and only one pass of the coarse
+                // sweep saw a peak. Nothing has confirmed focus: fail and go
+                // back, rather than keep a one-sided peak and call it SUCCESS.
+                Emit("[AF] Fine pass gave no result and the coarse peak was seen on one pass only "
+                     "(outward %d, inward %d): focus not found, returning to start\n",
+                     m_diag.dirOutward, m_diag.dirInward);
+                SetStatus("Focus not found - returning to start");
+                if (!GoOneSided(m_startPosition)) {
+                    Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                    return;
+                }
+                m_bestPosition.store(m_startPosition);
+                m_bestSharpness.store(startSharpness);
+                Finish(false, m_startPosition, startSharpness, startSharpness,
+                       "Focus not found: only one pass of the sweep saw a peak and the fine pass "
+                       "could not confirm it. Back at the start; focus by hand, or sweep from closer to focus");
+                return;
+            } else {
+                Emit("[AF] Fine pass gave no result; keeping the coarse %d (both passes saw it)\n", bestPos);
+            }
+        }
+
         // ── Drive to best position ────────────────────────────
         m_state.store(AFState::Moving);
         SetStatus("Moving to best focus...");
 
-        // Overshoot by backlash, then approach from below
+        // Overshoot by backlash, then approach the final way
         // (always approach in the same direction for repeatability)
         int finalPos = bestPos;
-        if (m_params.backlash > 0) {
-            // Approach from below: go past by backlash, come back
-            int approachFrom = finalPos - m_params.backlash;
-            approachFrom = (approachFrom < m_params.minStepBound)
-                ? m_params.minStepBound : approachFrom;
-            m_focuser->MoveToDirect(approachFrom);
-            if (!WaitForMove())
-                printf("[AF] backlash approach to %d did not complete\n", approachFrom);
+        if (Over() > 0) {
+            // Go past by the backlash on the far side, come back
+            int approachFrom = finalPos - dir * Over();
+            approachFrom = (std::max)(m_params.minStepBound,
+                                      (std::min)(m_params.maxStepBound, approachFrom));
+            if (!GoDirect(approachFrom)) {
+                Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                return;
+            }
             Sleep(300);
         }
 
-        m_focuser->MoveToDirect(finalPos);
-        if (!WaitForMove())
-            printf("[AF] final move to %d did not complete - focus may be off\n", finalPos);
+        if (!GoDirect(finalPos)) {
+            Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+            return;
+        }
         Sleep(m_params.settleMs);
 
         // Verify final sharpness. 8000ms, not 4000: samples now arrive only
         // on a fresh analyzer result (~2Hz), so 5 of them take ~2.5s.
-        m_sharpnessSamples.clear();
-        m_centValidSamples.clear();
-        m_centPeakSamples.clear();
-        m_samplesNeeded.store(5);
+        ArmSamples(5);
         WaitForSamples(5, 8000);
-        m_samplesNeeded.store(0);
+        DisarmSamples();
 
         float finalSharp = 0.0f;
         {
@@ -569,22 +821,29 @@ private:
         // catches a fit that landed somewhere bad while leaving ordinary
         // seeing variation alone. A fair same-moment A/B would need a
         // re-measure back at the start position; that is a larger change.
-        const float REGRESSION_FRAC = 0.50f;
+        // Phase 167 (the owner at the scope, 2026-11-21: autofocus took a
+        // nearly focused Saturn "entirely out of focus", to a donut): 0.50
+        // was far too loose for a planet. Its half-flux diameter grows
+        // slowly with defocus, and a synthetic Saturn defocused until its
+        // middle was already dark scored 54% of focus
+        // (tests/focus_donut.cpp), so the check never ran. Any drop of a
+        // tenth or more now takes the same-sky A/B below, which costs a
+        // move back and a few seconds and is the only fair judge anyway.
+        const float REGRESSION_FRAC = 0.90f;
         if (startSharpness > 0.0f && finalSharp < startSharpness * REGRESSION_FRAC) {
             // 2026-11-08: that A/B, done now. Saturn faded steadily through
             // the run (dew or haze), so the start's reading from a minute
             // ago was no fair comparison. Measure the start position again
             // under the same sky; only if it is really better is the fit
             // wrong. Otherwise the sky changed, and the fit stands.
-            m_focuser->MoveTo(m_startPosition);
-            WaitForMove();
+            if (!GoOneSided(m_startPosition)) {
+                Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                return;
+            }
             Sleep(m_params.settleMs);
-            m_sharpnessSamples.clear();
-            m_centValidSamples.clear();
-            m_centPeakSamples.clear();
-            m_samplesNeeded.store(5);
+            ArmSamples(5);
             WaitForSamples(5, 8000);
-            m_samplesNeeded.store(0);
+            DisarmSamples();
             float startNow = 0.0f;
             {
                 m_sharpnessMutex.lock();
@@ -597,18 +856,65 @@ private:
             }
             Emit("[AF] Re-measured start pos=%d now: %.1f (was %.1f); fit pos=%d: %.1f\n",
                  m_startPosition, startNow, startSharpness, finalPos, finalSharp);
-            if (startNow > 0.0f && finalSharp >= startNow * 0.95f) {
-                Emit("[AF] The sky changed, not the focus: keeping pos=%d\n", finalPos);
-                if (m_params.backlash > 0) {
-                    int approachFrom = finalPos - m_params.backlash;
-                    if (approachFrom < m_params.minStepBound) approachFrom = m_params.minStepBound;
-                    m_focuser->MoveToDirect(approachFrom);
-                    WaitForMove();
+            // Phase 167: the verdict is FocusDirection.h's KeepAfterAB (HFD a
+            // tenth better at the start wins outright; near focus the edge
+            // metric judges), tested on its own in tests/af_keep.cpp.
+            // Phase 155: after a fine pass the coarse score is the wrong
+            // judge near focus (a big disc: 900 steps off scored within 3%
+            // of focus), so the same-sky A/B scores start and fit back to
+            // back on the edge metric, as the Moon path does.
+            // Phase 167.5: a target that faded to under half (tonight 4.6
+            // against 14.6) during a sweep in which neither pass found a
+            // peak: the fit came from the fade. Back to the start. A fade
+            // through a sweep that still peaked keeps its fit (2026-11-08,
+            // autofocus_saturn case 3).
+            const bool faded = SweepSpoiledByFade(startNow, startSharpness,
+                                                  m_diag.coarseOut, m_diag.coarseBack);
+            if (faded) {
+                Emit("[AF] The target faded to %.0f%% of its score at the start, and neither pass "
+                     "of the sweep found a peak: the curve was the fade, so the start stands\n",
+                     100.0f * startNow / startSharpness);
+                m_diag.sweepVoid = "the target faded during the sweep";
+            }
+            int nS = 0, nF = 0;
+            float eStart = 0.0f, eFit = 0.0f;
+            if (fineUsed && !faded) {
+                eStart = ScoreHere(&nS);   // the focuser is at the start
+                if (!DriveFinal(finalPos)) {
+                    Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                    return;
                 }
-                m_focuser->MoveToDirect(finalPos);
-                WaitForMove();
+                eFit = ScoreHere(&nF);
+                Emit("[AF] Same sky, edge metric: start pos=%d %.4f, fit pos=%d %.4f\n",
+                     m_startPosition, eStart, finalPos, eFit);
+            }
+            const bool keep = !faded &&
+                              KeepAfterAB(startNow, finalSharp, fineUsed && nS > 0 && nF > 0, eStart, eFit);
+            m_diag.abRan = true;                 // 174.0
+            m_diag.abStartBefore = startSharpness; m_diag.abStartNow = startNow; m_diag.abFit = finalSharp;
+            m_diag.abEdgeStart = eStart; m_diag.abEdgeFit = eFit;
+            m_diag.abVerdict = keep ? "kept fit" : (faded ? "start stands (fade)" : "start stands");
+            if (!keep && startNow > finalSharp * 1.10f)
+                Emit("[AF] HFD says the start is sharper (%.1f against %.1f at the fit): "
+                     "the start wins over the edge metric\n", startNow, finalSharp);
+            if (keep) {
+                Emit("[AF] The sky changed, not the focus: keeping pos=%d\n", finalPos);
+                if (Over() > 0) {
+                    int approachFrom = finalPos - dir * Over();
+                    approachFrom = (std::max)(m_params.minStepBound,
+                                              (std::min)(m_params.maxStepBound, approachFrom));
+                    if (!GoDirect(approachFrom)) {
+                        Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                        return;
+                    }
+                }
+                if (!GoDirect(finalPos)) {
+                    Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                    return;
+                }
                 m_bestPosition.store(finalPos);
                 m_bestSharpness.store(finalSharp);
+                m_diag.skyChanged = true;
                 Finish(true, finalPos, finalSharp, startNow,
                        "conditions changed during the sweep (target faded) - "
                        "focus kept from the out-and-back fit");
@@ -618,10 +924,10 @@ private:
                  "start pos=%d - WORSE, returning to start\n",
                  finalPos, finalSharp, startSharpness, m_startPosition);
             SetStatus("Focus got worse — returning to start");
-            m_focuser->MoveTo(m_startPosition);
-            if (!WaitForMove())
-                printf("[AF] return to start pos=%d did not complete\n",
-                       m_startPosition);
+            if (!GoOneSided(m_startPosition)) {
+                Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                return;
+            }
             m_bestPosition.store(m_startPosition);
             m_bestSharpness.store(startSharpness);
             char msg[128];
@@ -763,7 +1069,7 @@ private:
         // the sharpness MINIMUM — the routine then slews to maximum
         // defocus and reports success.
         if (a > 0) {
-            printf("[AF] Parabola opens upward (a=%.4g) — data too noisy, "
+            raduk::core::CoreLog("[AF] Parabola opens upward (a=%.4g) — data too noisy, "
                    "no focus minimum found\n", a);
             return -1;
         }
@@ -773,7 +1079,7 @@ private:
 
         // Check vertex is within scan range (with 10% margin)
         if (xNorm < -1.1 || xNorm > 1.1) {
-            printf("[AF] Parabola vertex outside scan range (x_norm=%.3f)\n", xNorm);
+            raduk::core::CoreLog("[AF] Parabola vertex outside scan range (x_norm=%.3f)\n", xNorm);
             return -1;
         }
 
@@ -783,7 +1089,7 @@ private:
         bestPos = (bestPos < m_params.minStepBound) ? m_params.minStepBound : bestPos;
         bestPos = (bestPos > m_params.maxStepBound) ? m_params.maxStepBound : bestPos;
 
-        printf("[AF] Parabola fit: vertex at pos=%d (x_norm=%.3f, a=%.4f)\n",
+        raduk::core::CoreLog("[AF] Parabola fit: vertex at pos=%d (x_norm=%.3f, a=%.4f)\n",
                bestPos, xNorm, a);
         return bestPos;
     }
@@ -836,18 +1142,578 @@ private:
             }
 
             if (msSince(lastProgress) > stallMs) {
-                printf("[AF] EAF stalled at %d (%d ms without progress)\n",
+                raduk::core::CoreLog("[AF] EAF stalled at %d (%d ms without progress)\n",
                        lastPos, stallMs);
+                char b[96];
+                sprintf_s(b, "the focuser stalled at %d - stopped", lastPos);
+                m_moveError = b;
                 return false;
             }
             if (msSince(start) > capMs) {
-                printf("[AF] EAF move exceeded %d ms cap at %d\n", capMs, lastPos);
+                raduk::core::CoreLog("[AF] EAF move exceeded %d ms cap at %d\n", capMs, lastPos);
+                char b[96];
+                sprintf_s(b, "the focuser was still moving after %d s - stopped", capMs / 1000);
+                m_moveError = b;
                 return false;
             }
             Sleep(50);
         }
         return true;
     }
+
+    // ── Phase 145.3: the fine pass ────────────────────────────
+    // Returns the fitted step, or -1 to keep what the caller has. Every
+    // point is approached the final way with the slack already taken up,
+    // so no half-backlash correction applies to its result.
+    // endBest: when the best point is at an end of the span (focus lies
+    // beyond it), that point, so the caller can sweep once more there.
+    int FineSweep(int center, int span, float* bestScore, int* endBest = nullptr) {
+        const int dir = m_params.finalDir < 0 ? -1 : 1;
+        const std::vector<int> pts = FineSweepPositions(center, span, m_params.finePoints, dir,
+                                                        m_params.minStepBound, m_params.maxStepBound);
+        if (pts.size() < 3) return -1;
+        Emit("[AF] Fine pass: %d points across %d steps round %d, travelling %s, %d frames a "
+             "point, edge metric at the %.0fth percentile\n", (int)pts.size(), span, center,
+             dir > 0 ? "outward" : "inward", m_params.fineFrames, m_params.finePercentile * 100.0f);
+        // 155.4b: this pass's points replace the last pass's.
+        m_diag.finePasses++;
+        m_diag.finePos.clear();
+        m_diag.fineScore.clear();
+        m_diag.fineSpread.clear();
+        m_diag.fadeRatio = 0.0f;
+        m_diag.fadeAction.clear();
+        if (Over() > 0) {
+            int pre = pts.front() - dir * Over();
+            pre = (std::max)(m_params.minStepBound, (std::min)(m_params.maxStepBound, pre));
+            if (!GoDirect(pre)) return -1;
+        }
+        std::vector<int> pos;
+        std::vector<float> sc;
+        std::vector<double> tAt;   // seconds into the pass, for 145.5
+        const auto t0 = std::chrono::steady_clock::now();
+        auto since = [&] {
+            return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        };
+        for (size_t k = 0; k < pts.size(); ++k) {
+            if (m_abortFlag.load()) return -1;
+            char st[64];
+            sprintf_s(st, "Fine pass %d/%d  pos=%d", (int)k + 1, (int)pts.size(), pts[k]);
+            SetStatus(st);
+            if (!GoDirect(pts[k])) return -1;
+            int got = 0;
+            const float p = ScoreHere(&got);
+            Emit("[AF] Fine %d/%d  pos=%d  edge=%.4f  (%d frames)\n", (int)k + 1, (int)pts.size(),
+                 pts[k], p, got);
+            if (got < (std::max)(3, m_params.fineFrames / 2)) {
+                Emit("[AF] Fine pass: too few frames scored at pos=%d (is the target in the frame?)\n",
+                     pts[k]);
+                return -1;
+            }
+            pos.push_back(pts[k]);
+            sc.push_back(p);
+            tAt.push_back(since());
+            m_diag.finePos.push_back(pts[k]);
+            m_diag.fineScore.push_back(p);
+            m_diag.fineSpread.push_back(m_lastSpread);
+        }
+
+        // Phase 145.5: the centre again, approached the final way, to see
+        // whether the light moved while the pass went one way across.
+        {
+            const size_t c = pts.size() / 2;
+            if (!DriveFinal(pts[c]) || m_abortFlag.load()) return -1;
+            int got = 0;
+            const float again = ScoreHere(&got);
+            const double tEnd = since();
+            const float ratio = (got >= (std::max)(3, m_params.fineFrames / 2)) ? FadeRatio(sc[c], again) : 1.0f;
+            m_diag.fadeRatio = ratio;   // 155.4b
+            m_diag.fadeAction = FadeVerdict(ratio) == FadeAction::None ? "steady"
+                              : FadeVerdict(ratio) == FadeAction::Correct ? "corrected" : "gave up";
+            switch (FadeVerdict(ratio)) {
+            case FadeAction::None:
+                Emit("[AF] Fine pass fade check: centre %.4f then %.4f (x%.2f), steady\n", sc[c], again, ratio);
+                break;
+            case FadeAction::Correct:
+                m_diag.fadesCorrected++;   // 155.4b
+                Emit("[AF] Fine pass fade: centre %.4f then %.4f (x%.2f) over %.0f s; scores corrected "
+                     "for a linear change\n", sc[c], again, ratio, tEnd - tAt[c]);
+                sc = FadeCorrect(sc, tAt, ratio, tAt[c], tEnd);
+                break;
+            case FadeAction::GiveUp:
+                Emit("[AF] Fine pass fade: centre %.4f then %.4f (x%.2f); too much changed to fit, "
+                     "giving the fine pass up\n", sc[c], again, ratio);
+                return -1;
+            }
+        }
+        if (dir < 0) { std::reverse(pos.begin(), pos.end()); std::reverse(sc.begin(), sc.end()); }
+        const CurvePeak c = PeakWindow3(pos, sc);
+        int best = 0;
+        for (int i = 1; i < (int)sc.size(); ++i) if (sc[(size_t)i] > sc[(size_t)best]) best = i;
+        if (!c.bracketed) {
+            Emit("[AF] Fine pass: best point at an end of its span (pos=%d), not bracketed\n",
+                 pos[(size_t)best]);
+            if (endBest) *endBest = pos[(size_t)best];
+            return -1;
+        }
+        if (bestScore) *bestScore = sc[(size_t)best];
+        return c.ok ? (int)std::lround(c.pos) : pos[(size_t)best];
+    }
+
+    // The Moon, or anything else that fills the frame: no disc, so no
+    // coarse HFD sweep. The fine pass alone, round the start, wider.
+    void RunFineOnly() {
+        Emit("[AF] The target fills the frame: edge metric only, %d steps round %d\n",
+             m_params.fineOnlySpan, m_startPosition);
+        // Phase 145.5: the start's score, for the check at the end.
+        int nStart = 0;
+        const float startScore = ScoreHere(&nStart);
+        Emit("[AF] Start pos=%d  edge=%.4f  (%d frames)\n", m_startPosition, startScore, nStart);
+        float best = 0.0f;
+        int endBest = -1;
+        int fine = FineSweep(m_startPosition, m_params.fineOnlySpan, &best, &endBest);
+        if (fine < 0 && endBest >= 0 && !m_abortFlag.load()) {
+            Emit("[AF] Fine pass again, centred on %d\n", endBest);
+            fine = FineSweep(endBest, m_params.fineOnlySpan, &best, nullptr);
+        }
+        if (fine < 0) {
+            if (m_abortFlag.load() || MoveFailed() || !GoOneSided(m_startPosition)) {
+                Finish(false, m_startPosition, 0.0f, 0.0f, MoveFailure());
+                return;
+            }
+            Finish(false, m_startPosition, 0.0f, 0.0f,
+                   "no bracketed peak on the edge metric - left at the start; "
+                   "start nearer focus or on a sharper part of the surface");
+            return;
+        }
+        m_diag.finePeak = fine;   // 155.4b
+        m_diag.fineUsed = true;
+        m_state.store(AFState::Moving);
+        SetStatus("Moving to best focus...");
+        if (!DriveFinal(fine)) {
+            Finish(false, m_startPosition, 0.0f, 0.0f, MoveFailure());
+            return;
+        }
+        int nFinal = 0;
+        const float finalScore = ScoreHere(&nFinal);
+        Emit("[AF] Fit pos=%d  edge=%.4f  (start %.4f)\n", fine, finalScore, startScore);
+
+        // Phase 145.5: the planet path's rule. Worse than 0.8x the start:
+        // measure the start again under the same sky; only if it is really
+        // better is the fit wrong, otherwise the sky changed.
+        if (startScore > 0.0f && nFinal > 0 && finalScore < 0.8f * startScore) {
+            if (!DriveFinal(m_startPosition)) {
+                Finish(false, m_startPosition, 0.0f, 0.0f, MoveFailure());
+                return;
+            }
+            int nNow = 0;
+            const float startNow = ScoreHere(&nNow);
+            Emit("[AF] Re-measured start pos=%d now: %.4f (was %.4f); fit pos=%d: %.4f\n",
+                 m_startPosition, startNow, startScore, fine, finalScore);
+            if (nNow > 0 && finalScore < startNow * 0.95f) {
+                char msg[160];
+                sprintf_s(msg, "focus got worse on the surface (%.3f -> %.3f) - returned to the start",
+                          startNow, finalScore);
+                m_bestPosition.store(m_startPosition);
+                m_bestSharpness.store(startNow);
+                Finish(false, m_startPosition, startNow, startNow, msg);
+                return;
+            }
+            Emit("[AF] The sky changed, not the focus: keeping pos=%d\n", fine);
+            if (!DriveFinal(fine)) {
+                Finish(false, m_startPosition, 0.0f, 0.0f, MoveFailure());
+                return;
+            }
+            m_bestPosition.store(fine);
+            m_bestSharpness.store(finalScore);
+            Finish(true, fine, finalScore, startNow,
+                   "edge metric only (the target fills the frame); the sky changed during it");
+            return;
+        }
+        m_bestPosition.store(fine);
+        m_bestSharpness.store(finalScore > 0.0f ? finalScore : best);
+        Finish(true, fine, finalScore > 0.0f ? finalScore : best, startScore,
+               "edge metric only (the target fills the frame)");
+    }
+
+    // ── Phase 161.3: CALIBRATE FOCUS ──────────────────────────
+    //
+    // Three measurements, each of which stands or falls alone, so a
+    // night that allows only one still leaves a figure:
+    //   1. Repeatability: the same step, approached the final way five
+    //      times, scored on the edge metric each time.
+    //   2. Slack: out the final way to a step on the SLOPE of the edge
+    //      score, then back in small moves until the score answers.
+    //   3. Scale: the half-flux diameter on both wings, far enough out
+    //      that the blur has outgrown the target (FocusCalibration.h).
+    // Every position is approached the final way, so the step numbers
+    // mean one mirror position each. The focuser ends where it began.
+    void RunCalibration() {
+        const int dir = m_params.finalDir < 0 ? -1 : 1;
+        const int S = m_startPosition;
+        FocusCalibration cal;
+        cal.position = S;
+        std::string notes;
+        auto note = [&](const std::string& n) { if (!notes.empty()) notes += "; "; notes += n; };
+        auto fail = [&](const char* why) {
+            cal.ok = false;
+            cal.message = why;
+            { std::lock_guard<std::mutex> lk(m_calMutex); m_cal = cal; }
+            Finish(false, S, 0.0f, 0.0f, why);
+        };
+        auto inBounds = [&](int p) { return p >= m_params.minStepBound && p <= m_params.maxStepBound; };
+        Emit("[CAL] Calibrating the focuser at pos=%d, finishing %s, overshoot %d\n", S,
+             dir > 0 ? "outward" : "inward", Over());
+
+        // ── 1. Repeatability ──────────────────────────────────
+        SetStatus("Calibrating: repeatability...");
+        std::vector<float> rep;
+        for (int k = 0; k < 5; ++k) {
+            if (!DriveFinal(S)) { fail(MoveFailure()); return; }
+            int got = 0;
+            const float e = ScoreHere(&got);
+            if (got >= (std::max)(3, m_params.fineFrames / 2) && e > 0.0f) rep.push_back(e);
+            Emit("[CAL] Repeat %d/5  pos=%d  edge=%.4f  (%d frames)\n", k + 1, S, e, got);
+            if (m_abortFlag.load()) { fail("Aborted by user"); return; }
+        }
+        if (rep.size() < 3) { fail("the edge score could not be read at the start: is the target in the frame?"); return; }
+        const float base0 = ScorePercentile(rep, 0.5f);
+        float lo = rep[0], hi = rep[0];
+        for (float v : rep) { lo = (std::min)(lo, v); hi = (std::max)(hi, v); }
+        cal.haveRepeat = true;
+        cal.repeats = (int)rep.size();
+        cal.repeatScatterPct = base0 > 0 ? 100.0 * (hi - lo) / base0 : 0.0;
+        const float sigmaRel = base0 > 0 ? (hi - lo) / (2.0f * base0) : 0.1f;   // half the spread
+        Emit("[CAL] Repeatability: edge %.4f, spread %.1f%% over %d approaches\n", base0,
+             cal.repeatScatterPct, cal.repeats);
+
+        // The half-flux diameter at focus, for the wings to grow from.
+        const float h0 = HfdHere(3);
+        cal.hfdAtFocusPx = h0;
+
+        // ── 2. Slack ──────────────────────────────────────────
+        // Outward (the final way) in growing steps to where the edge
+        // score has fallen to about 0.6 of its top: on the slope, where a
+        // small move of the mirror shows.
+        SetStatus("Calibrating: the knob's slack...");
+        int P = S;
+        float eP = base0, ePrev = base0;
+        int   pPrev = S;
+        bool onSlope = false;
+        for (int d = 25; d <= 6400; d *= 2) {
+            const int p = S + dir * d;
+            if (!inBounds(p)) break;
+            if (!GoDirect(p)) { fail(MoveFailure()); return; }
+            int got = 0;
+            const float e = ScoreHere(&got);
+            Emit("[CAL] Out %d  pos=%d  edge=%.4f\n", d, p, e);
+            if (got < 3) break;
+            pPrev = P; ePrev = eP;
+            P = p; eP = e;
+            if (e < 0.7f * base0) { onSlope = (e > 0.1f * base0); break; }
+        }
+        if (onSlope) {
+            const double slope = std::fabs((double)(ePrev - eP)) / (std::max)(1, std::abs(P - pPrev));
+            const float  thr = (std::max)(3.0f * sigmaRel * eP, 0.08f * eP);
+            std::vector<int> travel;
+            std::vector<float> score;
+            const int limit = (std::min)(4000, (std::max)(600, 3 * Over()));
+            int t = 0;
+            while (t < limit && !m_abortFlag.load()) {
+                t += (t < 300) ? 10 : (t < 1000 ? 25 : 50);
+                const int p = P - dir * t;
+                if (!inBounds(p)) break;
+                if (!GoDirect(p)) { fail(MoveFailure()); return; }
+                int got = 0;
+                const float e = ScoreHere(&got);
+                if (got < 3) break;
+                travel.push_back(t);
+                score.push_back(e);
+                // Two readings out of the band: it has answered.
+                const size_t n = score.size();
+                if (n >= 2 && std::fabs(score[n - 1] - eP) > thr && std::fabs(score[n - 2] - eP) > thr) break;
+            }
+            if (m_abortFlag.load()) { fail("Aborted by user"); return; }
+            const SlackFit sf = SlackFromProbes(travel, score, eP, thr, slope);
+            if (sf.found) {
+                cal.haveSlack = true;
+                cal.slackSteps = sf.steps;
+                Emit("[CAL] Slack: %.0f steps (the score answered after %d of reversal; threshold %.4f)\n",
+                     sf.steps, travel.empty() ? 0 : travel.back(), thr);
+            } else {
+                cal.slackAtLeast = sf.probedTo;
+                note("the slack is more than the reversal probed");
+                Emit("[CAL] Slack: no answer within %.0f steps of reversal\n", sf.probedTo);
+            }
+        } else {
+            note("the edge score did not fall enough on the way out to measure the slack");
+            Emit("[CAL] Slack not measured: no slope found within reach\n");
+        }
+
+        // ── 3. Scale, from the wings ──────────────────────────
+        SetStatus("Calibrating: steps to defocus...");
+        if (h0 > 0.0f) {
+            // How far out before the blur has outgrown the target.
+            if (!DriveFinal(S)) { fail(MoveFailure()); return; }
+            int R = 0;
+            for (int d = 100; d <= 12800; d *= 2) {
+                const int p = S + dir * d;
+                if (!inBounds(p) || !inBounds(S - dir * 2 * d)) break;
+                if (!GoDirect(p)) { fail(MoveFailure()); return; }
+                const float h = HfdHere(3);
+                Emit("[CAL] Reach %d  pos=%d  hfd=%.1f px (focus %.1f)\n", d, p, h, h0);
+                if (h <= 0.0f) break;                 // the target left the measure
+                if (h >= (float)kWingMinGrowth * h0) { R = d; break; }
+            }
+            if (R > 0) {
+                std::vector<int> wp;
+                std::vector<float> wh;
+                const double f[4] = {1.0, 4.0 / 3.0, 5.0 / 3.0, 2.0};
+                wp.push_back(S); wh.push_back(h0);
+                // Both wings travelling the final way: the far wing from
+                // its far end inward-to-focus, the near wing outward.
+                std::vector<int> order;
+                for (int k = 3; k >= 0; --k) order.push_back(S - dir * (int)std::lround(R * f[k]));
+                for (int k = 0; k < 4; ++k)  order.push_back(S + dir * (int)std::lround(R * f[k]));
+                bool first = true;
+                for (int p : order) {
+                    if (!inBounds(p)) continue;
+                    if (first || p == S + dir * R) {
+                        // Slack taken up the final way before each wing,
+                        // and AE's turn: each wing is a different light.
+                        if (!DriveFinal(p)) { fail(MoveFailure()); return; }
+                        if (!ExposureTurn()) { fail("Aborted by user"); return; }
+                        first = false;
+                    } else if (!GoDirect(p)) { fail(MoveFailure()); return; }
+                    const float h = HfdHere(3);
+                    Emit("[CAL] Wing  pos=%d  hfd=%.1f px\n", p, h);
+                    if (h > 0.0f) { wp.push_back(p); wh.push_back(h); }
+                    if (m_abortFlag.load()) { fail("Aborted by user"); return; }
+                }
+                const WingFit wf = FitWings(wp, wh);
+                if (wf.ok) {
+                    cal.haveScale = true;
+                    cal.hfdPxPerStep = wf.hfdPxPerStep;
+                    cal.leftSlope = wf.leftSlope;
+                    cal.rightSlope = wf.rightSlope;
+                    cal.wingPoints = wf.nLeft + wf.nRight;
+                    cal.wingReach = 2 * R;
+                    Emit("[CAL] Scale: HFD grows %.5f px a step (wings %.5f and %.5f, %d points, "
+                         "lines cross at %.0f, start %d)\n", wf.hfdPxPerStep, wf.leftSlope, wf.rightSlope,
+                         cal.wingPoints, wf.crossing, S);
+                } else {
+                    note(std::string("steps to defocus not measured: ") + wf.why);
+                    Emit("[CAL] Scale not measured: %s\n", wf.why);
+                }
+            } else {
+                note("steps to defocus not measured: the half-flux diameter did not grow by half within reach");
+            }
+        } else {
+            note("steps to defocus not measured: no half-flux diameter at the start (a target that fills the frame has none)");
+        }
+
+        // ── Back to where it began ────────────────────────────
+        SetStatus("Calibrating: returning to focus...");
+        if (!DriveFinal(S)) { fail(MoveFailure()); return; }
+        {
+            int got = 0;
+            const float e = ScoreHere(&got);
+            if (got >= 3 && base0 > 0) cal.returnRatio = e / base0;
+            Emit("[CAL] Back at pos=%d  edge=%.4f (was %.4f)\n", S, e, base0);
+            if (cal.returnRatio > 0 && cal.returnRatio < 0.8)
+                note("the image was softer on return than at the start: the sky changed, or the focuser does not repeat");
+        }
+        cal.ok = cal.haveScale || cal.haveSlack;
+        cal.message = notes;
+        { std::lock_guard<std::mutex> lk(m_calMutex); m_cal = cal; }
+        m_bestPosition.store(S);
+        if (cal.ok) Finish(true, S, cal.returnRatio > 0 ? base0 * (float)cal.returnRatio : base0, base0, notes.c_str());
+        else        Finish(false, S, 0.0f, 0.0f, notes.empty() ? "nothing could be measured" : notes.c_str());
+    }
+
+    // The half-flux diameter here, in pixels, from n fresh analyses (the
+    // coarse score is 1000/HFD). 0 when none arrived.
+    float HfdHere(int n) {
+        Sleep(m_params.settleMs);
+        ArmSamples(n);
+        WaitForSamples(n, 4000 + 2000 * n);
+        DisarmSamples();
+        std::vector<float> got;
+        { std::lock_guard<std::mutex> lk(m_sharpnessMutex); got = m_sharpnessSamples; }
+        const float sc = ScorePercentile(got, 0.5f);
+        return sc > 0.0f ? 1000.0f / sc : 0.0f;
+    }
+
+    // AE's turn where the focuser already is (see SettleExposure). False
+    // only on an abort.
+    bool ExposureTurn() {
+        if (m_params.exposureWindowMs <= 0) return true;
+        Sleep(m_params.settleMs);
+        m_aeSettled.store(false);
+        m_aeWindow.store(true);
+        const auto start = std::chrono::steady_clock::now();
+        while (!m_aeSettled.load() && !m_abortFlag.load()) {
+            const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - start).count();
+            if (waited > m_params.exposureWindowMs) break;
+            Sleep(16);
+        }
+        m_aeWindow.store(false);
+        return !m_abortFlag.load();
+    }
+
+    // Phase 145.5: settle, then the edge metric's percentile here.
+    float ScoreHere(int* n) {
+        Sleep(m_params.settleMs);
+        { std::lock_guard<std::mutex> lk(m_fastMutex); m_fastScores.clear(); }
+        m_fastNotBeforeUs.store(Timestamp::Now());   // 161.1: frames from now on
+        m_fastNeeded.store(m_params.fineFrames);
+        WaitForFast(m_params.fineFrames, (std::max)(6000, m_params.fineFrames * 250));
+        m_fastNeeded.store(0);
+        std::vector<float> got;
+        { std::lock_guard<std::mutex> lk(m_fastMutex); got = m_fastScores; }
+        if (n) *n = (int)got.size();
+        // 155.4b: the frames' spread at this point, relative to their
+        // median: half the 16th-84th percentile range (a robust sigma).
+        // It is the edge metric's noise floor, measured where it is used.
+        {
+            const float med = ScorePercentile(got, 0.5f);
+            m_lastSpread = (got.size() >= 3 && med > 0.0f)
+                ? 0.5f * (ScorePercentile(got, 0.84f) - ScorePercentile(got, 0.16f)) / med : 0.0f;
+        }
+        return ScorePercentile(got, m_params.finePercentile);
+    }
+
+    // To `to`, the last travel the final way with the slack taken up.
+    bool DriveFinal(int to) {
+        const int dir = m_params.finalDir < 0 ? -1 : 1;
+        if (Over() > 0) {
+            int from = to - dir * Over();
+            from = (std::max)(m_params.minStepBound, (std::min)(m_params.maxStepBound, from));
+            if (!GoDirect(from)) return false;
+        }
+        return GoDirect(to);
+    }
+
+    // ── Phase 161.0a: a move that is checked ──────────────────
+    // Accepted by the focuser, finished, and stopped where it was sent.
+    // Anything else stops the motor and leaves the reason in
+    // MoveFailure(). Before this, a refused move went unnoticed (its
+    // sample was credited to a step the focuser never reached) and a
+    // timed-out one was left running.
+    bool GoDirect(int pos)   { return Go(pos, false); }
+    bool GoOneSided(int pos) { return Go(pos, true); }
+    bool Go(int pos, bool oneSided) {
+        if (m_abortFlag.load()) return false;
+        // The sweep's own bound: the focuser's range, and the travel guard
+        // measured from where the sweep started (set in Start). Inside
+        // it, a hop is not held to the guard a second time, so a move
+        // from one side of the span to the other is not refused half way.
+        if (pos < m_params.minStepBound || pos > m_params.maxStepBound) {
+            char b[160];
+            sprintf_s(b, "autofocus would not move to %d: outside %d to %d, the span allowed "
+                         "round its start", pos, m_params.minStepBound, m_params.maxStepBound);
+            m_moveError = b;
+            Emit("[AF] %s\n", b);
+            return false;
+        }
+        // Phase 161.0b: with this run's stop generation, so a move sent
+        // after any Stop() (an abort, the panel's STOP, the emergency
+        // stop) is refused by the focuser itself and the motor stays put.
+        const bool sent = m_focuser->MoveInSequence(m_stopGen, pos, oneSided);
+        if (!sent) {
+            m_moveError = "the focuser refused a move: " + m_focuser->LastRefusal();
+            Emit("[AF] move to %d refused: %s\n", pos, m_focuser->LastRefusal().c_str());
+            return false;
+        }
+        if (!WaitForMove()) {
+            // Stalled, over the cap, or aborted: the motor may still be
+            // turning (an abort can land just before this move is sent).
+            m_focuser->Stop();
+            return false;
+        }
+        int at = 0;
+        if (!m_focuser->TryGetPosition(at)) {
+            m_focuser->Stop();
+            m_moveError = "the focuser's position could not be read after a move";
+            return false;
+        }
+        if (std::abs(at - pos) > kArrivalToleranceSteps) {
+            m_focuser->Stop();
+            char b[120];
+            sprintf_s(b, "the focuser stopped at %d, not %d", at, pos);
+            m_moveError = b;
+            Emit("[AF] %s\n", b);
+            return false;
+        }
+        return true;
+    }
+    // Phase 161.2: how far past, before coming back the final way.
+    int  Over() const { return m_params.overshoot > 0 ? m_params.overshoot : m_params.backlash; }
+    bool MoveFailed() const { return !m_moveError.empty(); }
+    // Why the sweep is ending: the operator's abort, or the move.
+    const char* MoveFailure() const {
+        if (m_abortFlag.load()) return "Aborted by user";
+        return m_moveError.empty() ? "the focuser did not complete a move" : m_moveError.c_str();
+    }
+
+    // Phase 161: to `at` the final way, then AE's turn. False only when
+    // the move failed or the operator aborted; AE not settling in time is
+    // said and the fine pass goes on with the exposure it has.
+    bool SettleExposure(int at) {
+        if (m_params.exposureWindowMs <= 0) return true;
+        if (!DriveFinal(at)) return false;
+        Sleep(m_params.settleMs);
+        SetStatus("Auto-exposure at the coarse focus...");
+        m_aeSettled.store(false);
+        m_aeWindow.store(true);
+        const auto start = std::chrono::steady_clock::now();
+        long long waited = 0;
+        while (!m_aeSettled.load() && !m_abortFlag.load()) {
+            waited = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - start).count();
+            if (waited > m_params.exposureWindowMs) break;
+            Sleep(16);
+        }
+        const bool settled = m_aeSettled.load();
+        m_aeWindow.store(false);
+        if (m_abortFlag.load()) return false;
+        Emit("[AF] AE at the coarse focus pos=%d: %s after %.1f s; held again for the fine pass\n",
+             at, settled ? "settled" : "not settled, going on", waited / 1000.0);
+        return true;
+    }
+
+    bool WaitForFast(int count, int timeoutMs) {
+        const auto start = std::chrono::steady_clock::now();
+        while (true) {
+            if (m_abortFlag.load()) return false;
+            {
+                std::lock_guard<std::mutex> lk(m_fastMutex);
+                if ((int)m_fastScores.size() >= count) return true;
+            }
+            const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - start).count();
+            if (elapsed > timeoutMs) return false;
+            Sleep(16);
+        }
+    }
+
+    // ── Phase 161.1: a collection window ──────────────────────
+    // The three vectors are shared with the thread that submits, so they
+    // are cleared under their mutex (they were cleared bare, on the
+    // strength of the gate being shut). A window takes scores only from
+    // frames taken after it opened.
+    void ClearSamples() {
+        std::lock_guard<std::mutex> lk(m_sharpnessMutex);
+        m_sharpnessSamples.clear();
+        m_centValidSamples.clear();
+        m_centPeakSamples.clear();
+    }
+    void ArmSamples(int n) {
+        ClearSamples();
+        m_notBeforeUs.store(Timestamp::Now());
+        m_samplesNeeded.store(n);
+    }
+    void DisarmSamples() { m_samplesNeeded.store(0); }
 
     bool WaitForSamples(int count, int timeoutMs) {
         auto start = std::chrono::steady_clock::now();
@@ -866,20 +1732,21 @@ private:
         }
     }
 
-    // printf for the console, plus the sink so it reaches the log file.
+    // The sink when main.cpp installs one, which reaches the log file;
+    // otherwise CoreLog (Phase 155), so a line is never written twice.
     void Emit(const char* fmt, ...) {
         char buf[320];
         va_list a; va_start(a, fmt);
         vsnprintf(buf, sizeof(buf), fmt, a);
         va_end(a);
-        printf("%s", buf);
         if (m_logSink) m_logSink(buf);
+        else raduk::core::CoreLog("%s", buf);
     }
 
     void SetStatus(const char* msg) {
         std::lock_guard<std::mutex> lk(m_statusMutex);
         m_statusText = msg;
-        printf("[AF] %s\n", msg);
+        raduk::core::CoreLog("[AF] %s\n", msg);
     }
 
     void Finish(bool success, int finalPos, float finalSharp,
@@ -897,21 +1764,33 @@ private:
             sprintf_s(buf, "Focus: pos=%d  sharp=%.1f%%  +%.1f%%",
                       finalPos, finalSharp, result.improvement);
             SetStatus(buf);
-            printf("[AF] SUCCESS: pos=%d  sharp=%.1f%%  improvement=+%.1f%%\n",
+            raduk::core::CoreLog("[AF] SUCCESS: pos=%d  sharp=%.1f%%  improvement=+%.1f%%\n",
                    finalPos, finalSharp, result.improvement);
         } else {
             SetStatus(msg ? msg : "Failed");
-            printf("[AF] FAILED: %s\n", msg ? msg : "unknown");
+            raduk::core::CoreLog("[AF] FAILED: %s\n", msg ? msg : "unknown");
         }
 
-        m_state.store(success ? AFState::Complete : AFState::Failed);
-
+        m_aeWindow.store(false);
+        // Phase 161.1: the result is handed over BEFORE the state says the
+        // routine is done. The other way round left a moment when it was
+        // neither running nor reported, in which a caller polling for the
+        // end (Autorun) could read a failed sweep as a finished one.
         if (m_onComplete) m_onComplete(result);
+        m_state.store(success ? AFState::Complete : AFState::Failed);
     }
 
     // ── Members ───────────────────────────────────────────────
     EAFFocuser*      m_focuser   = nullptr;
-    AutofocusParams  m_params;
+    AutofocusParams  m_params;       // this run's, bounds narrowed in Start
+    AutofocusParams  m_baseParams;   // as set
+    std::string      m_moveError;    // scan thread only (and Start, before it)
+    unsigned         m_stopGen = 0;  // the focuser's stop generation when this run began
+    // Phase 161.3.
+    bool             m_calibrate = false;       // the next Start() is a calibration
+    bool             m_runCalibration = false;  // this run is one
+    mutable std::mutex m_calMutex;
+    FocusCalibration m_cal;
 
     std::function<void(const char*)> m_logSink;
     std::thread      m_thread;
@@ -923,9 +1802,15 @@ private:
     std::atomic<float>     m_bestSharpness{0.0f};
     std::atomic<float>     m_pendingSharpness{-1.0f};
     std::atomic<int>       m_samplesNeeded{0};
+    // Phase 161.1: a window takes frames from this time on (Timestamp::Now).
+    std::atomic<uint64_t>  m_notBeforeUs{0};
+    std::atomic<uint64_t>  m_fastNotBeforeUs{0};
+    std::atomic<int>       m_staleDropped{0};
 
     int              m_startPosition = 0;
     std::vector<AFSample>  m_samples;
+    AFDiagnostics          m_diag;          // 155.4b: the sweep's thread only
+    float                  m_lastSpread = 0.0f;
 
     // Sharpness sample accumulator — written by main thread, read by scan thread
     mutable std::mutex     m_sharpnessMutex;
@@ -935,6 +1820,14 @@ private:
     bool                   m_notBracketed = false;
     std::vector<char>      m_centValidSamples;   // diagnostic
     std::vector<int>       m_centPeakSamples;    // diagnostic
+
+    // Phase 145.
+    bool                   m_fineOnly = false;
+    std::atomic<int>       m_fastNeeded{0};
+    std::atomic<bool>      m_aeWindow{false};    // phase 161: AE's turn
+    std::atomic<bool>      m_aeSettled{false};
+    mutable std::mutex     m_fastMutex;
+    std::vector<float>     m_fastScores;
 
     mutable std::mutex     m_statusMutex;
     std::string            m_statusText;

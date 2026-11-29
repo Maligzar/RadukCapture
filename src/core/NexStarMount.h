@@ -33,6 +33,7 @@
 #define NOMINMAX
 #endif
 
+#include "TrackingConfirm.h"
 #include <windows.h>
 #include <string>
 #include <mutex>
@@ -126,6 +127,7 @@ public:
     bool SlewVariable(int axis, int direction, double arcsecPerSec) override;
     bool SupportsVariableRate() const override { return true; }
     void StopSlew(int axis) override;
+    bool StopAxesAndWait(int timeoutMs) override;   // phase 175.1
 
     // ── Sync ───────────────────────────────────────────────────
     bool SyncRADec(double raHours, double decDegrees) override;
@@ -163,11 +165,16 @@ public:
     // and until now the app could only ever write. Returns false if
     // the mount does not answer or reports an implausible site.
     bool GetSiteLocation(double& latDeg, double& lonDeg);
+    // Phase 176.3: the hand control's clock ('h'), as seconds since 1970 UTC.
+    bool GetClockUtc(long long& utcOut);
+    void CheckHandControl();
+    std::string HandControlWarning() const override { return m_hcWarning; }
     bool SetDateTime(int hour, int minute, int second,
                      int month, int day, int year,
                      int utcOffsetHours, bool dst);
     // Pushes RigConfig's site and the PC clock in one call.
     bool PushSiteAndTime();
+    bool PushClock();   // 2026-11-28: the PC clock, also on an aligned mount
 
     // 2026-11-07, the viewfinder froze at times while slewing. The UI
     // thread asked the mount these two over serial: IsAligned on every
@@ -267,6 +274,9 @@ private:
     static constexpr int TRACKING_READ_FAIL_LIMIT = 3;
     bool         m_trackingValid     = false;
     int          m_trackingReadFails = 0;
+    // 2026-11-21: a tracking command ACKed but not read back is settled
+    // by the poll's own 't' read (core/TrackingConfirm.h). Under m_cacheMutex.
+    raduk::core::TrackingConfirm m_trackConfirm;
     bool         m_cacheValid     = false;
 
     // Serial round-trips behind the cached IsAligned / IsSlewing. Poll
@@ -274,6 +284,7 @@ private:
     bool QueryAligned(bool* answered = nullptr);
     bool QuerySlewing(bool& slewing);
     std::atomic<bool>      m_alignedCache{false};
+    std::string            m_hcWarning;   // phase 176.3, set in Connect before threads start
     std::atomic<bool>      m_slewingCache{false};
     std::atomic<long long> m_slewInterestUntilMs{0};  // steady ms
     std::atomic<long long> m_lastSlewQueryMs{0};

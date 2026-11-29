@@ -131,6 +131,38 @@ everything.
 **This is not the same as a profile.** The session is where you left off; a
 profile is a named set of settings for a target that you choose to load.
 
+### Keys added in phases 134 to 145
+
+The full list, with every key, is the help file's
+[rig.ini reference](https://github.com/Maligzar/Raduk-Capture/blob/master/RadukCapture-Help.md#rigini-reference).
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `CaptureFormat` | `ser` | `ser` or `fits`, as the toolbar's selector leaves it |
+| `PanelSnap` | `1` | Panels snap together and to the screen edges (134); Shift does it per drag |
+| `DashboardAppWindow` | `1` | The dashboard opens as an app window; `0` uses the default browser |
+| `FocuserBacklashSteps` | `-1` | The focuser's backlash; `-1` uses the EAF's own figure, else 200 (139) |
+| `FocuserOneSidedMoves` | `1` | Every focuser move ends travelling one way by at least the backlash (139) |
+| `CentralObstruction` | `0.34` | Obstruction as a fraction of the aperture's diameter, for CALIBRATE FOCUS (161.3) |
+| `FocuserOvershootSteps` | `-1` | How far a one-sided move goes past before coming back; `-1` is three times the backlash figure, at least 1500 (161.2) |
+| `FocuserMaxTravelSteps` | `12000` | The furthest one focuser command may travel; a longer one is refused, and GO TO asks twice. `0` off (161.0a) |
+| `FocuserFinalDirection` | `out` | `out` (rising numbers) or `in`; set so the last travel pushes the SCT's primary toward the corrector (145) |
+| `AutofocusFineStage` | `1` | The edge-contrast fine pass after the coarse sweep, and alone on the Moon (145) |
+| `GrsLonSys2` / `GrsEpoch` / `GrsDriftDegPerMonth` | `91` / `2026-06-01` / `1.75` | The Red Spot's System II longitude, its date, and its drift a month (137) |
+| `AutorunPrimeDeferMin` | `30` | On Jupiter, how long `[RUNS]` puts a due focus sweep off for the Red Spot or a moon (144) |
+| `TimeServer` | `pool.ntp.org` | The NTP server for the mutual-event clock check (141) |
+| `LeobenUrl` / `LeobenToken` | empty | Weather, and the seeing forecast, from Leoben on the home network |
+
+### The imaging train (phase 149.0)
+
+The plate scale is derived, not typed: 206.264806 x the camera's pixel size in
+µm ÷ (`FocalLengthMm` x `FocalReducer`). A measured figure in
+`PlateScaleMeasuredArcsecPx` overrides it. `PlateScaleArcsecPx` is still
+written, so the figure in use can be read, but it is no longer read back. The
+camera that last connected is remembered (`CameraName`, `CameraWidth`,
+`CameraHeight`, `CameraPixelUm`, `CameraColor`), so the full-sensor size and
+the names in files follow it. `TelescopeName` names the telescope.
+
 ### The three values that bias results and cannot be detected
 
 Since Phase 77 these report themselves rather than sitting silent:
@@ -156,6 +188,7 @@ absent.
 ```ini
 [profile]
 name=Jupiter
+format_version=2
 [camera]
 gain=100
 exposure_ms=8.0000
@@ -168,7 +201,7 @@ high_speed=true
 width=1280
 height=960
 binning=1
-img_type=0
+pixel_format=raw8
 [focuser]
 position=150000
 step_coarse=100
@@ -185,6 +218,11 @@ file_prefix=Jupiter_
 [notes]
 text=
 ```
+
+**Profile format version 2 (phase 149.0b).** The pixel format is written by name
+(`raw8`, `raw16`, `rgb24`, `y8`) under `format_version=2`. Older files with no
+version carry ZWO's integer in `img_type` (0 RAW8, 1 RGB24, 2 RAW16, 3 Y8). They
+still load, and are rewritten at version 2 the next time the profile is saved.
 
 A profile is everything the rig should be for one target: camera settings,
 resolution, bit depth, focus position, focus step sizes, tracking mode, file
