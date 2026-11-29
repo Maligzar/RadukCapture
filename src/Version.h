@@ -29,5 +29,5 @@
 // recompile, so the two always move together.
 // ============================================================
 
-#define RADUK_VERSION_W  L"3.3.119"
-#define RADUK_VERSION_A   "3.3.119"
+#define RADUK_VERSION_W  L"3.3.120"
+#define RADUK_VERSION_A   "3.3.120"
