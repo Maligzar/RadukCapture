@@ -2,6 +2,7 @@
 
 **Foundations**
 - [Overview](Overview)
+- [Feature Status](Feature-Status)
 - [Comparison With Other Software](Comparison-With-Other-Software)
 - [Getting Started](Getting-Started)
 - [Architecture Overview](Architecture-Overview)

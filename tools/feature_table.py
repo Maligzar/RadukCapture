@@ -28,7 +28,7 @@ Labels, strongest first:
 Each phase is labelled by its evidence; when its stages are mixed, the
 Evidence column says so (e.g. "gated 3, written 2").
 
-  python tools/feature_table.py            rewrite README.md's table, docs/wiki/Feature-Status.md and
+  python tools/feature_table.py            rewrite README.md's table, wiki/Feature-Status.md and
                                            src/core/FeatureStatusData.h (REPORT's checklist)
   python tools/feature_table.py --check    exit 1 if either is out of date (CI)
   python tools/feature_table.py --json     the table as JSON (the app's REPORT checklist reads it)
@@ -208,7 +208,7 @@ def write_or_check(check, root=ROOT):
     new_readme = splice(readme, block)
     if new_readme is None:
         print("README.md has no feature-table markers"); return 1
-    wiki_p = os.path.join(root, "docs", "wiki", "Feature-Status.md")
+    wiki_p = os.path.join(root, "wiki", "Feature-Status.md")   # wiki/ is what publish-wiki copies
     wiki = ("# Feature status\n\nWhat has been proven under a real sky, what only in the emulator, "
             "and what is written but untested. Phase numbers link to docs/PHASE-STATUS.md in the "
             "repository, which holds each phase's evidence and what it still owes.\n\n" + block)
