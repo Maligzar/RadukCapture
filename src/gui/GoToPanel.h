@@ -113,6 +113,37 @@ public:
     // Called when GoTo completes (to trigger plate solve)
     void SetGoToCompleteCallback(std::function<void(const std::string&)> cb)
         { m_onGoToComplete = cb; }
+
+    // Phase 182.1 (the owner, 2026-11-30): GOTO + RUNS. The session's
+    // bound as the GoTo tab's RUNS row has it: rule 0 N runs, 1 for N
+    // minutes, 2 until a clock time (value "HH:MM", local), 3 until the
+    // sky window falls to `window` (SkyWindow as int: 2 MARGINAL, 3 POOR,
+    // 4 TOO LOW). `value` is the text as typed; main.cpp parses it.
+    struct RunsBound { int rule = 0; std::string value; int window = 3; bool seeing = false; };
+    RunsBound GetRunsBound() const {
+        RunsBound b;
+        if (m_comboRunsRule) {
+            const LRESULT r = SendMessageW(m_comboRunsRule, CB_GETCURSEL, 0, 0);
+            b.rule = r >= 0 ? (int)r : 0;
+        }
+        if (m_editRunsValue) {
+            wchar_t w[32] = {};
+            GetWindowTextW(m_editRunsValue, w, 32);
+            char a[64] = {};
+            WideCharToMultiByte(CP_UTF8, 0, w, -1, a, 63, nullptr, nullptr);
+            b.value = a;
+        }
+        if (m_comboRunsWindow) {
+            const LRESULT r = SendMessageW(m_comboRunsWindow, CB_GETCURSEL, 0, 0);
+            b.window = r >= 0 ? 2 + (int)r : 3;
+        }
+        if (m_chkRunsSeeing) b.seeing = SendMessageW(m_chkRunsSeeing, BM_GETCHECK, 0, 0) == BST_CHECKED;
+        return b;
+    }
+    // GOTO + RUNS pressed with an object selected: the GoTo is under way,
+    // and main.cpp starts PLANET LOCK and the bounded RUNS when it lands.
+    void SetGoToRunsCallback(std::function<void(const std::string& target, const RunsBound&)> cb)
+        { m_onGoToRuns = std::move(cb); }
     // Phase 176.0: every GoTo as it is sent, with the coordinates asked for.
     void SetGoToStartCallback(std::function<void(double raH, double decDeg, const std::string&)> cb)
         { m_onGoToStart = std::move(cb); }
@@ -508,6 +539,8 @@ public:
             // Enable/disable GoTo button
             if (m_btnGoTo)
                 EnableWindow(m_btnGoTo, IsGoToEnabled() ? TRUE : FALSE);
+            if (m_btnGoToRuns)
+                EnableWindow(m_btnGoToRuns, IsGoToEnabled() ? TRUE : FALSE);   // 182.1
             if (m_btnGoToCoord)
                 EnableWindow(m_btnGoToCoord, IsGoToEnabled() ? TRUE : FALSE);
         }
@@ -591,6 +624,7 @@ public:
             m_alignState = AlignState::PlateSynced;
             UpdateAlignmentUI();
             if (m_btnGoTo)      EnableWindow(m_btnGoTo,      TRUE);
+            if (m_btnGoToRuns)  EnableWindow(m_btnGoToRuns,  TRUE);   // 182.1
             if (m_btnGoToCoord) EnableWindow(m_btnGoToCoord, TRUE);
             wchar_t alnMsg[32];
             swprintf(alnMsg, 32, L"Alignment points: %d", m_alignPoints);
@@ -1108,6 +1142,12 @@ private:
         ID_BTN_SURVEY      = 2030,  // Phase 13: start/stop sky survey
         ID_LBL_SURVEY      = 2031,  // Phase 13: survey progress label
         ID_BTN_MOON_MAP    = 2034,  // Phase 162b: open the Moon map
+        // Phase 182.1: a RUNS session started from GoTo, and how it ends.
+        ID_COMBO_RUNS_RULE   = 2050,
+        ID_EDIT_RUNS_VALUE   = 2051,
+        ID_COMBO_RUNS_WINDOW = 2052,
+        ID_CHK_RUNS_SEEING   = 2053,
+        ID_BTN_GOTO_RUNS     = 2054,
         ID_BTN_NIGHT_PLAN  = 2038,  // Phase 163: the Tonight tab's plan
         ID_BTN_NIGHT_RUN   = 2039,
         ID_LIST_NIGHT_PLAN = 2040,
@@ -1411,6 +1451,8 @@ private:
         // more objects visible, not more empty space under the last
         // button.
         const int below = BH + 4 + 8            // GOTO SELECTED
+                        + BH + 4                // RUNS row (182.1)
+                        + BH + 4 + 8            // seeing, GOTO + RUNS
                         + SH + 4                // MANUAL COORDS
                         + BH + 4                // RA / DEC row
                         + BH + 8                // GOTO COORDS
@@ -1433,6 +1475,17 @@ private:
             place(m_btnMoonMap, x + cw - mw, y, mw, BH + 4);
         }
         y += BH + 4 + 8;
+        {   // Phase 182.1: the RUNS row, then the seeing option and GOTO + RUNS.
+            const int rw = cw * 2 / 5, vw = cw / 5;
+            place(m_comboRunsRule,   x, y - 2, rw, BH * 8);
+            place(m_editRunsValue,   x + rw + 4, y - 2, vw - 4, BH);
+            place(m_comboRunsWindow, x + rw + vw + 4, y - 2, cw - rw - vw - 4, BH * 8);
+            y += BH + 4;
+            const int sw = cw * 2 / 5;
+            place(m_chkRunsSeeing, x, y, sw, BH);
+            place(m_btnGoToRuns, x + sw + 4, y - 2, cw - sw - 4, BH + 4);
+            y += BH + 4 + 8;
+        }
         place(m_hdrManual, x, y, cw, SH);             y += SH + 4;
 
         const int coordLabW = m_fontPx * 4 + 6;
@@ -1621,6 +1674,8 @@ private:
         setVis(m_listObjects,   g);
         setVis(m_btnGoTo,       g);
         setVis(m_btnMoonMap,    g);
+        for (HWND h : { m_comboRunsRule, m_editRunsValue, m_comboRunsWindow, m_chkRunsSeeing, m_btnGoToRuns })
+            setVis(h, g);   // phase 182.1
         setVis(m_editRA,        g);
         setVis(m_editDec,       g);
         setVis(m_btnGoToCoord,  g);
@@ -2774,6 +2829,32 @@ private:
         }
         y += BH + 8;
 
+        // ── Phase 182.1: GOTO + RUNS, and how the session ends ─
+        {
+            auto combo = [&](int id) {
+                HWND c = CreateWindowExW(0, L"COMBOBOX", L"",
+                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+                    0, 0, 10, 200, m_hwnd, (HMENU)(INT_PTR)id, GetModuleHandle(nullptr), nullptr);
+                SetWindowTheme(c, L"", L"");
+                return c;
+            };
+            m_comboRunsRule = combo(ID_COMBO_RUNS_RULE);
+            for (const wchar_t* t : { L"RUNS: N runs", L"RUNS: for minutes", L"RUNS: until time", L"RUNS: until window" })
+                SendMessageW(m_comboRunsRule, CB_ADDSTRING, 0, (LPARAM)t);
+            SendMessageW(m_comboRunsRule, CB_SETCURSEL, 3, 0);   // until the window falls
+            m_editRunsValue = Edit(L"60", 0, 0, 10, BH, ID_EDIT_RUNS_VALUE);
+            m_comboRunsWindow = combo(ID_COMBO_RUNS_WINDOW);
+            for (const wchar_t* t : { L"MARGINAL", L"POOR", L"TOO LOW" })
+                SendMessageW(m_comboRunsWindow, CB_ADDSTRING, 0, (LPARAM)t);
+            SendMessageW(m_comboRunsWindow, CB_SETCURSEL, 1, 0);  // POOR
+            m_chkRunsSeeing = CreateWindowExW(0, L"BUTTON", L"or poor seeing",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+                0, 0, 10, 10, m_hwnd, (HMENU)(INT_PTR)ID_CHK_RUNS_SEEING, GetModuleHandle(nullptr), nullptr);
+            SetWindowTheme(m_chkRunsSeeing, L"", L"");
+            m_btnGoToRuns = Button(L"GOTO + RUNS", 0, 0, 10, BH + 4, ID_BTN_GOTO_RUNS);
+            EnableWindow(m_btnGoToRuns, FALSE);   // like GOTO SELECTED, until aligned
+        }
+
         // ── Manual RA/DEC entry ───────────────────────────────
         m_hdrManual = Label(L"\u2500\u2500 MANUAL COORDS \u2500\u2500", x, y, w, SH);
         y += SH + 4;
@@ -2937,6 +3018,9 @@ private:
             static const Tooltips::ById kTips[] = {
                 {ID_EDIT_SEARCH, "goto.search"}, {ID_BTN_GOTO, "goto.goto"},
                 {ID_BTN_MOON_MAP, "goto.moon_map"},
+                {ID_COMBO_RUNS_RULE, "goto.runs_rule"}, {ID_EDIT_RUNS_VALUE, "goto.runs_value"},
+                {ID_COMBO_RUNS_WINDOW, "goto.runs_window"}, {ID_CHK_RUNS_SEEING, "goto.runs_seeing"},
+                {ID_BTN_GOTO_RUNS, "goto.goto_runs"},
                 {ID_EDIT_RA, "goto.coords"}, {ID_EDIT_DEC, "goto.coords"},
                 {ID_BTN_GOTO_COORD, "goto.goto_coords"},
                 {ID_BTN_SOLVE, "goto.solve"}, {ID_BTN_SYNC, "goto.sync"},
@@ -3451,6 +3535,7 @@ private:
             m_alignState = AlignState::PlateSynced;
         UpdateAlignmentUI();
         if (m_btnGoTo)      EnableWindow(m_btnGoTo, TRUE);
+        if (m_btnGoToRuns)  EnableWindow(m_btnGoToRuns, TRUE);   // 182.1
         if (m_btnGoToCoord) EnableWindow(m_btnGoToCoord, TRUE);
 
         wchar_t msg[128];
@@ -3538,6 +3623,8 @@ private:
                 break;
             }
             case WM_CTLCOLORSTATIC:
+            case WM_CTLCOLORBTN:        // phase 182.1: the seeing check box
+            case WM_CTLCOLORLISTBOX:    // phase 182.1: the RUNS drop-downs
             case WM_CTLCOLOREDIT: {
                 HDC hdc = (HDC)wParam;
                 SetBkMode(hdc, OPAQUE);
@@ -3569,6 +3656,18 @@ private:
                 }
                 if (id == ID_BTN_MOON_MAP) {
                     if (self->m_onMoonMap) self->m_onMoonMap();
+                    return 0;
+                }
+                if (id == ID_BTN_GOTO_RUNS) {   // phase 182.1
+                    int sel = ListView_GetNextItem(self->m_listObjects, -1, LVNI_SELECTED);
+                    if (sel >= 0 && sel < (int)self->m_listItems.size()) {
+                        const auto* obj = self->m_listItems[sel];
+                        const RunsBound b = self->GetRunsBound();
+                        if (self->m_onGoToRuns) self->m_onGoToRuns(obj->name, b);
+                        self->DoGoTo(obj->ra, obj->dec, obj->name);
+                    } else {
+                        self->SetStatus(L"Select an object from the list first");
+                    }
                     return 0;
                 }
                 if (id == ID_BTN_GOTO) {
@@ -3825,6 +3924,11 @@ private:
     HWND m_listObjects   = nullptr;
     HWND m_btnGoTo       = nullptr;
     HWND m_btnMoonMap    = nullptr;   // phase 162b
+    HWND m_comboRunsRule   = nullptr;  // phase 182.1
+    HWND m_editRunsValue   = nullptr;
+    HWND m_comboRunsWindow = nullptr;
+    HWND m_chkRunsSeeing   = nullptr;
+    HWND m_btnGoToRuns     = nullptr;
     HWND m_editRA        = nullptr;
     HWND m_editDec       = nullptr;
     HWND m_btnGoToCoord  = nullptr;
@@ -4012,6 +4116,7 @@ private:
     int                         m_fontPx           = 0;
     std::function<void()>       m_onSurveyNeedFrame;
     std::function<void()>       m_onMoonMap;      // phase 162b
+    std::function<void(const std::string&, const RunsBound&)> m_onGoToRuns;   // phase 182.1
 };
 
 } // namespace raduk::gui
