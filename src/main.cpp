@@ -2296,7 +2296,23 @@ static int RunApp(bool useEmulator) {
         return true;
     });
 
+    // Phase 182.1: GOTO + RUNS. The bound the GoTo tab's RUNS row gave,
+    // applied to the next RUNS this chain starts (and to no other: the
+    // rail's RUNS keeps rig.ini's run count, and a night plan's visit has
+    // its own end). Set by the GoTo panel's callback, armed until the
+    // GoTo lands and PLANET LOCK starts.
+    struct PendingRunsBound {
+        bool armed = false;      // a GOTO + RUNS is waiting for its slew
+        bool applyNext = false;  // the next startRunsAs takes the bound
+        std::string target;
+        raduk::gui::GoToPanel::RunsBound b;
+    } runsBound;
     gotoPanel.SetGoToStartCallback([&](double ra, double dec, const std::string& name) {
+        // Phase 182.1: a GoTo to anything else disarms a waiting GOTO + RUNS.
+        if (runsBound.armed && name != runsBound.target) {
+            runsBound.armed = false;
+            Log("[AUTORUN] GOTO + RUNS for %s dropped: a GoTo to %s\n", runsBound.target.c_str(), name.c_str());
+        }
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
         recordPointing("goto", name, ra, dec);
@@ -7971,6 +7987,52 @@ static int RunApp(bool useEmulator) {
             controls.GetLimitFrames(), controls.GetLimitTimeSec(),
             capture.Stats().fps.load());
 
+        // Phase 182.1: GOTO + RUNS's bound, once.
+        if (runsBound.applyNext) {
+            runsBound.applyNext = false;
+            using SR = raduk::core::AutorunRunner::Config::StopRule;
+            const auto& rb = runsBound.b;
+            const std::string v = rb.value;
+            core.arCtl.SetStopAtText("");
+            switch (rb.rule) {
+            case 0: {   // N runs
+                const int n = std::atoi(v.c_str());
+                if (n < 1) { why = "GOTO + RUNS: type how many runs"; return false; }
+                c.stopRule = SR::Runs; c.runs = n;
+                break;
+            }
+            case 1: {   // for minutes
+                const double m = std::atof(v.c_str());
+                if (m <= 0.0) { why = "GOTO + RUNS: type how many minutes"; return false; }
+                c.stopRule = SR::Minutes; c.stopMinutes = m; c.runs = 0;
+                break;
+            }
+            case 2: {   // until a local clock time, "HH:MM"; tomorrow if already past
+                int hh = -1, mm = -1;
+                if (std::sscanf(v.c_str(), "%d:%d", &hh, &mm) != 2 || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+                    why = "GOTO + RUNS: type the end time as HH:MM";
+                    return false;
+                }
+                SYSTEMTIME lt{}; GetLocalTime(&lt);
+                int left = (hh * 60 + mm) - (lt.wHour * 60 + lt.wMinute);
+                if (left <= 0) left += 24 * 60;
+                c.stopRule = SR::ClockTime;
+                c.stopAtSec = nowSec + left * 60.0 - lt.wSecond;
+                c.runs = 0;
+                char hm[8]; std::snprintf(hm, sizeof hm, "%02d:%02d", hh, mm);
+                core.arCtl.SetStopAtText(hm);
+                break;
+            }
+            default:    // until the sky window falls
+                c.stopRule = SR::Window; c.stopWindow = rb.window; c.runs = 0;
+                break;
+            }
+            c.stopOnPoorSeeing = rb.seeing;
+            c.poorSeeingSec    = rig.autorunSeeingHoldSec > 0 ? rig.autorunSeeingHoldSec : 600.0;
+            Log("[AUTORUN] GOTO + RUNS on %s: rule %d, value '%s', window %d, seeing %s\n",
+                runsBound.target.c_str(), rb.rule, v.c_str(), rb.window, rb.seeing ? "yes" : "no");
+        }
+
         if (fromPress) {
             raduk::core::RunsBaseline b;
             b.set = true;
@@ -8005,6 +8067,20 @@ static int RunApp(bool useEmulator) {
         return true;
     };
     std::function<bool(std::string&)> startRuns = [&](std::string& why) { return startRunsAs(why, false); };
+    // Phase 182.1: GOTO + RUNS from the GoTo tab. The GoTo is already
+    // under way; the bound is held until it lands (WM_USER + 10).
+    gotoPanel.SetGoToRunsCallback([&](const std::string& target, const raduk::gui::GoToPanel::RunsBound& b) {
+        if (autorun.Running()) {
+            notifBar.NotifyWarn(L"GOTO + RUNS: a RUNS sequence is already going; stop it first");
+            return;
+        }
+        runsBound.armed = true;
+        runsBound.applyNext = false;
+        runsBound.target = target;
+        runsBound.b = b;
+        Log("[AUTORUN] GOTO + RUNS armed for %s\n", target.c_str());
+        slog.Mount("GOTO + RUNS: %s", target.c_str());
+    });
     toolbar.SetRunsCallback([&]() {
         if (autorun.Running()) {
             autorun.Abort("stopped by the operator");
@@ -8021,6 +8097,12 @@ static int RunApp(bool useEmulator) {
         notifBar.NotifyWarn(msg);
     });
 
+    // Phase 182.0: the sky window the MOUNT CONTROL lamp shows, as an int
+    // (core/SkyConditions.h SkyWindow), set by the 500 ms readout below and
+    // read by RUNS for a session that ends when the window falls. -1 until
+    // the first valid reading.
+    int lastSkyWindow = -1;
+
     // Phase 153.3: the sequence's wiring is AppCore's AutorunController;
     // autofocus, recording, the mount, the disk, Jupiter, the toolbar and
     // the files are its hooks.
@@ -8032,6 +8114,7 @@ static int RunApp(bool useEmulator) {
             ai.seeingOpen = seeing.Open(core.Clock().Now());
             ai.acquiring  = tracker.AutoAdvancing();   // phase 157.0c
             ai.flushing   = capturer.Flushing();         // 2026-11-24
+            ai.skyWindow  = lastSkyWindow;               // phase 182.0
             if (core.arCtl.Jupiter())
                 ai.prime = jupiterDisc(raduk::sky::PreciseJdNow()).Prime();
             // A disk that will not answer is not a reason to stop.
@@ -8974,6 +9057,36 @@ static int RunApp(bool useEmulator) {
             return;
         }
         if (msg == WM_USER + 10) {
+            // Phase 182.1: GOTO + RUNS takes PLANET LOCK's full acquisition
+            // (find, calibrate, centre, lock), as a night plan's visit does,
+            // and starts RUNS at once: RUNS waits for the acquisition to
+            // end before its first sweep or run (157.0c).
+            if (runsBound.armed) {
+                runsBound.armed = false;
+                tracker.SetMount(mount);
+                std::string acqWhy;
+                if (tracker.Stage() == raduk::core::AcquisitionStage::Off && !tracker.StartAutoAcquire(acqWhy)) {
+                    wchar_t msg2[200];
+                    swprintf(msg2, 200, L"GOTO + RUNS: PLANET LOCK would not start: %hs", acqWhy.c_str());
+                    notifBar.NotifyWarn(msg2);
+                    Log("[AUTORUN] GOTO + RUNS: the lock would not start: %s\n", acqWhy.c_str());
+                    return;
+                }
+                Log("[ACQ] GOTO + RUNS: full acquisition after the GoTo\n");
+                slog.Mount("GOTO + RUNS: acquisition, then runs");
+                runsBound.applyNext = true;
+                std::string why;
+                if (startRunsAs(why, false)) {
+                    notifBar.NotifyInfo(L"GOTO + RUNS: locking, then the runs start");
+                } else {
+                    runsBound.applyNext = false;
+                    wchar_t msg2[200];
+                    swprintf(msg2, 200, L"GOTO + RUNS: runs not started: %hs", why.c_str());
+                    notifBar.NotifyWarn(msg2);
+                    Log("[AUTORUN] GOTO + RUNS not started: %s\n", why.c_str());
+                }
+                return;
+            }
             // 3s post-slew settle complete — auto-start Stage 1 (Searching)
             // The render loop will auto-advance to Centering and Locked
             // as IsStable() and IsDwellMet() thresholds are met.
@@ -11113,6 +11226,7 @@ static int RunApp(bool useEmulator) {
                 // Both places, as asked: the status window for the
                 // desk, the mount panel's lamp for the eyepiece.
                 mountCtrl.SetSkyQuality(sd.sky);
+                lastSkyWindow = sd.sky.valid ? (int)sd.sky.window : -1;   // phase 182.0
 
                 // Into the SER sidecar too, while recording. Altitude
                 // is the biggest thing separating two runs of the same

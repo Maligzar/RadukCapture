@@ -45,6 +45,7 @@ struct Rig {
     bool     prime      = false;
     bool     acquiring  = false;
     bool     flushing   = false;   // 2026-11-24
+    int      window     = -1;      // 182.0: SkyWindow as int
 
     bool     recording = false;
     bool     focusing  = false;
@@ -81,6 +82,7 @@ struct Rig {
             in.prime       = prime;
             in.acquiring   = acquiring;
             in.flushing    = flushing;
+            in.skyWindow   = window;
         }
         switch (ar.Tick(now, in)) {
         case AR::Action::StartRun:
@@ -726,6 +728,76 @@ static void TestRunBytes() {
     Check(AutorunRunBytes(1000, 1000, 8, 0, 10) == 0, "no rate, no estimate");
 }
 
+static void TestStopRules() {
+    printf("182.0: a session bounded by time, a clock, the sky window or the seeing\n");
+    using SR = AR::Config::StopRule;
+    {   // Minutes: 20 minutes of 3-minute runs with 15 s gaps and sweeps every 2.
+        Rig r;
+        AR::Config c = r.Config(); c.stopRule = SR::Minutes; c.stopMinutes = 20; c.runs = 0;
+        const double t0 = r.now;
+        Check(r.ar.Start(c, r.now), "a timed session starts with no run count");
+        r.RunOut();
+        Check(r.ar.State() == AR::Phase::Complete && r.ar.Reason() == "its time is up", "it ends on its time");
+        Check(r.now - t0 >= 20 * 60 && r.now - t0 < 20 * 60 + r.runSec + 120, "within a run of the time asked");
+        Check(!r.recording, "the last run closed whole");
+        Check(!r.ar.Counted(), "and it is not a counted session");
+    }
+    {   // A cap still applies to a timed session.
+        Rig r;
+        AR::Config c = r.Config(); c.stopRule = SR::Minutes; c.stopMinutes = 600; c.runs = 2;
+        r.ar.Start(c, r.now); r.RunOut();
+        Check(r.ar.Done() == 2 && r.ar.Reason() == "the run cap was reached", "a cap ends a long timed session");
+    }
+    {   // ClockTime, on the caller's clock.
+        Rig r;
+        AR::Config c = r.Config(); c.stopRule = SR::ClockTime; c.stopAtSec = r.now + 900; c.runs = 0;
+        r.ar.Start(c, r.now); r.RunOut();
+        Check(r.ar.Reason() == "the end time was reached" && r.now >= c.stopAtSec, "it ends at the clock time");
+    }
+    {   // Window: GOOD while the runs go on, then POOR.
+        Rig r; r.window = 1;
+        AR::Config c = r.Config(); c.stopRule = SR::Window; c.stopWindow = 3; c.runs = 0;
+        r.ar.Start(c, r.now);
+        r.RunFor(700);
+        Check(r.ar.Running(), "it runs on while the window is GOOD");
+        r.window = 2; r.RunFor(400);
+        Check(r.ar.Running(), "and MARGINAL is above POOR");
+        r.window = 3; r.RunOut();
+        Check(r.ar.Reason() == "the sky window fell to the stop level", "it ends when the window falls to POOR");
+        Check(!r.recording, "after the run in progress");
+    }
+    {   // An unknown window never ends it by itself.
+        Rig r; r.window = -1;
+        AR::Config c = r.Config(); c.stopRule = SR::Window; c.stopWindow = 3; c.runs = 3;
+        r.ar.Start(c, r.now); r.RunOut();
+        Check(r.ar.Reason() == "the run cap was reached", "no window known: the cap ends it");
+    }
+    {   // Seeing as an option, on any rule.
+        Rig r;
+        AR::Config c = r.Config(); c.stopRule = SR::Minutes; c.stopMinutes = 600; c.runs = 0;
+        c.stopOnPoorSeeing = true; c.poorSeeingSec = 300;
+        c.holdForSeeing = false;
+        r.ar.Start(c, r.now);
+        r.RunFor(500);
+        r.seeing = false; r.RunFor(200);
+        Check(r.ar.Running(), "a short spell of poor seeing does not end it");
+        r.seeing = true; r.RunFor(300);
+        r.seeing = false; r.RunOut();
+        Check(r.ar.Reason() == "the seeing stayed poor", "poor seeing held for its time ends it");
+    }
+    {   // What is refused.
+        AR::Config c; c.runSec = 180;
+        c.stopRule = SR::Minutes; c.stopMinutes = 0;
+        Check(AR::Refusal(c) != nullptr, "a timed session needs a time");
+        c.stopRule = SR::ClockTime; c.stopAtSec = 0;
+        Check(AR::Refusal(c) != nullptr, "a clock session needs an end time");
+        c.stopRule = SR::Window; c.stopWindow = 0;
+        Check(AR::Refusal(c) != nullptr, "a window session cannot stop at PRIME");
+        c.stopWindow = 3; c.runs = 0;
+        Check(AR::Refusal(c) == nullptr, "a window session needs no run count");
+    }
+}
+
 int main() {
     TestCleanSequence();
     TestCadence();
@@ -747,6 +819,7 @@ int main() {
     TestRefusals();
     TestRunLength();
     TestRunBytes();
+    TestStopRules();
     printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

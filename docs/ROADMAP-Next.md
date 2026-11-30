@@ -1538,7 +1538,11 @@ every control, from the Help, with a CI ratchet) are merged. The order:
 2. **The owner's Alpha launch on StarMachine (no code).** Build master, run
    the UI tour, and look over 181's tooltips, the alpha title and the map
    zoom. Its results gate 3 and 4.
-3. **178.4, the tour's leftovers.** Works from the tour's `fit.txt` and
+3. **182, RUNS from GoTo (the owner, 2026-11-30): 182.0 and 182.1 written
+   (3.3.128).** GOTO + RUNS with a stop rule (N runs, minutes, a clock time,
+   or until the sky window falls, optionally on poor seeing). 182.2: the
+   night plan by window, and Dash parity.
+3b. **178.4, the tour's leftovers.** Works from the tour's `fit.txt` and
    contact sheet; waits on 2.
 4. **179 A3 (tag the Alpha) and the README and Wiki rewritten by evidence**
    (sky-proven, emulator-only, new), from the generated feature table. On
@@ -2663,6 +2667,19 @@ this round:
 
 ## Tech debt
 
+- **Slow memory growth over a long session** (the 6-hour emulator soak,
+  2026-11-29; moved to tech debt by the owner the same day, since about
+  70 MB a night is nothing on a 64 GB PC). The baseline between runs rose
+  from 727 MB at one hour to 763 MB at six (about 7 MB an hour), and the
+  recording peaks from about 1,396 to 1,459 MB; handles and threads were
+  flat. Something accumulates rather than being freed (a list that only
+  grows: the session log, focus history, the motion trail are the
+  suspects). Also from that soak: the soak's memory check judges the slope
+  of all samples, which the ~1.4 GB recording spikes dominate (it read
+  -32 MB/h), so it cannot see a slow leak; it should judge the baseline
+  (the lowest reading per window) instead. Once, from minute 192 to 201,
+  memory stayed at the recording level for ten samples instead of one.
+  Report: `reports\soak_20261129_115408.txt`.
 - **Uranus has no ALIGN option** (the owner, 2026-11-24; noted, not yet
   coded). The ALIGN list that feeds the pointing map offers bright stars
   and some planets but not Uranus, so a night spent on Uranus cannot add

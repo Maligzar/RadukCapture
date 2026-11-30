@@ -174,7 +174,7 @@ public:
             m_pressing = false;
             if (ok) {
                 m_seeing.BeginRun();
-                std::snprintf(b, sizeof(b), "[AUTORUN] run %d of %d\n", runner.Ordinal(), runner.Total());
+                std::snprintf(b, sizeof(b), "[AUTORUN] run %d%s\n", runner.Ordinal(), Bound().c_str());
                 Line(b);
                 if (m_baseline.set && m_hooks.snapshot) {
                     raduk::core::RunsSnapshot now;
@@ -186,7 +186,7 @@ public:
                     m_runNote = m_hooks.runNote();
                     if (!m_runNote.empty()) Line("[AUTORUN] on the disc: " + m_runNote + "\n");
                 }
-                std::snprintf(b, sizeof(b), "Autorun: run %d of %d", runner.Ordinal(), runner.Total());
+                std::snprintf(b, sizeof(b), "Autorun: run %d%s", runner.Ordinal(), Bound().c_str());
                 Session(b);
             } else {
                 runner.RunRefused();
@@ -238,9 +238,9 @@ private:
     void Ended() {
         const bool ok = runner.State() == Runner::Phase::Complete;
         char b[320];
-        std::snprintf(b, sizeof(b), "[AUTORUN] end: %d of %d runs, %d empty, %d focus failed, "
+        std::snprintf(b, sizeof(b), "[AUTORUN] end: %s, %d empty, %d focus failed, "
                       "%d without the seeing, %d with a sweep put off: %s\n",
-                      runner.Done(), runner.Total(), runner.Empty(), runner.FocusFailures(),
+                      DoneText().c_str(), runner.Empty(), runner.FocusFailures(),
                       runner.SeeingGaveUp(), runner.FocusDeferred(), runner.Reason().c_str());
         Line(b);
         // Phase 114: which runs to stack first.
@@ -275,13 +275,52 @@ private:
                 Line("[AUTORUN] could not write " + path + "\n");
             }
         }
-        std::snprintf(b, sizeof(b), "Autorun ended: %d of %d runs: %s",
-                      runner.Done(), runner.Total(), runner.Reason().c_str());
+        std::snprintf(b, sizeof(b), "Autorun ended: %s: %s",
+                      DoneText().c_str(), runner.Reason().c_str());
         Session(b);
-        std::snprintf(b, sizeof(b), "Sequence: %d of %d runs - %s",
-                      runner.Done(), runner.Total(), runner.Reason().c_str());
+        std::snprintf(b, sizeof(b), "Sequence: %s - %s",
+                      DoneText().c_str(), runner.Reason().c_str());
         Notify(ok ? ToastLevel::Info : ToastLevel::Warn, b);
     }
+
+    // 182.0: how the session is bounded, after the run number: " of 10",
+    // " (for 45 min)", " (until 23:30)", " (until the window is POOR)".
+    // "2 of 2 runs" for a counted session (the wording scenarios expect);
+    // "5 runs (for 45 min)" for the others.
+    std::string DoneText() const {
+        if (runner.Counted())
+            return std::to_string(runner.Done()) + " of " + std::to_string(runner.Total()) + " runs";
+        return std::to_string(runner.Done()) + " runs" + Bound();
+    }
+    std::string Bound() const {
+        using SR = Runner::Config::StopRule;
+        const auto& c = runner.Settings();
+        char b[96] = {};
+        switch (c.stopRule) {
+        case SR::Runs:    std::snprintf(b, sizeof(b), " of %d", c.runs); break;
+        case SR::Minutes: std::snprintf(b, sizeof(b), " (for %.0f min)", c.stopMinutes); break;
+        case SR::ClockTime:
+            std::snprintf(b, sizeof(b), " (until %s)", m_stopAtText.empty() ? "the end time" : m_stopAtText.c_str());
+            break;
+        case SR::Window: {
+            static const char* const kName[] = {"PRIME", "GOOD", "MARGINAL", "POOR", "TOO LOW"};
+            const int w = (c.stopWindow >= 0 && c.stopWindow <= 4) ? c.stopWindow : 3;
+            std::snprintf(b, sizeof(b), " (until the window is %s)", kName[w]);
+            break;
+        }
+        }
+        std::string out = b;
+        if (c.stopRule != SR::Runs && c.runs > 0) out += " (at most " + std::to_string(c.runs) + ")";
+        if (c.stopOnPoorSeeing) out += " (or poor seeing)";
+        return out;
+    }
+
+public:
+    // 182.0: the local time a ClockTime session ends at, for its messages.
+    void SetStopAtText(const std::string& t) { m_stopAtText = t; }
+
+private:
+    std::string m_stopAtText;
 
     void Line(const std::string& s)    { m_ui->Line(s); }
     void Session(const std::string& s) { if (m_hooks.session) m_hooks.session(s); }

@@ -72,6 +72,27 @@ public:
         // to end, this long at most: acquisition ends by itself (locked,
         // lost or refused), and this only catches one that never does.
         double acquireHoldSec    = 600.0;
+
+        // Phase 182.0 (the owner, 2026-11-30): how a session is bounded,
+        // chosen when it is started from GoTo or the rail. A run in
+        // progress is never cut short by these; they are checked before
+        // the next sweep or run, so the last file closes whole.
+        //   Runs      `runs` runs, as before.
+        //   Minutes   until stopMinutes have passed since the start.
+        //   ClockTime until stopAtSec, on the caller's clock (the caller
+        //             turns a local time such as 23:30 into it).
+        //   Window    until the sky window (core/SkyConditions.h, the
+        //             MOUNT CONTROL lamp) is stopWindow or worse.
+        // For the last three, `runs` is a cap when above 0, else none.
+        // stopOnPoorSeeing adds, to any rule, an end when the measured
+        // seeing has stayed closed for poorSeeingSec.
+        enum class StopRule { Runs, Minutes, ClockTime, Window };
+        StopRule stopRule      = StopRule::Runs;
+        double   stopMinutes   = 0.0;
+        double   stopAtSec     = 0.0;
+        int      stopWindow    = 3;     // SkyWindow as int: 3 = Poor
+        bool     stopOnPoorSeeing = false;
+        double   poorSeeingSec = 600.0;
     };
 
     enum class Action { None, StartFocus, StartRun, StopRun, AbortFocus };
@@ -91,11 +112,18 @@ public:
         bool     seeingOpen  = false;
         bool     prime       = false;   // phase 144
         bool     acquiring   = false;   // phase 157.0c: an auto-acquire is running
+        int      skyWindow   = -1;      // phase 182.0: SkyWindow as int, -1 unknown
     };
 
     // Why a sequence may not start. nullptr means it may.
     static const char* Refusal(const Config& c) {
-        if (c.runs < 1)         return "no runs asked for";
+        using SR = Config::StopRule;
+        if (c.stopRule == SR::Runs && c.runs < 1) return "no runs asked for";
+        if (c.stopRule == SR::Minutes && c.stopMinutes <= 0.0) return "no length of time asked for";
+        if (c.stopRule == SR::ClockTime && c.stopAtSec <= 0.0) return "no end time asked for";
+        if (c.stopRule == SR::Window && (c.stopWindow < 1 || c.stopWindow > 4))
+            return "no sky window to stop at";
+        if (c.stopOnPoorSeeing && c.poorSeeingSec <= 0.0) return "no time for the seeing to stay poor";
         if (c.runSec <= 0.0)    return "no run length: set a limit";
         if (c.gapSec < 0.0)     return "the gap is negative";
         if (c.refocusEvery < 0) return "the refocus interval is negative";
@@ -127,6 +155,8 @@ public:
         m_stopPending = false;
         m_focusStopPending = false;
         m_reason.clear();
+        m_startedAt   = nowSec;   // 182.0
+        m_poorSeeing  = false;
         Enter(Phase::Waiting, nowSec);
         m_waitSec = 0.0;      // the first run has no gap before it
         return true;
@@ -214,6 +244,11 @@ public:
     Phase State() const { return m_phase; }
     int   Done()  const { return m_done; }
     int   Total() const { return m_cfg.runs; }
+    // 182.0: Total() is the planned count only under StopRule::Runs; for
+    // the other rules it is a cap, 0 for none.
+    bool  Counted() const { return m_cfg.stopRule == Config::StopRule::Runs; }
+    const Config& Settings() const { return m_cfg; }
+    Config::StopRule Rule() const { return m_cfg.stopRule; }
     double RunSec() const { return m_cfg.runSec; }
     int   Empty() const { return m_empty; }
     int   FocusFailures() const { return m_focusBad; }
@@ -238,7 +273,48 @@ public:
     int Ordinal() const { return m_done + 1; }
 
 private:
+    // Phase 182.0: the session's own end, checked before anything else
+    // would start. Returns true when it has finished.
+    bool StopRuleMet(double nowSec, const Inputs& in) {
+        using SR = Config::StopRule;
+        switch (m_cfg.stopRule) {
+        case SR::Minutes:
+            if (nowSec - m_startedAt >= m_cfg.stopMinutes * 60.0) {
+                Finish("its time is up");
+                return true;
+            }
+            break;
+        case SR::ClockTime:
+            if (nowSec >= m_cfg.stopAtSec) {
+                Finish("the end time was reached");
+                return true;
+            }
+            break;
+        case SR::Window:
+            if (in.skyWindow >= 0 && in.skyWindow >= m_cfg.stopWindow) {
+                Finish("the sky window fell to the stop level");
+                return true;
+            }
+            break;
+        default:
+            break;
+        }
+        if (m_cfg.stopOnPoorSeeing) {
+            if (!in.seeingOpen) {
+                if (!m_poorSeeing) { m_poorSeeing = true; m_poorSince = nowSec; }
+                if (nowSec - m_poorSince >= m_cfg.poorSeeingSec) {
+                    Finish("the seeing stayed poor");
+                    return true;
+                }
+            } else {
+                m_poorSeeing = false;
+            }
+        }
+        return false;
+    }
+
     Action Check(double nowSec, const Inputs& in) {
+        if (StopRuleMet(nowSec, in)) return Action::None;   // 182.0
         // Below the floor it is not coming back tonight, so this is an
         // end rather than a fault. Checked ahead of the target because a
         // sinking planet may have left the frame for that reason.
@@ -313,8 +389,9 @@ private:
             Fail("runs are coming back empty: cloud, or the gate is shut");
             return;
         }
-        if (m_done >= m_cfg.runs) {
-            Finish("all runs done");
+        if (m_cfg.stopRule == Config::StopRule::Runs ? m_done >= m_cfg.runs
+                                                     : (m_cfg.runs > 0 && m_done >= m_cfg.runs)) {
+            Finish(m_cfg.stopRule == Config::StopRule::Runs ? "all runs done" : "the run cap was reached");
             return;
         }
         if (m_cfg.refocusEvery > 0 && m_sinceFocus >= m_cfg.refocusEvery)
@@ -351,6 +428,9 @@ private:
     bool   m_stopPending = false;
     bool   m_focusStopPending = false;
     std::string m_reason;
+    double m_startedAt   = 0.0;    // 182.0
+    bool   m_poorSeeing  = false;
+    double m_poorSince   = 0.0;
 };
 
 // How long a run will take: the derotation window when there is one,
