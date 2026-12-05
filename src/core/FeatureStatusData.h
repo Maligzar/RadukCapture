@@ -7,6 +7,7 @@ namespace raduk::core::features {
 inline constexpr const char* kLastSkyVersion = "3.3.86";
 inline constexpr Row kRows[] = {
     {"77", "AutoStakkert handoff", "Rig-tested", false},
+    {"190", "The transit planner", "Emulator-tested", true},
     {"189", "Thermal readiness", "Emulator-tested", true},
     {"188", "Seeing in arcseconds, and a shake detector", "Emulator-tested", true},
     {"187", "The collimation coach", "Emulator-tested", true},
