@@ -1,7 +1,7 @@
 # Phase 182 plan: RUNS that know when to stop, started from GoTo
 
 Status: 182.0 and 182.1 written 2026-11-30 (3.3.128). 182.2 written
-2026-12-05 (3.3.144). 182.3 planned.
+2026-12-05 (3.3.149). 182.3 planned.
 
 ## The owner's request (2026-11-30)
 
@@ -56,7 +56,7 @@ RUNS keeps `AutorunRuns`, and the night plan is unchanged. A GoTo to any
 other object before the slew lands drops it. The clock time is local and
 rolls to tomorrow when already past.
 
-**182.2, the night plan edited by hand (written, 3.3.144).** The owner,
+**182.2, the night plan edited by hand (written, 3.3.149).** The owner,
 2026-12-05: "Improve the Plan Tonight of the GoTo capabilities. I should be
 able to edit the planning from here so I can have the Runs go for as long as
 I want them to." Three things held a visit short: `NightPlanVisitMin`
