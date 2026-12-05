@@ -115,7 +115,7 @@ These are aimed at being better, not merely at parity. Each one builds on someth
 
 ## Since this was written (later on 2026-12-05)
 
-Three of the features proposed above became phases the same day: **146.4 THROUGHPUT TEST**, **191 TIMING CHECK** (191.0 gated on the bench, 3.3.140) and **192 WinJUPOS-ready packaging** (192.0 gated on the bench, 3.3.141). Other merges moved the feature table to **53 emulator-tested and 34 written-only**, from the 41 and 35 counted above. None of that changes a score: bench-gated work does not raise throughput or hardware under this review's rule, and none of it has run on the sky. The counts above are left as they were at 3.3.128, the build this review scored.
+Three of the features proposed above became phases the same day: **146.4 THROUGHPUT TEST**, **191 TIMING CHECK** (191.0 gated on the bench, 3.3.140) and **192 WinJUPOS-ready packaging** (192.0 gated on the bench, 3.3.141). Phase **183.1** turned the quick-look stack into a real one (16-bit, sub-pixel shifts, wavelets, SAVE; written in 3.3.148, untested), which closes the live-stack gap on paper but not yet in evidence. Other merges moved the feature table to **53 emulator-tested and 34 written-only**, from the 41 and 35 counted above. None of that changes a score: bench-gated work does not raise throughput or hardware under this review's rule, and none of it has run on the sky. The counts above are left as they were at 3.3.128, the build this review scored.
 
 ## What this review could not establish
 - What ASIStudio V1.20 to V1.23 changed in ASICap (release log did not render).
