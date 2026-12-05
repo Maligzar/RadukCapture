@@ -189,12 +189,9 @@ inline int RunQuickStack(const std::vector<std::string>& args, ToolOut& o) {
     o.text += qs::Report(r, path, opt.percent);
     if (!r.ok) return 1;
     if (files) {
-        const std::string base = qs::BaseOf(path) + "_quickstack" + qs::PercentTag(opt.percent);
-        const auto fits = qs::Fits(r, opt.percent);
-        std::ofstream(base + ".fits", std::ios::binary).write((const char*)fits.data(), (std::streamsize)fits.size());
-        std::ofstream(base + ".csv") << qs::Csv(r);
-        const bool ppm = raduk::core::stackreplay::WritePpm(base + ".ppm", qs::Preview8(r), r.sw, r.sh);
-        o.put("  wrote %s.fits (16-bit, unsharpened), .csv%s\n", base.c_str(), ppm ? ", .ppm" : "");
+        const std::string fits = qs::SaveOutputs(r, path, opt.percent);
+        if (fits.empty()) { o.put("  could not write the stack beside %s\n", path.c_str()); return 1; }
+        o.put("  wrote %s (16-bit, unsharpened), and .csv, .ppm beside it\n", fits.c_str());
     }
     return 0;
 }

@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace raduk::core;
@@ -240,6 +241,31 @@ static int Body() {
         const auto r = quickstack::Run((dir / "jupiter.ser").string(), o);
         CHECK(!r.ok && r.error == "stopped");
         CHECK(!quickstack::Run((dir / "missing.ser").string()).ok);
+    }
+
+    // The background job: progress rises, the result and the saved FITS
+    // come back once, and a stop ends it early.
+    {
+        quickstack::Job job;
+        quickstack::Options o; o.percent = 30;
+        job.Start((dir / "jupiter.ser").string(), o);
+        int maxPct = 0;
+        quickstack::Result res; std::string saved;
+        bool got = false;
+        for (int i = 0; i < 600 && !got; ++i) {
+            maxPct = (std::max)(maxPct, job.Percent());
+            got = job.TakeFinished(res, saved);
+            if (!got) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        CHECK(got && res.ok && res.used >= 40);
+        CHECK(saved.find("jupiter_quickstack30.fits") != std::string::npos && fs::exists(saved));
+        CHECK(maxPct > 0 && !job.Running());
+        CHECK(!job.TakeFinished(res, saved));   // once only
+        job.Start((dir / "jupiter.ser").string(), o);
+        job.Stop();
+        quickstack::Result r2; std::string s2;
+        if (job.TakeFinished(r2, s2)) CHECK(!r2.ok || r2.used > 0);   // stopped, or done first
+        CHECK(!job.Running());
     }
 
     // The tool writes the FITS, the CSV and a preview beside the file.

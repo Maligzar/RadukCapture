@@ -41,11 +41,15 @@
 #include "SerReader.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <functional>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace raduk::core::quickstack {
@@ -485,5 +489,93 @@ inline std::string Report(const Result& r, const std::string& path, double perce
     s += b;
     return s;
 }
+
+// Writes <base>_quickstackN.fits, .csv and .ppm beside the recording.
+// Returns the FITS path, or empty if it could not be written.
+inline bool WritePpm(const std::string& path, const std::vector<uint8_t>& rgb, int w, int h) {
+    if (rgb.size() != (size_t)w * h * 3) return false;
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return false;
+    std::fprintf(f, "P6\n%d %d\n255\n", w, h);
+    const bool ok = std::fwrite(rgb.data(), 1, rgb.size(), f) == rgb.size();
+    return std::fclose(f) == 0 && ok;
+}
+
+inline std::string SaveOutputs(const Result& r, const std::string& serPath, double percent) {
+    if (!r.ok) return "";
+    const std::string base = BaseOf(serPath) + "_quickstack" + PercentTag(percent);
+    const auto fits = Fits(r, percent);
+    {
+        std::ofstream f(base + ".fits", std::ios::binary);
+        if (!f.write((const char*)fits.data(), (std::streamsize)fits.size())) return "";
+    }
+    std::ofstream(base + ".csv") << Csv(r);
+    WritePpm(base + ".ppm", Preview8(r), r.sw, r.sh);
+    return base + ".fits";
+}
+
+// ── A stack in the background, for the PLAY window ─────────
+
+class Job {
+public:
+    ~Job() { Stop(); }
+
+    // Starts a stack of `path`; a running one is stopped first.
+    void Start(const std::string& path, Options opt, bool save = true) {
+        Stop();
+        m_stop = false; m_running = true; m_finished = false;
+        m_pass = 0; m_done = 0; m_total = 0;
+        m_path = path; m_percent = opt.percent;
+        opt.stop = [this] { return m_stop.load(); };
+        opt.progress = [this](int pass, int64_t done, int64_t total) { m_pass = pass; m_done = done; m_total = total; };
+        m_thread = std::thread([this, opt, save] {
+            Result r = Run(m_path, opt);
+            std::string saved;
+            if (r.ok && save) saved = SaveOutputs(r, m_path, m_percent);
+            {
+                std::lock_guard<std::mutex> l(m_mx);
+                m_result = std::move(r);
+                m_saved = saved;
+            }
+            m_running = false;
+            m_finished = true;
+        });
+    }
+    // Asks it to stop and waits (a frame or so).
+    void Stop() {
+        m_stop = true;
+        if (m_thread.joinable()) m_thread.join();
+        m_running = false;
+    }
+    bool Running() const { return m_running.load(); }
+    // True once per finished run: the caller takes the result then.
+    bool TakeFinished(Result& out, std::string& saved) {
+        if (!m_finished.exchange(false)) return false;
+        if (m_thread.joinable()) m_thread.join();
+        std::lock_guard<std::mutex> l(m_mx);
+        out = std::move(m_result);
+        saved = m_saved;
+        return true;
+    }
+    // 0..100 over both passes (ranking is about two thirds of the reads).
+    int Percent() const {
+        const int64_t t = m_total.load(), d = m_done.load();
+        if (t <= 0) return 0;
+        const double f = (double)d / (double)t;
+        return (int)(m_pass.load() <= 1 ? f * 66.0 : 66.0 + f * 34.0);
+    }
+    double StackPercent() const { return m_percent; }
+    const std::string& Path() const { return m_path; }
+
+private:
+    std::thread m_thread;
+    std::mutex  m_mx;
+    std::atomic<bool> m_stop{false}, m_running{false}, m_finished{false};
+    std::atomic<int> m_pass{0};
+    std::atomic<int64_t> m_done{0}, m_total{0};
+    std::string m_path, m_saved;
+    double m_percent = 25.0;
+    Result m_result;
+};
 
 } // namespace raduk::core::quickstack

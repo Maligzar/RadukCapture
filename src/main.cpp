@@ -8410,6 +8410,29 @@ static int RunApp(bool useEmulator) {
         raduk::gui::panel_dock::Enabled() ? "" : " - OFF (PanelSnap=0 in rig.ini)");
     player.SetLog([](const std::string& s) { Log("%s\n", s.c_str()); });
     player.SetFolderSource([&]() { return toWide(controls.GetOutputDir()); });
+    // Phase 183.2b: QUICK STACK in PLAY. rig.ini QuickStackPercent (25);
+    // the master dark is applied when it was taken at the recording's
+    // size and depth, and the samples are in the camera's own order.
+    {
+        char qb[32] = {};
+        GetPrivateProfileStringA("Rig", "QuickStackPercent", "25", qb, sizeof qb,
+                                 raduk::core::RigConfig::PublicIniPath().c_str());
+        const double qp = atof(qb);
+        if (qp >= 1.0 && qp <= 100.0) player.SetQuickStackPercent(qp);
+        else Log("[PLAY] QuickStackPercent=%s ignored: 1 to 100\n", qb);
+    }
+    // A copy of the masters per stack, taken on this thread: the stack
+    // runs on its own, and a master being rebuilt meanwhile must not
+    // change under it.
+    player.SetQuickStackCalibrate([]() -> raduk::gui::PlayerWindow::Calibrate {
+        if (!calib.HasDark()) return {};
+        auto m = std::make_shared<raduk::core::CalibrationFrames>(calib);
+        return [m](const uint8_t* raw, uint8_t* out, const raduk::core::ser::Info& in) {
+            const int bits = in.depth > 8 ? 16 : 8;
+            if (in.swap16 || in.Planes() != 1 || !m->DarkApplies(in.width, in.height, bits)) return false;
+            return m->Apply(raw, out, in.width, in.height, bits);
+        };
+    });
     controls.SetPlayCallback([&]() { player.OpenWithDialog(); });
     window.SetDropFilesHandler([&](WPARAM drop) {
         if (!player.OpenDropped(reinterpret_cast<HDROP>(drop)))

@@ -643,8 +643,17 @@ boxes, the boxes silently won every time. One section, one set of values.
   - **Space** play/pause · **←/→** step (Shift ×10, Ctrl ×100) · **Home/End** ·
     **↑/↓** speed · **B** best frame · **S** auto stretch on/off ·
     **C** colour/RAW · **O** open · mouse wheel zoom, drag to pan, double-click
-    to fit · **F11** full screen · **Esc** close. Click or drag on the trace to
-    scrub.
+    to fit · **F11** full screen · **Esc** close · **Q** QUICK STACK ·
+    **V** stack or frames. Click or drag on the trace to scrub.
+  - **QUICK STACK** (or **Q**) stacks the open recording while you keep
+    looking: every frame is ranked, the best 25% are lined up on the best
+    frame to a fraction of a pixel and averaged in 16 bits. The button shows
+    `STACKING 40%` while it works; press it again to stop. The stack then
+    shows in the window (**VIEW FRAMES** / **V** goes back) and is saved
+    beside the recording as `<name>_quickstack25.fits`, `.csv` and `.ppm`.
+    Your master dark (and flat) is applied when it was taken at the
+    recording's size and bit depth. `QuickStackPercent` in `rig.ini` changes
+    the share. See *QUICK STACK, inside RadukCapture*.
   - The arrow keys step frames here. They do not jog the mount while this
     window has focus.
   - It reads recordings the app never closed (it counts the frames from the
@@ -2748,7 +2757,8 @@ and averaged in 16 bits. A planet is lined up by its disc first and then by
 correlation; the Moon or the Sun filling the frame by correlation alone.
 It is AutoStakkert's global alignment without its many alignment points, so
 AutoStakkert still does better on a large or distorted target. For now it
-runs from the command line; a QUICK STACK button in PLAY follows (183.2b):
+runs from the PLAY window's QUICK STACK button (183.2b, see PLAY under
+CAPTURE) or from the command line:
 
 ```
 RadukCapture.exe --tool quick_stack "<file>.ser" --percent 25
@@ -2758,7 +2768,8 @@ It writes `<file>_quickstack25.fits` (16-bit, three colour planes,
 unsharpened, ready for wavelets elsewhere), `<file>_quickstack25.csv` (every
 frame's score, position, shift and whether it was used) and a `.ppm`
 preview, beside the recording. Bench tests line frames up to about 0.03 px.
-Not yet run on a real recording.
+Pixels near the edge are averaged over the frames that reach them. Not yet
+run on a real recording.
 
 
 If it ever does misbehave, AutoStakkert's own log at `debug_data\log.txt`
@@ -3742,6 +3753,7 @@ real site is stored. Most of it is written for you.
 | `ArchiveFolder` | Phase 183.7: a folder on your big, slower drive. Finished recordings move there from the capture folder, verified before the original is deleted (see *Moving recordings to the archive drive*). Empty (default): off. |
 | `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
 | `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |
+| `QuickStackPercent` | Phase 183.2b: the share of frames PLAY's QUICK STACK keeps, 1 to 100. Default 25. |
 | `NightVision` | `1` restores night vision at launch. |
 | `AdvisoryEnabled` | `1` turns on occasional AI advice (`W`). |
 | `AdvisoryIntervalS` | Seconds between advice checks; 30-3600, default 180. |
@@ -4103,7 +4115,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
-| 3.3.163 | 183.7, 183.2a | **Recordings can move to a bigger, slower drive on their own, checked before anything is deleted.** Set `ArchiveFolder` in `rig.ini` to a folder on your big drive (on StarMachine, a folder on S:) and keep capturing to the fast drive. Once a minute, while nothing is recording and the write buffer is empty, recordings older than `ArchiveAfterMinutes` (30) are copied to the same place under the archive folder, read back from both drives and compared (size, a 64-bit hash, and for a SER its frame count), and only then deleted from the fast drive. Starting a recording pauses the mover within a fraction of a second; a plain copy picks up where it left off. A file already in the archive with the same name but different contents is reported and left alone. `ArchiveKeep=best 25` keeps the best 25% of each SER (ranked by the quick-look stacker's score) as `<name>_best25.ser` plus `<name>_best25_stack.fits`, a 16-bit stack of them, and deletes the full recording; a SER it cannot rank (short, cloud-out, no clear disc) is kept whole. The default, `ArchiveKeep=all`, keeps every frame. Every action is a line in `RadukCapture-mover-ledger.csv` in the archive folder and an `[ARCHIVE]` line in the log. `--tool tier_move <fast> <slow> [--keep ...] [--dry-run]` runs one pass by hand. Not yet tested on the rig. Gated by `tier_mover`. **QUICK STACK's engine (183.2a):** `--tool quick_stack <file.ser> --percent 25` ranks every frame of a finished SER, lines the best 25% up on the best frame to a fraction of a pixel (by the disc, then correlation; correlation alone for the Moon or Sun filling the frame) and writes a 16-bit FITS stack, a CSV of every frame and a preview. The PLAY window's button follows. Gated by `quick_stack`. |
+| 3.3.163 | 183.7, 183.2a | **Recordings can move to a bigger, slower drive on their own, checked before anything is deleted.** Set `ArchiveFolder` in `rig.ini` to a folder on your big drive (on StarMachine, a folder on S:) and keep capturing to the fast drive. Once a minute, while nothing is recording and the write buffer is empty, recordings older than `ArchiveAfterMinutes` (30) are copied to the same place under the archive folder, read back from both drives and compared (size, a 64-bit hash, and for a SER its frame count), and only then deleted from the fast drive. Starting a recording pauses the mover within a fraction of a second; a plain copy picks up where it left off. A file already in the archive with the same name but different contents is reported and left alone. `ArchiveKeep=best 25` keeps the best 25% of each SER (ranked by the quick-look stacker's score) as `<name>_best25.ser` plus `<name>_best25_stack.fits`, a 16-bit stack of them, and deletes the full recording; a SER it cannot rank (short, cloud-out, no clear disc) is kept whole. The default, `ArchiveKeep=all`, keeps every frame. Every action is a line in `RadukCapture-mover-ledger.csv` in the archive folder and an `[ARCHIVE]` line in the log. `--tool tier_move <fast> <slow> [--keep ...] [--dry-run]` runs one pass by hand. Not yet tested on the rig. Gated by `tier_mover`. **QUICK STACK's engine (183.2a):** `--tool quick_stack <file.ser> --percent 25` ranks every frame of a finished SER, lines the best 25% up on the best frame to a fraction of a pixel (by the disc, then correlation; correlation alone for the Moon or Sun filling the frame) and writes a 16-bit FITS stack, a CSV of every frame and a preview. **QUICK STACK in PLAY (183.2b):** the PLAY window's QUICK STACK button (or `Q`) does the same while you keep looking, shows `STACKING n%`, then shows the stack (`V` switches back to the frames) and saves it beside the recording, with your master dark applied when it matches; `QuickStackPercent` in `rig.ini` (25). Gated by `quick_stack`. |
 | 3.3.160 | wiki publish fix | Nothing changes in the app. `wiki\publish-wiki.bat` no longer takes over or hangs the console. Its `git diff --stat` summary used to start git's pager (`less`) in an interactive cmd window, which sat at a `:` prompt and, when interrupted, left the window broken; every git call that can page now runs with `--no-pager`. Git's terminal username and password prompt is always off, so a push without stored credentials fails with a message saying how to sign in instead of waiting forever. The new `--no-prompt` option also turns off Git Credential Manager's sign-in window, for runs from Claude Code or any other captured shell. An unknown option is now an error. `publish-wiki.sh` gets the same pager and prompt rules. Not yet run on Windows. |
 | 3.3.159 | 196.1 | **The telemetry database records the rest of the night.** On top of the runs, drop ledger, seeing and RUNS baselines from 3.3.155, `telemetry.db` now keeps: every frame's sharpness for each recording (read from its `_quality.txt` after the run, in the background, so the per-frame record survives deleting the SER); every autofocus sweep and where you settled the focuser afterwards; every EAF move from command to arrival, with where it started, the overshoot leg, how long it took, and whether it arrived, stopped short, was replaced or stopped, or was refused and why; every mount command except the routine position polls, plus any poll that failed or took over a second; PLANET LOCK and CENTROID stage changes, losses and reacquisitions; the lock's error against the frame centre once a second, in pixels and arcseconds, with altitude and azimuth; every GoTo, arrival, sync and lock from the pointing log (the site left out); and the focuser and camera temperatures once a minute. A database from 3.3.155 is brought up to the new layout the first time it opens, with its rows kept. **The emulator still never writes to it.** `tools/telemetry_import.py` creates and upgrades the same layout. Gated by `telemetry` and `telemetry_import.py --self-test`; **not yet sky tested**. |
 | 3.3.158 | 188.1a | **SEEING on screen, in the mode you choose.** rig.ini `SeeingMode=planet` measures from the target's own motion; `SeeingMode=dimm` from a printed two-hole mask (set `DimmHoleMm` and `DimmSeparationMm`), with an ROI on the star. Every 5 seconds the HUD shows `SEEING 1.10"` with the mode, and the log gets a `[SEEING]` line. Not yet sky tested. |
