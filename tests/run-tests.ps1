@@ -178,6 +178,7 @@ $Tests = @(
     @{ Name = "seeing_arcsec"; Sources = @() }
     @{ Name = "thermal_readiness"; Sources = @() }
     @{ Name = "transit_plan"; Sources = @() }
+    @{ Name = "timing_check"; Sources = @() }
     @{ Name = "autofocus_saturn"; Sources = @() }
     @{ Name = "focus_metric";     Sources = @() }
     @{ Name = "focus_metric_compare"; Sources = @() }
