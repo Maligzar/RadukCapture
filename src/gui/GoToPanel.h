@@ -1153,6 +1153,11 @@ private:
         ID_LIST_NIGHT_PLAN = 2040,
         ID_LBL_NIGHT_STATE = 2041,
         ID_BTN_NIGHT_PAUSE = 2042,  // Phase 163b
+        // Phase 182.2: the plan edited from here.
+        ID_EDIT_NIGHT_LEN    = 2055,  // default visit length, for PLAN TONIGHT
+        ID_EDIT_NIGHT_VISIT  = 2056,  // the selected visit's length or end
+        ID_BTN_NIGHT_SET     = 2057,
+        ID_BTN_NIGHT_REMOVE  = 2058,
     };
 
     // ── Phase 14: Session Planner ──────────────────────────────
@@ -1526,7 +1531,7 @@ private:
         // Phase 163: the list, GOTO, the two plan buttons, the plan and its
         // state line. The two lists share what is left, the objects more.
         {
-            const int fixedBelow = (BH + 4) + 6 + (BH + 4) + 6 + 4 + SH + 8;
+            const int fixedBelow = (BH + 4) + 6 + (BH + 4) + 6 + 4 + (BH + 4) + 4 + SH + 8;   // 182.2: the edit row
             int both = h - ty - fixedBelow;
             if (both < m_fontPx * 12) both = m_fontPx * 12;
             const int tonightListH = both * 3 / 5;
@@ -1534,12 +1539,23 @@ private:
             place(m_listTonight, x, ty, cw, tonightListH);
             ty += tonightListH + 4;
             place(m_btnGoToTonight, x, ty, cw, BH + 4);   ty += BH + 4 + 6;
-            const int hw3 = (cw - 12) / 3;
-            place(m_btnNightPlan,  x, ty, hw3, BH + 4);
-            place(m_btnNightRun,   x + hw3 + 6, ty, hw3, BH + 4);
-            place(m_btnNightPause, x + 2 * (hw3 + 6), ty, cw - 2 * (hw3 + 6), BH + 4);
+            // 182.2: the default visit length, then the three plan buttons.
+            const int lw = m_fontPx * 4;
+            const int bx = x + lw + 6, bw = cw - lw - 6;
+            const int hw3 = (bw - 12) / 3;
+            place(m_editNightLen,  x, ty + 2, lw, BH);
+            place(m_btnNightPlan,  bx, ty, hw3, BH + 4);
+            place(m_btnNightRun,   bx + hw3 + 6, ty, hw3, BH + 4);
+            place(m_btnNightPause, bx + 2 * (hw3 + 6), ty, bw - 2 * (hw3 + 6), BH + 4);
             ty += BH + 4 + 6;
             place(m_listNightPlan, x, ty, cw, planListH);   ty += planListH + 4;
+            {   // 182.2: the selected visit's length or end, SET, REMOVE.
+                const int ew = cw * 2 / 5, sw = (cw - ew - 12) / 2;
+                place(m_editNightVisit,   x, ty + 2, ew, BH);
+                place(m_btnNightSet,      x + ew + 6, ty, sw, BH + 4);
+                place(m_btnNightRemove,   x + ew + sw + 12, ty, cw - ew - sw - 12, BH + 4);
+                ty += BH + 4 + 4;
+            }
             place(m_lblNightState, x, ty, cw, SH);
         }
 
@@ -1699,6 +1715,8 @@ private:
         setVis(m_btnGoToTonight,   t);
         setVis(m_lblTonightHdr,    t);
         setVis(m_btnNightPlan,     t);   // phase 163
+        for (HWND hh : { m_editNightLen, m_editNightVisit, m_btnNightSet, m_btnNightRemove })
+            setVis(hh, t);               // phase 182.2
         setVis(m_btnNightRun,      t);
         setVis(m_btnNightPause,    t);
         setVis(m_listNightPlan,    t);
@@ -1988,6 +2006,23 @@ public:
     }
     void SetNightPlanModel(raduk::app::NightPlanController* m) { m_nightModel = m; RefreshNightPlan(); }
 
+    // Phase 182.2: the length box beside PLAN TONIGHT; 0 is ALL.
+    void SetNightPlanLength(double minutes) {
+        if (!m_editNightLen) return;
+        wchar_t w[16];
+        if (minutes > 0.0) swprintf(w, 16, L"%.0f", minutes);
+        else               wcscpy_s(w, L"ALL");
+        SetWindowTextW(m_editNightLen, w);
+    }
+    static std::string EditText(HWND h) {
+        if (!h) return std::string();
+        wchar_t w[64] = {};
+        GetWindowTextW(h, w, 64);
+        char a[128] = {};
+        WideCharToMultiByte(CP_UTF8, 0, w, -1, a, 127, nullptr, nullptr);
+        return a;
+    }
+
     const std::vector<std::string>& NightTicked() const { return m_nightTicked; }
     bool IsNightTicked(const std::string& n) const {
         for (const auto& t : m_nightTicked) if (_stricmp(t.c_str(), n.c_str()) == 0) return true;
@@ -2053,9 +2088,49 @@ public:
 
     // The ticked targets planned from now, around the ticked passes, to
     // astronomical dawn or `maxHours` from now if that is sooner.
+    // One target's place, and the Sun's, at `jd`, from the catalogue and
+    // the site (phase 163; shared with the edits of 182.2).
+    raduk::core::NightSample NightSampleOf(const raduk::sky::SkyObject& o, double jd) const {
+        using namespace raduk::sky;
+        const double d2r = 3.14159265358979 / 180.0;
+        raduk::core::NightSample s;
+        double ra = 0, dec = 0;
+        if (!PositionAt(o, jd, ra, dec)) return s;
+        const double lst = LSTFromJD(jd);
+        s.altDeg = SkyObjectCatalog::CalcAlt(ra, dec, lst, m_lat);
+        // Azimuth from north through east, for the slew to it (163b).
+        {
+            const double ha = (lst - ra) * 15.0 * d2r, de = dec * d2r, la = m_lat * d2r;
+            const double az = std::atan2(-std::cos(de) * std::sin(ha),
+                                         std::sin(de) * std::cos(la) - std::cos(de) * std::sin(la) * std::cos(ha));
+            s.azDeg = std::fmod(az / d2r + 360.0, 360.0);
+        }
+        double sra = 0, sdec = 0;
+        SunRADec(jd, sra, sdec);
+        s.sunAltDeg = SkyObjectCatalog::CalcAlt(sra, sdec, lst, m_lat);
+        const double c = std::sin(dec * d2r) * std::sin(sdec * d2r) +
+                         std::cos(dec * d2r) * std::cos(sdec * d2r) * std::cos((ra - sra) * 15.0 * d2r);
+        s.sunSepDeg = std::acos((std::max)(-1.0, (std::min)(1.0, c))) / d2r;
+        return s;
+    }
+
+    // Phase 182.2: one target's sampler, for a visit edited by hand. With
+    // no such object every minute reads as below the horizon.
+    raduk::core::NightTargetSampler NightSamplerFor(const std::string& name) const {
+        for (const auto& o : m_catalog.Objects())
+            if (_stricmp(o.name.c_str(), name.c_str()) == 0) {
+                const raduk::sky::SkyObject copy = o;
+                return [this, copy](double jd) { return NightSampleOf(copy, jd); };
+            }
+        return [](double) { return raduk::core::NightSample{}; };
+    }
+
+    // Phase 182.2: `wantMin` gives a target's own length (0 the default,
+    // below 0 its whole window).
     raduk::core::NightPlan BuildNightPlanFor(const std::vector<std::string>& names,
                                              const raduk::core::NightPlanOptions& opt,
-                                             double maxHours = 0.0) {
+                                             double maxHours = 0.0,
+                                             std::function<double(const std::string&)> wantMin = {}) {
         using namespace raduk::sky;
         RefreshSky();
         std::vector<raduk::core::NightTarget> targets;
@@ -2066,6 +2141,7 @@ public:
                 if (_stricmp(o.name.c_str(), n.c_str()) == 0) { found = &o; break; }
             raduk::core::NightTarget t;
             t.name = found ? found->name : n;
+            if (wantMin) t.visitMin = wantMin(t.name);
             if (!found) { t.plannable = false; t.notPlannable = "not in the catalogue"; }
             else if (found->type == "Moon" || found->isLunarFeature()) {
                 t.plannable = false; t.notPlannable = "the Moon has its own map (MOON MAP)";
@@ -2075,28 +2151,9 @@ public:
             targets.push_back(t);
             objs.push_back(found);
         }
-        const double d2r = 3.14159265358979 / 180.0;
         raduk::core::NightSampler sampler = [&](int i, double jd) {
-            raduk::core::NightSample s;
             const SkyObject* o = objs[(size_t)i];
-            double ra = 0, dec = 0;
-            if (!o || !PositionAt(*o, jd, ra, dec)) return s;
-            const double lst = LSTFromJD(jd);
-            s.altDeg = SkyObjectCatalog::CalcAlt(ra, dec, lst, m_lat);
-            // Azimuth from north through east, for the slew to it (163b).
-            {
-                const double ha = (lst - ra) * 15.0 * d2r, de = dec * d2r, la = m_lat * d2r;
-                const double az = std::atan2(-std::cos(de) * std::sin(ha),
-                                             std::sin(de) * std::cos(la) - std::cos(de) * std::sin(la) * std::cos(ha));
-                s.azDeg = std::fmod(az / d2r + 360.0, 360.0);
-            }
-            double sra = 0, sdec = 0;
-            SunRADec(jd, sra, sdec);
-            s.sunAltDeg = SkyObjectCatalog::CalcAlt(sra, sdec, lst, m_lat);
-            const double c = std::sin(dec * d2r) * std::sin(sdec * d2r) +
-                             std::cos(dec * d2r) * std::cos(sdec * d2r) * std::cos((ra - sra) * 15.0 * d2r);
-            s.sunSepDeg = std::acos((std::max)(-1.0, (std::min)(1.0, c))) / d2r;
-            return s;
+            return o ? NightSampleOf(*o, jd) : raduk::core::NightSample{};
         };
         // Ticked passes, from the Passes tab, are kept clear.
         std::vector<raduk::core::NightBusy> busy;
@@ -2154,6 +2211,9 @@ public:
             raduk::core::ProbeW("[BUTTON]", paused ? L"PAUSE -> CONTINUE" : L"CONTINUE -> PAUSE");
         }
         if (!m_listNightPlan) return;
+        // 182.2: the row picked for SET stays picked across a redraw.
+        const int keepSel = ListView_GetNextItem(m_listNightPlan, -1, LVNI_SELECTED);
+        m_nightFilling = true;
         SendMessageW(m_listNightPlan, WM_SETREDRAW, FALSE, 0);
         ListView_DeleteAllItems(m_listNightPlan);
         int row = 0;
@@ -2180,6 +2240,9 @@ public:
             cell(row, 4, r.why);
             ++row;
         }
+        if (keepSel >= 0 && keepSel < row)
+            ListView_SetItemState(m_listNightPlan, keepSel, LVIS_SELECTED, LVIS_SELECTED);
+        m_nightFilling = false;
         SendMessageW(m_listNightPlan, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(m_listNightPlan, nullptr, TRUE);
     }
@@ -2963,6 +3026,14 @@ private:
         }
         m_lblNightState = Label(L"Tick planets and stars, then PLAN TONIGHT", x, tonightY, w, SH,
                                 ID_LBL_NIGHT_STATE);
+        // Phase 182.2: the plan edited from here. The length box feeds PLAN
+        // TONIGHT; the visit box and SET give the selected visit any end.
+        m_editNightLen   = Edit(L"20", x, tonightY, 40, BH, ID_EDIT_NIGHT_LEN);
+        m_editNightVisit = Edit(L"", x, tonightY, 80, BH, ID_EDIT_NIGHT_VISIT);
+        SendMessageW(m_editNightVisit, EM_SETCUEBANNER, TRUE, (LPARAM)L"min, 2h, HH:MM or ALL");
+        SendMessageW(m_editNightLen, EM_SETCUEBANNER, TRUE, (LPARAM)L"min");
+        m_btnNightSet    = Button(L"SET", x, tonightY, 40, BH + 4, ID_BTN_NIGHT_SET);
+        m_btnNightRemove = Button(L"REMOVE", x, tonightY, 40, BH + 4, ID_BTN_NIGHT_REMOVE);
 
         // Phase 116: the Passes tab.
         m_lblPassHdr = Label(L"Next 24 hours from this site", x, tonightY, w, SH);
@@ -3027,6 +3098,8 @@ private:
                 {ID_BTN_PUSHTO, "goto.pushto"}, {ID_BTN_STOP, "goto.stop"},
                 {ID_BTN_NIGHT_PLAN, "goto.night_plan"}, {ID_BTN_NIGHT_RUN, "goto.night_run"},
                 {ID_BTN_NIGHT_PAUSE, "goto.night_pause"},
+                {ID_EDIT_NIGHT_LEN, "goto.night_length"}, {ID_EDIT_NIGHT_VISIT, "goto.plan_edit"},
+                {ID_BTN_NIGHT_SET, "goto.plan_set"}, {ID_BTN_NIGHT_REMOVE, "goto.plan_remove"},
                 {ID_EDIT_JPL_TARGET, "goto.jpl_target"}, {ID_BTN_FOLLOW, "goto.follow"},
                 {ID_BTN_MOTION, "goto.motion"},
                 {ID_BTN_PASS_UPDATE, "goto.pass_update"}, {ID_BTN_PASS_TRACK, "goto.pass_track"},
@@ -3753,7 +3826,25 @@ private:
                 // Phase 163: the night plan. Everything goes through
                 // main.cpp's one command path, as Dash and scenarios do.
                 if (id == ID_BTN_NIGHT_PLAN) {
-                    if (self->m_onNightCmd) self->m_onNightCmd("PLAN", "");
+                    // 182.2: with the length box's visit length, kept.
+                    if (self->m_onNightCmd) self->m_onNightCmd("PLAN", self->EditText(self->m_editNightLen));
+                    return 0;
+                }
+                if (id == ID_BTN_NIGHT_SET || id == ID_BTN_NIGHT_REMOVE) {   // 182.2
+                    const int row = self->m_listNightPlan
+                        ? ListView_GetNextItem(self->m_listNightPlan, -1, LVNI_SELECTED) : -1;
+                    const int visit = self->m_nightModel ? self->m_nightModel->VisitOfRow(row) : -1;
+                    if (visit < 0) {
+                        self->SetStatus(L"Select a planned visit in the plan first");
+                        return 0;
+                    }
+                    if (self->m_onNightCmd) {
+                        const std::string n = std::to_string(visit + 1);
+                        if (id == ID_BTN_NIGHT_SET)
+                            self->m_onNightCmd("SET", n + " " + self->EditText(self->m_editNightVisit));
+                        else
+                            self->m_onNightCmd("REMOVE", n);
+                    }
                     return 0;
                 }
                 if (id == ID_BTN_NIGHT_RUN) {
@@ -3853,6 +3944,22 @@ private:
                             self->ShowActionPopup(self->m_listObjects, row,
                                 obj->name, obj->ra, obj->dec,
                                 alt, 0.0f, obj->magnitude);
+                        }
+                    }
+                }
+                // Phase 182.2: picking a visit in the plan puts its length
+                // in the box beside SET, to change.
+                if (hdr->hwndFrom == self->m_listNightPlan && hdr->code == LVN_ITEMCHANGED &&
+                        !self->m_nightFilling) {
+                    auto* nv = reinterpret_cast<NMLISTVIEW*>(lParam);
+                    if ((nv->uChanged & LVIF_STATE) && (nv->uNewState & LVIS_SELECTED) &&
+                        !(nv->uOldState & LVIS_SELECTED) && self->m_nightModel && self->m_editNightVisit) {
+                        const int v = self->m_nightModel->VisitOfRow(nv->iItem);
+                        const auto& plan = self->m_nightModel->Plan();
+                        if (v >= 0 && v < (int)plan.visits.size()) {
+                            wchar_t w[32];
+                            swprintf(w, 32, L"%d", plan.visits[(size_t)v].RunMin());
+                            SetWindowTextW(self->m_editNightVisit, w);
                         }
                     }
                 }
@@ -3986,6 +4093,11 @@ private:
     HWND m_btnNightPlan   = nullptr;
     HWND m_btnNightRun    = nullptr;
     HWND m_btnNightPause  = nullptr;   // 163b
+    HWND m_editNightLen   = nullptr;   // 182.2
+    HWND m_editNightVisit = nullptr;
+    HWND m_btnNightSet    = nullptr;
+    HWND m_btnNightRemove = nullptr;
+    bool m_nightFilling   = false;     // the plan list is being rebuilt
     bool m_nightPauseShown = false;
     HWND m_listNightPlan  = nullptr;
     HWND m_lblNightState  = nullptr;

@@ -1540,8 +1540,10 @@ every control, from the Help, with a CI ratchet) are merged. The order:
    zoom. Its results gate 3 and 4.
 3. **182, RUNS from GoTo (the owner, 2026-11-30): 182.0 and 182.1 written
    (3.3.128).** GOTO + RUNS with a stop rule (N runs, minutes, a clock time,
-   or until the sky window falls, optionally on poor seeing). 182.2: the
-   night plan by window, and Dash parity.
+   or until the sky window falls, optionally on poor seeing). 182.2 written
+   (3.3.129, the owner, 2026-12-05): tonight's plan edited from the Tonight
+   tab and Dash, runs as long as asked. 182.3: a visit that ends when its
+   window falls, and the GoTo row's controls in Dash.
 3b. **178.4, the tour's leftovers.** Works from the tour's `fit.txt` and
    contact sheet; waits on 2.
 4. **179 A3 (tag the Alpha) and the README and Wiki rewritten by evidence**

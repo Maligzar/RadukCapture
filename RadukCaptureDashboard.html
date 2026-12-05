@@ -1228,7 +1228,8 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
         </div>
         <div id="rcNightTicked" style="display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px"></div>
         <div class="rc-btn-row" style="padding:0 0 4px">
-          <button class="rc-ctrl-btn amber" id="rcNightPlan"  onclick="rcSendCmd('nightplan','PLAN')"  title="Place each ticked target in its GOOD or PRIME time">PLAN</button>
+          <input id="rcNightLen" title="Minutes each visit runs (90, 2h), or ALL for its whole window. Kept for the next PLAN." placeholder="min" style="width:44px;flex:none;background:var(--d-panel);color:var(--d-text);border:1px solid var(--d-border);border-radius:4px;text-align:center">
+          <button class="rc-ctrl-btn amber" id="rcNightPlan"  onclick="rcNightPlanNow()"  title="Place each ticked target in its GOOD or PRIME time, for the length beside it">PLAN</button>
           <button class="rc-ctrl-btn green" id="rcNightRun"   onclick="rcSendCmd('nightplan','RUN')"   title="Run the plan, or stop it" style="flex:2">&#9654; RUN</button>
           <button class="rc-ctrl-btn cyan"  id="rcNightPause" onclick="rcSendCmd('nightplan','PAUSE')" title="Pause to stay on the target as long as you like; CONTINUE plans the rest again from the sky then">PAUSE</button>
           <button class="rc-ctrl-btn red"   id="rcNightClear" onclick="rcSendCmd('nightplan','CLEAR')" title="Untick everything and forget the plan">CLEAR</button>
@@ -2892,6 +2893,17 @@ function rcNightEsc(t) {
   return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function rcNightId(name) { return String(name).replace(/[^A-Za-z0-9]/g, '_'); }
+// Phase 182.2: PLAN with the length box, and a visit's runs set by hand.
+function rcNightPlanNow() {
+  const len = document.getElementById('rcNightLen');
+  const v = len ? len.value.trim() : '';
+  rcSendCmd('nightplan', v ? 'PLAN ' + v : 'PLAN');
+}
+function rcNightSetVisit(n) {
+  const box = document.getElementById('rcNightV_' + n);
+  const v = box ? box.value.trim() : '';
+  if (v) rcSendCmd('nightplan', 'SET ' + n + ' ' + v);
+}
 function rcNightTickPicked() {
   const sel = document.getElementById('rcNightPick');
   if (sel && sel.value) rcSendCmd('nightplan', 'TICK ' + sel.value);
@@ -2908,6 +2920,11 @@ function rcUpdateNightPlan(data) {
   if (run) run.textContent = data.nightplan_running ? '■ STOP' : '▶ RUN';
   const pause = document.getElementById('rcNightPause');
   if (pause) pause.textContent = data.nightplan_paused ? 'CONTINUE' : 'PAUSE';
+  const lenBox = document.getElementById('rcNightLen');
+  if (lenBox && data.nightplan_visit_min !== undefined && document.activeElement !== lenBox) {
+    const want = data.nightplan_visit_min > 0 ? String(Math.round(data.nightplan_visit_min)) : 'ALL';
+    if (lenBox.dataset.shown !== want) { lenBox.value = want; lenBox.dataset.shown = want; }
+  }
   const sect = document.getElementById('rcNightSection');
   if (sect) sect.dataset.running = data.nightplan_running ? '1' : '0';
   if (sect) sect.dataset.paused = data.nightplan_paused ? '1' : '0';
@@ -2940,14 +2957,18 @@ function rcUpdateNightPlan(data) {
   }
 
   const rows = data.nightplan_rows || '';
-  const key = rows + '#' + data.nightplan_target;
-  if (key !== rcNightRowsKey) {
+  // 182.2: a visit can be edited while the plan is not running (paused:
+  // its length is kept for CONTINUE). Typing in a box holds the redraw.
+  const editable = !data.nightplan_running || data.nightplan_paused;
+  const key = rows + '#' + data.nightplan_target + '#' + editable;
+  const typing = document.activeElement && /^rcNightV_/.test(document.activeElement.id || '');
+  if (key !== rcNightRowsKey && !typing) {
     rcNightRowsKey = key;
     const box = document.getElementById('rcNightRows');
     if (box) {
       const list = rows ? rows.split(';') : [];
       box.innerHTML = list.map((r, i) => {
-        const [slew, runs, name, why, state] = r.split('|');
+        const [slew, runs, name, why, state, visit] = r.split('|');
         const planned = state !== 'not planned';
         const active = planned && name === data.nightplan_target;
         const cls = !planned ? 'rv-dim' : /^done/.test(state) ? 'rv-green' : /^skipped/.test(state) ? 'rv-amber' : 'rv';
@@ -2955,7 +2976,16 @@ function rcUpdateNightPlan(data) {
                `style="padding:2px 0;border-bottom:1px solid var(--d-border)${active ? ';box-shadow:inset 3px 0 0 var(--d-accent)' : ''}">` +
                `<span class="${cls}">${rcNightEsc(name)}</span> ` +
                (planned ? `<span class="rk">${rcNightEsc(runs)}</span>` : '') +
-               `<div class="rk" style="font-size:10px">${rcNightEsc(why)} &middot; ${rcNightEsc(state)}</div></div>`;
+               `<div class="rk" style="font-size:10px">${rcNightEsc(why)} &middot; ${rcNightEsc(state)}</div>` +
+               (visit && editable
+                 ? `<div class="rc-btn-row" style="padding:2px 0 0;gap:4px" data-visit="${rcNightEsc(visit)}">` +
+                   `<input id="rcNightV_${rcNightEsc(visit)}" placeholder="min, 2h, HH:MM or ALL" title="How long ${rcNightEsc(name)}'s runs go on: minutes from its first run, an end time, or ALL until the next visit" ` +
+                   `onkeydown="if(event.key==='Enter')rcNightSetVisit('${rcNightEsc(visit)}')" ` +
+                   `style="flex:2;min-width:0;background:var(--d-panel);color:var(--d-text);border:1px solid var(--d-border);border-radius:4px">` +
+                   `<button class="rc-ctrl-btn amber" style="flex:none;padding:2px 8px" id="rcNightSet_${rcNightEsc(visit)}" onclick="rcNightSetVisit('${rcNightEsc(visit)}')" title="Set ${rcNightEsc(name)}'s runs to this">SET</button>` +
+                   `<button class="rc-ctrl-btn red" style="flex:none;padding:2px 8px" id="rcNightRm_${rcNightEsc(visit)}" onclick="rcSendCmd('nightplan','REMOVE ${rcNightEsc(visit)}')" title="Take ${rcNightEsc(name)} out of the plan">&#10005;</button></div>`
+                 : '') +
+               `</div>`;
       }).join('') || '<div class="rk">tick planets or stars, then PLAN</div>';
     }
   }

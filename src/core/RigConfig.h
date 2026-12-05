@@ -254,8 +254,13 @@ struct RigConfig {
     // overhead of slew + lock + focus, then this much imaging. The Sun
     // limit is off at 90 (daylight allowed); the Sun distance is safety.
     // Starting figures, not measured.
+    // Phase 182.2: 0 asks for each target's whole window; no upper cap but
+    // a day. PLAN TONIGHT's length box writes it.
     float       nightPlanVisitMin     = 20.0f;
     float       nightPlanMinVisitMin  = 5.0f;
+    // Phase 182.2: a visit's RUNS go on for its whole slot (1), rather than
+    // stopping after AutorunRuns runs (0, as before 3.3.129).
+    bool        nightPlanRunsFill     = true;
     float       nightPlanSettleSec    = 20.0f;   // after a slew; the slew itself at SatSlewDegPerSec
     float       nightPlanLockSec      = 180.0f;
     float       nightPlanFocusSec     = 120.0f;
@@ -627,6 +632,7 @@ struct RigConfig {
         wf("NightPlanSunAvoidDeg", nightPlanSunAvoidDeg);
         wf("NightPlanPassMarginSec", nightPlanPassMarginSec);
         wf("NightPlanHours", nightPlanHours);
+        wf("NightPlanRunsFill", nightPlanRunsFill ? 1 : 0);
         wf("AutorunSeeingPct", autorunSeeingPct);
         wf("AutorunSeeingHoldSec", autorunSeeingHoldSec);
         wf("AutorunPrimeDeferMin", autorunPrimeDeferMin);
@@ -855,9 +861,13 @@ private:
         auto clampF = [](float v, float lo, float hi, float dflt) {
             return (v >= lo && v <= hi) ? v : dflt;   // NaN fails both
         };
-        cfg.nightPlanVisitMin    = clampF((float)rf("NightPlanVisitMin", cfg.nightPlanVisitMin), 2.0f, 240.0f, 20.0f);
+        // Phase 182.2: 0 is the whole window; the old 240-minute cap is gone.
+        cfg.nightPlanVisitMin    = clampF((float)rf("NightPlanVisitMin", cfg.nightPlanVisitMin), 0.0f, 1440.0f, 20.0f);
+        if (cfg.nightPlanVisitMin > 0.0f && cfg.nightPlanVisitMin < 1.0f) cfg.nightPlanVisitMin = 1.0f;
         cfg.nightPlanMinVisitMin = clampF((float)rf("NightPlanMinVisitMin", cfg.nightPlanMinVisitMin), 1.0f, 240.0f, 5.0f);
-        if (cfg.nightPlanMinVisitMin > cfg.nightPlanVisitMin) cfg.nightPlanMinVisitMin = cfg.nightPlanVisitMin;
+        if (cfg.nightPlanVisitMin > 0.0f && cfg.nightPlanMinVisitMin > cfg.nightPlanVisitMin)
+            cfg.nightPlanMinVisitMin = cfg.nightPlanVisitMin;
+        cfg.nightPlanRunsFill    = rf("NightPlanRunsFill", cfg.nightPlanRunsFill ? 1 : 0) != 0.0;
         cfg.nightPlanSettleSec   = clampF((float)rf("NightPlanSettleSec", cfg.nightPlanSettleSec), 0.0f, 600.0f, 20.0f);
         cfg.nightPlanLockSec     = clampF((float)rf("NightPlanLockSec", cfg.nightPlanLockSec), 0.0f, 1800.0f, 180.0f);
         cfg.nightPlanFocusSec    = clampF((float)rf("NightPlanFocusSec", cfg.nightPlanFocusSec), 0.0f, 1800.0f, 120.0f);

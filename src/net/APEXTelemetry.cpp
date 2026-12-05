@@ -93,6 +93,7 @@ std::string APEXTelemetry::ToJSON() const {
     j << "\"nightplan_ticked\":"     << jsonStr(nightplan_ticked) << ",";
     j << "\"nightplan_candidates\":" << jsonStr(nightplan_candidates) << ",";
     j << "\"nightplan_rows\":"       << jsonStr(nightplan_rows) << ",";
+    j << "\"nightplan_visit_min\":"  << nightplan_visit_min << ",";   // 182.2
     j << "\"park_state\":"   << jsonStr(park_state) << ",";
     j << "\"park_reason\":"  << jsonStr(park_reason) << ",";
     j << "\"park_set\":"     << (park_set ? "true" : "false") << ",";
