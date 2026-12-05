@@ -24,7 +24,10 @@ judgment about quality: see
 > puts them under evidentiary pressure. The coherence argument survives.
 > The competitive position does not.
 
-Researched **18 October 2026**, and not re-checked since: read every
+> **Progress, 5 December 2026:** RadukCapture rescored at roughly **5.95**,
+> still fourth. See [What has changed since this was written](#what-has-changed-since-this-was-written).
+
+Researched **18 October 2026**, and the competitors not re-checked since: read every
 version number, release date, and price below as a statement about that
 date rather than about today, and read the
 [limitations section](#what-this-comparison-could-not-establish) before
@@ -486,38 +489,68 @@ them requires inventing anything.
 ## What has changed since this was written
 
 This page is a snapshot dated 18 October 2026 and the analysis above is
-left as it was. What follows is what the project did about it, so a
-reader is not misled by recommendations that have since been taken.
+left as it was. What follows is what the project did about it, re-checked
+against the tree on **5 December 2026** at version 3.3.128 (stage alpha,
+tag `v3.3.125-alpha.1`). Evidence levels are quoted from
+`docs/PHASE-STATUS.md`. **The competitors were not re-researched**, so
+their scores are still October's.
 
-**Six of the seven Tier 5 phases are on `master`.** Of the five
-ranking-movers listed above: the camera and focuser now have interfaces
-and the callers were migrated onto them (items 2 and 7), the generic
-ASCOM path is reachable via `AscomProgId` (item 2), the hardcoded `D:/`
-paths and the CMake 4.2 floor are gone (item 3), the SER trailer stamps
-the midpoint of integration (item 5), and the WebSocket command path
-requires a token (item 6).
+**The score moved from 5.15 to roughly 5.95, still fourth**, now 0.10
+behind ASICap. Five of the seven recommendations were acted on, but the two
+worth the most points were the two that needed no code, and neither
+happened: the real camera is still unmeasured over real USB, and there is
+still no installer or binary. Most of the work since went into planetary
+depth, the criterion this page said was already strong. No feature is yet
+marked measured on the sky ([Feature Status](Feature-Status): 1
+rig-tested, 41 emulator-tested, 35 written and untested, 13 planned).
 
-**Three things the page recommended have NOT happened**, and they are the
-three that matter most to the score:
+| # | Recommendation | What it became | Evidence | Still owes |
+|---|---|---|---|---|
+| 1 | Measure the real camera | Phase 146: a drop ledger and `ser_drop_audit` account for every frame not kept | 146.0 and 146.1 `WRITTEN` (3.3.3) | **146.2, the owner's indoor runs.** No sky needed |
+| 2 | Camera and focuser interfaces; generic ASCOM | P5.2 `ICamera`/`IFocuser` load-bearing; P5.3 `AscomProgId` pins any driver. QHY (159) and Player One (160) planned | `GATED (bench) 2026-10-30` | A second camera brand actually running |
+| 3 | Installer, releases, paths, CMake floor | Paths through `Paths.h`; CMake 3.21; old releases deleted and `v3.3.125-alpha.1` published 2026-11-29 as a source-only pre-release | P5.4 `PARTIAL`; P5.5 `MEASURED (bench)`; phase 179 A1-A3 | The installer, and a binary on a release |
+| 4 | Relicense | The owner kept PolyForm Noncommercial | P5.7 `DECIDED 2026-11-01` | Nothing; closed by choice |
+| 5 | Mid-exposure SER timestamps | The trailer stamps the midpoint of integration | P5.1 `GATED (bench) 2026-10-30` | One SER opened in WinJUPOS |
+| 6 | Fuzz the WebSocket parser; token | Fuzzed under AddressSanitizer, token on every connection; tokenless LAN clients may only stop things (154.0a) | P5.6 `WIRED (emu)`; 154.0a `GATED (bench)` | One remote stop seen to end a recording |
+| 7 | FITS before AVI | Phase 106: a FITS cube per run with per-frame `MJD_MID` and sharpness. AVI (147) and TIFF (148) planned | 106 `MEASURED (bench)` write path | A FITS from a real camera |
 
-- **The real camera has still not been measured over real USB.** Item 1,
-  the single biggest weighted gain, and it needs a clear night rather
-  than code.
-- **The licence is undecided.** Item 4 remains open.
-- **The installer and tagged releases** are untouched; only the paths half
-  of distribution was done.
+Beyond the seven: **CI now exists** (`.github/workflows/build.yml` builds
+both configurations on `windows-latest` and runs the bench) and `tests/`
+holds 200 test sources against October's 13. Bundled tools run from the
+command line as `RadukCapture.exe --tool <name>` (phase 177). Autofocus
+gained an HFD-plus-edge two-stage sweep (145, 167), still planetary rather
+than a star FWHM aid. Plugins, scripting, polar alignment, multi-camera, and
+a guide camera are unchanged.
 
-**What the work does not yet prove.** A second camera brand is permitted
-rather than demonstrated: `EnumerateCameras` asks one backend because one
-exists. And every Tier 5 phase is recorded as `GATED (mingw+wine)` rather
-than MSVC, which is honest evidence and not the project's own gate.
+| Criterion (weight) | Oct 18 | Dec 5 | Why |
+|---|---:|---:|---|
+| Throughput (25) | 6 | 6 | Better accounting, still no real-camera number |
+| Output (20) | 8 | 9 | Midpoint stamps, FITS cube, drop ledger; bench evidence |
+| Planetary depth (15) | 7 | 8 | Many new aids, none sky-proven; two field reports found defects |
+| Hardware (15) | 1 | 3 | Generic ASCOM for mounts; one camera and focuser brand |
+| Distribution (15) | 1 | 2 | Paths, CMake, CI, alpha tag; no installer or binary |
+| Language (10) | 7 | 7 | Network listener fuzzed and authenticated |
+| **Weighted** | **5.15** | **5.95** | |
 
-Two defects in this page's own evidence surfaced later and are worth
-recording. The ASCOM finding was wrong, inherited from a stale wiki label
-(see [Documentation drift, named](#documentation-drift-named)). And
-building under a stricter toolchain than MSVC found `AIContextBuilder.h`
-using `uint32_t` with no `<cstdint>`, and the emulator stub calling a
-field `IsColor` where the SDK calls it `IsColorCam`.
+That rescore applies the October rubric by judgment rather than measuring
+anything new, so read it with medium confidence. The full mapping, and the
+corrections below, are in `reports/Astronomy capture software comparison.md`
+under "Progress since 18 October 2026".
+
+**What moves it now**, none of which needs code: run 146.2 indoors (worth
+about +0.5, enough to pass ASICap); attach a binary to the alpha release
+(the license does not cap distribution, since SharpCap is proprietary and
+scores 9); run one non-ZWO device end to end; and open one midpoint SER in
+WinJUPOS.
+
+**Corrections to this page's own evidence.** "No tags, no releases" was
+wrong when written: v1.1.2 (2026-07-11) and v2.0 (2026-10-12) existed, and
+v3.0 followed on 2026-11-02; all three were later deleted by the owner under
+phase 179. The ASCOM finding was wrong, inherited from a stale wiki label
+(see [Documentation drift, named](#documentation-drift-named)). And building
+under a stricter toolchain than MSVC found `AIContextBuilder.h` using
+`uint32_t` with no `<cstdint>`, and the emulator stub calling a field
+`IsColor` where the SDK calls it `IsColorCam`.
 
 ---
 
@@ -531,9 +564,10 @@ that the mount backend already works and is preferred at startup while
 `DeviceHub` and the simulators are what is excluded; distribution split out
 of the very-hard phase 20, which is where it had been parked and is why it
 never moved; the CMake 4.2 floor; WebSocket fuzzing and authentication; and
-the PolyForm Noncommercial versus MPL-2.0 license decision. P5.6 sits in
-the live queue at position 5 on its safety dimension, and P5.7 is held out
-of the queue as an owner decision rather than an engineering task. The tier
+the PolyForm Noncommercial versus MPL-2.0 license decision. P5.6 sat in
+the live queue at position 5 on its safety dimension, and P5.7 was held out
+of the queue as an owner decision, since made: PolyForm Noncommercial stays
+(2026-11-01). The tier
 is not reproduced here: read it in `docs/ROADMAP-Next.md`, and see
 [Roadmap and Phase History](Roadmap-and-Phase-History) for how the tiers
 are organized and what the phase record already holds.
@@ -623,6 +657,12 @@ tried first**, since corrected under P5.3.
 > build and falls back to NexStar direct, and CPWI is the first preferred
 > ProgID rather than a blacklisted one. Those pages are left unamended
 > because correcting the label alone would contradict the prose around it.
+
+Drift is now structurally contained, since `docs/PHASE-STATUS.md` is the
+only place status is asserted and [Feature Status](Feature-Status) is
+generated from it with a CI check. Hand-written prose still drifts: on
+5 December 2026 the Help's Phase History still read "The current version is
+v3.1" at 3.3.128, corrected in 3.3.129.
 
 Every prose number and every status label in this project needs checking
 against the tree before it is repeated.
