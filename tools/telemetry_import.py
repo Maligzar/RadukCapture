@@ -77,18 +77,22 @@ CREATE TABLE IF NOT EXISTS selftest (id INTEGER PRIMARY KEY, session_id INTEGER,
 CREATE TABLE IF NOT EXISTS confirmation (id INTEGER PRIMARY KEY, night TEXT, phase TEXT, mark TEXT, json TEXT, source TEXT, UNIQUE (night, phase, mark, json));
 CREATE TABLE IF NOT EXISTS sky_night (night TEXT PRIMARY KEY, version TEXT, json TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS sample (id INTEGER PRIMARY KEY, run_file TEXT, kind TEXT, path TEXT, sha256 TEXT, UNIQUE (run_file, kind, path));
+CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS import_source (path TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, imported_utc_ms INTEGER, rows INTEGER);
 CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_focus_t ON focus_sweep (target, t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_pointing_t ON pointing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_track_t ON track_sample (t_utc_ms);
+CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);
 """
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # Must equal kMigrations in src/core/Telemetry.h (--check). Only appended to.
 MIGRATIONS = {
     2: "ALTER TABLE eaf_move ADD COLUMN from_pos INTEGER; ALTER TABLE eaf_move ADD COLUMN leg INTEGER; ALTER TABLE eaf_move ADD COLUMN result TEXT; ALTER TABLE lock_event ADD COLUMN target TEXT;",
+    3: "CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT); CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);",
 }
 
 TABLES_WITH_SOURCE = ("session", "run", "drop_ledger", "seeing", "runs_baseline", "focus_sweep",

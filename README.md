@@ -278,7 +278,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 56 |
+| Emulator-tested | 57 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -287,6 +287,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 197 | USB telemetry: what is plugged in, where, and whether it causes trouble | Emulator-tested | NEW | gated 1, written 1 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 2 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Emulator-tested | NEW | gated 2 |
 | 194 | Focus by ear | Emulator-tested | NEW | gated 1 |

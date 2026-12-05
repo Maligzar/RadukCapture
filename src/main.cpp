@@ -20,6 +20,8 @@
 
 #include <winsock2.h>    // must be first — before windows.h
 #include <windows.h>
+#include <array>
+#include <deque>
 #include <shellapi.h>
 #include <shellscalingapi.h>  // SetProcessDpiAwarenessContext — must be after windows.h
 #include <commdlg.h>          // phase 48: the recall file picker (LEAN_AND_MEAN leaves it out)
@@ -171,6 +173,7 @@
 #include "core/RunsBaseline.h"
 #include "core/TelemetryRecords.h"   // phase 196.0: telemetry.db rows
 #include "core/TelemetrySqlite.h"    // phase 196.0: the store, sqlite3.dll
+#include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
 #include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
 #include "core/SeeingMonitor.h"
@@ -1977,6 +1980,18 @@ static int RunApp(bool useEmulator) {
                     focuser.IsOpen()    ? &focuser : nullptr,
                     mount && mount->IsConnected() ? mount : nullptr);
     controls.SnapToMainWindow();
+
+    // ── Phase 197.0: USB telemetry ────────────────────────────
+    // What is plugged in, where, what drives it, and the stand-ins for
+    // trouble (core/UsbTelemetry.h). The scan runs on the monitor's own
+    // thread; the readout block below copies its latest snapshot once a
+    // second. It runs in the emulator too (the host's real USB tree is
+    // read, never written); telemetry rows are only written with a store,
+    // which the emulator never opens.
+    namespace usbt = raduk::core::usb;
+    usbt::UsbMonitor usbMonitor;
+    usbMonitor.Start();
+
     // Phase 88: the sliders start from hardcoded constants, so after a
     // restore the camera and the panel would have disagreed on every
     // value -- and nudging a slider then wrote its stale number back to
@@ -11254,6 +11269,123 @@ static int RunApp(bool useEmulator) {
                 }
             }
 
+            // Phase 197.0: USB telemetry, once a second: the snapshot's
+            // changes to the log and telemetry.db, the stand-ins measured,
+            // the advice and the device lines to the CAMERA tab.
+            {
+                static tel::Every usbEvery(1000);
+                static usbt::DropBurstCorrelator usbBurst;
+                static usbt::ChurnTracker usbChurn;
+                static std::vector<usbt::Node> usbPrev;
+                static unsigned usbGen = 0;
+                static bool usbFirst = true;
+                static std::string usbAdvice, usbScanError;
+                static long long lastDrops = -1, lastFrames = -1, lastErrs = -1, lastBytes = -1;
+                static std::deque<std::array<long long, 3>> usbMinute;   // frames, drops, errors a second
+                const long long steadyMs = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    now.time_since_epoch()).count();
+                if (usbEvery.Due(steadyMs)) {
+                    const bool rec = capturer.IsRecording();
+                    usbMonitor.SetQuiet(rec);
+                    auto delta = [](long long v, long long& last) {
+                        const long long d = (last < 0 || v < last) ? 0 : v - last;   // a reset counts as 0
+                        last = v;
+                        return d;
+                    };
+                    const auto& cs = capture.Stats();
+                    const long long dDrops  = delta((long long)cs.droppedFrames.load(), lastDrops);
+                    const long long dFrames = delta((long long)cs.framesCaptured.load(), lastFrames);
+                    const long long dErrs   = delta((long long)(cs.errors.load() + cs.timeouts.load()), lastErrs);
+                    const long long dBytes  = delta((long long)capturer.BytesWritten(), lastBytes);
+                    if (rec) usbBurst.AddSecond(dDrops, dBytes);
+                    else     usbBurst.Reset();
+                    usbMinute.push_back({ dFrames, dDrops, dErrs });
+                    while (usbMinute.size() > 60) usbMinute.pop_front();
+
+                    const std::string mountPort =
+                        (!useEmulator && mountProxy.IsConnected()) ? mountProxy.ConnectionId() : std::string();
+                    const unsigned gen = usbMonitor.Generation();
+                    if (gen != usbGen) {
+                        usbGen = gen;
+                        usbt::UsbMonitor::Snapshot snap = usbMonitor.Get();
+                        for (auto& n : snap.nodes) n.role = usbt::Classify(n, mountPort);
+                        const auto ci = usbt::ControllerIndex(snap.nodes);
+                        auto ctrlOf = [&](const usbt::Node& n) {
+                            auto it = ci.find(n.rootId);
+                            return it == ci.end() ? 0 : it->second;
+                        };
+                        const long long t = tel::UtcMsNow();
+                        if (snap.error != usbScanError) {
+                            usbScanError = snap.error;
+                            if (!snap.error.empty()) {
+                                Log("[USB] scan failed: %s\n", snap.error.c_str());
+                                if (telemetryStore) tel::Emit(usbt::EventRow("scan_error", nullptr, snap.error, t, tel::SessionId()));
+                            }
+                        }
+                        if (usbFirst) {
+                            usbFirst = false;
+                            for (const auto& n : snap.nodes) {
+                                Log("[USB] %s\n", usbt::LogLine(n, ctrlOf(n)).c_str());
+                                if (telemetryStore) tel::Emit(usbt::DeviceRow(n, ctrlOf(n), t, tel::SessionId()));
+                            }
+                        } else {
+                            const usbt::Diff d = usbt::Compare(usbPrev, snap.nodes);
+                            for (const auto& n : d.arrived) {
+                                Log("[USB] plugged in: %s\n", usbt::LogLine(n, ctrlOf(n)).c_str());
+                                if (telemetryStore) {
+                                    tel::Emit(usbt::DeviceRow(n, ctrlOf(n), t, tel::SessionId()));
+                                    tel::Emit(usbt::EventRow("arrive", &n, usbt::WhereText(n, ctrlOf(n)), t, tel::SessionId()));
+                                }
+                            }
+                            for (const auto& n : d.removed) {
+                                usbChurn.Removed(n, steadyMs);
+                                Log("[USB] unplugged: %s %s\n", usbt::RoleName(n.role), n.name.c_str());
+                                if (telemetryStore) tel::Emit(usbt::EventRow("remove", &n, "", t, tel::SessionId()));
+                            }
+                            for (const auto& [n, what] : d.changed) {
+                                Log("[USB] changed: %s %s: %s\n", usbt::RoleName(n.role), n.name.c_str(), what.c_str());
+                                if (telemetryStore) {
+                                    tel::Emit(usbt::DeviceRow(n, ctrlOf(n), t, tel::SessionId()));
+                                    tel::Emit(usbt::EventRow("change", &n, what, t, tel::SessionId()));
+                                }
+                            }
+                        }
+                        usbPrev = std::move(snap.nodes);
+                    }
+
+                    usbChurn.Trim(steadyMs);
+                    usbt::Inputs in;
+                    in.nodes = usbPrev;
+                    in.mountPort = mountPort;
+                    in.cameraOpen = cam.IsOpen();
+                    in.focuserOpen = focuser.IsOpen();
+                    in.emulator = useEmulator;
+                    in.recording = rec;
+                    in.cameraFps = cs.fps.load();
+                    in.frameBytes = (double)roiWidth * roiHeight * (roiBits == 16 ? 2.0 : 1.0);
+                    in.usbPercent = controls.UsbPercent();
+                    for (const auto& m : usbMinute) {
+                        in.framesLastMin += m[0];
+                        in.dropsLastMin  += m[1];
+                        in.errorsLastMin += m[2];
+                    }
+                    in.burst = usbBurst.Evaluate();
+                    in.churn = &usbChurn;
+                    in.nowMs = steadyMs;
+                    const usbt::Verdict v = usbt::Analyze(in);
+                    if (v.advice != usbAdvice) {
+                        usbAdvice = v.advice;
+                        Log("[USB] advice: %s\n", v.advice.c_str());
+                        if (telemetryStore && v.worst >= usbt::Sev::Watch)
+                            tel::Emit(usbt::EventRow("advice", nullptr, v.advice, tel::UtcMsNow(), tel::SessionId()));
+                    }
+                    std::vector<std::pair<std::wstring, int>> lines;
+                    for (const auto& l : usbt::PanelLines(in, v, 66, ControlPanel::kUsbLines))
+                        lines.push_back({ raduk::core::ToWide(l.text), (int)l.tone });
+                    controls.SetUsbLines(lines);
+                }
+            }
+
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
             altAzDrain();   // phase 176.2
@@ -12542,6 +12674,7 @@ static int RunApp(bool useEmulator) {
     }
     // ── Cleanup ────────────────────────────────────────────────
     Log("\nShutting down...\n");
+    usbMonitor.Stop();   // phase 197.0: joins its thread; nothing reads it after this
     gotoPanel.StopSatellite("closing");
     slog.System("Shutdown");
 
