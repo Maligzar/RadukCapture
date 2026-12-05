@@ -59,7 +59,7 @@ inline constexpr Tip kTips[] = {
     {"moon.section", "A section: green is captured, an amber outline is wanted and in sunlight now. Click to pick it for GOTO, MARK or CLEAR.", "Toolbar (top strip)"},
     {"moon.start", "START: captures every wanted section in sunlight in turn: slew, lock, focus when due, record. Press again to stop. Ctrl+Shift+Y.", "Toolbar (top strip)"},
     {"moon.view", "The Moon map: tonight's Moon, lit by tonight's Sun, with the project's sections over it. Scroll to zoom, drag to pan, Home shows the whole Moon.", "Toolbar (top strip)"},
-    {"mount.align", "ALIGN: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first.", "Mount Controller (Floating Panel)"},
+    {"mount.align", "ALIGN: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included.", "Mount Controller (Floating Panel)"},
     {"mount.jog", "N / S / E / W: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same.", "Mount Controller (Floating Panel)"},
     {"mount.locate", "LOCATE: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, with the mount still and no target in view.", "Mount Controller (Floating Panel)"},
     {"mount.motion", "Motion plot: where the scope actually moved over the last ten seconds, and how fast. CAMERA uses the planet in the image; MOUNT means the planet is out of the frame.", "Motion plot (v1.2.1)"},

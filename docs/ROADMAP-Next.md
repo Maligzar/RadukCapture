@@ -1541,7 +1541,7 @@ every control, from the Help, with a CI ratchet) are merged. The order:
 3. **182, RUNS from GoTo (the owner, 2026-11-30): 182.0 and 182.1 written
    (3.3.128).** GOTO + RUNS with a stop rule (N runs, minutes, a clock time,
    or until the sky window falls, optionally on poor seeing). 182.2 written
-   (3.3.129, the owner, 2026-12-05): tonight's plan edited from the Tonight
+   (3.3.130, the owner, 2026-12-05): tonight's plan edited from the Tonight
    tab and Dash, runs as long as asked. 182.3: a visit that ends when its
    window falls, and the GoTo row's controls in Dash.
 3b. **178.4, the tour's leftovers.** Works from the tour's `fit.txt` and
@@ -2682,8 +2682,8 @@ this round:
   (the lowest reading per window) instead. Once, from minute 192 to 201,
   memory stayed at the recording level for ten samples instead of one.
   Report: `reports\soak_20261129_115408.txt`.
-- **Uranus has no ALIGN option** (the owner, 2026-11-24; noted, not yet
-  coded). The ALIGN list that feeds the pointing map offers bright stars
+- **Uranus has no ALIGN option** (the owner, 2026-11-24). **Done 3.3.129**:
+  Uranus and Neptune are in the ALIGN list (Mercury is not; ask if wanted). The ALIGN list that feeds the pointing map offers bright stars
   and some planets but not Uranus, so a night spent on Uranus cannot add
   points to the map or improve its accuracy. Wanted: any solar-system
   target the app can compute (Uranus, Neptune, and the rest) offered for
