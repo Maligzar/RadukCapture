@@ -180,6 +180,15 @@ def pr_guard(root, base):
         if current == "src/Version.h" and re.match(r'\s*#define\s+RADUK_VERSION_[AW]\s+L?"\d', body):
             bad.append("src/Version.h: a literal version is back (%s). PATCH is counted from git now; "
                        "keep master's src/Version.h." % body.strip())
+    # The switch from hand-written versions (PR 297): the first counted
+    # number must be above the last literal one, or versions run backwards.
+    base_vh = _git(root, "show", "%s:src/Version.h" % base) or ""
+    lit = re.search(r'#define\s+RADUK_VERSION_A\s+"(\d+\.\d+\.\d+)"', base_vh)
+    if lit and "RADUK_PATCH_ZERO_COUNT" in (_git(root, "show", "HEAD:src/Version.h") or ""):
+        mine = version_of_commit(root, "HEAD")
+        if mine and vkey(mine) <= vkey(lit.group(1)):
+            bad.append("src/Version.h: merged now this builds as %s, not above %s on the base. Lower "
+                       "RADUK_PATCH_ZERO_COUNT so the count starts above it." % (mine, lit.group(1)))
     for b in bad:
         print("::error::" + b)
     if not bad:

@@ -28,7 +28,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # 2026-12-05: no pull request writes a version any more. Until 3.3.160
+      # 2026-12-05: no pull request writes a version any more. Until 3.3.164
       # each one bumped src/Version.h and added a numbered row to the Help's
       # Phase History, so every merge conflicted every other open PR and sent
       # it back through this two-hour job. Now PATCH comes from git and a PR

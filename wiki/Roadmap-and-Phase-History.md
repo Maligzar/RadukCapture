@@ -265,19 +265,20 @@ and warns; the observer unwinds.
 ## Where the version is declared
 
 **MAJOR and MINOR in `src/Version.h`; PATCH counted from git** (from
-2026-12-05, after 3.3.160).
+2026-12-05, after 3.3.164; the count starts at 3.3.169, above
+numbers open PRs had already claimed).
 
 ```c
 #define RADUK_VERSION_MAJOR     3
 #define RADUK_VERSION_MINOR     3
-#define RADUK_PATCH_ZERO_COUNT  270
+#define RADUK_PATCH_ZERO_COUNT  263
 ```
 
 PATCH is the number of commits on `master`'s first-parent line, minus
 `RADUK_PATCH_ZERO_COUNT`. Every merge adds one first-parent commit, so every
 merged pull request still gets its own, higher number, which was the owner's
 rule of 2026-11-12. What changed is that no pull request writes it. Until
-3.3.160 each PR bumped a literal in `Version.h` and added a numbered row to
+3.3.164 each PR bumped a literal in `Version.h` and added a numbered row to
 the Help's Phase History; two open PRs always conflicted on both, and each
 merge sent every other PR back through the two-hour Windows CI.
 
@@ -298,9 +299,9 @@ includes. It also expands `src/RadukCapture.rc.in` as before:
 
 | Consumer | Gets | Form |
 |----------|------|------|
-| Title bar | `RADUK_VERSION_W` and the build tag, plus `main.cpp`'s compile timestamp | `3.3.161`, or `3.3.161+2.ab12cd3` |
-| Log's first line | the same, plus the commit | `3.3.161 alpha (commit ab12cd3, ...)` |
-| Sky sessions, confirmations, telemetry | `RADUK_VERSION_A`, the plain number | `3.3.161` |
+| Title bar | `RADUK_VERSION_W` and the build tag, plus `main.cpp`'s compile timestamp | `3.3.169`, or `3.3.169+2.ab12cd3` |
+| Log's first line | the same, plus the commit | `3.3.169 alpha (commit ab12cd3, ...)` |
+| Sky sessions, confirmations, telemetry | `RADUK_VERSION_A`, the plain number | `3.3.169` |
 | `FILEVERSION` / `PRODUCTVERSION` | `RADUK_VERSION_COMMA` | `3,3,161,0` |
 
 The number is taken where `HEAD` meets `origin/master`. On `master` that is
