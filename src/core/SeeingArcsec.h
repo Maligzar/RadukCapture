@@ -31,7 +31,11 @@
 // What is NOT fixed here and is said in the result:
 //   - A planet's disc spans many isoplanatic patches (a few arcseconds
 //     each, INFERRED typical), so its centroid averages tilts that a star
-//     would show in full: on a planet the figure is a lower bound.
+//     would show in full, so on a planet the figure reads better than the
+//     truth; tracking error that slips past the filters reads worse. The
+//     two pull opposite ways, so a planet figure is marked rough, not a
+//     bound either way (the phase plan called it an upper bound; that
+//     missed the disc averaging).
 //   - Exposures longer than about 10 ms (INFERRED) smear the jitter and
 //     read low as well.
 //
@@ -69,7 +73,7 @@ struct SeeingResult {
     double jitterArcsec = 0.0;  // one-axis rms after drift and shake removed
     double r0Cm = 0.0;
     double seeingArcsec = 0.0;  // FWHM
-    bool   lowerBound = false;  // planet disc or long exposure
+    bool   rough = false;  // planet disc or long exposure: not a clean figure
     bool   shake = false;
     double shakeHz = 0.0;
     double shakeArcsec = 0.0;   // rms of the shake's own motion, one axis
@@ -194,18 +198,18 @@ inline SeeingResult MeasureSeeing(const SeeingInput& in) {
     const double r0 = R0FromVariance(sigma2Rad, in.apertureM, in.wavelengthM);
     r.r0Cm = r0 * 100.0;
     r.seeingArcsec = SeeingFwhmArcsec(r0, in.wavelengthM);
-    r.lowerBound = in.extendedObject || in.exposureMs > kLongExposureMs;
+    r.rough = in.extendedObject || in.exposureMs > kLongExposureMs;
     r.ok = true;
 
     char buf[256];
     std::snprintf(buf, sizeof buf, "seeing %s%.2f\" (r0 %.1f cm, jitter %.2f\" rms)",
-                  r.lowerBound ? "at least " : "", r.seeingArcsec, r.r0Cm, r.jitterArcsec);
+                  r.rough ? "about " : "", r.seeingArcsec, r.r0Cm, r.jitterArcsec);
     r.summary = buf;
     if (r.shake) {
         std::snprintf(buf, sizeof buf, "; shake at %.1f Hz, %.2f\" rms, left out", r.shakeHz, r.shakeArcsec);
         r.summary += buf;
     }
-    if (in.extendedObject) r.summary += "; measured on a disc, so better than the truth";
+    if (in.extendedObject) r.summary += "; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it";
     else if (in.exposureMs > kLongExposureMs) r.summary += "; exposure over 10 ms smears the jitter";
     return r;
 }

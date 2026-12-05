@@ -43,7 +43,7 @@ int main() {
     {
         auto r = MeasureSeeing(Series(r0, 2048, 100, 0, 0, 0, 1));
         std::printf("clean: %s\n", r.summary.c_str());
-        CHECK(r.ok); CHECK(!r.shake); CHECK(!r.lowerBound);
+        CHECK(r.ok); CHECK(!r.shake); CHECK(!r.rough);
         CHECK(std::fabs(r.seeingArcsec - truth) / truth < 0.08);
         CHECK(std::fabs(r.r0Cm - 10.0) < 1.0);
     }
@@ -73,10 +73,10 @@ int main() {
         auto in = Series(r0, 1024, 100, 0, 0, 0, 6);
         in.extendedObject = true;
         auto r = MeasureSeeing(in);
-        CHECK(r.ok && r.lowerBound);
-        CHECK(r.summary.find("at least") != std::string::npos);
+        CHECK(r.ok && r.rough);
+        CHECK(r.summary.find("about") != std::string::npos);
         in.extendedObject = false; in.exposureMs = 30;
-        CHECK(MeasureSeeing(in).lowerBound);
+        CHECK(MeasureSeeing(in).rough);
         in.exposureMs = 2; in.centroidNoisePx = 1000;
         CHECK(!MeasureSeeing(in).ok);
     }
