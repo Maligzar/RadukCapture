@@ -278,7 +278,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 47 |
+| Emulator-tested | 48 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -287,6 +287,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 189 | Thermal readiness | Emulator-tested | NEW | gated 1 |
 | 188 | Seeing in arcseconds, and a shake detector | Emulator-tested | NEW | gated 1 |
 | 187 | The collimation coach | Emulator-tested | NEW | gated 1 |
 | 186 | Retro-record: the last minutes kept in RAM | Emulator-tested | NEW | gated 1 |
