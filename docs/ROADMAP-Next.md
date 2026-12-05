@@ -1537,7 +1537,7 @@ Session counts are estimates.
    `Ctrl+Shift+T`, press twice.
 0c. **Release 3.5, planetary:** 185 the Detail meter (finest detail per run in
    arcseconds against the 0.57" limit; 3 sessions plus 3 to 5 calibration
-   nights), 186 retro-record (the last minutes kept in RAM, committed on a key
+   nights; **185.0, the measure, written (3.3.134)**; [plan](Phase185-Plan-Detail-Meter.md)), 186 retro-record (the last minutes kept in RAM, committed on a key
    or an event; 3), 187 the collimation coach (4), 188 seeing in arcseconds
    with a shake detector (3), 189 thermal readiness (2), 190 the transit
    planner (3).
