@@ -550,6 +550,8 @@ public:
         m_detArcsecPx = arcsecPerPx; m_detApertureMm = apertureMm;
     }
     const raduk::core::DetailResult& QuickLookDetail() const { return m_detail; }
+    // Phase 188.1: the seeing figure line, empty to hide.
+    void SetSeeingText(const wchar_t* s) { m_seeingText = s ? s : L""; }
 
     // Phase 183.1b: the live stack's sharpening (Shift+B) and SAVE.
     void CycleSharpen() { m_sharpen = (m_sharpen + 1) % 4; m_liveSharpenedAt = 0; }
@@ -769,6 +771,7 @@ private:
     float                   m_qlStack       = 0.0f;        // composed stack score
     const char*             m_qlReason      = "";          // why a frame was skipped
     raduk::core::DetailResult m_detail;                     // phase 185.1
+    std::wstring            m_seeingText;                   // phase 188.1
     double                  m_detArcsecPx   = 0.0;
     double                  m_detApertureMm = 0.0;
     std::chrono::steady_clock::time_point m_detLast{};
