@@ -36,6 +36,8 @@ A frame can be lost in four places, and today only two are counted.
   - The ZWO spec sheet's maximum frame rate is the comparison. Look it up at the time; it is not stated here from memory.
 - **146.3 Write it down.** Add the table to PHASE-STATUS, mark clear-night item 13's remaining question answered, and update the comparison's throughput score with the measured figure.
 
+- **146.4 The measurement as a button** (added 2026-12-05, from the competitive rescore's "throughput self-qualification"). `Ctrl+Shift+T`, press twice. `core/ThroughputTest.h` plans 146.2's runs from the attached camera (full sensor 8-bit three times, a third of the width at 8-bit, full sensor 16-bit if offered); `app/ThroughputTestController.h` runs them like RUN DARKS and writes each run's drop ledger as a QUALIFICATION.md 2.1 row to `data\qualification_throughput.md`. 146.2 is then one press and about six minutes, and can be repeated after any camera, cable, disk, driver or app change. Gated by `tests/throughput_test.cpp`. It does not replace 146.3: the owner still copies the rows in and the comparison is rescored from them.
+
 ## Risks
 - **USB 3 behaviour depends on the controller and the cable.** If the first run drops frames, try the other controller and a shorter cable before blaming the code. Record which was used.
 - **The emulator's 37 fps at full frame was disk-bound, not camera-bound.** The real camera may be faster than the disk can write: 3840×2160 RAW8 at about 47 fps is about 390 MB/s, above the 292 MB/s disk ceiling (inferred). Then the write buffer fills, and 146.0's `dropped_buffer` count says so honestly. That is the right answer, not a failure of the measurement.
