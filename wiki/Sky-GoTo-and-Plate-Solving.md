@@ -16,7 +16,7 @@ corrects — for two reasons that are worth reading before you wire it up.
 
 ## Object catalog
 
-[`src/sky/SkyObject.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/sky/SkyObject.h)
+[`src/sky/SkyObject.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/SkyObject.h)
 
 ```cpp
 struct SkyObject {
@@ -45,7 +45,7 @@ install for GoTo itself (ASTAP has its own catalog requirement).
 
 ## GoTo panel (`G`)
 
-[`src/gui/GoToPanel.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/gui/GoToPanel.h)
+[`src/gui/GoToPanel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/GoToPanel.h)
 
 - **Object list** — 110 Messier + 7 planets, sorted by altitude, highest
   first. Objects below the horizon are greyed out.
@@ -67,7 +67,7 @@ because it fires dozens and would otherwise raise a dialog on each.
 
 ## Sky map (`M`)
 
-[`src/gui/SkyMapWindow.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/gui/SkyMapWindow.h)
+[`src/gui/SkyMapWindow.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/SkyMapWindow.h)
 
 A Direct2D alt-az polar projection, rebuilt in Phase 63 as a **true
 zenith-centred** projection rather than the approximation it started as.
@@ -113,7 +113,7 @@ present. That floor is the observing site's obstruction margin.
 
 ## Plate solving with ASTAP
 
-[`src/sky/ASTAPSolver.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/sky/ASTAPSolver.h)
+[`src/sky/ASTAPSolver.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/ASTAPSolver.h)
 
 ASTAP is a free, fast, local plate solver. The wrapper:
 
@@ -138,7 +138,7 @@ work: it is the FOV hint that keeps the solver's search space small.
 
 ## Pointing model
 
-[`src/sky/PointingModel.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/sky/PointingModel.h)
+[`src/sky/PointingModel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/PointingModel.h)
 
 Records the difference between where the mount **thinks** it is (NexStar
 reported RA/Dec) and where it **actually** is (ASTAP plate solve).
@@ -218,7 +218,7 @@ written down.
 
 ## Shared alt/az maths
 
-[`src/core/SkyMath.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/SkyMath.h)
+[`src/core/SkyMath.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SkyMath.h)
 
 > **Why this file exists.** This maths existed twice — as private statics in
 > `SkyMapWindow` and, after Phase 67, again in `MountEmulator`. The
@@ -235,7 +235,7 @@ rotation from a GoTo jump.
 
 ## Site resolution
 
-[`src/core/SiteLocator.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/SiteLocator.h)
+[`src/core/SiteLocator.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SiteLocator.h)
 
 Phase 66. The observing site used to be a hand-maintained `rig.ini` entry,
 and a missing or stale one silently pushed a wrong site to the mount.

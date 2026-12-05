@@ -4,7 +4,7 @@ A V-curve scan of the EAF with a local three-point parabola fit, a backlash
 approach, and — the part that makes it trustworthy — a re-measurement
 afterwards that reverts the move if it made focus worse.
 
-[`src/core/AutofocusRoutine.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/AutofocusRoutine.h)
+[`src/core/AutofocusRoutine.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AutofocusRoutine.h)
 
 ---
 
@@ -32,12 +32,12 @@ So after the coarse sweep, a fine pass:
 
 On a flat-topped, Jupiter-like curve in `tests/autofocus_saturn.cpp`, the coarse stage alone ended 187 to 547 steps from focus, and with the fine pass 2 to 34. A frame-filling Moon runs the fine pass alone. `FocuserFinalDirection` sets which way every move ends, so the last travel can push the mirror against gravity.
 
-Plan: [`Phase145-Plan-Two-Stage-Focus.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/Phase145-Plan-Two-Stage-Focus.md). None of it has run on the sky yet: clear-night items 47 and 58.
+Plan: [`Phase145-Plan-Two-Stage-Focus.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase145-Plan-Two-Stage-Focus.md). None of it has run on the sky yet: clear-night items 47 and 58.
 
 ## Since v3.3.12: phase 161, safe, calibrated, with an error bar
 
 From a first-principles review on 2026-11-14. Plan:
-[`Phase161-Plan-Focus-Safety-And-Calibration.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/Phase161-Plan-Focus-Safety-And-Calibration.md).
+[`Phase161-Plan-Focus-Safety-And-Calibration.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase161-Plan-Focus-Safety-And-Calibration.md).
 Where this page's older sections disagree with this one, this one is current.
 
 **The focuser cannot be sent somewhere by accident (161.0a).** One pure rule,

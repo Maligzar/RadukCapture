@@ -6,8 +6,8 @@ The project uses two parallel records, and the distinction matters:
 
 | Record | Is |
 |--------|-----|
-| [`RadukCapture-Architecture.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/RadukCapture-Architecture.md) sections 12 and 13 | What is built, and what is **planned** |
-| [`RadukCapture-Help.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/RadukCapture-Help.md) phase history | The record of **what shipped** |
+| [`RadukCapture-Architecture.md`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCapture-Architecture.md) sections 12 and 13 | What is built, and what is **planned** |
+| [`RadukCapture-Help.md`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCapture-Help.md) phase history | The record of **what shipped** |
 
 > **Phases 60–84 were never in the plan.** They were reactive work —
 > reviews, defect fixes, and things the rig turned out to need — rather than
@@ -50,7 +50,7 @@ injection, defocus and sensor noise; WebSocket telemetry and browser
 dashboard; session logging; profile management.
 
 **Added since v3.0 (phases 115 to 161, through v3.3.15).** Each phase's evidence,
-and what it still owes, is in [`PHASE-STATUS.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/PHASE-STATUS.md).
+and what it still owes, is in [`PHASE-STATUS.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/PHASE-STATUS.md).
 Most of these are proven on the bench and in the emulator, not yet under the
 sky.
 - **Fast targets:** lunar features (115); satellite passes, image lock and a
@@ -124,8 +124,8 @@ camera's internal buffer in the state that wedged it.
 ## Planned from 2026-11-13
 
 The order, and the reasons for it, are in
-[`ROADMAP-Next.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/ROADMAP-Next.md#next-in-order). Each phase has a
-plan in [`docs/`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/):
+[`ROADMAP-Next.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/ROADMAP-Next.md#next-in-order). Each phase has a
+plan in [`docs/`](https://github.com/Maligzar/RadukCapture/blob/master/docs/):
 
 | Phase | What | Why now |
 |---|---|---|
@@ -146,7 +146,7 @@ plan in [`docs/`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/):
 | 161 | Focus that is safe, calibrated and stated with an error bar | From the 2026-11-14 review. 161.0 to 161.3 merged (#160); 161.4a and 161.5b in #162; 161.4b waits on a calibration run on the sky |
 
 **Rules for every phase from 146 on** (from the
-[Phase 149 plan](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/Phase149-Plan-Any-ZWO-Camera.md#rules-for-every-phase-from-146-on)):
+[Phase 149 plan](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase149-Plan-Any-ZWO-Camera.md#rules-for-every-phase-from-146-on)):
 1. No camera model, resolution, pixel size or plate scale in code.
 2. Mono and colour alike.
 3. Any bit depth from 8 to 16.
@@ -167,7 +167,7 @@ plan in [`docs/`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/):
 Added 2026-10-19, out of the product comparison written up in
 [Comparison With Other Software](Comparison-With-Other-Software). Seven
 phases, P5.1 to P5.7, live in
-[`docs/ROADMAP-Next.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/ROADMAP-Next.md):
+[`docs/ROADMAP-Next.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/ROADMAP-Next.md):
 exposure-midpoint SER timestamps, `ICamera` and `IFocuser` interfaces,
 the generic ASCOM path reconsidered, distribution split out of the
 very-hard phase 20, the CMake floor, fuzzing and authenticating the
@@ -186,7 +186,7 @@ past it), and P5.2 with its follow-up P5.2b, which moved the callers onto
 `ICamera` and `IFocuser` and took the vendor types out of the hot path.
 
 What each still owes is in
-[`PHASE-STATUS.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/PHASE-STATUS.md),
+[`PHASE-STATUS.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/PHASE-STATUS.md),
 and the same thing is owed by all of them: **a run of
 `tests\run-tests.ps1`**. They are recorded as `GATED (mingw+wine)`, which
 is honest evidence and not the gate. P5.4's installer and release halves
@@ -353,7 +353,7 @@ them.
 ## Version history
 
 Condensed from the help file's phase history. The full table is in
-[`RadukCapture-Help.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/RadukCapture-Help.md#phase-history).
+[`RadukCapture-Help.md`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCapture-Help.md#phase-history).
 
 | Version | Highlights |
 |---------|-----------|
@@ -399,7 +399,7 @@ set before this does not behave as you remember** — see
 ## Review trail
 
 The `review C1` / `G4` / `S1` / `T17` references scattered through the
-source point into [`docs/`](https://github.com/Maligzar/Raduk-Capture/tree/master/docs):
+source point into [`docs/`](https://github.com/Maligzar/RadukCapture/tree/master/docs):
 
 | Document | Covers |
 |----------|--------|

@@ -5,8 +5,8 @@ responds to a pulse, then keep it centred using that measurement. The
 headline property is that **nothing is assumed** — not the camera's
 rotation, not the plate scale, not the guide rate.
 
-[`src/core/CentroidTracker.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/CentroidTracker.h) ·
-[`.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/CentroidTracker.cpp)
+[`src/core/CentroidTracker.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CentroidTracker.h) ·
+[`.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CentroidTracker.cpp)
 
 ---
 

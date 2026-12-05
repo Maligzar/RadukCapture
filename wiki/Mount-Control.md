@@ -5,8 +5,8 @@ intermediary. This page covers the protocol, the threading, and the safety
 machinery — of which there is a lot, because a runaway alt-az fork can
 damage itself.
 
-[`src/core/NexStarMount.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/NexStarMount.h) ·
-[`.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/NexStarMount.cpp)
+[`src/core/NexStarMount.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/NexStarMount.h) ·
+[`.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/NexStarMount.cpp)
 
 ```
 StarSense hand control
@@ -208,7 +208,7 @@ plus a 500 ms settle, so a manual nudge does not fight the correction loop.
 
 ## Motion monitor
 
-[`src/gui/MotionMonitor.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/gui/MotionMonitor.h)
+[`src/gui/MotionMonitor.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/MotionMonitor.h)
 
 A trail at the bottom of the mount controller showing where the telescope
 has actually moved over the last ten seconds, with current speed:
@@ -244,7 +244,7 @@ exists to cancel.
 
 ## Cord wrap
 
-[`src/core/CordWrap.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/CordWrap.h)
+[`src/core/CordWrap.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CordWrap.h)
 
 An alt-az fork rotates in azimuth with the USB3 camera cable, the EAF
 cable, power, and serial all hanging off the moving part. Enough rotation

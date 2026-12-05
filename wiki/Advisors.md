@@ -10,7 +10,7 @@ there is nothing to say.**
 
 ## Atmospheric dispersion advisor
 
-[`src/core/ADCAssistant.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/ADCAssistant.h)
+[`src/core/ADCAssistant.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/ADCAssistant.h)
 
 Computes the red-versus-blue chromatic separation caused by atmospheric
 refraction at a given altitude, and tells you whether a corrector is worth
@@ -135,7 +135,7 @@ overwritten. The SETUP picker then shows blank rather than overwriting.
 dispersion there is and whether a corrector is worth fitting. It does not
 help you dial one in.
 
-Dialling one in is [`src/core/ADCAlignment.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/ADCAlignment.h)
+Dialling one in is [`src/core/ADCAlignment.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/ADCAlignment.h)
 and the `Shift+A` window (Phase 35), which is a different kind of thing
 entirely: the advisor predicts from a model and never looks at the
 image, while the alignment tool measures the red-to-blue displacement
@@ -151,7 +151,7 @@ invites an adjustment to something that is not there.
 
 ## Auto-exposure assistant
 
-[`src/core/AutoExposureAssistant.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/AutoExposureAssistant.h)
+[`src/core/AutoExposureAssistant.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AutoExposureAssistant.h)
 
 Keeps the histogram peak in the 50–70% range (127–178 DN).
 
@@ -187,8 +187,8 @@ AUTO mode the class never touches the camera.
 
 ## Readiness check
 
-[`src/core/Readiness.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/Readiness.h) ·
-[`src/gui/ReadinessDialog.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/gui/ReadinessDialog.h)
+[`src/core/Readiness.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/Readiness.h) ·
+[`src/gui/ReadinessDialog.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/ReadinessDialog.h)
 
 Phase 68. Runs once the camera and mount are up — not at startup.
 
@@ -278,7 +278,7 @@ list whatever it says, because you asked for it. `ShowReadinessCheck=0` in
 
 ## Advisory loop
 
-[`src/core/AdvisoryLoop.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/AdvisoryLoop.h)
+[`src/core/AdvisoryLoop.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AdvisoryLoop.h)
 
 Phase 12b. The [chat panel](AI-Assistant) answers when asked; this watches
 and speaks when it has something worth saying. Same Ollama, its own client,

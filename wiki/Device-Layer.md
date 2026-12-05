@@ -20,11 +20,11 @@ which it is talking to.
 - more than one camera (a guide camera);
 - an `IFilterWheel` for the ZWO EFW.
 
-Its rules bind every later phase. Plan: [`Phase149-Plan-Any-ZWO-Camera.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/Phase149-Plan-Any-ZWO-Camera.md).
+Its rules bind every later phase. Plan: [`Phase149-Plan-Any-ZWO-Camera.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase149-Plan-Any-ZWO-Camera.md).
 
 ## Compile-time device selection
 
-[`src/core/DeviceFactory.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/DeviceFactory.h)
+[`src/core/DeviceFactory.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/DeviceFactory.h)
 
 Include `DeviceFactory.h`, never an individual device header.
 
@@ -79,7 +79,7 @@ ZWO can implement is the ZWO SDK with extra steps. Its vocabulary is this
 application's own, and it is small because the application's real use of
 the SDK is small: ten controls, three image types, four error outcomes,
 counted rather than guessed. Translation lives in
-[`ASITypeMap.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/ASITypeMap.h)
+[`ASITypeMap.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/ASITypeMap.h)
 at the vendor boundary, which is exactly what a second brand would add its
 own copy of.
 
@@ -119,8 +119,8 @@ test result is never ambiguous about what it was testing.
 
 ## Camera — `ASICamera`
 
-[`src/core/ASICamera.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/ASICamera.h) ·
-[`.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/ASICamera.cpp)
+[`src/core/ASICamera.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/ASICamera.h) ·
+[`.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/ASICamera.cpp)
 
 ```cpp
 static std::vector<ASI_CAMERA_INFO> Enumerate();
@@ -163,7 +163,7 @@ and `cameraFault` set when recovery fails.
 ### Camera-specific facts worth knowing
 
 Collected in
-[`src/profiles/TargetProfile.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/profiles/TargetProfile.h):
+[`src/profiles/TargetProfile.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/profiles/TargetProfile.h):
 
 - **HCG mode auto-activates at gain ≥ 182.** Read noise drops from ~3.5 e⁻
   to 0.8 e⁻. Always use gain ≥ 182 for planets — this is why
@@ -190,7 +190,7 @@ Every profile value is clamped to these:
 
 ## Focuser — `EAFFocuser`
 
-[`src/core/EAFFocuser.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/EAFFocuser.h)
+[`src/core/EAFFocuser.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/EAFFocuser.h)
 
 ```cpp
 static int GetCount();
@@ -237,7 +237,7 @@ focus* carries information.
 
 ## Mount — `IMount`
 
-[`src/core/IMount.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/IMount.h)
+[`src/core/IMount.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/IMount.h)
 
 The rest of the codebase programs against `IMount*` only.
 
@@ -325,7 +325,7 @@ and the safety machinery.
 
 ## Serial port discovery
 
-[`src/core/SerialPortScan.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/SerialPortScan.h)
+[`src/core/SerialPortScan.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SerialPortScan.h)
 
 Replaces a hardcoded `"COM3"` that used to be baked into both the startup
 hardware check and the mount connect path.
@@ -356,8 +356,8 @@ falls back to auto-detect rather than failing the connect.
 
 ## USB arbitration
 
-[`src/core/USBTrafficManager.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/USBTrafficManager.h) ·
-[`.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/USBTrafficManager.cpp)
+[`src/core/USBTrafficManager.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/USBTrafficManager.h) ·
+[`.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/USBTrafficManager.cpp)
 
 When recording, the camera owns the bus. Focuser and mount polling are
 throttled to reduce contention and prevent the USB packet collisions that
