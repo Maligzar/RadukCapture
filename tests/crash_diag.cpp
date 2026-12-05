@@ -96,14 +96,16 @@ int main() {
         DeleteFileA(prev.c_str());
     }
 
-    printf("\n5. Every run's log kept by date, the newest 30 (2026-11-23)\n");
+    printf("\n5. Every run's log kept by date, the newest kHistoryKeep (2026-11-23; 120 from 3.3.145)\n");
     {
         const std::string dir = "crash_diag_history";
         CreateDirectoryA(dir.c_str(), nullptr);
-        // 31 old archives already there, and a stranger the pruning must leave.
-        for (int i = 0; i < 31; ++i) {
+        // kHistoryKeep + 1 old archives already there, and a stranger the
+        // pruning must leave. Named from 2026-01-01, 28 days a month.
+        const int keep = raduk::core::logarchive::kHistoryKeep;
+        for (int i = 0; i < keep + 1; ++i) {
             char n[64];
-            snprintf(n, sizeof(n), "%s\\raduk_log_202601%02d-120000.txt", dir.c_str(), i + 1);
+            snprintf(n, sizeof(n), "%s\\raduk_log_2026%02d%02d-120000.txt", dir.c_str(), 1 + i / 28, 1 + i % 28);
             std::ofstream(n) << "old";
         }
         { std::ofstream(dir + "\\notes.txt") << "mine"; }
@@ -124,7 +126,7 @@ int main() {
             FindClose(h);
         }
         Check(tonight, "the outgoing log is copied into the history");
-        Check(ours == 30, "the newest 30 are kept", std::to_string(ours));
+        Check(ours == keep, "the newest kHistoryKeep are kept", std::to_string(ours));
         Check(!oldest, "the oldest went first");
         Check(GetFileAttributesA((dir + "\\notes.txt").c_str()) != INVALID_FILE_ATTRIBUTES,
               "a file that is not an archive is left alone");
