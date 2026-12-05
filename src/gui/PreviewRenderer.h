@@ -545,6 +545,9 @@ public:
 
     // Phase 26: Night Vision Mode — red tint for dark adaptation
     void SetNightVision(bool on)   { m_nightVision = on; }
+    // The busy glow (core/BusyGlow.h): a red glow along the edges while
+    // autofocus runs, 0 = none, 1 = peak. Drawn last, over everything.
+    void SetBusyGlow(float level)  { m_busyGlow = level; }
     bool NightVisionOn()     const { return m_nightVision; }
     void ToggleNightVision()       { m_nightVision = !m_nightVision; }
 
@@ -638,6 +641,9 @@ private:
     ID2D1SolidColorBrush*   m_reticleBrush  = nullptr;
     ID2D1SolidColorBrush*   m_greenBrush    = nullptr;
     ID2D1SolidColorBrush*   m_amberBrush    = nullptr;
+    ID2D1LinearGradientBrush* m_glowBrush   = nullptr;   // busy glow
+    float                   m_busyGlow      = 0.0f;
+    void DrawBusyGlow();
     ID2D1SolidColorBrush*   m_redBrush      = nullptr;
     ID2D1SolidColorBrush*   m_barBgBrush    = nullptr;  // frame bar background
     ID2D1SolidColorBrush*   m_barHiBrush    = nullptr;  // frame bar active button
