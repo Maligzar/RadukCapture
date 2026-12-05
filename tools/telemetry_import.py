@@ -238,6 +238,23 @@ def source_name(path, base, relpath=os.path.relpath):
     return "import:" + rel.replace("\\", "/")
 
 
+CALIBRATION_TYPES = ("dark", "flat", "bias")
+
+
+def folder_key(folder):
+    """Windows paths are case-insensitive: s:\\captures, S:\\captures and
+    s:\\Captures are one folder."""
+    return folder.replace("/", "\\").rstrip("\\").lower()
+
+
+def is_dark_recording(path):
+    """A recording the darks run made: it writes Dark_<settings> files into
+    a Darks folder beside the lights (DarkRunController, DarkPrefix)."""
+    p = path.replace("/", "\\")
+    parent = p.rsplit("\\", 2)[-2].lower() if p.count("\\") >= 1 else ""
+    return parent == "darks" or p.rsplit("\\", 1)[-1].lower().startswith("dark_")
+
+
 class Importer:
     def __init__(self, db_path, dry_run=False, keep_unplaced=False, out=print):
         self.db = sqlite3.connect(":memory:" if dry_run else db_path)
@@ -251,7 +268,7 @@ class Importer:
         self.skipped = {}
         self.accepted_runs = set()
         self.hw_recordings = []   # (session id, log path, recording) from HARDWARE session logs
-        self.log_runs = {"with_record": 0, "log_only": 0, "folders": {}}
+        self.log_runs = {"with_record": 0, "log_only": 0, "folders": {}, "darks": 0}
         self.base = ""
         # Sessions the app itself recorded (3.3.155 on) are hardware by construction.
         for sid, s, e in self.db.execute("SELECT id, start_utc_ms, end_utc_ms FROM session WHERE source = 'app'"):
@@ -418,9 +435,16 @@ class Importer:
             base = rec["base"]
             stem = os.path.splitext(base)[0]
             folder = os.path.dirname(rec["path"].replace("\\", os.sep).replace("/", os.sep))
+            dark = is_dark_recording(rec["path"])
+            if dark:
+                self.log_runs["darks"] += 1
+                # A run an earlier import stored with no type: tag it now.
+                self.db.execute("UPDATE run SET frame_type = 'Dark' WHERE file = ? AND frame_type IS NULL", (base,))
             if base in known or any(k.endswith("-" + base) for k in known):
                 continue
-            self.log_runs["folders"][folder] = self.log_runs["folders"].get(folder, 0) + 1
+            fk = folder_key(folder)
+            shown, n = self.log_runs["folders"].get(fk, (folder, 0))
+            self.log_runs["folders"][fk] = (shown, n + 1)
             obs = os.path.join(folder, stem + "_observation.txt")
             renamed = sorted(glob.glob(os.path.join(glob.escape(folder), "*-" + glob.escape(stem) + "_observation.txt")))
             obs_path = obs if os.path.exists(obs) else (renamed[0] if renamed else None)
@@ -434,9 +458,9 @@ class Importer:
             raw_present = os.path.exists(rec["path"].replace("\\", os.sep))
             dur = rec["sec"]
             self.db.execute(
-                "INSERT OR IGNORE INTO run (file, session_id, rig, start_utc_ms, end_utc_ms, duration_s, frames, "
-                "frames_dropped, raw_deleted, obs, source) VALUES (?, ?, 'sky', ?, ?, ?, ?, ?, ?, ?, ?)",
-                (base, sid, rec["t_ms"], rec["t_ms"] + int(dur * 1000) if dur is not None else None, dur,
+                "INSERT OR IGNORE INTO run (file, session_id, rig, frame_type, start_utc_ms, end_utc_ms, duration_s, "
+                "frames, frames_dropped, raw_deleted, obs, source) VALUES (?, ?, 'sky', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (base, sid, "Dark" if dark else None, rec["t_ms"], rec["t_ms"] + int(dur * 1000) if dur is not None else None, dur,
                  rec["frames"], rec["drops"], 0 if raw_present else 1,
                  "from the session log only: %s" % rec["path"], src))
             self.count("run (from log only)")
@@ -637,9 +661,13 @@ class Importer:
             self.end_file(rows)
 
     def hardware_nights(self):
-        """Evenings (local date of the session start, before noon counts as the night before) with HARDWARE runs."""
+        """Evenings (local date of the session start, before noon counts as the night before) with HARDWARE
+        light runs. Darks, flats and bias frames are calibration, not sky data."""
         nights = {}
-        for (start,) in self.db.execute("SELECT start_utc_ms FROM run WHERE start_utc_ms IS NOT NULL"):
+        for (start,) in self.db.execute(
+                "SELECT start_utc_ms FROM run WHERE start_utc_ms IS NOT NULL "
+                "AND lower(COALESCE(frame_type, 'light')) NOT IN (%s)"
+                % ", ".join("'%s'" % t for t in CALIBRATION_TYPES)):
             lt = time.localtime((start - 12 * 3600 * 1000) / 1000.0)
             key = time.strftime("%Y-%m-%d", lt)
             nights[key] = nights.get(key, 0) + 1
@@ -675,8 +703,11 @@ class Importer:
                              len(self.hw_recordings),
                              len(self.hw_recordings) - self.log_runs["with_record"] - self.log_runs["log_only"],
                              self.log_runs["with_record"], self.log_runs["log_only"]))
-            for folder, n in sorted(self.log_runs["folders"].items(), key=lambda x: -x[1])[:5]:
+            for folder, n in sorted(self.log_runs["folders"].values(), key=lambda x: -x[1])[:5]:
                 lines.append("  %d of them were written to %s" % (n, folder))
+            if self.log_runs["darks"]:
+                lines.append("  %d of them are darks: stored with frame type Dark and left out of the nights below"
+                             % self.log_runs["darks"])
         nights = self.hardware_nights()
         if nights:
             lines.append("Nights with real-rig runs in the database: " +
@@ -699,6 +730,9 @@ def self_test():
                        ntpath.relpath) == "import:captures/a.txt"
     assert source_name(r"D:\Other\a.txt", r"D:\RadukCapture",
                        ntpath.relpath) == "import:D:/Other/a.txt"
+    assert folder_key(r"s:\captures") == folder_key(r"S:\Captures\\") == folder_key("S:/captures")
+    assert is_dark_recording(r"D:\RadukCapture\captures\Darks\Dark_10ms_g300_640x480_8bit.ser")
+    assert is_dark_recording(r"S:\caps\darks\x.ser") and not is_dark_recording(r"S:\caps\sat.ser")
     fails = []
 
     def check(ok, what):
@@ -751,6 +785,12 @@ def self_test():
         w(os.path.join(other, "sat_a_quality.txt"), "10\n20\n")
         w(os.path.join(other, "2026-11-07-2040_6-sat_b_observation.txt"),
           "file = 2026-11-07-2040_6-sat_b.ser\ntarget = Saturn\n")
+        # 11-09: a night of darks only, into a Darks folder, sidecars gone.
+        w(os.path.join(logs, "session_20261109_200000.log"),
+          "[20:00:00] [SYSTEM      ] Started -- HARDWARE\n"
+          "[20:30:00] [CAPTURE     ] Recording started: %s  640x480  8-bit\n"
+          "[20:31:00] [CAPTURE     ] Recording stopped: 500 frames  0 drops  150.0 MB  10.0s\n"
+          "[22:00:00] [SYSTEM      ] Shutdown\n" % os.path.join(other, "Darks", "Dark_10ms_g300_640x480_8bit.ser"))
         w(os.path.join(logs, "session_20261122_140000.log"),
           "[14:00:00] [SYSTEM      ] Started -- EMULATOR\n"
           "[14:05:00] [SEEING      ] forecast none given | measured median 9.9, best 9.9 over 50 samples, target Jupiter\n"
@@ -799,7 +839,7 @@ def self_test():
         imp.run_all(root, [caps], repo)
         q = lambda sql, *a: imp.db.execute(sql, a).fetchall()
 
-        check(q("SELECT COUNT(*) FROM session")[0][0] == 2, "only the HARDWARE sessions imported")
+        check(q("SELECT COUNT(*) FROM session")[0][0] == 3, "only the HARDWARE sessions imported")
         r07 = dict(q("SELECT file, frames FROM run WHERE file IN ('sat_a.ser', '2026-11-07-2040_6-sat_b.ser', 'sat_c.ser', 'empty.ser')"))
         check("sat_a.ser" in r07, "record found by the log's path, though it has no camera name")
         check("2026-11-07-2040_6-sat_b.ser" in r07, "record found under its WinJUPOS name")
@@ -807,6 +847,14 @@ def self_test():
         check("empty.ser" not in r07, "a recording that kept nothing is not a run")
         check(q("SELECT COUNT(*) FROM frame WHERE run_file = 'sat_a.ser'")[0][0] == 2, "its frames from the quality file")
         check("2026-11-07" in imp.hardware_nights(), "night 2026-11-07 found")
+        dk = "Dark_10ms_g300_640x480_8bit.ser"
+        check(q("SELECT frame_type FROM run WHERE file = ?", dk) == [("Dark",)], "a log-only recording in Darks is a Dark")
+        check("2026-11-09" not in imp.hardware_nights(), "a night of darks only is not a sky night")
+        summ = imp.summary()
+        summ = "\n".join(summ) if isinstance(summ, list) else str(summ)
+        check("1 of them are darks" in summ and "2026-11-09" not in summ, "the summary names the darks apart")
+        imp.db.execute("UPDATE run SET frame_type = NULL WHERE file = ?", (dk,))
+        imp.db.commit()
         sess = q("SELECT end_utc_ms - start_utc_ms FROM session WHERE start_utc_ms = ?", local_to_utc_ms(2026, 11, 21, 21, 0, 0))[0][0]
         check(sess == 4 * 3600 * 1000, "a log past midnight ends the next morning")
         check(q("SELECT measured_median FROM seeing") == [(6.5,)], "hardware seeing tally kept, emulator's 9.9 not")
@@ -837,6 +885,8 @@ def self_test():
         imp2.run_all(root, [caps], repo)
         after = {t: imp2.db.execute("SELECT COUNT(*) FROM %s" % t).fetchone()[0] for t in before}
         check(before == after and not imp2.counts, "a second run imports nothing and duplicates nothing")
+        check(imp2.db.execute("SELECT frame_type FROM run WHERE file = 'Dark_10ms_g300_640x480_8bit.ser'").fetchall()
+              == [("Dark",)], "a dark stored untyped by an earlier import is tagged on the next run")
 
         # A grown focus history: re-imported, no duplicates.
         with open(os.path.join(logs, "focus_history.jsonl"), "a", encoding="utf-8") as f:
