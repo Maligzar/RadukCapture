@@ -16,7 +16,14 @@ capture PC:
 ```bat
 wiki\publish-wiki.bat --dry-run   :: show what would change
 wiki\publish-wiki.bat             :: publish
+wiki\publish-wiki.bat --no-prompt :: publish from Claude Code: never ask, fail instead
 ```
+
+Neither script ever waits on the keyboard: git's pager and terminal
+password prompt are off, so a push without stored credentials fails with a
+message instead of hanging. Sign in once from a normal window (Git
+Credential Manager opens a browser) or with `gh auth login` and
+`gh auth setup-git`.
 
 **bash** (Git Bash, WSL, Linux, macOS):
 
