@@ -57,6 +57,7 @@
 #ifdef _MSC_VER
 #pragma comment(lib, "cfgmgr32.lib")
 #pragma comment(lib, "setupapi.lib")
+#pragma comment(lib, "advapi32.lib")   // RegQueryValueExW, RegCloseKey (PortName)
 #endif
 
 namespace raduk::core::usb {
