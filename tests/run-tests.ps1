@@ -175,6 +175,7 @@ $Tests = @(
     @{ Name = "detail_meter"; Sources = @() }
     @{ Name = "retro_ring"; Sources = @() }
     @{ Name = "collimation_donut"; Sources = @() }
+    @{ Name = "seeing_arcsec"; Sources = @() }
     @{ Name = "autofocus_saturn"; Sources = @() }
     @{ Name = "focus_metric";     Sources = @() }
     @{ Name = "focus_metric_compare"; Sources = @() }
