@@ -9,6 +9,8 @@
 #include "SkyMath.h"
 #include "CoreLog.h"
 #include "RigConfig.h"
+#include "TelemetryRecords.h"   // phase 196.1: mount commands
+#include <chrono>
 #include <ctime>
 #include <cstdio>
 #include <cstring>
@@ -198,8 +200,25 @@ void NexStarMount::Disconnect() {
 
 // ── Low-level serial I/O ───────────────────────────────────────
 
+// Phase 196.1: every command that is not a routine poll, and every poll
+// that failed or took over a second, into the telemetry database
+// (core/TelemetryRecords.h ShouldRecordMountCmd). A no-op unless the app
+// installed the store. Queues only: nothing here waits on a disk.
 bool NexStarMount::SendCommand(const char* cmd, int cmdLen,
                                 char* response, int maxResponseLen, int& bytesRead) {
+    const auto t0 = std::chrono::steady_clock::now();
+    const long long utc0 = telemetry::UtcMsNow();
+    bytesRead = 0;
+    const bool ok = SendCommandLocked(cmd, cmdLen, response, maxResponseLen, bytesRead);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    if (telemetry::ShouldRecordMountCmd(cmd, cmdLen, ok, ms))
+        telemetry::Emit(telemetry::MountCmdRow(cmd, cmdLen, response, bytesRead, ok, ms, utc0,
+                                               telemetry::SessionId()));
+    return ok;
+}
+
+bool NexStarMount::SendCommandLocked(const char* cmd, int cmdLen,
+                                     char* response, int maxResponseLen, int& bytesRead) {
     std::lock_guard<std::mutex> lock(m_serialMutex);
     if (!m_connected) return false;
 
@@ -237,6 +256,14 @@ bool NexStarMount::SendCommand(const char* cmd, int cmdLen,
 // an ack arriving after a PurgeComm otherwise corrupts that parse
 // (intermittent poll failures / wrong IsSlewing, review T18).
 bool NexStarMount::SendCommandNoWait(const char* cmd, int cmdLen) {
+    const long long utc0 = telemetry::UtcMsNow();
+    const bool ok = SendCommandNoWaitLocked(cmd, cmdLen);
+    if (telemetry::ShouldRecordMountCmd(cmd, cmdLen, ok, 0.0))   // phase 196.1: no reply awaited
+        telemetry::Emit(telemetry::MountCmdRow(cmd, cmdLen, nullptr, 0, ok, 0.0, utc0, telemetry::SessionId()));
+    return ok;
+}
+
+bool NexStarMount::SendCommandNoWaitLocked(const char* cmd, int cmdLen) {
     std::lock_guard<std::mutex> lock(m_serialMutex);
     if (!m_connected) {
         CoreLog("[NexStarMount] SendCommandNoWait: not connected\n");

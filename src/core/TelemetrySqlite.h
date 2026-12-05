@@ -120,10 +120,22 @@ public:
         }
         if (a.busy) a.busy(m_db, 5000);
         std::string why;
-        const std::string meta = "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', '" +
-                                 std::to_string(kSchemaVersion) + "');";
-        if (!Exec(kOpenPragmas, why) || !Exec(kSchemaSql, why) || !Exec(meta, why)) {
+        if (!Exec(kOpenPragmas, why) || !Exec(kSchemaSql, why)) {
             m_why = why;
+            a.close(m_db); m_db = nullptr;
+            return false;
+        }
+        // Phase 196.1: bring an older database up to kSchemaVersion. No
+        // version row: just created from kSchemaSql, already the newest.
+        std::string ver;
+        int from = 0;
+        if (QueryText("SELECT value FROM meta WHERE key = 'schema_version';", ver) && !ver.empty())
+            from = std::atoi(ver.c_str());
+        const std::string mig = MigrationSql(from);
+        if (!mig.empty() && !Exec(mig, why)) {
+            std::string ignore;
+            Exec("ROLLBACK;", ignore);
+            m_why = "schema migration from " + std::to_string(from) + ": " + why;
             a.close(m_db); m_db = nullptr;
             return false;
         }
@@ -140,6 +152,19 @@ public:
     }
     void Close() override {
         if (m_db) { sq::Load().close(m_db); m_db = nullptr; }
+    }
+    // The first column of the first row, as text; false on an error.
+    bool QueryText(const std::string& sql, std::string& out) {
+        if (!m_db) return false;
+        out.clear();
+        char* err = nullptr;
+        const int rc = sq::Load().exec(m_db, sql.c_str(),
+            [](void* p, int n, char** vals, char**) -> int {
+                if (n > 0 && vals[0]) *static_cast<std::string*>(p) = vals[0];
+                return 0;
+            }, &out, &err);
+        if (err) sq::Load().free_(err);
+        return rc == 0;
     }
     const std::string& Why() const { return m_why; }
 

@@ -27,6 +27,7 @@
 #include <deque>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <thread>
 
@@ -142,7 +143,7 @@ private:
         std::string sql = "BEGIN;\n";
         size_t n = 0;
         for (const Record& r : batch) {
-            const std::string s = RecordSql(r);
+            const std::string s = SqlFor(r);
             if (s.empty()) { std::lock_guard<std::mutex> lk(m_mx); ++m_stats.bad; continue; }
             sql += s; sql += '\n'; ++n;
         }
@@ -157,7 +158,7 @@ private:
             m_backend->Exec("ROLLBACK;", ignore);
             size_t ok = 0;
             for (const Record& r : batch) {
-                const std::string s = RecordSql(r);
+                const std::string s = SqlFor(r);
                 if (s.empty()) continue;
                 std::string w;
                 if (m_backend->Exec(s, w)) ++ok;
@@ -179,6 +180,26 @@ private:
         m_stats.committed += n;
     }
 
+public:
+    // A record's SQL; a frame_file is read here, on the writer thread. A
+    // quality file that is gone (or empty) is nothing to insert, not an
+    // error: the run row still stands.
+    static std::string SqlFor(const Record& r) {
+        if (r.table != "frame_file") return RecordSql(r);
+        std::string run, path;
+        for (auto& c : r.cols) {
+            if (c.first == "run_file") run = c.second.s;
+            if (c.first == "path") path = c.second.s;
+        }
+        if (run.empty() || path.empty()) return "";
+        std::ifstream in(path, std::ios::binary);
+        if (!in) return "SELECT 1;";
+        std::string text((std::istreambuf_iterator<char>(in)), {});
+        const std::string sql = FrameInsertSql(run, ParseQualityScores(text));
+        return sql.empty() ? "SELECT 1;" : sql;
+    }
+
+private:
     void Spool(const std::deque<Record>& batch) {
         std::error_code ec;
         std::filesystem::create_directories(m_spoolDir, ec);
@@ -211,7 +232,7 @@ private:
                 if (line.empty()) continue;
                 Record r;
                 std::string s;
-                if (ParseSpoolLine(line, r) && !(s = RecordSql(r)).empty()) {
+                if (ParseSpoolLine(line, r) && !(s = SqlFor(r)).empty()) {
                     // A replayed row may already be in (a crash after commit,
                     // before delete): never fail the file for it.
                     if (r.conflict == OnConflict::Abort && s.rfind("INSERT INTO", 0) == 0)
