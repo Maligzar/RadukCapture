@@ -8,8 +8,16 @@
 #include "GuideLaw.h"     // one step of the rate guider (2026-11-22: anti-windup)
 #include "CoreLog.h"
 #include "SkyRates.h"     // phase 175.0: base rates from the sky model
+#include "TelemetryRecords.h"   // phase 196.1: lock events and samples
 
 namespace raduk::core {
+
+// Phase 196.1: a lock event into the telemetry database (a no-op unless
+// the app installed the store; never for the emulator).
+static void TelLock(const char* kind, const std::string& reason = std::string()) {
+    telemetry::Emit(telemetry::LockEventRow(kind, reason, std::string(), telemetry::UtcMsNow(),
+                                            telemetry::SessionId()));
+}
 
 void CentroidTracker::SetMount(IMount* mount) {
     std::lock_guard<std::mutex> lk(m_mutex);
@@ -69,6 +77,7 @@ void CentroidTracker::StartSearching() {
     _StartThread();
     m_stage.store(AcquisitionStage::Searching);
     CoreLog("[CentroidTracker] Stage -> SEARCHING\n");
+    TelLock("searching");
 }
 
 void CentroidTracker::StartCalibration() {
@@ -87,6 +96,7 @@ void CentroidTracker::StartCalibration() {
     m_dwellCount = 0;
     m_stage.store(AcquisitionStage::Calibrating);
     CoreLog("[CentroidTracker] Stage -> CALIBRATING\n");
+    TelLock("calibrating");
 }
 
 bool CentroidTracker::HasCalibration() const {
@@ -104,6 +114,7 @@ void CentroidTracker::StartLocked() {
     if (!IsDwellMet()) return;
     m_stage.store(AcquisitionStage::Locked);
     CoreLog("[CentroidTracker] Stage -> LOCKED\n");
+    TelLock("locked");
 }
 
 void CentroidTracker::Reset() {
@@ -124,6 +135,7 @@ void CentroidTracker::Reset() {
     m_driftDec.store(0.0f);
     m_suspended.store(false);
     CoreLog("[CentroidTracker] Reset -> OFF\n");
+    TelLock("off");
 }
 
 bool CentroidTracker::IsRunning() const {
@@ -775,6 +787,7 @@ void CentroidTracker::YieldMount(const char* why) {
     m_autoAdvance.store(false);
     m_lostPending.store(true);      // the main thread resets on its next Tick
     CoreLog("[CentroidTracker] Mount yielded: %s\n", why);
+    TelLock("yielded", why ? why : "");
 }
 
 void CentroidTracker::_AbortGuiding(IMount* mount, const std::string& why) {
@@ -791,6 +804,7 @@ void CentroidTracker::_AbortGuiding(IMount* mount, const std::string& why) {
         m_stage.compare_exchange_strong(st, AcquisitionStage::Searching);
     m_abortPending.store(true);
     CoreLog("[CentroidTracker] Guiding abandoned: %s\n", why.c_str());
+    TelLock("abandoned", why);
 }
 
 void CentroidTracker::Run() {
@@ -894,6 +908,7 @@ void CentroidTracker::Run() {
                 lostSince = nowL;
                 CoreLog("[CentroidTracker] Centroid lost%s\n",
                         m_appDriving.load() ? " - holding the tracking rates" : "");
+                TelLock("lost", m_appDriving.load() ? "holding the tracking rates" : "");
                 if (m_appDriving.load()) _HoldRates(s.mount);
             }
             const bool graceOver = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -910,6 +925,7 @@ void CentroidTracker::Run() {
         if (wasLost) {
             wasLost = false; lostReported = false;
             CoreLog("[CentroidTracker] Reacquired\n");
+            TelLock("reacquired");
             watchStage = AcquisitionStage::Off;   // judge runaway from here
         }
         if (s.fw == 0 || s.fh == 0) continue;
@@ -946,6 +962,18 @@ void CentroidTracker::Run() {
         float dyPx = s.avgY - s.fh * 0.5f;
         m_driftRA.store(dxPx * cal.arcsecPerPx);
         m_driftDec.store(dyPx * cal.arcsecPerPx);
+
+        // Phase 196.1: the lock's error once a second, into telemetry.
+        {
+            static telemetry::Every every(1000);
+            const long long nowMs = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                now.time_since_epoch()).count();
+            if (every.Due(nowMs))
+                telemetry::Emit(telemetry::TrackSampleRow(
+                    stage == AcquisitionStage::Locked ? "locked" : "centering", s.avgX, s.avgY, dxPx, dyPx,
+                    cal.arcsecPerPx, havePointing ? lastAltDeg : NAN, havePointing ? lastAzDeg : NAN,
+                    telemetry::UtcMsNow(), telemetry::SessionId()));
+        }
 
         // 2026-11-07: centring on a bad calibration pushed the planet
         // away at the guide rate, steadily, until it left the frame.

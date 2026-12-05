@@ -2236,6 +2236,7 @@ static int RunApp(bool useEmulator) {
             if (mount->GetAltAz(ma, mz)) { r.mountAlt = ma; r.mountAz = mz; }
         }
         Log("%s", raduk::core::PointingLogLine(r).c_str());
+        tel::Emit(tel::PointingRow(r, tel::SessionId()));   // phase 196.1
         const std::string path = raduk::core::Paths::Data() + "\\pointing_log.csv";
         const bool fresh = GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES;
         FILE* f = nullptr;
@@ -5985,7 +5986,11 @@ static int RunApp(bool useEmulator) {
             sw.abFit = d.abFit; sw.abEdgeStart = d.abEdgeStart; sw.abEdgeFit = d.abEdgeFit;
             sw.abVerdict = d.abVerdict; sw.skyChanged = d.skyChanged;
             sw.startSharp = d.abRan ? d.abStartBefore : NAN;
-            appendFocusLine(fh::SweepJson(sw));
+            {
+                const std::string swJson = fh::SweepJson(sw);
+                appendFocusLine(swJson);
+                tel::Emit(tel::FocusSweepRow(sw, swJson, tel::SessionId()));   // phase 196.1
+            }
             { std::lock_guard<std::mutex> lk(focusCtx.mx); focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition); }
             Log("[FOCUSHIST] sweep %s written (%s, %d -> %d)\n", sw.id.c_str(),
                 result.success ? "ok" : "failed", result.startPosition, result.bestPosition);
@@ -11272,6 +11277,20 @@ static int RunApp(bool useEmulator) {
         if (std::chrono::duration_cast<std::chrono::milliseconds>(
                 now - lastReadout).count() > 500) {
 
+            // Phase 196.1: the focuser's and the camera's temperature once a
+            // minute, the curve focus is fitted against (not only the value
+            // at each sweep). Nothing when the emulator runs: no sink.
+            {
+                static tel::Every tempEvery(60000);
+                const long long nowMs = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    now.time_since_epoch()).count();
+                if (telemetryStore && tempEvery.Due(nowMs)) {
+                    const long long t = tel::UtcMsNow();
+                    if (focuser.IsOpen()) tel::Emit(tel::TemperatureRow("focuser", focuser.GetTemperature(), t, tel::SessionId()));
+                    if (cam.IsOpen())     tel::Emit(tel::TemperatureRow("camera", cam.GetTemperatureC(), t, tel::SessionId()));
+                }
+            }
+
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
             altAzDrain();   // phase 176.2
@@ -12546,6 +12565,7 @@ static int RunApp(bool useEmulator) {
                 }
                 if (done) {
                     appendFocusLine(fh::FollowupJson(fu));
+                    tel::Emit(tel::FocusFollowupRow(fu, fh::FollowupJson(fu)));   // phase 196.1
                     Log("[FOCUSHIST] after sweep %s: %zu hand rest(s), settled at %d\n", fu.sweepId.c_str(),
                         fu.rests.size(), fu.rests.empty() ? fu.sweepResult : fu.rests.back().pos);
                 }
@@ -12559,7 +12579,10 @@ static int RunApp(bool useEmulator) {
         raduk::core::focushist::Followup fu;
         bool done;
         { std::lock_guard<std::mutex> lk(focusCtx.mx); done = focusFollow.Close("app closing", fu); }
-        if (done) appendFocusLine(raduk::core::focushist::FollowupJson(fu));
+        if (done) {
+            appendFocusLine(raduk::core::focushist::FollowupJson(fu));
+            tel::Emit(tel::FocusFollowupRow(fu, raduk::core::focushist::FollowupJson(fu)));   // phase 196.1
+        }
     }
     // ── Cleanup ────────────────────────────────────────────────
     Log("\nShutting down...\n");

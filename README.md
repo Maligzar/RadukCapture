@@ -287,7 +287,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
-| 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 1 |
+| 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 2 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Emulator-tested | NEW | gated 2 |
 | 194 | Focus by ear | Emulator-tested | NEW | gated 1 |
 | 193 | The apparition ledger | Emulator-tested | NEW | gated 1 |
