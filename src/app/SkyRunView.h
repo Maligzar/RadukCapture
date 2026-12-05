@@ -18,6 +18,7 @@
 
 #include "LinesView.h"
 #include "SkyRunController.h"
+#include "../core/SelfTest.h"
 
 namespace raduk::app {
 
@@ -111,6 +112,62 @@ inline LinesView SkyRunLines(const SkyRunViewModel& v) {
     w.lines = v.lines;
     w.buttons.push_back({"START", "\xE2\x96\xB6  START", v.canStart, ViewLine::Tone::Good});
     w.buttons.push_back({"STOP", "\xE2\x96\xA0  STOP (parks)", v.canStop, ViewLine::Tone::Bad});
+    return w;
+}
+
+// ── Phase 195.0: the same window as the SKY SELF-TEST ────────
+//
+// Opened from TOOLS (and Shift+R). Idle, it lists the tests in the order
+// the hour runs them, with the one picked for ONE marked; running, it is
+// the sky run's view. Buttons: pick the test (PREV, NEXT), then ONE, HOUR
+// (all, cut to fit 60 minutes) or NIGHT (all, until dawn), and STOP.
+
+inline int SelfTestCount() { return (int)raduk::core::selftest::Catalog().size(); }
+inline int SelfTestWrap(int sel) { const int n = SelfTestCount(); return n ? ((sel % n) + n) % n : 0; }
+
+inline SkyRunViewModel BuildSelfTestView(const SkyRunController& c, int selected) {
+    namespace st = raduk::core::selftest;
+    using T = SkyRunLine::Tone;
+    SkyRunViewModel v = BuildSkyRunView(c);
+    if (c.phase() != SkyRunController::Phase::Idle && c.phase() != SkyRunController::Phase::Refused &&
+        c.phase() != SkyRunController::Phase::Done)
+        return v;
+    std::vector<SkyRunLine> head;
+    if (c.phase() == SkyRunController::Phase::Idle) v.lines.clear();
+    head.push_back({"ONE runs the picked test now; HOUR runs every test, what failed on the sky first, "
+                    "cut to fit an hour; NIGHT loops them until dawn and parks. Each checks the rig first, "
+                    "waits for the dark window, and every slew goes through the GoTo panel's guards.", T::Dim});
+    head.push_back({"TESTS (PREV and NEXT pick one for ONE)", T::Normal, true});
+    const int sel = SelfTestWrap(selected);
+    const auto& cat = st::Catalog();
+    for (int i = 0; i < (int)cat.size(); i++) {
+        const auto& t = cat[(size_t)i];
+        std::string phases;
+        for (const auto& p : t.phases) phases += (phases.empty() ? "" : ", ") + std::string(p.phase);
+        std::string line = std::string(i == sel ? "> " : "  ") + t.title + "  (" + std::to_string(t.budgetMin) +
+                           " min; phase " + phases + ")";
+        if (!SkyRunController::Built(t.id)) line += "  steps not built yet";
+        head.push_back({line, i == sel ? T::Accent : (SkyRunController::Built(t.id) ? T::Normal : T::Dim)});
+    }
+    head.push_back({"Results: field-results\\<night>\\results.json. A sky night's confirmations wait in "
+                    "selftest-outbox for the pull request the app will open (195.3).", T::Dim});
+    // Refused or done: what happened first, then the list to go again.
+    if (!v.lines.empty()) v.lines.insert(v.lines.begin(), {"LAST RUN", T::Normal, true});
+    v.lines.insert(v.lines.end(), head.begin(), head.end());
+    return v;
+}
+
+inline LinesView SelfTestLines(const SkyRunViewModel& v) {
+    using Tone = ViewLine::Tone;
+    LinesView w;
+    w.headline = "SKY SELF-TEST: " + v.state;
+    w.lines = v.lines;
+    w.buttons.push_back({"PREV", "\xE2\x97\x80", v.canStart, Tone::Accent});
+    w.buttons.push_back({"NEXT", "\xE2\x96\xB6", v.canStart, Tone::Accent});
+    w.buttons.push_back({"ONE", "ONE", v.canStart, Tone::Good});
+    w.buttons.push_back({"HOUR", "1 HOUR", v.canStart, Tone::Good});
+    w.buttons.push_back({"NIGHT", "NIGHT", v.canStart, Tone::Good});
+    w.buttons.push_back({"STOP", "\xE2\x96\xA0  STOP", v.canStop, Tone::Bad});
     return w;
 }
 

@@ -58,6 +58,7 @@ public:
     void SetShareViewFullscreenHandler(std::function<void()> h){ m_onShareViewFullscreen = h; } // Ctrl+Shift+V
     void SetPixelReadoutHandler(std::function<void()> h)      { m_onPixelReadout        = h; }
     void SetFXCycleHandler(std::function<void()> h)           { m_onFXCycle             = h; }
+    void SetSharpenCycleHandler(std::function<void()> h)      { m_onSharpenCycle        = h; }
     void SetStackLastHandler(std::function<void()> h)         { m_onStackLast           = h; }
     void SetOpenLastHandler (std::function<void()> h)         { m_onOpenLast            = h; }
     void SetMutualEventsHandler(std::function<void()> h)      { m_onMutualEvents        = h; }
@@ -287,6 +288,7 @@ private:
     std::function<void()>               m_onShareViewFullscreen;
     std::function<void()>               m_onPixelReadout;
     std::function<void()>               m_onFXCycle;
+    std::function<void()>               m_onSharpenCycle;   // Shift+B, phase 183.1b
     std::function<void()>               m_onStackLast;
     std::function<void()>               m_onOpenLast;
     std::function<void()>               m_onMutualEvents;   // phase 141.0, J

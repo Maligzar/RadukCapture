@@ -27,9 +27,11 @@ import feature_table  # noqa: E402
 
 
 def existing_keys(jsonl):
+    """(stamp, phase) already folded in: the file, and sky_confirmations.d/ (phase 195),
+    so a self-test run whose pull request already carried it is not added twice."""
     keys = set()
-    if os.path.isfile(jsonl):
-        with open(jsonl, encoding="utf-8") as f:
+    for path in feature_table.confirmation_files(jsonl):
+        with open(path, encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if not line or line.startswith("#"):

@@ -23,6 +23,7 @@
 #include "core/CalibrationFrames.h"
 #include "../core/FrameAnalyzer.h"
 #include "../core/QuickLookStacker.h"
+#include "../core/LiveStack.h"
 #include "Tooltips.h"   // phase 181.3b
 
 namespace raduk::gui {
@@ -543,6 +544,22 @@ public:
     int         QuickLookAdmitted() const { return m_ql.Admitted(); }
     const char* QuickLookReason() const { return m_qlReason; }
 
+    // Phase 183.1b: the live stack's sharpening (Shift+B) and SAVE.
+    void CycleSharpen() { m_sharpen = (m_sharpen + 1) % 4; m_liveSharpenedAt = 0; }
+    int  SharpenLevel() const { return m_sharpen; }
+    const wchar_t* SharpenLabel() const {
+        static const wchar_t* k[4] = {L"SHARPEN OFF", L"SHARPEN LOW", L"SHARPEN MED", L"SHARPEN HIGH"};
+        return k[m_sharpen & 3];
+    }
+    // rig.ini: LiveStackGains=g1,...,g6 replaces the HIGH preset;
+    // LiveStackExponential=1 weights new frames instead of a ring.
+    void SetLiveStackOptions(bool exponential, float alpha, const raduk::core::livestack::Gains* custom) {
+        m_liveExponential = exponential; m_liveAlpha = alpha;
+        if (custom) { m_customGains = *custom; m_haveCustomGains = true; }
+    }
+    int  LiveStackFrames() const { return m_live.Filled(); }
+    bool SaveLiveStack(const std::wstring& pngPath, const std::string& fitsPath, std::string& why);
+
     // Phase 26: Night Vision Mode — red tint for dark adaptation
     void SetNightVision(bool on)   { m_nightVision = on; }
     // The busy glow (core/BusyGlow.h): a red glow along the edges while
@@ -725,7 +742,22 @@ private:
     // Phase 74 quick-look stacker. The stacker owns no pixels; these
     // buffers and their teardown stay here, in SetFrameSize.
     raduk::core::QuickLookStacker m_ql;
-    std::vector<uint8_t>    m_fxStackBuf;                  // last composed stack
+    std::vector<uint8_t>    m_fxStackBuf;                  // last composed stack, as shown (sharpened)
+    // Phase 183.1b: the live stack itself, 16-bit superpixels, sub-pixel registered.
+    raduk::core::livestack::LiveStack m_live;
+    std::vector<uint16_t>   m_live16;
+    std::vector<float>      m_liveFrame, m_liveSharp;
+    std::vector<uint8_t>    m_liveMean8;                   // unsharpened, for the score
+    int                     m_sharpen = 0;                 // 0 off .. 3 high
+    unsigned long long      m_liveSharpenedAt = 0;
+    bool                    m_liveExponential = false;
+    float                   m_liveAlpha = 0.1f;
+    bool                    m_haveCustomGains = false;
+    raduk::core::livestack::Gains m_customGains = raduk::core::livestack::NeutralGains();
+    raduk::core::livestack::Gains SharpenGains() const {
+        if (m_sharpen == 3 && m_haveCustomGains) return m_customGains;
+        return raduk::core::livestack::PresetGains(m_sharpen);
+    }
     float                   m_qlLive        = 0.0f;        // live frame score
     float                   m_qlStack       = 0.0f;        // composed stack score
     const char*             m_qlReason      = "";          // why a frame was skipped

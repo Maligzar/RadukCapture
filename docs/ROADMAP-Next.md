@@ -21,6 +21,13 @@ visible from this site:** planets, satellites, rockets and the like, so
 faint deep-sky work ranks below all of them. A release may come months or years
 from now: [`Plan-Installer-And-Release-PARKED.md`](Plan-Installer-And-Release-PARKED.md).
 
+**Stacking is a goal (the owner, 2026-12-04).** Lucky-imaging stacking is
+now a goal of this project, "even if it is a many years long effort and
+ultimately involves other people." It was a stated non-goal until then (B2).
+AutoStakkert stays the default final stacker through [STACK] until phase
+183's own harness shows RadukCapture's stack is as good on the owner's
+recordings. Plan: [Phase 183](Phase183-Plan-Stacking.md).
+
 **The app first, Dash second (the owner, 2026-11-21).** Dash is a
 secondary option, for an iPhone or iPad and for automated testing, and is
 never used in place of the app. Every control and reading lives in the
@@ -1356,7 +1363,7 @@ The owner brought ChatGPT's "flagship platform modernization" review on 2026-11-
 | Don't build ahead of validation | The ranking rule at the top of this file, and `UNVERIFIED.md` |
 
 **Not added, with why:**
-- **Multi-region quality analysis while capturing.** That is the stacker's job (AutoStakkert's alignment points). At capture, one figure per frame is what decides a run.
+- **Multi-region quality analysis while capturing.** That is the stacker's job (AutoStakkert's alignment points). At capture, one figure per frame is what decides a run. *(2026-12-04: the stacker's job is now RadukCapture's own too, as phase 183.4; still not at capture.)*
 - **Installer and distribution (its P5).** Parked by the owner, 2026-11-01. Adoption is not a goal.
 
 **Added:**
@@ -1567,8 +1574,10 @@ every control, from the Help, with a CI ratchet) are merged. The order:
    zoom. Its results gate 3 and 4.
 3. **182, RUNS from GoTo (the owner, 2026-11-30): 182.0 and 182.1 written
    (3.3.128).** GOTO + RUNS with a stop rule (N runs, minutes, a clock time,
-   or until the sky window falls, optionally on poor seeing). 182.2: the
-   night plan by window, and Dash parity.
+   or until the sky window falls, optionally on poor seeing). 182.2 written
+   (3.3.149, the owner, 2026-12-05): tonight's plan edited from the Tonight
+   tab and Dash, runs as long as asked. 182.3: a visit that ends when its
+   window falls, and the GoTo row's controls in Dash.
 3b. **178.4, the tour's leftovers.** Works from the tour's `fit.txt` and
    contact sheet; waits on 2.
 4. **179 A3 (tag the Alpha) and the README and Wiki rewritten by evidence**
@@ -1875,6 +1884,15 @@ checked against the eye (clear-night items 1, 37, 55, 57 and 58).
     **162e written 2026-11-19 (3.3.32)**: tonight's lit Moon under the
     grid, the owner's own tiles in captured cells, zoom and pan. 162f is
     next.
+25d. **Phase 183.0 to 183.3 (row 183), stacking begins** (the owner,
+    2026-12-04: stacking is a goal). Phase 74's live stack checked on a
+    real SER, then finished (16-bit, sub-pixel, wavelets, SAVE); QUICK
+    STACK of a recording from PLAY; a harness that scores it against
+    AutoStakkert on the same file; and 183.7, recordings moved from the
+    fast drive to the slow one, verified, never during REC (the owner,
+    2026-12-05: "the pipeline should be D to S"). About 9 sessions. Gate G1 after 183.3
+    sets when multi-point (183.4) comes, not whether. Plan in
+    [`Phase183-Plan-Stacking.md`](Phase183-Plan-Stacking.md).
 26. **Phases 147 and 148 (rows 47, 48)**: AVI, then TIFF.
 27. **149.5 and 149.6 (row 49)**: the ZWO filter wheel, then RGB sequencing
     on a mono camera.
@@ -1906,6 +1924,18 @@ record reproduces its observation.
 33. **Phase 152 (row 52), last before 4.0, by the owner's word.**
     Lowest priority of the planned work. The installer stays parked
     (owner, 2026-11-01) unless the owner unparks it.
+
+#### Stacking, the long project (from 2026-12-04)
+
+Not tied to one release: the owner expects years, and other people.
+183.4 (multi-point alignment, about 5 sessions, then tuning against real
+recordings), 183.5 (deconvolution) and 183.6 (speed, and a `siril-cli`
+route beside AutoStakkert's). Past matching AutoStakkert: a shared corpus
+of recordings from other rigs, an outside reviewer for the method, and
+contributors, whose terms have to fit P5.7's license. No GPL code
+(PlanetarySystemStacker, Siril) is copied in. Drizzle is not planned:
+0.203"/px is already finer than Nyquist for 203 mm. Details in
+[`Phase183-Plan-Stacking.md`](Phase183-Plan-Stacking.md).
 
 #### After 4.0 (P3): deep sky
 
@@ -2604,9 +2634,11 @@ and data integrity — what each application actually guarantees about
 frames reaching the disk.
 
 The deliverable is a document ranking gaps **by value to this rig**, and
-separating "genuinely missing" from "deliberately out of scope". Full
+separating "genuinely missing" from "deliberately out of scope". ~~Full
 stacking is the obvious second case: it is a stated non-goal, because
-AutoStakkert does it better and nothing here would beat it.
+AutoStakkert does it better and nothing here would beat it.~~ **Reversed by
+the owner 2026-12-04: stacking is a goal, however many years it takes and
+whoever else it takes. [Phase 183](Phase183-Plan-Stacking.md).**
 
 #### B4 · The PC clock is trusted and never checked
 
