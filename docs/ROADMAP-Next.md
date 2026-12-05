@@ -1543,7 +1543,7 @@ Session counts are estimates.
    planner (3; **190.0, the search, written (3.3.139)**; [plan](Phase190-Plan-Transit-Planner.md)).
 0d. **Release 3.7, science:** 191 TIMING CHECK (a GPS PPS LED measures the
    stamp's true offset; 3 plus hardware; **191.0, the analysis, written (3.3.140)**; [plan](Phase191-Plan-Timing-Check.md)), 192 WinJUPOS-ready packaging (2; **192.0, names and sidecar, written (3.3.141)**; [plan](Phase192-Plan-WinJUPOS-Packaging.md)),
-   193 the apparition ledger (2; **193.0, the ledger and its analysis, written (3.3.142)**; [plan](Phase193-Plan-Apparition-Ledger.md)). Any time: 194 focus by ear (1).
+   193 the apparition ledger (2; **193.0, the ledger and its analysis, written (3.3.142)**; [plan](Phase193-Plan-Apparition-Ledger.md)). Any time: 194 focus by ear (1; **194.0, the mapping, written (3.3.143)**; [plan](Phase194-Plan-Focus-By-Ear.md)).
    Parked, unnumbered: a performance-gap alarm, a wavefront readout, a frame
    scorer trained on the owner's own stacks, tip-tilt correction.
 

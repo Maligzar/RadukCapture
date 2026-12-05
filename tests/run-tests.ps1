@@ -181,6 +181,7 @@ $Tests = @(
     @{ Name = "timing_check"; Sources = @() }
     @{ Name = "winjupos_package"; Sources = @() }
     @{ Name = "apparition_ledger"; Sources = @() }
+    @{ Name = "focus_tone"; Sources = @() }
     @{ Name = "autofocus_saturn"; Sources = @() }
     @{ Name = "focus_metric";     Sources = @() }
     @{ Name = "focus_metric_compare"; Sources = @() }
