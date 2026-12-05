@@ -130,7 +130,7 @@ inline double SeeingFwhmArcsec(double r0, double lambda) {
 inline SeeingResult MeasureSeeing(const SeeingInput& in) {
     using namespace seeing_arcsec;
     SeeingResult r;
-    const size_t n0 = std::min({in.t.size(), in.x.size(), in.y.size()});
+    const size_t n0 = (std::min)({in.t.size(), in.x.size(), in.y.size()});
     if (in.arcsecPerPx <= 0 || in.apertureM <= 0) { r.why = "plate scale or aperture unknown"; return r; }
     // The FFT wants a power of two; the newest frames are kept.
     size_t N = 1;
@@ -163,7 +163,7 @@ inline SeeingResult MeasureSeeing(const SeeingInput& in) {
         P[k] = p;
     }
     const double binHz = r.fps / (double)N;
-    const size_t kMin = std::max<size_t>(1, (size_t)std::ceil(kMinShakeHz / binHz));
+    const size_t kMin = (std::max)(size_t(1), (size_t)std::ceil(kMinShakeHz / binHz));
     double total = 0.0;
     for (size_t k = 1; k <= H; ++k) total += P[k];
     std::vector<double> band(P.begin() + kMin, P.end());
@@ -172,7 +172,7 @@ inline SeeingResult MeasureSeeing(const SeeingInput& in) {
     size_t kPk = kMin;
     for (size_t k = kMin; k <= H; ++k) if (P[k] > P[kPk]) kPk = k;
     // The peak and its leakage, two bins either side.
-    const size_t lo = std::max(kMin, kPk >= 2 ? kPk - 2 : (size_t)1), hi = std::min(H, kPk + 2);
+    const size_t lo = (std::max)(kMin, kPk >= 2 ? kPk - 2 : (size_t)1), hi = (std::min)(H, kPk + 2);
     double peak = 0.0;
     for (size_t k = lo; k <= hi; ++k) peak += P[k];
     const double excess = peak - floor * (double)(hi - lo + 1);

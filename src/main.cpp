@@ -12384,6 +12384,32 @@ static int RunApp(bool useEmulator) {
             // alignment and the quality gate are genuinely buying detail.
             // Before this, the stack was an unaligned mean of every frame
             // and read BELOW the live frame — it was smearing, not stacking.
+            // Phase 185.1: the Detail meter on the quick-look stack. The
+            // optics are re-sent each tick, so a plate-scale solve or a
+            // rig.ini change is picked up without a restart.
+            {
+                const auto& rc = raduk::core::RigConfig::Get();
+                preview.SetDetailOptics(rc.plateScaleArcsecPx, rc.apertureMm);
+                static double runBestDetail = 0.0;
+                static bool wasRec = false;
+                const bool rec = capturer.IsRecording();
+                const auto& dr = preview.QuickLookDetail();
+                if (preview.QuickLookActive() && dr.valid && dr.finestPeriodArcsec > 0.0) {
+                    Log("[DETAIL] finest %.2f\" (%.1f px, window %d)  limit %.2f\"  %.0f%%\n",
+                        dr.finestPeriodArcsec, dr.finestPeriodPx, dr.windowPx,
+                        dr.opticalLimitArcsec, 100.0 * dr.fractionOfLimit);
+                    if (rec && (runBestDetail == 0.0 || dr.finestPeriodArcsec < runBestDetail))
+                        runBestDetail = dr.finestPeriodArcsec;
+                }
+                if (wasRec && !rec) {
+                    if (runBestDetail > 0.0)
+                        Log("[DETAIL] run best %.2f\" on the quick-look stack (8-bit, display path)\n", runBestDetail);
+                    else
+                        Log("[DETAIL] run: not measured (no stack mode on, or no detail above the noise)\n");
+                    runBestDetail = 0.0;
+                }
+                wasRec = rec;
+            }
             if (preview.QuickLookActive()) {
                 if (preview.QuickLookLearning())
                     Log("[QL] live=%.3f  learning (%d admitted)\n",

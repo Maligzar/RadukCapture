@@ -15,7 +15,8 @@ Method choices, all inferred until 185.2 calibrates them: the floor is the media
 ## Stages
 
 - **185.0 The metric (written, 3.3.134).** `core/DetailMeter.h`, pure, with its own radix-2 FFT. `tests/detail_meter.cpp`: the finest period rises with blur, noise hides fine detail, noise alone is not detail, the optical limit is 0.558" for 203.2 mm at 550 nm, and small or flat frames are handled. Synthetic texture at sigma 1, 2 and 4 px measures 0.53", 0.87" and 1.62" at 0.203"/px.
-- **185.1 Per run (next).** Measured on the quick-look stack at the end of each run (on 183.0's 16-bit stack once it lands), written to the observation record (`detail_arcsec`, `detail_fraction`), the FITS header and `[STATS]`, and shown on the status window beside the seeing score.
+- **185.1a On screen and in the log (written, 3.3.154).** While a STACK mode runs, the aligned quick-look stack is measured every 2 s around the stacker's own reference (`MeasureDetailRgb8`, a 256 px window, Rec. 601 luminance), shown under LIVE/STACK as `DETAIL 0.71"  limit 0.56"`, logged as `[DETAIL]`, and each recording's best is logged when it ends. The optics come from rig.ini's effective plate scale and `ApertureMm`, re-read every tick. Since 183.1b the stack behind it is 16-bit and sub-pixel registered; the meter reads its unsharpened 8-bit preview (the same buffer the STACK score uses), so 8-bit quantisation still joins the noise floor and 185.1b may read the 16-bit mean directly. `tests/detail_meter.cpp` section 6 (an 8-bit frame, cropped around an off-centre target).
+- **185.1b Per run, on record (next).** The run's best written to the observation record (`detail_arcsec`, `detail_fraction`), the FITS header and `[STATS]`; measured without needing a STACK mode on.
 - **185.2 Calibration (3 to 5 nights).** Rank a night's runs by the meter and by the owner's finished AutoStakkert images. If the two orders disagree, the meter becomes a relative index and says so.
 
 ## Acceptance
