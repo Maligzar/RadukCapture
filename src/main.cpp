@@ -2249,7 +2249,7 @@ static int RunApp(bool useEmulator) {
     // 500 ms tick fits it (Log and the file are main-thread only).
     // Phase 176.4: assigned below, once the maps' hooks are in scope; the
     // advice waits for the notification bar (it does not exist yet here).
-    std::function<void()> altAzPushToMapsLocked = [] {};
+    std::function<void(bool)> altAzPushToMapsLocked = [](bool) {};
     std::string altAzAdvice;
     auto altAzQueuePoint = [&](double raJ, double decJ, const char* src) -> bool {
         if (!altAzModelOn || !mount || !mount->IsConnected()
@@ -2278,36 +2278,39 @@ static int RunApp(bool useEmulator) {
                 continue;
             }
             std::lock_guard<std::mutex> lk(altAzMx);
-            altAzModel.Add(pt);
+            // 176.6: a point within a degree of one already held replaces
+            // it, so repeated locks on one planet do not stack up there.
+            const bool replaced = altAzModel.AddMerging(pt, 1.0);
             altAzModel.Trim(40);
             altAzModel.Fit();
             altAzSave();
-            altAzPushToMapsLocked();   // 176.4
-            Log("[POINT] model: + %s point, %.1f' off before\n", p.src.c_str(), sep * 60.0);
+            altAzPushToMapsLocked(true);   // 176.4; 176.6: shown for a minute
+            Log("[POINT] model: %s %s point, %.1f' off before\n", replaced ? "~ (replaced the one near it)" : "+",
+                p.src.c_str(), sep * 60.0);
             Log("%s\n", altAzModel.Summary().c_str());
             slog.Mount("Pointing model: %zu points, %d terms, rms %.1f'",
                        altAzModel.Points().size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin());
         }
     };
     // Phase 176.4: the model on the sky maps. Called with altAzMx held.
-    altAzPushToMapsLocked = [&]() {
+    altAzPushToMapsLocked = [&](bool pulse) {
         std::vector<raduk::gui::SkyMapWindow::ModelPointView> v;
         const auto& pts = altAzModel.Points();
         for (size_t i = 0; i < pts.size(); ++i)
-            v.push_back({pts[i].tAlt, pts[i].tAz, altAzModel.ResidualArcmin(i)});
+            v.push_back({pts[i].tAlt, pts[i].tAz, altAzModel.ResidualArcmin(i), pts[i].t, pts[i].src});
         std::string sum;
         if (!pts.empty()) {
             char b[128];
             const double ageH = ((double)std::time(nullptr) - altAzModel.NewestT()) / 3600.0;
-            std::snprintf(b, sizeof b, "Pointing model: %zu points, %d terms, rms %.1f', newest %.1f h old",
+            std::snprintf(b, sizeof b, "Pointing model: %zu pts, %d terms, rms %.1f', newest %.1f h old",
                           pts.size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin(), ageH);
             sum = b;
         }
-        for (auto* m : kMaps) m->SetModelPoints(v, sum);
+        for (auto* m : kMaps) m->SetModelPoints(v, sum, pulse);
     };
     if (altAzModelOn) {
         std::lock_guard<std::mutex> lk(altAzMx);
-        altAzPushToMapsLocked();
+        altAzPushToMapsLocked(false);
         // The crosshair: where the tube really points, not where the hand
         // control thinks it does.
         for (auto* m : kMaps)
@@ -7399,6 +7402,38 @@ static int RunApp(bool useEmulator) {
     window.SetRecallFramingHandler(doRecallFraming);   // phase 48
     window.SetRecallOffsetHandler(doRecallOffset);
     window.SetSkyMapToggleHandler([&]()     { skyMap.Toggle();       });
+    // Phase 176.6: the model layer on both maps, and clearing the model.
+    window.SetSkyModelToggleHandler([&]() {
+        const bool on = !skyMap.ModelLayerShown();
+        for (auto* m : kMaps) m->SetModelLayerShown(on);
+        notifBar.NotifyInfo(on ? L"Sky map: pointing-model points shown (Ctrl+M hides)"
+                               : L"Sky map: pointing-model points hidden (Ctrl+M shows)");
+    });
+    window.SetModelClearHandler([&, armedAt = ULONGLONG(0)]() mutable {
+        if (!altAzModelOn) { notifBar.NotifyInfo(L"The alt-az pointing model is off (rig.ini AltAzModel=0)"); return; }
+        const ULONGLONG now = GetTickCount64();
+        size_t n = 0;
+        { std::lock_guard<std::mutex> lk(altAzMx); n = altAzModel.Points().size(); }
+        if (n == 0) { notifBar.NotifyInfo(L"The pointing model has no points to clear"); return; }
+        if (armedAt == 0 || now - armedAt > 5000) {
+            armedAt = now;
+            notifBar.NotifyWarn(L"Press Ctrl+Shift+X again within 5 s to clear the pointing model ("
+                                + std::to_wstring(n) + L" points). GoTos go uncorrected until it relearns.");
+            return;
+        }
+        armedAt = 0;
+        // Kept beside it, so a clear by mistake can be put back by hand.
+        CopyFileA(altAzPath.c_str(), (altAzPath + ".bak").c_str(), FALSE);
+        {
+            std::lock_guard<std::mutex> lk(altAzMx);
+            altAzModel.Clear();
+            altAzSave();
+            altAzPushToMapsLocked(false);
+        }
+        Log("[POINT] model: cleared by the operator (%zu points; previous file kept as pointing_model.csv.bak)\n", n);
+        slog.Mount("Pointing model cleared (%zu points)", n);
+        notifBar.NotifyInfo(L"Pointing model cleared. The old points are in pointing_model.csv.bak.");
+    });
 
     // ── Phase 128: near-Earth objects on both sky maps ─────────
     // Fetched off the UI thread (NeoDesk), refreshed every six hours;
