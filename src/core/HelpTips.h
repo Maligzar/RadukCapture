@@ -201,6 +201,7 @@ inline constexpr Tip kTips[] = {
     {"tools.options", "Options: extra settings for the tool, as shown in the hint above.", "Toolbar (top strip)"},
     {"tools.output", "Output: what the tool printed.", "Toolbar (top strip)"},
     {"tools.run", "RUN: runs the tool inside the app; its output appears below.", "Toolbar (top strip)"},
+    {"tools.selftest", "SKY SELF-TEST: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed.", "The sky self-test (TOOLS, 3.3.133)"},
     {"tools.tool", "Tool: which tool to run: FITS to SER, the SER drop audit, the Moon light curve and others.", "Toolbar (top strip)"},
 };
 inline const Tip* Find(const char* key) {

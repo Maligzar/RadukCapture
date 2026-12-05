@@ -16,6 +16,7 @@
 // ============================================================
 
 #include "app/SkyRunController.h"
+#include "core/SelfTest.h"
 #include "core/MiniJson.h"
 
 #include <algorithm>
@@ -220,7 +221,7 @@ static const std::vector<std::string> kTracking = {"tracking"};
 static const std::vector<std::string> kPlanet = {"planet"};
 
 int main() {
-    printf("sky_run_controller (phases 156.2a, 156.2b)\n");
+    printf("sky_run_controller (phases 156.2a, 156.2b, 195.0)\n");
 
     printf("\n1. Pre-flight on the rig\n");
     {
@@ -483,6 +484,135 @@ int main() {
         RunNight(c, r, 3000);
         Check(r.boxes.size() >= 3 && r.boxes[1] == std::make_pair(640, 360) && r.boxes[2] == std::make_pair(320, 240),
               "another camera, its own sizes");
+    }
+
+    printf("\n8. The sky self-test's shapes (phase 195.0)\n");
+    {
+        namespace st = raduk::core::selftest;
+        auto built = [](const std::string& id) { return SkyRunController::Built(id); };
+        auto shapeFor = [&](st::Mode m, const st::Schedule& sch) {
+            RunShape sh;
+            sh.mode = st::ModeText(m); sh.keepOrder = true;
+            sh.parkAtEnd = m != st::Mode::One; sh.loop = m == st::Mode::Night;
+            for (const auto& t : st::Catalog()) { sh.budgetSec.push_back({t.id, t.budgetMin * 60.0}); sh.phases.push_back({t.id, st::PhasesOf(t)}); }
+            sh.notRun = st::NotRunEntries(sch);
+            return sh;
+        };
+        // The hour: priority order kept, caps and features on each entry, version 2.
+        {
+            Rig r;
+            SkyRunController c;
+            const st::Schedule sch = st::MakeSchedule(st::Mode::Hour, "", built);
+            c.SetShape(shapeFor(st::Mode::Hour, sch));
+            Start(c, r, sch.run);
+            const auto& plan = c.Supervisor().Plan();
+            int iPlanet = -1, iTracking = -1;
+            for (int i = 0; i < (int)plan.size(); i++) {
+                if (plan[(size_t)i].group == "planet") iPlanet = i;
+                if (plan[(size_t)i].group == "tracking") iTracking = i;
+            }
+            Check(iPlanet == 0 && iTracking == 1, "the hour: autofocus (failed on the sky) before tracking (unsure), the rest after",
+                  std::to_string(iPlanet) + "," + std::to_string(iTracking));
+            const sr::Entry* pe = Find(c, "planet");
+            Check(pe && pe->budgetSec == 25 * 60 && pe->phases.size() == 4 && pe->phases[0] == "145",
+                  "each test carries its cap and its features");
+            const sr::Entry* se = Find(c, "stop");
+            Check(se && se->status == sr::Status::NotAvailable && se->detail == "its steps are not built yet",
+                  "a test whose steps are not built yet says so, never failed");
+            RunNight(c, r, 4000);
+            JVal root;
+            raduk::json::JsonReader rd(r.results);
+            Check(c.phase() == SkyRunController::Phase::Done && r.parkCalled && rd.Parse(root) &&
+                  root.Get("version")->n == 2 && root.Get("mode")->s == "hour",
+                  "it parks at the end and writes results.json version 2, mode hour");
+            bool phases = false;
+            if (const JVal* tests = root.Get("tests"))
+                for (const auto& t : tests->a)
+                    if (t.Get("group")->s == "planet" && t.Get("phases") && t.Get("phases")->a.size() == 4 &&
+                        t.Get("budget_s")->n == 1500) phases = true;
+            Check(phases, "with each test's features and cap");
+        }
+        // One test: run now, and no park at the end.
+        {
+            Rig r;
+            SkyRunController c;
+            const st::Schedule sch = st::MakeSchedule(st::Mode::One, "tracking", built);
+            c.SetShape(shapeFor(st::Mode::One, sch));
+            Start(c, r, sch.run);
+            RunNight(c, r, 3000);
+            const sr::Entry* e = Find(c, "tracking");
+            JVal root;
+            raduk::json::JsonReader rd(r.results);
+            Check(c.Supervisor().Plan().size() == 1 && e && e->status == sr::Status::Passed, "ONE runs the one test", e ? e->detail : "");
+            Check(c.phase() == SkyRunController::Phase::Done && !r.parkCalled && rd.Parse(root) && !root.Get("parked")->b &&
+                  root.Get("mode")->s == "one", "and leaves the tube where it is: not parked, results written");
+        }
+        // A test past its cap is not reached, never failed, and the next starts.
+        {
+            Rig r; r.afNeverEnds = true;
+            SkyRunController c;
+            RunShape sh = shapeFor(st::Mode::Hour, st::Schedule{});
+            for (auto& [g, b] : sh.budgetSec) if (g == "planet") b = 600;
+            c.SetShape(sh);
+            Start(c, r, {"planet", "tracking"});
+            RunNight(c, r, 4000);
+            const sr::Entry* p = Find(c, "planet");
+            const sr::Entry* t = Find(c, "tracking");
+            Check(p && p->status == sr::Status::NotReached && p->detail == "over its budget of 10 min",
+                  "past its cap: not reached, with the cap", p ? p->detail : "");
+            Check(p && p->endSec - p->startSec <= 601, "ended at the cap");
+            Check(t && t->status == sr::Status::Passed, "and the next test ran", t ? t->detail : "");
+        }
+        // All night: passes until the dark window closes, then park.
+        {
+            Rig r; r.sunriseAt = 5000;
+            SkyRunController c;
+            const st::Schedule sch = st::MakeSchedule(st::Mode::Night, "", built);
+            RunShape sh = shapeFor(st::Mode::Night, sch);
+            sh.nextCycle = [&](const std::vector<std::string>& passed) {
+                const std::set<std::string> done(passed.begin(), passed.end());
+                return st::MakeSchedule(st::Mode::Night, "", built, st::kHourMin, done).run;
+            };
+            c.SetShape(sh);
+            Start(c, r, sch.run);
+            RunNight(c, r, 9000);
+            int cycles = 0, notAvail = 0;
+            for (const auto& e : c.Supervisor().Plan()) {
+                cycles = std::max(cycles, e.cycle + 1);
+                if (e.status == sr::Status::NotAvailable) notAvail++;
+            }
+            Check(cycles >= 2, "NIGHT loops the tests", std::to_string(cycles) + " passes");
+            Check(notAvail == (int)st::Catalog().size() - 2, "what cannot run is said once, not every pass", std::to_string(notAvail));
+            Check(c.phase() == SkyRunController::Phase::Done && r.parkCalled && c.Supervisor().StopReason() == "the dark window closed",
+                  "and parks when the dark window closes", c.Supervisor().StopReason());
+        }
+        // All night, where a whole pass ran nothing to a result: it ends.
+        {
+            Rig r;
+            SkyRunController c;
+            RunShape sh = shapeFor(st::Mode::Night, st::Schedule{});
+            for (auto& [g, b] : sh.budgetSec) b = 5;   // every test past its cap
+            c.SetShape(sh);
+            Start(c, r, {"planet", "tracking"});
+            RunNight(c, r, 3000);
+            int cycles = 0;
+            for (const auto& e : c.Supervisor().Plan()) cycles = std::max(cycles, e.cycle + 1);
+            Check(c.phase() == SkyRunController::Phase::Done && cycles == 1 && r.parkCalled,
+                  "a pass that ran nothing to a result ends the night, no spinning", std::to_string(cycles));
+        }
+        // The sky run is unchanged once the shape is cleared.
+        {
+            Rig r;
+            SkyRunController c;
+            c.SetShape(shapeFor(st::Mode::One, st::Schedule{}));
+            c.ClearShape();
+            Start(c, r, kTracking);
+            RunNight(c, r, 3000);
+            JVal root;
+            raduk::json::JsonReader rd(r.results);
+            Check(r.parkCalled && rd.Parse(root) && root.Get("version")->n == 1 && !root.Get("mode"),
+                  "cleared: the sky run as before (version 1, parks)");
+        }
     }
 
     printf("\n%s\n", g_fail ? "SOME CHECKS FAILED" : "ALL CHECKS PASSED");

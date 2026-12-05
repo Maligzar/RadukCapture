@@ -1935,6 +1935,21 @@ The whole weather reading the app holds: cloud, temperature, humidity, wind and 
 
 The Status window keeps its one-line WX row, and Dash's weather card mirrors this window.
 
+### The sky self-test (TOOLS, 3.3.133)
+
+**TOOLS → SKY SELF-TEST** (or `Shift+R`) tests the app under the sky: one feature, every feature in about an hour, or all night. It is the SKY RUN below, widened: the same checks before it starts, the same horizon and slew limits, the same hold on clouds and park on a stalled device or at dawn. Every slew goes through the GoTo panel's own guards.
+
+- **The list** shows every test in the order the hour runs them: what failed on the sky on 2026-12-04 first (STOP under load, PLANET LOCK after ALIGN and the CENTROID view, EAF GO TO, autofocus, the seeing score, the meridian), then what is unsure (auto-exposure, click recentre and ROI, the AutoStakkert handoff, plate solve, RUNS). Beside each: its time cap and the features (phases) it settles. A test whose steps are not built yet says so and is never run as a failure; in 3.3.133 that is all but **Autofocus and throughput** and **Click recentre, ROI, lock in a small box**.
+- **◀ and ▶** pick a test; **ONE** runs it now and leaves the tube where it is at the end.
+- **1 HOUR** runs every test that fits in 60 minutes, failed features first; what does not fit is listed as "not run" with how long it needed.
+- **NIGHT** loops the tests until the dark window closes, the ones not yet passed tonight first, then parks. It ends early if a whole pass ran nothing to a result.
+- **STOP** ends the run and parks. Esc or Space, the emergency stop, ends it without a park.
+- **Each test has a cap.** Past it the test is "not reached", never failed: running out of time says nothing about the feature.
+
+**What it records.** `field-results\<night>\results.json` (version 2: each test's features, cap and pass of the night) and `confirmations.json`, in REPORT's own format. A machine pass is a **pass**, never "complete": you mark a feature complete in REPORT. A failure or a stalled device is a **fail**. A test whose evidence is for your eye (COLLECTED) records nothing. After a night under the sky, the same files wait in `selftest-outbox\<stamp>\`, laid out as the pull request the app will open for you (a later stage). Until then, `python tools\report_confirm.py <that folder>` folds them in by hand. **An emulator run records no confirmations.**
+
+Dash's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
+
 ### The SKY RUN window (`Shift+R`, 3.3.45)
 
 The unattended test night runs from the app's own window, not from Dash. Dash's card below mirrors it, for your phone or tablet.
@@ -3247,6 +3262,7 @@ are drawn rather than made of controls.
 - `tools.options` **Options**: extra settings for the tool, as shown in the hint above. More: Toolbar (top strip)
 - `tools.run` **RUN**: runs the tool inside the app; its output appears below. More: Toolbar (top strip)
 - `tools.output` **Output**: what the tool printed. More: Toolbar (top strip)
+- `tools.selftest` **SKY SELF-TEST**: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. More: The sky self-test (TOOLS, 3.3.133)
 
 ### REPORT
 
@@ -3943,6 +3959,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.133 | 195.0 | **TOOLS → SKY SELF-TEST: test one feature, every feature in about an hour, or all night.** The SKY RUN window (`Shift+R`) becomes the sky self-test. It lists eleven tests in the order the hour runs them, what failed on the sky on 2026-12-04 first, each with its time cap and the features it settles. ◀ ▶ pick one and **ONE** runs it, leaving the tube where it is; **1 HOUR** runs every test that fits in 60 minutes and lists the rest as not run; **NIGHT** loops them until dawn and parks. A test past its cap is not reached, never failed. Results go to `results.json` (now with each test's features) and `confirmations.json` in REPORT's format: a pass is never complete, collected evidence records nothing, and an emulator run records no confirmations. After a sky night the same files wait in `selftest-outbox` for the pull request the app will open (a later stage); `tools\report_confirm.py` folds them in by hand until then. Only the planet and tracking tests have their steps so far; the others say not built yet. |
 | 3.3.128 | 182.0, 182.1 | **GOTO + RUNS: a session that knows when to stop.** On the GoTo tab, pick an object, choose how the session ends (after N runs, for so many minutes, until a clock time, or until the sky window falls to POOR or another level, optionally also on poor seeing) and press GOTO + RUNS: it slews, locks, and runs until then. A run in progress always finishes. The rail's RUNS and the night plan are unchanged. |
 | 3.3.127 | README and Wiki by evidence | Nothing changes in the app. The README's Status section and the wiki's Home page now say plainly what has been shown and how: nothing yet confirmed under the sky, what was seen at the scope on 2026-11-07 and 2026-11-24, what is tested only in the emulator, and what is written but untested, with the first Alpha tag. The generated Feature Status page moves into `wiki/`, which is what `publish-wiki` copies, so it now reaches the GitHub wiki (it was written beside it and never published), and the wiki's sidebar links it. |
 | 3.3.126 | 179 A3 | Nothing changes in the app. The release notes for the first Alpha, `v3.3.125-alpha.1`, are in `docs/releases/`: what has been shown under the sky (nothing confirmed yet), what is written but unverified, what is known broken, and what comes next. The tag points at 3.3.125. |
