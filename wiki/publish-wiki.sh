@@ -17,6 +17,8 @@
 #   ./wiki/publish-wiki.sh --dry-run  # show what would change
 
 set -euo pipefail
+# Never wait on the keyboard: no terminal credential prompt, no pager.
+export GIT_TERMINAL_PROMPT=0
 
 REPO_SLUG="${WIKI_REPO:-Maligzar/RadukCapture}"
 WIKI_URL="${WIKI_URL:-https://github.com/${REPO_SLUG}.wiki.git}"
@@ -82,13 +84,13 @@ fi
 
 git -C "$WORK/wiki" add -A
 
-if git -C "$WORK/wiki" diff --cached --quiet; then
+if git --no-pager -C "$WORK/wiki" diff --cached --quiet; then
   echo "==> No changes; wiki is already up to date."
   exit 0
 fi
 
 echo "==> Changes to publish:"
-git -C "$WORK/wiki" diff --cached --stat
+git --no-pager -C "$WORK/wiki" diff --cached --stat
 
 if (( DRY_RUN )); then
   echo "==> Dry run; nothing pushed."
