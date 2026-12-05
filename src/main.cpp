@@ -83,6 +83,7 @@
 #include "core/GuideSolve.h"   // phase 47: a clicked pixel into guide pulses
 #include "core/ObservationRecord.h" // phase 48: the record beside each capture, and recall
 #include "core/MountProxy.h"   // phase 46: one mount pointer that never goes stale
+#include "core/SunGuard.h"     // phase 184: no slew ends at, or passes, the Sun
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
@@ -1595,6 +1596,48 @@ static int RunApp(bool useEmulator) {
     // mount back from the guider, so the slew never races its rate
     // commands. The GoTo-complete callback starts a new search after.
     mountProxy.SetBeforeGoTo([&]() { tracker.YieldMount("a GoTo started"); });
+    // Phase 184.0: the Sun guard, on every GoTo from every panel and
+    // thread (core/SunGuard.h). There is no override: the Help's first
+    // rule is that no accessory here makes the Sun safe to point at.
+    auto sunGuardVerdict = [&](double raH, double decDeg) -> raduk::core::SunGuardVerdict {
+        raduk::core::SunGuardInput in;
+        in.targetRaH = raH; in.targetDecDeg = decDeg;
+        raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), in.sunRaH, in.sunDecDeg);
+        in.sunKnown = true;
+        if (raduk::core::RigConfig::Get().SiteIsSet()) {
+            in.horizKnown = true;
+            raduk::core::RADecToAltAzNow(in.sunRaH, in.sunDecDeg, in.sunAltDeg, in.sunAzDeg);
+            raduk::core::RADecToAltAzNow(raH, decDeg, in.targetAltDeg, in.targetAzDeg);
+            double fr = 0.0, fd = 0.0;
+            if (mountProxy.GetRADec(fr, fd)) {
+                in.fromKnown = true;
+                raduk::core::RADecToAltAzNow(fr, fd, in.fromAltDeg, in.fromAzDeg);
+            }
+        }
+        return raduk::core::CheckSunGuard(in);
+    };
+#ifdef RADUK_EMULATOR
+    // The emulated mount points at nothing real, so daytime bench work may
+    // turn the guard off: RADUK_EMU_SUNGUARD=0. Emulator builds only; on
+    // by default so the guard itself is exercised.
+    bool emuSunGuardOff = false;
+    {
+        char sg[8] = {};
+        if (GetEnvironmentVariableA("RADUK_EMU_SUNGUARD", sg, sizeof(sg)) && sg[0] == '0') {
+            emuSunGuardOff = true;
+            Log("[SUNGUARD] Off for this emulator run (RADUK_EMU_SUNGUARD=0)\n");
+        }
+    }
+#endif
+    mountProxy.SetGoToGuard([&](double raH, double decDeg, std::string& why) -> bool {
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) return true;
+#endif
+        const raduk::core::SunGuardVerdict v = sunGuardVerdict(raH, decDeg);
+        if (v.allowed) return true;
+        why = v.why;
+        return false;
+    });
     Log("[INIT] Centroid tracker ready\n");
 
     // ── WebSocket telemetry server (M12) ───────────────────────
@@ -3459,6 +3502,35 @@ static int RunApp(bool useEmulator) {
     // risk than the wrap. The dialog says which way to jog instead, and
     // the counter visibly falls as it unwinds.
     gotoPanel.SetPreSlewCheck([&](double raH, double decDeg) -> bool {
+        // Phase 184.0: the Sun first, ahead of the keep-out sector and
+        // cord wrap, and with no "slew anyway": the mount layer would
+        // refuse it regardless. Said here as a dialog because a person
+        // pressed GOTO and should hear why nothing moved.
+        bool askSun = true;
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) askSun = false;
+#endif
+        if (askSun) {
+            const raduk::core::SunGuardVerdict sv = sunGuardVerdict(raH, decDeg);
+            if (!sv.allowed) {
+                Log("[SUNGUARD] GoTo refused: %s\n", sv.why.c_str());
+                slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
+                // A scenario has nobody to answer a dialog.
+                if (!g_scenario) {
+                    const std::wstring why = raduk::core::ToWide(sv.why);
+                    wchar_t smsg[700];
+                    swprintf(smsg, 700,
+                        L"Slew refused: %s.\n\n"
+                        L"The Sun is up. Pointing this telescope at or past the Sun destroys "
+                        L"sight instantly and cooks the camera. No slew ends within 20\u00b0 "
+                        L"of the Sun, or passes that close on the way.\n\n"
+                        L"Wait until the Sun has set, or pick a target farther from it.",
+                        why.c_str());
+                    MessageBoxW(window.Handle(), smsg, L"Sun guard", MB_OK | MB_ICONSTOP);
+                }
+                return false;
+            }
+        }
         double alt = 0.0, az = 0.0;
         raduk::core::RADecToAltAzNow(raH, decDeg, alt, az);
         // Phase 67 step 6: an obstruction sector, if one is configured.
@@ -10560,6 +10632,19 @@ static int RunApp(bool useEmulator) {
             if (locate.Active()) mountCtrl.SetLocateState(true, L"STOP LOC");
             else                 mountCtrl.SetLocateState(locateCanStart(nullptr), L"LOCATE");
 
+            // Phase 184.0: a GoTo the Sun guard refused, from any panel or
+            // thread, said once each.
+            {
+                static unsigned seenRefusals = 0;
+                const unsigned n = mountProxy.GoToRefusals();
+                if (n != seenRefusals) {
+                    seenRefusals = n;
+                    const std::string r = mountProxy.LastGoToRefusal();
+                    Log("[SUNGUARD] Slew refused: %s\n", r.c_str());
+                    slog.Mount("Slew refused by the Sun guard: %s", r.c_str());
+                    notifBar.NotifyError(raduk::core::ToWide("Slew refused by the Sun guard: " + r).c_str());
+                }
+            }
             // 2026-11-24: a GoTo that "completed" with nothing in the frame.
             {
                 std::string miss;

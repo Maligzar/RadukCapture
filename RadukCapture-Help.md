@@ -16,6 +16,10 @@ the camera and can set the inside of the tube smouldering. There is no safe
 way to do this with this equipment and no accessory here that makes it safe.
 **If the Sun is above the horizon, the telescope stays capped and parked.**
 
+The app enforces this (3.3.132): no GoTo, from any window, ends within 20°
+of the Sun or passes that close on the way while the Sun is up. A refused
+slew says why, and there is no "slew anyway".
+
 **Wait until it is properly dark.** If the Sun is visible anywhere in the sky,
 it is not time yet.
 
@@ -1002,6 +1006,7 @@ is off, and is exactly what tracking exists to cancel.
 
 - **Object list** — 110 Messier objects + 7 planets, sorted by altitude (highest first).
 - **GOTO** — Slew to selected object.
+- **Sun guard** (3.3.132) — Every GoTo, from this panel, the sky maps, a mosaic, LOCATE, the satellite desk, RUNS or park, is checked against the Sun first. While the Sun is up (or no site is set, so nobody can tell), a slew is refused if it would end within 20° of the Sun, or pass within 20° on the way: the mount drives both axes at once, the short way round, and that route is checked every half degree. A refused GoTo leaves the mount where it is, says why on the notification bar and in the log (`[SUNGUARD]`), and from this panel also in a dialog. There is no override.
 - **Manual RA/Dec** — Enter coordinates directly and slew.
 - **Plate Solve → Sync** — Runs ASTAP on the current frame, computes actual pointing, syncs mount.
 - Objects below the horizon are shown greyed out.
@@ -3943,6 +3948,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.132 | 184.0 | **No GoTo ends at the Sun, or passes it.** Until now a typed GoTo had no Sun check at all; only recall and the night plan had one. Every GoTo, from any window or thread, now goes through one check at the mount: while the Sun is up, a slew that would end within 20° of it, or cross within 20° on the way (both axes at once, the short way round), is refused. Nothing moves, and the notification bar says why. From the GoTo panel a dialog says it too. There is no "slew anyway", in keeping with the first rule of this Help. Emulator builds can turn it off for daytime bench work with `RADUK_EMU_SUNGUARD=0`. |
 | 3.3.128 | 182.0, 182.1 | **GOTO + RUNS: a session that knows when to stop.** On the GoTo tab, pick an object, choose how the session ends (after N runs, for so many minutes, until a clock time, or until the sky window falls to POOR or another level, optionally also on poor seeing) and press GOTO + RUNS: it slews, locks, and runs until then. A run in progress always finishes. The rail's RUNS and the night plan are unchanged. |
 | 3.3.127 | README and Wiki by evidence | Nothing changes in the app. The README's Status section and the wiki's Home page now say plainly what has been shown and how: nothing yet confirmed under the sky, what was seen at the scope on 2026-11-07 and 2026-11-24, what is tested only in the emulator, and what is written but untested, with the first Alpha tag. The generated Feature Status page moves into `wiki/`, which is what `publish-wiki` copies, so it now reaches the GitHub wiki (it was written beside it and never published), and the wiki's sidebar links it. |
 | 3.3.126 | 179 A3 | Nothing changes in the app. The release notes for the first Alpha, `v3.3.125-alpha.1`, are in `docs/releases/`: what has been shown under the sky (nothing confirmed yet), what is written but unverified, what is known broken, and what comes next. The tag points at 3.3.125. |

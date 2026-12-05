@@ -1520,6 +1520,30 @@ merge resolves to the higher number plus one PATCH.
 are not edited. Every plan with open stages now carries a Versioning
 section.
 
+**Added 2026-12-05: the new-feature phases (the owner: "plan phases to add
+the 'New features worth adding'", then "start implementing").** From the
+competitive rescore (`reports/Competitive rescore 2026-12-05.md`, PR #276)
+and the best-in-class feature review. 183 stays with the stacking plan.
+Session counts are estimates.
+
+0. **184, the Sun guard (category 2, ahead of everything below).** Manual
+   GoTo had no Sun check. **184.0 written (3.3.132)**: one check at the mount
+   for every GoTo, the end and the route, no override. 184.1: jog warnings,
+   Dash, park's route. [Plan](Phase184-Plan-Sun-Guard.md). 2 sessions.
+0b. **146.3, the throughput self-test button** (release 3.4): 146.2's indoor
+   procedure as a button that writes a `QUALIFICATION.md` row. 2 sessions.
+0c. **Release 3.5, planetary:** 185 the Detail meter (finest detail per run in
+   arcseconds against the 0.57" limit; 3 sessions plus 3 to 5 calibration
+   nights), 186 retro-record (the last minutes kept in RAM, committed on a key
+   or an event; 3), 187 the collimation coach (4), 188 seeing in arcseconds
+   with a shake detector (3), 189 thermal readiness (2), 190 the transit
+   planner (3).
+0d. **Release 3.7, science:** 191 TIMING CHECK (a GPS PPS LED measures the
+   stamp's true offset; 3 plus hardware), 192 WinJUPOS-ready packaging (2),
+   193 the apparition ledger (2). Any time: 194 focus by ear (1).
+   Parked, unnumbered: a performance-gap alarm, a wavefront readout, a frame
+   scorer trained on the owner's own stacks, tip-tilt correction.
+
 **Updated 2026-11-29. This is the live order; the 2026-11-12 list below is
 kept as the record of how it got here.** Master is 3.3.121 alpha. Since
 the last update: 175 (PLANET LOCK through the meridian, built, 3.3.88 to
