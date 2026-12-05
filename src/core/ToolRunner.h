@@ -3,7 +3,7 @@
 //
 // The owner: everything is launched from RadukCapture.exe, never a separate
 // executable. fits2ser, ser_drop_audit, phemu_lightcurve and focus_replay
-// (stack_replay joined them in 3.3.148, phase 183.0; tier_move in 3.3.154, 183.7)
+// (stack_replay joined them in 3.3.148, phase 183.0; tier_move in 3.3.157, 183.7; quick_stack, 183.2a)
 // were each a main() built beside the app; their code is here unchanged
 // except that output goes to a string rather than the console, so the app's
 // TOOLS window (gui/ToolsWindow.h) runs them and shows what they say.
@@ -17,6 +17,7 @@
 #include "core/FocusTempModel.h"
 #include "core/MoonPhotometry.h"
 #include "core/SerReader.h"
+#include "core/QuickStack.h"
 #include "core/StackReplay.h"
 #include "core/TierMover.h"
 
@@ -157,6 +158,43 @@ inline int RunStackReplay(const std::vector<std::string>& args, ToolOut& o) {
         const bool c = sr::WritePpm(base + ".replay-global-stack.ppm", r.globalRgb, r.width, r.height);
         o.put("\n  wrote %s.replay.csv%s%s%s\n", base.c_str(), a ? ", best frame" : "",
               b ? ", live stack" : "", c ? ", global stack (.ppm)" : "");
+    }
+    return 0;
+}
+
+// ── quick_stack (phase 183.2a) ──
+// A finished SER stacked globally: every frame ranked, the best N%
+// registered on the best frame and averaged at 16 bits. Writes
+// <file>_quickstackN.fits, .csv (every frame) and .ppm (a preview).
+inline int RunQuickStack(const std::vector<std::string>& args, ToolOut& o) {
+    namespace qs = raduk::core::quickstack;
+    if (args.empty()) { o.put("usage: quick_stack <file.ser> [--percent P] [--frames N] [--no-files]\n"); return 2; }
+    qs::Options opt;
+    std::string path;
+    bool files = true;
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--percent" || a == "--frames") {
+            if (i + 1 >= args.size()) { o.put("%s needs a value\n", a.c_str()); return 2; }
+            if (a == "--percent") opt.percent = std::atof(args[++i].c_str());
+            else opt.maxFrames = std::atoll(args[++i].c_str());
+        }
+        else if (a == "--no-files") files = false;
+        else if (!a.empty() && a[0] == '-') { o.put("unknown option %s\n", a.c_str()); return 2; }
+        else path = a;
+    }
+    if (path.empty()) { o.put("no .ser given\n"); return 2; }
+    if (!(opt.percent >= 1.0 && opt.percent <= 100.0)) { o.put("--percent: 1 to 100\n"); return 2; }
+    const auto r = qs::Run(path, opt);
+    o.text += qs::Report(r, path, opt.percent);
+    if (!r.ok) return 1;
+    if (files) {
+        const std::string base = qs::BaseOf(path) + "_quickstack" + qs::PercentTag(opt.percent);
+        const auto fits = qs::Fits(r, opt.percent);
+        std::ofstream(base + ".fits", std::ios::binary).write((const char*)fits.data(), (std::streamsize)fits.size());
+        std::ofstream(base + ".csv") << qs::Csv(r);
+        const bool ppm = raduk::core::stackreplay::WritePpm(base + ".ppm", qs::Preview8(r), r.sw, r.sh);
+        o.put("  wrote %s.fits (16-bit, unsharpened), .csv%s\n", base.c_str(), ppm ? ", .ppm" : "");
     }
     return 0;
 }
