@@ -3,7 +3,7 @@
 //
 // The owner: everything is launched from RadukCapture.exe, never a separate
 // executable. fits2ser, ser_drop_audit, phemu_lightcurve and focus_replay
-// (stack_replay joined them in 3.3.148, phase 183.0)
+// (stack_replay joined them in 3.3.148, phase 183.0; tier_move in 3.3.154, 183.7)
 // were each a main() built beside the app; their code is here unchanged
 // except that output goes to a string rather than the console, so the app's
 // TOOLS window (gui/ToolsWindow.h) runs them and shows what they say.
@@ -18,6 +18,7 @@
 #include "core/MoonPhotometry.h"
 #include "core/SerReader.h"
 #include "core/StackReplay.h"
+#include "core/TierMover.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -158,6 +159,44 @@ inline int RunStackReplay(const std::vector<std::string>& args, ToolOut& o) {
               b ? ", live stack" : "", c ? ", global stack (.ppm)" : "");
     }
     return 0;
+}
+
+// ── tier_move (phase 183.7) ──
+// One pass of the archive mover by hand: every file in <fast> older than
+// two minutes to the same place under <slow>, verified before the
+// original is freed. --dry-run says what would happen and touches nothing.
+inline int RunTierMove(const std::vector<std::string>& args, ToolOut& o) {
+    namespace tm = raduk::core::tiermover;
+    const char* usage = "usage: tier_move <fast folder> <slow folder> [--keep all|\"best N\"] [--dry-run] [--min-age S]\n";
+    tm::Config c;
+    std::vector<std::string> folders;
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--dry-run") c.dryRun = true;
+        else if (a == "--keep" || a == "--min-age") {
+            if (i + 1 >= args.size()) { o.put("%s needs a value\n", a.c_str()); return 2; }
+            const std::string v = args[++i];
+            if (a == "--min-age") c.minAgeSec = (std::max)(0, std::atoi(v.c_str()));
+            else if (!tm::ParsePolicy(v, c.policy)) {
+                o.put("--keep: \"%s\" is not all or best N (N from 1 to 90)\n", v.c_str());
+                return 2;
+            }
+        }
+        else if (!a.empty() && a[0] == '-') { o.put("unknown option %s\n%s", a.c_str(), usage); return 2; }
+        else folders.push_back(a);
+    }
+    if (folders.size() != 2) { o.put("%s", usage); return 2; }
+    c.fastRoot = folders[0];
+    c.slowRoot = folders[1];
+    o.put("tier_move %s -> %s, %s%s\n", c.fastRoot.c_str(), c.slowRoot.c_str(),
+          tm::PolicyText(c.policy).c_str(), c.dryRun ? " (dry run)" : "");
+    tm::Hooks hk;
+    hk.log = [&](const std::string& s) { o.put("  %s\n", s.c_str()); };
+    const tm::PassResult r = tm::RunPass(c, hk);
+    o.put("%s\n", tm::Summary(r).c_str());
+    if (!r.ok) return 1;
+    if (!c.dryRun) o.put("ledger: %s\n", tm::LedgerPath(c.slowRoot).c_str());
+    return r.failed > 0 ? 1 : 0;
 }
 
 // ── focus_replay ──

@@ -2770,6 +2770,56 @@ measured per frame.
 
 ---
 
+## Moving recordings to the archive drive
+
+Most PCs have one fast drive and one or more big, slower ones. Capture
+has to go to the fast one: on 2026-11-22 a 280 MB/s run written straight to
+StarMachine's slower S: filled the write buffer and dropped frames. A night
+of runs is more than the fast drive holds, so RadukCapture can move finished
+recordings to the slow drive by itself (phase 183.7).
+
+Set `ArchiveFolder` in `rig.ini` to a folder on the big drive, for example
+`ArchiveFolder=S:\RadukArchive`. That is all. Once a minute, while nothing
+is recording and the write buffer has drained, every recording older than
+`ArchiveAfterMinutes` (default 30, so `K`, `Shift+K` and PLAY still find the
+last run where they expect it) is:
+
+1. copied to the same place under the archive folder, as a `.part` file;
+2. read back from both drives and compared: same size, same 64-bit hash, and
+   for a SER the same frame count and timestamps;
+3. renamed into place, and only then deleted from the capture folder.
+
+Starting a recording pauses the mover within a fraction of a second; an
+interrupted copy picks up from its `.part` file next time. Recordings and
+pictures move (SER, FITS, AVI, PNG, TIFF, JPEG), with any file named after
+one of them (its `_quality.txt`, `.replay.csv`). Logs the app keeps adding to
+stay, and so does the moon map's own `MoonMap_` folder. A file already in the
+archive under the same name but with different contents is reported and left
+alone, never overwritten. If the archive folder is on the same drive as the
+capture folder the mover stays off and says so.
+
+**What to keep** is yours to choose, with `ArchiveKeep`:
+
+- `ArchiveKeep=all` (the default): every raw frame is kept.
+- `ArchiveKeep=best 25` (any number from 1 to 90): each SER is ranked with
+  the quick-look stacker's sharpness score, and the archive gets
+  `<name>_best25.ser`, the best 25% of frames in recording order with their
+  own timestamps, and `<name>_best25_stack.fits`, a 16-bit stack of them,
+  unsharpened. The full recording is then deleted. A SER that cannot be
+  ranked is kept whole: under 50 frames, under 80% of frames with a planet
+  found, or no clear disc in the best frame (a cloud-out). Lunar surface
+  runs are usually in that group.
+
+Every action is a line in `RadukCapture-mover-ledger.csv` in the archive
+folder (what moved, where, the hash, frames in and kept) and an `[ARCHIVE]`
+line in the log. To try it by hand first, `RadukCapture.exe --tool tier_move
+<capture folder> <archive folder> --dry-run` says what one pass would do and
+touches nothing; without `--dry-run` it does it. `--keep "best 25"` and
+`--min-age 0` work there too.
+
+The read-back may come from Windows' file cache rather than the drive
+itself, so it proves what Windows accepted, not that the drive kept it.
+
 ## Emulator test switches
 
 The emulator build simulates camera, focuser and mount so the app can be
@@ -3666,6 +3716,9 @@ real site is stored. Most of it is written for you.
 | `ShowAlignHelper` | `0` suppresses the align helper. |
 | `ShowReadinessCheck` | `0` suppresses the readiness dialog (the log line remains). |
 | `FilterName` | Filter fitted to the camera. One of the presets, or your own label. |
+| `ArchiveFolder` | Phase 183.7: a folder on your big, slower drive. Finished recordings move there from the capture folder, verified before the original is deleted (see *Moving recordings to the archive drive*). Empty (default): off. |
+| `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
+| `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |
 | `NightVision` | `1` restores night vision at launch. |
 | `AdvisoryEnabled` | `1` turns on occasional AI advice (`W`). |
 | `AdvisoryIntervalS` | Seconds between advice checks; 30-3600, default 180. |
@@ -4025,6 +4078,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.157 | 183.7 | **Recordings can move to a bigger, slower drive on their own, checked before anything is deleted.** Set `ArchiveFolder` in `rig.ini` to a folder on your big drive (on StarMachine, a folder on S:) and keep capturing to the fast drive. Once a minute, while nothing is recording and the write buffer is empty, recordings older than `ArchiveAfterMinutes` (30) are copied to the same place under the archive folder, read back from both drives and compared (size, a 64-bit hash, and for a SER its frame count), and only then deleted from the fast drive. Starting a recording pauses the mover within a fraction of a second; a plain copy picks up where it left off. A file already in the archive with the same name but different contents is reported and left alone. `ArchiveKeep=best 25` keeps the best 25% of each SER (ranked by the quick-look stacker's score) as `<name>_best25.ser` plus `<name>_best25_stack.fits`, a 16-bit stack of them, and deletes the full recording; a SER it cannot rank (short, cloud-out, no clear disc) is kept whole. The default, `ArchiveKeep=all`, keeps every frame. Every action is a line in `RadukCapture-mover-ledger.csv` in the archive folder and an `[ARCHIVE]` line in the log. `--tool tier_move <fast> <slow> [--keep ...] [--dry-run]` runs one pass by hand. Not yet tested on the rig. Gated by `tier_mover`. |
 | 3.3.153 | wiki for users | Nothing changes in the app. The wiki's Home page now opens with what RadukCapture does, who it is for, what it runs on and where it stands, before the architecture. Four new pages: **Hardware Compatibility** (every camera, focuser, mount and helper program, labelled by what has been shown on it), **Failure Modes** (what the app notices, says, does and keeps when the camera drops, the disk fills, the app freezes or the mount stops answering, each with the test that covers it or a plain "no test"), **Security and Privacy** (who can connect, every remote command grouped by whether it can move the mount or the focuser, and what leaves the PC) and **Screenshots** (generated from the UI tour's pictures; `tests\ui-tour.ps1 -Wiki` fills it). `tools/wiki_check.py` checks in CI, and before every publish, that the wiki's links and anchors resolve, linked source files and line numbers exist, documented `rig.ini` keys and remote commands match the code, and Screenshots is current. Publishing now pins source links to the commit published and stamps every page's footer with that commit and the app version. |
 | 3.3.152 | competitive rescore | Nothing changes in the app. `reports/Competitive rescore 2026-12-05.md` rescores the planetary field on the October weighting with vendor pages re-read on 2026-12-05: SharpCap 8.25, FireCapture 7.35 (v2.7.15 of March 2025 is still its latest), ASICap 6.05, RadukCapture 5.88, still fourth. It reads all three sky nights (2026-11-07, 11-21, 11-23/24) and records the owner's review of them: six features confirmed, auto-exposure partly, seven failed with fixes unproven. It counts Phase 74's quick-look stack as a weaker equivalent to SharpCap's live stack, names the cheapest gain (146.2, indoors) and the 7.10 ceiling that the license and release policy set. |
 | 3.3.151 | comparison progress | Nothing changes in the app. The October competitive comparison (`reports/Astronomy capture software comparison.md` and the wiki's Comparison With Other Software) gains a progress section dated 2026-12-05: what each recommendation became, its evidence level from `docs/PHASE-STATUS.md`, corrections to the comparison's own claims, and RadukCapture rescored from 5.15 to 5.88 with the competitors held at their October scores. |
