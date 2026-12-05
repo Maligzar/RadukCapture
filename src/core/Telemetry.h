@@ -40,6 +40,7 @@
 // Plan: docs/Phase196-Plan-Telemetry-Database.md.
 // ============================================================
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -53,7 +54,10 @@
 
 namespace raduk::core::telemetry {
 
-inline constexpr int kSchemaVersion = 1;
+// 1: 196.0. 2: 196.1 (eaf_move from/leg/result, lock_event target,
+// track_sample). A fresh database is created at the newest version; an
+// older one is brought up by kMigrations, in order (see MigrationSql).
+inline constexpr int kSchemaVersion = 2;
 
 // The whole schema. tools/telemetry_import.py --check reads the text
 // between the BEGIN and END markers and fails CI if its own copy differs.
@@ -71,10 +75,11 @@ CREATE TABLE IF NOT EXISTS seeing (id INTEGER PRIMARY KEY, session_id INTEGER, r
 CREATE TABLE IF NOT EXISTS runs_baseline (id INTEGER PRIMARY KEY, session_id INTEGER, rig TEXT, t_utc_ms INTEGER, target TEXT, focus_pos INTEGER, sharp_pct REAL, focuser_temp_c REAL, alt_deg REAL, target_x REAL, target_y REAL, exposure_ms REAL, gain INTEGER, source TEXT);
 CREATE TABLE IF NOT EXISTS focus_sweep (id TEXT PRIMARY KEY, session_id INTEGER, rig TEXT, t_utc_ms INTEGER, target TEXT, filter TEXT, start_pos INTEGER, best_pos INTEGER, success INTEGER, focuser_temp_c REAL, alt_deg REAL, seeing REAL, json TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS focus_followup (sweep_id TEXT, t_utc_ms INTEGER, settled_pos INTEGER, json TEXT, source TEXT, PRIMARY KEY (sweep_id, t_utc_ms));
-CREATE TABLE IF NOT EXISTS eaf_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, commanded INTEGER, reached INTEGER, backlash INTEGER, duration_ms INTEGER, source TEXT);
+CREATE TABLE IF NOT EXISTS eaf_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, commanded INTEGER, reached INTEGER, backlash INTEGER, duration_ms INTEGER, source TEXT, from_pos INTEGER, leg INTEGER, result TEXT);
 CREATE TABLE IF NOT EXISTS mount_cmd (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, command TEXT, args TEXT, response TEXT, latency_ms REAL, timed_out INTEGER, source TEXT);
 CREATE TABLE IF NOT EXISTS pointing (id INTEGER PRIMARY KEY, session_id INTEGER, rig TEXT, t_utc_ms INTEGER, event TEXT, target TEXT, row TEXT, source TEXT, UNIQUE (t_utc_ms, event, target));
-CREATE TABLE IF NOT EXISTS lock_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, reason TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS lock_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, reason TEXT, source TEXT, target TEXT);
+CREATE TABLE IF NOT EXISTS track_sample (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, stage TEXT, cx REAL, cy REAL, err_x_px REAL, err_y_px REAL, err_arcsec REAL, arcsec_per_px REAL, alt_deg REAL, az_deg REAL, source TEXT);
 CREATE TABLE IF NOT EXISTS temperature (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, sensor TEXT, celsius REAL, source TEXT);
 CREATE TABLE IF NOT EXISTS report (stamp TEXT PRIMARY KEY, t_utc_ms INTEGER, version TEXT, words TEXT, json TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS selftest (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, test TEXT, status TEXT, json TEXT, source TEXT);
@@ -86,8 +91,33 @@ CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_focus_t ON focus_sweep (target, t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_pointing_t ON pointing (t_utc_ms);
+CREATE INDEX IF NOT EXISTS ix_track_t ON track_sample (t_utc_ms);
 )SQL";
 // TELEMETRY-SCHEMA-END
+
+// What brings a database at version N-1 to N. Only ever appended to: a
+// released step is never edited. tools/telemetry_import.py keeps the same
+// list (--check compares them).
+// TELEMETRY-MIGRATIONS-BEGIN
+struct Migration { int to; const char* sql; };
+inline constexpr Migration kMigrations[] = {
+    {2, "ALTER TABLE eaf_move ADD COLUMN from_pos INTEGER; ALTER TABLE eaf_move ADD COLUMN leg INTEGER; ALTER TABLE eaf_move ADD COLUMN result TEXT; ALTER TABLE lock_event ADD COLUMN target TEXT;"},
+};
+// TELEMETRY-MIGRATIONS-END
+
+// The script that takes a database from `from` to kSchemaVersion and
+// records it, in one transaction. from <= 0: a database just created from
+// kSchemaSql, already at the newest shape, which only needs its version
+// written. "" when there is nothing to do.
+inline std::string MigrationSql(int from) {
+    if (from >= kSchemaVersion) return "";
+    std::string s = "BEGIN;\n";
+    if (from > 0)
+        for (const Migration& m : kMigrations)
+            if (m.to > from && m.to <= kSchemaVersion) { s += m.sql; s += '\n'; }
+    s += "INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '" + std::to_string(kSchemaVersion) + "');\n";
+    return s + "COMMIT;";
+}
 
 // Opening pragmas: WAL so a reader (the importer, an MCP tool) never blocks
 // the writer; NORMAL sync is safe in WAL (a power cut can lose the last
@@ -406,6 +436,60 @@ inline std::string RecordSql(const Record& r) {
         return b;
     }
     return InsertSql(r);
+}
+
+// ── Per-frame rows ──────────────────────────────────────────
+//
+// A run is up to a few million frames, so they never travel as one record
+// each: the run's end posts one "frame_file" record naming its
+// _quality.txt (after any WinJUPOS rename), and the writer thread reads it
+// and inserts the frames in multi-row statements of kFrameChunk. Reading
+// happens off the capture and UI threads, from the fast drive.
+inline constexpr size_t kFrameChunk = 1000;
+
+inline Record FrameFile(const std::string& runFile, const std::string& qualityPath) {
+    Record r;
+    r.table = "frame_file";   // pseudo-table, expanded by the store
+    r.Set("run_file", Value::T(runFile)).Set("path", Value::T(qualityPath));
+    return r;
+}
+
+// The scores of a _quality.txt body: one number per line, '#' comments.
+inline std::vector<double> ParseQualityScores(const std::string& text) {
+    std::vector<double> v;
+    size_t p = 0;
+    while (p < text.size()) {
+        size_t e = text.find('\n', p);
+        if (e == std::string::npos) e = text.size();
+        size_t f = p;
+        while (f < e && (text[f] == ' ' || text[f] == '\t')) ++f;
+        if (f < e && text[f] != '#' && text[f] != '\r') {
+            char* end = nullptr;
+            const std::string line = text.substr(f, e - f);
+            const double d = std::strtod(line.c_str(), &end);
+            if (end != line.c_str()) v.push_back(d);
+        }
+        p = e + 1;
+    }
+    return v;
+}
+
+// INSERT OR REPLACE statements for frames [0, n), kFrameChunk rows each.
+inline std::string FrameInsertSql(const std::string& runFile, const std::vector<double>& scores) {
+    std::string o;
+    const std::string rf = SqlQuote(runFile);
+    char b[48];
+    for (size_t i = 0; i < scores.size(); i += kFrameChunk) {
+        o += "INSERT OR REPLACE INTO frame (run_file, idx, sharpness) VALUES ";
+        const size_t end = (std::min)(scores.size(), i + kFrameChunk);
+        for (size_t k = i; k < end; ++k) {
+            if (k > i) o += ", ";
+            snprintf(b, sizeof(b), ", %zu, ", k);
+            o += "(" + rf + b + SqlLiteral(Value::R(scores[k])) + ")";
+        }
+        o += ";\n";
+    }
+    return o;
 }
 
 // The observation record's key = value text, with the site taken out (the
