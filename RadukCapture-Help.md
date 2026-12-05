@@ -1583,6 +1583,12 @@ modes because they looked worse, that was why, and it is fixed.
 genuinely new measurements at the analyser's own rate, which is what
 makes the curve fittable rather than seeing noise.
 
+**The red glow (3.3.130).** While autofocus runs, the edges of the preview glow
+red and slowly pulse, about once every two and a half seconds, so you can tell
+at a glance from across the room that the app is busy focusing. It fades in
+when the run starts and fades out when it ends, whether it finished or you
+aborted it.
+
 ### The fine pass, and which way moves end (phase 145)
 
 After that coarse sweep, a **fine pass** narrows it. The coarse sweep measures
@@ -3677,7 +3683,7 @@ A capture recorded before v2.1 has no record, and recall says so.
 ## Phase History
 
 **The current version is the one in `src/Version.h`**, and the title bar
-reads the exact build, such as `3.3.130`. (This line said v3.1 until 3.3.130,
+reads the exact build, such as `3.3.131`. (This line said v3.1 until 3.3.131,
 long after the number had moved on.) v2.0 and v3.0 match their tags, and v2.1 to v2.4 have no tag of
 their own. Rows marked `pre-2.1` shipped before v2.1 under no number of their
 own, and rows marked `3.0+` shipped after 3.0.0 without changing the number.
@@ -3944,7 +3950,8 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
-| 3.3.130 | comparison progress | Nothing changes in the app. The October competitive comparison (`reports/Astronomy capture software comparison.md` and the wiki's Comparison With Other Software) gains a progress section dated 2026-12-05: what each recommendation became, its evidence level from `docs/PHASE-STATUS.md`, corrections to the comparison's own claims, and RadukCapture rescored from 5.15 to 5.88 with the competitors held at their October scores. |
+| 3.3.131 | comparison progress | Nothing changes in the app. The October competitive comparison (`reports/Astronomy capture software comparison.md` and the wiki's Comparison With Other Software) gains a progress section dated 2026-12-05: what each recommendation became, its evidence level from `docs/PHASE-STATUS.md`, corrections to the comparison's own claims, and RadukCapture rescored from 5.15 to 5.88 with the competitors held at their October scores. |
+| 3.3.130 | autofocus | **A red glow while autofocus runs.** The edges of the preview glow red and pulse slowly, a breath about every 2.4 seconds that never goes fully dark, for as long as autofocus is busy (including while it waits for auto-exposure to settle). It fades in over 0.4 s and out over 0.8 s. Drawn over the preview only; the recording and the analyser never see it. |
 | 3.3.129 | tech debt | **Uranus and Neptune in the ALIGN list.** MOUNT CONTROL's ALIGN list offered the Moon, Venus, Mars, Jupiter and Saturn, so a night spent on Uranus or Neptune could not add a point to the pointing model. Both are now listed like the other planets when above 5 degrees, their positions computed for the moment of the align from the same elements the sky map uses. Neptune is about magnitude 8: centre it on the camera, not by eye in the finder. |
 | 3.3.128 | 182.0, 182.1 | **GOTO + RUNS: a session that knows when to stop.** On the GoTo tab, pick an object, choose how the session ends (after N runs, for so many minutes, until a clock time, or until the sky window falls to POOR or another level, optionally also on poor seeing) and press GOTO + RUNS: it slews, locks, and runs until then. A run in progress always finishes. The rail's RUNS and the night plan are unchanged. |
 | 3.3.127 | README and Wiki by evidence | Nothing changes in the app. The README's Status section and the wiki's Home page now say plainly what has been shown and how: nothing yet confirmed under the sky, what was seen at the scope on 2026-11-07 and 2026-11-24, what is tested only in the emulator, and what is written but untested, with the first Alpha tag. The generated Feature Status page moves into `wiki/`, which is what `publish-wiki` copies, so it now reaches the GitHub wiki (it was written beside it and never published), and the wiki's sidebar links it. |

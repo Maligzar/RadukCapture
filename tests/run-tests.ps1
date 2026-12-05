@@ -117,6 +117,7 @@ $Tests = @(
     @{ Name = "moon_photometry";   Sources = @() }
     @{ Name = "target_meter";      Sources = @() }
     @{ Name = "exposure_band";     Sources = @() }
+    @{ Name = "busy_glow";         Sources = @() }
     @{ Name = "display_stretch";   Sources = @() }
     @{ Name = "af_direction_fit";  Sources = @() }
     @{ Name = "focuser_safety";    Sources = @() }
