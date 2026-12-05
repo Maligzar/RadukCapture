@@ -50,6 +50,26 @@ public:
 
     static std::string LogFile()  { return Root() + "\\raduk_log.txt"; }
 
+    // Phase 196.0: where telemetry.db lives. rig.ini TelemetryDir (the slow
+    // big drive on StarMachine, kept forever), else <root>\telemetry. A
+    // scenario sandbox (RADUK_DATA_ROOT) always stays inside the sandbox.
+    static std::string TelemetryDir() {
+        char env[MAX_PATH] = {};
+        if (GetEnvironmentVariableA("RADUK_DATA_ROOT", env, MAX_PATH) > 0) return Sub("telemetry");
+        std::string ini = ExeDir() + "\\rig.ini";
+        char buf[MAX_PATH] = {};
+        GetPrivateProfileStringA("Rig", "TelemetryDir", "", buf, MAX_PATH, ini.c_str());
+        return DecideTelemetry(buf, Root());
+    }
+    // The spool and the backup stay on the data root's drive, so they are
+    // there exactly when TelemetryDir's drive is not.
+    static std::string TelemetrySpool()  { return Sub("telemetry") + "\\spool"; }
+    static std::string TelemetryBackup() { return Sub("telemetry") + "\\backup"; }
+    static std::string DecideTelemetry(const std::string& iniDir, const std::string& root) {
+        if (!iniDir.empty()) return Trim(iniDir);
+        return root + "\\telemetry";
+    }
+
     // Create root\<leaf> if it is missing. Returns the path either
     // way: a caller that cannot create it still gets something to
     // report in its error, which is more use than an empty string.
