@@ -223,6 +223,21 @@ class Sessions:
 
 # ── The importer ────────────────────────────────────────────────
 
+def source_name(path, base, relpath=os.path.relpath):
+    """Row source for an imported file: relative to the data root when the
+    file is under it, else the absolute path. On Windows relpath raises
+    ValueError for a file on another drive (S:\\Captures with root D:)."""
+    rel = path
+    if base:
+        try:
+            r = relpath(path, base)
+            if r.replace("\\", "/").split("/")[0] != "..":
+                rel = r
+        except ValueError:
+            rel = path
+    return "import:" + rel.replace("\\", "/")
+
+
 class Importer:
     def __init__(self, db_path, dry_run=False, keep_unplaced=False, out=print):
         self.db = sqlite3.connect(":memory:" if dry_run else db_path)
@@ -249,8 +264,7 @@ class Importer:
         self.counts[table] = self.counts.get(table, 0) + n
 
     def source_of(self, path):
-        rel = os.path.relpath(path, self.base) if self.base else path
-        return "import:" + rel.replace("\\", "/")
+        return source_name(path, self.base)
 
     def begin_file(self, path):
         """True if the file needs importing; clears its earlier rows if it changed."""
@@ -678,6 +692,13 @@ def default_db(root):
 # ── Self-test ───────────────────────────────────────────────────
 
 def self_test():
+    import ntpath
+    assert source_name(r"S:\Captures\a_quality.txt", r"D:\RadukCapture",
+                       ntpath.relpath) == "import:S:/Captures/a_quality.txt"
+    assert source_name(r"D:\RadukCapture\captures\a.txt", r"D:\RadukCapture",
+                       ntpath.relpath) == "import:captures/a.txt"
+    assert source_name(r"D:\Other\a.txt", r"D:\RadukCapture",
+                       ntpath.relpath) == "import:D:/Other/a.txt"
     fails = []
 
     def check(ok, what):
