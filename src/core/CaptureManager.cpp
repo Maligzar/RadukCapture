@@ -474,6 +474,9 @@ void CaptureManager::WriteObservationRecord() {
         { std::lock_guard<std::mutex> lk(m_mutex); dr = m_lastDrops; }
         telemetry::Emit(telemetry::RunRow(m_obs, text, telemetry::SessionId()));
         telemetry::Emit(telemetry::DropRow(m_obs.file, m_obs.camera, dr, telemetry::SessionId()));
+        // Phase 196.1: every frame's sharpness, read from the sidecar on the
+        // telemetry thread (the name after any WinJUPOS rename).
+        telemetry::Emit(telemetry::FrameFile(m_obs.file, QualitySidecarFor(m_lastPath)));
     }
     FILE* f = nullptr;
     if (fopen_s(&f, obsPath.c_str(), "w") != 0 || !f) {
