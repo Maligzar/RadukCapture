@@ -168,6 +168,9 @@
 #include "core/HandBackWatch.h"
 #include "core/FlushStatus.h"
 #include "core/RunsBaseline.h"
+#include "core/TelemetryRecords.h"   // phase 196.0: telemetry.db rows
+#include "core/TelemetrySqlite.h"    // phase 196.0: the store, sqlite3.dll
+#include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
@@ -959,6 +962,50 @@ static int RunApp(bool useEmulator) {
     SessionLog slog;
     slog.Open();
     slog.System("Started -- %s", useEmulator ? "EMULATOR" : "HARDWARE");
+
+    // ── Phase 196.0: the telemetry database ───────────────────
+    // One SQLite file every feature writes to with the same session, run
+    // and time keys, kept forever in TelemetryDir (core/Telemetry.h), so
+    // tuning data outlives the SERs. THE EMULATOR NEVER WRITES IT (the
+    // owner, 2026-12-05): nothing is opened and no sink installed, so every
+    // Emit in core code is a no-op. A missing drive spools to the data root.
+    namespace tel = raduk::core::telemetry;
+    std::unique_ptr<tel::Store> telemetryStore;
+    std::atomic<bool> telemetryQuit{false};
+    std::thread telemetryBackup;
+    if (!useEmulator) {
+        const long long sid = tel::UtcMsNow();
+        tel::SessionIdRef() = sid;
+        const std::string telDb = raduk::core::Paths::TelemetryDir() + "\\telemetry.db";
+        telemetryStore = std::make_unique<tel::Store>(std::make_unique<tel::SqliteBackend>(telDb),
+                                                      raduk::core::Paths::TelemetrySpool(), sid);
+        telemetryStore->Start();
+        tel::InstallSink([st = telemetryStore.get()](tel::Record&& r) { st->Post(std::move(r)); });
+        tel::Emit(tel::SessionStart(sid, RADUK_VERSION_A, "sky"));
+        Log("[TELEMETRY] %s, session %lld\n", telDb.c_str(), sid);
+        // The second copy (owner-approved): at most once a day, a minute
+        // after launch, in the background so neither start nor exit waits
+        // on copying a large file to the other drive.
+        telemetryBackup = std::thread([telDb, &telemetryQuit] {
+            raduk::core::NameThisThread(L"TelemetryBackup");
+            for (int k = 0; k < 60 && !telemetryQuit; ++k) std::this_thread::sleep_for(std::chrono::seconds(1));
+            if (telemetryQuit) return;
+            namespace fs = std::filesystem;
+            std::error_code ec;
+            const fs::path b1 = fs::path(raduk::core::Paths::TelemetryBackup()) / "telemetry_backup_1.db";
+            if (fs::exists(b1, ec)) {
+                const auto age = fs::file_time_type::clock::now() - fs::last_write_time(b1, ec);
+                if (!ec && age < std::chrono::hours(20)) return;
+            }
+            std::string why;
+            if (tel::BackupDatabase(telDb, raduk::core::Paths::TelemetryBackup(), why))
+                Log("[TELEMETRY] backed up to %s\n", b1.string().c_str());
+            else
+                Log("[TELEMETRY] backup not made: %s\n", why.c_str());
+        });
+    } else {
+        Log("[TELEMETRY] off: the emulator never writes telemetry\n");
+    }
 
     // ── Profiles ───────────────────────────────────────────────
     ProfileManager profiles;
@@ -8534,6 +8581,7 @@ static int RunApp(bool useEmulator) {
             b.target = targetNow();
             runsSnapshot(b.at);
             core.arCtl.SetBaseline(b, rig.runsFocusMaxDrift);
+            tel::Emit(tel::BaselineRow(b, tel::UtcMsNow(), tel::SessionId()));   // phase 196.0
             // The focus readout measures from the owner's focus, not the
             // last sweep's.
             focusRef.ArmAfterAutofocus();
@@ -10631,6 +10679,8 @@ static int RunApp(bool useEmulator) {
             if (w.wind250hPaKmh) f.jet250Kmh = *w.wind250hPaKmh;
             if (f.Any()) seeingTally.Forecast(f);
             else         seeingTally.ClearForecast();
+            // Phase 196.0: the hour as numbers, before TakeLine clears it.
+            tel::Emit(tel::SeeingRow(seeingTally.Peek(), tel::UtcMsNow(), seeingTally.PeriodSec(), tel::SessionId()));
             slog.Seeing("%s", seeingTally.TakeLine((int64_t)std::time(nullptr)).c_str());
         }
 
@@ -12495,6 +12545,21 @@ static int RunApp(bool useEmulator) {
     g_mountForCrash = nullptr;
     if (focuser.IsOpen()) focuser.Close();
     cam.Close();
+
+    // Phase 196.0: the session's end, then drain the queue (to the database
+    // or the spool) after everything above has emitted its last rows.
+    if (telemetryStore) {
+        tel::Emit(tel::SessionEnd(tel::SessionId(), tel::UtcMsNow()));
+        tel::InstallSink(nullptr);
+        telemetryStore->Stop();
+        const tel::StoreStats ts = telemetryStore->Stats();
+        Log("[TELEMETRY] session closed: %llu rows committed, %llu spooled, %llu replayed, %llu bad, %llu dropped%s%s\n",
+            (unsigned long long)ts.committed, (unsigned long long)ts.spooled, (unsigned long long)ts.replayed,
+            (unsigned long long)ts.bad, (unsigned long long)ts.dropped,
+            ts.lastError.empty() ? "" : "; last error: ", ts.lastError.c_str());
+    }
+    telemetryQuit = true;
+    if (telemetryBackup.joinable()) telemetryBackup.join();
 
     slog.System("Done");
     Log("Goodbye.\n");
