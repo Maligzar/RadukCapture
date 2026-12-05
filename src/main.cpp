@@ -206,6 +206,10 @@ static void LogInit() {
 
 // Phase 174.0: the mount's altitude, for the focus history (NaN unknown).
 static std::atomic<float> g_focusAltDeg{NAN};
+// Phase 184.0: a solar session, confirmed by the person at the GoTo panel
+// (a full-aperture solar filter fitted, the finder capped). Lifts the Sun
+// guard until the app closes; never saved, never offered to a scenario.
+static std::atomic<bool> solarSession{false};
 
 static void Log(const char* fmt, ...) {
     va_list args;
@@ -1597,8 +1601,8 @@ static int RunApp(bool useEmulator) {
     // commands. The GoTo-complete callback starts a new search after.
     mountProxy.SetBeforeGoTo([&]() { tracker.YieldMount("a GoTo started"); });
     // Phase 184.0: the Sun guard, on every GoTo from every panel and
-    // thread (core/SunGuard.h). There is no override: the Help's first
-    // rule is that no accessory here makes the Sun safe to point at.
+    // thread (core/SunGuard.h). A solar session, confirmed by the person
+    // at the GoTo panel, lifts it until the app closes.
     auto sunGuardVerdict = [&](double raH, double decDeg) -> raduk::core::SunGuardVerdict {
         raduk::core::SunGuardInput in;
         in.targetRaH = raH; in.targetDecDeg = decDeg;
@@ -1635,6 +1639,10 @@ static int RunApp(bool useEmulator) {
 #endif
         const raduk::core::SunGuardVerdict v = sunGuardVerdict(raH, decDeg);
         if (v.allowed) return true;
+        if (solarSession.load()) {
+            Log("[SUNGUARD] Solar session: allowed a slew the guard would refuse (%s)\n", v.why.c_str());
+            return true;
+        }
         why = v.why;
         return false;
     });
@@ -3503,10 +3511,10 @@ static int RunApp(bool useEmulator) {
     // the counter visibly falls as it unwinds.
     gotoPanel.SetPreSlewCheck([&](double raH, double decDeg) -> bool {
         // Phase 184.0: the Sun first, ahead of the keep-out sector and
-        // cord wrap, and with no "slew anyway": the mount layer would
-        // refuse it regardless. Said here as a dialog because a person
-        // pressed GOTO and should hear why nothing moved.
-        bool askSun = true;
+        // cord wrap. The mount layer refuses this slew anyway; asking here
+        // is where a person is present, so it is the one place that may
+        // offer a solar session (the owner's choice, 2026-12-05).
+        bool askSun = !solarSession.load();
 #ifdef RADUK_EMULATOR
         if (emuSunGuardOff) askSun = false;
 #endif
@@ -3514,21 +3522,32 @@ static int RunApp(bool useEmulator) {
             const raduk::core::SunGuardVerdict sv = sunGuardVerdict(raH, decDeg);
             if (!sv.allowed) {
                 Log("[SUNGUARD] GoTo refused: %s\n", sv.why.c_str());
-                slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
-                // A scenario has nobody to answer a dialog.
-                if (!g_scenario) {
-                    const std::wstring why = raduk::core::ToWide(sv.why);
-                    wchar_t smsg[700];
-                    swprintf(smsg, 700,
-                        L"Slew refused: %s.\n\n"
-                        L"The Sun is up. Pointing this telescope at or past the Sun destroys "
-                        L"sight instantly and cooks the camera. No slew ends within 20\u00b0 "
-                        L"of the Sun, or passes that close on the way.\n\n"
-                        L"Wait until the Sun has set, or pick a target farther from it.",
-                        why.c_str());
-                    MessageBoxW(window.Handle(), smsg, L"Sun guard", MB_OK | MB_ICONSTOP);
+                // A scenario has nobody to answer a dialog: refuse, never ask.
+                if (g_scenario) {
+                    slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
+                    return false;
                 }
-                return false;
+                const std::wstring why = raduk::core::ToWide(sv.why);
+                wchar_t smsg[900];
+                swprintf(smsg, 900,
+                    L"Slew refused: %s.\n\n"
+                    L"Pointing this telescope at the Sun without a filter destroys sight "
+                    L"instantly and cooks the camera.\n\n"
+                    L"Choose Yes ONLY if a full-aperture solar filter is fitted to the "
+                    L"front of the telescope right now and the finder is capped or "
+                    L"filtered. Yes starts a solar session: the Sun guard stays off until "
+                    L"RadukCapture closes.\n\n"
+                    L"Start a solar session and slew?",
+                    why.c_str());
+                if (MessageBoxW(window.Handle(), smsg, L"Sun guard",
+                                MB_YESNO | MB_ICONSTOP | MB_DEFBUTTON2) != IDYES) {
+                    slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
+                    return false;
+                }
+                solarSession.store(true);
+                Log("[SUNGUARD] Solar session started by the person (filter confirmed)\n");
+                slog.Mount("Solar session started: Sun guard off until the app closes");
+                notifBar.NotifyWarn(L"Solar session: the Sun guard is off until RadukCapture closes");
             }
         }
         double alt = 0.0, az = 0.0;

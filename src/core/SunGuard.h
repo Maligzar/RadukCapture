@@ -27,10 +27,9 @@
 //     current position; without them only the end is checked, and the
 //     verdict says so.
 //
-// There is no override. The Help's first rule is that no accessory with
-// this rig makes the Sun safe to point at; if a full-aperture solar filter
-// ever joins the rig, a confirmed solar session belongs in the caller,
-// not here.
+// A solar session (a full-aperture filter fitted, confirmed by the person
+// at the GoTo panel) lifts the guard until the app closes. That decision
+// lives with the caller, not here.
 // ============================================================
 
 #include <algorithm>

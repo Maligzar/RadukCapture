@@ -15,9 +15,9 @@ maps, the mosaic, LOCATE, the satellite desk, GOTO + RUNS (182) and park sent
 whatever they were given. No path checked the route either: an alt-az slew
 between two targets clear of the Sun can sweep straight across it.
 
-The Help's first rule is that the telescope never points at the Sun and that
-no accessory with this rig makes it safe. The app now enforces that rule
-instead of only stating it.
+The Help's first rule is that the telescope never points at the Sun. The app
+now enforces that rule instead of only stating it, with one confirmed way
+past it for a fitted full-aperture solar filter.
 
 ## Stages
 
@@ -39,8 +39,11 @@ instead of only stating it.
   notification bar (error level), in the log (`[SUNGUARD]`) and in the session
   log.
 - The GoTo panel asks the same question first, in its pre-slew check, and shows
-  a dialog saying why nothing moved. There is no "slew anyway". A scenario gets
-  no dialog: the slew is refused and logged.
+  a dialog saying why nothing moved. The dialog offers a **solar session**
+  (the owner's choice, 2026-12-05): Yes, default No, only if a full-aperture
+  solar filter is fitted and the finder capped. It lifts the guard until the
+  app closes, is never saved, and is announced on the notification bar. Only
+  the GoTo panel offers it; a scenario gets no dialog and is refused.
 - The GoTo panel no longer says "slewing" when the mount refused the command,
   and a mosaic stops at a refused tile instead of recording where it never went.
 - Emulator builds only: `RADUK_EMU_SUNGUARD=0` turns the guard off for daytime
