@@ -174,6 +174,18 @@ $Tests = @(
     @{ Name = "seeing_display"; Sources = @() }
     @{ Name = "log_archive"; Sources = @() }
     @{ Name = "goto_miss"; Sources = @() }
+    @{ Name = "sun_guard"; Sources = @() }
+    @{ Name = "throughput_test"; Sources = @() }
+    @{ Name = "detail_meter"; Sources = @() }
+    @{ Name = "retro_ring"; Sources = @() }
+    @{ Name = "collimation_donut"; Sources = @() }
+    @{ Name = "seeing_arcsec"; Sources = @() }
+    @{ Name = "thermal_readiness"; Sources = @() }
+    @{ Name = "transit_plan"; Sources = @() }
+    @{ Name = "timing_check"; Sources = @() }
+    @{ Name = "winjupos_package"; Sources = @() }
+    @{ Name = "apparition_ledger"; Sources = @() }
+    @{ Name = "focus_tone"; Sources = @() }
     @{ Name = "autofocus_saturn"; Sources = @() }
     @{ Name = "focus_metric";     Sources = @() }
     @{ Name = "focus_metric_compare"; Sources = @() }

@@ -692,10 +692,15 @@ public:
             // mosaic that ignored it would be the one caller allowed
             // to wrap the cord.
             if (m_preSlew && !m_preSlew(a.raHours, a.decDeg)) {
-                m_mosaic.Abort("cord wrap");
+                m_mosaic.Abort("slew cancelled (Sun, keep-out or cord wrap)");
                 break;
             }
-            m_mount->GoToRADec(a.raHours, a.decDeg);
+            if (!m_mount->GoToRADec(a.raHours, a.decDeg)) {
+                // Phase 184.0: a tile the Sun guard refuses stops the
+                // mosaic rather than recording a frame where it never went.
+                m_mosaic.Abort("slew refused (Sun guard or mount)");
+                break;
+            }
             break;
         case A::BeginCapture: {
             if (!m_mosaicBegin || !m_mosaicBegin(a.ordinal, m_mosaic.Total())) {
@@ -3231,10 +3236,18 @@ private:
         // dozens of slews unattended and must not raise a modal each
         // time.
         if (m_preSlew && !m_preSlew(ra_h, dec_deg)) {
-            SetStatus(L"Slew cancelled - cord wrap");
+            // Phase 184.0: the check now covers the Sun, the keep-out
+            // sector and cord wrap; each one says which in its own dialog.
+            SetStatus(L"Slew cancelled");
             return;
         }
-        m_mount->GoToRADec(ra_h, dec_deg);
+        if (!m_mount->GoToRADec(ra_h, dec_deg)) {
+            // Refused below this panel -- the Sun guard (184.0) or a mount
+            // that would not take the command. The reason is on the
+            // notification bar; nothing here is left saying "slewing".
+            SetStatus(L"Slew not sent - see the notification bar");
+            return;
+        }
         m_goToIssued = true;                                    // phase 162
         m_lastSlewing = true;
         m_slewWatch.Start((double)GetTickCount64() / 1000.0);   // phase 157.0b

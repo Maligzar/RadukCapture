@@ -3,7 +3,7 @@
 //
 // The owner: everything is launched from RadukCapture.exe, never a separate
 // executable. fits2ser, ser_drop_audit, phemu_lightcurve and focus_replay
-// (stack_replay joined them in 3.3.146, phase 183.0)
+// (stack_replay joined them in 3.3.148, phase 183.0)
 // were each a main() built beside the app; their code is here unchanged
 // except that output goes to a string rather than the console, so the app's
 // TOOLS window (gui/ToolsWindow.h) runs them and shows what they say.

@@ -601,6 +601,8 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             else       { if (m_onFocusFine)   m_onFocusFine(10);   }
             return true;
         case 'T':
+            // Phase 146.4: Ctrl+Shift+T is the throughput test (press twice).
+            if (shift && ModCtrl()) { if (firstPress && m_onThroughput) m_onThroughput(); return true; }
             // Shift+T is the temperature window; plain T stays fullscreen.
             if (shift) {
                 if (firstPress && m_onTemperatureToggle) m_onTemperatureToggle();

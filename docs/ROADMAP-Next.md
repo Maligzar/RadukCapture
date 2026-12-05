@@ -1527,6 +1527,33 @@ merge resolves to the higher number plus one PATCH.
 are not edited. Every plan with open stages now carries a Versioning
 section.
 
+**Added 2026-12-05: the new-feature phases (the owner: "plan phases to add
+the 'New features worth adding'", then "start implementing").** From the
+competitive rescore (`reports/Competitive rescore 2026-12-05.md`, PR #276)
+and the best-in-class feature review. 183 stays with the stacking plan.
+Session counts are estimates.
+
+0. **184, the Sun guard (category 2, ahead of everything below).** Manual
+   GoTo had no Sun check. **184.0 written (3.3.132)**: one check at the mount
+   for every GoTo, the end and the route; a solar session (filter confirmed at
+   the GoTo panel) lifts it until the app closes. **184.1 written (same PR)**: jog
+   warnings, Dash refusals, park refused across the Sun. [Plan](Phase184-Plan-Sun-Guard.md). 2 sessions.
+0b. **146.4, the throughput self-test button** (release 3.4; numbered 146.4
+   because 146.3 is already "write it down"): 146.2's indoor procedure as a
+   button that writes `QUALIFICATION.md` rows. **Written (3.3.133)**:
+   `Ctrl+Shift+T`, press twice.
+0c. **Release 3.5, planetary:** 185 the Detail meter (finest detail per run in
+   arcseconds against the 0.57" limit; 3 sessions plus 3 to 5 calibration
+   nights; **185.0, the measure, written (3.3.134)**; [plan](Phase185-Plan-Detail-Meter.md)), 186 retro-record (the last minutes kept in RAM, committed on a key
+   or an event; 3; **186.0, the ring, written (3.3.135)**; [plan](Phase186-Plan-Retro-Record.md)), 187 the collimation coach (4; **187.0, the measure and the solve, written (3.3.136)**; [plan](Phase187-Plan-Collimation-Coach.md)), 188 seeing in arcseconds
+   with a shake detector (3; **188.0, the measure, written (3.3.137)**; [plan](Phase188-Plan-Seeing-Arcsec.md)), 189 thermal readiness (2; **189.0, the model, written (3.3.138)**; [plan](Phase189-Plan-Thermal-Readiness.md)), 190 the transit
+   planner (3; **190.0, the search, written (3.3.139)**; [plan](Phase190-Plan-Transit-Planner.md)).
+0d. **Release 3.7, science:** 191 TIMING CHECK (a GPS PPS LED measures the
+   stamp's true offset; 3 plus hardware; **191.0, the analysis, written (3.3.140)**; [plan](Phase191-Plan-Timing-Check.md)), 192 WinJUPOS-ready packaging (2; **192.0, names and sidecar, written (3.3.141)**; [plan](Phase192-Plan-WinJUPOS-Packaging.md)),
+   193 the apparition ledger (2; **193.0, the ledger and its analysis, written (3.3.142)**; [plan](Phase193-Plan-Apparition-Ledger.md)). Any time: 194 focus by ear (1; **194.0, the mapping, written (3.3.143)**; [plan](Phase194-Plan-Focus-By-Ear.md)).
+   Parked, unnumbered: a performance-gap alarm, a wavefront readout, a frame
+   scorer trained on the owner's own stacks, tip-tilt correction.
+
 **Updated 2026-11-29. This is the live order; the 2026-11-12 list below is
 kept as the record of how it got here.** Master is 3.3.121 alpha. Since
 the last update: 175 (PLANET LOCK through the meridian, built, 3.3.88 to
