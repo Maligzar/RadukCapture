@@ -92,7 +92,7 @@ The self-test writes its results into `selftest` and its evidence samples throug
 ## 7. Stages
 
 - **196.0 (3.3.155, bench):** `core/Telemetry.h` (schema, record, SQL, spool line, sink), `core/TelemetryStore.h` (queue, batch, spool and replay), `core/TelemetrySqlite.h` (sqlite3.dll at run time, network paths refused, online backup), `core/TelemetryRecords.h`; the app writes the session, each run (its observation record) with its drop ledger, the hourly seeing tally and the RUNS baseline; `TelemetryDir`; `kHistoryKeep` 30 to 120; `tools/telemetry_import.py` (`--self-test`, `--check` in CI); `tests/telemetry.cpp`.
-- **196.1:** per-frame rows live (sharpness, centroid, lock error), focus sweeps and EAF moves, mount commands and lock events, pointing rows (dual write with the existing files).
+- **196.1 (3.3.156, bench):** schema version 2 and migrations; per-frame sharpness from each run's `_quality.txt` (read on the writer thread); autofocus sweeps and followups; EAF moves from command to end; mount commands (polls only when slow or failed); lock stage changes and losses, and the lock's error once a second (`track_sample`); pointing events; temperatures once a minute. All dual write with the existing files.
 - **196.2:** pixel samples, and 183.3's test set reads from them.
 - **196.3:** `telemetry_mcp.py` and the first joined models: focus vs temperature plus altitude, GoTo miss vs time since ALIGN.
 - **196.4:** move readers off the old files; retire a file only when nothing reads it.

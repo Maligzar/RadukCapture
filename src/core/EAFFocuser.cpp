@@ -5,6 +5,7 @@
 #include "EAFFocuser.h"
 #include <cstdio> 
 #include "CoreLog.h"
+#include "TelemetryRecords.h"   // phase 196.1: every move, as a row
 #include <chrono>
 #include <thread>
 
@@ -178,6 +179,30 @@ void EAFFocuser::Close() {
     m_isOpen = false;
 }
 
+// ── Phase 196.1: moves into the telemetry database ─────────────────────
+// Under m_cmd (Command and IsMoving both hold it). A no-op unless the app
+// installed the store.
+static long long SteadyMs() {
+    return (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+void EAFFocuser::TelBegin(int from, int target, int leg) const {
+    // A move replaced in flight ends as "replaced" where it was.
+    if (m_telMove.active) TelEnd(-1, "replaced");
+    m_telMove = TelMove{ true, from, target, leg, telemetry::UtcMsNow(), SteadyMs() };
+}
+void EAFFocuser::TelEnd(int reached, const char* result) const {
+    if (!m_telMove.active) return;
+    const TelMove m = m_telMove;
+    m_telMove.active = false;
+    telemetry::Emit(telemetry::EafMoveRow(m.from, m.target, m.leg, reached, result,
+                                          SteadyMs() - m.steady0, m.t0, telemetry::SessionId()));
+}
+void EAFFocuser::TelRefused(int from, int target, const std::string& why) const {
+    telemetry::Emit(telemetry::EafMoveRow(from, target, -1, -1, "refused: " + why, -1,
+                                          telemetry::UtcMsNow(), telemetry::SessionId()));
+}
+
 // ── Motion ─────────────────────────────────────────────────────────────
 
 // Phase 161.0a: every move comes through here. It starts only from a
@@ -214,6 +239,7 @@ bool EAFFocuser::Command(int position, bool oneSided, bool pastGuard, const unsi
         m_ledger.Refuse(r, from, position, guard);
         raduk::core::CoreLog("[EAFFocuser] move to %d refused: %s\n", position,
                              m_ledger.LastRefusalText().c_str());
+        TelRefused(known ? from : -1, position, m_ledger.LastRefusalText());
         return false;
     }
     int leg = position;
@@ -225,9 +251,11 @@ bool EAFFocuser::Command(int position, bool oneSided, bool pastGuard, const unsi
         m_ledger.Idle();
         m_ledger.Refuse(MoveRefusal::Device, from, position, guard);
         raduk::core::CoreLog("[EAFFocuser] EAFMove(%d) failed: %d\n", leg, (int)err);
+        TelRefused(known ? from : -1, position, "the EAF refused the move (" + std::to_string((int)err) + ")");
         return false;
     }
     m_ledger.Commanded(position, leg);
+    TelBegin(known ? from : -1, position, oneSided ? leg : position);
     // 2026-11-24: every move but a sweep's own, in the main log, so a
     // move nobody remembers asking for can be found.
     if (!sequence && !relative)
@@ -266,6 +294,7 @@ bool EAFFocuser::ReplaceMoveInFlight(int position) {
     m_lastReplaced.store(was);
     int at = 0;
     const bool known = TryGetPosition(at);
+    TelEnd(known ? at : -1, "replaced");   // phase 196.1
     if (was >= 0)
         raduk::core::CoreLog("[EAFFocuser] move to %d replaces the move in flight to %d: stopped at %s\n",
                              position, was, known ? std::to_string(at).c_str() : "an unread position");
@@ -311,7 +340,12 @@ bool EAFFocuser::Stop() {
     if (!m_isOpen) return false;
     m_approach.Cancel();
     m_ledger.Idle();
-    return EAFStop(m_focuserId) == EAF_SUCCESS;
+    const bool ok = EAFStop(m_focuserId) == EAF_SUCCESS;
+    if (m_telMove.active) {   // phase 196.1
+        int at = -1;
+        TelEnd(TryGetPosition(at) ? at : -1, "stopped");
+    }
+    return ok;
 }
 
 bool EAFFocuser::IsMoving() const {
@@ -337,6 +371,7 @@ bool EAFFocuser::IsMoving() const {
             m_ledger.Idle();
             m_ledger.Refuse(MoveRefusal::StoppedShort, at, target, 0);
             raduk::core::CoreLog("[EAFFocuser] %s\n", m_ledger.LastRefusalText().c_str());
+            TelEnd(at, "short");
             return false;
         }
         case MoveLedger::LegState::Arrived: break;
@@ -348,6 +383,7 @@ bool EAFFocuser::IsMoving() const {
             m_approach.Cancel();
             m_ledger.Idle();
             m_ledger.Refuse(MoveRefusal::Device, at, next, 0);
+            TelEnd(at, "device");
             return false;
         }
         m_ledger.Leg(next);
@@ -356,6 +392,7 @@ bool EAFFocuser::IsMoving() const {
     const bool hadMove = m_ledger.Target() >= 0;
     m_ledger.Idle();
     if (hadMove) m_trust.OnArrived(at);   // phase 157.0e: the record follows every completed move
+    if (hadMove) TelEnd(at, "arrived");
     return false;
 }
 
