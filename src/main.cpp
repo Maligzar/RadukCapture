@@ -11936,7 +11936,8 @@ static int RunToolFromCommandLine() {
     else if (name == "ser_drop_audit")   rc = tl::RunSerDropAudit(args, o);
     else if (name == "phemu_lightcurve") rc = tl::RunPhemuLightcurve(args, o);
     else if (name == "focus_replay")     rc = tl::RunFocusReplay(args, o);
-    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve or focus_replay\n";
+    else if (name == "stack_replay")     rc = tl::RunStackReplay(args, o);
+    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay or stack_replay\n";
     // A GUI program has no console of its own: write to the inherited
     // handle when there is one, else to the console it was started from.
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);

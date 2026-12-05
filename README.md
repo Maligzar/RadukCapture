@@ -278,15 +278,16 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 41 |
+| Emulator-tested | 42 |
 | Written, untested | 35 |
-| Planned | 14 |
+| Planned | 13 |
 
 **NEW** means changed since the last sky night's build (3.3.86).
 
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested | NEW | gated 1 |
 | 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 1, written 1 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
@@ -363,7 +364,6 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 135 | Recording that survives the disk and the process | Written, untested |  | written 5 |
 | 134 | Panels that dock together | Written, untested |  | written 7 |
 | 133 | Field proof for the 2026-11-07 night | Written, untested |  | written 4 |
-| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Planned |  | - |
 | 164 | Does the night choose the exposure? | Planned |  | - |
 | 160 | Player One cameras | Planned |  | - |
 | 158 | Focus through the night | Planned |  | - |

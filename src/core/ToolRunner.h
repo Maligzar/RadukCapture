@@ -3,6 +3,7 @@
 //
 // The owner: everything is launched from RadukCapture.exe, never a separate
 // executable. fits2ser, ser_drop_audit, phemu_lightcurve and focus_replay
+// (stack_replay joined them in 3.3.131, phase 183.0)
 // were each a main() built beside the app; their code is here unchanged
 // except that output goes to a string rather than the console, so the app's
 // TOOLS window (gui/ToolsWindow.h) runs them and shows what they say.
@@ -16,6 +17,7 @@
 #include "core/FocusTempModel.h"
 #include "core/MoonPhotometry.h"
 #include "core/SerReader.h"
+#include "core/StackReplay.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -110,6 +112,52 @@ inline int RunSerDropAudit(const std::vector<std::string>& args, ToolOut& o) {
 }
 
     catch (const ToolArgError&) { return 2; }
+}
+
+// ── stack_replay (phase 183.0) ──
+// A SER through phase 74's live stacker, plus a global best-N% stack.
+// Writes <file>.replay.csv and three PPMs beside the recording unless
+// --no-files.
+inline int RunStackReplay(const std::vector<std::string>& args, ToolOut& o) {
+    if (args.empty()) {
+        o.put("usage: stack_replay <file.ser> [--depth 3|5|10] [--frames N] [--percent P] [--no-files]\n");
+        return 2;
+    }
+    raduk::core::stackreplay::Options opt;
+    std::string path;
+    bool files = true;
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        auto next = [&]() -> const char* {
+            if (i + 1 >= args.size()) { o.put("%s needs a value\n", a.c_str()); throw ToolArgError{}; }
+            return args[++i].c_str();
+        };
+        try {
+            if      (a == "--depth")    opt.depth = std::atoi(next());
+            else if (a == "--frames")   opt.maxFrames = std::atoll(next());
+            else if (a == "--percent")  opt.percent = std::atof(next());
+            else if (a == "--no-files") files = false;
+            else if (!a.empty() && a[0] == '-') { o.put("unknown option %s\n", a.c_str()); return 2; }
+            else path = a;
+        } catch (const ToolArgError&) { return 2; }
+    }
+    if (path.empty()) { o.put("no .ser given\n"); return 2; }
+    const auto r = raduk::core::stackreplay::Run(path, opt);
+    o.text += raduk::core::stackreplay::Report(r, path, opt);
+    if (!r.ok) return 1;
+    if (files) {
+        std::string base = path;
+        const size_t dot = base.find_last_of('.');
+        if (dot != std::string::npos && base.find_first_of("\\/", dot) == std::string::npos) base.erase(dot);
+        namespace sr = raduk::core::stackreplay;
+        std::ofstream(base + ".replay.csv") << sr::Csv(r);
+        const bool a = sr::WritePpm(base + ".replay-best-frame.ppm", r.bestRgb, r.width, r.height);
+        const bool b = sr::WritePpm(base + ".replay-live-stack.ppm", r.liveRgb, r.width, r.height);
+        const bool c = sr::WritePpm(base + ".replay-global-stack.ppm", r.globalRgb, r.width, r.height);
+        o.put("\n  wrote %s.replay.csv%s%s%s\n", base.c_str(), a ? ", best frame" : "",
+              b ? ", live stack" : "", c ? ", global stack (.ppm)" : "");
+    }
+    return 0;
 }
 
 // ── focus_replay ──
