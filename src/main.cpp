@@ -105,6 +105,7 @@
 #include "core/JupiterDesk.h"     // phase 137: moon and shadow transits, the Red Spot
 #include "sky/JupiterPlan.h"      // phase 144: what is on the disc, for Autorun and the assistant
 #include "core/AfReadiness.h"     // phase 139.3
+#include "core/BusyGlow.h"        // red edge glow while autofocus runs
 #include "core/PhemuSheet.h"      // phase 141.1: IMCCE's observation sheet
 #include "core/DisplayStretch.h"  // phase 140.3: the stretch chosen from the target
 #include "net/SntpClient.h"       // phase 141.1: the PC clock against UTC
@@ -10504,6 +10505,14 @@ static int RunApp(bool useEmulator) {
         }
 
         const auto tAfterPanels = PClock::now();
+        // The busy glow while autofocus runs (core/BusyGlow.h): the
+        // render loop also runs between frames, so the breath keeps time.
+        {
+            static raduk::core::BusyGlow busyGlow;
+            const double tGlow = std::chrono::duration<double>(
+                PClock::now().time_since_epoch()).count();
+            preview.SetBusyGlow((float)busyGlow.Level(core.afCtl.Busy(), tGlow));
+        }
         preview.EndFrame();
         const auto tAfterEnd = PClock::now();
         ring.ReleaseRead(frame);
