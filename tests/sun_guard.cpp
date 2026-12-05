@@ -143,6 +143,24 @@ int main() {
         CHECK(!proxy.GoToRADec(1.0, 10.0) && proxy.GoToRefusals() == before + 1);
     }
 
+    // 9. Phase 184.1: manual motion is warned once on entry, re-armed only
+    // after leaving by the margin, and quiet with the Sun down or in a
+    // solar session.
+    {
+        SunProximityWatch w;
+        CHECK(w.Tick(40.0, true, false).empty());
+        const std::string m = w.Tick(19.0, true, false);
+        CHECK(m.find("19 deg") != std::string::npos && w.Inside());
+        CHECK(w.Tick(15.0, true, false).empty());        // once
+        CHECK(w.Tick(21.0, true, false).empty() && w.Inside());   // inside the margin
+        CHECK(w.Tick(22.5, true, false).empty() && !w.Inside());  // left
+        CHECK(!w.Tick(18.0, true, false).empty());       // re-armed
+        SunProximityWatch d;
+        CHECK(d.Tick(5.0, false, false).empty());        // Sun down
+        CHECK(d.Tick(5.0, true, true).empty());          // solar session
+        CHECK(!d.Tick(5.0, true, false).empty());        // session over: warned
+    }
+
     if (fails) { std::printf("sun_guard: %d failure(s)\n", fails); return 1; }
     std::printf("sun_guard: all passed\n");
     return 0;

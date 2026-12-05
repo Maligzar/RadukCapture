@@ -1529,8 +1529,8 @@ Session counts are estimates.
 0. **184, the Sun guard (category 2, ahead of everything below).** Manual
    GoTo had no Sun check. **184.0 written (3.3.132)**: one check at the mount
    for every GoTo, the end and the route; a solar session (filter confirmed at
-   the GoTo panel) lifts it until the app closes. 184.1: jog warnings,
-   Dash, park's route. [Plan](Phase184-Plan-Sun-Guard.md). 2 sessions.
+   the GoTo panel) lifts it until the app closes. **184.1 written (same PR)**: jog
+   warnings, Dash refusals, park refused across the Sun. [Plan](Phase184-Plan-Sun-Guard.md). 2 sessions.
 0b. **146.3, the throughput self-test button** (release 3.4): 146.2's indoor
    procedure as a button that writes a `QUALIFICATION.md` row. 2 sessions.
 0c. **Release 3.5, planetary:** 185 the Detail meter (finest detail per run in

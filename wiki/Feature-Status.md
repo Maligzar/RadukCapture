@@ -17,7 +17,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
-| 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested | NEW | gated 1 |
+| 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested | NEW | gated 2 |
 | 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 1, written 1 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |

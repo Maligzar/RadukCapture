@@ -210,6 +210,9 @@ static std::atomic<float> g_focusAltDeg{NAN};
 // (a full-aperture solar filter fitted, the finder capped). Lifts the Sun
 // guard until the app closes; never saved, never offered to a scenario.
 static std::atomic<bool> solarSession{false};
+// Phase 184.1: true while a GoTo from the dashboard runs, so the Sun guard
+// refuses without a dialog on a PC nobody may be sitting at.
+static bool g_remoteGoTo = false;
 
 static void Log(const char* fmt, ...) {
     va_list args;
@@ -3522,9 +3525,16 @@ static int RunApp(bool useEmulator) {
             const raduk::core::SunGuardVerdict sv = sunGuardVerdict(raH, decDeg);
             if (!sv.allowed) {
                 Log("[SUNGUARD] GoTo refused: %s\n", sv.why.c_str());
-                // A scenario has nobody to answer a dialog: refuse, never ask.
-                if (g_scenario) {
+                // A scenario has nobody to answer a dialog, and a dashboard
+                // GoTo may have nobody at this PC: refuse, never ask, and
+                // never offer a solar session from afar (184.1).
+                if (g_scenario || g_remoteGoTo) {
                     slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
+                    notifBar.NotifyError(raduk::core::ToWide("Slew refused by the Sun guard: " + sv.why).c_str());
+                    {
+                        std::lock_guard<std::mutex> lk(eventsMutex);
+                        pendingEvents.push_back({"Sun guard: GoTo refused - " + sv.why, "err"});
+                    }
                     return false;
                 }
                 const std::wstring why = raduk::core::ToWide(sv.why);
@@ -9387,7 +9397,9 @@ static int RunApp(bool useEmulator) {
                 Log("[WS] Remote goto_target: %s\n", rc.arg.c_str());
                 slog.Mount("APEX: goto_target %s", rc.arg.c_str());
                 // Same path as sky map click — auto-loads profile + slews
+                g_remoteGoTo = true;    // phase 184.1: no Sun dialog for a remote GoTo
                 gotoPanel.RequestGoToByName(rc.arg);
+                g_remoteGoTo = false;
             } else if (rc.cmd == "moonmap") {
                 // Phase 162: "START", "NEW", "SELECT NE-A1", "MARK", ...
                 // The same commands the Moon map window's buttons send.
@@ -10662,6 +10674,43 @@ static int RunApp(bool useEmulator) {
                     Log("[SUNGUARD] Slew refused: %s\n", r.c_str());
                     slog.Mount("Slew refused by the Sun guard: %s", r.c_str());
                     notifBar.NotifyError(raduk::core::ToWide("Slew refused by the Sun guard: " + r).c_str());
+                    std::lock_guard<std::mutex> lk(eventsMutex);
+                    pendingEvents.push_back({"Sun guard: GoTo refused - " + r, "err"});   // 184.1: Dash
+                }
+            }
+            // Phase 184.1: manual motion near the Sun -- arrows, gamepad,
+            // Mount Control, anything that is not a GoTo -- is warned, four
+            // times a second off the mount's cached position.
+            {
+                static raduk::core::SunProximityWatch sunWatch;
+                static auto lastSunCheck = std::chrono::steady_clock::time_point{};
+                const auto tnow = std::chrono::steady_clock::now();
+                if (mount && mount->IsConnected() && tnow - lastSunCheck > std::chrono::milliseconds(250)) {
+                    lastSunCheck = tnow;
+                    double ra = 0.0, dec = 0.0;
+                    if (mount->GetRADec(ra, dec)) {
+                        double sra = 0.0, sdec = 0.0;
+                        raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), sra, sdec);
+                        bool up = true;   // no site: taken as up, as the guard does
+                        if (raduk::core::RigConfig::Get().SiteIsSet()) {
+                            double salt = 0.0, saz = 0.0;
+                            raduk::core::RADecToAltAzNow(sra, sdec, salt, saz);
+                            up = salt > raduk::core::SunGuardConfig{}.sunUpAltDeg;
+                        }
+                        bool off = solarSession.load();
+#ifdef RADUK_EMULATOR
+                        off = off || emuSunGuardOff;
+#endif
+                        const double sep = raduk::core::sunguard_detail::SepDeg(dec, ra * 15.0, sdec, sra * 15.0);
+                        const std::string w = sunWatch.Tick(sep, up, off);
+                        if (!w.empty()) {
+                            Log("[SUNGUARD] %s\n", w.c_str());
+                            slog.Mount("Sun guard warning: %s", w.c_str());
+                            notifBar.NotifyError(raduk::core::ToWide("Sun guard: " + w).c_str());
+                            std::lock_guard<std::mutex> lk(eventsMutex);
+                            pendingEvents.push_back({"Sun guard: " + w, "err"});
+                        }
+                    }
                 }
             }
             // 2026-11-24: a GoTo that "completed" with nothing in the frame.

@@ -167,4 +167,35 @@ inline SunGuardVerdict CheckSunGuard(const SunGuardInput& in,
     return v;
 }
 
+
+// Phase 184.1: manual motion. A jog is a person watching the tube, so it
+// is warned, not stopped: say so once when the pointing comes inside the
+// keep-out while the Sun is up, and again only after it has left by a
+// margin (no chatter at the edge). Fed the current separation a few times
+// a second; returns the words to say, or "".
+class SunProximityWatch {
+public:
+    explicit SunProximityWatch(double keepOutDeg = 20.0, double rearmDeg = 2.0)
+        : m_keepOut(keepOutDeg), m_rearm(rearmDeg) {}
+
+    std::string Tick(double sepDeg, bool sunUp, bool solarSession) {
+        if (!sunUp || solarSession) { m_inside = false; return {}; }
+        if (!m_inside && sepDeg < m_keepOut) {
+            m_inside = true;
+            char b[160];
+            std::snprintf(b, sizeof(b),
+                          "the telescope is pointing %.0f deg from the Sun - move it away now",
+                          sepDeg);
+            return b;
+        }
+        if (m_inside && sepDeg >= m_keepOut + m_rearm) m_inside = false;
+        return {};
+    }
+    bool Inside() const { return m_inside; }
+
+private:
+    double m_keepOut, m_rearm;
+    bool   m_inside = false;
+};
+
 } // namespace raduk::core

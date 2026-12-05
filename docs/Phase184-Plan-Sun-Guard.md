@@ -49,18 +49,28 @@ past it for a fitted full-aperture solar filter.
 - Emulator builds only: `RADUK_EMU_SUNGUARD=0` turns the guard off for daytime
   bench work, logged at start. On by default, so the guard itself is exercised.
 
-### 184.1 Manual motion and Dash (next)
+### 184.1 Manual motion, Dash and park (written, same PR)
 
-- Arrow-key, gamepad and Mount Control jogs warn (not stop) when pointing comes
-  within the keep-out while the Sun is up. A jog is a person watching the tube.
-- Dash shows the refusal text, and its
-  GoTo button greys while the selected target is inside the keep-out.
-- Park: the route check can refuse a park whose path crosses the Sun near
-  sunset. Decide with the owner whether park takes the other way round or
-  stays refused with the reason (it is today).
+- `SunProximityWatch` (in `SunGuard.h`): four times a second, off the
+  mount's cached position, the render loop checks how far the tube points
+  from the Sun. Coming inside 20 degrees while the Sun is up warns once
+  (error notice and its tone, the log, the session log, Dash), and re-arms
+  only after leaving by 2 degrees. Arrow keys, the gamepad, Mount Control and
+  anything else that moves the tube without a GoTo are covered. A jog is a
+  person watching the tube, so it is warned, not stopped. Quiet with the Sun
+  down, in a solar session, or with `RADUK_EMU_SUNGUARD=0`.
+- Dash: a GoTo sent from the dashboard (`goto_target`) is refused without a
+  dialog on the PC, and never offers a solar session from afar. Every
+  refusal and every proximity warning goes to Dash as a session event of
+  type `err`.
+- Park: a NexStar chooses its own way round, so the app cannot send it the
+  other way. A park whose route crosses the Sun stays refused, and the notice
+  says why; jog away from the Sun first, then park.
 
 ## Acceptance
 
+- Bench (184.0, 184.1): the proximity watch warns once on entry, re-arms past
+  the margin, and is quiet with the Sun down or in a solar session.
 - Bench (184.0): `tests/sun_guard.cpp` covers an unknown Sun, the threshold
   (19.9 refused, 20.1 allowed), the Sun below the horizon, a route through the
   Sun between two clear ends, the short-way azimuth, the dog-leg against the
