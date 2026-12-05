@@ -1542,7 +1542,7 @@ Session counts are estimates.
    with a shake detector (3; **188.0, the measure, written (3.3.137)**; [plan](Phase188-Plan-Seeing-Arcsec.md)), 189 thermal readiness (2; **189.0, the model, written (3.3.138)**; [plan](Phase189-Plan-Thermal-Readiness.md)), 190 the transit
    planner (3; **190.0, the search, written (3.3.139)**; [plan](Phase190-Plan-Transit-Planner.md)).
 0d. **Release 3.7, science:** 191 TIMING CHECK (a GPS PPS LED measures the
-   stamp's true offset; 3 plus hardware; **191.0, the analysis, written (3.3.140)**; [plan](Phase191-Plan-Timing-Check.md)), 192 WinJUPOS-ready packaging (2),
+   stamp's true offset; 3 plus hardware; **191.0, the analysis, written (3.3.140)**; [plan](Phase191-Plan-Timing-Check.md)), 192 WinJUPOS-ready packaging (2; **192.0, names and sidecar, written (3.3.141)**; [plan](Phase192-Plan-WinJUPOS-Packaging.md)),
    193 the apparition ledger (2). Any time: 194 focus by ear (1).
    Parked, unnumbered: a performance-gap alarm, a wavefront readout, a frame
    scorer trained on the owner's own stacks, tip-tilt correction.

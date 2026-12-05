@@ -8,7 +8,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 50 |
+| Emulator-tested | 51 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -17,6 +17,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 192 | WinJUPOS-ready packaging | Emulator-tested | NEW | gated 1 |
 | 191 | TIMING CHECK: the stamps measured against GPS | Emulator-tested | NEW | gated 1 |
 | 190 | The transit planner | Emulator-tested | NEW | gated 1 |
 | 189 | Thermal readiness | Emulator-tested | NEW | gated 1 |
