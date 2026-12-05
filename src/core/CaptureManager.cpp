@@ -10,6 +10,7 @@
 #include <cstdio>
 #include "DerotationLimit.h"
 #include "DiskGuard.h"
+#include "TelemetryRecords.h"   // phase 196.0
 #include "../sky/JupiterEvents.h"   // phase 143: central meridians
 
 #include <cmath>
@@ -463,6 +464,17 @@ void CaptureManager::WriteObservationRecord() {
 
     const std::string obsPath = ObservationPathFor(m_lastPath);
     const std::string text    = SerializeObservation(m_obs);
+
+    // Phase 196.0: the run and its drop ledger into the telemetry database,
+    // before the file write, so a sidecar that fails to write still leaves
+    // the run on record. A no-op unless main.cpp installed the store (never
+    // for the emulator). Queues only: nothing here waits on a disk.
+    {
+        DropReport dr;
+        { std::lock_guard<std::mutex> lk(m_mutex); dr = m_lastDrops; }
+        telemetry::Emit(telemetry::RunRow(m_obs, text, telemetry::SessionId()));
+        telemetry::Emit(telemetry::DropRow(m_obs.file, m_obs.camera, dr, telemetry::SessionId()));
+    }
     FILE* f = nullptr;
     if (fopen_s(&f, obsPath.c_str(), "w") != 0 || !f) {
         Say("Could not write the observation record: " + obsPath);

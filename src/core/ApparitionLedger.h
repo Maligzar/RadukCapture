@@ -123,7 +123,7 @@ inline double IncBeta(double a, double b, double x) {
 inline double CorrP(double r, int n) {
     if (n < 3) return 1;
     const double df = n - 2;
-    const double rr = std::min(0.999999, std::fabs(r));
+    const double rr = (std::min)(0.999999, std::fabs(r));
     const double t = rr * std::sqrt(df / (1 - rr * rr));
     return IncBeta(df / 2, 0.5, df / (df + t * t));
 }
