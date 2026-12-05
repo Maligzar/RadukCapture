@@ -41,6 +41,7 @@ Evidence column says so (e.g. "gated 3, written 2").
 
 Standard library only, no network.
 """
+import glob
 import json
 import os
 import re
@@ -55,6 +56,8 @@ TOKEN = re.compile(r"`(PLANNED|OUTLINED|BUILT|WRITTEN|WIRED|GATED|MEASURED|PARTI
 
 
 def ver_tuple(v):
+    if v == "next":                 # a docs/phase-history/ row not folded yet: newer than anything
+        return (10 ** 9,)
     try:
         return tuple(int(x) for x in v.split("."))
     except ValueError:
@@ -77,7 +80,7 @@ def parse_help_history(text):
     """{phase number: newest version that touched it}."""
     out = {}
     for line in text.splitlines():
-        m = re.match(r"^\|\s*(\d+\.\d+\.\d+)\s*\|\s*([^|]*)\|", line)
+        m = re.match(r"^\|\s*(\d+\.\d+\.\d+|next)\s*\|\s*([^|]*)\|", line)
         if not m:
             continue
         for p in re.findall(r"\b(\d{1,3})(?:\.\d+[a-z]?|[a-z])?\b", m.group(2)):
@@ -176,7 +179,11 @@ def classify(tokens, confirmation=None):
 def build(root=ROOT):
     rd = lambda p: open(os.path.join(root, p), encoding="utf-8").read()
     rows = parse_phase_status(rd("docs/PHASE-STATUS.md"))
-    hist = parse_help_history(rd("RadukCapture-Help.md"))
+    # The Help's table, plus the rows still waiting in docs/phase-history/ (tools/phase_history.py).
+    pending = "".join("\n" + open(p, encoding="utf-8").read()
+                      for p in sorted(glob.glob(os.path.join(root, "docs", "phase-history", "*.md")))
+                      if os.path.basename(p).lower() != "readme.md")
+    hist = parse_help_history(rd("RadukCapture-Help.md") + pending)
     conf = load_confirmations(os.path.join(root, "docs", "sky_confirmations.jsonl"))
     sessions = load_sessions(root)
     last = max((s.get("version", "0") for s in sessions), key=ver_tuple, default="0")
@@ -288,6 +295,8 @@ def self_test():
        == "Partly sky-proven", "complete pass but written-only stages left -> Partly")
     h = parse_help_history("| 3.3.99 | 176.4 | x |\n| 3.3.98 | 176.2 | y |\n| 3.3.101 | — | z |\n| 3.3.3 | 146.0, 146.1 | w |")
     ok(h.get("176") == "3.3.99" and h.get("146") == "3.3.3", "help history -> newest version per phase")
+    h = parse_help_history("| 3.3.99 | 176.4 | x |\n| next | 176.5 | not folded |")
+    ok(h.get("176") == "next" and ver_tuple("next") > ver_tuple("3.3.999"), "a pending row is the newest")
     rows = parse_phase_status("| 175 | Meridian | `PLANNED` x; **175.0 `WRITTEN`** |\n| 77 | AS | `MEASURED (rig) 2026` |")
     ok(len(rows) == 2 and rows[1][2] == [("MEASURED", "rig")], "phase rows parsed")
     ok(splice("a\n" + START + "\nold\n" + END + "\nb", START + "\nnew\n" + END) == "a\n" + START + "\nnew\n" + END + "\nb",

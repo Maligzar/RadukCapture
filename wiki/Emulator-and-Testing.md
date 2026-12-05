@@ -291,8 +291,7 @@ real recording — a gate that cannot run on a clean checkout is not a
 gate.
 
 **CI since phase 151.0 (2026-11-13).** `.github/workflows/build.yml` runs
-on every pull request on a Windows runner: the version check (every PR bumps
-PATCH), no vendor names outside the camera backend, no `printf` in core, the
+on every pull request on a Windows runner: a guard that no PR writes a version (PATCH is counted from git), no vendor names outside the camera backend, no `printf` in core, the
 unverified register in step, both builds, and `run-tests.ps1`. A failed
 suite's summary shows the lines that say what failed as well as its last
 40. CI cannot run the scenarios (the exe stalls in early start-up on the

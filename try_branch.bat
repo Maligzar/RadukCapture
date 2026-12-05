@@ -49,7 +49,9 @@ if errorlevel 1 (
     popd & exit /b 1
 )
 
-for /f "delims=" %%v in ('findstr /c:"RADUK_VERSION_A" src\Version.h') do echo  Now on: %BRANCH%   %%v
+REM The version is counted from git (src\Version.h says how); a branch shows
+REM the master build it starts from plus "+commits.hash".
+for /f "delims=" %%v in ('python tools\app_version.py 2^>nul') do echo  Now on: %BRANCH%   version %%v
 call build_all.bat
 set RC=%ERRORLEVEL%
 

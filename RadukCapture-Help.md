@@ -3761,15 +3761,19 @@ A capture recorded before v2.1 has no record, and recall says so.
 
 ## Phase History
 
-**The current version is the one in `src/Version.h`**, and the title bar
-reads the exact build, such as `3.3.151`. (This line said v3.1 until 3.3.151,
+**The title bar reads the exact build**, such as `3.3.151`. From 3.3.161 no
+file holds that number: `src/Version.h` holds 3.3 and the build counts the
+last part from git, one per merge to master. A build that is not master says
+so after the number (`+2.ab12cd3`). The newest rows below may still be
+waiting in [`docs/phase-history/`](docs/phase-history/), one file per pull
+request, until they are folded into this table with their numbers. (This line said v3.1 until 3.3.151,
 long after the number had moved on.) v2.0 and v3.0 match their tags, and v2.1 to v2.4 have no tag of
 their own. Rows marked `pre-2.1` shipped before v2.1 under no number of their
 own, and rows marked `3.0+` shipped after 3.0.0 without changing the number.
 **From 3.1.0 the number moves with every pull request** (the owner's rule,
-2026-11-12, written out in `src/Version.h` and checked by CI): each one bumps
-the last part and adds its row here with that version, and the one that
-completes a phase bumps the middle part. 3.1.0 is the catch-up for everything
+2026-11-12): until 3.3.160 each one bumped the last part by hand and added its
+row here with that version; from 3.3.161 the merge itself moves it. A release
+milestone moves the middle part. 3.1.0 is the catch-up for everything
 merged after 3.0.0 that had not been given a number. This
 table says what shipped, not what has been proven;
 [`docs/PHASE-STATUS.md`](docs/PHASE-STATUS.md) says that. Elsewhere in this file, labels from v1.2.4 to v1.2.7 date

@@ -955,8 +955,8 @@ static int RunApp(bool useEmulator) {
     const int screenH  = GetSystemMetrics(SM_CYSCREEN);
 
     Log("==============================================\n");
-    Log("  RADUKCAPTURE v%s %s  (built %s %s) %s\n",
-        RADUK_VERSION_A, RADUK_STAGE, __DATE__, __TIME__,
+    Log("  RADUKCAPTURE v%s%s %s  (commit %s, built %s %s) %s\n",
+        RADUK_VERSION_A, RADUK_BUILD_A, RADUK_STAGE, RADUK_COMMIT_A, __DATE__, __TIME__,
         useEmulator ? "[EMULATOR]" : "");
     Log("==============================================\n\n");
 
@@ -1899,7 +1899,8 @@ static int RunApp(bool useEmulator) {
     bool     summaryWasRecording   = false;
 
     // ── Window ─────────────────────────────────────────────────
-    // Title carries the iteration version (Version.h, bumped every push)
+    // Title carries the version (counted from git; see Version.h), with a
+    // "+N.hash" tag on anything that is not a master build,
     // plus this binary's compile timestamp — a stale exe is visible at
     // a glance instead of being inferred from behavior.
     Window window;
@@ -1944,8 +1945,8 @@ static int RunApp(bool useEmulator) {
         }
     });
     wchar_t title[128];
-    swprintf(title, 128, L"RadukCapture v%s %s  [build %hs %hs]%s",
-             RADUK_VERSION_W, RADUK_STAGE_W, __DATE__, __TIME__,
+    swprintf(title, 128, L"RadukCapture v%s%s %s  [build %hs %hs]%s",
+             RADUK_VERSION_W, RADUK_BUILD_W, RADUK_STAGE_W, __DATE__, __TIME__,
              useEmulator ? L"  [EMULATOR]" : L"");
     if (!window.Create(title, screenW, screenH)) {
         Log("[FATAL] Window creation failed\n");
