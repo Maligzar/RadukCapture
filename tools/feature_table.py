@@ -12,8 +12,13 @@ status by hand. This builds it from what the repository already records:
                              one line per feature the owner confirmed or saw
                              fail at the scope (REPORT's checklist writes
                              these, through tools/report_confirm.py)
+  docs/sky_confirmations.d/*.jsonl
+                             the same lines, one file per sky self-test run
+                             (phase 195), so two runs' pull requests never
+                             edit the same file
   docs/sky_sessions.json     the build used on each sky night, so a phase
                              merged since the last one is marked NEW
+  docs/sky_sessions.d/*.json the same, one row per self-test run (195)
   RadukCapture-Help.md       its history table, version by phase
 
 Labels, strongest first:
@@ -81,11 +86,44 @@ def parse_help_history(text):
     return out
 
 
+def confirmation_files(path):
+    """The JSON-lines file and, beside it, every file in sky_confirmations.d/ (phase 195)."""
+    files = [path] if os.path.isfile(path) else []
+    d = os.path.join(os.path.dirname(path), "sky_confirmations.d")
+    if os.path.isdir(d):
+        files += [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith(".jsonl")]
+    return files
+
+
+def load_sessions(root):
+    """docs/sky_sessions.json's rows, and one per file in docs/sky_sessions.d/ (phase 195)."""
+    out = []
+    p = os.path.join(root, "docs", "sky_sessions.json")
+    if os.path.isfile(p):
+        out += json.loads(open(p, encoding="utf-8").read())
+    d = os.path.join(root, "docs", "sky_sessions.d")
+    if os.path.isdir(d):
+        for n in sorted(os.listdir(d)):
+            if not n.endswith(".json"):
+                continue
+            try:
+                v = json.loads(open(os.path.join(d, n), encoding="utf-8").read())
+            except ValueError:
+                continue
+            out += v if isinstance(v, list) else [v]
+    return out
+
+
 def load_confirmations(path):
-    """{phase: latest confirmation} from the JSON-lines file; bad lines skipped."""
+    """{phase: latest confirmation} from the JSON-lines files; bad lines skipped."""
     out = {}
-    if not os.path.isfile(path):
-        return out
+    for fp in confirmation_files(path):
+        out.update(_load_one(fp, out))
+    return out
+
+
+def _load_one(path, out):
+    out = dict(out)
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
@@ -140,7 +178,7 @@ def build(root=ROOT):
     rows = parse_phase_status(rd("docs/PHASE-STATUS.md"))
     hist = parse_help_history(rd("RadukCapture-Help.md"))
     conf = load_confirmations(os.path.join(root, "docs", "sky_confirmations.jsonl"))
-    sessions = json.loads(rd("docs/sky_sessions.json")) if os.path.isfile(os.path.join(root, "docs", "sky_sessions.json")) else []
+    sessions = load_sessions(root)
     last = max((s.get("version", "0") for s in sessions), key=ver_tuple, default="0")
     seen, table = set(), []
     for phase, title, toks in rows:
@@ -254,6 +292,25 @@ def self_test():
     ok(len(rows) == 2 and rows[1][2] == [("MEASURED", "rig")], "phase rows parsed")
     ok(splice("a\n" + START + "\nold\n" + END + "\nb", START + "\nnew\n" + END) == "a\n" + START + "\nnew\n" + END + "\nb",
        "splice replaces between markers only")
+    # Phase 195: a self-test run's files beside the single ones.
+    import tempfile
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, "docs", "sky_confirmations.d"))
+    os.makedirs(os.path.join(d, "docs", "sky_sessions.d"))
+    with open(os.path.join(d, "docs", "sky_confirmations.jsonl"), "w", encoding="utf-8") as f:
+        f.write("# header\n" + json.dumps({"phase": "77", "result": "pass", "date": "2026-11-24"}) + "\n")
+    with open(os.path.join(d, "docs", "sky_confirmations.d", "20261205-021500.jsonl"), "w", encoding="utf-8") as f:
+        f.write(json.dumps({"phase": "77", "result": "fail", "date": "2026-12-05", "source": "selftest"}) + "\n" +
+                json.dumps({"phase": "146", "result": "pass", "date": "2026-12-05"}) + "\nnot json\n")
+    with open(os.path.join(d, "docs", "sky_sessions.json"), "w", encoding="utf-8") as f:
+        f.write('[{"date": "2026-11-24", "version": "3.3.86"}]')
+    with open(os.path.join(d, "docs", "sky_sessions.d", "20261205-021500.json"), "w", encoding="utf-8") as f:
+        f.write('{"date": "2026-12-05", "version": "3.3.133"}')
+    c = load_confirmations(os.path.join(d, "docs", "sky_confirmations.jsonl"))
+    ok(c.get("77", {}).get("result") == "fail" and c.get("146", {}).get("result") == "pass",
+       "confirmations from sky_confirmations.d/ count, newest date wins")
+    ok(max((x.get("version", "0") for x in load_sessions(d)), key=ver_tuple) == "3.3.133",
+       "sessions from sky_sessions.d/ count")
     print("SELF-TEST " + ("PASSED" if not fails else "FAILED"))
     return 1 if fails else 0
 

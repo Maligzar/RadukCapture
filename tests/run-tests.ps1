@@ -64,6 +64,8 @@ $Tests = @(
     @{ Name = "locate_search";   Sources = @() }
     @{ Name = "altaz_pointing_model"; Sources = @() }
     @{ Name = "tool_runner";     Sources = @() }
+    @{ Name = "stack_replay";    Sources = @() }
+    @{ Name = "live_stack";      Sources = @() }
     @{ Name = "feature_confirm"; Sources = @() }
     @{ Name = "text_fit";        Sources = @() }
     @{ Name = "handback_watch";  Sources = @() }
@@ -95,6 +97,7 @@ $Tests = @(
     @{ Name = "sky_run_controller"; Sources = @() }
     @{ Name = "park_controller"; Sources = @() }
     @{ Name = "sky_run_view"; Sources = @() }
+    @{ Name = "self_test"; Sources = @() }
     @{ Name = "weather_view"; Sources = @() }
     @{ Name = "af_keep"; Sources = @() }
     @{ Name = "focus_donut"; Sources = @() }

@@ -332,6 +332,7 @@ emergency stop.
 | `Ctrl+K` | **Command palette.** Type part of what you want ("hist", "night", "snap"), `Up`/`Down` to choose, `Enter` to run. Shows each command's own key. Anything that moves the telescope or focuser asks for `Enter` twice. |
 | `A` | Toggle Autofocus (start / abort) |
 | `B` | Cycle Display FX (Normal → Boost ×2 → Boost ×4 → Stack 3/5/10) |
+| `Shift+B` | Live stack sharpening: off → low → medium → high (only while a STACK mode is on) |
 | `C` | Toggle Clipping Warning Overlay |
 | `F` / `Shift+F` | Focus step **outward**: fine / coarse (the profile's step sizes). For both directions use `+`/`-` and `]`/`[` |
 | `Shift+S` | Framing shot — boost gain and exposure for 5s, then restore |
@@ -1560,6 +1561,21 @@ Only about the top 15% of frames are admitted. Skipped frames are
 normal and are the point — the whole value of lucky imaging is throwing
 most frames away.
 
+**Sharpening and saving (3.3.148).** The stack is kept in 16 bits and
+lines each frame up to a fraction of a pixel, so it is smoother than one
+frame and can take sharpening. `Shift+B` steps the sharpening: `SHARPEN OFF`,
+`LOW`, `MED`, `HIGH`, shown at the end of the HUD line. It is wavelet
+sharpening on the finest detail, the same kind as the sliders in
+AutoStakkert or RegiStax. The `STACK` number always scores the unsharpened
+stack, so sharpening cannot flatter it. At the full sensor the sharpened
+picture refreshes about four times a second; the stack itself takes every
+frame. `S` (snapshot) while a stack is showing also saves it beside the
+snapshot: `_stack.png` as you see it, and `_stack.fits`, the unsharpened stack
+in 16 bits, three colour planes, for processing elsewhere. In `rig.ini`,
+`LiveStackGains=3,2.2,1.5,1.1,1,1` sets your own HIGH step (six numbers, finest
+first; 1 leaves a layer alone), and `LiveStackExponential=1` weights recent
+frames more instead of keeping a fixed number.
+
 This is a **preview**, not a substitute for AutoStakkert. It aligns the
 whole frame as one piece, where AutoStakkert corrects distortion
 separately across dozens of small patches and will always produce a
@@ -1949,6 +1965,31 @@ The whole weather reading the app holds: cloud, temperature, humidity, wind and 
 - **↻ REFRESH** asks the app's own sources for a new reading. It's off when `WeatherSource` is `leoben` or `off`, or with `Offline=1`, because then the app fetches nothing.
 
 The Status window keeps its one-line WX row, and Dash's weather card mirrors this window.
+
+### The sky self-test (TOOLS, 3.3.147)
+
+**TOOLS → SKY SELF-TEST** (or `Shift+R`) tests the app under the sky: one feature, every feature in about an hour, or all night. It is the SKY RUN below, widened: the same checks before it starts, the same horizon and slew limits, the same hold on clouds and park on a stalled device or at dawn. Every slew goes through the GoTo panel's own guards.
+
+- **The list** shows every test in the order the hour runs them: what failed on the sky on 2026-12-04 first (STOP under load, PLANET LOCK after ALIGN and the CENTROID view, EAF GO TO, autofocus, the seeing score, the meridian), then what is unsure (auto-exposure, click recentre and ROI, the AutoStakkert handoff, plate solve, RUNS). Beside each: its time cap and the features (phases) it settles. A test whose steps are not built yet says so and is never run as a failure; in 3.3.147 that is the meridian, the AutoStakkert handoff, plate solve and RUNS.
+- **What each built test does and what passes it:**
+  - **STOP under load** records for 45 s (or until the write buffer is 60% full), presses RECORD's own STOP, and watches: STOP back in under 0.5 s, the window never paused over 1 s, FLUSHING ended within 2 minutes, frames in the file. It needs no slew. It writes a real recording of up to 45 s, so delete it afterwards.
+  - **PLANET LOCK after ALIGN, CENTROID view** locks the target (which centres it), presses ALIGN on it (MOUNT CONTROL's own one-point align), then from a third of the frame presses PLANET LOCK again: locked within 5 minutes and held for 2. While acquisition reads the whole sensor the preview must keep its scale (the CENTROID view). The two are judged apart, so a failure of one never marks the other failed.
+  - **EAF GO TO** makes five GO TOs through the focuser's own move (+400, -400, +200, -200, and back), crossing the backlash: each must start within 3 s (else it was dropped), finish within a minute, and land within 2 steps. The focus ends where it began, also on a failure.
+  - **Autofocus and throughput** is the planet group of the sky run (two sweeps, a 60 s recording, the exposure ladder).
+  - **Seeing score** samples the score and the sharpness once a second for 2 minutes: a score every second, inside 1 to 10, moving, not stuck at 10, and following sharpness (rank correlation 0.3 or more). The score is defined from sharpness, so a failure here is the wiring, not the sky.
+  - **Auto-exposure** starts AE from a quarter of the exposure, the same, and four times it: AE must settle inside its own band within 45 s each time. The camera's exposure, gain and AE are put back afterwards.
+  - **Click recentre, ROI, lock in a small box** is the tracking group of the sky run.
+- **The hour** on these caps runs the six failed-on-the-sky tests that are built (about 59 minutes of caps; on the emulator they took about 21 minutes), and lists tracking as not run. Use ONE for tracking, or NIGHT for everything.
+- **◀ and ▶** pick a test; **ONE** runs it now and leaves the tube where it is at the end.
+- **1 HOUR** runs every test that fits in 60 minutes, failed features first; what does not fit is listed as "not run" with how long it needed.
+- **NIGHT** loops the tests until the dark window closes, the ones not yet passed tonight first, then parks. It ends early if a whole pass ran nothing to a result.
+- **STOP** ends the run and parks. Esc or Space, the emergency stop, ends it without a park.
+- **Each test has a cap.** Past it the test is "not reached", never failed: running out of time says nothing about the feature.
+- **The live stack test (3.3.148, "Live stack and stack replay", about 4 minutes).** On a locked planet it turns on `STACK 10` with sharpening at MED for a minute, comparing the live frame's score with the stack's, saves the stack (`selftest_<time>_stack.png` and `.fits` in the capture folder), records 30 seconds, and replays that recording through the stacker (the same as TOOLS → Stack replay; the `.replay.csv` and a global stack picture land beside the recording). It **passes** when the stack filled, scored above the typical live frame, saved, and the replay ran. How the sharpened picture looks is yours to judge, so its checklist item is only ever "collected". The display goes back to NORMAL however the test ends. It runs in ONE and NIGHT; in 1 HOUR it is listed among the unsure tests and runs if it fits.
+
+**What it records.** `field-results\<night>\results.json` (version 2: each test's features, cap and pass of the night) and `confirmations.json`, in REPORT's own format. A machine pass is a **pass**, never "complete": you mark a feature complete in REPORT. A failure or a stalled device is a **fail**. A test whose evidence is for your eye (COLLECTED) records nothing. After a night under the sky, the same files wait in `selftest-outbox\<stamp>\`, laid out as the pull request the app will open for you (a later stage). Until then, `python tools\report_confirm.py <that folder>` folds them in by hand. **An emulator run records no confirmations.**
+
+Dash's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
 
 ### The SKY RUN window (`Shift+R`, 3.3.45)
 
@@ -3262,6 +3303,7 @@ are drawn rather than made of controls.
 - `tools.options` **Options**: extra settings for the tool, as shown in the hint above. More: Toolbar (top strip)
 - `tools.run` **RUN**: runs the tool inside the app; its output appears below. More: Toolbar (top strip)
 - `tools.output` **Output**: what the tool printed. More: Toolbar (top strip)
+- `tools.selftest` **SKY SELF-TEST**: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. More: The sky self-test (TOOLS, 3.3.147)
 
 ### REPORT
 
@@ -3958,7 +4000,9 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
-| 3.3.149 | 185.1a | **DETAIL on screen.** While a STACK mode is on, the aligned stack is measured every 2 seconds and the finest detail it holds is shown under LIVE and STACK, in arcseconds, beside the telescope's limit (`DETAIL 0.71"  limit 0.56"`). The log gets a `[DETAIL]` line, and each recording's best when it ends. It uses the plate scale and `ApertureMm` from rig.ini. Not yet sky tested. |
+| 3.3.154 | 185.1a | **DETAIL on screen.** While a STACK mode is on, the aligned stack is measured every 2 seconds and the finest detail it holds is shown under LIVE and STACK, in arcseconds, beside the telescope's limit (`DETAIL 0.71"  limit 0.56"`). The log gets a `[DETAIL]` line, and each recording's best when it ends. It uses the plate scale and `ApertureMm` from rig.ini. Not yet sky tested. |
+| 3.3.148 | 183 (plan), 183.0, 183.1, 183.8 | **Stacking becomes a goal, and the live stacker can be checked on a recording.** The roadmap no longer calls stacking a non-goal: phase 183 plans it, from finishing the live stack (16-bit, wavelets, SAVE) and a QUICK STACK of a recording, to multi-point alignment as a long project, with recordings moved from the fast drive to the slow one. AutoStakkert stays the final stacker until RadukCapture's own stack measures as good. New: TOOLS → **Stack replay** (or `RadukCapture.exe --tool stack_replay capture.ser`) runs a recording through the live stacker exactly as the preview would, and says how the best-15% live stack and a best-15% stack of the whole recording score against the best and a typical single frame, whether the quality gate held steady, and why frames were turned away. It writes `<name>.replay.csv` and three pictures (`.ppm`) beside the recording; `--no-files` skips them. **The live stack, finished:** the STACK modes now keep the stack in 16 bits, line frames up to a fraction of a pixel, and `Shift+B` sharpens it (off, low, medium, high). `S` while stacking also saves `_stack.png` and a 16-bit `_stack.fits`. **In the sky self-test:** a new test, "Live stack and stack replay", runs the live stack on a locked planet, saves it, records 30 s and replays it, for tomorrow night's automated testing. Gated by `stack_replay`, `live_stack` and `sky_run_controller`. |
+| 3.3.147 | 195.0, 195.2 | **TOOLS → SKY SELF-TEST: test one feature, every feature in about an hour, or all night.** The SKY RUN window (`Shift+R`) becomes the sky self-test. It lists eleven tests in the order the hour runs them, what failed on the sky on 2026-12-04 first, each with its time cap and the features it settles. ◀ ▶ pick one and **ONE** runs it, leaving the tube where it is; **1 HOUR** runs every test that fits in 60 minutes and lists the rest as not run; **NIGHT** loops them until dawn and parks. A test past its cap is not reached, never failed. Results go to `results.json` (now with each test's features) and `confirmations.json` in REPORT's format: a pass is never complete, collected evidence records nothing, and an emulator run records no confirmations. After a sky night the same files wait in `selftest-outbox` for the pull request the app will open (a later stage); `tools\report_confirm.py` folds them in by hand until then. **Built: the tests of what failed on the sky on 2026-12-04.** STOP under load (STOP back in 0.5 s, the window never paused a second, FLUSHING ends, frames in the file), PLANET LOCK after ALIGN with the CENTROID view judged apart, EAF GO TO (five moves across the backlash, a dropped one caught, the focus put back), auto-exposure from three starts, and the seeing score over 2 minutes, beside autofocus and tracking from the sky run. The meridian, the AutoStakkert handoff, plate solve and RUNS say not built yet. |
 | 3.3.143 | 194.0 | Nothing changes in the app yet. Focus by ear is written and tested on the bench: a tone that rises as the image sharpens, slides rather than jumps, ticks when you beat your best, and gives one low tick when you have turned past focus. 194.1 adds the sound and a key, off by default. Gated by `focus_tone`. |
 | 3.3.142 | 193.0 | Nothing changes in the app yet. The apparition ledger is written and tested on the bench: one line per run with the finest detail and the conditions, the best run of each night, and after eight nights or more, which conditions have mattered at your site and which have not. 193.1 fills it from each run and shows it in [STATS]. Gated by `apparition_ledger`. |
 | 3.3.141 | 192.0 | Nothing changes in the app yet. WinJUPOS-ready names are written and tested on the bench: a run's file name in WinJUPOS's own date-and-time form (or PVOL's), from the middle of the recording, and a small text file beside it with the central meridians and whether the run is long enough to need derotation. 192.1 offers it as a setting, off by default. Gated by `winjupos_package`. |
