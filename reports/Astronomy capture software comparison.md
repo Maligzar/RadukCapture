@@ -224,7 +224,7 @@ because a FITS writer exists.
 
 ### RadukCapture rescored, competitors held at October values
 
-These scores match the companion rescore done the same day, which applied
+These scores match the companion rescore (`reports/Competitive rescore 2026-12-05.md`) done the same day, which applied
 one rule throughout: work that is emulator-tested or written but untested
 does not raise throughput or hardware. Half points are used only where a
 whole point would overstate the evidence.

@@ -25,7 +25,7 @@ judgment about quality: see
 > The competitive position does not.
 
 > **Progress, 5 December 2026:** RadukCapture rescored at **5.75**,
-> still fourth. See [What has changed since this was written](#what-has-changed-since-this-was-written).
+> still fourth; FireCapture re-checked at **7.35**. Full rescore: [companion rescore](https://github.com/Maligzar/RadukCapture/blob/master/reports/Competitive%20rescore%202026-12-05.md). See [What has changed since this was written](#what-has-changed-since-this-was-written).
 
 Researched **18 October 2026**, and the competitors not re-checked since: read every
 version number, release date, and price below as a statement about that
@@ -532,7 +532,7 @@ a guide camera are unchanged.
 | Language (10) | 7 | 7.5 | Network listener fuzzed and authenticated |
 | **Weighted** | **5.15** | **5.75** | |
 
-Competitors above are October's. The companion rescore re-checked vendor
+Competitors above are October's. The [companion rescore](https://github.com/Maligzar/RadukCapture/blob/master/reports/Competitive%20rescore%202026-12-05.md) re-checked vendor
 pages on 5 December and moved only FireCapture, to **7.35**, because v2.7.15
 (March 2025) is still its latest release. The order is unchanged.
 
