@@ -74,8 +74,10 @@ The first set, chosen 2026-12-05 from the owner's listing of `captures\`
 | Moon | `2026-11-24-0442_0-Moon__20261123_214001_Light_1280x960_8bit_0001.ser` | 30.4 GB | A full field: surface registration (`SurfaceLock`), not a centroid |
 | Moon | `2026-11-24-0423_2-Moon__20261123_212259_Light_3840x2160_8bit_0001.ser` | 7.7 GB | Full sensor: the cost of stacking at 3840x2160 |
 
-Gaps: one night only, and no Mars. A second night (the 2026-11-21 Saturn or
-2026-11-07 recordings, if they are on the slow drive) is the first addition.
+Gaps: one night only, and no Mars. The 2026-11-07 and 2026-11-21 recordings
+were deleted for space (the owner, 2026-12-05), so the second night comes from
+the next session's captures. That loss is the case for 183.7's rule: the test
+set is protected before anything else is moved or freed.
 
 **Gate G1 now sets the order, not whether.** Stacking is a goal, so 183.4 is
 built either way. G1 decides whether it comes straight after 183.3 (QUICK
