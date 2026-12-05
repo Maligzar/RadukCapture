@@ -2838,7 +2838,7 @@ folder (what moved, where, the hash, frames in and kept) and an `[ARCHIVE]`
 line in the log. To try it by hand first, `RadukCapture.exe --tool tier_move
 <capture folder> <archive folder> --dry-run` says what one pass would do and
 touches nothing; without `--dry-run` it does it. `--keep "best 25"` and
-`--min-age 0` work there too.
+`--min-age 0` work there too. It refuses two folders on the same drive.
 
 The read-back may come from Windows' file cache rather than the drive
 itself, so it proves what Windows accepted, not that the drive kept it.

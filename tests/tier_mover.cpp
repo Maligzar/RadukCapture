@@ -367,12 +367,12 @@ static int Body() {
         WriteSer((t / "fast" / "T.ser").string(), 60, false, true);
         Age(t / "fast" / "T.ser");
         tools::ToolOut o;
-        CHECK(tools::RunTierMove({(t / "fast").string(), (t / "slow").string(), "--dry-run"}, o) == 0);
+        CHECK(tools::RunTierMove({(t / "fast").string(), (t / "slow").string(), "--dry-run", "--same-drive-ok"}, o) == 0);
         CHECK(o.text.find("would-move") != std::string::npos && fs::exists(t / "fast" / "T.ser"));
         tools::ToolOut o2;
-        CHECK(tools::RunTierMove({(t / "fast").string(), (t / "slow").string(), "--keep", "best 95"}, o2) == 2);
+        CHECK(tools::RunTierMove({(t / "fast").string(), (t / "slow").string(), "--keep", "best 95", "--same-drive-ok"}, o2) == 2);
         tools::ToolOut o3;
-        CHECK(tools::RunTierMove({(t / "fast").string(), (t / "slow").string()}, o3) == 0);
+        CHECK(tools::RunTierMove({(t / "fast").string(), (t / "slow").string(), "--same-drive-ok"}, o3) == 0);
         CHECK(!fs::exists(t / "fast" / "T.ser") && fs::exists(t / "slow" / "T.ser"));
     }
 

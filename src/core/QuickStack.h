@@ -84,6 +84,7 @@ struct Result {
     float bestScore = 0.0f, medianScore = 0.0f, worstUsedScore = 0.0f;
     std::vector<FrameRow> rows;
     std::vector<float> stack;       // sw*sh*3, 0..65535
+    std::vector<int>   coverage;    // sw*sh: frames that reached each pixel (0 = no data, stack 0)
 };
 
 namespace detail {
@@ -419,6 +420,7 @@ inline Result Run(const std::string& path, const Options& opt = {}) {
         const int n = count[q / 3];
         r.stack[q] = n > 0 ? (float)(sum[q] / n) : 0.0f;
     }
+    r.coverage = count;
     r.ok = true;
     return r;
 }

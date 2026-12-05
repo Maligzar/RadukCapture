@@ -147,11 +147,19 @@ static int Body() {
         CHECK(nStack < nBest * 0.3);
         // The edges are averaged only over frames that reach them: the
         // corner is sky, not dragged toward zero by the wandering.
+        // Pixels no frame reached are 0 by design (coverage says so), so
+        // only covered ones count.
         auto patch = [&](int x0, int y0) {
-            double m = 0;
-            for (int y = y0; y < y0 + 6; ++y) for (int x = x0; x < x0 + 6; ++x) m += r.stack[((size_t)y * r.sw + x) * 3 + 1];
-            return (float)(m / 36.0);
+            double m = 0; int n = 0;
+            for (int y = y0; y < y0 + 6; ++y)
+                for (int x = x0; x < x0 + 6; ++x) {
+                    const size_t q = (size_t)y * r.sw + x;
+                    if (r.coverage[q] == 0) { CHECK(r.stack[q * 3 + 1] == 0.0f); continue; }
+                    m += r.stack[q * 3 + 1]; ++n;
+                }
+            return n ? (float)(m / n) : 0.0f;
         };
+        CHECK(r.coverage.size() == (size_t)r.sw * r.sh && r.coverage[(size_t)48 * r.sw + 64] == r.used);
         const float corner = patch(0, 0), inner = patch(15, 15);
         std::printf("  sky level: corner %.0f, inside %.0f\n", corner, inner);
         CHECK(std::fabs(corner - inner) < 0.15f * inner);

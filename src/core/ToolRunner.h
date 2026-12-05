@@ -208,9 +208,11 @@ inline int RunTierMove(const std::vector<std::string>& args, ToolOut& o) {
     const char* usage = "usage: tier_move <fast folder> <slow folder> [--keep all|\"best N\"] [--dry-run] [--min-age S]\n";
     tm::Config c;
     std::vector<std::string> folders;
+    bool sameDriveOk = false;   // tests: CI has one drive
     for (size_t i = 0; i < args.size(); ++i) {
         const std::string& a = args[i];
         if (a == "--dry-run") c.dryRun = true;
+        else if (a == "--same-drive-ok") sameDriveOk = true;
         else if (a == "--keep" || a == "--min-age") {
             if (i + 1 >= args.size()) { o.put("%s needs a value\n", a.c_str()); return 2; }
             const std::string v = args[++i];
@@ -226,7 +228,7 @@ inline int RunTierMove(const std::vector<std::string>& args, ToolOut& o) {
     if (folders.size() != 2) { o.put("%s", usage); return 2; }
     c.fastRoot = folders[0];
     c.slowRoot = folders[1];
-    if (tm::SameDrive(c.fastRoot, c.slowRoot)) {
+    if (!sameDriveOk && tm::SameDrive(c.fastRoot, c.slowRoot)) {
         o.put("tier_move: both folders are on %s; moving would free nothing\n", raduk::core::VolumeOf(c.fastRoot).c_str());
         return 2;
     }
