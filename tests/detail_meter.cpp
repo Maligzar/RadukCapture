@@ -92,6 +92,37 @@ int main() {
         CHECK(!MeasureDetail(in).valid);
     }
 
+    // 6. Phase 185.1: on an 8-bit RGB frame larger than the window, cropped
+    //    around the target, sharper still reads finer, and an off-centre
+    //    target is found where it is said to be.
+    {
+        const int W = 640, H = 480;
+        auto rgbOf = [&](double sigma, int tx, int ty) {
+            const auto tex = Scene(n, sigma, 0.5, 21);
+            std::vector<uint8_t> rgb((size_t)W * H * 3, 10);
+            double lo = 1e9, hi = -1e9;
+            for (float v : tex) { lo = std::min(lo, (double)v); hi = std::max(hi, (double)v); }
+            for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) {
+                const int X = tx - n / 2 + x, Y = ty - n / 2 + y;
+                if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+                const uint8_t g = (uint8_t)(40 + 180 * (tex[(size_t)y * n + x] - lo) / (hi - lo));
+                uint8_t* p = &rgb[((size_t)Y * W + X) * 3];
+                p[0] = g; p[1] = g; p[2] = g;
+            }
+            return rgb;
+        };
+        const auto sharp = rgbOf(1.0, 420, 250), soft = rgbOf(3.0, 420, 250);
+        const auto a = MeasureDetailRgb8(sharp.data(), W, H, 420, 250, 0.203, 203.2);
+        const auto b = MeasureDetailRgb8(soft.data(), W, H, 420, 250, 0.203, 203.2);
+        std::printf("  rgb8: sharp %.2f\", soft %.2f\"\n", a.finestPeriodArcsec, b.finestPeriodArcsec);
+        CHECK(a.valid && b.valid && a.windowPx == 256);
+        CHECK(b.finestPeriodArcsec > a.finestPeriodArcsec);
+        // The flat background beside it has nothing.
+        const auto c = MeasureDetailRgb8(sharp.data(), W, H, 100, 100, 0.203, 203.2, 128);
+        CHECK(!c.valid);
+        CHECK(!MeasureDetailRgb8(nullptr, W, H, 0, 0, 0.2, 200).valid);
+    }
+
     if (fails) { std::printf("detail_meter: %d failure(s)\n", fails); return 1; }
     std::printf("detail_meter: all passed\n");
     return 0;

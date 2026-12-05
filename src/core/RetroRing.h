@@ -50,7 +50,7 @@ inline RetroSizing SizeRetroRing(double seconds, double fps, size_t frameBytes, 
     const double want = std::ceil(seconds * fps);
     const double fit = std::floor((double)ramBudgetBytes / (double)frameBytes);
     s.ramLimited = fit < want;
-    s.frames = (size_t)std::max(0.0, std::min(want, fit));
+    s.frames = (size_t)(std::max)(0.0, (std::min)(want, fit));
     s.seconds = s.frames / fps;
     return s;
 }
