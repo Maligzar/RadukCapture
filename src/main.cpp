@@ -167,6 +167,7 @@
 #include "core/RunsBaseline.h"
 #include "core/TelemetryRecords.h"   // phase 196.0: telemetry.db rows
 #include "core/TelemetrySqlite.h"    // phase 196.0: the store, sqlite3.dll
+#include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
