@@ -214,7 +214,7 @@ through REPORT yet, `wiki/Feature-Status.md` still shows 0 sky-confirmed
   the single place status is asserted (2026-10-18), and phase 180 generates
   the README and wiki feature tables from it with a CI check. Drift still
   exists in hand-written prose: the Help's Phase History said "The current
-  version is v3.1" at 3.3.128, corrected in 3.3.144.
+  version is v3.1" at 3.3.128, corrected in 3.3.151.
 
 ### Corrections to this report
 
@@ -237,7 +237,7 @@ because a FITS writer exists.
 
 ### RadukCapture rescored, competitors held at October values
 
-These scores match the companion rescore done the same day, which applied
+These scores match the companion rescore (`reports/Competitive rescore 2026-12-05.md`) done the same day, which applied
 one rule throughout: work that is emulator-tested or written but untested
 does not raise throughput or hardware. Half points are used only where a
 whole point would overstate the evidence.
