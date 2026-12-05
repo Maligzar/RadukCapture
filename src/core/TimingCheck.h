@@ -97,7 +97,7 @@ inline TimingResult MeasureTiming(const std::vector<TimingFrame>& f, double expo
     std::vector<double> dif;
     for (size_t i = 1; i < lv.size(); ++i) dif.push_back(std::fabs(lv[i] - lv[i - 1]));
     const double noise = 1.4826 * Median(dif) / 1.4142135623730951;
-    if (span < 8.0 * std::max(noise, 1e-9)) { r.why = "the LED is too faint against the noise"; return r; }
+    if (span < 8.0 * (std::max)(noise, 1e-9)) { r.why = "the LED is too faint against the noise"; return r; }
 
     // Frame gap: the median stamp step minus the exposure.
     std::vector<double> steps;

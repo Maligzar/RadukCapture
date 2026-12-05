@@ -169,7 +169,7 @@ inline DetailResult MeasureDetail(const DetailInput& in) {
     // Walk outward over a 3-bin running mean, from bin 2 (bins 0-1 are the
     // window and the target's outline, not detail).
     auto smooth = [&](int r) {
-        const int a = std::max(1, r - 1), b = std::min(half, r + 1);
+        const int a = (std::max)(1, r - 1), b = (std::min)(half, r + 1);
         double s = 0.0; for (int k = a; k <= b; ++k) s += ps[k];
         return s / (b - a + 1);
     };
@@ -184,7 +184,7 @@ inline DetailResult MeasureDetail(const DetailInput& in) {
     if (in.apertureMm > 0.0 && in.wavelengthNm > 0.0)
         res.opticalLimitArcsec = (in.wavelengthNm * 1e-9) / (in.apertureMm * 1e-3) * 206264.806;
     if (res.finestPeriodArcsec > 0.0 && res.opticalLimitArcsec > 0.0)
-        res.fractionOfLimit = std::min(1.0, res.opticalLimitArcsec / res.finestPeriodArcsec);
+        res.fractionOfLimit = (std::min)(1.0, res.opticalLimitArcsec / res.finestPeriodArcsec);
     return res;
 }
 
