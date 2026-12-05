@@ -66,6 +66,8 @@ $Tests = @(
     @{ Name = "tool_runner";     Sources = @() }
     @{ Name = "stack_replay";    Sources = @() }
     @{ Name = "live_stack";      Sources = @() }
+    @{ Name = "tier_mover";      Sources = @() }
+    @{ Name = "quick_stack";     Sources = @() }
     @{ Name = "feature_confirm"; Sources = @() }
     @{ Name = "text_fit";        Sources = @() }
     @{ Name = "handback_watch";  Sources = @() }
