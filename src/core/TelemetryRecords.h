@@ -9,12 +9,15 @@
 // 196.0 writes what was only ever log text (and so rolled off after 30
 // launches): the drop ledger, the hourly seeing tally, the RUNS baseline,
 // and the run itself (the observation record, the site taken out). 196.1
-// adds per-frame rows, autofocus sweeps, EAF moves, mount commands and
-// pointing events.
+// adds per-frame rows (Telemetry.h FrameFile), autofocus sweeps and their
+// followups, EAF moves, mount commands, lock events, a once-a-second lock
+// sample, pointing events and temperatures.
 // ============================================================
 
 #include "DropLedger.h"
+#include "FocusHistory.h"
 #include "ObservationRecord.h"
+#include "PointingRecord.h"
 #include "RunsBaseline.h"
 #include "SeeingTally.h"
 #include "Telemetry.h"
@@ -97,6 +100,176 @@ inline Record BaselineRow(const RunsBaseline& b, long long tUtcMs, long long ses
      .Set("target_y", s.targetSeen ? Value::R(s.targetY) : Value::N())
      .Set("exposure_ms", Value::R(s.exposureMs)).Set("gain", Value::IKnown(s.gain))
      .Set("source", Value::T("app"));
+    return r;
+}
+
+inline Value SessionValue(long long sid) { return sid > 0 ? Value::I(sid) : Value::N(); }
+
+// ── 196.1 ───────────────────────────────────────────────────
+
+// A PLANET LOCK / CENTROID stage change or loss. kind: "searching",
+// "calibrating", "locked", "off", "lost", "reacquired", "yielded",
+// "abandoned".
+inline Record LockEventRow(const std::string& kind, const std::string& reason, const std::string& target,
+                           long long tUtcMs, long long sessionId) {
+    Record r;
+    r.table = "lock_event";
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("kind", Value::T(kind)).Set("reason", reason.empty() ? Value::N() : Value::T(reason))
+     .Set("target", target.empty() ? Value::N() : Value::T(target)).Set("source", Value::T("app"));
+    return r;
+}
+
+// Where the target sat against the frame centre, at most once a second
+// while the lock corrects: the lock's error against seeing and exposure.
+inline Record TrackSampleRow(const std::string& stage, double cx, double cy, double errXPx, double errYPx,
+                             double arcsecPerPx, double altDeg, double azDeg, long long tUtcMs, long long sessionId) {
+    Record r;
+    r.table = "track_sample";
+    const double errAs = (arcsecPerPx > 0) ? std::sqrt(errXPx * errXPx + errYPx * errYPx) * arcsecPerPx : NAN;
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs)).Set("stage", Value::T(stage))
+     .Set("cx", Value::R(cx)).Set("cy", Value::R(cy)).Set("err_x_px", Value::R(errXPx)).Set("err_y_px", Value::R(errYPx))
+     .Set("err_arcsec", Value::R(errAs)).Set("arcsec_per_px", arcsecPerPx > 0 ? Value::R(arcsecPerPx) : Value::N())
+     .Set("alt_deg", Value::R(altDeg)).Set("az_deg", Value::R(azDeg)).Set("source", Value::T("app"));
+    return r;
+}
+
+// A once-a-second gate for a sample stream (steady ms).
+class Every {
+public:
+    explicit Every(long long periodMs) : m_period(periodMs) {}
+    bool Due(long long nowMs) {
+        if (m_next != 0 && nowMs < m_next) return false;
+        m_next = nowMs + m_period;
+        return true;
+    }
+private:
+    long long m_period, m_next = 0;
+};
+
+// The pointing_log.csv row as JSON keyed by its header, the site taken
+// out: the same shape tools/telemetry_import.py stores, so an imported
+// row and the app's own for the same event are one row (UNIQUE t, event,
+// target; OR IGNORE).
+inline Record PointingRow(const PointingRecord& p, long long sessionId) {
+    std::string hdr = PointingCsvHeader(), line = PointingCsvLine(p);
+    while (!hdr.empty() && (hdr.back() == '\n' || hdr.back() == '\r')) hdr.pop_back();
+    while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
+    auto split = [](const std::string& s) {
+        std::vector<std::string> v; size_t a = 0;
+        for (;;) { size_t b = s.find(',', a); v.push_back(s.substr(a, b == std::string::npos ? b : b - a));
+                   if (b == std::string::npos) break; a = b + 1; }
+        return v;
+    };
+    const auto h = split(hdr), c = split(line);
+    std::vector<std::pair<std::string, std::string>> kv;
+    for (size_t i = 0; i < h.size() && i < c.size(); ++i)
+        if (h[i] != "lat_deg" && h[i] != "lon_deg") kv.emplace_back(h[i], c[i]);
+    std::sort(kv.begin(), kv.end());     // json.dumps(sort_keys=True)
+    std::string j = "{";
+    for (size_t i = 0; i < kv.size(); ++i) {
+        if (i) j += ", ";
+        JsonEscapeTo(j, kv[i].first); j += ": "; JsonEscapeTo(j, kv[i].second);
+    }
+    j += "}";
+    const int64_t t = ParseUtcIso(p.utc);
+    Record r;
+    r.table = "pointing";
+    r.conflict = OnConflict::Ignore;
+    r.Set("session_id", SessionValue(sessionId)).Set("rig", Value::T("sky"))
+     .Set("t_utc_ms", t > 0 ? Value::I((long long)t * 1000) : Value::N())
+     .Set("event", Value::T(p.kind)).Set("target", Value::T(p.target)).Set("row", Value::T(j))
+     .Set("source", Value::T("app"));
+    return r;
+}
+
+inline Record FocusSweepRow(const focushist::Sweep& s, const std::string& json, long long sessionId) {
+    Record r;
+    r.table = "focus_sweep";
+    r.conflict = OnConflict::Ignore;
+    r.Set("id", Value::T(s.id)).Set("session_id", SessionValue(sessionId)).Set("rig", Value::T("sky"))
+     .Set("t_utc_ms", Value::I((long long)s.unixSec * 1000))
+     .Set("target", Value::T(s.at.target)).Set("filter", Value::T(s.at.filter))
+     .Set("start_pos", Value::I(s.start)).Set("best_pos", Value::I(s.result)).Set("success", Value::I(s.success ? 1 : 0))
+     .Set("focuser_temp_c", Value::R(s.at.focuserTempC)).Set("alt_deg", Value::R(s.at.altDeg))
+     .Set("seeing", Value::R(s.at.seeing)).Set("json", Value::T(json)).Set("source", Value::T("app"));
+    return r;
+}
+
+inline Record FocusFollowupRow(const focushist::Followup& f, const std::string& json) {
+    Record r;
+    r.table = "focus_followup";
+    r.conflict = OnConflict::Ignore;
+    const int settled = f.rests.empty() ? f.sweepResult : f.rests.back().pos;
+    r.Set("sweep_id", Value::T(f.sweepId)).Set("t_utc_ms", Value::I((long long)f.sweepUnix * 1000))
+     .Set("settled_pos", Value::I(settled)).Set("json", Value::T(json)).Set("source", Value::T("app"));
+    return r;
+}
+
+// One EAF move from command to end. result: "arrived", "short" (stopped
+// short of the leg), "device" (the SDK refused), or "refused: <why>" (the
+// app's own guard; reached and duration NULL). backlash: the one-sided
+// approach's overshoot, leg minus target (0 for a direct move).
+inline Record EafMoveRow(int fromPos, int target, int leg, int reached, const std::string& result,
+                         long long durationMs, long long tUtcMs, long long sessionId) {
+    Record r;
+    r.table = "eaf_move";
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("commanded", Value::I(target)).Set("reached", Value::IKnown(reached))
+     .Set("backlash", leg >= 0 ? Value::I((long long)leg - target) : Value::N())
+     .Set("duration_ms", Value::IKnown(durationMs)).Set("source", Value::T("app"))
+     .Set("from_pos", Value::IKnown(fromPos)).Set("leg", Value::IKnown(leg)).Set("result", Value::T(result));
+    return r;
+}
+
+// The NexStar commands asked several times a second (positions, alignment,
+// slewing, time, version, model, tracking): kept only when they fail or
+// take over a second, which is when they matter (2026-11-07: the timeouts
+// nobody could see). Every other command -- GoTo, sync, slew, stop,
+// tracking mode -- is always kept.
+inline bool IsNexStarPoll(char c) {
+    switch (c) { case 'e': case 'E': case 'z': case 'Z': case 'L': case 'J': case 't':
+                 case 'V': case 'm': case 'w': case 'h': return true;
+                 default: return false; }
+}
+inline bool ShouldRecordMountCmd(const char* cmd, int len, bool ok, double latencyMs) {
+    if (!cmd || len <= 0) return false;
+    if (!IsNexStarPoll(cmd[0])) return true;
+    return !ok || latencyMs > 1000.0;
+}
+// The command letter, then its bytes in hex; the reply as text with
+// unprintables in hex.
+inline std::string CmdText(const char* p, int len, bool skipFirst) {
+    std::string o;
+    char b[8];
+    for (int i = skipFirst ? 1 : 0; i < len; ++i) {
+        const unsigned char c = (unsigned char)p[i];
+        if (!skipFirst && c >= 0x20 && c < 0x7f) o += (char)c;
+        else { snprintf(b, sizeof(b), "%02x", c); if (!o.empty() && skipFirst) o += ' '; o += b; }
+    }
+    return o;
+}
+inline Record MountCmdRow(const char* cmd, int cmdLen, const char* resp, int respLen, bool ok,
+                          double latencyMs, long long tUtcMs, long long sessionId) {
+    Record r;
+    r.table = "mount_cmd";
+    const unsigned char c0 = cmdLen > 0 ? (unsigned char)cmd[0] : 0;
+    char first[8];
+    if (c0 >= 0x20 && c0 < 0x7f) { first[0] = (char)c0; first[1] = 0; }
+    else snprintf(first, sizeof(first), "%02x", c0);
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("command", Value::T(first)).Set("args", cmdLen > 1 ? Value::T(CmdText(cmd, cmdLen, true)) : Value::N())
+     .Set("response", resp && respLen > 0 ? Value::T(CmdText(resp, respLen, false)) : Value::N())
+     .Set("latency_ms", Value::R(latencyMs)).Set("timed_out", Value::I(ok ? 0 : 1)).Set("source", Value::T("app"));
+    return r;
+}
+
+// sensor: "focuser", "camera".
+inline Record TemperatureRow(const std::string& sensor, double celsius, long long tUtcMs, long long sessionId) {
+    Record r;
+    r.table = "temperature";
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("sensor", Value::T(sensor)).Set("celsius", Value::R(celsius)).Set("source", Value::T("app"));
     return r;
 }
 

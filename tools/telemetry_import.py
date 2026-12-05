@@ -66,10 +66,11 @@ CREATE TABLE IF NOT EXISTS seeing (id INTEGER PRIMARY KEY, session_id INTEGER, r
 CREATE TABLE IF NOT EXISTS runs_baseline (id INTEGER PRIMARY KEY, session_id INTEGER, rig TEXT, t_utc_ms INTEGER, target TEXT, focus_pos INTEGER, sharp_pct REAL, focuser_temp_c REAL, alt_deg REAL, target_x REAL, target_y REAL, exposure_ms REAL, gain INTEGER, source TEXT);
 CREATE TABLE IF NOT EXISTS focus_sweep (id TEXT PRIMARY KEY, session_id INTEGER, rig TEXT, t_utc_ms INTEGER, target TEXT, filter TEXT, start_pos INTEGER, best_pos INTEGER, success INTEGER, focuser_temp_c REAL, alt_deg REAL, seeing REAL, json TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS focus_followup (sweep_id TEXT, t_utc_ms INTEGER, settled_pos INTEGER, json TEXT, source TEXT, PRIMARY KEY (sweep_id, t_utc_ms));
-CREATE TABLE IF NOT EXISTS eaf_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, commanded INTEGER, reached INTEGER, backlash INTEGER, duration_ms INTEGER, source TEXT);
+CREATE TABLE IF NOT EXISTS eaf_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, commanded INTEGER, reached INTEGER, backlash INTEGER, duration_ms INTEGER, source TEXT, from_pos INTEGER, leg INTEGER, result TEXT);
 CREATE TABLE IF NOT EXISTS mount_cmd (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, command TEXT, args TEXT, response TEXT, latency_ms REAL, timed_out INTEGER, source TEXT);
 CREATE TABLE IF NOT EXISTS pointing (id INTEGER PRIMARY KEY, session_id INTEGER, rig TEXT, t_utc_ms INTEGER, event TEXT, target TEXT, row TEXT, source TEXT, UNIQUE (t_utc_ms, event, target));
-CREATE TABLE IF NOT EXISTS lock_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, reason TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS lock_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, reason TEXT, source TEXT, target TEXT);
+CREATE TABLE IF NOT EXISTS track_sample (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, stage TEXT, cx REAL, cy REAL, err_x_px REAL, err_y_px REAL, err_arcsec REAL, arcsec_per_px REAL, alt_deg REAL, az_deg REAL, source TEXT);
 CREATE TABLE IF NOT EXISTS temperature (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, sensor TEXT, celsius REAL, source TEXT);
 CREATE TABLE IF NOT EXISTS report (stamp TEXT PRIMARY KEY, t_utc_ms INTEGER, version TEXT, words TEXT, json TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS selftest (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, test TEXT, status TEXT, json TEXT, source TEXT);
@@ -81,8 +82,14 @@ CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_focus_t ON focus_sweep (target, t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_pointing_t ON pointing (t_utc_ms);
+CREATE INDEX IF NOT EXISTS ix_track_t ON track_sample (t_utc_ms);
 """
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+# Must equal kMigrations in src/core/Telemetry.h (--check). Only appended to.
+MIGRATIONS = {
+    2: "ALTER TABLE eaf_move ADD COLUMN from_pos INTEGER; ALTER TABLE eaf_move ADD COLUMN leg INTEGER; ALTER TABLE eaf_move ADD COLUMN result TEXT; ALTER TABLE lock_event ADD COLUMN target TEXT;",
+}
 
 TABLES_WITH_SOURCE = ("session", "run", "drop_ledger", "seeing", "runs_baseline", "focus_sweep",
                       "focus_followup", "pointing", "report", "selftest", "confirmation", "sky_night")
@@ -92,6 +99,34 @@ def header_schema(path=HEADER):
     text = open(path, encoding="utf-8").read()
     m = re.search(r"// TELEMETRY-SCHEMA-BEGIN.*?R\"SQL\((.*?)\)SQL\";.*?// TELEMETRY-SCHEMA-END", text, re.S)
     return m.group(1) if m else None
+
+
+def header_migrations(path=HEADER):
+    text = open(path, encoding="utf-8").read()
+    m = re.search(r"// TELEMETRY-MIGRATIONS-BEGIN(.*?)// TELEMETRY-MIGRATIONS-END", text, re.S)
+    if not m:
+        return None
+    return {int(a): b for a, b in re.findall(r'\{(\d+), "(.*?)"\}', m.group(1))}
+
+
+def migrate(db):
+    """Bring a database to SCHEMA_VERSION, the same rule as MigrationSql in Telemetry.h."""
+    row = db.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
+    have = int(row[0]) if row and row[0] else 0
+    if have >= SCHEMA_VERSION:
+        return
+    script = "BEGIN;\n"
+    if have > 0:
+        for to in sorted(MIGRATIONS):
+            if have < to <= SCHEMA_VERSION:
+                script += MIGRATIONS[to] + "\n"
+    script += "INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '%d');\nCOMMIT;" % SCHEMA_VERSION
+    db.executescript(script)
+
+
+def schema_in_step():
+    hs = header_schema()
+    return hs is not None and norm(hs) == norm(SCHEMA_SQL) and header_migrations() == MIGRATIONS
 
 
 def norm(sql):
@@ -260,7 +295,7 @@ class Importer:
         self.db = sqlite3.connect(":memory:" if dry_run else db_path)
         self.db.executescript("PRAGMA journal_mode=WAL;" if not dry_run else "")
         self.db.executescript(SCHEMA_SQL)
-        self.db.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+        migrate(self.db)
         self.keep_unplaced = keep_unplaced
         self.out = out
         self.sessions = Sessions()
@@ -741,8 +776,26 @@ def self_test():
             fails.append(what)
 
     print("telemetry_import self-test (phase 196.0)")
-    hs = header_schema()
-    check(hs is not None and norm(hs) == norm(SCHEMA_SQL), "schema equals src/core/Telemetry.h")
+    check(schema_in_step(), "schema and migrations equal src/core/Telemetry.h")
+
+    # A 196.0 (version 1) database is brought up to version 2.
+    v1 = sqlite3.connect(":memory:")
+    v1.executescript("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); "
+                     "INSERT INTO meta VALUES ('schema_version', '1'); "
+                     "CREATE TABLE eaf_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, commanded INTEGER, "
+                     "reached INTEGER, backlash INTEGER, duration_ms INTEGER, source TEXT); "
+                     "CREATE TABLE lock_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, "
+                     "reason TEXT, source TEXT); INSERT INTO eaf_move (commanded) VALUES (100);")
+    v1.executescript(SCHEMA_SQL)
+    migrate(v1)
+    cols = [r[1] for r in v1.execute("PRAGMA table_info(eaf_move)")]
+    check("result" in cols and "from_pos" in cols and
+          v1.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()[0] == str(SCHEMA_VERSION) and
+          v1.execute("SELECT commanded FROM eaf_move").fetchone()[0] == 100,
+          "a version 1 database migrates to version 2 and keeps its rows")
+    migrate(v1)
+    check(True, "migrating twice is harmless")
+    v1.close()
 
     with tempfile.TemporaryDirectory() as tmp:
         root = os.path.join(tmp, "RadukCapture")
@@ -926,11 +979,10 @@ def main(argv=None):
     if a.self_test:
         return self_test()
     if a.check:
-        hs = header_schema()
-        if hs is None or norm(hs) != norm(SCHEMA_SQL):
-            print("telemetry_import.py: SCHEMA_SQL differs from kSchemaSql in src/core/Telemetry.h")
+        if not schema_in_step():
+            print("telemetry_import.py: SCHEMA_SQL or MIGRATIONS differ from src/core/Telemetry.h")
             return 1
-        print("telemetry schema: in step with src/core/Telemetry.h")
+        print("telemetry schema and migrations: in step with src/core/Telemetry.h")
         return 0
     if not a.root:
         ap.error("--root is required")
