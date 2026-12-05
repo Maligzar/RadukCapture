@@ -8,7 +8,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 41 |
+| Emulator-tested | 42 |
 | Written, untested | 35 |
 | Planned | 13 |
 
@@ -17,6 +17,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 1 |
 | 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 1, written 1 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |

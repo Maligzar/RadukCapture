@@ -109,6 +109,7 @@ $Tests = @(
     @{ Name = "focus_history"; Sources = @() }
     @{ Name = "focus_replay"; Sources = @() }
     @{ Name = "focus_temp_model"; Sources = @() }
+    @{ Name = "telemetry"; Sources = @() }
     @{ Name = "screen_rotation"; Sources = @() }
     @{ Name = "problem_report"; Sources = @() }
     @{ Name = "mutual_events";     Sources = @() }

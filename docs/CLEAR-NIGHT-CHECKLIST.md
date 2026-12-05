@@ -1501,3 +1501,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     and `data\pointing_model.csv`. The terms are UNVERIFIED on this mount
     until this is done; a large AN or AW (several tenths of a degree) says
     the tripod is not level.
+
+72. **The telemetry database fills, and the old nights go in** (196.0,
+    added 2026-12-05). On StarMachine set `TelemetryDir` in rig.ini to a
+    folder on the S drive, launch (not the emulator), record one short run
+    and close. The log should say `[TELEMETRY] ... session` at start and
+    `session closed: N rows committed, 0 spooled` at exit. Then run
+    `python tools\telemetry_import.py --root D:\RadukCapture --db
+    S:\<folder>\telemetry.db --repo <checkout>` once and send its output:
+    it lists what it imported, what it skipped as emulator, and the nights
+    with real-rig runs (11-07 and 11-21 should be among them). The daily
+    backup appears in `D:\RadukCapture\telemetry\backup` a minute after a
+    launch. Numbered 72 because PR 281 adds 71.

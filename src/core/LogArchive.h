@@ -21,7 +21,8 @@
 
 namespace raduk::core::logarchive {
 
-inline constexpr int kHistoryKeep = 30;
+// 120 from 3.3.145 (phase 196.0): 30 launches could be one busy weekend.
+inline constexpr int kHistoryKeep = 120;
 inline constexpr const char* kPrefix = "raduk_log_";
 
 // raduk_log_20261122-031005.txt for 2026-11-22 03:10:05 local.
