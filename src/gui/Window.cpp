@@ -497,7 +497,9 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             if (firstPress && m_onPixelReadout) m_onPixelReadout();
             return true;
         case 'B':
-            if (firstPress && m_onFXCycle) m_onFXCycle();
+            // Phase 183.1b: Shift+B steps the live stack's sharpening.
+            if (shift) { if (firstPress && m_onSharpenCycle) m_onSharpenCycle(); }
+            else       { if (firstPress && m_onFXCycle)      m_onFXCycle();      }
             return true;
         case 'K':   // stacK the last recording in AutoStakkert
             // Phase 132.7: Ctrl+K is the command palette.

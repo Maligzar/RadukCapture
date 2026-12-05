@@ -34,13 +34,49 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <string>
 #include <vector>
+
+#include "FITSFormat.h"
 
 namespace raduk::core::livestack {
 
 constexpr int kLayers = 6;
 using Gains = std::array<float, kLayers>;     // 1 = leave the layer alone
 inline Gains NeutralGains() { Gains g; g.fill(1.0f); return g; }
+
+// Shift+B's four steps. Most of the gain goes on the finest two layers
+// (1 and 2 superpixels), where seeing-limited detail lives at planetary
+// scale; layers 4 to 6 are left alone so the disc's shading is kept.
+// UNVERIFIED(item 6): are these the right strengths on a real stack?
+inline Gains PresetGains(int level) {
+    switch (level) {
+        case 1:  return {1.6f, 1.3f, 1.1f, 1.0f, 1.0f, 1.0f};
+        case 2:  return {2.2f, 1.7f, 1.25f, 1.05f, 1.0f, 1.0f};
+        case 3:  return {3.0f, 2.2f, 1.5f, 1.1f, 1.0f, 1.0f};
+        default: return NeutralGains();
+    }
+}
+
+// "g1,g2,...,g6" from rig.ini; false (and `g` untouched) unless all six
+// parse as numbers from 0 to 10.
+inline bool ParseGains(const std::string& text, Gains& g) {
+    Gains t{};
+    size_t at = 0;
+    for (int i = 0; i < kLayers; ++i) {
+        const size_t end = text.find(',', at);
+        const std::string part = text.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        char* stop = nullptr;
+        const float v = std::strtof(part.c_str(), &stop);
+        if (part.empty() || stop == part.c_str() || !(v >= 0.0f && v <= 10.0f)) return false;
+        t[(size_t)i] = v;
+        if (i < kLayers - 1) { if (end == std::string::npos) return false; at = end + 1; }
+        else if (end != std::string::npos) return false;
+    }
+    g = t;
+    return true;
+}
 
 // ── Frames ──────────────────────────────────────────────────
 
@@ -241,6 +277,41 @@ inline void To16(const std::vector<float>& img, std::vector<uint16_t>& out) {
     out.resize(img.size());
     for (size_t q = 0; q < img.size(); ++q)
         out[q] = (uint16_t)std::clamp(img[q] + 0.5f, 0.0f, 65535.0f);
+}
+
+// A 16-bit RGB image as one FITS file: NAXIS3 = 3 planes, red, green,
+// blue, BITPIX 16 with BZERO 32768 as the capture's own FITS does.
+// `img` is interleaved RGB, sw*sh*3.
+inline std::vector<uint8_t> RgbFits16(const std::vector<uint16_t>& img, int sw, int sh,
+                                      int frames, bool exponential) {
+    namespace fx = raduk::core::fits;
+    std::string h;
+    h += fx::CardBool("SIMPLE", true, "conforms to FITS");
+    h += fx::CardInt("BITPIX", 16, "16-bit samples");
+    h += fx::CardInt("NAXIS", 3);
+    h += fx::CardInt("NAXIS1", sw);
+    h += fx::CardInt("NAXIS2", sh);
+    h += fx::CardInt("NAXIS3", 3, "planes: red, green, blue");
+    h += fx::CardInt("BZERO", 32768, "unsigned 16-bit");
+    h += fx::CardInt("BSCALE", 1);
+    h += fx::CardInt("STACKCNT", frames, exponential ? "frames in the weighted mean" : "frames in the ring");
+    h += fx::CardString("STACKTYP", exponential ? "exponential" : "ring", "RadukCapture live stack");
+    h += fx::CardString("CREATOR", "RadukCapture", "phase 183.1b, unsharpened");
+    h += fx::CardEnd();
+    h.append(fx::PaddingFor(h.size()), ' ');
+    std::vector<uint8_t> out(h.begin(), h.end());
+    const size_t px = (size_t)sw * sh;
+    if (img.size() != px * 3) return out;
+    const size_t dataAt = out.size();
+    out.resize(dataAt + px * 3 * 2);
+    for (int c = 0; c < 3; ++c)
+        for (size_t i = 0; i < px; ++i) {
+            const uint16_t v = (uint16_t)(img[i * 3 + (size_t)c] ^ 0x8000);   // minus BZERO
+            uint8_t* d = &out[dataAt + ((size_t)c * px + i) * 2];
+            d[0] = (uint8_t)(v >> 8); d[1] = (uint8_t)(v & 0xFF);            // big-endian
+        }
+    out.resize(out.size() + fx::PaddingFor(out.size() - dataAt), 0);
+    return out;
 }
 
 } // namespace raduk::core::livestack

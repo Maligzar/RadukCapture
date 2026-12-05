@@ -6561,6 +6561,23 @@ static int RunApp(bool useEmulator) {
         Log("[FX] %ls\n", lbl);
     };
     window.SetFXCycleHandler([&]() { doFXCycle(); });
+    // Phase 183.1b: Shift+B steps the live stack's wavelet sharpening.
+    window.SetSharpenCycleHandler([&]() {
+        preview.CycleSharpen();
+        Log("[FX] %ls\n", preview.SharpenLabel());
+    });
+    {
+        // rig.ini: LiveStackExponential=1 weights new frames (SharpCap's
+        // way) instead of a ring; LiveStackGains=g1,...,g6 is the HIGH step.
+        const std::string ini = raduk::core::RigConfig::PublicIniPath();
+        const bool expo = GetPrivateProfileIntA("Rig", "LiveStackExponential", 0, ini.c_str()) != 0;
+        char gbuf[128] = {};
+        GetPrivateProfileStringA("Rig", "LiveStackGains", "", gbuf, sizeof gbuf, ini.c_str());
+        raduk::core::livestack::Gains g{};
+        const bool custom = gbuf[0] && raduk::core::livestack::ParseGains(gbuf, g);
+        if (gbuf[0] && !custom) Log("[FX] LiveStackGains=%s ignored: six numbers from 0 to 10, comma-separated\n", gbuf);
+        preview.SetLiveStackOptions(expo, 0.1f, custom ? &g : nullptr);
+    }
     window.SetStackLastHandler([&]() { doStackFile(capturer.LastFilePath()); });
     toolbar.SetStackCallback([&]() { doStackFile(capturer.LastFilePath()); });
 
@@ -6940,6 +6957,22 @@ static int RunApp(bool useEmulator) {
             notifBar.NotifyInfo(std::wstring(L"\u2714 Snapshot saved: ") + (fname ? fname+1 : wpath), folder);
             slog.System("Snapshot: %s", filename);
             Log("[SNAP] %s\n", filename);
+            // Phase 183.1b: with a live stack running, S saves it too:
+            // _stack.png as shown, _stack.fits unsharpened in 16 bits.
+            if (preview.LiveStackFrames() > 0) {
+                std::string base = filename;
+                if (base.size() > 4) base.erase(base.size() - 4);
+                const std::string fits = base + "_stack.fits";
+                const std::wstring png = toWide(base + "_stack.png");
+                std::string why;
+                if (preview.SaveLiveStack(png, fits, why)) {
+                    notifBar.NotifyInfo(L"\u2714 Live stack saved beside it (_stack.png, _stack.fits)", folder);
+                    slog.System("Live stack: %s (%d frames)", fits.c_str(), preview.LiveStackFrames());
+                    Log("[SNAP] live stack %s (%d frames)\n", fits.c_str(), preview.LiveStackFrames());
+                } else {
+                    Log("[SNAP] live stack not saved: %s\n", why.c_str());
+                }
+            }
         } else {
             preview.SetSnapshotNotification(L"SNAPSHOT FAILED");
             notifBar.NotifyError(L"\u2716 Snapshot failed — check output directory");

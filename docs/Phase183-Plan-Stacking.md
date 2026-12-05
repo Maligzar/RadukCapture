@@ -42,7 +42,7 @@ estimates.
 | Stage | What | Sessions | Release | Done when |
 |---|---|---|---|---|
 | 183.0 | Replay a real SER through `QuickLookStacker`: best-15% stack against the single best frame and AutoStakkert's output on the same file | 1 | 3.5 | Item 6's constants have a measured answer on the 158 MB Jupiter SER |
-| 183.1 | The live stack, finished: float accumulator from the raw frame, sub-pixel shift, optional exponential weighting, a trous wavelets (4 to 6 layers) with sliders, SAVE as PNG and 16-bit FITS | 2 | 3.5 | The saved live stack scores above the best single frame in 183.0's replay |
+| 183.1 | (a, b written 3.3.131) The live stack, finished: float accumulator from the raw frame, sub-pixel shift, optional exponential weighting, a trous wavelets (4 to 6 layers) with sliders, SAVE as PNG and 16-bit FITS | 2 | 3.5 | The saved live stack scores above the best single frame in 183.0's replay |
 | 183.2 | QUICK STACK in PLAY: every frame ranked globally, registered (centroid for a disc, `SurfaceLock` for Moon and Sun), best N% averaged, darks applied, 16-bit FITS and a sidecar of the frames used | 3 | 3.5 | The Jupiter SER stacked in under a minute |
 | 183.3 | The harness: the same SER through QUICK STACK and AutoStakkert, scored on high-frequency power and an edge profile | 1 | 3.5 | Gate G1 decided on three real recordings (Jupiter, Saturn or Mars, Moon) |
 | 183.4 | Multi-point alignment: a grid of alignment points with low-contrast rejection, per-point sub-pixel correlation and quality ranking, raised-cosine patch blend with brightness matching | 5 | after 3.5 | The harness within an agreed margin of AutoStakkert on the same three files |

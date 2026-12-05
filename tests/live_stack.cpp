@@ -181,6 +181,36 @@ int main() {
         CHECK(v.dx == ((int)std::lround(v.fdx) & ~1));
     }
 
+    // Presets and rig.ini gains.
+    {
+        CHECK(PresetGains(0) == NeutralGains());
+        CHECK(PresetGains(3)[0] > PresetGains(2)[0] && PresetGains(2)[0] > PresetGains(1)[0]);
+        CHECK(PresetGains(2)[5] == 1.0f);
+        Gains g = NeutralGains();
+        CHECK(ParseGains("2,1.5,1.2,1,1,1", g) && g[0] == 2.0f && g[2] == 1.2f);
+        Gains keep = NeutralGains();
+        CHECK(!ParseGains("2,1.5,1.2,1,1", keep) && keep == NeutralGains());     // five
+        CHECK(!ParseGains("2,1.5,1.2,1,1,1,1", keep));                           // seven
+        CHECK(!ParseGains("2,x,1,1,1,1", keep) && !ParseGains("2,-1,1,1,1,1", keep) && !ParseGains("", keep));
+    }
+
+    // SAVE's FITS: three planes, BZERO 32768, big-endian, padded to 2880.
+    {
+        std::vector<uint16_t> img = {0, 32768, 65535,  1, 2, 3};   // two pixels
+        const auto b = RgbFits16(img, 2, 1, 7, false);
+        CHECK(b.size() % 2880 == 0);
+        const std::string head(b.begin(), b.begin() + 2880);
+        CHECK(head.find("NAXIS3  =                    3") != std::string::npos);
+        CHECK(head.find("BZERO   =                32768") != std::string::npos);
+        CHECK(head.find("STACKCNT=                    7") != std::string::npos);
+        auto at = [&](size_t i) { return (int)(int16_t)((b[2880 + i * 2] << 8) | b[2880 + i * 2 + 1]); };
+        CHECK(at(0) + 32768 == 0);       // red, pixel 0
+        CHECK(at(1) + 32768 == 1);       // red, pixel 1
+        CHECK(at(2) + 32768 == 32768);   // green, pixel 0
+        CHECK(at(5) + 32768 == 3);       // blue, pixel 1
+        CHECK(at(4) + 32768 == 65535);   // blue, pixel 0
+    }
+
     std::printf(g_fail ? "\n%d FAILED\n" : "\nlive_stack: PASS (0 failures)\n", g_fail);
     return g_fail ? 1 : 0;
 }

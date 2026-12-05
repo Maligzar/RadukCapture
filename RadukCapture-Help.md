@@ -325,6 +325,7 @@ emergency stop.
 | `Ctrl+K` | **Command palette.** Type part of what you want ("hist", "night", "snap"), `Up`/`Down` to choose, `Enter` to run. Shows each command's own key. Anything that moves the telescope or focuser asks for `Enter` twice. |
 | `A` | Toggle Autofocus (start / abort) |
 | `B` | Cycle Display FX (Normal → Boost ×2 → Boost ×4 → Stack 3/5/10) |
+| `Shift+B` | Live stack sharpening: off → low → medium → high (only while a STACK mode is on) |
 | `C` | Toggle Clipping Warning Overlay |
 | `F` / `Shift+F` | Focus step **outward**: fine / coarse (the profile's step sizes). For both directions use `+`/`-` and `]`/`[` |
 | `Shift+S` | Framing shot — boost gain and exposure for 5s, then restore |
@@ -1550,6 +1551,21 @@ whether the air is improving or deteriorating.
 Only about the top 15% of frames are admitted. Skipped frames are
 normal and are the point — the whole value of lucky imaging is throwing
 most frames away.
+
+**Sharpening and saving (3.3.131).** The stack is kept in 16 bits and
+lines each frame up to a fraction of a pixel, so it is smoother than one
+frame and can take sharpening. `Shift+B` steps the sharpening: `SHARPEN OFF`,
+`LOW`, `MED`, `HIGH`, shown at the end of the HUD line. It is wavelet
+sharpening on the finest detail, the same kind as the sliders in
+AutoStakkert or RegiStax. The `STACK` number always scores the unsharpened
+stack, so sharpening cannot flatter it. At the full sensor the sharpened
+picture refreshes about four times a second; the stack itself takes every
+frame. `S` (snapshot) while a stack is showing also saves it beside the
+snapshot: `_stack.png` as you see it, and `_stack.fits`, the unsharpened stack
+in 16 bits, three colour planes, for processing elsewhere. In `rig.ini`,
+`LiveStackGains=3,2.2,1.5,1.1,1,1` sets your own HIGH step (six numbers, finest
+first; 1 leaves a layer alone), and `LiveStackExponential=1` weights recent
+frames more instead of keeping a fixed number.
 
 This is a **preview**, not a substitute for AutoStakkert. It aligns the
 whole frame as one piece, where AutoStakkert corrects distortion
@@ -3944,7 +3960,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
 | 3.3.128 | 182.0, 182.1 | **GOTO + RUNS: a session that knows when to stop.** On the GoTo tab, pick an object, choose how the session ends (after N runs, for so many minutes, until a clock time, or until the sky window falls to POOR or another level, optionally also on poor seeing) and press GOTO + RUNS: it slews, locks, and runs until then. A run in progress always finishes. The rail's RUNS and the night plan are unchanged. |
-| 3.3.131 | 183 (plan), 183.0 | **Stacking becomes a goal, and the live stacker can be checked on a recording.** The roadmap no longer calls stacking a non-goal: phase 183 plans it, from finishing the live stack (16-bit, wavelets, SAVE) and a QUICK STACK of a recording, to multi-point alignment as a long project, with recordings moved from the fast drive to the slow one. AutoStakkert stays the final stacker until RadukCapture's own stack measures as good. New: TOOLS → **Stack replay** (or `RadukCapture.exe --tool stack_replay capture.ser`) runs a recording through the live stacker exactly as the preview would, and says how the best-15% live stack and a best-15% stack of the whole recording score against the best and a typical single frame, whether the quality gate held steady, and why frames were turned away. It writes `<name>.replay.csv` and three pictures (`.ppm`) beside the recording; `--no-files` skips them. Gated by `stack_replay`. |
+| 3.3.131 | 183 (plan), 183.0, 183.1 | **Stacking becomes a goal, and the live stacker can be checked on a recording.** The roadmap no longer calls stacking a non-goal: phase 183 plans it, from finishing the live stack (16-bit, wavelets, SAVE) and a QUICK STACK of a recording, to multi-point alignment as a long project, with recordings moved from the fast drive to the slow one. AutoStakkert stays the final stacker until RadukCapture's own stack measures as good. New: TOOLS → **Stack replay** (or `RadukCapture.exe --tool stack_replay capture.ser`) runs a recording through the live stacker exactly as the preview would, and says how the best-15% live stack and a best-15% stack of the whole recording score against the best and a typical single frame, whether the quality gate held steady, and why frames were turned away. It writes `<name>.replay.csv` and three pictures (`.ppm`) beside the recording; `--no-files` skips them. **The live stack, finished:** the STACK modes now keep the stack in 16 bits, line frames up to a fraction of a pixel, and `Shift+B` sharpens it (off, low, medium, high). `S` while stacking also saves `_stack.png` and a 16-bit `_stack.fits`. Gated by `stack_replay` and `live_stack`. |
 | 3.3.127 | README and Wiki by evidence | Nothing changes in the app. The README's Status section and the wiki's Home page now say plainly what has been shown and how: nothing yet confirmed under the sky, what was seen at the scope on 2026-11-07 and 2026-11-24, what is tested only in the emulator, and what is written but untested, with the first Alpha tag. The generated Feature Status page moves into `wiki/`, which is what `publish-wiki` copies, so it now reaches the GitHub wiki (it was written beside it and never published), and the wiki's sidebar links it. |
 | 3.3.126 | 179 A3 | Nothing changes in the app. The release notes for the first Alpha, `v3.3.125-alpha.1`, are in `docs/releases/`: what has been shown under the sky (nothing confirmed yet), what is written but unverified, what is known broken, and what comes next. The tag points at 3.3.125. |
 | 3.3.125 | roadmap | Nothing changes in the app. The roadmap (`docs/ROADMAP-Next.md`) is brought up to date with everything merged through 3.3.121, and its "Next, in order" list now matches what is actually next: the open pull requests, your Alpha launch on StarMachine, the UI tour's leftovers, tagging the Alpha and rewriting the README and Wiki by evidence, then the main.cpp cleanup and the clear-night list. |
