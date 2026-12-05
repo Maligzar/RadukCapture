@@ -153,15 +153,20 @@ has still not been measured over real USB, and there is still no installer
 or binary release. Meanwhile most of the new phases deepened planetary
 features, the criterion this report said was already strong and worth the
 least per unit of work. **Three sky nights have happened** (2026-11-07, 2026-11-21, and
-2026-11-23/24, all Saturn). Seen working under the sky: PLANET LOCK (1.5"
-mean on a hazy night), the area-flux planet finder, NexStar mount control,
-and SER and FITS recording, with 0 drops in 63,891 recorded frames on
-2026-11-21 (`docs/Phase172-Plan-Gamepad-And-Night-Findings.md`). Autofocus
-ran on the sky on 11-21 and 11-23 and failed; its fixes are unproven. **No
-feature is yet marked sky-confirmed** under the REPORT bookkeeping rule
-(`wiki/Feature-Status.md`: 1 rig-tested, 41 emulator-tested, 35 written
-and untested, 13 planned), so "seen working" here means observed at the
-scope, not formally confirmed. `docs/sky_sessions.json` is missing the
+2026-11-23/24, all Saturn). **Confirmed under the sky by the owner on
+2026-12-05, not yet filed through REPORT:** SER recording, FITS recording
+with frame times, NexStar control with GoTo and tracking, the area-flux
+target finder, PLANET LOCK guiding (1.5" mean on a hazy night), and the
+app's jog during a lock, with 0 drops in 63,891 recorded frames on
+2026-11-21 (`docs/Phase172-Plan-Gamepad-And-Night-Findings.md`).
+Auto-exposure worked in part. **Failed on the sky, fixes unproven:** STOP
+during recording, the lock through the meridian, the lock after ALIGN or a
+long centring, autofocus, manual focus, the seeing score, and the CENTROID
+view. Unconfirmed either way: the AutoStakkert handoff at night,
+click-recentre, ROI following, surface lock, plate solving, RUNS and
+Autorun, the planning tools, and Dash. Because none of this has gone
+through REPORT yet, `wiki/Feature-Status.md` still shows 0 sky-confirmed
+(1 rig-tested, 41 emulator-tested, 35 written and untested, 13 planned). `docs/sky_sessions.json` is missing the
 11-21 night.
 
 ### What each recommendation became
@@ -241,7 +246,7 @@ whole point would overstate the evidence.
 |---|---:|---:|---|
 | Throughput (25) | 6 | 6.5 | Real-USB runs with zero loss, including 63,891 frames on a sky night, earn half a point. All were exposure-limited, so the ceiling is unmeasured |
 | Output (20) | 8 | 8.5 | Mid-exposure timestamps (unique in this field), a FITS cube with per-frame `MJD_MID`, and an honest drop ledger. Not 9: no AVI or TIFF yet, and the midpoint assumes frame arrival equals end of exposure, an offset nobody has measured |
-| Planetary depth (15) | 7 | 8 | ROI following, surface lock, derotation limit, seeing-aware autorun, two-stage autofocus, RGB align, lunar mosaics, and a night planner. Held below SharpCap and FireCapture's 9 because only PLANET LOCK and the planet finder have been seen working on the sky, autofocus failed there twice, and two field reports (167, 168) found real defects |
+| Planetary depth (15) | 7 | 8 | ROI following, surface lock, derotation limit, seeing-aware autorun, two-stage autofocus, RGB align, lunar mosaics, and a night planner. Held below SharpCap and FireCapture's 9 because only PLANET LOCK, the finder, and the jog are owner-confirmed on the sky, while autofocus, the meridian lock, and the seeing score failed there, and two field reports (167, 168) found real defects |
 | Hardware (15) | 1 | 2 | Interfaces and a generic ASCOM path are real architecture, but what has run is still one camera, one focuser, and one mount. The point partly corrects October's ASCOM error rather than rewarding new evidence |
 | Distribution (15) | 1 | 2 | Paths fixed, CMake 3.21, CI, a version on every PR, a public alpha tag. No installer and no binary |
 | Language (10) | 7 | 7.5 | The network listener is now fuzzed and authenticated, which answers this report's sharpest memory-safety point. Still Windows-only by design |
