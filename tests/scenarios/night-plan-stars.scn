@@ -21,6 +21,8 @@ name    Night plan: two stars, planned and run
 timeout 3600
 rig     SiteLatDeg=65
 rig     AutorunRuns=1
+# 182.2: one counted run a visit, not runs for the whole visit, to stay short.
+rig     NightPlanRunsFill=0
 rig     AutorunGapSec=10
 rig     AutorunRefocusEvery=0
 rig     AutorunSeeingPct=0

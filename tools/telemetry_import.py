@@ -4,7 +4,7 @@
     python tools/telemetry_import.py --root D:\\RadukCapture --db S:\\RadukTelemetry\\telemetry.db
         [--captures D:\\RadukCapture\\captures] [--repo C:\\src\\RadukCapture] [--dry-run]
 
-The app writes telemetry.db as it runs from 3.3.145 on (src/core/Telemetry.h).
+The app writes telemetry.db as it runs from 3.3.155 on (src/core/Telemetry.h).
 This fills it from everything older that is still on disk, so the tuning data
 outlives the recordings:
 
@@ -224,7 +224,7 @@ class Importer:
         self.skipped = {}
         self.accepted_runs = set()
         self.base = ""
-        # Sessions the app itself recorded (3.3.145 on) are hardware by construction.
+        # Sessions the app itself recorded (3.3.155 on) are hardware by construction.
         for sid, s, e in self.db.execute("SELECT id, start_utc_ms, end_utc_ms FROM session WHERE source = 'app'"):
             self.sessions.add(s or sid, e or (s or sid) + 12 * 3600 * 1000, "hardware", sid)
 

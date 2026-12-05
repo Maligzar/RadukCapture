@@ -64,6 +64,8 @@ $Tests = @(
     @{ Name = "locate_search";   Sources = @() }
     @{ Name = "altaz_pointing_model"; Sources = @() }
     @{ Name = "tool_runner";     Sources = @() }
+    @{ Name = "stack_replay";    Sources = @() }
+    @{ Name = "live_stack";      Sources = @() }
     @{ Name = "feature_confirm"; Sources = @() }
     @{ Name = "text_fit";        Sources = @() }
     @{ Name = "handback_watch";  Sources = @() }
@@ -95,6 +97,7 @@ $Tests = @(
     @{ Name = "sky_run_controller"; Sources = @() }
     @{ Name = "park_controller"; Sources = @() }
     @{ Name = "sky_run_view"; Sources = @() }
+    @{ Name = "self_test"; Sources = @() }
     @{ Name = "weather_view"; Sources = @() }
     @{ Name = "af_keep"; Sources = @() }
     @{ Name = "focus_donut"; Sources = @() }
@@ -118,6 +121,7 @@ $Tests = @(
     @{ Name = "moon_photometry";   Sources = @() }
     @{ Name = "target_meter";      Sources = @() }
     @{ Name = "exposure_band";     Sources = @() }
+    @{ Name = "busy_glow";         Sources = @() }
     @{ Name = "display_stretch";   Sources = @() }
     @{ Name = "af_direction_fit";  Sources = @() }
     @{ Name = "focuser_safety";    Sources = @() }
@@ -171,6 +175,18 @@ $Tests = @(
     @{ Name = "seeing_display"; Sources = @() }
     @{ Name = "log_archive"; Sources = @() }
     @{ Name = "goto_miss"; Sources = @() }
+    @{ Name = "sun_guard"; Sources = @() }
+    @{ Name = "throughput_test"; Sources = @() }
+    @{ Name = "detail_meter"; Sources = @() }
+    @{ Name = "retro_ring"; Sources = @() }
+    @{ Name = "collimation_donut"; Sources = @() }
+    @{ Name = "seeing_arcsec"; Sources = @() }
+    @{ Name = "thermal_readiness"; Sources = @() }
+    @{ Name = "transit_plan"; Sources = @() }
+    @{ Name = "timing_check"; Sources = @() }
+    @{ Name = "winjupos_package"; Sources = @() }
+    @{ Name = "apparition_ledger"; Sources = @() }
+    @{ Name = "focus_tone"; Sources = @() }
     @{ Name = "autofocus_saturn"; Sources = @() }
     @{ Name = "focus_metric";     Sources = @() }
     @{ Name = "focus_metric_compare"; Sources = @() }

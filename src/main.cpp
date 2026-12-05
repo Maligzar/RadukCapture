@@ -83,6 +83,8 @@
 #include "core/GuideSolve.h"   // phase 47: a clicked pixel into guide pulses
 #include "core/ObservationRecord.h" // phase 48: the record beside each capture, and recall
 #include "core/MountProxy.h"   // phase 46: one mount pointer that never goes stale
+#include "core/SunGuard.h"     // phase 184: no slew ends at, or passes, the Sun
+#include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
@@ -105,6 +107,7 @@
 #include "core/JupiterDesk.h"     // phase 137: moon and shadow transits, the Red Spot
 #include "sky/JupiterPlan.h"      // phase 144: what is on the disc, for Autorun and the assistant
 #include "core/AfReadiness.h"     // phase 139.3
+#include "core/BusyGlow.h"        // red edge glow while autofocus runs
 #include "core/PhemuSheet.h"      // phase 141.1: IMCCE's observation sheet
 #include "core/DisplayStretch.h"  // phase 140.3: the stretch chosen from the target
 #include "net/SntpClient.h"       // phase 141.1: the PC clock against UTC
@@ -208,6 +211,13 @@ static void LogInit() {
 
 // Phase 174.0: the mount's altitude, for the focus history (NaN unknown).
 static std::atomic<float> g_focusAltDeg{NAN};
+// Phase 184.0: a solar session, confirmed by the person at the GoTo panel
+// (a full-aperture solar filter fitted, the finder capped). Lifts the Sun
+// guard until the app closes; never saved, never offered to a scenario.
+static std::atomic<bool> solarSession{false};
+// Phase 184.1: true while a GoTo from the dashboard runs, so the Sun guard
+// refuses without a dialog on a PC nobody may be sitting at.
+static bool g_remoteGoTo = false;
 
 static void Log(const char* fmt, ...) {
     va_list args;
@@ -1642,6 +1652,52 @@ static int RunApp(bool useEmulator) {
     // mount back from the guider, so the slew never races its rate
     // commands. The GoTo-complete callback starts a new search after.
     mountProxy.SetBeforeGoTo([&]() { tracker.YieldMount("a GoTo started"); });
+    // Phase 184.0: the Sun guard, on every GoTo from every panel and
+    // thread (core/SunGuard.h). A solar session, confirmed by the person
+    // at the GoTo panel, lifts it until the app closes.
+    auto sunGuardVerdict = [&](double raH, double decDeg) -> raduk::core::SunGuardVerdict {
+        raduk::core::SunGuardInput in;
+        in.targetRaH = raH; in.targetDecDeg = decDeg;
+        raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), in.sunRaH, in.sunDecDeg);
+        in.sunKnown = true;
+        if (raduk::core::RigConfig::Get().SiteIsSet()) {
+            in.horizKnown = true;
+            raduk::core::RADecToAltAzNow(in.sunRaH, in.sunDecDeg, in.sunAltDeg, in.sunAzDeg);
+            raduk::core::RADecToAltAzNow(raH, decDeg, in.targetAltDeg, in.targetAzDeg);
+            double fr = 0.0, fd = 0.0;
+            if (mountProxy.GetRADec(fr, fd)) {
+                in.fromKnown = true;
+                raduk::core::RADecToAltAzNow(fr, fd, in.fromAltDeg, in.fromAzDeg);
+            }
+        }
+        return raduk::core::CheckSunGuard(in);
+    };
+#ifdef RADUK_EMULATOR
+    // The emulated mount points at nothing real, so daytime bench work may
+    // turn the guard off: RADUK_EMU_SUNGUARD=0. Emulator builds only; on
+    // by default so the guard itself is exercised.
+    bool emuSunGuardOff = false;
+    {
+        char sg[8] = {};
+        if (GetEnvironmentVariableA("RADUK_EMU_SUNGUARD", sg, sizeof(sg)) && sg[0] == '0') {
+            emuSunGuardOff = true;
+            Log("[SUNGUARD] Off for this emulator run (RADUK_EMU_SUNGUARD=0)\n");
+        }
+    }
+#endif
+    mountProxy.SetGoToGuard([&](double raH, double decDeg, std::string& why) -> bool {
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) return true;
+#endif
+        const raduk::core::SunGuardVerdict v = sunGuardVerdict(raH, decDeg);
+        if (v.allowed) return true;
+        if (solarSession.load()) {
+            Log("[SUNGUARD] Solar session: allowed a slew the guard would refuse (%s)\n", v.why.c_str());
+            return true;
+        }
+        why = v.why;
+        return false;
+    });
     Log("[INIT] Centroid tracker ready\n");
 
     // ── WebSocket telemetry server (M12) ───────────────────────
@@ -2240,7 +2296,7 @@ static int RunApp(bool useEmulator) {
     // 500 ms tick fits it (Log and the file are main-thread only).
     // Phase 176.4: assigned below, once the maps' hooks are in scope; the
     // advice waits for the notification bar (it does not exist yet here).
-    std::function<void()> altAzPushToMapsLocked = [] {};
+    std::function<void(bool)> altAzPushToMapsLocked = [](bool) {};
     std::string altAzAdvice;
     auto altAzQueuePoint = [&](double raJ, double decJ, const char* src) -> bool {
         if (!altAzModelOn || !mount || !mount->IsConnected()
@@ -2269,36 +2325,39 @@ static int RunApp(bool useEmulator) {
                 continue;
             }
             std::lock_guard<std::mutex> lk(altAzMx);
-            altAzModel.Add(pt);
+            // 176.6: a point within a degree of one already held replaces
+            // it, so repeated locks on one planet do not stack up there.
+            const bool replaced = altAzModel.AddMerging(pt, 1.0);
             altAzModel.Trim(40);
             altAzModel.Fit();
             altAzSave();
-            altAzPushToMapsLocked();   // 176.4
-            Log("[POINT] model: + %s point, %.1f' off before\n", p.src.c_str(), sep * 60.0);
+            altAzPushToMapsLocked(true);   // 176.4; 176.6: shown for a minute
+            Log("[POINT] model: %s %s point, %.1f' off before\n", replaced ? "~ (replaced the one near it)" : "+",
+                p.src.c_str(), sep * 60.0);
             Log("%s\n", altAzModel.Summary().c_str());
             slog.Mount("Pointing model: %zu points, %d terms, rms %.1f'",
                        altAzModel.Points().size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin());
         }
     };
     // Phase 176.4: the model on the sky maps. Called with altAzMx held.
-    altAzPushToMapsLocked = [&]() {
+    altAzPushToMapsLocked = [&](bool pulse) {
         std::vector<raduk::gui::SkyMapWindow::ModelPointView> v;
         const auto& pts = altAzModel.Points();
         for (size_t i = 0; i < pts.size(); ++i)
-            v.push_back({pts[i].tAlt, pts[i].tAz, altAzModel.ResidualArcmin(i)});
+            v.push_back({pts[i].tAlt, pts[i].tAz, altAzModel.ResidualArcmin(i), pts[i].t, pts[i].src});
         std::string sum;
         if (!pts.empty()) {
             char b[128];
             const double ageH = ((double)std::time(nullptr) - altAzModel.NewestT()) / 3600.0;
-            std::snprintf(b, sizeof b, "Pointing model: %zu points, %d terms, rms %.1f', newest %.1f h old",
+            std::snprintf(b, sizeof b, "Pointing model: %zu pts, %d terms, rms %.1f', newest %.1f h old",
                           pts.size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin(), ageH);
             sum = b;
         }
-        for (auto* m : kMaps) m->SetModelPoints(v, sum);
+        for (auto* m : kMaps) m->SetModelPoints(v, sum, pulse);
     };
     if (altAzModelOn) {
         std::lock_guard<std::mutex> lk(altAzMx);
-        altAzPushToMapsLocked();
+        altAzPushToMapsLocked(false);
         // The crosshair: where the tube really points, not where the hand
         // control thinks it does.
         for (auto* m : kMaps)
@@ -2354,6 +2413,9 @@ static int RunApp(bool useEmulator) {
         std::string target;
         raduk::gui::GoToPanel::RunsBound b;
     } runsBound;
+    // Phase 182.2: the end of the night plan's visit whose RUNS start next
+    // (UT), so they go on for the whole slot rather than AutorunRuns runs.
+    double nightSlotEndJd = 0.0;
     gotoPanel.SetGoToStartCallback([&](double ra, double dec, const std::string& name) {
         // Phase 182.1: a GoTo to anything else disarms a waiting GOTO + RUNS.
         if (runsBound.armed && name != runsBound.target) {
@@ -2812,7 +2874,7 @@ static int RunApp(bool useEmulator) {
     // Phase 156.2c: SKY RUN's own window (Shift+R). The app is the
     // instrument; Dash's card mirrors this one (the owner, 2026-11-21).
     raduk::gui::LinesWindow skyRunWindow;
-    skyRunWindow.Create(window.Handle(), L"RadukSkyRun", L"Sky run", 360, 260, 560, 520);
+    skyRunWindow.Create(window.Handle(), L"RadukSkyRun", L"Sky self-test", 360, 260, 640, 560);   // phase 195.0
     // Phase 166.1: the weather's whole reading, and its refresh (Shift+W).
     raduk::gui::LinesWindow weatherWindow;
     weatherWindow.Create(window.Handle(), L"RadukWeather", L"Weather", 400, 300, 420, 420);
@@ -3506,6 +3568,53 @@ static int RunApp(bool useEmulator) {
     // risk than the wrap. The dialog says which way to jog instead, and
     // the counter visibly falls as it unwinds.
     gotoPanel.SetPreSlewCheck([&](double raH, double decDeg) -> bool {
+        // Phase 184.0: the Sun first, ahead of the keep-out sector and
+        // cord wrap. The mount layer refuses this slew anyway; asking here
+        // is where a person is present, so it is the one place that may
+        // offer a solar session (the owner's choice, 2026-12-05).
+        bool askSun = !solarSession.load();
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) askSun = false;
+#endif
+        if (askSun) {
+            const raduk::core::SunGuardVerdict sv = sunGuardVerdict(raH, decDeg);
+            if (!sv.allowed) {
+                Log("[SUNGUARD] GoTo refused: %s\n", sv.why.c_str());
+                // A scenario has nobody to answer a dialog, and a dashboard
+                // GoTo may have nobody at this PC: refuse, never ask, and
+                // never offer a solar session from afar (184.1).
+                if (g_scenario || g_remoteGoTo) {
+                    slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
+                    notifBar.NotifyError(raduk::core::ToWide("Slew refused by the Sun guard: " + sv.why).c_str());
+                    {
+                        std::lock_guard<std::mutex> lk(eventsMutex);
+                        pendingEvents.push_back({"Sun guard: GoTo refused - " + sv.why, "err"});
+                    }
+                    return false;
+                }
+                const std::wstring why = raduk::core::ToWide(sv.why);
+                wchar_t smsg[900];
+                swprintf(smsg, 900,
+                    L"Slew refused: %s.\n\n"
+                    L"Pointing this telescope at the Sun without a filter destroys sight "
+                    L"instantly and cooks the camera.\n\n"
+                    L"Choose Yes ONLY if a full-aperture solar filter is fitted to the "
+                    L"front of the telescope right now and the finder is capped or "
+                    L"filtered. Yes starts a solar session: the Sun guard stays off until "
+                    L"RadukCapture closes.\n\n"
+                    L"Start a solar session and slew?",
+                    why.c_str());
+                if (MessageBoxW(window.Handle(), smsg, L"Sun guard",
+                                MB_YESNO | MB_ICONSTOP | MB_DEFBUTTON2) != IDYES) {
+                    slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
+                    return false;
+                }
+                solarSession.store(true);
+                Log("[SUNGUARD] Solar session started by the person (filter confirmed)\n");
+                slog.Mount("Solar session started: Sun guard off until the app closes");
+                notifBar.NotifyWarn(L"Solar session: the Sun guard is off until RadukCapture closes");
+            }
+        }
         double alt = 0.0, az = 0.0;
         raduk::core::RADecToAltAzNow(raH, decDeg, alt, az);
         // Phase 67 step 6: an obstruction sector, if one is configured.
@@ -3591,8 +3700,8 @@ static int RunApp(bool useEmulator) {
     });
 
     // Re-register align callback now that notifBar exists — adds notification flash
-    mountCtrl.SetAlignCallback([&](double ra_h, double dec_deg,
-                                    const std::string& name) {
+    // Phase 195.2: named, so the sky self-test's ALIGN is this same one.
+    auto doAlign = [&](double ra_h, double dec_deg, const std::string& name) {
         // Phase 62: a one-point align, not merely a sync. The sync gives
         // the mount its orientation reference; tracking then has to be
         // switched on explicitly, which this never did -- so ALIGN could
@@ -3636,7 +3745,8 @@ static int RunApp(bool useEmulator) {
             notifBar.NotifyError(L"Mount refused the sync - not aligned");
         // The scope is on this object now: its profile follows (2026-11-15).
         if (synced) profileForTarget(name);
-    });
+    };
+    mountCtrl.SetAlignCallback(doAlign);
 
     // RC is always in control - no CPWI. Set initial state before callbacks wired.
     if (startInRCControl) {
@@ -5396,6 +5506,119 @@ static int RunApp(bool useEmulator) {
     };
     window.SetDarksHandler(runDarks);
 
+    // ── Phase 146.4: THROUGHPUT TEST (Ctrl+Shift+T, press twice) ──
+    // 146.2's indoor procedure, planned from the attached camera and run
+    // like RUN DARKS; each run's drop ledger becomes a QUALIFICATION.md
+    // row in data\qualification_throughput.md, for the owner to copy in.
+    raduk::app::ThroughputHooks tputHooks;
+    tputHooks.capture = [&] {
+        raduk::app::ThroughputCameraState st;
+        st.width = roiWidth; st.height = roiHeight; st.bitDepth = roiBits;
+        st.exposureMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+        st.aeEnabled = ae.IsEnabled(); st.aeAuto = ae.IsAuto();
+        st.highSpeed = cam.GetControlValue(ControlId::HighSpeedMode) != 0;
+        st.usbBandwidth = (int)cam.GetControlValue(ControlId::UsbBandwidth);
+        return st;
+    };
+    tputHooks.applyFormat = [&](int w, int h, int bits) {
+        if (w == roiWidth && h == roiHeight && bits == roiBits) return true;
+        return applyFormat(w, h, bits, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "throughput test");
+    };
+    tputHooks.setExposure = [&](double ms) {
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(ms * 1000.0));
+    };
+    tputHooks.setAeAuto = [&](bool on) {
+        ae.SetEnabled(on);
+        if (!on) { controls.SetAEState(0); controls.SetAEStatus(L"AE: off for the throughput test"); }
+    };
+    tputHooks.setHighSpeed = [&](bool on) { cam.SetControlValue(ControlId::HighSpeedMode, on ? 1 : 0); };
+    tputHooks.setUsbMax = [&]() -> int {
+        ControlRange r;
+        if (!cam.GetControlRange(ControlId::UsbBandwidth, r) || !r.writable) return 0;
+        cam.SetControlValue(ControlId::UsbBandwidth, r.max);
+        return (int)cam.GetControlValue(ControlId::UsbBandwidth);
+    };
+    tputHooks.startRecording = [&](const std::string& prefix, double seconds) {
+        if (capturer.IsRecording()) return false;
+        CaptureConfig cfg = capturer.Config();
+        cfg.filePrefix = prefix;
+        cfg.frameType = "Throughput";
+        cfg.limitType = LimitType::Frames;
+        // A frame count no run at 0.1 ms reaches in its seconds: the
+        // controller stops the run on time.
+        cfg.limitFrames = (int)(std::min)(2000000.0, seconds * 2000.0);
+        cfg.derotationStopSec = 0.0;
+        capturer.SetConfig(cfg);
+        core.recCtl.Begin(roiWidth, roiHeight, roiBits, false);
+        return capturer.IsRecording();
+    };
+    tputHooks.recording = [&] { return capturer.IsRecording(); };
+    tputHooks.stopRecording = [&] { if (capturer.IsRecording()) endRecording(true, "throughput test run ended"); };
+    tputHooks.lastReport = [&](std::string& file) {
+        const std::string path = capturer.LastFilePath();
+        const size_t slash = path.find_last_of("\\/");
+        file = slash == std::string::npos ? path : path.substr(slash + 1);
+        return capturer.LastDropReport();
+    };
+    tputHooks.dateLocal = [] {
+        const std::time_t t = std::time(nullptr);
+        std::tm lt{};
+        localtime_s(&lt, &t);
+        char b[32];
+        std::strftime(b, sizeof(b), "%Y-%m-%d %H:%M", &lt);
+        return std::string(b);
+    };
+    tputHooks.writeRow = [](const std::string& row) {
+        const std::string path = raduk::core::Paths::Data() + "\\qualification_throughput.md";
+        const bool fresh = !std::filesystem::exists(path);
+        std::ofstream f(path, std::ios::app);
+        if (fresh)
+            f << "# Throughput self-test rows (phase 146.4)\n\n"
+                 "Rows in the shape of docs/QUALIFICATION.md section 2.1. Set Config (H1 is this rig today) "
+                 "and copy them in. Measured by the app; nothing here is from a spec sheet.\n\n"
+                 "| Date | Config | Target | Frame | Exposure | Frames | Duration | Sustained rate | MB/s | "
+                 "Dropped (SDK, buffer) | Timestamp gaps | Limited by | Source |\n"
+                 "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+        f << row << "\n";
+    };
+    tputHooks.restore = [&](const raduk::app::ThroughputCameraState& st) {
+        if (st.width > 0 && (st.width != roiWidth || st.height != roiHeight || st.bitDepth != roiBits))
+            applyFormat(st.width, st.height, st.bitDepth, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "throughput test done");
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(st.exposureMs * 1000.0));
+        cam.SetControlValue(ControlId::HighSpeedMode, st.highSpeed ? 1 : 0);
+        if (st.usbBandwidth > 0) cam.SetControlValue(ControlId::UsbBandwidth, st.usbBandwidth);
+        ae.SetEnabled(st.aeEnabled);
+        if (st.aeEnabled) ae.SetAuto(st.aeAuto);
+        controls.SetAEState(!st.aeEnabled ? 0 : (st.aeAuto ? 2 : 1));
+        CaptureConfig cfg = capturer.Config();
+        cfg.frameType = controls.GetFrameType();
+        cfg.filePrefix = controls.GetFilePrefix();
+        capturer.SetConfig(cfg);
+    };
+    tputHooks.log = [](const std::string& s) { Log("%s\n", s.c_str()); };
+    static raduk::app::ThroughputTestController tputTest(tputHooks);
+    auto runThroughputTest = [&]() {
+        if (tputTest.Running()) { notifBar.NotifyInfo(L"THROUGHPUT TEST is running - ESC stops it"); return; }
+        if (darkRun.Running()) { notifBar.NotifyWarn(L"THROUGHPUT TEST: RUN DARKS is running"); return; }
+        if (tputTest.Armed()) {
+            if (capturer.IsRecording()) { notifBar.NotifyWarn(L"THROUGHPUT TEST: stop the recording first"); return; }
+            if (tputTest.Confirm(darkNow())) notifBar.NotifyInfo(L"THROUGHPUT TEST: running - keep the camera capped");
+            else notifBar.NotifyWarn(L"THROUGHPUT TEST did not start - see the log ([THROUGHPUT])");
+            return;
+        }
+        const raduk::core::CameraInfo ci = cam.Describe();
+        raduk::core::ThroughputPlanInput in;
+        in.maxWidth = ci.maxWidth; in.maxHeight = ci.maxHeight;
+        in.supports16 = ci.bitDepth > 8;
+        const int secs = (int)GetPrivateProfileIntA("Rig", "ThroughputTestSec", 60,
+                                                    raduk::core::RigConfig::PublicIniPath().c_str());
+        in.seconds = secs > 0 ? secs : 60;
+        const std::string text = tputTest.Arm(raduk::core::PlanThroughputTest(in), darkNow());
+        if (tputTest.Armed()) notifBar.NotifyWarn(raduk::core::ToWide(text));
+        else notifBar.NotifyInfo(raduk::core::ToWide(text));
+    };
+    window.SetThroughputHandler(runThroughputTest);
+
     // Auto-stack hangs off the recording COMPLETING, not off the button.
     // A planned capture ends by reaching its frame limit inside
     // SubmitFrame, so a button hook would almost never fire. 'normal' is
@@ -6280,6 +6503,17 @@ static int RunApp(bool useEmulator) {
         raduk::core::RADecToAltAzNow(ra, dec, alt, az);
         sr::Limits lim; skyLimits(lim);
         if (!sr::WithinLimits(lim, alt, az, &why)) return false;   // at the moment of the slew
+        // Phase 195.2: the Sun guard (184) asked here too, so a refusal is
+        // the test's said reason rather than a slew that silently never
+        // starts. Strict: a solar session never lifts it for an unattended run.
+        {
+            bool guardOn = true;
+#ifdef RADUK_EMULATOR
+            guardOn = !emuSunGuardOff;
+#endif
+            const raduk::core::SunGuardVerdict v = sunGuardVerdict(ra, dec);
+            if (guardOn && !v.allowed) { why = "the Sun guard refused it: " + v.why; return false; }
+        }
         park.Unpark("the sky run's GoTo");
         if (!gotoPanel.GoToNow(t.name)) { why = "the GoTo was refused"; return false; }
         return true;
@@ -6332,6 +6566,9 @@ static int RunApp(bool useEmulator) {
         slog.Mount("Sky run: %s", line.c_str());
     };
     std::string skyNight;
+    std::string selfTestStamp;
+    struct LoopBeat { std::chrono::steady_clock::time_point last{}; double maxGapMs = 0; };
+    LoopBeat loopBeat;   // phase 195.2: set by the main loop below   // phase 195.0: the run's stamp, for its evidence
     skyHooks.writeResults = [&](const std::string& json) {
         const std::string dir = raduk::core::Paths::EnsureSub("field-results") + "\\" + skyNight;
         CreateDirectoryA(dir.c_str(), nullptr);
@@ -6350,6 +6587,37 @@ static int RunApp(bool useEmulator) {
         } else {
             Log("[SKYRUN] could not write %s\n", path.c_str());
         }
+        // Phase 195.0: a self-test's evidence. Beside results.json, and for a
+        // sky night (never the emulator) in the outbox, laid out as the pull
+        // request will carry it (195.3 opens it; until then
+        // tools/report_confirm.py folds confirmations.json by hand).
+        const auto& sup = skyRun.Supervisor();
+        namespace st = raduk::core::selftest;
+        st::Mode mode;
+        if (!st::ParseMode(sup.Mode(), mode)) return;
+        const std::string date = st::IsoDate(skyNight);
+        const auto confs = st::Confirmations(sup.Plan(), sup.Emulator());
+        auto writeFile = [&](const std::string& p, const std::string& text) {
+            const std::string t = p + ".tmp";
+            FILE* f = fopen(t.c_str(), "wb");
+            if (!f) { Log("[SKYRUN] could not write %s\n", p.c_str()); return false; }
+            fwrite(text.data(), 1, text.size(), f);
+            fclose(f);
+            return MoveFileExA(t.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+        };
+        writeFile(dir + "\\confirmations.json", st::ConfirmationsJson(confs, selfTestStamp, RADUK_VERSION_A, date, mode));
+        if (sup.Emulator()) { Log("[SKYRUN] self-test on the emulator: no confirmations, nothing for a pull request\n"); return; }
+        const std::string box = raduk::core::Paths::EnsureSub("selftest-outbox") + "\\" + selfTestStamp;
+        CreateDirectoryA(box.c_str(), nullptr);
+        CreateDirectoryA((box + "\\sky_confirmations.d").c_str(), nullptr);
+        CreateDirectoryA((box + "\\sky_sessions.d").c_str(), nullptr);
+        bool ok = writeFile(box + "\\results.json", json);
+        ok = writeFile(box + "\\confirmations.json", st::ConfirmationsJson(confs, selfTestStamp, RADUK_VERSION_A, date, mode)) && ok;
+        ok = writeFile(box + "\\sky_confirmations.d\\" + selfTestStamp + ".jsonl",
+                       st::ConfirmationsJsonl(confs, selfTestStamp, RADUK_VERSION_A, date)) && ok;
+        ok = writeFile(box + "\\sky_sessions.d\\" + selfTestStamp + ".json", st::SessionJson(date, RADUK_VERSION_A, mode)) && ok;
+        Log("[SKYRUN] self-test evidence %s: %s (%d confirmations)\n", ok ? "queued" : "only partly queued",
+            box.c_str(), (int)confs.size());
     };
     // 156.2b, the planet group: the guarded focuser, the AUTO FOCUS path,
     // RECORD, and the camera's exposure and gain.
@@ -6416,6 +6684,40 @@ static int RunApp(bool useEmulator) {
         Log("[SKYRUN] camera put back: exposure %ld us, gain %ld, AE %s\n", skyCam.exp, skyCam.gain, skyCam.ae ? "auto" : "manual");
     };
     skyHooks.setExposureUs = [&](int us) { ae.SetAuto(false); return cam.SetControlValue(ControlId::ExposureUs, us); };
+    // Phase 195.2, the self-test's own tests: each the app's own path.
+    skyHooks.pressStop = [&]() -> double {   // RECORD's STOP, exactly as the button
+        const auto t0 = std::chrono::steady_clock::now();
+        if (capturer.IsRecording()) doRecord();
+        controls.ForceRecordButtonUpdate(capturer.IsRecording());
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    };
+    skyHooks.flushing = [&] { return capturer.Flushing(); };
+    skyHooks.bufferFill = [&]() -> double {
+        const uint64_t total = capturer.BufferTotal();
+        return total ? (double)capturer.BufferPending() / (double)total : 0.0;
+    };
+    skyHooks.loopGapMs = [&](bool reset) -> double {
+        const double g = loopBeat.maxGapMs;
+        if (reset) loopBeat.maxGapMs = 0;
+        return g;
+    };
+    skyHooks.alignOn = [&](const sr::Target& t, std::string& why) {
+        double ra = 0, dec = 0;
+        if (!gotoPanel.LookupNow(t.name, ra, dec)) { why = t.name + " is not in the catalog"; return false; }
+        if (!mount || !mount->IsConnected()) { why = "the mount is not connected"; return false; }
+        doAlign(ra, dec, t.name);
+        return true;
+    };
+    skyHooks.viewHeld = [&] { return preview.ViewScaleHeld(); };
+    skyHooks.setAeAuto = [&](bool on) { ae.SetAuto(on); };
+    skyHooks.aeSettled = [&] { return ae.Settled(); };
+    skyHooks.aeBand = [&](double& lo, double& hi) {
+        lo = ae.Config_().targetLo / 255.0;
+        hi = ae.Config_().targetHi / 255.0;
+    };
+    skyHooks.exposureUsNow = [&] { return (int)cam.GetControlValue(ControlId::ExposureUs); };
+    skyHooks.seeingScore = [&]() -> double { return lastAnalysis.valid ? lastAnalysis.seeingScore : NAN; };
+    skyHooks.sharpness = [&]() -> double { return lastAnalysis.valid ? lastAnalysis.sharpnessPct : NAN; };
     skyHooks.setGain = [&](int g) { ae.SetAuto(false); return cam.SetControlValue(ControlId::Gain, g); };
     skyHooks.gainRange = [&](int& lo, int& hi) {
         ControlRange r;
@@ -6426,12 +6728,115 @@ static int RunApp(bool useEmulator) {
         if (!lastAnalysis.valid || !lastAnalysis.targetFound) return NAN;
         return lastAnalysis.targetHighlightDN / 255.0;   // phase 140.1: the target's own highlight
     };
+    // Phase 183: the stack test. The live stack is the preview's STACK
+    // mode; the replay runs core/StackReplay.h on its own thread, because a
+    // 30 s recording is thousands of frames and the UI thread drives the run.
+    skyHooks.setLiveStack = [&](int depth, int sharpen) {
+        using raduk::gui::DisplayFX;
+        preview.SetDisplayFX(depth <= 0 ? DisplayFX::Normal : depth <= 3 ? DisplayFX::Stack3
+                             : depth <= 5 ? DisplayFX::Stack5 : DisplayFX::Stack10);
+        while (preview.SharpenLevel() != (sharpen & 3)) preview.CycleSharpen();
+        wchar_t wbuf[32]; swprintf(wbuf, 32, L"[FX] %s", preview.DisplayFXLabel());
+        controls.SetFXLabel(wbuf);
+        return true;
+    };
+    skyHooks.liveStackStats = [&](double& live, double& stack, int& filled, bool& learning) {
+        live = preview.QuickLookLive(); stack = preview.QuickLookStack();
+        filled = preview.LiveStackFrames(); learning = preview.QuickLookLearning();
+    };
+    skyHooks.saveLiveStack = [&](std::string& files, std::string& why) {
+        SYSTEMTIME st; GetLocalTime(&st);
+        char base[512];
+        snprintf(base, sizeof base, "%s\\selftest_%04d%02d%02d_%02d%02d%02d", controls.GetOutputDir().c_str(),
+                 st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+        const std::string fits = std::string(base) + "_stack.fits", png = std::string(base) + "_stack.png";
+        if (!preview.SaveLiveStack(toWide(png), fits, why)) return false;
+        files = png + ", " + fits;
+        return true;
+    };
+    struct SkyReplay { std::mutex mx; bool running = false, done = false; raduk::app::StackReplayOutcome out; };
+    static SkyReplay skyReplay;   // static: the worker may outlive a stopped run
+    skyHooks.startStackReplay = [&](const std::string& ser, std::string& why) {
+        {
+            std::lock_guard<std::mutex> lk(skyReplay.mx);
+            if (skyReplay.running) { why = "a replay is already running"; return false; }
+            skyReplay.running = true; skyReplay.done = false; skyReplay.out = {};
+        }
+        std::thread([ser] {
+            namespace sr = raduk::core::stackreplay;
+            const sr::Options opt;
+            const sr::Result r = sr::Run(ser, opt);
+            raduk::app::StackReplayOutcome o;
+            o.ok = r.ok; o.why = r.error;
+            o.medianSingle = r.medianSingle; o.bestSingle = r.bestSingle;
+            o.livePeak = r.livePeak; o.global = r.global;
+            o.frames = (long long)r.frames; o.admitted = (long long)r.admitted;
+            o.report = sr::Report(r, ser, opt);
+            if (r.ok) {
+                std::string base = ser;
+                if (base.size() > 4) base.erase(base.size() - 4);
+                std::ofstream(base + ".replay.csv") << sr::Csv(r);
+                sr::WritePpm(base + ".replay-global-stack.ppm", r.globalRgb, r.width, r.height);
+            }
+            std::lock_guard<std::mutex> lk(skyReplay.mx);
+            skyReplay.out = o; skyReplay.done = true; skyReplay.running = false;
+        }).detach();
+        return true;
+    };
+    skyHooks.stackReplayResult = [&](bool& done, raduk::app::StackReplayOutcome& out) {
+        std::lock_guard<std::mutex> lk(skyReplay.mx);
+        done = skyReplay.done; out = skyReplay.out;
+    };
     skyRun.SetHooks(skyHooks);
+    // Phase 195.0: the sky self-test is the same run with a shape
+    // (core/SelfTest.h): "hour", "night" or "one:<test>" from the window or
+    // Dash. "all" or a group list is the sky run as before.
+    int selfTestSel = 0;
     auto startSkyRun = [&](const std::string& arg) {
+        namespace st = raduk::core::selftest;
         std::vector<std::string> groups;
-        if (arg.empty() || arg == "all") groups = { "planet", "jupiter", "moon", "solve", "tracking" };
-        else groups = sr::ParseStarList(arg);   // a comma list, the same parser
+        st::Mode mode = st::Mode::Hour;
+        std::string oneId;
+        const bool selfTest = st::ParseMode(arg, mode) || arg.rfind("one:", 0) == 0;
+        if (arg.rfind("one:", 0) == 0) { mode = st::Mode::One; oneId = arg.substr(4); }
+        if (selfTest) {
+            const st::Schedule sch = st::MakeSchedule(mode, oneId,
+                [](const std::string& id) { return raduk::app::SkyRunController::Built(id); });
+            if (!sch.error.empty()) {
+                notifBar.NotifyWarn(L"Self-test refused: " + std::wstring(sch.error.begin(), sch.error.end()));
+                Log("[SKYRUN] self-test refused: %s\n", sch.error.c_str());
+                return;
+            }
+            raduk::app::RunShape shape;
+            shape.mode = st::ModeText(mode);
+            shape.keepOrder = true;
+            shape.parkAtEnd = mode != st::Mode::One;
+            shape.loop = mode == st::Mode::Night;
+            for (const auto& t : st::Catalog()) {
+                shape.budgetSec.push_back({t.id, t.budgetMin * 60.0});
+                shape.phases.push_back({t.id, st::PhasesOf(t)});
+            }
+            shape.notRun = st::NotRunEntries(sch);
+            if (mode == st::Mode::Night)
+                shape.nextCycle = [](const std::vector<std::string>& passed) {
+                    const std::set<std::string> done(passed.begin(), passed.end());
+                    return st::MakeSchedule(st::Mode::Night, "",
+                        [](const std::string& id) { return raduk::app::SkyRunController::Built(id); },
+                        st::kHourMin, done).run;
+                };
+            skyRun.SetShape(shape);
+            groups = sch.run;
+            Log("[SKYRUN] self-test %s: %d tests planned, about %d min\n", shape.mode.c_str(),
+                (int)sch.run.size(), sch.plannedMin);
+        } else {
+            skyRun.ClearShape();
+            if (arg.empty() || arg == "all") groups = { "planet", "jupiter", "moon", "solve", "tracking" };
+            else groups = sr::ParseStarList(arg);   // a comma list, the same parser
+        }
         SYSTEMTIME lt; GetLocalTime(&lt);
+        {   char b[32];
+            std::snprintf(b, sizeof(b), "%04d%02d%02d-%02d%02d%02d", lt.wYear, lt.wMonth, lt.wDay, lt.wHour, lt.wMinute, lt.wSecond);
+            selfTestStamp = b; }
         skyNight = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
 #ifdef RADUK_EMULATOR
         const bool emulator = true;
@@ -6450,6 +6855,16 @@ static int RunApp(bool useEmulator) {
     skyRunWindow.SetButtonCallback([&](const std::string& id) {
         if (id == "START") { Log("[SKYRUN] START from the app\n"); startSkyRun("all"); }
         if (id == "STOP")  { Log("[SKYRUN] STOP from the app\n"); skyRun.Stop(core.Clock().Now()); }
+        // Phase 195.0: the self-test's buttons.
+        if (id == "PREV")  selfTestSel = raduk::app::SelfTestWrap(selfTestSel - 1);
+        if (id == "NEXT")  selfTestSel = raduk::app::SelfTestWrap(selfTestSel + 1);
+        if (id == "ONE") {
+            const std::string t = raduk::core::selftest::Catalog()[(size_t)raduk::app::SelfTestWrap(selfTestSel)].id;
+            Log("[SKYRUN] ONE (%s) from the app\n", t.c_str());
+            startSkyRun("one:" + t);
+        }
+        if (id == "HOUR")  { Log("[SKYRUN] HOUR from the app\n"); startSkyRun("hour"); }
+        if (id == "NIGHT") { Log("[SKYRUN] NIGHT from the app\n"); startSkyRun("night"); }
     });
 
     // Shared by ESC and the MountController STOP button. Both must halt the
@@ -6465,6 +6880,7 @@ static int RunApp(bool useEmulator) {
         autorun.Abort("emergency stop");
         moonMap.Stop("emergency stop");   // phase 162
         darkRun.Stop("emergency stop");   // phase 173
+        tputTest.Stop("emergency stop");  // phase 146.4
         nightPlan.Stop("emergency stop"); // phase 163
         park.Unpark("emergency stop");    // phase 156.2a: cancels a park slew
         skyRun.Abort("emergency stop", core.Clock().Now());   // and the run, without a park
@@ -6608,6 +7024,23 @@ static int RunApp(bool useEmulator) {
         Log("[FX] %ls\n", lbl);
     };
     window.SetFXCycleHandler([&]() { doFXCycle(); });
+    // Phase 183.1b: Shift+B steps the live stack's wavelet sharpening.
+    window.SetSharpenCycleHandler([&]() {
+        preview.CycleSharpen();
+        Log("[FX] %ls\n", preview.SharpenLabel());
+    });
+    {
+        // rig.ini: LiveStackExponential=1 weights new frames (SharpCap's
+        // way) instead of a ring; LiveStackGains=g1,...,g6 is the HIGH step.
+        const std::string ini = raduk::core::RigConfig::PublicIniPath();
+        const bool expo = GetPrivateProfileIntA("Rig", "LiveStackExponential", 0, ini.c_str()) != 0;
+        char gbuf[128] = {};
+        GetPrivateProfileStringA("Rig", "LiveStackGains", "", gbuf, sizeof gbuf, ini.c_str());
+        raduk::core::livestack::Gains g{};
+        const bool custom = gbuf[0] && raduk::core::livestack::ParseGains(gbuf, g);
+        if (gbuf[0] && !custom) Log("[FX] LiveStackGains=%s ignored: six numbers from 0 to 10, comma-separated\n", gbuf);
+        preview.SetLiveStackOptions(expo, 0.1f, custom ? &g : nullptr);
+    }
     window.SetStackLastHandler([&]() { doStackFile(capturer.LastFilePath()); });
     toolbar.SetStackCallback([&]() { doStackFile(capturer.LastFilePath()); });
 
@@ -6987,6 +7420,22 @@ static int RunApp(bool useEmulator) {
             notifBar.NotifyInfo(std::wstring(L"\u2714 Snapshot saved: ") + (fname ? fname+1 : wpath), folder);
             slog.System("Snapshot: %s", filename);
             Log("[SNAP] %s\n", filename);
+            // Phase 183.1b: with a live stack running, S saves it too:
+            // _stack.png as shown, _stack.fits unsharpened in 16 bits.
+            if (preview.LiveStackFrames() > 0) {
+                std::string base = filename;
+                if (base.size() > 4) base.erase(base.size() - 4);
+                const std::string fits = base + "_stack.fits";
+                const std::wstring png = toWide(base + "_stack.png");
+                std::string why;
+                if (preview.SaveLiveStack(png, fits, why)) {
+                    notifBar.NotifyInfo(L"\u2714 Live stack saved beside it (_stack.png, _stack.fits)", folder);
+                    slog.System("Live stack: %s (%d frames)", fits.c_str(), preview.LiveStackFrames());
+                    Log("[SNAP] live stack %s (%d frames)\n", fits.c_str(), preview.LiveStackFrames());
+                } else {
+                    Log("[SNAP] live stack not saved: %s\n", why.c_str());
+                }
+            }
         } else {
             preview.SetSnapshotNotification(L"SNAPSHOT FAILED");
             notifBar.NotifyError(L"\u2716 Snapshot failed — check output directory");
@@ -7000,6 +7449,38 @@ static int RunApp(bool useEmulator) {
     window.SetRecallFramingHandler(doRecallFraming);   // phase 48
     window.SetRecallOffsetHandler(doRecallOffset);
     window.SetSkyMapToggleHandler([&]()     { skyMap.Toggle();       });
+    // Phase 176.6: the model layer on both maps, and clearing the model.
+    window.SetSkyModelToggleHandler([&]() {
+        const bool on = !skyMap.ModelLayerShown();
+        for (auto* m : kMaps) m->SetModelLayerShown(on);
+        notifBar.NotifyInfo(on ? L"Sky map: pointing-model points shown (Ctrl+M hides)"
+                               : L"Sky map: pointing-model points hidden (Ctrl+M shows)");
+    });
+    window.SetModelClearHandler([&, armedAt = ULONGLONG(0)]() mutable {
+        if (!altAzModelOn) { notifBar.NotifyInfo(L"The alt-az pointing model is off (rig.ini AltAzModel=0)"); return; }
+        const ULONGLONG now = GetTickCount64();
+        size_t n = 0;
+        { std::lock_guard<std::mutex> lk(altAzMx); n = altAzModel.Points().size(); }
+        if (n == 0) { notifBar.NotifyInfo(L"The pointing model has no points to clear"); return; }
+        if (armedAt == 0 || now - armedAt > 5000) {
+            armedAt = now;
+            notifBar.NotifyWarn(L"Press Ctrl+Shift+X again within 5 s to clear the pointing model ("
+                                + std::to_wstring(n) + L" points). GoTos go uncorrected until it relearns.");
+            return;
+        }
+        armedAt = 0;
+        // Kept beside it, so a clear by mistake can be put back by hand.
+        CopyFileA(altAzPath.c_str(), (altAzPath + ".bak").c_str(), FALSE);
+        {
+            std::lock_guard<std::mutex> lk(altAzMx);
+            altAzModel.Clear();
+            altAzSave();
+            altAzPushToMapsLocked(false);
+        }
+        Log("[POINT] model: cleared by the operator (%zu points; previous file kept as pointing_model.csv.bak)\n", n);
+        slog.Mount("Pointing model cleared (%zu points)", n);
+        notifBar.NotifyInfo(L"Pointing model cleared. The old points are in pointing_model.csv.bak.");
+    });
 
     // ── Phase 128: near-Earth objects on both sky maps ─────────
     // Fetched off the UI thread (NeoDesk), refreshed every six hours;
@@ -8080,6 +8561,20 @@ static int RunApp(bool useEmulator) {
                 runsBound.target.c_str(), rb.rule, v.c_str(), rb.window, rb.seeing ? "yes" : "no");
         }
 
+        // Phase 182.2 (the owner, 2026-12-05): a night plan's visit runs for
+        // as long as its slot, however long that was set, not for
+        // AutorunRuns runs. The plan still ends the visit at its end.
+        if (nightSlotEndJd > 0.0) {
+            const double left = (nightSlotEndJd - raduk::sky::PreciseJdNow()) * 1440.0;
+            nightSlotEndJd = 0.0;
+            if (rig.nightPlanRunsFill && left > 0.0) {
+                c.stopRule = raduk::core::AutorunRunner::Config::StopRule::Minutes;
+                c.stopMinutes = left;
+                c.runs = 0;
+                Log("[AUTORUN] night plan: runs for the visit's %.0f min left\n", left);
+            }
+        }
+
         if (fromPress) {
             raduk::core::RunsBaseline b;
             b.set = true;
@@ -8097,8 +8592,16 @@ static int RunApp(bool useEmulator) {
             why = autorun.Reason();
             return false;
         }
-        Log("[AUTORUN] start: %d runs of %.0f s, gap %.0f s, focus every %d, "
-            "floor %.0f deg, seeing bar %d%%\n", c.runs, c.runSec, c.gapSec,
+        // 182.2: a bounded session has no count to show; say its bound.
+        char boundTxt[48];
+        if (c.stopRule == raduk::core::AutorunRunner::Config::StopRule::Runs)
+            std::snprintf(boundTxt, sizeof boundTxt, "%d runs", c.runs);
+        else if (c.stopRule == raduk::core::AutorunRunner::Config::StopRule::Minutes)
+            std::snprintf(boundTxt, sizeof boundTxt, "runs for %.0f min", c.stopMinutes);
+        else
+            std::snprintf(boundTxt, sizeof boundTxt, "bounded runs");
+        Log("[AUTORUN] start: %s of %.0f s, gap %.0f s, focus every %d, "
+            "floor %.0f deg, seeing bar %d%%\n", boundTxt, c.runSec, c.gapSec,
             c.refocusEvery, c.minAltDeg, rig.autorunSeeingPct);
         if (onJupiter) {
             const double jd = raduk::sky::PreciseJdNow();
@@ -8107,9 +8610,9 @@ static int RunApp(bool useEmulator) {
                 d.Prime() ? raduk::sky::jupiter::DiscLine(d).c_str() : "nothing prime on the disc now",
                 c.deferFocusInPrime ? "waits out a Red Spot or moon spell" : "never waits (AutorunPrimeDeferMin=0)");
         }
-        slog.Capture("Autorun: %d runs of %.0f s", c.runs, c.runSec);
+        slog.Capture("Autorun: %s of %.0f s", boundTxt, c.runSec);
         wchar_t msg[128];
-        swprintf(msg, 128, L"Sequence: %d runs of %.1f min", c.runs,
+        swprintf(msg, 128, L"Sequence: %hs, each %.1f min", boundTxt,
                  c.runSec / 60.0);
         notifBar.NotifyInfo(msg);
         return true;
@@ -8419,7 +8922,17 @@ static int RunApp(bool useEmulator) {
             controls.SetPlanetLockState(false);
             controls.SetSkyMapLocked(false);
         };
-        h.startRuns   = [&](std::string& why) { return startRuns(why); };
+        h.startRuns   = [&](std::string& why) {
+            // 182.2: the RUNS go on to the end of this visit's slot.
+            if (nightPlan.runner.Running()) {
+                const auto& vs = nightPlan.runner.Visits();
+                const int at = nightPlan.runner.Index();
+                if (at >= 0 && at < (int)vs.size()) nightSlotEndJd = vs[(size_t)at].endJd;
+            }
+            const bool ok = startRuns(why);
+            nightSlotEndJd = 0.0;
+            return ok;
+        };
         h.runsRunning = [&]() { return autorun.Running(); };
         h.framesFlowing = [&]() { return capture.Stats().fps.load() > 0.0; };
         h.stopRuns    = [&](const char* why) { if (autorun.Running()) autorun.Abort(why); };
@@ -8445,7 +8958,8 @@ static int RunApp(bool useEmulator) {
         h.ticked = [&]() { return gotoPanel.NightTicked(); };
         h.replan = [&](const std::vector<std::string>& names) {
             return gotoPanel.BuildNightPlanFor(names, nightPlanOptions(),
-                                               raduk::core::RigConfig::Get().nightPlanHours);
+                                               raduk::core::RigConfig::Get().nightPlanHours,
+                                               [&](const std::string& n) { return nightPlan.WantedMin(n); });
         };
         nightPlan.SetHooks(std::move(h));
         gotoPanel.SetNightPlanModel(&nightPlan);
@@ -8455,6 +8969,10 @@ static int RunApp(bool useEmulator) {
     // tab's ticks and buttons, Dash, a scenario -- comes through here.
     //   TICK <name>, UNTICK <name>, CLEAR, PLAN, RUN (or stop), STOP,
     //   PAUSE, CONTINUE (phase 163b)
+    //   Phase 182.2: PLAN <length> (minutes, 2h, or ALL: the default visit,
+    //   saved to rig.ini), SET <n> <length | HH:MM | ALL> (visit n's runs),
+    //   REMOVE <n> (visit n taken out). n counts the plan's visits from 1.
+    gotoPanel.SetNightPlanLength(raduk::core::RigConfig::Get().nightPlanVisitMin);
     std::function<void(const std::string&, const std::string&)> nightPlanCommand =
         [&](const std::string& cmdIn, const std::string& argIn) {
         std::string cmd = cmdIn;
@@ -8488,7 +9006,22 @@ static int RunApp(bool useEmulator) {
             if (nightPlan.runner.Running()) return refuse("the plan is running: STOP it first");
             const auto names = gotoPanel.NightTicked();
             if (names.empty()) return refuse("tick some planets or stars first");
-            nightPlan.SetPlan(gotoPanel.BuildNightPlanFor(names, nightPlanOptions(), rig.nightPlanHours));
+            if (!arg.empty()) {   // 182.2: the default visit length, kept
+                double m = 0.0;
+                std::string why;
+                if (!raduk::core::ParseNightLength(arg, m, why)) return refuse(why);
+                auto& rw = raduk::core::RigConfig::Get();
+                if (std::fabs(rw.nightPlanVisitMin - m) > 1e-3) {
+                    rw.nightPlanVisitMin = (float)m;
+                    if (m > 0.0 && rw.nightPlanMinVisitMin > m) rw.nightPlanMinVisitMin = (float)m;
+                    rw.Save();
+                    Log("[NIGHTPLAN] visit length %s\n", m > 0.0 ? (std::to_string((int)std::lround(m)) + " min").c_str()
+                                                                 : "the whole window");
+                }
+                gotoPanel.SetNightPlanLength(m);
+            }
+            nightPlan.SetPlan(gotoPanel.BuildNightPlanFor(names, nightPlanOptions(), rig.nightPlanHours,
+                                                          [&](const std::string& n) { return nightPlan.WantedMin(n); }));
             const auto& p = nightPlan.Plan();
             wchar_t msg[160];
             swprintf(msg, 160, L"Night plan: %d visits, %d not planned", (int)p.visits.size(),
@@ -8505,6 +9038,43 @@ static int RunApp(bool useEmulator) {
         } else if (cmd == "STOP") {
             if (!nightPlan.runner.Running()) return refuse("the plan is not running");
             nightPlan.Stop("stopped by the operator");
+        } else if (cmd == "SET" || cmd == "REMOVE") {
+            // Phase 182.2: "SET 2 90", "SET 1 23:30", "SET 3 ALL", "REMOVE 2".
+            const size_t sp = arg.find(' ');
+            const int n = std::atoi(arg.substr(0, sp).c_str());
+            const std::string what = sp == std::string::npos ? std::string() : arg.substr(sp + 1);
+            const auto& plan = nightPlan.Plan();
+            if (n < 1 || n > (int)plan.visits.size())
+                return refuse("no visit " + arg.substr(0, sp) + " in the plan: pick one of its visits");
+            const std::string name = plan.visits[(size_t)n - 1].name;
+            std::string why;
+            if (cmd == "REMOVE") {
+                if (!nightPlan.RemoveVisit(n - 1, why)) return refuse(why);
+            } else if (nightPlan.Paused()) {
+                // CONTINUE plans the rest again: keep the length for it.
+                double m = 0.0;
+                if (!raduk::core::ParseNightLength(what, m, why))
+                    return refuse("paused: type a length for " + name + " (minutes or ALL), which CONTINUE plans with");
+                nightPlan.SetWantedMin(name, m > 0.0 ? m : -1.0);
+                Log("[NIGHTPLAN] %s: %s kept for CONTINUE\n", name.c_str(), what.c_str());
+                notifBar.NotifyInfo(raduk::core::ToWide("Night plan: " + name + " will be planned for " +
+                                                         (m > 0.0 ? what + " min" : std::string("its whole window")) +
+                                                         " when you CONTINUE"));
+            } else {
+                // Local time = UT + offset, for an end typed as HH:MM.
+                const time_t tt = (time_t)((plan.visits[(size_t)n - 1].imageJd - 2440587.5) * 86400.0);
+                struct tm lt{};
+                double offMin = 0.0;
+                if (localtime_s(&lt, &tt) == 0) offMin = (double)(_mkgmtime(&lt) - tt) / 60.0;
+                double endJd = 0.0;
+                if (!raduk::core::ParseNightVisitEnd(plan, n - 1, what, offMin, endJd, why)) return refuse(why);
+                if (!nightPlan.SetVisitEnd(n - 1, endJd, gotoPanel.NightSamplerFor(name), nightPlanOptions(), why))
+                    return refuse(why);
+                // A length typed as ALL is the whole window next time too.
+                double m = 0.0;
+                std::string ignore;
+                if (raduk::core::ParseNightLength(what, m, ignore) && m == 0.0) nightPlan.SetWantedMin(name, -1.0);
+            }
         } else if (cmd == "PAUSE" || cmd == "CONTINUE" || cmd == "RESUME") {
             // One button: PAUSE when running, CONTINUE when paused.
             std::string why;
@@ -8910,6 +9480,7 @@ static int RunApp(bool useEmulator) {
         while (std::getline(in, line)) Log("[TOOLS] %s\n", line.c_str());
     });
     toolbar.SetToolsCallback([&]() { toolsWin.Show(window.Handle()); });
+    toolsWin.SetSelfTestCallback([&]() { skyRunWindow.Show(); });   // phase 195.0
     window.SetReportHandler([openReport]() { openReport("Ctrl+Shift+R"); });
 
     window.SetHelpToggleHandler([&]()   { doHelp(); });
@@ -9344,7 +9915,9 @@ static int RunApp(bool useEmulator) {
                 Log("[WS] Remote goto_target: %s\n", rc.arg.c_str());
                 slog.Mount("APEX: goto_target %s", rc.arg.c_str());
                 // Same path as sky map click — auto-loads profile + slews
+                g_remoteGoTo = true;    // phase 184.1: no Sun dialog for a remote GoTo
                 gotoPanel.RequestGoToByName(rc.arg);
+                g_remoteGoTo = false;
             } else if (rc.cmd == "moonmap") {
                 // Phase 162: "START", "NEW", "SELECT NE-A1", "MARK", ...
                 // The same commands the Moon map window's buttons send.
@@ -9647,6 +10220,14 @@ static int RunApp(bool useEmulator) {
     };
 
     window.Run([&]() {
+        {   // Phase 195.2: the window's own pulse, for the self-test's STOP
+            // under load (the longest pause between two passes of this loop).
+            const auto t = std::chrono::steady_clock::now();
+            if (loopBeat.last.time_since_epoch().count() != 0)
+                loopBeat.maxGapMs = std::max(loopBeat.maxGapMs,
+                    std::chrono::duration<double, std::milli>(t - loopBeat.last).count());
+            loopBeat.last = t;
+        }
         scenarioStep();
         padTick();
 
@@ -10554,6 +11135,14 @@ static int RunApp(bool useEmulator) {
         }
 
         const auto tAfterPanels = PClock::now();
+        // The busy glow while autofocus runs (core/BusyGlow.h): the
+        // render loop also runs between frames, so the breath keeps time.
+        {
+            static raduk::core::BusyGlow busyGlow;
+            const double tGlow = std::chrono::duration<double>(
+                PClock::now().time_since_epoch()).count();
+            preview.SetBusyGlow((float)busyGlow.Level(core.afCtl.Busy(), tGlow));
+        }
         preview.EndFrame();
         const auto tAfterEnd = PClock::now();
         ring.ReleaseRead(frame);
@@ -10610,6 +11199,56 @@ static int RunApp(bool useEmulator) {
             if (locate.Active()) mountCtrl.SetLocateState(true, L"STOP LOC");
             else                 mountCtrl.SetLocateState(locateCanStart(nullptr), L"LOCATE");
 
+            // Phase 184.0: a GoTo the Sun guard refused, from any panel or
+            // thread, said once each.
+            {
+                static unsigned seenRefusals = 0;
+                const unsigned n = mountProxy.GoToRefusals();
+                if (n != seenRefusals) {
+                    seenRefusals = n;
+                    const std::string r = mountProxy.LastGoToRefusal();
+                    Log("[SUNGUARD] Slew refused: %s\n", r.c_str());
+                    slog.Mount("Slew refused by the Sun guard: %s", r.c_str());
+                    notifBar.NotifyError(raduk::core::ToWide("Slew refused by the Sun guard: " + r).c_str());
+                    std::lock_guard<std::mutex> lk(eventsMutex);
+                    pendingEvents.push_back({"Sun guard: GoTo refused - " + r, "err"});   // 184.1: Dash
+                }
+            }
+            // Phase 184.1: manual motion near the Sun -- arrows, gamepad,
+            // Mount Control, anything that is not a GoTo -- is warned, four
+            // times a second off the mount's cached position.
+            {
+                static raduk::core::SunProximityWatch sunWatch;
+                static auto lastSunCheck = std::chrono::steady_clock::time_point{};
+                const auto tnow = std::chrono::steady_clock::now();
+                if (mount && mount->IsConnected() && tnow - lastSunCheck > std::chrono::milliseconds(250)) {
+                    lastSunCheck = tnow;
+                    double ra = 0.0, dec = 0.0;
+                    if (mount->GetRADec(ra, dec)) {
+                        double sra = 0.0, sdec = 0.0;
+                        raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), sra, sdec);
+                        bool up = true;   // no site: taken as up, as the guard does
+                        if (raduk::core::RigConfig::Get().SiteIsSet()) {
+                            double salt = 0.0, saz = 0.0;
+                            raduk::core::RADecToAltAzNow(sra, sdec, salt, saz);
+                            up = salt > raduk::core::SunGuardConfig{}.sunUpAltDeg;
+                        }
+                        bool off = solarSession.load();
+#ifdef RADUK_EMULATOR
+                        off = off || emuSunGuardOff;
+#endif
+                        const double sep = raduk::core::sunguard_detail::SepDeg(dec, ra * 15.0, sdec, sra * 15.0);
+                        const std::string w = sunWatch.Tick(sep, up, off);
+                        if (!w.empty()) {
+                            Log("[SUNGUARD] %s\n", w.c_str());
+                            slog.Mount("Sun guard warning: %s", w.c_str());
+                            notifBar.NotifyError(raduk::core::ToWide("Sun guard: " + w).c_str());
+                            std::lock_guard<std::mutex> lk(eventsMutex);
+                            pendingEvents.push_back({"Sun guard: " + w, "err"});
+                        }
+                    }
+                }
+            }
             // 2026-11-24: a GoTo that "completed" with nothing in the frame.
             {
                 std::string miss;
@@ -10788,7 +11427,7 @@ static int RunApp(bool useEmulator) {
                 skyRun.Tick(core.Clock().Now());
                 // Phase 156.2c: the app's own SKY RUN window. Here, not in the
                 // telemetry block, which runs only while Dash is connected.
-                skyRunWindow.Update(raduk::app::SkyRunLines(raduk::app::BuildSkyRunView(skyRun)));
+                skyRunWindow.Update(raduk::app::SelfTestLines(raduk::app::BuildSelfTestView(skyRun, selfTestSel)));   // phase 195.0
                 {   // phase 171: how a report's sending went, from its thread
                     std::vector<std::pair<bool, std::wstring>> q;
                     { std::lock_guard<std::mutex> lk(reportNotices.mx); q.swap(reportNotices.q); }
@@ -11592,7 +12231,7 @@ static int RunApp(bool useEmulator) {
                 telemetry.limit_frames = cfg.limitFrames;
 
                 // Phase 163: the night plan, for Dash. Rows are
-                // "slew|runs|target|why|state", one a visit or a target
+                // "slew|runs|target|why|state|visit", one a visit or a target
                 // not planned, joined by ';'.
                 {
                     auto join = [](const std::vector<std::string>& v) {
@@ -11615,9 +12254,11 @@ static int RunApp(bool useEmulator) {
                     for (const auto& r : nightPlan.Rows()) {
                         if (!rows.empty()) rows += ';';
                         rows += field(r.slew) + "|" + field(r.runs) + "|" + field(r.name) + "|" +
-                                field(r.why) + "|" + field(r.state);
+                                field(r.why) + "|" + field(r.state) + "|" +
+                                (r.visit >= 0 ? std::to_string(r.visit + 1) : std::string());   // 182.2
                     }
                     telemetry.nightplan_rows = rows;
+                    telemetry.nightplan_visit_min = raduk::core::RigConfig::Get().nightPlanVisitMin;   // 182.2
                 }
 
                 // Phase 162: the Moon map, for Dash.
@@ -11756,6 +12397,7 @@ static int RunApp(bool useEmulator) {
             }
 
             darkRun.Tick(darkNow());   // phase 173
+            tputTest.Tick(darkNow());  // phase 146.4
             // Phase 174.0: the conditions a sweep starts from (held while one
             // runs), and the owner's hand moves after one.
             {
@@ -12001,7 +12643,8 @@ static int RunToolFromCommandLine() {
     else if (name == "ser_drop_audit")   rc = tl::RunSerDropAudit(args, o);
     else if (name == "phemu_lightcurve") rc = tl::RunPhemuLightcurve(args, o);
     else if (name == "focus_replay")     rc = tl::RunFocusReplay(args, o);
-    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve or focus_replay\n";
+    else if (name == "stack_replay")     rc = tl::RunStackReplay(args, o);
+    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay or stack_replay\n";
     // A GUI program has no console of its own: write to the inherited
     // handle when there is one, else to the console it was started from.
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);

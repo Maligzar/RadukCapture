@@ -20,7 +20,8 @@
 //    Park    through the app's own path, then write results.json
 //
 //  Groups are built here one at a time: the TRACKING group (156.2a, items
-//  48 to 50) and the PLANET group (156.2b, items 1, 13, 47, 55, 58). The
+//  48 to 50) and the PLANET group (156.2b, items 1, 13, 47, 55, 58), then
+//  the self-test's STOP, ALIGN-LOCK, EAF-GOTO, AE and SEEING (195.2). The
 //  others are in the plan, and a group with no steps yet ends
 //  "not-available: its steps are not built yet", so nothing is ever faked
 //  as run. The planet group says how each item came out (Entry::itemStatus):
@@ -33,6 +34,7 @@
 //  sixth of its width, from the camera's own size.
 // ============================================================
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -59,6 +61,14 @@ struct RecordingOutcome {
     double      effectiveFps = 0;        // frames over the run's span
     double      expectedFps = 0;         // the profile's rate; 0: not known
     std::string file, why;
+};
+
+// Phase 183.0's replay of a recording, as the stack test reads it.
+struct StackReplayOutcome {
+    bool        ok = false;
+    double      medianSingle = 0, bestSingle = 0, livePeak = 0, global = 0;
+    long long   frames = 0, admitted = 0;
+    std::string why, report;
 };
 
 struct SkyRunHooks {
@@ -106,14 +116,56 @@ struct SkyRunHooks {
     std::function<bool(int gain)>                    setGain;
     std::function<void(int& lo, int& hi)>            gainRange;      // the camera's own, whatever its units
     std::function<double()>                          highlightFrac;  // the target's highlight, 0..1 of full scale; NaN: not seen
+    // 195.2, the self-test's own tests.
+    std::function<double()>                          pressStop;    // RECORD's own STOP; how long the call took, ms
+    std::function<bool()>                            flushing;     // a stop's drain still running (FLUSHING)
+    std::function<double()>                          bufferFill;   // the write buffer, 0..1
+    std::function<double(bool reset)>                loopGapMs;    // the main loop's longest pause since the last reset
+    std::function<bool(const sr::Target&, std::string& why)> alignOn; // MOUNT CONTROL's ALIGN on the target
+    std::function<bool()>                            viewHeld;     // the preview keeps its scale while acquisition reads wide
+    std::function<void(bool)>                        setAeAuto;
+    std::function<bool()>                            aeSettled;
+    std::function<void(double& lo, double& hi)>      aeBand;       // AE's target band, 0..1 of full scale
+    std::function<int()>                             exposureUsNow;
+    std::function<double()>                          seeingScore;  // 1..10; NaN: none
+    std::function<double()>                          sharpness;    // the frame's sharpness; NaN: none
+    // Phase 183: the live stack (the preview's STACK modes) and the replay.
+    std::function<bool(int depth, int sharpen)>      setLiveStack;   // depth 0: back to NORMAL
+    std::function<void(double& live, double& stack, int& filled, bool& learning)> liveStackStats;
+    std::function<bool(std::string& files, std::string& why)> saveLiveStack;   // S's _stack.png and _stack.fits
+    std::function<bool(const std::string& ser, std::string& why)> startStackReplay;   // off the UI thread
+    std::function<void(bool& done, StackReplayOutcome& out)> stackReplayResult;
     // Reporting.
     std::function<void(const std::string&)>          log;          // a [SKYRUN] line
     std::function<void(const std::string& json)>     writeResults; // results.json, at the end
 };
 
+// Phase 195.0: how a self-test run differs from the sky run. Default: the
+// sky run as it was (order by setting time, no caps, one pass, park).
+struct RunShape {
+    std::string mode;                    // "" the sky run; "one", "hour", "night"
+    bool keepOrder = false;              // run in the order given (priority)
+    bool parkAtEnd = true;               // one test: leave the tube where it is
+    bool loop = false;                   // all night: another pass when the list ends
+    int  maxCycles = 200;
+    std::vector<std::pair<std::string, double>> budgetSec;                    // per group
+    std::vector<std::pair<std::string, std::vector<std::string>>> phases;     // per group
+    std::vector<sr::Entry> notRun;       // listed after the plan, already decided
+    // The next pass's groups, given which passed so far tonight; empty
+    // uses the same list again.
+    std::function<std::vector<std::string>(const std::vector<std::string>& passed)> nextCycle;
+};
+
 class SkyRunController {
 public:
     enum class Phase { Idle, Refused, WaitingDark, Running, Holding, Parking, Done };
+
+    // Phase 195.0: the next Start's shape. Start keeps it until the next
+    // call; ClearShape goes back to the sky run's.
+    void SetShape(RunShape s) { m_shape = std::move(s); }
+    void ClearShape() { m_shape = RunShape{}; }
+    const RunShape& Shape() const { return m_shape; }
+    int Cycle() const { return m_cycle; }
 
     // Times for the tracking group's steps (seconds). The 25 s re-centre
     // is the checklist's own figure (item 49).
@@ -136,6 +188,20 @@ public:
     static constexpr double kGainSettleSec    = 2;
     static constexpr int    kGainSteps        = 8;      // bisection over the camera's range
     static constexpr double kFpsReached       = 0.90;   // of the profile's rate
+    // 195.2, the self-test (docs/Phase195-Plan-Sky-Self-Test.md section 1).
+    static constexpr double kStopRecordSec    = 45;     // record this long, or until the buffer is this full
+    static constexpr double kStopFill         = 0.60;
+    static constexpr double kStopReturnMs     = 500;    // STOP comes back this fast
+    static constexpr double kLoopGapMs        = 1000;   // the window never pauses longer
+    static constexpr double kFlushLimitSec    = 120;
+    static constexpr double kLockHoldSec      = 120;    // a lock held this long after ALIGN
+    static constexpr int    kEafOffsets[5]    = {400, -400, 200, -200, 0};   // across the backlash, and back where it was
+    static constexpr int    kEafTolSteps      = 2;
+    static constexpr double kEafStartSec      = 3;      // a move that has not started by now was dropped
+    static constexpr double kEafMoveLimitSec  = 60;
+    static constexpr double kAeLimitSec       = 45;
+    static constexpr double kSeeingSec        = 120;
+    static constexpr double kSeeingRank       = 0.30;   // the score follows sharpness at least this well
 
     void SetHooks(SkyRunHooks h) { m_h = std::move(h); }
 
@@ -154,19 +220,14 @@ public:
             Log("refused: " + Join(m_refusals));
             return false;
         }
-        const unsigned dev = m_h.devices ? m_h.devices() : 0;
-        m_targets = m_h.targets ? m_h.targets() : std::vector<sr::Target>{};
-        auto plan = sr::MakePlan(groups, m_targets, dev, m_limits);
-        // A group whose steps are not built yet is said to be, never run as
-        // a failure (which would mark the checklist FAILED for nothing).
-        for (auto& e : plan)
-            if (e.status == sr::Status::Pending && !Built(e.group)) {
-                e.status = sr::Status::NotAvailable;
-                e.detail = "its steps are not built yet";
-            }
-        m_sup.Begin(std::move(plan), emulator);
+        m_groups = groups;
+        m_cycle = 0;
+        auto plan = PlanFor(groups);
+        for (const auto& e : m_shape.notRun) plan.push_back(e);
+        m_sup.Begin(std::move(plan), emulator, m_shape.mode);
         m_phase = Phase::WaitingDark;
-        Log("started: " + std::to_string(m_sup.Plan().size()) + " groups planned");
+        Log("started: " + std::to_string(m_sup.Plan().size()) + " groups planned" +
+            (m_shape.mode.empty() ? std::string() : " (self-test, " + m_shape.mode + ")"));
         (void)now;
         return true;
     }
@@ -244,6 +305,14 @@ public:
             return;
         }
         if (m_h.cloudy && m_h.cloudy()) { Act(m_sup.Clouds("the target's signal collapsed", now), now); return; }
+        // Phase 195.0: a test past its cap is not reached, and the next starts.
+        if (const sr::Entry* e = m_sup.Current();
+            e && e->status == sr::Status::Running && e->budgetSec > 0 && now - e->startSec > e->budgetSec) {
+            CleanUp();
+            Log("group " + e->group + ": over its budget");
+            Act(m_sup.OverBudget(now), now);
+            return;
+        }
         StepGroup(now);
     }
 
@@ -260,6 +329,20 @@ private:
             case sr::Action::StartNext: BeginGroup(now); m_phase = Phase::Running; break;
             case sr::Action::Hold:      CleanUp(); m_phase = Phase::Holding; m_stepText = "holding: clouds"; break;
             case sr::Action::Park:
+                // Phase 195.0: the list ended. All night: another pass while
+                // it is dark. One test: no park, the tube stays.
+                if (m_sup.StopReason() == "the end of the list") {
+                    if (m_shape.loop && Dark() && NextCycle(now)) return;
+                    if (!m_shape.parkAtEnd) {
+                        CleanUp();
+                        m_sup.EndWithoutPark();
+                        m_phase = Phase::Done;
+                        m_stepText = "done, not parked";
+                        Log("done, not parked: the end of the list");
+                        if (m_h.writeResults) m_h.writeResults(sr::ResultsJson(m_sup, m_night, m_version));
+                        return;
+                    }
+                }
                 CleanUp();
                 m_phase = Phase::Parking;
                 m_stepText = "parking";
@@ -271,12 +354,59 @@ private:
         }
     }
 
+    // The plan for a list of groups, with the shape's order, caps and
+    // features. A group whose steps are not built yet is said to be, never
+    // run as a failure (which would mark the checklist FAILED for nothing).
+    std::vector<sr::Entry> PlanFor(const std::vector<std::string>& groups) {
+        const unsigned dev = m_h.devices ? m_h.devices() : 0;
+        m_targets = m_h.targets ? m_h.targets() : std::vector<sr::Target>{};
+        auto plan = sr::MakePlan(groups, m_targets, dev, m_limits, m_shape.keepOrder);
+        for (auto& e : plan) {
+            if (e.status == sr::Status::Pending && !Built(e.group)) {
+                e.status = sr::Status::NotAvailable;
+                e.detail = "its steps are not built yet";
+            }
+            for (const auto& [g, b] : m_shape.budgetSec) if (g == e.group) e.budgetSec = b;
+            for (const auto& [g, p] : m_shape.phases) if (g == e.group) e.phases = p;
+            e.cycle = m_cycle;
+        }
+        // What will run first, in its order; what cannot after, with why.
+        std::stable_partition(plan.begin(), plan.end(), [](const sr::Entry& e) { return e.status == sr::Status::Pending; });
+        return plan;
+    }
+
+    // All night: the next pass, of the tests that can run. False (park)
+    // when the pass just ended ran nothing to a result, so a night where
+    // nothing works ends instead of spinning, or at the cycle limit.
+    bool NextCycle(double now) {
+        bool ranSomething = false;
+        std::vector<std::string> passed;
+        for (const auto& e : m_sup.Plan()) {
+            if (e.cycle == m_cycle && (e.status == sr::Status::Passed || e.status == sr::Status::Collected ||
+                                       e.status == sr::Status::Failed)) ranSomething = true;
+            if (e.status == sr::Status::Passed &&
+                std::find(passed.begin(), passed.end(), e.group) == passed.end()) passed.push_back(e.group);
+        }
+        if (!ranSomething) { Log("the soak's last pass ran nothing to a result; ending"); return false; }
+        if (m_cycle + 1 >= m_shape.maxCycles) { Log("the soak reached its cycle limit"); return false; }
+        m_cycle++;
+        const std::vector<std::string> groups = m_shape.nextCycle ? m_shape.nextCycle(passed) : m_groups;
+        std::vector<sr::Entry> more;
+        for (auto& e : PlanFor(groups))
+            if (e.status == sr::Status::Pending) more.push_back(std::move(e));   // what cannot run was said once
+        if (more.empty()) { Log("the soak has nothing left that can run; ending"); return false; }
+        Log("soak pass " + std::to_string(m_cycle + 1) + ": " + std::to_string(more.size()) + " tests");
+        Act(m_sup.Extend(std::move(more), now), now);
+        return true;
+    }
+
     void BeginGroup(double now) {
         const sr::Entry* e = m_sup.Current();
         m_step = 0;
         m_stepStart = now;
         m_measures.clear();
         m_items.clear();
+        m_checks.clear();
         m_target = sr::Target{};
         if (!e) return;
         for (const auto& t : m_targets) if (t.name == e->target) m_target = t;
@@ -287,7 +417,7 @@ private:
         const sr::Entry* e = m_sup.Current();
         CleanUp();
         Log("group " + (e ? e->group : std::string("?")) + ": " + sr::StatusText(s) + (detail.empty() ? "" : " (" + detail + ")"));
-        Act(m_sup.Result(s, detail, m_measures, now, m_items), now);
+        Act(m_sup.Result(s, detail, m_measures, now, m_items, m_checks), now);
     }
 
     // Leaving a group however it ends (a result, clouds, a park, the
@@ -298,6 +428,8 @@ private:
         m_recStarted = false;
         if (m_cameraSaved && m_h.restoreCamera) m_h.restoreCamera();
         m_cameraSaved = false;
+        if (m_stackSet && m_h.setLiveStack) m_h.setLiveStack(0, 0);
+        m_stackSet = false;
     }
     void ItemStatus(int item, sr::Status st) {
         for (auto& [n, s] : m_items) if (n == item) { s = st; return; }
@@ -307,14 +439,23 @@ private:
     void StepGroup(double now) {
         const sr::Entry* e = m_sup.Current();
         if (!e) return;
-        if (e->group == "tracking") { StepTracking(now); return; }
-        if (e->group == "planet")   { StepPlanet(now); return; }
+        if (e->group == "tracking")   { StepTracking(now); return; }
+        if (e->group == "planet")     { StepPlanet(now); return; }
+        if (e->group == "stop")       { StepStop(now); return; }
+        if (e->group == "align-lock") { StepAlignLock(now); return; }
+        if (e->group == "eaf-goto")   { StepEafGoTo(now); return; }
+        if (e->group == "ae")         { StepAe(now); return; }
+        if (e->group == "seeing")     { StepSeeing(now); return; }
+        if (e->group == "stack")      { StepStack(now); return; }
     }
 
 public:
     // The groups this build can carry out. The plan marks the rest
     // not-available, with the reason.
-    static bool Built(const std::string& group) { return group == "tracking" || group == "planet"; }
+    static bool Built(const std::string& group) {
+        return group == "tracking" || group == "planet" || group == "stop" || group == "align-lock" ||
+               group == "eaf-goto" || group == "ae" || group == "seeing" || group == "stack";
+    }
 
     // The exposure ladder's gain search, by bisection over the camera's own
     // range, so it holds for any make whatever its gain units (phase 149).
@@ -333,6 +474,368 @@ private:
     // ── The tracking group: items 48, 49, 50 ─────────────────
     void Next(double now, const std::string& text) { m_step++; m_stepStart = now; m_stepText = text; }
     double Elapsed(double now) const { return now - m_stepStart; }
+
+    // ── Phase 195.2: the self-test's own tests ───────────────
+    void Check(const std::string& name, sr::Status st) {
+        for (auto& [n, s] : m_checks) if (n == name) { s = st; return; }
+        m_checks.push_back({name, st});
+    }
+    bool LockHeld() const { return m_h.lockState && m_h.lockState() == LockState::Locked; }
+
+    // Steps 0 to 2 of a test that needs the target centred: GoTo, the slew,
+    // PLANET LOCK. A lock already held on the target is kept (the tests of
+    // an hour share one target). True once locked; false while it works or
+    // after it has finished the test as failed.
+    bool Acquire(double now) {
+        switch (m_step) {
+            case 0: {
+                if (LockHeld() && m_lastLockTarget == m_target.name) { m_step = 3; m_stepStart = now; return true; }
+                std::string why;
+                if (!m_h.gotoTarget || !m_h.gotoTarget(m_target, why)) { Finish(sr::Status::Failed, "GoTo refused: " + why, now); return false; }
+                Next(now, "slewing to " + m_target.name);
+                return false;
+            }
+            case 1:
+                if (m_h.slewing && m_h.slewing()) {
+                    if (Elapsed(now) > kSlewLimitSec) Finish(sr::Status::Failed, "the slew did not finish", now);
+                    return false;
+                }
+                { std::string why;
+                  if (!m_h.startLock || !m_h.startLock(why)) { Finish(sr::Status::Failed, "lock refused: " + why, now); return false; } }
+                Next(now, "PLANET LOCK");
+                return false;
+            case 2:
+                if (m_h.lockState && m_h.lockState() == LockState::Failed) { Finish(sr::Status::Failed, "lock failed", now); return false; }
+                if (!LockHeld()) {
+                    if (Elapsed(now) > kLockLimitSec) Finish(sr::Status::Failed, "lock not made in 5 minutes", now);
+                    return false;
+                }
+                m_lastLockTarget = m_target.name;
+                m_step = 3; m_stepStart = now;
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    // STOP under load: record until the buffer fills (or 45 s), press
+    // RECORD's own STOP, and watch the window: STOP returns at once, the
+    // loop never pauses a second, FLUSHING ends, the file is there.
+    void StepStop(double now) {
+        switch (m_step) {
+            case 0: {
+                std::string why;
+                if (m_h.loopGapMs) m_h.loopGapMs(true);
+                m_recSeq0 = RecSeq();
+                if (!m_h.startRecording || !m_h.startRecording(kStopRecordSec + 600, why)) {
+                    Finish(sr::Status::Failed, "the recording would not start: " + why, now); return;
+                }
+                m_recStarted = true;
+                m_maxFill = 0;
+                Next(now, "recording until the buffer fills (STOP under load)");
+                return;
+            }
+            case 1: {
+                const double fill = m_h.bufferFill ? m_h.bufferFill() : 0;
+                m_maxFill = std::max(m_maxFill, fill);
+                if (!(m_h.recording && m_h.recording())) {
+                    Check("stop", sr::Status::Failed);
+                    Finish(sr::Status::Failed, "the recording ended on its own before STOP", now); return;
+                }
+                if (fill < kStopFill && Elapsed(now) < kStopRecordSec) return;
+                const double ms = m_h.pressStop ? m_h.pressStop() : 0;
+                m_recStarted = false;
+                m_stopMs = ms;
+                Measure(0, "STOP returned in", ms, " ms", kStopReturnMs);
+                Measure(0, "write buffer at STOP", fill * 100, " %");
+                Next(now, "FLUSHING after STOP");
+                return;
+            }
+            case 2: {
+                if (m_h.flushing && m_h.flushing()) {
+                    if (Elapsed(now) > kFlushLimitSec) {
+                        Check("stop", sr::Status::Failed);
+                        Finish(sr::Status::Failed, "FLUSHING did not end in 2 minutes", now);
+                    }
+                    return;
+                }
+                if (m_h.recording && m_h.recording()) {
+                    if (Elapsed(now) > 10) { Check("stop", sr::Status::Failed); Finish(sr::Status::Failed, "STOP did not stop the recording", now); }
+                    return;
+                }
+                const double gap = m_h.loopGapMs ? m_h.loopGapMs(false) : 0;
+                Measure(0, "longest pause of the window", gap, " ms", kLoopGapMs);
+                Measure(0, "FLUSHING took", Elapsed(now), " s");
+                int seq = 0; RecordingOutcome out;
+                if (m_h.lastRecording) m_h.lastRecording(seq, out);
+                std::vector<std::string> bad;
+                char b[128];
+                if (m_stopMs > kStopReturnMs) { std::snprintf(b, sizeof(b), "STOP took %.0f ms", m_stopMs); bad.push_back(b); }
+                if (gap > kLoopGapMs) { std::snprintf(b, sizeof(b), "the window paused %.0f ms", gap); bad.push_back(b); }
+                if (seq <= m_recSeq0 || out.frames == 0) bad.push_back("no frames in the file");
+                if (!bad.empty()) {
+                    std::string d; for (auto& x : bad) d += (d.empty() ? "" : "; ") + x;
+                    Check("stop", sr::Status::Failed);
+                    Finish(sr::Status::Failed, d, now); return;
+                }
+                Check("stop", sr::Status::Passed);
+                std::snprintf(b, sizeof(b), "STOP in %.0f ms with the buffer %.0f%% full, the window never paused over %.0f ms, %llu frames written",
+                              m_stopMs, m_maxFill * 100, gap, (unsigned long long)out.frames);
+                Finish(sr::Status::Passed, b, now);
+                return;
+            }
+        }
+    }
+
+    // PLANET LOCK after ALIGN, and the CENTROID view: lock (centres the
+    // target), ALIGN on it, then from a third of the frame lock again,
+    // with the view's scale held while acquisition reads wide, and the
+    // lock held two minutes.
+    void StepAlignLock(double now) {
+        if (m_step < 3) { Acquire(now); return; }
+        int sw = 0, sh = 0;
+        if (m_h.sensorSize) m_h.sensorSize(sw, sh);
+        switch (m_step) {
+            case 3: {
+                std::string why;
+                if (!m_h.alignOn || !m_h.alignOn(m_target, why)) {
+                    Check("lock-after-align", sr::Status::Failed);
+                    Finish(sr::Status::Failed, "ALIGN refused: " + why, now); return;
+                }
+                Next(now, "ALIGN on " + m_target.name);
+                return;
+            }
+            case 4: {   // the align settles (it resets the tracker), then a third of the frame and PLANET LOCK
+                if (Elapsed(now) < 3) return;
+                BoxTo(1, sw, sh);
+                if (m_h.resetTracker) m_h.resetTracker();
+                std::string why;
+                if (!m_h.startLock || !m_h.startLock(why)) {
+                    Check("lock-after-align", sr::Status::Failed);
+                    Finish(sr::Status::Failed, "PLANET LOCK refused after ALIGN: " + why, now); return;
+                }
+                m_wideSeen = m_viewBad = false;
+                Next(now, "PLANET LOCK after ALIGN");
+                return;
+            }
+            case 5: {   // acquiring: the view holds its scale while the frame reads wide
+                int bw = 0, bh = 0;
+                if (m_h.boxNow) m_h.boxNow(bw, bh);
+                if (sw > 0 && bw >= sw && !LockHeld()) {
+                    m_wideSeen = true;
+                    if (m_h.viewHeld && !m_h.viewHeld()) m_viewBad = true;
+                }
+                if (m_h.lockState && m_h.lockState() == LockState::Failed) {
+                    Check("lock-after-align", sr::Status::Failed); ViewVerdict();
+                    Finish(sr::Status::Failed, "PLANET LOCK failed after ALIGN", now); return;
+                }
+                if (!LockHeld()) {
+                    if (Elapsed(now) > kLockLimitSec) {
+                        Check("lock-after-align", sr::Status::Failed); ViewVerdict();
+                        Finish(sr::Status::Failed, "PLANET LOCK not made in 5 minutes after ALIGN", now);
+                    }
+                    return;
+                }
+                Measure(0, "locked after ALIGN in", Elapsed(now), " s", kLockLimitSec);
+                ViewVerdict();
+                Next(now, "holding the lock 2 minutes");
+                return;
+            }
+            case 6:
+                if (!LockHeld()) {
+                    Check("lock-after-align", sr::Status::Failed);
+                    char b[96]; std::snprintf(b, sizeof(b), "the lock after ALIGN dropped after %.0f s", Elapsed(now));
+                    Finish(OverallFromChecks(), b, now); return;
+                }
+                if (Elapsed(now) < kLockHoldSec) return;
+                Check("lock-after-align", sr::Status::Passed);
+                BoxTo(0, sw, sh);
+                Finish(OverallFromChecks(), std::string("locked after ALIGN and held 2 minutes; ") +
+                       (m_wideSeen ? (m_viewBad ? "the view lost its scale while reading wide" : "the view kept its scale while reading wide")
+                                   : "the frame never read wide, so the view was not seen"), now);
+                return;
+        }
+    }
+    void ViewVerdict() {
+        // Only judged if the frame was seen reading wide; else not reached.
+        if (m_wideSeen) Check("centroid-view", m_viewBad ? sr::Status::Failed : sr::Status::Passed);
+    }
+    sr::Status OverallFromChecks() const {
+        for (const auto& [n, st] : m_checks) { (void)n; if (st == sr::Status::Failed) return sr::Status::Failed; }
+        return sr::Status::Passed;
+    }
+
+    // EAF GO TO: five moves through the focuser's own MoveTo (GO TO's
+    // path), across the backlash and back where it began; each must start,
+    // end, and read back within 2 steps.
+    void StepEafGoTo(double now) {
+        switch (m_step) {
+            case 0:
+                m_focus0 = m_h.focuserPos ? m_h.focuserPos() : 0;
+                m_eafIdx = 0;
+                m_eafWorst = 0;
+                EafMove(now);
+                return;
+            case 1: {
+                const int pos = m_h.focuserPos ? m_h.focuserPos() : 0;
+                const bool moving = m_h.focuserMoving && m_h.focuserMoving();
+                if (moving) m_eafStarted = true;
+                if (moving) {
+                    if (Elapsed(now) > kEafMoveLimitSec) EafFail("did not arrive in a minute", now);
+                    return;
+                }
+                if (!m_eafStarted && std::abs(pos - m_eafTarget) > kEafTolSteps) {
+                    if (Elapsed(now) > kEafStartSec) EafFail("never started (dropped)", now);
+                    return;
+                }
+                const int off = std::abs(pos - m_eafTarget);
+                m_eafWorst = std::max(m_eafWorst, off);
+                if (off > kEafTolSteps) { EafFail("stopped " + std::to_string(pos - m_eafTarget) + " steps away", now); return; }
+                if (++m_eafIdx < 5) { EafMove(now); return; }
+                Measure(0, "worst landing of five GO TOs", m_eafWorst, " steps", kEafTolSteps);
+                Finish(sr::Status::Passed, "five GO TOs, each landed within " + std::to_string(m_eafWorst) +
+                       " steps, back at " + std::to_string(m_focus0), now);
+                return;
+            }
+        }
+    }
+    void EafMove(double now) {
+        m_eafTarget = m_focus0 + kEafOffsets[m_eafIdx];
+        m_eafStarted = false;
+        std::string why;
+        if (!m_h.moveFocuser || !m_h.moveFocuser(m_eafTarget, why)) {
+            m_step = 9;
+            EafFail("refused: " + why, now);
+            return;
+        }
+        m_step = 1; m_stepStart = now;
+        m_stepText = "EAF GO TO " + std::to_string(m_eafTarget) + " (" + std::to_string(m_eafIdx + 1) + " of 5)";
+    }
+    void EafFail(const std::string& why, double now) {
+        // Put the focus back where it was if the focuser will take it.
+        if (m_eafIdx < 4 && m_h.moveFocuser) { std::string w; m_h.moveFocuser(m_focus0, w); }
+        Finish(sr::Status::Failed, "GO TO " + std::to_string(m_eafTarget) + " (" + std::to_string(m_eafIdx + 1) + " of 5) " + why, now);
+    }
+
+    // Auto-exposure from three starts: a quarter, the same, four times the
+    // exposure; AE on; settled inside its own band (plus 2 points) within
+    // 45 s, each time.
+    void StepAe(double now) {
+        if (m_step < 3) { if (Acquire(now)) { m_aeStart = 0; } return; }
+        switch (m_step) {
+            case 3:
+                if (m_h.saveCamera) { m_h.saveCamera(); m_cameraSaved = true; }
+                m_aeExp0 = m_h.exposureUsNow ? m_h.exposureUsNow() : 5000;
+                if (m_aeExp0 <= 0) m_aeExp0 = 5000;
+                m_aeStart = 0; m_aeNotes.clear(); m_aeFailed = false;
+                AeBegin(now);
+                return;
+            case 4: {
+                double lo = 0.73, hi = 0.84;
+                if (m_h.aeBand) m_h.aeBand(lo, hi);
+                const double hl = m_h.highlightFrac ? m_h.highlightFrac() : NAN;
+                const bool in = std::isfinite(hl) && hl >= lo - 0.02 && hl <= hi + 0.02;
+                if (Elapsed(now) < 2) return;   // the first frames at the new exposure
+                if (m_h.aeSettled && m_h.aeSettled() && in) {
+                    char b[64]; std::snprintf(b, sizeof(b), "%s: %.0f s", AeName(), Elapsed(now));
+                    m_aeNotes.push_back(b);
+                    Measure(0, std::string("AE settled from ") + AeName(), Elapsed(now), " s", kAeLimitSec);
+                    if (++m_aeStart < 3) { AeBegin(now); return; }
+                    AeEnd(now);
+                    return;
+                }
+                if (Elapsed(now) > kAeLimitSec) {
+                    char b[96];
+                    std::snprintf(b, sizeof(b), "%s: not settled in %.0f s (highlight %.0f%%)", AeName(), kAeLimitSec,
+                                  std::isfinite(hl) ? hl * 100 : -1.0);
+                    m_aeNotes.push_back(b);
+                    m_aeFailed = true;
+                    if (++m_aeStart < 3) { AeBegin(now); return; }
+                    AeEnd(now);
+                }
+                return;
+            }
+        }
+    }
+    const char* AeName() const { return m_aeStart == 0 ? "a quarter of the exposure" : m_aeStart == 1 ? "the same exposure" : "four times the exposure"; }
+    void AeBegin(double now) {
+        if (m_h.setAeAuto) m_h.setAeAuto(false);
+        const int us = m_aeStart == 0 ? m_aeExp0 / 4 : m_aeStart == 1 ? m_aeExp0 : m_aeExp0 * 4;
+        if (m_h.setExposureUs) m_h.setExposureUs(std::max(32, us));
+        if (m_h.setAeAuto) m_h.setAeAuto(true);
+        m_step = 4; m_stepStart = now;
+        m_stepText = std::string("AE from ") + AeName();
+    }
+    void AeEnd(double now) {
+        std::string d;
+        for (auto& n : m_aeNotes) d += (d.empty() ? "" : "; ") + n;
+        Finish(m_aeFailed ? sr::Status::Failed : sr::Status::Passed, d, now);   // CleanUp puts the camera back
+    }
+
+    // The seeing score: two minutes, a sample a second. It must be there,
+    // in 1..10, moving, not pinned at the top, and follow the frames'
+    // sharpness (it is defined relative to it, FrameAnalyzer.cpp), so a
+    // failure here is the wiring, not the sky.
+    void StepSeeing(double now) {
+        if (m_step < 3) { if (Acquire(now)) { m_seeScore.clear(); m_seeSharp.clear(); m_seeLast = -1; } return; }
+        if (m_step == 3) { m_seeScore.clear(); m_seeSharp.clear(); m_seeLast = now; m_seeMissing = 0; Next(now, "sampling the seeing score for 2 minutes"); return; }
+        if (now - m_seeLast >= 1.0) {
+            m_seeLast = now;
+            const double sc = m_h.seeingScore ? m_h.seeingScore() : NAN;
+            const double sp = m_h.sharpness ? m_h.sharpness() : NAN;
+            if (std::isfinite(sc) && std::isfinite(sp)) { m_seeScore.push_back(sc); m_seeSharp.push_back(sp); }
+            else m_seeMissing++;
+        }
+        if (Elapsed(now) < kSeeingSec) return;
+        const int n = (int)m_seeScore.size(), total = n + m_seeMissing;
+        double mn = 1e9, mx = -1e9, top = 0;
+        bool range = true;
+        for (double v : m_seeScore) { mn = std::min(mn, v); mx = std::max(mx, v); if (v >= 9.9) top++; if (v < 1 || v > 10) range = false; }
+        const double rho = Spearman(m_seeScore, m_seeSharp);
+        Measure(0, "seeing score samples", n, "");
+        Measure(0, "seeing score against sharpness, rank correlation", rho, "", kSeeingRank);
+        std::vector<std::string> bad;
+        char b[128];
+        if (total == 0 || n < 0.9 * total) { std::snprintf(b, sizeof(b), "a score in only %d of %d seconds", n, total); bad.push_back(b); }
+        if (n > 0 && !range) bad.push_back("a score outside 1-10");
+        if (n > 0 && mx - mn < 0.1) { std::snprintf(b, sizeof(b), "the score never moved (%.1f)", mx); bad.push_back(b); }
+        if (n > 0 && top > 0.8 * n) bad.push_back("the score sat at 10 most of the time");
+        if (n > 2 && !(rho >= kSeeingRank)) { std::snprintf(b, sizeof(b), "it did not follow sharpness (rank %.2f)", rho); bad.push_back(b); }
+        if (!bad.empty()) {
+            std::string d; for (auto& x : bad) d += (d.empty() ? "" : "; ") + x;
+            Finish(sr::Status::Failed, d, now); return;
+        }
+        std::snprintf(b, sizeof(b), "a score every second, %.1f to %.1f, following sharpness (rank %.2f)", mn, mx, rho);
+        Finish(sr::Status::Passed, b, now);
+    }
+public:
+    // Spearman's rank correlation; NaN with fewer than 3 points or no spread.
+    static double Spearman(const std::vector<double>& a, const std::vector<double>& b) {
+        const size_t n = std::min(a.size(), b.size());
+        if (n < 3) return NAN;
+        auto ranks = [n](const std::vector<double>& v) {
+            std::vector<size_t> idx(n);
+            for (size_t i = 0; i < n; i++) idx[i] = i;
+            std::sort(idx.begin(), idx.end(), [&](size_t x, size_t y) { return v[x] < v[y]; });
+            std::vector<double> r(n);
+            for (size_t i = 0; i < n;) {   // ties share their mean rank
+                size_t j = i;
+                while (j + 1 < n && v[idx[j + 1]] == v[idx[i]]) j++;
+                for (size_t k = i; k <= j; k++) r[idx[k]] = (i + j) / 2.0;
+                i = j + 1;
+            }
+            return r;
+        };
+        const auto ra = ranks(a), rb = ranks(b);
+        double ma = 0, mb = 0;
+        for (size_t i = 0; i < n; i++) { ma += ra[i]; mb += rb[i]; }
+        ma /= n; mb /= n;
+        double sab = 0, saa = 0, sbb = 0;
+        for (size_t i = 0; i < n; i++) { sab += (ra[i] - ma) * (rb[i] - mb); saa += (ra[i] - ma) * (ra[i] - ma); sbb += (rb[i] - mb) * (rb[i] - mb); }
+        if (saa <= 0 || sbb <= 0) return NAN;
+        return sab / std::sqrt(saa * sbb);
+    }
+private:
 
     void StepTracking(double now) {
         auto lockHeld = [&] { return m_h.lockState && m_h.lockState() == LockState::Locked; };
@@ -705,6 +1208,119 @@ private:
         }
     }
 
+    // ── The stack group: phase 183, UNVERIFIED item 6 ─────────
+    // On a locked planet: STACK 10 with sharpening for a minute, the live
+    // frame's score sampled every tick against the stack's; SAVE; then a
+    // 30 s recording replayed through the same stacker (183.0). Passed
+    // needs what a machine can check: the ring filled, the stack scored
+    // above the typical live frame, both files written, and the replay
+    // ran. Whether the sharpened picture LOOKS right is the owner's: item
+    // 6 is Collected, never Passed, by this test.
+    static constexpr double kStackWatchSec  = 60;
+    static constexpr double kStackRecordSec = 30;
+    static constexpr double kReplayLimitSec = 600;
+    static constexpr int    kStackDepth     = 10;
+    static constexpr int    kStackSharpen   = 2;    // MED
+
+    void StepStack(double now) {
+        auto lockHeld = [&] { return m_h.lockState && m_h.lockState() == LockState::Locked; };
+        switch (m_step) {
+            case 0: {
+                m_stackLive.clear(); m_stackLast = 0; m_stackFilled = 0; m_stackNote.clear(); m_stackFiles.clear();
+                std::string why;
+                if (!m_h.gotoTarget || !m_h.gotoTarget(m_target, why)) { Finish(sr::Status::Failed, "GoTo refused: " + why, now); return; }
+                Next(now, "slewing to " + m_target.name);
+                return;
+            }
+            case 1:
+                if (m_h.slewing && m_h.slewing()) {
+                    if (Elapsed(now) > kSlewLimitSec) Finish(sr::Status::Failed, "the slew did not finish", now);
+                    return;
+                }
+                { std::string why;
+                  if (!m_h.startLock || !m_h.startLock(why)) { Finish(sr::Status::Failed, "lock refused: " + why, now); return; } }
+                Next(now, "PLANET LOCK");
+                return;
+            case 2:
+                if (m_h.lockState && m_h.lockState() == LockState::Failed) { Finish(sr::Status::Failed, "lock failed", now); return; }
+                if (!lockHeld()) {
+                    if (Elapsed(now) > kLockLimitSec) Finish(sr::Status::Failed, "lock not made in 5 minutes", now);
+                    return;
+                }
+                if (!m_h.setLiveStack || !m_h.setLiveStack(kStackDepth, kStackSharpen)) {
+                    Finish(sr::Status::Failed, "the live stack would not start", now); return;
+                }
+                m_stackSet = true;
+                Next(now, "STACK 10, sharpening MED: watching for a minute (item 6)");
+                return;
+            case 3: {   // sample the live frame and the stack
+                double live = 0, stack = 0; int filled = 0; bool learning = true;
+                if (m_h.liveStackStats) m_h.liveStackStats(live, stack, filled, learning);
+                if (!learning && live > 0) m_stackLive.push_back(live);
+                if (stack > 0) m_stackLast = stack;
+                m_stackFilled = filled;
+                if (Elapsed(now) < kStackWatchSec) return;
+                if (m_stackFilled < kStackDepth) {
+                    Finish(sr::Status::Failed, "the stack held " + std::to_string(m_stackFilled) + " of " +
+                           std::to_string(kStackDepth) + " frames after a minute", now);
+                    return;
+                }
+                std::vector<double> v = m_stackLive;
+                double med = 0;
+                if (!v.empty()) { std::nth_element(v.begin(), v.begin() + (long)(v.size() / 2), v.end()); med = v[v.size() / 2]; }
+                m_stackMedianLive = med;
+                Measure(6, "live frame, median score", med, "");
+                Measure(6, "live stack score", m_stackLast, "", med > 0 ? med : NAN);
+                std::string why;
+                if (!m_h.saveLiveStack || !m_h.saveLiveStack(m_stackFiles, why)) m_stackNote = "SAVE failed: " + why;
+                std::string rwhy;
+                if (!StartRec(kStackRecordSec, rwhy)) {
+                    Finish(sr::Status::Failed, "the recording would not start: " + rwhy, now); return;
+                }
+                Next(now, "a 30 s recording for the replay");
+                return;
+            }
+            case 4: {   // the recording, then the replay
+                RecordingOutcome o; bool overdue = false;
+                if (!RecDone(now, kStackRecordSec, o, overdue)) return;
+                if (overdue || !o.ok || o.file.empty()) {
+                    Finish(sr::Status::Failed, overdue ? "the recording did not stop" : "the recording ended early: " + o.why, now);
+                    return;
+                }
+                if (m_h.setLiveStack) m_h.setLiveStack(0, 0);   // the replay needs the CPU more than the display does
+                m_stackSet = false;
+                std::string why;
+                if (!m_h.startStackReplay || !m_h.startStackReplay(o.file, why)) {
+                    Finish(sr::Status::Failed, "the replay would not start: " + why, now); return;
+                }
+                Next(now, "replaying " + o.file + " through the stacker (183.0)");
+                return;
+            }
+            case 5: {
+                bool done = false; StackReplayOutcome r;
+                if (m_h.stackReplayResult) m_h.stackReplayResult(done, r);
+                if (!done) {
+                    if (Elapsed(now) > kReplayLimitSec) Finish(sr::Status::Failed, "the replay took over 10 minutes", now);
+                    return;
+                }
+                if (!r.ok) { Finish(sr::Status::Failed, "the replay failed: " + r.why, now); return; }
+                Measure(6, "replay: median single frame", r.medianSingle, "");
+                Measure(6, "replay: best single frame", r.bestSingle, "");
+                Measure(6, "replay: live stack peak", r.livePeak, "", r.bestSingle > 0 ? r.bestSingle : NAN);
+                Measure(6, "replay: global best 15%", r.global, "", r.bestSingle > 0 ? r.bestSingle : NAN);
+                if (!r.report.empty()) Log(r.report);
+                ItemStatus(6, sr::Status::Collected);   // how the sharpened stack looks is the owner's call
+                const bool beats = m_stackMedianLive > 0 && m_stackLast > m_stackMedianLive;
+                std::string detail;
+                if (!beats) detail = "the stack did not score above the typical live frame";
+                if (!m_stackNote.empty()) detail += (detail.empty() ? "" : "; ") + m_stackNote;
+                if (!m_stackFiles.empty()) detail += (detail.empty() ? "saved " : "; saved ") + m_stackFiles;
+                Finish(beats && m_stackNote.empty() ? sr::Status::Passed : sr::Status::Failed, detail, now);
+                return;
+            }
+        }
+    }
+
     int CalSeq() const {
         int seq = 0; bool ok = false; std::string msg;
         if (m_h.lastCalibration) m_h.lastCalibration(seq, ok, msg);
@@ -740,6 +1356,9 @@ private:
     }
 
     SkyRunHooks m_h;
+    RunShape m_shape;                       // phase 195.0
+    std::vector<std::string> m_groups;
+    int m_cycle = 0;
     sr::Supervisor m_sup;
     sr::Limits m_limits;
     std::vector<sr::Target> m_targets;
@@ -753,6 +1372,19 @@ private:
     int    m_step = 0, m_box = 0, m_calSeq0 = 0;
     double m_stepStart = 0;
     std::vector<std::pair<int, sr::Status>> m_items;
+    // 195.2's state.
+    std::vector<std::pair<std::string, sr::Status>> m_checks;
+    std::string m_lastLockTarget;
+    double m_maxFill = 0, m_stopMs = 0;
+    bool   m_wideSeen = false, m_viewBad = false;
+    int    m_eafIdx = 0, m_eafTarget = 0, m_eafWorst = 0;
+    bool   m_eafStarted = false;
+    int    m_aeStart = 0, m_aeExp0 = 0;
+    bool   m_aeFailed = false;
+    std::vector<std::string> m_aeNotes;
+    std::vector<double> m_seeScore, m_seeSharp;
+    double m_seeLast = -1;
+    int    m_seeMissing = 0;
     // The planet group's state.
     bool   m_cameraSaved = false, m_recStarted = false;
     int    m_focus0 = 0, m_afSeq0 = 0, m_recSeq0 = 0, m_afPass = 0;
@@ -762,6 +1394,12 @@ private:
     int    m_rung = 0, m_gain = 0, m_gainLo = 0, m_gainHi = 0, m_gainTries = 0, m_ladderDone = 0;
     double m_lastHighlight = NAN;
     std::string m_afNote, m_recNote;
+    // The stack group.
+    bool m_stackSet = false;
+    std::vector<double> m_stackLive;
+    double m_stackLast = 0, m_stackMedianLive = 0;
+    int m_stackFilled = 0;
+    std::string m_stackNote, m_stackFiles;
 };
 
 } // namespace raduk::app

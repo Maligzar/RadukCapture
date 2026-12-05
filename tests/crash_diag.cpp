@@ -96,7 +96,7 @@ int main() {
         DeleteFileA(prev.c_str());
     }
 
-    printf("\n5. Every run's log kept by date, the newest kHistoryKeep (2026-11-23; 120 from 3.3.145)\n");
+    printf("\n5. Every run's log kept by date, the newest kHistoryKeep (2026-11-23; 120 from 3.3.155)\n");
     {
         const std::string dir = "crash_diag_history";
         CreateDirectoryA(dir.c_str(), nullptr);

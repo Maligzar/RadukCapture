@@ -11,13 +11,13 @@ REM   wiki\publish-wiki.bat --dry-run   show what would change, push nothing
 REM
 REM The wiki must already exist. If it has never been initialised, create one
 REM page through the web UI first:
-REM   https://github.com/Maligzar/Raduk-Capture/wiki
+REM   https://github.com/Maligzar/RadukCapture/wiki
 REM
 REM Override the target with WIKI_REPO or WIKI_URL.
 
 setlocal
 
-if "%WIKI_REPO%"=="" set WIKI_REPO=Maligzar/Raduk-Capture
+if "%WIKI_REPO%"=="" set WIKI_REPO=Maligzar/RadukCapture
 if "%WIKI_URL%"==""  set WIKI_URL=https://github.com/%WIKI_REPO%.wiki.git
 
 REM %~dp0 is guaranteed to end with a backslash, so strip it unconditionally
@@ -28,6 +28,11 @@ set SRC=%SRC:~0,-1%
 
 set DRYRUN=
 if /I "%~1"=="--dry-run" set DRYRUN=1
+
+REM The same checks CI runs. A broken link or a stale page is not published.
+echo ==^> Checking the wiki source
+python "%SRC%\..\tools\wiki_check.py" --check
+if errorlevel 1 goto :checkfailed
 
 set WORK=%TEMP%\raduk-wiki-%RANDOM%%RANDOM%
 if exist "%WORK%" rmdir /S /Q "%WORK%"
@@ -51,6 +56,22 @@ REM README.md documents the wiki source directory; it is not a wiki page.
 for %%F in ("%SRC%\*.md") do (
     if /I not "%%~nxF"=="README.md" copy /Y "%%F" "%WORK%\%%~nxF" >nul
 )
+
+REM Pictures for the Screenshots page, with the same stale-file rule.
+for %%F in ("%WORK%\images\*.png") do (
+    if not exist "%SRC%\images\%%~nxF" (
+        echo     - removing stale picture: images/%%~nxF
+        git -C "%WORK%" rm --quiet -- "images/%%~nxF"
+    )
+)
+if exist "%SRC%\images\*.png" (
+    if not exist "%WORK%\images" mkdir "%WORK%\images"
+    copy /Y "%SRC%\images\*.png" "%WORK%\images\" >nul
+)
+
+REM Pin source links to the commit being published and stamp the footer.
+python "%SRC%\..\tools\wiki_check.py" --stage "%WORK%"
+if errorlevel 1 goto :failed
 
 git -C "%WORK%" add -A
 if errorlevel 1 goto :failed
@@ -78,6 +99,13 @@ if errorlevel 1 goto :failed
 
 echo ==^> Done: https://github.com/%WIKI_REPO%/wiki
 goto :cleanup
+
+:checkfailed
+echo.
+echo ERROR: the wiki check failed (above). Fix the pages, or run
+echo        python tools\wiki_check.py --write if Screenshots.md is stale.
+endlocal
+exit /b 1
 
 :clonefailed
 echo.

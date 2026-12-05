@@ -91,7 +91,7 @@ The self-test writes its results into `selftest` and its evidence samples throug
 
 ## 7. Stages
 
-- **196.0 (3.3.145, bench):** `core/Telemetry.h` (schema, record, SQL, spool line, sink), `core/TelemetryStore.h` (queue, batch, spool and replay), `core/TelemetrySqlite.h` (sqlite3.dll at run time, network paths refused, online backup), `core/TelemetryRecords.h`; the app writes the session, each run (its observation record) with its drop ledger, the hourly seeing tally and the RUNS baseline; `TelemetryDir`; `kHistoryKeep` 30 to 120; `tools/telemetry_import.py` (`--self-test`, `--check` in CI); `tests/telemetry.cpp`.
+- **196.0 (3.3.155, bench):** `core/Telemetry.h` (schema, record, SQL, spool line, sink), `core/TelemetryStore.h` (queue, batch, spool and replay), `core/TelemetrySqlite.h` (sqlite3.dll at run time, network paths refused, online backup), `core/TelemetryRecords.h`; the app writes the session, each run (its observation record) with its drop ledger, the hourly seeing tally and the RUNS baseline; `TelemetryDir`; `kHistoryKeep` 30 to 120; `tools/telemetry_import.py` (`--self-test`, `--check` in CI); `tests/telemetry.cpp`.
 - **196.1:** per-frame rows live (sharpness, centroid, lock error), focus sweeps and EAF moves, mount commands and lock events, pointing rows (dual write with the existing files).
 - **196.2:** pixel samples, and 183.3's test set reads from them.
 - **196.3:** `telemetry_mcp.py` and the first joined models: focus vs temperature plus altitude, GoTo miss vs time since ALIGN.

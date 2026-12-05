@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-33 constants across 17 checklist items.
+34 constants across 17 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -26,6 +26,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `CENTROID_MIN_PEAK` | `20` | `src/core/FrameAnalyzer.h` | a faint real target should not read 'too faint' while usable |
+| `inline Gains PresetGains(int level) {` |  | `src/core/LiveStack.h` | are these the right strengths on a real stack? |
 | `COLD_START` | `32` | `src/core/QuickLookStacker.h` | on real seeing, is the threshold stable after this many frames? |
 | `PERCENTILE` | `0.85f` | `src/core/QuickLookStacker.h` | does the best-15% stack visibly beat a single real frame? |
 | `MAX_SHIFT` | `64` | `src/core/QuickLookStacker.h` | count 'planet jumped' rejections under real seeing jitter |

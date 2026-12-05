@@ -102,6 +102,7 @@ void PreviewRenderer::ReleaseBrushes() {
     if (m_histGBrush) { m_histGBrush->Release(); m_histGBrush = nullptr; }
     if (m_histBBrush) { m_histBBrush->Release(); m_histBBrush = nullptr; }
     if (m_panelBgBrush) { m_panelBgBrush->Release(); m_panelBgBrush = nullptr; }
+    if (m_glowBrush) { m_glowBrush->Release(); m_glowBrush = nullptr; }
 }
 
 bool PreviewRenderer::Init(ID2D1HwndRenderTarget* renderTarget,
@@ -198,11 +199,12 @@ bool PreviewRenderer::SetFrameSize(int width, int height) {
         // frame size, and a stale reference would shift every frame.
         m_ql.Reset();
         m_fxStackBuf.clear();
+        m_live.Configure(m_fxN > 0 ? m_fxN : 10, m_liveExponential, m_liveAlpha);
+        m_live.Reset(0, 0);
         m_qlLive = m_qlStack = 0.0f; m_qlReason = "";
         if (m_fxN > 0) { // stack mode still active — rebuild at new size
             size_t frameBytes = (size_t)width * height * 3;
-            for (int i = 0; i < m_fxN; i++)
-                m_fxFrames[i] = new (std::nothrow) uint8_t[frameBytes]();
+            m_fxFrames[0] = new (std::nothrow) uint8_t[frameBytes]();   // gate only (183.1b)
             m_fxAccum = new (std::nothrow) uint32_t[(size_t)width * height * 3]();
         }
     }
@@ -510,8 +512,43 @@ void PreviewRenderer::DrawRubberBand() {
 
 // ── EndFrame ──────────────────────────────────────────────────
 
+// The busy glow: red fading inward from each edge, at the level main.cpp
+// sets from core/BusyGlow.h while autofocus runs. One gradient brush (red
+// at the edge, clear 36 DIPs in), re-aimed for each edge. The corners get
+// two strips over each other, which reads as the glow pooling there.
+void PreviewRenderer::DrawBusyGlow() {
+    if (m_busyGlow <= 0.001f || !m_renderTarget) return;
+    if (!m_glowBrush) {
+        const D2D1_GRADIENT_STOP stops[] = {
+            {0.0f, D2D1::ColorF(1.0f, 0.10f, 0.06f, 0.55f)},
+            {0.45f, D2D1::ColorF(1.0f, 0.10f, 0.06f, 0.18f)},
+            {1.0f, D2D1::ColorF(1.0f, 0.10f, 0.06f, 0.0f)},
+        };
+        ID2D1GradientStopCollection* coll = nullptr;
+        if (FAILED(m_renderTarget->CreateGradientStopCollection(stops, 3, &coll)) || !coll) return;
+        m_renderTarget->CreateLinearGradientBrush(
+            D2D1::LinearGradientBrushProperties(D2D1::Point2F(0, 0), D2D1::Point2F(1, 0)),
+            coll, &m_glowBrush);
+        coll->Release();
+        if (!m_glowBrush) return;
+    }
+    const D2D1_SIZE_F sz = m_renderTarget->GetSize();
+    const float w = 36.0f, W = sz.width, H = sz.height;
+    m_glowBrush->SetOpacity((std::min)(1.0f, m_busyGlow));
+    auto strip = [&](D2D1_POINT_2F from, D2D1_POINT_2F to, D2D1_RECT_F r) {
+        m_glowBrush->SetStartPoint(from);
+        m_glowBrush->SetEndPoint(to);
+        m_renderTarget->FillRectangle(r, m_glowBrush);
+    };
+    strip({0, 0}, {w, 0}, D2D1::RectF(0, 0, w, H));                 // left
+    strip({W, 0}, {W - w, 0}, D2D1::RectF(W - w, 0, W, H));         // right
+    strip({0, 0}, {0, w}, D2D1::RectF(0, 0, W, w));                 // top
+    strip({0, H}, {0, H - w}, D2D1::RectF(0, H - w, W, H));         // bottom
+}
+
 void PreviewRenderer::EndFrame() {
     if (!m_renderTarget) return;
+    DrawBusyGlow();
     HRESULT hr = m_renderTarget->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET)
         printf("[PreviewRenderer] Render target lost\n");
@@ -727,34 +764,50 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
                     m_qlLive   = v.score;
                     m_qlReason = v.reason;
                     if (v.admit) {
-                        int oldest = m_fxHead % m_fxN;
-                        uint8_t* oldSlot = m_fxFrames[oldest];
-                        if (m_fxFilled >= m_fxN) {
-                            for (size_t i = 0; i < n * 3; i++)
-                                m_fxAccum[i] -= oldSlot[i];
+                        // Phase 183.1b: the stack is kept in 16 bits on the
+                        // superpixel grid and registered to a fraction of a
+                        // superpixel (core/LiveStack.h), not as 8-bit display
+                        // bytes at even shifts. Built from the raw frame the
+                        // debayer above used (calibrated when calibration is
+                        // on), RGGB as the preview assumes.
+                        namespace ls = raduk::core::livestack;
+                        const int fw = (int)frame->width, fh = (int)frame->height;
+                        if (m_live.Width() != fw / 2 || m_live.Height() != fh / 2) {
+                            m_live.Configure(m_fxN, m_liveExponential, m_liveAlpha);
+                            m_live.Reset(fw / 2, fh / 2);
                         }
-                        // The slot stores the SHIFTED bytes, which is what
-                        // keeps subtract-oldest above consistent with the
-                        // accumulator. Storing the unshifted frame and
-                        // shifting on the way in would desynchronise them.
-                        ShiftCopyRGB(oldSlot, m_rgbBuffer,
-                                     (int)frame->width, (int)frame->height,
-                                     v.dx, v.dy);
-                        for (size_t i = 0; i < n * 3; i++)
-                            m_fxAccum[i] += oldSlot[i];
-                        m_fxHead = (m_fxHead + 1) % m_fxN;
-                        if (m_fxFilled < m_fxN) m_fxFilled++;
+                        m_live16.resize(n);
+                        if (frame->bitDepth == 16) {
+                            memcpy(m_live16.data(), rawSrc, n * 2);
+                        } else {
+                            for (size_t i = 0; i < n; i++) m_live16[i] = (uint16_t)(rawSrc[i] << 8);
+                        }
+                        ls::SuperFromBayer16(m_live16.data(), fw, fh, 0, 0, m_liveFrame);
+                        m_live.Add(m_liveFrame, v.fdx * 0.5f, v.fdy * 0.5f);
+                        m_fxFilled = m_live.Filled();
 
-                        m_fxStackBuf.resize(n * 3);
-                        uint32_t div = (uint32_t)m_fxFilled;
-                        for (size_t i = 0; i < n * 3; i++)
-                            m_fxStackBuf[i] = (uint8_t)(m_fxAccum[i] / div);
-                        // Same metric, same window size, same feature: that
-                        // is what makes the stack number comparable with the
-                        // live one rather than merely adjacent to it.
+                        // The score is of the UNSHARPENED stack, by the same
+                        // metric and window as the live frame, so the two stay
+                        // comparable; sharpening would inflate it.
+                        m_liveMean8.resize(n * 3);
+                        ls::ToPreview8(m_live.Mean(), fw / 2, fh / 2, m_liveMean8.data(), fw, fh);
                         m_qlStack = raduk::core::QuickLookStacker::ScoreWindow(
-                            m_fxStackBuf.data(), (int)frame->width,
-                            (int)frame->height, m_ql.RefX(), m_ql.RefY());
+                            m_liveMean8.data(), fw, fh, m_ql.RefX(), m_ql.RefY());
+
+                        // Sharpening costs about 50 ms a pass at a 1280x960
+                        // crop on one core and ten times that at the full
+                        // sensor, so above a crop it runs at most four times
+                        // a second; the stack itself still takes every frame.
+                        const ULONGLONG now = GetTickCount64();
+                        const bool big = (size_t)(fw / 2) * (size_t)(fh / 2) > 400000;
+                        m_fxStackBuf.resize(n * 3);
+                        if (m_sharpen == 0) {
+                            m_fxStackBuf = m_liveMean8;
+                        } else if (!big || now - m_liveSharpenedAt >= 250 || m_fxFilled <= 1) {
+                            ls::Sharpen(m_live.Mean(), m_liveSharp, fw / 2, fh / 2, SharpenGains());
+                            ls::ToPreview8(m_liveSharp, fw / 2, fh / 2, m_fxStackBuf.data(), fw, fh);
+                            m_liveSharpenedAt = now;
+                        }
                     }
                 }
                 // Hold the last composed stack on skipped frames and held
@@ -1059,8 +1112,8 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
             if (m_ql.Learning()) {
                 swprintf(qb, 96, L"LIVE %.2f  learning...", m_qlLive);
             } else {
-                swprintf(qb, 96, L"LIVE %.2f  STACK %.2f  (%d)",
-                         m_qlLive, m_qlStack, m_fxFilled);
+                swprintf(qb, 96, L"LIVE %.2f  STACK %.2f  (%d)  %ls",
+                         m_qlLive, m_qlStack, m_fxFilled, SharpenLabel());
             }
             D2D1_RECT_F qRect = D2D1::RectF(px+pw-220, 154, px+pw-8, 168);
             m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
@@ -1669,6 +1722,9 @@ void PreviewRenderer::SetDisplayFX(DisplayFX fx) {
     // in under a second, so resetting costs nothing.
     m_ql.Reset();
     m_fxStackBuf.clear();
+    m_live.Configure(isStack(fx) ? ((fx == DisplayFX::Stack3) ? 3 : (fx == DisplayFX::Stack5) ? 5 : 10) : 10,
+                     m_liveExponential, m_liveAlpha);
+    m_live.Reset(0, 0);
     m_qlLive = m_qlStack = 0.0f; m_qlReason = "";
 
     if (isStack(fx) && m_frameWidth > 0 && m_frameHeight > 0) {
@@ -1677,10 +1733,11 @@ void PreviewRenderer::SetDisplayFX(DisplayFX fx) {
         size_t frameBytes = (size_t)m_frameWidth * m_frameHeight * 3;
         size_t accumBytes = (size_t)m_frameWidth * m_frameHeight * 3 * sizeof(uint32_t);
         // Allocate history slots and clear accumulator
-        for (int i = 0; i < m_fxN; i++) {
-            if (!m_fxFrames[i]) {
-                m_fxFrames[i] = new uint8_t[frameBytes]();
-            }
+        // Phase 183.1b: the ring lives in m_live now. Slot 0 and the
+        // accumulator stay allocated because the stack branch is gated on
+        // them; the other slots are no longer used.
+        if (!m_fxFrames[0]) {
+            m_fxFrames[0] = new uint8_t[frameBytes]();
         }
         if (!m_fxAccum) {
             m_fxAccum = new uint32_t[m_frameWidth * m_frameHeight * 3]();
@@ -1781,6 +1838,37 @@ cleanup:
     if (stream)  stream->Release();
     if (factory) factory->Release();
     return ok;
+}
+
+// ── Phase 183.1b: SAVE the live stack ─────────────────────────
+// Two files: a PNG of the stack as it is shown (sharpened, 8-bit, the
+// preview's size) and a 16-bit FITS of the stack UNSHARPENED at the
+// superpixel size, the one to process further. False with the reason.
+bool PreviewRenderer::SaveLiveStack(const std::wstring& pngPath, const std::string& fitsPath,
+                                    std::string& why) {
+    namespace ls = raduk::core::livestack;
+    const int fw = m_frameWidth, fh = m_frameHeight;
+    if (m_live.Filled() <= 0 || m_fxStackBuf.size() != (size_t)fw * fh * 3) {
+        why = "no live stack: press B until it reads STACK";
+        return false;
+    }
+    std::vector<uint16_t> img16;
+    ls::To16(m_live.Mean(), img16);
+    const auto bytes = ls::RgbFits16(img16, m_live.Width(), m_live.Height(), m_live.Filled(),
+                                     m_live.Exponential());
+    FILE* f = fopen(fitsPath.c_str(), "wb");
+    if (!f) { why = "cannot write " + fitsPath; return false; }
+    const bool wrote = fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+    if (fclose(f) != 0 || !wrote) { why = "writing " + fitsPath + " failed"; return false; }
+
+    // The PNG through the snapshot's own encoder: it writes m_rgbBuffer,
+    // so swap the stack in for the call and back out.
+    uint8_t* saved = m_rgbBuffer;
+    m_rgbBuffer = m_fxStackBuf.data();
+    const bool png = SaveSnapshotPNG(pngPath);
+    m_rgbBuffer = saved;
+    if (!png) { why = "the PNG could not be written"; return false; }
+    return true;
 }
 
 // ── DrawReticle ───────────────────────────────────────────────

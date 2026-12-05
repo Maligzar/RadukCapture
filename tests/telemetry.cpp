@@ -291,7 +291,7 @@ int main() {
         {
             Store st(std::move(rb), dir + "/spool", 77);
             ObservationRecord o; o.file = "x.ser"; o.target = "Jupiter"; o.frames = 10;
-            st.Post(SessionStart(77, "3.3.145", "sky"));
+            st.Post(SessionStart(77, "3.3.155", "sky"));
             st.Post(RunRow(o, SerializeObservation(o), 77));
             st.Post(RunRow(o, SerializeObservation(o), 77));   // replace, not a duplicate
             st.Post(DropRow("x.ser", "cam", DropReport{}, 77));

@@ -2,7 +2,9 @@
 
 **Foundations**
 - [Overview](Overview)
+- [Screenshots](Screenshots)
 - [Feature Status](Feature-Status)
+- [Hardware Compatibility](Hardware-Compatibility)
 - [Comparison With Other Software](Comparison-With-Other-Software)
 - [Getting Started](Getting-Started)
 - [Architecture Overview](Architecture-Overview)
@@ -27,12 +29,14 @@
 **Presentation**
 - [Rendering and UI](Rendering-and-UI)
 - [Telemetry and Dashboard](Telemetry-and-Dashboard)
+- [Security and Privacy](Security-and-Privacy)
 
 **Reference**
 - [Configuration Reference](Configuration-Reference)
 - [Emulator and Testing](Emulator-and-Testing)
 - [Operations Guide](Operations-Guide)
 - [Troubleshooting](Troubleshooting)
+- [Failure Modes](Failure-Modes)
 - [Code Map](Code-Map)
 - [Roadmap and Phase History](Roadmap-and-Phase-History)
 - [Glossary](Glossary)

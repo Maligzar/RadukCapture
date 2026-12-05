@@ -61,7 +61,7 @@ FilterHighNm=700
 |-----|---------|---------|
 | `PlateScaleArcsecPx` | 0.203 | **Nominal** image scale. Seeds overlays and the ASTAP FOV hint. **The correction loop never uses it** — see [Tracking](Tracking-and-Guiding) |
 | `GuideRateArcsecPerSec` | 7.5 | Assumed guide rate. Calibration **measures** the real one and warns if they disagree by more than 2× |
-| `DataRoot` | *(empty)* | Where the application keeps its own tree: captures, logs, profiles, data, and the crash log. Empty resolves at runtime, and the order is deliberate: an existing `D:\RadukCapture` is kept so the rig this was written on needs no edit and nothing moves, and only a machine that has no such directory falls back to the executable's own folder. Resolved once by [`src/core/Paths.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/Paths.h) |
+| `DataRoot` | *(empty)* | Where the application keeps its own tree: captures, logs, profiles, data, and the crash log. Empty resolves at runtime, and the order is deliberate: an existing `D:\RadukCapture` is kept so the rig this was written on needs no edit and nothing moves, and only a machine that has no such directory falls back to the executable's own folder. Resolved once by [`src/core/Paths.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/Paths.h) |
 | `TelemetryDir` | *(empty)* | Where `telemetry.db` lives, the database every recording, drop ledger, hourly seeing and RUNS baseline goes into and that is kept forever (phase 196). Empty means `<DataRoot>\telemetry`. Point it at a big local drive; a network folder is refused (SQLite can corrupt over a share) and rows then wait in `<DataRoot>\telemetry\spool`. The daily backup goes to `<DataRoot>\telemetry\backup`. The emulator never writes it |
 | `AscomProgId` | *(empty)* | Pin an ASCOM telescope driver by ProgID, skipping discovery. Empty discovers and prefers CPWI. Discovery refuses the simulators on purpose, so an unattended start cannot silently point at a pretend mount; naming one here is how the generic ASCOM path gets exercised indoors. Also the way to reach a driver this rig refuses by default, such as `ASCOM.DeviceHub.Telescope` to share the mount with PHD2, or `ASCOM.ASIMount.Telescope` on a rig that has one |
 | `MountPort` | *(empty)* | Pin a COM port. Empty means auto-detect; a stale value falls back to auto-detect rather than failing |
@@ -135,7 +135,7 @@ profile is a named set of settings for a target that you choose to load.
 ### Keys added in phases 134 to 145
 
 The full list, with every key, is the help file's
-[rig.ini reference](https://github.com/Maligzar/Raduk-Capture/blob/master/RadukCapture-Help.md#rigini-reference).
+[rig.ini reference](https://github.com/Maligzar/RadukCapture/blob/master/RadukCapture-Help.md#rigini-reference).
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -287,7 +287,7 @@ Focus Position, Limit Frames, File Prefix, Notes. Values are clamped to the
 hardware rails on save, then `Save()` + `LoadAll()` + combo refresh.
 
 Two safety mechanics in that dialog
-([`src/main.cpp:1614`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/main.cpp#L1614)):
+([`src/main.cpp:1614`](https://github.com/Maligzar/RadukCapture/blob/master/src/main.cpp#L1614)):
 `SetWindowSubclass` + `IsDialogMessageW` rather than a hand-rolled message
 loop, which never received `WM_COMMAND` and froze; and **both the main
 window and the panel** are `EnableWindow(FALSE)` for the modal duration,

@@ -21,7 +21,7 @@
 
 namespace raduk::core::logarchive {
 
-// 120 from 3.3.145 (phase 196.0): 30 launches could be one busy weekend.
+// 120 from 3.3.155 (phase 196.0): 30 launches could be one busy weekend.
 inline constexpr int kHistoryKeep = 120;
 inline constexpr const char* kPrefix = "raduk_log_";
 

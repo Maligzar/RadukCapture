@@ -494,10 +494,19 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             }
             return false;
         case 'X':
+            // Ctrl+Shift+X clears the alt-az pointing model (phase 176.6).
+            // A three-key chord, and main asks for it twice, because the
+            // points took a night of locks to collect.
+            if (shift && ModCtrl()) {
+                if (firstPress && m_onModelClear) m_onModelClear();
+                return true;
+            }
             if (firstPress && m_onPixelReadout) m_onPixelReadout();
             return true;
         case 'B':
-            if (firstPress && m_onFXCycle) m_onFXCycle();
+            // Phase 183.1b: Shift+B steps the live stack's sharpening.
+            if (shift) { if (firstPress && m_onSharpenCycle) m_onSharpenCycle(); }
+            else       { if (firstPress && m_onFXCycle)      m_onFXCycle();      }
             return true;
         case 'K':   // stacK the last recording in AutoStakkert
             // Phase 132.7: Ctrl+K is the command palette.
@@ -569,6 +578,13 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             //
             // The same chord stops it, so whoever started it does not
             // have to find a different key under pressure.
+            // Ctrl+M (phase 176.6): the pointing-model points on the sky
+            // maps, shown or hidden. Ctrl alone, so Ctrl+Shift+M stays
+            // the mosaic.
+            if (!shift && ModCtrl()) {
+                if (firstPress && m_onSkyModelToggle) m_onSkyModelToggle();
+                return true;
+            }
             if (shift) {
                 const bool ctrl = ModCtrl();
                 if (ctrl) {
@@ -599,6 +615,8 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             else       { if (m_onFocusFine)   m_onFocusFine(10);   }
             return true;
         case 'T':
+            // Phase 146.4: Ctrl+Shift+T is the throughput test (press twice).
+            if (shift && ModCtrl()) { if (firstPress && m_onThroughput) m_onThroughput(); return true; }
             // Shift+T is the temperature window; plain T stays fullscreen.
             if (shift) {
                 if (firstPress && m_onTemperatureToggle) m_onTemperatureToggle();
