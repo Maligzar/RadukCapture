@@ -1150,6 +1150,15 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
             }
         }
 
+        // Phase 188.1: seeing in arcseconds, in whatever mode rig.ini
+        // names; independent of the stack modes.
+        if (!m_seeingText.empty() && m_amberBrush) {
+            D2D1_RECT_F sRect = D2D1::RectF(px+pw-220, 186, px+pw-8, 200);
+            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+            m_renderTarget->DrawText(m_seeingText.c_str(), (UINT32)m_seeingText.size(),
+                                     m_hudFont, sRect, m_amberBrush);
+        }
+
         // Phase 26: Night Vision HUD label
         if (m_nightVision && m_redBrush) {
             D2D1_RECT_F nvRect = D2D1::RectF(px+pw-120, 106, px+pw-8, 120);

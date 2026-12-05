@@ -181,6 +181,7 @@ $Tests = @(
     @{ Name = "retro_ring"; Sources = @() }
     @{ Name = "collimation_donut"; Sources = @() }
     @{ Name = "seeing_arcsec"; Sources = @() }
+    @{ Name = "seeing_feed"; Sources = @() }
     @{ Name = "thermal_readiness"; Sources = @() }
     @{ Name = "transit_plan"; Sources = @() }
     @{ Name = "timing_check"; Sources = @() }
