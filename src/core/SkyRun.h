@@ -280,6 +280,17 @@ inline const std::vector<Group>& Groups() {
         {"moon",     "The Moon: the surface fine pass, the mosaic", Needs::Moon, kCamera | kFocuser | kMount, {18, 58}, 30},
         {"solve",    "A star field: plate scale, row order, pointing", Needs::StarField, kCamera | kMount | kSolver, {3, 15, 53}, 10},
         {"tracking", "Tracking: lock, hand jog, box change", Needs::BrightTarget, kCamera | kMount, {48, 49, 50}, 15},
+        // Phase 195.0: the sky self-test's own tests (core/SelfTest.h says
+        // which features each settles). Their steps come in 195.2 and
+        // 195.4; until then the controller lists them as not built yet.
+        {"stop",       "STOP under load: record until the buffer fills, then STOP", Needs::BrightTarget, kCamera, {}, 5},
+        {"align-lock", "PLANET LOCK after ALIGN, and the CENTROID view", Needs::BrightTarget, kCamera | kMount, {}, 10},
+        {"eaf-goto",   "EAF GO TO: five moves across the backlash, each read back", Needs::BrightTarget, kFocuser, {}, 4},
+        {"ae",         "Auto-exposure settles from three starts", Needs::AnyPlanet, kCamera, {}, 5},
+        {"seeing",     "The seeing score against frame sharpness", Needs::AnyPlanet, kCamera | kMount, {}, 4},
+        {"runs",       "RUNS: one short run that stops by its rule", Needs::AnyPlanet, kCamera | kMount, {}, 4},
+        {"as-handoff", "AutoStakkert handoff of a fresh recording", Needs::AnyPlanet, kCamera, {}, 3},
+        {"meridian",   "PLANET LOCK through the meridian", Needs::AnyPlanet, kCamera | kMount, {}, 25},
     };
     return g;
 }
@@ -379,6 +390,16 @@ struct Entry {
     // takes the group's status.
     std::vector<std::pair<int, Status>> itemStatus;
     double startSec = -1, endSec = -1;
+    // Phase 195.0, the self-test: the features (phase numbers) this test
+    // settles, its time cap (0: none), and which pass of the night it ran
+    // in (the all-night soak loops the list).
+    std::vector<std::string> phases;
+    double budgetSec = 0;
+    int cycle = 0;
+    // Phase 195.2: named checks inside one test, when one test settles
+    // two features (align-lock: the lock, and the CENTROID view), so a
+    // failure of one never fails the other's feature.
+    std::vector<std::pair<std::string, Status>> checks;
 };
 
 // The group's status from its items': any failed fails it; else any
@@ -398,8 +419,11 @@ inline Status OverallOf(const std::vector<std::pair<int, Status>>& items) {
 // not-available is decided now and kept in the list, with its reason, so
 // the results say what was not run and why. A group runs on one target:
 // the first that applies.
+//
+// keepOrder (phase 195.0, the self-test): the groups that apply run in the
+// order given, its priority, not by which target sets first.
 inline std::vector<Entry> MakePlan(const std::vector<std::string>& groupIds, const std::vector<Target>& targets,
-                                   unsigned devices, const Limits& l) {
+                                   unsigned devices, const Limits& l, bool keepOrder = false) {
     struct Cand { Entry e; double sets; };
     std::vector<Cand> run, rest;
     for (const std::string& id : groupIds) {
@@ -438,7 +462,8 @@ inline std::vector<Entry> MakePlan(const std::vector<std::string>& groupIds, con
                  : !otherWhy.empty() ? otherWhy : "no target tonight";
         rest.push_back({e, 0});
     }
-    std::stable_sort(run.begin(), run.end(), [](const Cand& a, const Cand& b) { return a.sets < b.sets; });
+    if (!keepOrder)
+        std::stable_sort(run.begin(), run.end(), [](const Cand& a, const Cand& b) { return a.sets < b.sets; });
     std::vector<Entry> out;
     for (auto& c : run) out.push_back(c.e);
     for (auto& c : rest) out.push_back(c.e);
@@ -467,18 +492,20 @@ class Supervisor {
 public:
     static constexpr double kRecheckCloudSec = 300;   // check the sky again every 5 minutes
 
-    void Begin(std::vector<Entry> plan, bool emulator) {
+    void Begin(std::vector<Entry> plan, bool emulator, const std::string& mode = "") {
         m_plan = std::move(plan);
         m_emulator = emulator;
+        m_mode = mode;
         m_idx = -1;
         m_parked = false;
+        m_ended = false;
         m_holding = false;
         m_stopReason.clear();
     }
 
     // The first step, or the next after a result.
     Action Next(double now) {
-        if (m_parked) return Action::Done;
+        if (m_parked || m_ended) return Action::Done;
         for (size_t i = (size_t)(m_idx + 1); i < m_plan.size(); i++) {
             if (m_plan[i].status == Status::Pending) {
                 m_idx = (int)i;
@@ -493,7 +520,8 @@ public:
 
     // The running group's own result: Passed, Collected or Failed.
     Action Result(Status outcome, const std::string& detail, std::vector<Measure> measures, double now,
-                  std::vector<std::pair<int, Status>> itemStatus = {}) {
+                  std::vector<std::pair<int, Status>> itemStatus = {},
+                  std::vector<std::pair<std::string, Status>> checks = {}) {
         Entry* e = Running();
         if (!e) return Action::None;
         if (outcome != Status::Passed && outcome != Status::Collected) outcome = Status::Failed;
@@ -505,9 +533,38 @@ public:
         e->detail = detail;
         e->measures = std::move(measures);
         e->itemStatus = std::move(itemStatus);
+        e->checks = std::move(checks);
         e->endSec = now;
         return Next(now);
     }
+
+    // Phase 195.0: the running test passed its time cap. It is not
+    // reached, never failed: running out of time says nothing about the
+    // feature. The next starts.
+    Action OverBudget(double now) {
+        Entry* e = Running();
+        if (!e) return Action::None;
+        char b[96];
+        std::snprintf(b, sizeof(b), "over its budget of %.0f min", e->budgetSec / 60.0);
+        e->status = Status::NotReached;
+        e->detail = b;
+        e->endSec = now;
+        return Next(now);
+    }
+
+    // Phase 195.0, the all-night soak: the list ended and another pass
+    // begins. The new entries are added after the old, which keep their
+    // results, and the next pending one starts.
+    Action Extend(std::vector<Entry> more, double now) {
+        if (m_parked) return Action::Done;
+        for (auto& e : more) m_plan.push_back(std::move(e));
+        m_stopReason.clear();
+        return Next(now);
+    }
+
+    // Phase 195.0, one test: the list ended and the tube stays where it is,
+    // for the owner to carry on. Results say it was not parked.
+    Action EndWithoutPark() { m_ended = true; return Action::Done; }
 
     // The target was lost: that test fails, and the next starts.
     Action TargetLost(const std::string& why, double now) {
@@ -588,6 +645,8 @@ public:
     bool ParkedDone() const { return m_parked; }
     const std::string& StopReason() const { return m_stopReason; }
     bool Emulator() const { return m_emulator; }
+    // "" for the sky run; "one", "hour" or "night" for the self-test (195.0).
+    const std::string& Mode() const { return m_mode; }
 
 private:
     Entry* Running() {
@@ -601,7 +660,8 @@ private:
     }
 
     std::vector<Entry> m_plan;
-    bool   m_emulator = false, m_parked = false, m_holding = false;
+    bool   m_emulator = false, m_parked = false, m_holding = false, m_ended = false;
+    std::string m_mode;
     int    m_idx = -1;
     double m_holdUntil = 0;
     std::string m_stopReason;
@@ -626,7 +686,11 @@ inline std::string JsonNum(double v, int prec = 4) {
 }
 
 inline std::string ResultsJson(const Supervisor& s, const std::string& night, const std::string& appVersion) {
-    std::string j = "{\n\"format\":\"raduk-sky-results\",\"version\":1,\"night\":" + JsonStr(night) +
+    // Version 2 (phase 195.0) is a self-test's: the mode, and each test's
+    // features, budget and pass of the night. A sky run still writes 1.
+    const bool v2 = !s.Mode().empty();
+    std::string j = std::string("{\n\"format\":\"raduk-sky-results\",\"version\":") + (v2 ? "2" : "1") +
+                    (v2 ? ",\"mode\":" + JsonStr(s.Mode()) : std::string()) + ",\"night\":" + JsonStr(night) +
                     ",\"app\":" + JsonStr(appVersion) + ",\"emulator\":" + (s.Emulator() ? "true" : "false") +
                     ",\"stopped\":" + JsonStr(s.StopReason()) + ",\"parked\":" + (s.ParkedDone() ? "true" : "false") +
                     ",\n\"tests\":[";
@@ -641,7 +705,16 @@ inline std::string ResultsJson(const Supervisor& s, const std::string& night, co
         for (size_t k = 0; k < e.itemStatus.size(); k++)
             j += (k ? "," : "") + std::string("\"") + std::to_string(e.itemStatus[k].first) + "\":" +
                  JsonStr(StatusText(e.itemStatus[k].second));
-        j += "},\"start\":" + JsonNum(e.startSec, 1) + ",\"end\":" + JsonNum(e.endSec, 1) + ",\"measures\":[";
+        j += "}";
+        if (v2) {
+            j += ",\"phases\":[";
+            for (size_t k = 0; k < e.phases.size(); k++) j += (k ? "," : "") + JsonStr(e.phases[k]);
+            j += "],\"budget_s\":" + JsonNum(e.budgetSec, 0) + ",\"cycle\":" + std::to_string(e.cycle) + ",\"checks\":{";
+            for (size_t k = 0; k < e.checks.size(); k++)
+                j += (k ? "," : "") + JsonStr(e.checks[k].first) + ":" + JsonStr(StatusText(e.checks[k].second));
+            j += "}";
+        }
+        j += ",\"start\":" + JsonNum(e.startSec, 1) + ",\"end\":" + JsonNum(e.endSec, 1) + ",\"measures\":[";
         for (size_t k = 0; k < e.measures.size(); k++) {
             const Measure& m = e.measures[k];
             j += (k ? "," : "") + std::string("{\"item\":") + std::to_string(m.item) + ",\"what\":" + JsonStr(m.what) +

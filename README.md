@@ -278,7 +278,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 53 |
+| Emulator-tested | 54 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -287,6 +287,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 195 | The sky self-test: one feature, all in an hour, or all night | Emulator-tested | NEW | gated 2 |
 | 194 | Focus by ear | Emulator-tested | NEW | gated 1 |
 | 193 | The apparition ledger | Emulator-tested | NEW | gated 1 |
 | 192 | WinJUPOS-ready packaging | Emulator-tested | NEW | gated 1 |
