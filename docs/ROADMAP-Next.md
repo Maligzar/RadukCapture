@@ -2680,8 +2680,8 @@ this round:
   (the lowest reading per window) instead. Once, from minute 192 to 201,
   memory stayed at the recording level for ten samples instead of one.
   Report: `reports\soak_20261129_115408.txt`.
-- **Uranus has no ALIGN option** (the owner, 2026-11-24; noted, not yet
-  coded). The ALIGN list that feeds the pointing map offers bright stars
+- **Uranus has no ALIGN option** (the owner, 2026-11-24). **Done 3.3.129**:
+  Uranus and Neptune are in the ALIGN list (Mercury is not; ask if wanted). The ALIGN list that feeds the pointing map offers bright stars
   and some planets but not Uranus, so a night spent on Uranus cannot add
   points to the map or improve its accuracy. Wanted: any solar-system
   target the app can compute (Uranus, Neptune, and the rest) offered for
