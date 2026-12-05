@@ -54,6 +54,15 @@ estimates.
 in the tuning, not the code:** every round of 183.4 needs real recordings, and
 the sky decides when those come.
 
+**The fixed test set (183.3).** Three to five recordings chosen from the
+owner's existing captures (`captures\` under the RadukCapture root on
+StarMachine; the owner, 2026-12-05: the data is already there): Jupiter,
+Saturn or Mars, and the Moon, across good and poor seeing. Each keeps its raw
+SER, its AutoStakkert result and that night's seeing figure. The set is never
+trimmed by a retention rule and never moved off the fast tier for good, and
+every change to the stacker re-stacks all of it, so a better number means a
+better stacker, not a better night. New nights add to it; nothing leaves it.
+
 **Gate G1 now sets the order, not whether.** Stacking is a goal, so 183.4 is
 built either way. G1 decides whether it comes straight after 183.3 (QUICK
 STACK loses visibly to AutoStakkert) or after the planetary release's other
