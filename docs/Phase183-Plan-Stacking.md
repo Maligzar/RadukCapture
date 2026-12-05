@@ -63,6 +63,20 @@ trimmed by a retention rule and never moved off the fast tier for good, and
 every change to the stacker re-stacks all of it, so a better number means a
 better stacker, not a better night. New nights add to it; nothing leaves it.
 
+The first set, chosen 2026-12-05 from the owner's listing of `captures\`
+(all from the night of 2026-11-23/24, local time):
+
+| Target | File | Size | Why |
+|---|---|---|---|
+| Saturn | `2026-11-24-0345_0-Saturn_20261123_204423_Light_1280x960_16bit_0001.ser` | 19.2 GB | The larger ROI: a disc with rings, 16-bit |
+| Saturn | `2026-11-24-0548_7-Saturn_20261123_224503_Light_640x480_16bit_0001.ser` | 40.6 GB | Two hours later in the same night: the seeing changed, the target did not |
+| Jupiter | `2026-11-24-0946_6-Jupiter_20261124_024456_Light_640x480_16bit_0001.ser` | 24.9 GB | Belt detail across a large disc, where multi-point should matter most |
+| Moon | `2026-11-24-0442_0-Moon__20261123_214001_Light_1280x960_8bit_0001.ser` | 30.4 GB | A full field: surface registration (`SurfaceLock`), not a centroid |
+| Moon | `2026-11-24-0423_2-Moon__20261123_212259_Light_3840x2160_8bit_0001.ser` | 7.7 GB | Full sensor: the cost of stacking at 3840x2160 |
+
+Gaps: one night only, and no Mars. A second night (the 2026-11-21 Saturn or
+2026-11-07 recordings, if they are on the slow drive) is the first addition.
+
 **Gate G1 now sets the order, not whether.** Stacking is a goal, so 183.4 is
 built either way. G1 decides whether it comes straight after 183.3 (QUICK
 STACK loses visibly to AutoStakkert) or after the planetary release's other

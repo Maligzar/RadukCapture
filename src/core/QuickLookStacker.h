@@ -35,6 +35,8 @@ struct QuickLookVerdict {
     bool        admit  = false;
     int         dx     = 0;      // shift to apply, BUFFER pixels, always even
     int         dy     = 0;
+    float       fdx    = 0.0f;   // the same shift unrounded (phase 183.1's sub-pixel stack)
+    float       fdy    = 0.0f;
     float       score  = 0.0f;   // this frame's normalised score
     const char* reason = "";     // why it was not admitted
 };
@@ -255,6 +257,8 @@ public:
         v.admit = true;
         v.dx = dx;
         v.dy = dy;
+        v.fdx = m_refX - ccx;
+        v.fdy = m_refY - ccy;
         m_refX += REF_ALPHA * (ccx - m_refX);
         m_refY += REF_ALPHA * (ccy - m_refY);
         m_admitted++;
