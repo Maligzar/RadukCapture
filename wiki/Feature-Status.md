@@ -8,7 +8,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 44 |
+| Emulator-tested | 45 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -17,6 +17,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 186 | Retro-record: the last minutes kept in RAM | Emulator-tested | NEW | gated 1 |
 | 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested | NEW | gated 1 |
 | 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested | NEW | gated 2 |
 | 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 1, written 1 |
