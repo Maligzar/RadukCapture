@@ -288,7 +288,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Emulator-tested | NEW | gated 1 |
-| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested | NEW | gated 2, written 1 |
+| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested | NEW | gated 2, written 2 |
 | 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 1, written 1 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |

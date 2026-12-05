@@ -291,6 +291,9 @@ inline const std::vector<Group>& Groups() {
         {"runs",       "RUNS: one short run that stops by its rule", Needs::AnyPlanet, kCamera | kMount, {}, 4},
         {"as-handoff", "AutoStakkert handoff of a fresh recording", Needs::AnyPlanet, kCamera, {}, 3},
         {"meridian",   "PLANET LOCK through the meridian", Needs::AnyPlanet, kCamera | kMount, {}, 25},
+        // Phase 183: the live stack on a locked planet, then a recording
+        // replayed through it (core/StackReplay.h).
+        {"stack",      "Live stack: STACK 10 sharpened, SAVE, and a 30 s replay", Needs::AnyPlanet, kCamera | kMount, {6}, 4},
     };
     return g;
 }

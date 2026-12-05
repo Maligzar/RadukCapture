@@ -50,6 +50,10 @@ estimates.
 | 183.7 | Fast tier to slow tier, verified (below): a background mover from the capture drive to the archive drive, verify then free, paused while REC is armed; a warning when the capture folder is on the slow tier; tonight's free space as runs | 2 | 3.5, beside 183.2 | A night's recordings land on the slow tier, verified, with the fast tier freed and no frame dropped |
 | 183.6 | Speed, and a second route: threads and SIMD; a `siril-cli mpp` runner beside the AutoStakkert one once Siril ships multi-point (documented for 1.5; 1.4.3 is the newest release found) | 2 | after 3.5 | A 4K-frame SER stacked in AutoStakkert's time or better |
 
+**In the sky self-test (183.8, 3.3.146).** A "stack" test runs 183.0 and
+183.1 unattended on a locked planet, so every clear night measures them with
+no one at the scope (phase 195's 1 HOUR and NIGHT modes, and ONE).
+
 183.0 to 183.3 and 183.7 is about 9 sessions; through 183.7 about 18. **The months are
 in the tuning, not the code:** every round of 183.4 needs real recordings, and
 the sky decides when those come.

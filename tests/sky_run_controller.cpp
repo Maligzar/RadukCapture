@@ -74,6 +74,12 @@ struct Rig {
     double fps = 98, expectedFps = 100;
     int    exposureUs = 4000, gain = 300, saves = 0, restores = 0;
     std::vector<std::pair<int, int>> ladder;   // (exposure us, gain) each recording started at
+    // phase 183: the live stack and the replay
+    int    stackDepth = 0, stackSharpen = 0, stackSets = 0, stackFillsBy = 1;   // frames admitted per tick
+    double stackOn = -1, liveScore = 0.10, stackScore = 0.13;
+    bool   stackSaveFails = false, replayFails = false;
+    std::string replayedFile;
+    double replayDoneAt = -1;
     // the sky and the devices
     bool   cloudy = false;
     std::string stalled;
@@ -180,6 +186,7 @@ struct Rig {
                 recOut.unexplained = recLen == 60 ? throughputUnexplained : 0;
                 recOut.effectiveFps = fps; recOut.expectedFps = expectedFps;
                 recOut.why = recStopped ? "stopped" : "";
+                recOut.file = "D:\\captures\\run" + std::to_string(recSeq) + ".ser";
                 recEnds = -1;
             }
             seq = recSeq; o = recOut;
@@ -192,6 +199,24 @@ struct Rig {
         // Brighter with exposure and gain; the gain's units are this
         // camera's (0.1 dB here), which the run must not assume.
         h.highlightFrac = [this] { return std::min(1.0, exposureUs / 1000.0 * std::pow(10.0, gain / 200.0) * 0.01); };
+        h.setLiveStack = [this](int depth, int sharpen) { stackDepth = depth; stackSharpen = sharpen; stackSets++; stackOn = depth ? now : -1; return true; };
+        h.liveStackStats = [this](double& live, double& stack, int& filled, bool& learning) {
+            const double t = stackOn >= 0 ? now - stackOn : 0;
+            learning = t < 2;
+            live = stackDepth ? liveScore : 0;
+            filled = stackDepth ? std::min(stackDepth, (int)(t * 2) * stackFillsBy) : 0;
+            stack = filled ? stackScore : 0;
+        };
+        h.saveLiveStack = [this](std::string& files, std::string& why) {
+            if (stackSaveFails) { why = "no live stack"; return false; }
+            files = "x_stack.png, x_stack.fits"; return true;
+        };
+        h.startStackReplay = [this](const std::string& ser, std::string&) { replayedFile = ser; replayDoneAt = now + 20; return true; };
+        h.stackReplayResult = [this](bool& done, StackReplayOutcome& o) {
+            done = replayDoneAt >= 0 && now >= replayDoneAt;
+            o.ok = !replayFails; o.why = replayFails ? "read failed at frame 12" : "";
+            o.medianSingle = 0.10; o.bestSingle = 0.15; o.livePeak = 0.14; o.global = 0.145; o.report = "stack_replay x.ser";
+        };
         h.log = [this](const std::string& s) { log.push_back(s); };
         h.writeResults = [this](const std::string& j) { results = j; };
         return h;
@@ -547,6 +572,54 @@ int main() {
             Check(c.phase() == SkyRunController::Phase::Done && !r.parkCalled && rd.Parse(root) && !root.Get("parked")->b &&
                   root.Get("mode")->s == "one", "and leaves the tube where it is: not parked, results written");
         }
+        // Phase 183: the stack test. Passed when the ring fills, the stack
+        // beats the typical live frame, SAVE works and the replay runs; the
+        // display goes back to NORMAL however it ends.
+        {
+            Rig r;
+            SkyRunController c;
+            const st::Schedule sch = st::MakeSchedule(st::Mode::One, "stack", built);
+            c.SetShape(shapeFor(st::Mode::One, sch));
+            Start(c, r, sch.run);
+            RunNight(c, r, 3000);
+            const sr::Entry* e = Find(c, "stack");
+            Check(e && e->status == sr::Status::Passed, "stack: passed on a good night", e ? e->detail : "");
+            Check(r.stackSharpen == 0 && r.stackDepth == 0 && r.stackSets >= 2, "STACK 10 at MED, then back to NORMAL");
+            Check(r.replayedFile == "D:\\captures\\run1.ser", "the 30 s recording was the one replayed", r.replayedFile);
+            bool collected = false;
+            if (e) for (const auto& [n, s] : e->itemStatus) if (n == 6 && s == sr::Status::Collected) collected = true;
+            Check(collected, "item 6 is collected for the owner, never passed by the machine");
+        }
+        {
+            Rig r; r.stackScore = 0.08;   // a stack that scores below the live frame
+            SkyRunController c;
+            c.SetShape(shapeFor(st::Mode::One, st::MakeSchedule(st::Mode::One, "stack", built)));
+            Start(c, r, {"stack"});
+            RunNight(c, r, 3000);
+            const sr::Entry* e = Find(c, "stack");
+            Check(e && e->status == sr::Status::Failed && e->detail.find("did not score above") != std::string::npos,
+                  "stack: a stack no better than one frame fails, and says so", e ? e->detail : "");
+        }
+        {
+            Rig r; r.stackFillsBy = 0;   // nothing admitted
+            SkyRunController c;
+            c.SetShape(shapeFor(st::Mode::One, st::MakeSchedule(st::Mode::One, "stack", built)));
+            Start(c, r, {"stack"});
+            RunNight(c, r, 3000);
+            const sr::Entry* e = Find(c, "stack");
+            Check(e && e->status == sr::Status::Failed && e->detail.find("0 of 10") != std::string::npos && r.stackDepth == 0,
+                  "stack: an empty ring fails after a minute, display back to NORMAL", e ? e->detail : "");
+        }
+        {
+            Rig r; r.replayFails = true;
+            SkyRunController c;
+            c.SetShape(shapeFor(st::Mode::One, st::MakeSchedule(st::Mode::One, "stack", built)));
+            Start(c, r, {"stack"});
+            RunNight(c, r, 3000);
+            const sr::Entry* e = Find(c, "stack");
+            Check(e && e->status == sr::Status::Failed && e->detail.find("replay failed") != std::string::npos,
+                  "stack: a failed replay fails the test", e ? e->detail : "");
+        }
         // A test past its cap is not reached, never failed, and the next starts.
         {
             Rig r; r.afNeverEnds = true;
@@ -582,7 +655,9 @@ int main() {
                 if (e.status == sr::Status::NotAvailable) notAvail++;
             }
             Check(cycles >= 2, "NIGHT loops the tests", std::to_string(cycles) + " passes");
-            Check(notAvail == (int)st::Catalog().size() - 2, "what cannot run is said once, not every pass", std::to_string(notAvail));
+            int builtCount = 0;
+            for (const auto& t : st::Catalog()) if (SkyRunController::Built(t.id)) builtCount++;
+            Check(notAvail == (int)st::Catalog().size() - builtCount, "what cannot run is said once, not every pass", std::to_string(notAvail));
             Check(c.phase() == SkyRunController::Phase::Done && r.parkCalled && c.Supervisor().StopReason() == "the dark window closed",
                   "and parks when the dark window closes", c.Supervisor().StopReason());
         }

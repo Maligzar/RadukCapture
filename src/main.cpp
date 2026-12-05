@@ -6412,6 +6412,65 @@ static int RunApp(bool useEmulator) {
         if (!lastAnalysis.valid || !lastAnalysis.targetFound) return NAN;
         return lastAnalysis.targetHighlightDN / 255.0;   // phase 140.1: the target's own highlight
     };
+    // Phase 183: the stack test. The live stack is the preview's STACK
+    // mode; the replay runs core/StackReplay.h on its own thread, because a
+    // 30 s recording is thousands of frames and the UI thread drives the run.
+    skyHooks.setLiveStack = [&](int depth, int sharpen) {
+        using raduk::gui::DisplayFX;
+        preview.SetDisplayFX(depth <= 0 ? DisplayFX::Normal : depth <= 3 ? DisplayFX::Stack3
+                             : depth <= 5 ? DisplayFX::Stack5 : DisplayFX::Stack10);
+        while (preview.SharpenLevel() != (sharpen & 3)) preview.CycleSharpen();
+        wchar_t wbuf[32]; swprintf(wbuf, 32, L"[FX] %s", preview.DisplayFXLabel());
+        controls.SetFXLabel(wbuf);
+        return true;
+    };
+    skyHooks.liveStackStats = [&](double& live, double& stack, int& filled, bool& learning) {
+        live = preview.QuickLookLive(); stack = preview.QuickLookStack();
+        filled = preview.LiveStackFrames(); learning = preview.QuickLookLearning();
+    };
+    skyHooks.saveLiveStack = [&](std::string& files, std::string& why) {
+        SYSTEMTIME st; GetLocalTime(&st);
+        char base[512];
+        snprintf(base, sizeof base, "%s\\selftest_%04d%02d%02d_%02d%02d%02d", controls.GetOutputDir().c_str(),
+                 st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+        const std::string fits = std::string(base) + "_stack.fits", png = std::string(base) + "_stack.png";
+        if (!preview.SaveLiveStack(toWide(png), fits, why)) return false;
+        files = png + ", " + fits;
+        return true;
+    };
+    struct SkyReplay { std::mutex mx; bool running = false, done = false; raduk::app::StackReplayOutcome out; };
+    static SkyReplay skyReplay;   // static: the worker may outlive a stopped run
+    skyHooks.startStackReplay = [&](const std::string& ser, std::string& why) {
+        {
+            std::lock_guard<std::mutex> lk(skyReplay.mx);
+            if (skyReplay.running) { why = "a replay is already running"; return false; }
+            skyReplay.running = true; skyReplay.done = false; skyReplay.out = {};
+        }
+        std::thread([ser] {
+            namespace sr = raduk::core::stackreplay;
+            const sr::Options opt;
+            const sr::Result r = sr::Run(ser, opt);
+            raduk::app::StackReplayOutcome o;
+            o.ok = r.ok; o.why = r.error;
+            o.medianSingle = r.medianSingle; o.bestSingle = r.bestSingle;
+            o.livePeak = r.livePeak; o.global = r.global;
+            o.frames = (long long)r.frames; o.admitted = (long long)r.admitted;
+            o.report = sr::Report(r, ser, opt);
+            if (r.ok) {
+                std::string base = ser;
+                if (base.size() > 4) base.erase(base.size() - 4);
+                std::ofstream(base + ".replay.csv") << sr::Csv(r);
+                sr::WritePpm(base + ".replay-global-stack.ppm", r.globalRgb, r.width, r.height);
+            }
+            std::lock_guard<std::mutex> lk(skyReplay.mx);
+            skyReplay.out = o; skyReplay.done = true; skyReplay.running = false;
+        }).detach();
+        return true;
+    };
+    skyHooks.stackReplayResult = [&](bool& done, raduk::app::StackReplayOutcome& out) {
+        std::lock_guard<std::mutex> lk(skyReplay.mx);
+        done = skyReplay.done; out = skyReplay.out;
+    };
     skyRun.SetHooks(skyHooks);
     // Phase 195.0: the sky self-test is the same run with a shape
     // (core/SelfTest.h): "hour", "night" or "one:<test>" from the window or
