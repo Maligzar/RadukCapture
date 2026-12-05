@@ -1,6 +1,6 @@
 # Planetary capture ranked: where language actually decides
 
-> **Snapshot of 18 October 2026.** What the project did with these findings, and RadukCapture rescored at 5.95, is in [Progress since 18 October 2026](#progress-since-18-october-2026-re-checked-5-december-2026) at the end.
+> **Snapshot of 18 October 2026.** What the project did with these findings, and RadukCapture rescored at 5.75, is in [Progress since 18 October 2026](#progress-since-18-october-2026-re-checked-5-december-2026) at the end.
 
 For the high-frame-rate planetary workload RadukCapture actually serves, the ranking is **SharpCap, then FireCapture, then ASICap, then RadukCapture** — and N.I.N.A. and Sequence Generator Pro do not belong in that ranking at all, because N.I.N.A.'s tree contains no SER or AVI writer of any kind and SGPro's own vendor FAQ states it "is not currently compatible with planetary or video cameras" ([FileTypeEnum.cs](https://github.com/isbeorn/nina/blob/develop/NINA.Core/Enum/FileTypeEnum.cs), [SGPro FAQ](https://www.sequencegeneratorpro.com/faq_category/sgpro-help/)). The language-and-runtime question that motivates much of this comparison produces a negative result that has to be carried honestly: across every practitioner thread, bug report and vendor statement gathered, **not one attributes an astronomy-capture frame drop to garbage collection**. Every documented cause is USB link bandwidth, cable or hub topology, sustained disk write throughput, software buffer depth, ROI size, or CPU saturation during save. The commonly repeated interop objection fails on arithmetic too: a P/Invoke call measured at **~46 ns** and a JNI call at **~22–65 ns** are 0.001–0.005% of the **5,000,000 ns** frame budget at 200 fps. Where language choice *does* decide outcomes is narrower and more specific than folklore assumes — cross-platform reach, the measured gulf between GDI+ at **32 fps** and Direct2D at **415 fps** in Microsoft's own test, the memory-safety posture of a C++ application running a hand-rolled network listener, and the size of the pool of people who could ever contribute. RadukCapture's honest position in that field is fourth of four: its capture architecture and its correctness discipline are genuinely good, its device breadth (one camera, one focuser, one mount family), its distribution (none) and its licence (PolyForm Noncommercial, not open source) are not, and its headline throughput numbers are still emulator-derived rather than measured against real silicon over real USB.
 
@@ -145,7 +145,7 @@ Five of the seven ranking recommendations were acted on, and the work since
 has been enormous: phases 101 to 182, the source tree grown from 44,754 lines
 in 100 files to **105,978 lines in 288 files**, and the test bench from 13
 tests to **200 `.cpp` files in `tests/`, run by CI on `windows-latest`**. The weighted score
-moved from **5.15 to roughly 5.95**, which is still fourth, now 0.10 behind
+moved from **5.15 to 5.75**, which is still fourth, now 0.30 behind
 ASICap's October score. It moved less than the October projection of about
 7 for one reason: the two recommendations that carried the most points were
 the ones that did not require code, and neither happened. The real camera
@@ -160,7 +160,7 @@ and untested, 13 planned).
 
 | # | October recommendation | What it became | Evidence in `PHASE-STATUS.md` | Still owes |
 |---|---|---|---|---|
-| 1 | Measure the real camera over real USB | Phase 146. The drop ledger (`DropLedger.h`) and `ser_drop_audit` now account for every frame not kept: SDK drops, frames skipped by choice, buffer overruns, and timestamp gaps | `PLANNED`; 146.0 and 146.1 `WRITTEN` 2026-11-13 (3.3.3) | **146.2, the owner's indoor runs.** No sky needed: a capped camera at 0.1 ms |
+| 1 | Measure the real camera over real USB | First real-USB evidence: 20,374 frames from the ASI678MC across three runs on 2026-11-08, 0 dropped, 0 timestamp gaps, but every run exposure-limited at 22 to 31 MB/s, about a tenth of the camera's ceiling (`docs/QUALIFICATION.md`). Phase 146: the drop ledger (`DropLedger.h`) and `ser_drop_audit` now account for every frame not kept: SDK drops, frames skipped by choice, buffer overruns, and timestamp gaps | `PLANNED`; 146.0 and 146.1 `WRITTEN` 2026-11-13 (3.3.3) | **146.2, the owner's indoor runs.** No sky needed: a capped camera at 0.1 ms |
 | 2 | `ICamera` and `IFocuser`, and open the generic ASCOM path | P5.2: both interfaces exist and are load-bearing; `CaptureThread` names no vendor type. P5.3: the refusal list is a default and `AscomProgId` pins any driver past it. Phases 149 (any ZWO camera), 159 (QHY), and 160 (Player One) planned | P5.2 and P5.3 `GATED (bench) 2026-10-30`, green under MSVC by the owner's report | A second camera backend actually running. The seam is permitted, not demonstrated |
 | 3 | Installer and tagged releases; remove `D:/` paths and the CMake 4.2 floor | P5.4 paths half: one root in `Paths.h`. P5.5: floor lowered to CMake 3.21 by building. Phase 179: old releases deleted, `v3.3.125-alpha.1` published 2026-11-29 as a source-only pre-release | P5.4 `PARTIAL - GATED (bench)`; P5.5 `MEASURED (bench) 2026-10-25`; 179 A1 to A3 done | The installer, and any binary attached to a release |
 | 4 | Relicense to MPL-2.0 or dual-license | Decided by the owner: PolyForm Noncommercial stays. Phase 179 also rules out outside code contributions | P5.7 `DECIDED 2026-11-01` | Nothing. Closed by choice, not left open |
@@ -224,27 +224,31 @@ because a FITS writer exists.
 
 ### RadukCapture rescored, competitors held at October values
 
+These scores match the companion rescore done the same day, which applied
+one rule throughout: work that is emulator-tested or written but untested
+does not raise throughput or hardware. Half points are used only where a
+whole point would overstate the evidence.
+
 | Criterion (weight) | Oct 18 | Dec 5 | Why it moved, or did not |
 |---|---:|---:|---|
-| Throughput (25) | 6 | 6 | Drop accounting is far better, but there is still no real-camera number. Accounting is not evidence |
-| Output (20) | 8 | 9 | Mid-exposure timestamps (unique in this field if they survive WinJUPOS), a FITS cube with per-frame `MJD_MID`, and an honest per-run drop ledger. Bench evidence, as the October 8 was |
+| Throughput (25) | 6 | 6 | Real-USB runs now exist with zero loss, but all were exposure-limited, so the ceiling is unmeasured. October called the 6 generous; it is now about right |
+| Output (20) | 8 | 8.5 | Mid-exposure timestamps (unique in this field), a FITS cube with per-frame `MJD_MID`, and an honest drop ledger. Not 9: no AVI or TIFF yet, and the midpoint assumes frame arrival equals end of exposure, an offset nobody has measured |
 | Planetary depth (15) | 7 | 8 | ROI following, surface lock, derotation limit, seeing-aware autorun, two-stage autofocus, RGB align, lunar mosaics, and a night planner. Held below SharpCap and FireCapture's 9 because none of it is sky-proven and two field reports (167, 168) found real defects |
-| Hardware (15) | 1 | 3 | Generic ASCOM opens essentially any mount. Cameras and focusers have the seam but still one brand each |
+| Hardware (15) | 1 | 2 | Interfaces and a generic ASCOM path are real architecture, but what has run is still one camera, one focuser, and one mount. The point partly corrects October's ASCOM error rather than rewarding new evidence |
 | Distribution (15) | 1 | 2 | Paths fixed, CMake 3.21, CI, a version on every PR, a public alpha tag. No installer and no binary |
-| Language (10) | 7 | 7 | The network listener is now fuzzed and authenticated, which answers this report's sharpest memory-safety point. Contribution pool closed by choice |
-| **Weighted** | **5.15** | **5.95** | Fourth. ASICap 6.05, FireCapture 7.50, SharpCap 8.25, all as of October |
+| Language (10) | 7 | 7.5 | The network listener is now fuzzed and authenticated, which answers this report's sharpest memory-safety point. Still Windows-only by design |
+| **Weighted** | **5.15** | **5.75** | Fourth. ASICap 6.05, FireCapture 7.50, SharpCap 8.25, all as of October |
 
-The rescore is an inference applied to the October rubric, not a new
-measurement, and its confidence is medium. The two judgment calls that
-matter most are output at 9 (it rests on bench gates) and hardware at 3
-(it credits a generic ASCOM path that is gated on the bench but has not run
-against a second real mount).
+This is the October rubric applied by judgment, not a new measurement, and
+its confidence is medium. The weakest call is output at 8.5, which rests on
+bench gates and an unmeasured timing offset.
 
 ### What moves the ranking now
 
 1. **Run phase 146.2 indoors.** It needs an evening, not a clear night. A
    clean FULL RAW8 result moves throughput from 6 toward 8 and is worth
-   +0.5 on its own, enough to pass ASICap's October score.
+   +0.5 on its own, enough to pass ASICap's October score. If the camera holds
+   full-sensor RAW8 at the USB ceiling with zero drops, 9 is defensible.
 2. **Attach a binary to the alpha release.** Even a signed zip with no
    installer moves distribution, and the PolyForm decision does not cap it:
    SharpCap is proprietary and scores 9 here. The license limits who can

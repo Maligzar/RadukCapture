@@ -24,7 +24,7 @@ judgment about quality: see
 > puts them under evidentiary pressure. The coherence argument survives.
 > The competitive position does not.
 
-> **Progress, 5 December 2026:** RadukCapture rescored at roughly **5.95**,
+> **Progress, 5 December 2026:** RadukCapture rescored at **5.75**,
 > still fourth. See [What has changed since this was written](#what-has-changed-since-this-was-written).
 
 Researched **18 October 2026**, and the competitors not re-checked since: read every
@@ -495,8 +495,8 @@ tag `v3.3.125-alpha.1`). Evidence levels are quoted from
 `docs/PHASE-STATUS.md`. **The competitors were not re-researched**, so
 their scores are still October's.
 
-**The score moved from 5.15 to roughly 5.95, still fourth**, now 0.10
-behind ASICap. Five of the seven recommendations were acted on, but the two
+**The score moved from 5.15 to 5.75, still fourth**, now 0.30 behind
+ASICap. Five of the seven recommendations were acted on, but the two
 worth the most points were the two that needed no code, and neither
 happened: the real camera is still unmeasured over real USB, and there is
 still no installer or binary. Most of the work since went into planetary
@@ -506,7 +506,7 @@ rig-tested, 41 emulator-tested, 35 written and untested, 13 planned).
 
 | # | Recommendation | What it became | Evidence | Still owes |
 |---|---|---|---|---|
-| 1 | Measure the real camera | Phase 146: a drop ledger and `ser_drop_audit` account for every frame not kept | 146.0 and 146.1 `WRITTEN` (3.3.3) | **146.2, the owner's indoor runs.** No sky needed |
+| 1 | Measure the real camera | 20,374 real-USB frames on 2026-11-08 with zero loss, all exposure-limited at 22 to 31 MB/s (`docs/QUALIFICATION.md`). Phase 146: a drop ledger and `ser_drop_audit` account for every frame not kept | 146.0 and 146.1 `WRITTEN` (3.3.3) | **146.2, the owner's indoor runs.** No sky needed |
 | 2 | Camera and focuser interfaces; generic ASCOM | P5.2 `ICamera`/`IFocuser` load-bearing; P5.3 `AscomProgId` pins any driver. QHY (159) and Player One (160) planned | `GATED (bench) 2026-10-30` | A second camera brand actually running |
 | 3 | Installer, releases, paths, CMake floor | Paths through `Paths.h`; CMake 3.21; old releases deleted and `v3.3.125-alpha.1` published 2026-11-29 as a source-only pre-release | P5.4 `PARTIAL`; P5.5 `MEASURED (bench)`; phase 179 A1-A3 | The installer, and a binary on a release |
 | 4 | Relicense | The owner kept PolyForm Noncommercial | P5.7 `DECIDED 2026-11-01` | Nothing; closed by choice |
@@ -524,15 +524,17 @@ a guide camera are unchanged.
 
 | Criterion (weight) | Oct 18 | Dec 5 | Why |
 |---|---:|---:|---|
-| Throughput (25) | 6 | 6 | Better accounting, still no real-camera number |
-| Output (20) | 8 | 9 | Midpoint stamps, FITS cube, drop ledger; bench evidence |
+| Throughput (25) | 6 | 6 | Real-USB runs with zero loss, but exposure-limited; the ceiling is unmeasured |
+| Output (20) | 8 | 8.5 | Midpoint stamps, FITS cube, drop ledger; no AVI or TIFF, timing offset unmeasured |
 | Planetary depth (15) | 7 | 8 | Many new aids, none sky-proven; two field reports found defects |
-| Hardware (15) | 1 | 3 | Generic ASCOM for mounts; one camera and focuser brand |
+| Hardware (15) | 1 | 2 | Interfaces and generic ASCOM exist; one camera, focuser, and mount have run |
 | Distribution (15) | 1 | 2 | Paths, CMake, CI, alpha tag; no installer or binary |
-| Language (10) | 7 | 7 | Network listener fuzzed and authenticated |
-| **Weighted** | **5.15** | **5.95** | |
+| Language (10) | 7 | 7.5 | Network listener fuzzed and authenticated |
+| **Weighted** | **5.15** | **5.75** | |
 
-That rescore applies the October rubric by judgment rather than measuring
+That rescore matches the companion rescore of the same day, whose rule is
+that emulator-tested or untested work does not raise throughput or
+hardware. It applies the October rubric by judgment rather than measuring
 anything new, so read it with medium confidence. The full mapping, and the
 corrections below, are in `reports/Astronomy capture software comparison.md`
 under "Progress since 18 October 2026".
