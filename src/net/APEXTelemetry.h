@@ -135,7 +135,8 @@ struct APEXTelemetry {
 
     // ── Phase 163: the night plan for planets and stars. `nightplan_rows`
     // is one row a visit, then one a target not planned, joined by ';';
-    // each row is "slew|runs|target|why|state". The two lists are names
+    // each row is "slew|runs|target|why|state|visit" (182.2: visit is the
+    // plan's visit number from 1, for SET and REMOVE, or empty). The two lists are names
     // joined by '|'. Additive: an older dashboard ignores them.
     bool        nightplan_running = false;
     bool        nightplan_paused  = false;   // 163b: PAUSE, then CONTINUE re-plans
@@ -144,6 +145,7 @@ struct APEXTelemetry {
     std::string nightplan_ticked;
     std::string nightplan_candidates;
     std::string nightplan_rows;
+    double      nightplan_visit_min = 20.0;   // 182.2: PLAN's visit length; 0 is ALL
 
     // Phase 156.2a: park (app/ParkController.h). park_state is idle,
     // slewing, parked or failed; park_reason says why it failed; park_set

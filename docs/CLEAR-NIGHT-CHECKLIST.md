@@ -1501,3 +1501,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     and `data\pointing_model.csv`. The terms are UNVERIFIED on this mount
     until this is done; a large AN or AW (several tenths of a degree) says
     the tripod is not level.
+
+71. **The Sun guard refuses, in daylight** (184.0, added 2026-12-05).
+    Merged before this check, at the owner's word. Not a night item: do it
+    on a sunny afternoon, telescope capped, on the real mount or the
+    emulator. (1) GoTo a target within 20 degrees of the Sun (Venus or
+    Mercury when near it, or Manual RA/Dec a few degrees off the Sun): the
+    Sun guard dialog appears, answer No, and the mount must not move.
+    (2) GoTo a target well clear of the Sun whose short-way route crosses
+    it: the notification bar says "passes ... on the way" and nothing
+    moves. (3) Start a mosaic or RUNS toward a refused target: it stops
+    with the reason. Do not answer Yes unless a full-aperture solar filter
+    is fitted. Send the log: the `[SUNGUARD]` lines carry each refusal.

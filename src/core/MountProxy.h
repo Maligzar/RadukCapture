@@ -123,10 +123,39 @@ public:
     // Set once at startup, before any GoTo.
     void SetBeforeGoTo(std::function<void()> f) { m_beforeGoTo = std::move(f); }
 
+    // Phase 184.0: the Sun guard. Asked before every GoTo, from any
+    // panel or thread, BEFORE the tracker yields the mount: a refused
+    // GoTo changes nothing. Returns true to allow, or false with the
+    // reason in `why`. Unset means allowed (the bench tests that build a
+    // bare proxy); the app sets it once at startup, before any GoTo.
+    using GoToGuard = std::function<bool(double raHours, double decDeg, std::string& why)>;
+    void SetGoToGuard(GoToGuard g) { m_goToGuard = std::move(g); }
+
+    // The last refusal, for the render loop to show. The counter moves on
+    // every refusal, so a reader that remembers it sees each one once,
+    // whichever thread the GoTo came from.
+    unsigned    GoToRefusals() const { return m_refusals.load(std::memory_order_acquire); }
+    std::string LastGoToRefusal() const {
+        std::lock_guard<std::mutex> lk(m_refusalMutex);
+        return m_lastRefusal;
+    }
+
     bool GoToRADec(double raHours, double decDegrees) override {
         IMount* b = Backend();
-        if (b && m_beforeGoTo) m_beforeGoTo();
-        return b ? b->GoToRADec(raHours, decDegrees) : false;
+        if (!b) return false;
+        if (m_goToGuard) {
+            std::string why;
+            if (!m_goToGuard(raHours, decDegrees, why)) {
+                {
+                    std::lock_guard<std::mutex> lk(m_refusalMutex);
+                    m_lastRefusal = why.empty() ? std::string("refused by the Sun guard") : why;
+                }
+                m_refusals.fetch_add(1, std::memory_order_acq_rel);
+                return false;
+            }
+        }
+        if (m_beforeGoTo) m_beforeGoTo();
+        return b->GoToRADec(raHours, decDegrees);
     }
     bool IsSlewing() override {
         IMount* b = Backend();
@@ -238,6 +267,10 @@ private:
     mutable std::mutex   m_swapMutex;
     std::vector<std::unique_ptr<IMount>> m_owned;
     std::function<void()> m_beforeGoTo;
+    GoToGuard            m_goToGuard;
+    mutable std::mutex   m_refusalMutex;
+    std::string          m_lastRefusal;
+    std::atomic<unsigned> m_refusals{0};
     const std::string    m_noId;
 };
 

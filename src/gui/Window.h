@@ -58,6 +58,7 @@ public:
     void SetShareViewFullscreenHandler(std::function<void()> h){ m_onShareViewFullscreen = h; } // Ctrl+Shift+V
     void SetPixelReadoutHandler(std::function<void()> h)      { m_onPixelReadout        = h; }
     void SetFXCycleHandler(std::function<void()> h)           { m_onFXCycle             = h; }
+    void SetSharpenCycleHandler(std::function<void()> h)      { m_onSharpenCycle        = h; }
     void SetStackLastHandler(std::function<void()> h)         { m_onStackLast           = h; }
     void SetOpenLastHandler (std::function<void()> h)         { m_onOpenLast            = h; }
     void SetMutualEventsHandler(std::function<void()> h)      { m_onMutualEvents        = h; }
@@ -119,6 +120,8 @@ public:
     void SetRecallFramingHandler(std::function<void()> h)    { m_onRecallFraming    = h; }
     void SetRecallOffsetHandler(std::function<void()> h)     { m_onRecallOffset     = h; }
     void SetSkyMapToggleHandler(std::function<void()> h)     { m_onSkyMapToggle     = h; }
+    void SetSkyModelToggleHandler(std::function<void()> h)   { m_onSkyModelToggle   = h; }   // 176.6: Ctrl+M
+    void SetModelClearHandler(std::function<void()> h)       { m_onModelClear       = h; }   // 176.6: Ctrl+Shift+X
     void SetZoomWheelHandler(std::function<void(int)> h)     { m_onZoomWheel        = h; }
     void SetFocusFineHandler(std::function<void(int)> h)     { m_onFocusFine        = h; }
     void SetFocusCoarseHandler(std::function<void(int)> h)   { m_onFocusCoarse      = h; }
@@ -144,6 +147,7 @@ public:
     // Shift+D — the stand-alone status window (disk, buffer, FPS, lost).
     void SetStatusToggleHandler(std::function<void()> h) { m_onStatusToggle = h; }
     void SetDarksHandler(std::function<void()> h)        { m_onDarks = h; }          // phase 173
+    void SetThroughputHandler(std::function<void()> h)   { m_onThroughput = h; }     // phase 146.4
     void SetSkyRunToggleHandler(std::function<void()> h) { m_onSkyRunToggle = h; }   // phase 156.2c
     void SetReportHandler(std::function<void()> h)       { m_onReport = h; }        // phase 171
     void SetWeatherToggleHandler(std::function<void()> h) { m_onWeatherToggle = h; } // phase 166.1
@@ -284,6 +288,7 @@ private:
     std::function<void()>               m_onShareViewFullscreen;
     std::function<void()>               m_onPixelReadout;
     std::function<void()>               m_onFXCycle;
+    std::function<void()>               m_onSharpenCycle;   // Shift+B, phase 183.1b
     std::function<void()>               m_onStackLast;
     std::function<void()>               m_onOpenLast;
     std::function<void()>               m_onMutualEvents;   // phase 141.0, J
@@ -313,6 +318,8 @@ private:
     std::function<void()>               m_onRecallFraming;   // phase 48: Shift+G
     std::function<void()>               m_onRecallOffset;    // phase 48: Ctrl+Shift+G
     std::function<void()>               m_onSkyMapToggle;
+    std::function<void()>               m_onSkyModelToggle;  // 176.6
+    std::function<void()>               m_onModelClear;      // 176.6
     std::function<void(int)>            m_onZoomWheel;
     std::function<void(int)>            m_onFocusFine;
     std::function<void(int)>            m_onFocusCoarse;
@@ -328,6 +335,7 @@ private:
     std::function<void()>               m_onADCAlign;
     std::function<void()>               m_onStatusToggle;
     std::function<void()>               m_onDarks;
+    std::function<void()>               m_onThroughput;   // phase 146.4
     std::function<void()>               m_onSkyRunToggle;
     std::function<void()>               m_onReport;
     std::function<void()>               m_onWeatherToggle;

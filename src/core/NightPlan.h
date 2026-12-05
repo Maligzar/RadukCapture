@@ -41,11 +41,28 @@
 //   - a slew that never finishes: a fault in the telescope, which the next
 //     target would meet again, so the plan fails;
 //   - a person stopping the runs: the plan stops.
+//
+// ── Edited by hand (phase 182.2, the owner, 2026-12-05) ─────
+//
+// "I should be able to edit the planning from here so I can have the Runs
+// go for as long as I want them to." Two levels:
+//   - Each target may ask for its own visit length (NightTarget::visitMin),
+//     and 0 or less, here or as the plan's default, asks for its whole
+//     GOOD and PRIME window. The planner still keeps visits inside those
+//     windows; a window shorter than asked shortens the visit and says so.
+//   - A visit already planned may be given a new end by hand
+//     (EditNightVisitEnd), as long or as short as wanted, inside or outside
+//     its window: the only refusals are an end before its runs start, or
+//     one that runs into the next visit's slew or a ticked pass. Its minutes
+//     are counted again, with the minutes below GOOD said plainly. A visit
+//     can also be taken out (RemoveNightVisit).
 // ============================================================
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <string>
 #include <vector>
@@ -103,6 +120,9 @@ struct NightTarget {
     // and why not, so the plan can list it.
     bool        plannable = true;
     std::string notPlannable;
+    // Phase 182.2: minutes of imaging wanted for this target. 0 takes the
+    // plan's NightPlanOptions::visitMin; below 0 asks for its whole window.
+    double      visitMin = 0.0;
 };
 
 // A ticked pass, as given; the margin is added here.
@@ -120,8 +140,12 @@ struct NightVisit {
     int         primeMin = 0;
     int         goodMin  = 0;
     double      peakAltDeg = 0.0; // during the imaging
-    double      wantedMin  = 0.0;
+    double      wantedMin  = 0.0;     // 0: its whole window was asked for
     bool        shortened  = false;
+    // Phase 182.2: the end set by hand, and the minutes that then fall
+    // below GOOD (under 45 deg, or the Sun rules broken).
+    bool        byHand     = false;
+    int         lowMin     = 0;
     // Phase 163b: the slew planned before it, and from where.
     double      slewDeg    = 0.0;
     double      slewSec    = 0.0;
@@ -130,18 +154,31 @@ struct NightVisit {
 
     SkyWindow Window() const { return primeMin > 0 ? SkyWindow::Prime : SkyWindow::Good; }
     int  ImagingMin() const { return primeMin + goodMin; }
+    // Every minute of runs, below GOOD included.
+    int  RunMin() const { return primeMin + goodMin + lowMin; }
 
     // "PRIME 14 min, GOOD 6 min, peak 63 deg"
     std::string Why() const {
         char b[160];
-        if (primeMin > 0 && goodMin > 0)
+        std::string pre;
+        if (byHand) {
+            std::snprintf(b, sizeof(b), "set by hand to %d min: ", RunMin());
+            pre = b;
+        }
+        if (primeMin + goodMin == 0)
+            std::snprintf(b, sizeof(b), "no PRIME or GOOD time, peak %.0f deg", peakAltDeg);
+        else if (primeMin > 0 && goodMin > 0)
             std::snprintf(b, sizeof(b), "PRIME %d min, GOOD %d min, peak %.0f deg",
                           primeMin, goodMin, peakAltDeg);
         else if (primeMin > 0)
             std::snprintf(b, sizeof(b), "PRIME %d min, peak %.0f deg", primeMin, peakAltDeg);
         else
             std::snprintf(b, sizeof(b), "GOOD %d min, peak %.0f deg", goodMin, peakAltDeg);
-        std::string s = b;
+        std::string s = pre + b;
+        if (lowMin > 0) {
+            std::snprintf(b, sizeof(b), ", %d min below GOOD", lowMin);
+            s += b;
+        }
         if (shortened) {
             std::snprintf(b, sizeof(b), " (shortened from %.0f min)", wantedMin);
             s += b;
@@ -297,8 +334,20 @@ inline NightPlan BuildNightPlan(const std::vector<NightTarget>& targets,
     const double step = (o.stepMin > 0.0 ? o.stepMin : 1.0) / 1440.0;
     const int m = endJd > startJd ? (int)std::floor((endJd - startJd) / step) : 0;
     const double stepMin = step * 1440.0;
-    const int vmax = (std::max)(1, (int)std::lround(o.visitMin / (step * 1440.0)));
-    const int vmin = (std::max)(1, (std::min)(vmax, (int)std::ceil(o.minVisitMin / (step * 1440.0) - 1e-9)));
+    // Phase 182.2: each target's own length; 0 or less asks for the whole
+    // window, which no stretch of the night can be longer than.
+    auto wantedOf = [&](int ti) {
+        const double w = targets[(size_t)ti].visitMin;
+        return w != 0.0 ? w : o.visitMin;
+    };
+    auto vmaxOf = [&](int ti) {
+        const double w = wantedOf(ti);
+        if (w <= 0.0) return (std::max)(1, m);
+        return (std::max)(1, (int)std::lround(w / stepMin));
+    };
+    auto vminOf = [&](int ti) {
+        return (std::max)(1, (std::min)(vmaxOf(ti), (int)std::ceil(o.minVisitMin / stepMin - 1e-9)));
+    };
 
     // Minutes no visit may touch.
     std::vector<char> blocked(m, 0);
@@ -352,7 +401,7 @@ inline NightPlan BuildNightPlan(const std::vector<NightTarget>& targets,
             plan.skipped.push_back({ti, tg.name, b});
             continue;
         }
-        if (t.usableCount < vmin) {
+        if (t.usableCount < vminOf(ti)) {
             plan.skipped.push_back({ti, tg.name, t.usableCount == 0
                 ? "the Sun rules leave it no time: the Sun is above the limit, or up and too close"
                 : "the Sun rules leave it too little time"});
@@ -368,7 +417,7 @@ inline NightPlan BuildNightPlan(const std::vector<NightTarget>& targets,
         std::vector<Placed> placed;
         for (int ti : order) {
             const Track& t = tracks[ti];
-            const Placement p = Place(ti, tracks, taken, blocked, placed, o, stepMin, vmax, vmin);
+            const Placement p = Place(ti, tracks, taken, blocked, placed, o, stepMin, vmaxOf(ti), vminOf(ti));
             if (!p.ok) continue;
             const int overhead = p.overhead;
             for (int k = p.imageAt - overhead; k < p.imageAt + p.len; ++k) taken[k] = 1;
@@ -389,8 +438,9 @@ inline NightPlan BuildNightPlan(const std::vector<NightTarget>& targets,
                 v.peakAltDeg = -90.0;
                 for (int k = p.imageAt; k <= p.imageAt + p.len; ++k)
                     v.peakAltDeg = (std::max)(v.peakAltDeg, t.alt[k]);
-                v.wantedMin = o.visitMin;
-                v.shortened = p.len < vmax;
+                const double w = wantedOf(ti);
+                v.wantedMin = w > 0.0 ? w : 0.0;
+                v.shortened = w > 0.0 && p.len < vmaxOf(ti);
                 out->push_back(v);
             }
         }
@@ -449,6 +499,153 @@ inline NightPlan BuildNightPlan(const std::vector<NightTarget>& targets,
     std::stable_sort(plan.skipped.begin(), plan.skipped.end(),
                      [](const NightSkip& a, const NightSkip& b) { return a.target < b.target; });
     return plan;
+}
+
+// ── Phase 182.2: the plan edited by hand ─────────────────────
+
+// One target's place in the sky, for the visit being edited.
+using NightTargetSampler = std::function<NightSample(double jd)>;
+
+// Give visit `i` a new end for its runs: earlier or later, inside or
+// outside its window, with no cap of its own. Refused, with the reason,
+// when the end is not after its runs start by at least the shortest visit
+// worth a slew, or when it would run into the next visit's slew or a
+// ticked pass. Its minutes are counted again from `sample`, by the
+// planner's rules, and the ones below GOOD are said.
+inline bool EditNightVisitEnd(NightPlan& plan, int i, double newEndJd,
+                              const NightTargetSampler& sample,
+                              const NightPlanOptions& o, std::string& why) {
+    if (i < 0 || i >= (int)plan.visits.size()) { why = "no such visit in the plan"; return false; }
+    NightVisit& v = plan.visits[(size_t)i];
+    const double step = (o.stepMin > 0.0 ? o.stepMin : 1.0) / 1440.0;
+    const double shortest = (std::max)(o.minVisitMin, o.stepMin > 0.0 ? o.stepMin : 1.0) / 1440.0;
+    char b[200];
+    if (newEndJd < v.imageJd + shortest - 1e-9) {
+        std::snprintf(b, sizeof(b), "%s's runs would last under %.0f min, the shortest visit worth a slew",
+                      v.name.c_str(), shortest * 1440.0);
+        why = b;
+        return false;
+    }
+    if (i + 1 < (int)plan.visits.size()) {
+        const NightVisit& n = plan.visits[(size_t)i + 1];
+        if (newEndJd > n.slewJd + 1e-9) {
+            why = "it would run into " + n.name + "'s slew: shorten or take out " + n.name + " first";
+            return false;
+        }
+    }
+    for (const auto& bz : plan.busy)
+        if (v.imageJd < bz.endJd && newEndJd > bz.startJd) {
+            why = "it would run into the pass of " + bz.label + ", which is kept clear";
+            return false;
+        }
+
+    // Count its minutes again, as the planner does.
+    auto sunOk = [&](const NightSample& s) {
+        if (s.sunAltDeg > o.sunMaxAltDeg) return false;
+        if (s.sunAltDeg > 0.0 && s.sunSepDeg < o.sunAvoidDeg) return false;
+        return true;
+    };
+    const int n = (std::max)(1, (int)std::lround((newEndJd - v.imageJd) / step));
+    int prime = 0, good = 0, low = 0;
+    double peak = -90.0;
+    NightSample a = sample(v.imageJd);
+    peak = a.altDeg;
+    for (int k = 0; k < n; ++k) {
+        const NightSample c = sample(v.imageJd + (k + 1) * step);
+        peak = (std::max)(peak, c.altDeg);
+        const double lo = (std::min)(a.altDeg, c.altDeg);
+        if (lo >= NIGHT_GOOD_DEG && sunOk(a) && sunOk(c)) {
+            if (lo >= NIGHT_PRIME_DEG) ++prime; else ++good;
+        } else {
+            ++low;
+        }
+        a = c;
+    }
+    const double perStep = step * 1440.0;
+    v.endJd    = newEndJd;
+    v.primeMin = (int)std::lround(prime * perStep);
+    v.goodMin  = (int)std::lround(good * perStep);
+    v.lowMin   = (int)std::lround(low * perStep);
+    v.peakAltDeg = peak;
+    v.byHand    = true;
+    v.shortened = false;
+    v.wantedMin = (newEndJd - v.imageJd) * 1440.0;
+    return true;
+}
+
+// The longest visit `i` can have: up to the next visit's slew, or the
+// next ticked pass, or else the plan's end.
+inline double NightVisitLatestEnd(const NightPlan& plan, int i) {
+    if (i < 0 || i >= (int)plan.visits.size()) return 0.0;
+    const NightVisit& v = plan.visits[(size_t)i];
+    double end = (std::max)(plan.endJd, v.endJd);
+    if (i + 1 < (int)plan.visits.size()) end = (std::min)(end, plan.visits[(size_t)i + 1].slewJd);
+    for (const auto& bz : plan.busy)
+        if (bz.endJd > v.imageJd) end = (std::min)(end, (std::max)(bz.startJd, v.imageJd));
+    return end;
+}
+
+// Take visit `i` out of the plan; it is listed as not planned, and why.
+inline bool RemoveNightVisit(NightPlan& plan, int i, std::string& why) {
+    if (i < 0 || i >= (int)plan.visits.size()) { why = "no such visit in the plan"; return false; }
+    const NightVisit v = plan.visits[(size_t)i];
+    plan.visits.erase(plan.visits.begin() + i);
+    plan.skipped.push_back({v.target, v.name, "taken out by hand"});
+    std::stable_sort(plan.skipped.begin(), plan.skipped.end(),
+                     [](const NightSkip& a, const NightSkip& b) { return a.target < b.target; });
+    return true;
+}
+
+// How long a visit should be, as typed: minutes ("45", "90.5"), hours
+// ("2h", "1.5h"), or ALL for its whole window. `minutes` is 0 for ALL.
+// No upper limit: a night is the only cap.
+inline bool ParseNightLength(const std::string& textIn, double& minutes, std::string& why) {
+    std::string t;
+    for (char c : textIn) if (c != ' ' && c != '\t') t += (char)std::tolower((unsigned char)c);
+    if (t == "all" || t == "max" || t == "window") { minutes = 0.0; return true; }
+    if (t.empty()) { why = "type the minutes, or ALL for the whole window"; return false; }
+    double k = 1.0;
+    if (t.back() == 'h') { k = 60.0; t.pop_back(); }
+    else if (t.back() == 'm') { t.pop_back(); }
+    char* end = nullptr;
+    const double v = std::strtod(t.c_str(), &end);
+    if (t.empty() || end == t.c_str() || *end != '\0' || !(v > 0.0) || v * k > 1440.0) {
+        why = "'" + textIn + "' is not a length: type minutes (90), hours (2h), or ALL";
+        return false;
+    }
+    minutes = v * k;
+    return true;
+}
+
+// The end of visit `i`'s runs, as typed: a length from its first run (see
+// ParseNightLength), a local clock time "HH:MM" (the next one after its
+// runs start), or ALL for as long as the plan lets it (NightVisitLatestEnd).
+// `utcOffsetMin` turns UT into local time. Only reads the text; the plan
+// is changed by EditNightVisitEnd.
+inline bool ParseNightVisitEnd(const NightPlan& plan, int i, const std::string& text,
+                               double utcOffsetMin, double& endJd, std::string& why) {
+    if (i < 0 || i >= (int)plan.visits.size()) { why = "no such visit in the plan"; return false; }
+    const NightVisit& v = plan.visits[(size_t)i];
+    int hh = -1, mm = -1;
+    char extra = 0;
+    if (text.find(':') != std::string::npos) {
+        if (std::sscanf(text.c_str(), " %d:%d %c", &hh, &mm, &extra) != 2 ||
+            hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+            why = "type the end time as HH:MM";
+            return false;
+        }
+        // Local minutes since midnight of the first run, then forward to HH:MM.
+        const double localJd = v.imageJd + utcOffsetMin / 1440.0 + 0.5;   // days start at midnight
+        const double dayFrac = localJd - std::floor(localJd);
+        double ahead = (hh * 60 + mm) / 1440.0 - dayFrac;
+        if (ahead <= 0.0) ahead += 1.0;
+        endJd = v.imageJd + ahead;
+        return true;
+    }
+    double minutes = 0.0;
+    if (!ParseNightLength(text, minutes, why)) return false;
+    endJd = minutes > 0.0 ? v.imageJd + minutes / 1440.0 : NightVisitLatestEnd(plan, i);
+    return true;
 }
 
 // ── Running it ───────────────────────────────────────────────
