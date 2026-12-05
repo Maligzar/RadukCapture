@@ -121,12 +121,13 @@ int main() {
         std::vector<sr::Entry> plan = {
             Entry("planet", S::Failed, {{47, S::Passed}, {13, S::Failed}, {55, S::Collected}}),
             Entry("tracking", S::Passed),
-            Entry("align-lock", S::Failed),
+            Entry("align-lock", S::Failed),   // checks set below
             Entry("seeing", S::Collected),
             Entry("stop", S::NotAvailable),
             Entry("eaf-goto", S::AbortedStall),
             Entry("runs", S::NotReached),
         };
+        plan[2].checks = {{"lock-after-align", S::Failed}, {"centroid-view", S::Failed}};
         const auto c = Confirmations(plan, false);
         Check(Conf(c, "145") && Conf(c, "145")->result == "pass" && Conf(c, "167")->result == "pass",
               "autofocus passes on item 47, though the group failed on throughput");
@@ -141,7 +142,15 @@ int main() {
         Check(!complete, "a machine never marks a feature complete");
         Check(Conf(c, "157") && Conf(c, "157")->result == "fail" &&
               Conf(c, "157")->note.find("PLANET LOCK after ALIGN") != std::string::npos,
-              "157 from align-lock (STOP not built: nothing from it)", Conf(c, "157") ? Conf(c, "157")->note : "");
+              "157 from align-lock's CENTROID view check (STOP did not run: nothing from it)", Conf(c, "157") ? Conf(c, "157")->note : "");
+        std::vector<sr::Entry> p3 = {Entry("align-lock", S::Failed)};
+        p3[0].detail = "GoTo refused";
+        Check(Confirmations(p3, false).empty(), "a test that failed before its checks (a GoTo refused) says nothing of their features");
+        std::vector<sr::Entry> p4 = {Entry("align-lock", S::Failed)};
+        p4[0].checks = {{"lock-after-align", S::Passed}, {"centroid-view", S::Failed}};
+        const auto c4 = Confirmations(p4, false);
+        Check(Conf(c4, "172") && Conf(c4, "172")->result == "pass" && Conf(c4, "157") && Conf(c4, "157")->result == "fail",
+              "each check decides its own feature");
         Check(Confirmations(plan, true).empty(), "an emulator run gives no confirmations");
         // An item a group did not report falls back to the group's status.
         std::vector<sr::Entry> p2 = {Entry("planet", S::Passed, {{55, S::Collected}})};

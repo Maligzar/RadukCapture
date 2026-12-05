@@ -284,7 +284,7 @@ inline const std::vector<Group>& Groups() {
         // which features each settles). Their steps come in 195.2 and
         // 195.4; until then the controller lists them as not built yet.
         {"stop",       "STOP under load: record until the buffer fills, then STOP", Needs::BrightTarget, kCamera, {}, 5},
-        {"align-lock", "PLANET LOCK after ALIGN, and the CENTROID view", Needs::BrightTarget, kCamera | kMount, {}, 8},
+        {"align-lock", "PLANET LOCK after ALIGN, and the CENTROID view", Needs::BrightTarget, kCamera | kMount, {}, 10},
         {"eaf-goto",   "EAF GO TO: five moves across the backlash, each read back", Needs::BrightTarget, kFocuser, {}, 4},
         {"ae",         "Auto-exposure settles from three starts", Needs::AnyPlanet, kCamera, {}, 5},
         {"seeing",     "The seeing score against frame sharpness", Needs::AnyPlanet, kCamera | kMount, {}, 4},
@@ -396,6 +396,10 @@ struct Entry {
     std::vector<std::string> phases;
     double budgetSec = 0;
     int cycle = 0;
+    // Phase 195.2: named checks inside one test, when one test settles
+    // two features (align-lock: the lock, and the CENTROID view), so a
+    // failure of one never fails the other's feature.
+    std::vector<std::pair<std::string, Status>> checks;
 };
 
 // The group's status from its items': any failed fails it; else any
@@ -516,7 +520,8 @@ public:
 
     // The running group's own result: Passed, Collected or Failed.
     Action Result(Status outcome, const std::string& detail, std::vector<Measure> measures, double now,
-                  std::vector<std::pair<int, Status>> itemStatus = {}) {
+                  std::vector<std::pair<int, Status>> itemStatus = {},
+                  std::vector<std::pair<std::string, Status>> checks = {}) {
         Entry* e = Running();
         if (!e) return Action::None;
         if (outcome != Status::Passed && outcome != Status::Collected) outcome = Status::Failed;
@@ -528,6 +533,7 @@ public:
         e->detail = detail;
         e->measures = std::move(measures);
         e->itemStatus = std::move(itemStatus);
+        e->checks = std::move(checks);
         e->endSec = now;
         return Next(now);
     }
@@ -703,7 +709,10 @@ inline std::string ResultsJson(const Supervisor& s, const std::string& night, co
         if (v2) {
             j += ",\"phases\":[";
             for (size_t k = 0; k < e.phases.size(); k++) j += (k ? "," : "") + JsonStr(e.phases[k]);
-            j += "],\"budget_s\":" + JsonNum(e.budgetSec, 0) + ",\"cycle\":" + std::to_string(e.cycle);
+            j += "],\"budget_s\":" + JsonNum(e.budgetSec, 0) + ",\"cycle\":" + std::to_string(e.cycle) + ",\"checks\":{";
+            for (size_t k = 0; k < e.checks.size(); k++)
+                j += (k ? "," : "") + JsonStr(e.checks[k].first) + ":" + JsonStr(StatusText(e.checks[k].second));
+            j += "}";
         }
         j += ",\"start\":" + JsonNum(e.startSec, 1) + ",\"end\":" + JsonNum(e.endSec, 1) + ",\"measures\":[";
         for (size_t k = 0; k < e.measures.size(); k++) {

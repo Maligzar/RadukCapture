@@ -3545,8 +3545,8 @@ static int RunApp(bool useEmulator) {
     });
 
     // Re-register align callback now that notifBar exists — adds notification flash
-    mountCtrl.SetAlignCallback([&](double ra_h, double dec_deg,
-                                    const std::string& name) {
+    // Phase 195.2: named, so the sky self-test's ALIGN is this same one.
+    auto doAlign = [&](double ra_h, double dec_deg, const std::string& name) {
         // Phase 62: a one-point align, not merely a sync. The sync gives
         // the mount its orientation reference; tracking then has to be
         // switched on explicitly, which this never did -- so ALIGN could
@@ -3590,7 +3590,8 @@ static int RunApp(bool useEmulator) {
             notifBar.NotifyError(L"Mount refused the sync - not aligned");
         // The scope is on this object now: its profile follows (2026-11-15).
         if (synced) profileForTarget(name);
-    });
+    };
+    mountCtrl.SetAlignCallback(doAlign);
 
     // RC is always in control - no CPWI. Set initial state before callbacks wired.
     if (startInRCControl) {
@@ -6286,7 +6287,9 @@ static int RunApp(bool useEmulator) {
         slog.Mount("Sky run: %s", line.c_str());
     };
     std::string skyNight;
-    std::string selfTestStamp;   // phase 195.0: the run's stamp, for its evidence
+    std::string selfTestStamp;
+    struct LoopBeat { std::chrono::steady_clock::time_point last{}; double maxGapMs = 0; };
+    LoopBeat loopBeat;   // phase 195.2: set by the main loop below   // phase 195.0: the run's stamp, for its evidence
     skyHooks.writeResults = [&](const std::string& json) {
         const std::string dir = raduk::core::Paths::EnsureSub("field-results") + "\\" + skyNight;
         CreateDirectoryA(dir.c_str(), nullptr);
@@ -6402,6 +6405,40 @@ static int RunApp(bool useEmulator) {
         Log("[SKYRUN] camera put back: exposure %ld us, gain %ld, AE %s\n", skyCam.exp, skyCam.gain, skyCam.ae ? "auto" : "manual");
     };
     skyHooks.setExposureUs = [&](int us) { ae.SetAuto(false); return cam.SetControlValue(ControlId::ExposureUs, us); };
+    // Phase 195.2, the self-test's own tests: each the app's own path.
+    skyHooks.pressStop = [&]() -> double {   // RECORD's STOP, exactly as the button
+        const auto t0 = std::chrono::steady_clock::now();
+        if (capturer.IsRecording()) doRecord();
+        controls.ForceRecordButtonUpdate(capturer.IsRecording());
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    };
+    skyHooks.flushing = [&] { return capturer.Flushing(); };
+    skyHooks.bufferFill = [&]() -> double {
+        const uint64_t total = capturer.BufferTotal();
+        return total ? (double)capturer.BufferPending() / (double)total : 0.0;
+    };
+    skyHooks.loopGapMs = [&](bool reset) -> double {
+        const double g = loopBeat.maxGapMs;
+        if (reset) loopBeat.maxGapMs = 0;
+        return g;
+    };
+    skyHooks.alignOn = [&](const sr::Target& t, std::string& why) {
+        double ra = 0, dec = 0;
+        if (!gotoPanel.LookupNow(t.name, ra, dec)) { why = t.name + " is not in the catalog"; return false; }
+        if (!mount || !mount->IsConnected()) { why = "the mount is not connected"; return false; }
+        doAlign(ra, dec, t.name);
+        return true;
+    };
+    skyHooks.viewHeld = [&] { return preview.ViewScaleHeld(); };
+    skyHooks.setAeAuto = [&](bool on) { ae.SetAuto(on); };
+    skyHooks.aeSettled = [&] { return ae.Settled(); };
+    skyHooks.aeBand = [&](double& lo, double& hi) {
+        lo = ae.Config_().targetLo / 255.0;
+        hi = ae.Config_().targetHi / 255.0;
+    };
+    skyHooks.exposureUsNow = [&] { return (int)cam.GetControlValue(ControlId::ExposureUs); };
+    skyHooks.seeingScore = [&]() -> double { return lastAnalysis.valid ? lastAnalysis.seeingScore : NAN; };
+    skyHooks.sharpness = [&]() -> double { return lastAnalysis.valid ? lastAnalysis.sharpnessPct : NAN; };
     skyHooks.setGain = [&](int g) { ae.SetAuto(false); return cam.SetControlValue(ControlId::Gain, g); };
     skyHooks.gainRange = [&](int& lo, int& hi) {
         ControlRange r;
@@ -9687,6 +9724,14 @@ static int RunApp(bool useEmulator) {
     };
 
     window.Run([&]() {
+        {   // Phase 195.2: the window's own pulse, for the self-test's STOP
+            // under load (the longest pause between two passes of this loop).
+            const auto t = std::chrono::steady_clock::now();
+            if (loopBeat.last.time_since_epoch().count() != 0)
+                loopBeat.maxGapMs = std::max(loopBeat.maxGapMs,
+                    std::chrono::duration<double, std::milli>(t - loopBeat.last).count());
+            loopBeat.last = t;
+        }
         scenarioStep();
         padTick();
 
