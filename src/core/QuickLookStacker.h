@@ -35,6 +35,8 @@ struct QuickLookVerdict {
     bool        admit  = false;
     int         dx     = 0;      // shift to apply, BUFFER pixels, always even
     int         dy     = 0;
+    float       fdx    = 0.0f;   // the same shift unrounded (phase 183.1's sub-pixel stack)
+    float       fdy    = 0.0f;
     float       score  = 0.0f;   // this frame's normalised score
     const char* reason = "";     // why it was not admitted
 };
@@ -77,6 +79,7 @@ public:
         m_refX = m_refY = 0.0f;
         m_admitted = 0;
         m_lastScore = m_threshold = 0.0f;
+        m_lastFound = false; m_lastCX = m_lastCY = 0.0f;
     }
 
     // ── The metric ────────────────────────────────────────────
@@ -176,10 +179,14 @@ public:
         if (!rgb || w < 16 || h < 16) { v.reason = "no frame"; return v; }
 
         float ccx = 0.0f, ccy = 0.0f;
+        m_lastFound = false;
         if (!Centroid(rgb, w, h, ccx, ccy)) {
             v.reason = "planet too faint to register";
             return v;
         }
+        // Phase 183.0: the replay's global stack registers every frame,
+        // admitted or not, so it needs the centroid Offer already found.
+        m_lastFound = true; m_lastCX = ccx; m_lastCY = ccy;
 
         v.score = ScoreWindow(rgb, w, h, (int)ccx, (int)ccy);
         m_lastScore = v.score;
@@ -250,6 +257,8 @@ public:
         v.admit = true;
         v.dx = dx;
         v.dy = dy;
+        v.fdx = m_refX - ccx;
+        v.fdy = m_refY - ccy;
         m_refX += REF_ALPHA * (ccx - m_refX);
         m_refY += REF_ALPHA * (ccy - m_refY);
         m_admitted++;
@@ -263,6 +272,10 @@ public:
     // Where the stack expects the planet, in buffer px — the point to
     // score the composed stack at so its number is comparable.
     int   RefX() const { return (int)m_refX; }
+    // The last offered frame's centroid, buffer px, and whether it had one.
+    bool  LastFound() const { return m_lastFound; }
+    float LastCX()    const { return m_lastCX; }
+    float LastCY()    const { return m_lastCY; }
     int   RefY() const { return (int)m_refY; }
 
 private:
@@ -325,6 +338,8 @@ private:
     float m_lastScore = 0.0f;
     float m_threshold = 0.0f;
     int   m_admitted  = 0;
+    bool  m_lastFound = false;
+    float m_lastCX = 0.0f, m_lastCY = 0.0f;
 };
 
 } // namespace raduk::core

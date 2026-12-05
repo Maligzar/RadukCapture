@@ -63,6 +63,14 @@ struct RecordingOutcome {
     std::string file, why;
 };
 
+// Phase 183.0's replay of a recording, as the stack test reads it.
+struct StackReplayOutcome {
+    bool        ok = false;
+    double      medianSingle = 0, bestSingle = 0, livePeak = 0, global = 0;
+    long long   frames = 0, admitted = 0;
+    std::string why, report;
+};
+
 struct SkyRunHooks {
     // The night.
     std::function<void(sr::PreFlightIn&)>            preflight;   // the live rig: site, limits, mount, camera, disk
@@ -121,6 +129,12 @@ struct SkyRunHooks {
     std::function<int()>                             exposureUsNow;
     std::function<double()>                          seeingScore;  // 1..10; NaN: none
     std::function<double()>                          sharpness;    // the frame's sharpness; NaN: none
+    // Phase 183: the live stack (the preview's STACK modes) and the replay.
+    std::function<bool(int depth, int sharpen)>      setLiveStack;   // depth 0: back to NORMAL
+    std::function<void(double& live, double& stack, int& filled, bool& learning)> liveStackStats;
+    std::function<bool(std::string& files, std::string& why)> saveLiveStack;   // S's _stack.png and _stack.fits
+    std::function<bool(const std::string& ser, std::string& why)> startStackReplay;   // off the UI thread
+    std::function<void(bool& done, StackReplayOutcome& out)> stackReplayResult;
     // Reporting.
     std::function<void(const std::string&)>          log;          // a [SKYRUN] line
     std::function<void(const std::string& json)>     writeResults; // results.json, at the end
@@ -414,6 +428,8 @@ private:
         m_recStarted = false;
         if (m_cameraSaved && m_h.restoreCamera) m_h.restoreCamera();
         m_cameraSaved = false;
+        if (m_stackSet && m_h.setLiveStack) m_h.setLiveStack(0, 0);
+        m_stackSet = false;
     }
     void ItemStatus(int item, sr::Status st) {
         for (auto& [n, s] : m_items) if (n == item) { s = st; return; }
@@ -430,6 +446,7 @@ private:
         if (e->group == "eaf-goto")   { StepEafGoTo(now); return; }
         if (e->group == "ae")         { StepAe(now); return; }
         if (e->group == "seeing")     { StepSeeing(now); return; }
+        if (e->group == "stack")      { StepStack(now); return; }
     }
 
 public:
@@ -437,7 +454,7 @@ public:
     // not-available, with the reason.
     static bool Built(const std::string& group) {
         return group == "tracking" || group == "planet" || group == "stop" || group == "align-lock" ||
-               group == "eaf-goto" || group == "ae" || group == "seeing";
+               group == "eaf-goto" || group == "ae" || group == "seeing" || group == "stack";
     }
 
     // The exposure ladder's gain search, by bisection over the camera's own
@@ -1191,6 +1208,119 @@ private:
         }
     }
 
+    // ── The stack group: phase 183, UNVERIFIED item 6 ─────────
+    // On a locked planet: STACK 10 with sharpening for a minute, the live
+    // frame's score sampled every tick against the stack's; SAVE; then a
+    // 30 s recording replayed through the same stacker (183.0). Passed
+    // needs what a machine can check: the ring filled, the stack scored
+    // above the typical live frame, both files written, and the replay
+    // ran. Whether the sharpened picture LOOKS right is the owner's: item
+    // 6 is Collected, never Passed, by this test.
+    static constexpr double kStackWatchSec  = 60;
+    static constexpr double kStackRecordSec = 30;
+    static constexpr double kReplayLimitSec = 600;
+    static constexpr int    kStackDepth     = 10;
+    static constexpr int    kStackSharpen   = 2;    // MED
+
+    void StepStack(double now) {
+        auto lockHeld = [&] { return m_h.lockState && m_h.lockState() == LockState::Locked; };
+        switch (m_step) {
+            case 0: {
+                m_stackLive.clear(); m_stackLast = 0; m_stackFilled = 0; m_stackNote.clear(); m_stackFiles.clear();
+                std::string why;
+                if (!m_h.gotoTarget || !m_h.gotoTarget(m_target, why)) { Finish(sr::Status::Failed, "GoTo refused: " + why, now); return; }
+                Next(now, "slewing to " + m_target.name);
+                return;
+            }
+            case 1:
+                if (m_h.slewing && m_h.slewing()) {
+                    if (Elapsed(now) > kSlewLimitSec) Finish(sr::Status::Failed, "the slew did not finish", now);
+                    return;
+                }
+                { std::string why;
+                  if (!m_h.startLock || !m_h.startLock(why)) { Finish(sr::Status::Failed, "lock refused: " + why, now); return; } }
+                Next(now, "PLANET LOCK");
+                return;
+            case 2:
+                if (m_h.lockState && m_h.lockState() == LockState::Failed) { Finish(sr::Status::Failed, "lock failed", now); return; }
+                if (!lockHeld()) {
+                    if (Elapsed(now) > kLockLimitSec) Finish(sr::Status::Failed, "lock not made in 5 minutes", now);
+                    return;
+                }
+                if (!m_h.setLiveStack || !m_h.setLiveStack(kStackDepth, kStackSharpen)) {
+                    Finish(sr::Status::Failed, "the live stack would not start", now); return;
+                }
+                m_stackSet = true;
+                Next(now, "STACK 10, sharpening MED: watching for a minute (item 6)");
+                return;
+            case 3: {   // sample the live frame and the stack
+                double live = 0, stack = 0; int filled = 0; bool learning = true;
+                if (m_h.liveStackStats) m_h.liveStackStats(live, stack, filled, learning);
+                if (!learning && live > 0) m_stackLive.push_back(live);
+                if (stack > 0) m_stackLast = stack;
+                m_stackFilled = filled;
+                if (Elapsed(now) < kStackWatchSec) return;
+                if (m_stackFilled < kStackDepth) {
+                    Finish(sr::Status::Failed, "the stack held " + std::to_string(m_stackFilled) + " of " +
+                           std::to_string(kStackDepth) + " frames after a minute", now);
+                    return;
+                }
+                std::vector<double> v = m_stackLive;
+                double med = 0;
+                if (!v.empty()) { std::nth_element(v.begin(), v.begin() + (long)(v.size() / 2), v.end()); med = v[v.size() / 2]; }
+                m_stackMedianLive = med;
+                Measure(6, "live frame, median score", med, "");
+                Measure(6, "live stack score", m_stackLast, "", med > 0 ? med : NAN);
+                std::string why;
+                if (!m_h.saveLiveStack || !m_h.saveLiveStack(m_stackFiles, why)) m_stackNote = "SAVE failed: " + why;
+                std::string rwhy;
+                if (!StartRec(kStackRecordSec, rwhy)) {
+                    Finish(sr::Status::Failed, "the recording would not start: " + rwhy, now); return;
+                }
+                Next(now, "a 30 s recording for the replay");
+                return;
+            }
+            case 4: {   // the recording, then the replay
+                RecordingOutcome o; bool overdue = false;
+                if (!RecDone(now, kStackRecordSec, o, overdue)) return;
+                if (overdue || !o.ok || o.file.empty()) {
+                    Finish(sr::Status::Failed, overdue ? "the recording did not stop" : "the recording ended early: " + o.why, now);
+                    return;
+                }
+                if (m_h.setLiveStack) m_h.setLiveStack(0, 0);   // the replay needs the CPU more than the display does
+                m_stackSet = false;
+                std::string why;
+                if (!m_h.startStackReplay || !m_h.startStackReplay(o.file, why)) {
+                    Finish(sr::Status::Failed, "the replay would not start: " + why, now); return;
+                }
+                Next(now, "replaying " + o.file + " through the stacker (183.0)");
+                return;
+            }
+            case 5: {
+                bool done = false; StackReplayOutcome r;
+                if (m_h.stackReplayResult) m_h.stackReplayResult(done, r);
+                if (!done) {
+                    if (Elapsed(now) > kReplayLimitSec) Finish(sr::Status::Failed, "the replay took over 10 minutes", now);
+                    return;
+                }
+                if (!r.ok) { Finish(sr::Status::Failed, "the replay failed: " + r.why, now); return; }
+                Measure(6, "replay: median single frame", r.medianSingle, "");
+                Measure(6, "replay: best single frame", r.bestSingle, "");
+                Measure(6, "replay: live stack peak", r.livePeak, "", r.bestSingle > 0 ? r.bestSingle : NAN);
+                Measure(6, "replay: global best 15%", r.global, "", r.bestSingle > 0 ? r.bestSingle : NAN);
+                if (!r.report.empty()) Log(r.report);
+                ItemStatus(6, sr::Status::Collected);   // how the sharpened stack looks is the owner's call
+                const bool beats = m_stackMedianLive > 0 && m_stackLast > m_stackMedianLive;
+                std::string detail;
+                if (!beats) detail = "the stack did not score above the typical live frame";
+                if (!m_stackNote.empty()) detail += (detail.empty() ? "" : "; ") + m_stackNote;
+                if (!m_stackFiles.empty()) detail += (detail.empty() ? "saved " : "; saved ") + m_stackFiles;
+                Finish(beats && m_stackNote.empty() ? sr::Status::Passed : sr::Status::Failed, detail, now);
+                return;
+            }
+        }
+    }
+
     int CalSeq() const {
         int seq = 0; bool ok = false; std::string msg;
         if (m_h.lastCalibration) m_h.lastCalibration(seq, ok, msg);
@@ -1264,6 +1394,12 @@ private:
     int    m_rung = 0, m_gain = 0, m_gainLo = 0, m_gainHi = 0, m_gainTries = 0, m_ladderDone = 0;
     double m_lastHighlight = NAN;
     std::string m_afNote, m_recNote;
+    // The stack group.
+    bool m_stackSet = false;
+    std::vector<double> m_stackLive;
+    double m_stackLast = 0, m_stackMedianLive = 0;
+    int m_stackFilled = 0;
+    std::string m_stackNote, m_stackFiles;
 };
 
 } // namespace raduk::app

@@ -6675,6 +6675,65 @@ static int RunApp(bool useEmulator) {
         if (!lastAnalysis.valid || !lastAnalysis.targetFound) return NAN;
         return lastAnalysis.targetHighlightDN / 255.0;   // phase 140.1: the target's own highlight
     };
+    // Phase 183: the stack test. The live stack is the preview's STACK
+    // mode; the replay runs core/StackReplay.h on its own thread, because a
+    // 30 s recording is thousands of frames and the UI thread drives the run.
+    skyHooks.setLiveStack = [&](int depth, int sharpen) {
+        using raduk::gui::DisplayFX;
+        preview.SetDisplayFX(depth <= 0 ? DisplayFX::Normal : depth <= 3 ? DisplayFX::Stack3
+                             : depth <= 5 ? DisplayFX::Stack5 : DisplayFX::Stack10);
+        while (preview.SharpenLevel() != (sharpen & 3)) preview.CycleSharpen();
+        wchar_t wbuf[32]; swprintf(wbuf, 32, L"[FX] %s", preview.DisplayFXLabel());
+        controls.SetFXLabel(wbuf);
+        return true;
+    };
+    skyHooks.liveStackStats = [&](double& live, double& stack, int& filled, bool& learning) {
+        live = preview.QuickLookLive(); stack = preview.QuickLookStack();
+        filled = preview.LiveStackFrames(); learning = preview.QuickLookLearning();
+    };
+    skyHooks.saveLiveStack = [&](std::string& files, std::string& why) {
+        SYSTEMTIME st; GetLocalTime(&st);
+        char base[512];
+        snprintf(base, sizeof base, "%s\\selftest_%04d%02d%02d_%02d%02d%02d", controls.GetOutputDir().c_str(),
+                 st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+        const std::string fits = std::string(base) + "_stack.fits", png = std::string(base) + "_stack.png";
+        if (!preview.SaveLiveStack(toWide(png), fits, why)) return false;
+        files = png + ", " + fits;
+        return true;
+    };
+    struct SkyReplay { std::mutex mx; bool running = false, done = false; raduk::app::StackReplayOutcome out; };
+    static SkyReplay skyReplay;   // static: the worker may outlive a stopped run
+    skyHooks.startStackReplay = [&](const std::string& ser, std::string& why) {
+        {
+            std::lock_guard<std::mutex> lk(skyReplay.mx);
+            if (skyReplay.running) { why = "a replay is already running"; return false; }
+            skyReplay.running = true; skyReplay.done = false; skyReplay.out = {};
+        }
+        std::thread([ser] {
+            namespace sr = raduk::core::stackreplay;
+            const sr::Options opt;
+            const sr::Result r = sr::Run(ser, opt);
+            raduk::app::StackReplayOutcome o;
+            o.ok = r.ok; o.why = r.error;
+            o.medianSingle = r.medianSingle; o.bestSingle = r.bestSingle;
+            o.livePeak = r.livePeak; o.global = r.global;
+            o.frames = (long long)r.frames; o.admitted = (long long)r.admitted;
+            o.report = sr::Report(r, ser, opt);
+            if (r.ok) {
+                std::string base = ser;
+                if (base.size() > 4) base.erase(base.size() - 4);
+                std::ofstream(base + ".replay.csv") << sr::Csv(r);
+                sr::WritePpm(base + ".replay-global-stack.ppm", r.globalRgb, r.width, r.height);
+            }
+            std::lock_guard<std::mutex> lk(skyReplay.mx);
+            skyReplay.out = o; skyReplay.done = true; skyReplay.running = false;
+        }).detach();
+        return true;
+    };
+    skyHooks.stackReplayResult = [&](bool& done, raduk::app::StackReplayOutcome& out) {
+        std::lock_guard<std::mutex> lk(skyReplay.mx);
+        done = skyReplay.done; out = skyReplay.out;
+    };
     skyRun.SetHooks(skyHooks);
     // Phase 195.0: the sky self-test is the same run with a shape
     // (core/SelfTest.h): "hour", "night" or "one:<test>" from the window or
@@ -6912,6 +6971,23 @@ static int RunApp(bool useEmulator) {
         Log("[FX] %ls\n", lbl);
     };
     window.SetFXCycleHandler([&]() { doFXCycle(); });
+    // Phase 183.1b: Shift+B steps the live stack's wavelet sharpening.
+    window.SetSharpenCycleHandler([&]() {
+        preview.CycleSharpen();
+        Log("[FX] %ls\n", preview.SharpenLabel());
+    });
+    {
+        // rig.ini: LiveStackExponential=1 weights new frames (SharpCap's
+        // way) instead of a ring; LiveStackGains=g1,...,g6 is the HIGH step.
+        const std::string ini = raduk::core::RigConfig::PublicIniPath();
+        const bool expo = GetPrivateProfileIntA("Rig", "LiveStackExponential", 0, ini.c_str()) != 0;
+        char gbuf[128] = {};
+        GetPrivateProfileStringA("Rig", "LiveStackGains", "", gbuf, sizeof gbuf, ini.c_str());
+        raduk::core::livestack::Gains g{};
+        const bool custom = gbuf[0] && raduk::core::livestack::ParseGains(gbuf, g);
+        if (gbuf[0] && !custom) Log("[FX] LiveStackGains=%s ignored: six numbers from 0 to 10, comma-separated\n", gbuf);
+        preview.SetLiveStackOptions(expo, 0.1f, custom ? &g : nullptr);
+    }
     window.SetStackLastHandler([&]() { doStackFile(capturer.LastFilePath()); });
     toolbar.SetStackCallback([&]() { doStackFile(capturer.LastFilePath()); });
 
@@ -7291,6 +7367,22 @@ static int RunApp(bool useEmulator) {
             notifBar.NotifyInfo(std::wstring(L"\u2714 Snapshot saved: ") + (fname ? fname+1 : wpath), folder);
             slog.System("Snapshot: %s", filename);
             Log("[SNAP] %s\n", filename);
+            // Phase 183.1b: with a live stack running, S saves it too:
+            // _stack.png as shown, _stack.fits unsharpened in 16 bits.
+            if (preview.LiveStackFrames() > 0) {
+                std::string base = filename;
+                if (base.size() > 4) base.erase(base.size() - 4);
+                const std::string fits = base + "_stack.fits";
+                const std::wstring png = toWide(base + "_stack.png");
+                std::string why;
+                if (preview.SaveLiveStack(png, fits, why)) {
+                    notifBar.NotifyInfo(L"\u2714 Live stack saved beside it (_stack.png, _stack.fits)", folder);
+                    slog.System("Live stack: %s (%d frames)", fits.c_str(), preview.LiveStackFrames());
+                    Log("[SNAP] live stack %s (%d frames)\n", fits.c_str(), preview.LiveStackFrames());
+                } else {
+                    Log("[SNAP] live stack not saved: %s\n", why.c_str());
+                }
+            }
         } else {
             preview.SetSnapshotNotification(L"SNAPSHOT FAILED");
             notifBar.NotifyError(L"\u2716 Snapshot failed — check output directory");
@@ -12357,7 +12449,8 @@ static int RunToolFromCommandLine() {
     else if (name == "ser_drop_audit")   rc = tl::RunSerDropAudit(args, o);
     else if (name == "phemu_lightcurve") rc = tl::RunPhemuLightcurve(args, o);
     else if (name == "focus_replay")     rc = tl::RunFocusReplay(args, o);
-    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve or focus_replay\n";
+    else if (name == "stack_replay")     rc = tl::RunStackReplay(args, o);
+    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay or stack_replay\n";
     // A GUI program has no console of its own: write to the inherited
     // handle when there is one, else to the console it was started from.
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);

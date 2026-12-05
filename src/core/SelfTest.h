@@ -99,6 +99,7 @@ inline const std::vector<Test>& Catalog() {
         {"as-handoff", "AutoStakkert handoff",                    {{"77", {}}},                                        3,  Tier::NotSure},
         {"solve",      "Plate solve",                             {{"110", {3, 15}}},                                  10, Tier::NotSure},
         {"runs",       "RUNS",                                    {{"182", {}}},                                       4,  Tier::NotSure},
+        {"stack",      "Live stack and stack replay",             {{"183", {6}}},                                       4,  Tier::NotSure},
     };
     return c;
 }

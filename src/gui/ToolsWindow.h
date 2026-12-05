@@ -50,7 +50,7 @@ public:
     }
 
 private:
-    enum { kTools = 4 };
+    enum { kTools = 5 };
     enum { ID_TOOL = 100, ID_FILE, ID_BROWSE, ID_OPTS, ID_RUN, ID_OUT, ID_HINT, ID_SELFTEST };
     static constexpr UINT WM_TOOL_DONE = WM_APP + 41;
 
@@ -77,6 +77,9 @@ private:
             { L"Focus replay", "focus_replay", L"Focus history\0*.jsonl\0All\0*.*\0",
               L"Recorded autofocus sweeps through today's rules, against where you settled. Option: --temp for focus against temperature.",
               L"", &RunFocusReplay },
+            { L"Stack replay (live stacker check)", "stack_replay", L"SER\0*.ser\0All\0*.*\0",
+              L"A recording through the live stacker: best frame, live stack and a global best-15% stack, scored alike. Options: --depth 3|5|10, --frames N, --percent P, --no-files.",
+              L"", &RunStackReplay },
         };
         return d[i];
     }
