@@ -12,6 +12,8 @@ name    Night plan: pause, change the plan, continue
 timeout 2400
 rig     SiteLatDeg=65
 rig     AutorunRuns=1
+# 182.2: one counted run a visit, not runs for the whole visit, to stay short.
+rig     NightPlanRunsFill=0
 rig     AutorunGapSec=10
 rig     AutorunRefocusEvery=0
 rig     AutorunSeeingPct=0

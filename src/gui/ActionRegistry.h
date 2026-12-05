@@ -80,6 +80,7 @@ inline const std::vector<Action>& All() {
         {"objectfull",  "Object panel fullscreen",  "info audience screen",                 "Ctrl+Shift+I", 'I', true,  true,  0, false},
         {"shareview",   "Share view",               "audience screen public caption",       "Shift+V",      'V', true,  false, 0, false},
         {"sharefull",   "Share view fullscreen",    "audience screen public",               "Ctrl+Shift+V", 'V', true,  true,  0, false},
+        {"skymodel",    "Sky map: show or hide the pointing-model points", "alt az model align lock residual markers clutter", "Ctrl+M", 'M', false, true, 0, false},
         {"moonmap",     "Moon map",                 "lunar quadrant section mosaic project coverage", "Y",  'Y', false, false, 0, false},
         {"help",        "Help",                     "keys shortcuts manual",                "?",            0,   false, false, L'?', false},
         {"assistant",   "Assistant",                "ai chat ask",                          "/",            0,   false, false, L'/', false},
@@ -94,7 +95,8 @@ inline const std::vector<Action>& All() {
         {"stretch",     "Display stretch",          "levels brighten contrast",             "L",            'L', false, false, 0, false},
         {"autostretch", "Display stretch from the planet", "auto levels brighten view dim planet", "Shift+L",  'L', true,  false, 0, false},
         {"channel",     "Colour channel: next",     "red green blue mono rgb",              "H",            'H', false, false, 0, false},
-        {"fx",          "Display effect: next",     "filter enhance sharpen",               "B",            'B', false, false, 0, false},
+        {"fx",          "Display effect: next",     "filter enhance stack",                 "B",            'B', false, false, 0, false},
+        {"sharpen",     "Live stack sharpening: next", "wavelet sharpen stack detail",      "Shift+B",      'B', true,  false, 0, false},
         {"pixel",       "Pixel readout",            "value adu inspect",                    "X",            'X', false, false, 0, false},
         {"ghost",       "Ghost frame",              "overlay compare previous",             "O",            0,   false, false, L'o', false},
         {"clearview",   "Clear the view",           "hide overlays clean",                  "U",            0,   false, false, L'u', false},
@@ -122,6 +124,7 @@ inline const std::vector<Action>& All() {
         {"recalloff",   "Recall the target's place in that frame", "offset nudge centre",   "Ctrl+Shift+G", 'G', true,  true,  0, true},
         {"mosaic",      "Mosaic: start or stop",    "panels tiles lunar sequence",          "Ctrl+Shift+M", 'M', true,  true,  0, true},
         {"moonmaprun",  "Moon map: capture the sections in sunlight, or stop", "lunar quadrant section mosaic run sequence", "Ctrl+Shift+Y", 'Y', true, true, 0, true},
+        {"modelclear",  "Clear the pointing model (press twice)", "alt az model reset forget points align", "Ctrl+Shift+X", 'X', true, true, 0, false},
         {"phemurec",    "Record the next mutual event, or cancel it", "phemu imcce record light curve clock", "Shift+J", 'J', true, false, 0, true},
     };
     return a;

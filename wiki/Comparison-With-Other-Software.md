@@ -737,7 +737,7 @@ became the only place a phase's status is asserted (2026-10-18), and
 [Feature Status](Feature-Status) is generated from it, with a CI check that
 fails when the table is stale. Hand-written prose still drifts: on
 5 December the Help's Phase History read "The current version is v3.1" at
-3.3.128 (corrected in 3.3.144), and the README and `docs/sky_sessions.json`
+3.3.128 (corrected in 3.3.151), and the README and `docs/sky_sessions.json`
 listed two sky nights where there had been three.
 
 Every prose number and every status label in this project needs checking

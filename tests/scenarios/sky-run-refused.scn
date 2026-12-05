@@ -11,6 +11,6 @@ timeout 120
 expect 30  [SCENARIO] Sky run
 wait   3
 press  SKYRUN:SHOW
-press  SKYRUN:START
+press  SKYRUN:HOUR
 expect 10  [SKYRUN] refused:
 shot   refused
