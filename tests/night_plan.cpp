@@ -17,6 +17,8 @@
 //   5. A ticked pass is never touched.
 //  10. Placing the targets in a better order schedules more.
 //  13. The runner does not believe a slew is over before it has started.
+//  27-32. Phase 182.2: the plan edited by hand. Runs as long as asked,
+//         with no cap but the visits and passes either side.
 // ============================================================
 
 #include "core/NightPlan.h"
@@ -632,6 +634,179 @@ int main() {
         for (const auto& v : p.visits) if (Min(v.slewJd) >= 48.0 - 1e-6) after = &v;
         Check(after && after->slewDeg == 180.0 && !after->slewKnown && after->slewFrom == "after a pass",
               "the visit after it is allowed the longest slew", after ? after->Why() : "none after the pass");
+    }
+
+    // ── Phase 182.2: the plan edited by hand ──────────────────
+    printf("\n27. A target can ask for its own length, and for its whole window\n");
+    {
+        // About five hours of PRIME (as in 2).
+        const std::vector<Curve> cs = {{70.0, 300.0, 1.5}, {70.0, 300.0, 1.5}};
+        auto t = Names({"Long", "Plain"});
+        t[0].visitMin = 90.0;
+        const auto p = BuildNightPlan(t, Sampler(cs), Jd(0), Jd(600), {}, o);
+        const auto* l = Find(p, "Long");
+        const auto* n = Find(p, "Plain");
+        Check(l && l->ImagingMin() == 90 && !l->shortened, "90 min asked: 90 min planned", Show(l));
+        Check(n && n->ImagingMin() == 20, "the other keeps the plan's 20", Show(n));
+
+        // 250 min asked: more than the old 240 cap, and nothing refuses it.
+        t[0].visitMin = 250.0;
+        const auto q = BuildNightPlan(t, Sampler(cs), Jd(0), Jd(600), {}, o);
+        const auto* l2 = Find(q, "Long");
+        Check(l2 && l2->ImagingMin() == 250, "250 min asked: 250 min planned", Show(l2));
+
+        // Whole window: everything at 45 deg or more (about 9 hours here,
+        // so the night's 600 minutes less the overhead).
+        auto w = Names({"Whole"});
+        w[0].visitMin = -1.0;
+        const std::vector<Curve> one = {{60.0, 300.0, 1.0}};   // 45+ for +-3.9 h
+        const auto r = BuildNightPlan(w, Sampler(one), Jd(0), Jd(600), {}, o);
+        const auto* v = Find(r, "Whole");
+        const double from = 300.0 - 60.0 * std::sqrt(15.0), to = 300.0 + 60.0 * std::sqrt(15.0);
+        Check(v && v->ImagingMin() >= (int)(to - from) - 2 && !v->shortened,
+              "its whole window: every minute at 45 deg or more", Show(v));
+        Check(v && v->Why().find("shortened") == std::string::npos, "and it is not called shortened");
+
+        // The plan's default can ask for the whole window too.
+        NightPlanOptions all = o;
+        all.visitMin = 0.0;
+        const auto d = BuildNightPlan(Names({"Whole"}), Sampler(one), Jd(0), Jd(600), {}, all);
+        Check(d.visits.size() == 1 && d.visits[0].ImagingMin() == v->ImagingMin(),
+              "NightPlanVisitMin 0 asks for the whole window", d.visits.empty() ? "" : Show(&d.visits[0]));
+
+        // A window shorter than asked is still the limit for the planner.
+        auto s2 = Names({"Brief"});
+        s2[0].visitMin = 120.0;
+        const std::vector<Curve> brief = {{47.0, 300.0, 128.0}};
+        const auto e = BuildNightPlan(s2, Sampler(brief), Jd(0), Jd(600), {}, o);
+        Check(e.visits.size() == 1 && e.visits[0].shortened &&
+              e.visits[0].Why().find("shortened from 120 min") != std::string::npos,
+              "a 15-min window shortens a 120-min ask, and says so", e.visits.empty() ? "" : e.visits[0].Why());
+    }
+
+    printf("\n28. A visit's end set by hand: longer than its window, and counted\n");
+    {
+        // Above 45 deg only for about 40 minutes around minute 300; the planner
+        // gives 20. Set by hand to 90 min, some of it is below GOOD.
+        const std::vector<Curve> cs = {{50.0, 300.0, 11.0}};
+        auto p = BuildNightPlan(Names({"Saturn"}), Sampler(cs), Jd(0), Jd(600), {}, o);
+        Check(p.visits.size() == 1, "planned", p.visits.empty() ? "" : Show(&p.visits[0]));
+        const NightTargetSampler one = [&](double jd) { return Sampler(cs)(0, jd); };
+        std::string why;
+        const double start = p.visits[0].imageJd;
+        Check(EditNightVisitEnd(p, 0, start + 90.0 / 1440.0, one, o, why), "90 min by hand is allowed", why);
+        const auto& v = p.visits[0];
+        Check(v.RunMin() == 90 && v.byHand, "the visit is 90 min, set by hand", Show(&v));
+        Check(v.lowMin > 0 && v.ImagingMin() + v.lowMin == 90, "the minutes below GOOD are counted", Show(&v));
+        Check(v.Why().find("set by hand to 90 min") == 0 && v.Why().find("below GOOD") != std::string::npos,
+              "and Why() says both", v.Why());
+        // Shorter is fine too, down to the shortest visit worth a slew.
+        Check(EditNightVisitEnd(p, 0, start + 8.0 / 1440.0, one, o, why) && p.visits[0].RunMin() == 8,
+              "8 min by hand is allowed", Show(&p.visits[0]));
+        Check(!EditNightVisitEnd(p, 0, start + 3.0 / 1440.0, one, o, why) && p.visits[0].RunMin() == 8,
+              "3 min is refused, and the visit is unchanged", why);
+        Check(!EditNightVisitEnd(p, 0, start - 1.0 / 1440.0, one, o, why), "an end before the runs start is refused", why);
+        Check(!EditNightVisitEnd(p, 3, start + 1.0, one, o, why), "a visit that is not there is refused", why);
+        // A whole night, past the plan's own end: nothing caps it.
+        Check(EditNightVisitEnd(p, 0, p.endJd + 60.0 / 1440.0, one, o, why), "past the plan's end is allowed", why);
+    }
+
+    printf("\n29. A visit set by hand never runs into the next one or a pass\n");
+    {
+        const std::vector<Curve> cs = {{75.0, 300.0, 1.0}, {75.0, 300.0, 1.0}};
+        auto p = BuildNightPlan(Names({"A", "B"}), Sampler(cs), Jd(0), Jd(600), {}, o);
+        Check(p.visits.size() == 2, "two visits");
+        const NightTargetSampler one = [&](double jd) { return Sampler(cs)(0, jd); };
+        const int first = 0;
+        const double nextSlew = p.visits[1].slewJd;
+        std::string why;
+        Check(!EditNightVisitEnd(p, first, nextSlew + 1.0 / 1440.0, one, o, why), "past the next slew is refused", why);
+        Check(why.find(p.visits[1].name + "'s slew") != std::string::npos, "and the refusal names it", why);
+        Check(EditNightVisitEnd(p, first, nextSlew, one, o, why), "right up to the next slew is allowed", why);
+        Check(std::fabs(NightVisitLatestEnd(p, first) - nextSlew) < 1e-9, "which is the longest it can be");
+        // Take the next one out, and the first can run on.
+        Check(RemoveNightVisit(p, 1, why) && p.visits.size() == 1, "the second is taken out", why);
+        const auto* s = Skipped(p, "B");
+        Check(s && s->why == "taken out by hand", "and listed as taken out by hand", s ? s->why : "");
+        Check(EditNightVisitEnd(p, first, nextSlew + 60.0 / 1440.0, one, o, why), "now it can run on an hour more", why);
+
+        std::vector<NightBusy> pass = {{Jd(500), Jd(506), "ISS"}};
+        auto q = BuildNightPlan(Names({"A"}), Sampler(cs), Jd(0), Jd(600), pass, o);
+        Check(q.visits.size() == 1 && q.visits[0].endJd < Jd(498), "planned before the pass", Show(&q.visits[0]));
+        Check(!EditNightVisitEnd(q, 0, Jd(560), one, o, why) && why.find("ISS") != std::string::npos,
+              "running into a ticked pass is refused, and says which", why);
+        Check(std::fabs(Min(NightVisitLatestEnd(q, 0)) - 498.0) < 0.01, "its longest ends at the pass's margin",
+              std::to_string(Min(NightVisitLatestEnd(q, 0))));
+    }
+
+    printf("\n30. What can be typed\n");
+    {
+        double m = -1.0;
+        std::string why;
+        Check(ParseNightLength("45", m, why) && m == 45.0, "45 is 45 minutes");
+        Check(ParseNightLength(" 2h ", m, why) && m == 120.0, "2h is 120 minutes");
+        Check(ParseNightLength("1.5h", m, why) && m == 90.0, "1.5h is 90 minutes");
+        Check(ParseNightLength("300m", m, why) && m == 300.0, "300m is 300 minutes: no 240 cap");
+        Check(ParseNightLength("ALL", m, why) && m == 0.0, "ALL is the whole window");
+        Check(!ParseNightLength("", m, why), "nothing is refused", why);
+        Check(!ParseNightLength("0", m, why) && !ParseNightLength("-5", m, why) && !ParseNightLength("abc", m, why),
+              "0, negative and words are refused", why);
+        Check(!ParseNightLength("25h", m, why), "more than a day is refused", why);
+
+        NightPlan p = twoVisits();   // Kochab runs 17-37, Pherkad slews at 60
+        p.endJd = Jd(600);
+        double end = 0.0;
+        Check(ParseNightVisitEnd(p, 0, "30", 0.0, end, why) && std::fabs(Min(end) - 47.0) < 1e-6,
+              "a length counts from its first run", std::to_string(Min(end)));
+        Check(ParseNightVisitEnd(p, 0, "all", 0.0, end, why) && std::fabs(Min(end) - 60.0) < 1e-6,
+              "ALL is up to the next slew", std::to_string(Min(end)));
+        Check(ParseNightVisitEnd(p, 1, "ALL", 0.0, end, why) && std::fabs(Min(end) - 600.0) < 1e-6,
+              "and for the last visit, the plan's end", std::to_string(Min(end)));
+        // J0 is midnight UT. Kochab's runs start at 00:17 UT.
+        Check(ParseNightVisitEnd(p, 0, "01:00", 0.0, end, why) && std::fabs(Min(end) - 60.0) < 1e-6,
+              "01:00 is that clock time", std::to_string(Min(end)));
+        Check(ParseNightVisitEnd(p, 0, "18:00", -420.0, end, why) && std::fabs(Min(end) - 60.0) < 1e-6,
+              "18:00 at UT-7 is the same moment", std::to_string(Min(end)));
+        Check(ParseNightVisitEnd(p, 0, "00:10", 0.0, end, why) && std::fabs(Min(end) - (1440.0 + 10.0)) < 1e-6,
+              "a time already past is the next day's", std::to_string(Min(end)));
+        Check(!ParseNightVisitEnd(p, 0, "25:00", 0.0, end, why), "25:00 is refused", why);
+    }
+
+    printf("\n31. The controller: edits before the plan runs, and lengths it keeps\n");
+    {
+        raduk::app::RecordingUiSink ui;
+        raduk::app::NightPlanController ctl(ui);
+        double now = Jd(5);
+        raduk::app::NightPlanHooks h;
+        h.jdNow = [&]() { return now; };
+        ctl.SetHooks(h);
+        NightPlan p = twoVisits();
+        p.endJd = Jd(600);
+        ctl.SetPlan(p);
+        const NightTargetSampler high = [](double) { NightSample s; s.altDeg = 70.0; s.sunAltDeg = -30.0; return s; };
+        std::string why;
+        Check(ctl.VisitOfRow(0) == 0 && ctl.VisitOfRow(1) == 1 && ctl.VisitOfRow(2) == -1,
+              "each plan row knows its visit");
+        Check(ctl.SetVisitEnd(0, Jd(57), high, o, why), "Kochab set to 40 min", why);
+        Check(ctl.Plan().visits[0].RunMin() == 40 && ctl.Plan().visits[0].primeMin == 40, "40 PRIME minutes",
+              ctl.Plan().visits[0].Why());
+        Check(std::fabs(ctl.WantedMin("kochab") - 40.0) < 1e-6, "and Kochab's 40 min is kept for the next plan");
+        Check(ui.Saw("[NIGHTPLAN] edited: Kochab runs"), "the edit is in the log");
+        Check(ctl.Rows()[0].runs.find("57") != std::string::npos || ctl.Rows()[0].why.find("40 min") != std::string::npos,
+              "the row shows the new end", ctl.Rows()[0].why);
+        Check(!ctl.SetVisitEnd(0, Jd(70), high, o, why), "past Pherkad's slew is refused", why);
+
+        R::Config c;
+        Check(ctl.Start(c, why), "it runs", why);
+        Check(!ctl.SetVisitEnd(1, Jd(100), high, o, why) && why.find("running") != std::string::npos,
+              "no edits while it runs", why);
+        Check(!ctl.RemoveVisit(1, why), "nor taking one out", why);
+        ctl.Stop("test");
+        Check(ctl.RemoveVisit(1, why) && ctl.Plan().visits.size() == 1, "stopped: Pherkad can be taken out", why);
+        Check(ctl.StateLine().rfind("PLANNED: 1 visits, 1 skipped", 0) == 0,
+              "and the edited plan is a fresh plan again", ctl.StateLine());
+        ctl.ClearPlan();
+        Check(ctl.WantedMin("Kochab") == 0.0, "CLEAR forgets the lengths");
     }
 
     printf("\n%s: %d failure(s)\n", g_fail ? "FAILED" : "PASSED", g_fail);

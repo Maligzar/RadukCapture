@@ -8,7 +8,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 53 |
+| Emulator-tested | 55 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -17,6 +17,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 195 | The sky self-test: one feature, all in an hour, or all night | Emulator-tested | NEW | gated 2 |
 | 194 | Focus by ear | Emulator-tested | NEW | gated 1 |
 | 193 | The apparition ledger | Emulator-tested | NEW | gated 1 |
 | 192 | WinJUPOS-ready packaging | Emulator-tested | NEW | gated 1 |
@@ -28,7 +29,8 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 186 | Retro-record: the last minutes kept in RAM | Emulator-tested | NEW | gated 1 |
 | 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested | NEW | gated 1 |
 | 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested | NEW | gated 2 |
-| 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 1, written 1 |
+| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested | NEW | gated 2, written 2 |
+| 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 2, written 1 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
 | 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested | NEW | gated 1, written 5 |
@@ -72,7 +74,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
 | 179 | Alpha now, Beta later (release plan) | Written, untested | NEW | written 1 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested | NEW | written 1 |
-| 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 7 |
+| 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 8 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 4 |
 | 174 | A focus history that learns | Written, untested | NEW | written 5 |
 | 173 | RUN DARKS | Written, untested |  | written 1 |
