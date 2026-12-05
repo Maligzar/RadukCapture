@@ -239,6 +239,13 @@ whole point would overstate the evidence.
 | Language (10) | 7 | 7.5 | The network listener is now fuzzed and authenticated, which answers this report's sharpest memory-safety point. Still Windows-only by design |
 | **Weighted** | **5.15** | **5.75** | Fourth. ASICap 6.05, FireCapture 7.50, SharpCap 8.25, all as of October |
 
+The companion rescore reached the vendor pages directly on 5 December and
+moved one competitor: FireCapture's site still lists v2.7.15 (March 2025)
+as the latest release, so its distribution drops from 6 to 5 and it scores
+**7.35**. SharpCap (4.2 beta at build 4.2.15420.0, 2 December 2026; Pro
+still GBP 14 a year) and ASICap (ASIStudio V1.23, 12 November 2026) hold.
+The ranking order is unchanged.
+
 This is the October rubric applied by judgment, not a new measurement, and
 its confidence is medium. The weakest call is output at 8.5, which rests on
 bench gates and an unmeasured timing offset.

@@ -532,6 +532,10 @@ a guide camera are unchanged.
 | Language (10) | 7 | 7.5 | Network listener fuzzed and authenticated |
 | **Weighted** | **5.15** | **5.75** | |
 
+Competitors above are October's. The companion rescore re-checked vendor
+pages on 5 December and moved only FireCapture, to **7.35**, because v2.7.15
+(March 2025) is still its latest release. The order is unchanged.
+
 That rescore matches the companion rescore of the same day, whose rule is
 that emulator-tested or untested work does not raise throughput or
 hardware. It applies the October rubric by judgment rather than measuring
