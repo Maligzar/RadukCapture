@@ -33,6 +33,7 @@
 //  sixth of its width, from the camera's own size.
 // ============================================================
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -111,9 +112,32 @@ struct SkyRunHooks {
     std::function<void(const std::string& json)>     writeResults; // results.json, at the end
 };
 
+// Phase 195.0: how a self-test run differs from the sky run. Default: the
+// sky run as it was (order by setting time, no caps, one pass, park).
+struct RunShape {
+    std::string mode;                    // "" the sky run; "one", "hour", "night"
+    bool keepOrder = false;              // run in the order given (priority)
+    bool parkAtEnd = true;               // one test: leave the tube where it is
+    bool loop = false;                   // all night: another pass when the list ends
+    int  maxCycles = 200;
+    std::vector<std::pair<std::string, double>> budgetSec;                    // per group
+    std::vector<std::pair<std::string, std::vector<std::string>>> phases;     // per group
+    std::vector<sr::Entry> notRun;       // listed after the plan, already decided
+    // The next pass's groups, given which passed so far tonight; empty
+    // uses the same list again.
+    std::function<std::vector<std::string>(const std::vector<std::string>& passed)> nextCycle;
+};
+
 class SkyRunController {
 public:
     enum class Phase { Idle, Refused, WaitingDark, Running, Holding, Parking, Done };
+
+    // Phase 195.0: the next Start's shape. Start keeps it until the next
+    // call; ClearShape goes back to the sky run's.
+    void SetShape(RunShape s) { m_shape = std::move(s); }
+    void ClearShape() { m_shape = RunShape{}; }
+    const RunShape& Shape() const { return m_shape; }
+    int Cycle() const { return m_cycle; }
 
     // Times for the tracking group's steps (seconds). The 25 s re-centre
     // is the checklist's own figure (item 49).
@@ -154,19 +178,14 @@ public:
             Log("refused: " + Join(m_refusals));
             return false;
         }
-        const unsigned dev = m_h.devices ? m_h.devices() : 0;
-        m_targets = m_h.targets ? m_h.targets() : std::vector<sr::Target>{};
-        auto plan = sr::MakePlan(groups, m_targets, dev, m_limits);
-        // A group whose steps are not built yet is said to be, never run as
-        // a failure (which would mark the checklist FAILED for nothing).
-        for (auto& e : plan)
-            if (e.status == sr::Status::Pending && !Built(e.group)) {
-                e.status = sr::Status::NotAvailable;
-                e.detail = "its steps are not built yet";
-            }
-        m_sup.Begin(std::move(plan), emulator);
+        m_groups = groups;
+        m_cycle = 0;
+        auto plan = PlanFor(groups);
+        for (const auto& e : m_shape.notRun) plan.push_back(e);
+        m_sup.Begin(std::move(plan), emulator, m_shape.mode);
         m_phase = Phase::WaitingDark;
-        Log("started: " + std::to_string(m_sup.Plan().size()) + " groups planned");
+        Log("started: " + std::to_string(m_sup.Plan().size()) + " groups planned" +
+            (m_shape.mode.empty() ? std::string() : " (self-test, " + m_shape.mode + ")"));
         (void)now;
         return true;
     }
@@ -244,6 +263,14 @@ public:
             return;
         }
         if (m_h.cloudy && m_h.cloudy()) { Act(m_sup.Clouds("the target's signal collapsed", now), now); return; }
+        // Phase 195.0: a test past its cap is not reached, and the next starts.
+        if (const sr::Entry* e = m_sup.Current();
+            e && e->status == sr::Status::Running && e->budgetSec > 0 && now - e->startSec > e->budgetSec) {
+            CleanUp();
+            Log("group " + e->group + ": over its budget");
+            Act(m_sup.OverBudget(now), now);
+            return;
+        }
         StepGroup(now);
     }
 
@@ -260,6 +287,20 @@ private:
             case sr::Action::StartNext: BeginGroup(now); m_phase = Phase::Running; break;
             case sr::Action::Hold:      CleanUp(); m_phase = Phase::Holding; m_stepText = "holding: clouds"; break;
             case sr::Action::Park:
+                // Phase 195.0: the list ended. All night: another pass while
+                // it is dark. One test: no park, the tube stays.
+                if (m_sup.StopReason() == "the end of the list") {
+                    if (m_shape.loop && Dark() && NextCycle(now)) return;
+                    if (!m_shape.parkAtEnd) {
+                        CleanUp();
+                        m_sup.EndWithoutPark();
+                        m_phase = Phase::Done;
+                        m_stepText = "done, not parked";
+                        Log("done, not parked: the end of the list");
+                        if (m_h.writeResults) m_h.writeResults(sr::ResultsJson(m_sup, m_night, m_version));
+                        return;
+                    }
+                }
                 CleanUp();
                 m_phase = Phase::Parking;
                 m_stepText = "parking";
@@ -269,6 +310,52 @@ private:
             case sr::Action::Done:      m_phase = Phase::Done; break;
             case sr::Action::None:      break;
         }
+    }
+
+    // The plan for a list of groups, with the shape's order, caps and
+    // features. A group whose steps are not built yet is said to be, never
+    // run as a failure (which would mark the checklist FAILED for nothing).
+    std::vector<sr::Entry> PlanFor(const std::vector<std::string>& groups) {
+        const unsigned dev = m_h.devices ? m_h.devices() : 0;
+        m_targets = m_h.targets ? m_h.targets() : std::vector<sr::Target>{};
+        auto plan = sr::MakePlan(groups, m_targets, dev, m_limits, m_shape.keepOrder);
+        for (auto& e : plan) {
+            if (e.status == sr::Status::Pending && !Built(e.group)) {
+                e.status = sr::Status::NotAvailable;
+                e.detail = "its steps are not built yet";
+            }
+            for (const auto& [g, b] : m_shape.budgetSec) if (g == e.group) e.budgetSec = b;
+            for (const auto& [g, p] : m_shape.phases) if (g == e.group) e.phases = p;
+            e.cycle = m_cycle;
+        }
+        // What will run first, in its order; what cannot after, with why.
+        std::stable_partition(plan.begin(), plan.end(), [](const sr::Entry& e) { return e.status == sr::Status::Pending; });
+        return plan;
+    }
+
+    // All night: the next pass, of the tests that can run. False (park)
+    // when the pass just ended ran nothing to a result, so a night where
+    // nothing works ends instead of spinning, or at the cycle limit.
+    bool NextCycle(double now) {
+        bool ranSomething = false;
+        std::vector<std::string> passed;
+        for (const auto& e : m_sup.Plan()) {
+            if (e.cycle == m_cycle && (e.status == sr::Status::Passed || e.status == sr::Status::Collected ||
+                                       e.status == sr::Status::Failed)) ranSomething = true;
+            if (e.status == sr::Status::Passed &&
+                std::find(passed.begin(), passed.end(), e.group) == passed.end()) passed.push_back(e.group);
+        }
+        if (!ranSomething) { Log("the soak's last pass ran nothing to a result; ending"); return false; }
+        if (m_cycle + 1 >= m_shape.maxCycles) { Log("the soak reached its cycle limit"); return false; }
+        m_cycle++;
+        const std::vector<std::string> groups = m_shape.nextCycle ? m_shape.nextCycle(passed) : m_groups;
+        std::vector<sr::Entry> more;
+        for (auto& e : PlanFor(groups))
+            if (e.status == sr::Status::Pending) more.push_back(std::move(e));   // what cannot run was said once
+        if (more.empty()) { Log("the soak has nothing left that can run; ending"); return false; }
+        Log("soak pass " + std::to_string(m_cycle + 1) + ": " + std::to_string(more.size()) + " tests");
+        Act(m_sup.Extend(std::move(more), now), now);
+        return true;
     }
 
     void BeginGroup(double now) {
@@ -740,6 +827,9 @@ private:
     }
 
     SkyRunHooks m_h;
+    RunShape m_shape;                       // phase 195.0
+    std::vector<std::string> m_groups;
+    int m_cycle = 0;
     sr::Supervisor m_sup;
     sr::Limits m_limits;
     std::vector<sr::Target> m_targets;

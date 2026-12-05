@@ -8,7 +8,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 42 |
+| Emulator-tested | 43 |
 | Written, untested | 35 |
 | Planned | 13 |
 
@@ -17,6 +17,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 195 | The sky self-test: one feature, all in an hour, or all night | Emulator-tested | NEW | gated 1 |
 | 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested | NEW | gated 2, written 1 |
 | 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 1, written 1 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |

@@ -7,6 +7,7 @@ namespace raduk::core::features {
 inline constexpr const char* kLastSkyVersion = "3.3.86";
 inline constexpr Row kRows[] = {
     {"77", "AutoStakkert handoff", "Rig-tested", false},
+    {"195", "The sky self-test: one feature, all in an hour, or all night", "Emulator-tested", true},
     {"183", "Stacking: the live stack finished, QUICK STACK, then multi-point", "Emulator-tested", true},
     {"182", "RUNS that know when to stop, started from GoTo", "Emulator-tested", true},
     {"181", "A tooltip on every control, from the Help", "Emulator-tested", true},

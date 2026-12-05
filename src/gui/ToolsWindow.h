@@ -12,6 +12,9 @@
 //                      --list to see the moons, then --pair-idx/--ref-idx)
 //   Focus replay       recorded autofocus sweeps through today's rules
 //
+// And SKY SELF-TEST (phase 195.0), which opens the self-test window:
+// one test, all in an hour, or all night, under the sky.
+//
 // The code of each is core/ToolRunner.h, tested by tests/tool_runner.cpp.
 
 #include <windows.h>
@@ -32,6 +35,8 @@ class ToolsWindow {
 public:
     // Called with each run's command and output, for the log. Main thread.
     void SetLogCallback(std::function<void(const std::string&)> cb) { m_onLog = std::move(cb); }
+    // Phase 195.0: SKY SELF-TEST opens the self-test window (the sky run's).
+    void SetSelfTestCallback(std::function<void()> cb) { m_onSelfTest = std::move(cb); }
     // The file a tool starts with (e.g. the focus history), if any.
     void SetDefaultFile(int tool, const std::string& path) {
         if (tool >= 0 && tool < kTools) m_default[tool] = path;
@@ -46,7 +51,7 @@ public:
 
 private:
     enum { kTools = 5 };
-    enum { ID_TOOL = 100, ID_FILE, ID_BROWSE, ID_OPTS, ID_RUN, ID_OUT, ID_HINT };
+    enum { ID_TOOL = 100, ID_FILE, ID_BROWSE, ID_OPTS, ID_RUN, ID_OUT, ID_HINT, ID_SELFTEST };
     static constexpr UINT WM_TOOL_DONE = WM_APP + 41;
 
     struct ToolDef {
@@ -109,10 +114,11 @@ private:
         m_browse = flat::Button(m_hwnd, L"Browse\u2026", 0, 0, 10, 10, ID_BROWSE);
         m_opts   = mk(L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, ID_OPTS);
         m_run    = flat::Button(m_hwnd, L"RUN", 0, 0, 10, 10, ID_RUN);
+        m_selfTest = flat::Button(m_hwnd, L"SKY SELF-TEST\u2026", 0, 0, 10, 10, ID_SELFTEST);   // phase 195.0
         m_out    = mk(L"EDIT", L"", WS_BORDER | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE |
                       ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL, ID_OUT);
         SendMessageW(m_out, WM_SETFONT, (WPARAM)m_mono, TRUE);
-        for (HWND h : {m_tool, m_file, m_opts, m_out, m_browse, m_run}) {
+        for (HWND h : {m_tool, m_file, m_opts, m_out, m_browse, m_run, m_selfTest}) {
             flat::Prepare(h);
             SendMessageW(h, WM_SETFONT, (WPARAM)(h == m_out ? m_mono : ui), TRUE);
         }
@@ -125,6 +131,7 @@ private:
         m_tips.Add(m_opts, "tools.options");
         m_tips.Add(m_run, "tools.run");
         m_tips.Add(m_out, "tools.output");
+        m_tips.Add(m_selfTest, "tools.selftest");
         Layout();
     }
 
@@ -132,7 +139,9 @@ private:
         RECT r; GetClientRect(m_hwnd, &r);
         const int W = r.right, H = r.bottom, m = 10, bw = 90, rowH = 24;
         int y = m;
-        MoveWindow(m_tool, m, y, W - 2 * m, 200, TRUE); y += rowH + 6;
+        const int sw = 140;   // phase 195.0: SKY SELF-TEST beside the tool list
+        MoveWindow(m_tool, m, y, W - 3 * m - sw, 200, TRUE);
+        MoveWindow(m_selfTest, W - m - sw, y, sw, rowH, TRUE); y += rowH + 6;
         MoveWindow(m_hint, m, y, W - 2 * m, 34, TRUE); y += 38;
         MoveWindow(m_file, m, y, W - 3 * m - bw, rowH, TRUE);
         MoveWindow(m_browse, W - m - bw, y, bw, rowH, TRUE); y += rowH + 6;
@@ -248,6 +257,7 @@ private:
                 return 0;
             case ID_BROWSE: self->Browse(); return 0;
             case ID_RUN:    self->Run();    return 0;
+            case ID_SELFTEST: if (self->m_onSelfTest) self->m_onSelfTest(); return 0;
             }
             break;
         case WM_TOOL_DONE: self->Done(reinterpret_cast<std::string*>(lp)); return 0;
@@ -258,12 +268,13 @@ private:
 
     Tooltips m_tips;   // phase 181.2
     HWND  m_hwnd = nullptr, m_tool = nullptr, m_hint = nullptr, m_file = nullptr,
-          m_browse = nullptr, m_opts = nullptr, m_run = nullptr, m_out = nullptr;
+          m_browse = nullptr, m_opts = nullptr, m_run = nullptr, m_out = nullptr, m_selfTest = nullptr;
     HFONT m_mono = nullptr;
     int   m_cur = 0;
     bool  m_busy = false;
     std::string m_default[kTools];
     std::function<void(const std::string&)> m_onLog;
+    std::function<void()> m_onSelfTest;
 };
 
 } // namespace raduk::gui

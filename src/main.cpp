@@ -2766,7 +2766,7 @@ static int RunApp(bool useEmulator) {
     // Phase 156.2c: SKY RUN's own window (Shift+R). The app is the
     // instrument; Dash's card mirrors this one (the owner, 2026-11-21).
     raduk::gui::LinesWindow skyRunWindow;
-    skyRunWindow.Create(window.Handle(), L"RadukSkyRun", L"Sky run", 360, 260, 560, 520);
+    skyRunWindow.Create(window.Handle(), L"RadukSkyRun", L"Sky self-test", 360, 260, 640, 560);   // phase 195.0
     // Phase 166.1: the weather's whole reading, and its refresh (Shift+W).
     raduk::gui::LinesWindow weatherWindow;
     weatherWindow.Create(window.Handle(), L"RadukWeather", L"Weather", 400, 300, 420, 420);
@@ -6286,6 +6286,7 @@ static int RunApp(bool useEmulator) {
         slog.Mount("Sky run: %s", line.c_str());
     };
     std::string skyNight;
+    std::string selfTestStamp;   // phase 195.0: the run's stamp, for its evidence
     skyHooks.writeResults = [&](const std::string& json) {
         const std::string dir = raduk::core::Paths::EnsureSub("field-results") + "\\" + skyNight;
         CreateDirectoryA(dir.c_str(), nullptr);
@@ -6304,6 +6305,37 @@ static int RunApp(bool useEmulator) {
         } else {
             Log("[SKYRUN] could not write %s\n", path.c_str());
         }
+        // Phase 195.0: a self-test's evidence. Beside results.json, and for a
+        // sky night (never the emulator) in the outbox, laid out as the pull
+        // request will carry it (195.3 opens it; until then
+        // tools/report_confirm.py folds confirmations.json by hand).
+        const auto& sup = skyRun.Supervisor();
+        namespace st = raduk::core::selftest;
+        st::Mode mode;
+        if (!st::ParseMode(sup.Mode(), mode)) return;
+        const std::string date = st::IsoDate(skyNight);
+        const auto confs = st::Confirmations(sup.Plan(), sup.Emulator());
+        auto writeFile = [&](const std::string& p, const std::string& text) {
+            const std::string t = p + ".tmp";
+            FILE* f = fopen(t.c_str(), "wb");
+            if (!f) { Log("[SKYRUN] could not write %s\n", p.c_str()); return false; }
+            fwrite(text.data(), 1, text.size(), f);
+            fclose(f);
+            return MoveFileExA(t.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+        };
+        writeFile(dir + "\\confirmations.json", st::ConfirmationsJson(confs, selfTestStamp, RADUK_VERSION_A, date, mode));
+        if (sup.Emulator()) { Log("[SKYRUN] self-test on the emulator: no confirmations, nothing for a pull request\n"); return; }
+        const std::string box = raduk::core::Paths::EnsureSub("selftest-outbox") + "\\" + selfTestStamp;
+        CreateDirectoryA(box.c_str(), nullptr);
+        CreateDirectoryA((box + "\\sky_confirmations.d").c_str(), nullptr);
+        CreateDirectoryA((box + "\\sky_sessions.d").c_str(), nullptr);
+        bool ok = writeFile(box + "\\results.json", json);
+        ok = writeFile(box + "\\confirmations.json", st::ConfirmationsJson(confs, selfTestStamp, RADUK_VERSION_A, date, mode)) && ok;
+        ok = writeFile(box + "\\sky_confirmations.d\\" + selfTestStamp + ".jsonl",
+                       st::ConfirmationsJsonl(confs, selfTestStamp, RADUK_VERSION_A, date)) && ok;
+        ok = writeFile(box + "\\sky_sessions.d\\" + selfTestStamp + ".json", st::SessionJson(date, RADUK_VERSION_A, mode)) && ok;
+        Log("[SKYRUN] self-test evidence %s: %s (%d confirmations)\n", ok ? "queued" : "only partly queued",
+            box.c_str(), (int)confs.size());
     };
     // 156.2b, the planet group: the guarded focuser, the AUTO FOCUS path,
     // RECORD, and the camera's exposure and gain.
@@ -6381,11 +6413,55 @@ static int RunApp(bool useEmulator) {
         return lastAnalysis.targetHighlightDN / 255.0;   // phase 140.1: the target's own highlight
     };
     skyRun.SetHooks(skyHooks);
+    // Phase 195.0: the sky self-test is the same run with a shape
+    // (core/SelfTest.h): "hour", "night" or "one:<test>" from the window or
+    // Dash. "all" or a group list is the sky run as before.
+    int selfTestSel = 0;
     auto startSkyRun = [&](const std::string& arg) {
+        namespace st = raduk::core::selftest;
         std::vector<std::string> groups;
-        if (arg.empty() || arg == "all") groups = { "planet", "jupiter", "moon", "solve", "tracking" };
-        else groups = sr::ParseStarList(arg);   // a comma list, the same parser
+        st::Mode mode = st::Mode::Hour;
+        std::string oneId;
+        const bool selfTest = st::ParseMode(arg, mode) || arg.rfind("one:", 0) == 0;
+        if (arg.rfind("one:", 0) == 0) { mode = st::Mode::One; oneId = arg.substr(4); }
+        if (selfTest) {
+            const st::Schedule sch = st::MakeSchedule(mode, oneId,
+                [](const std::string& id) { return raduk::app::SkyRunController::Built(id); });
+            if (!sch.error.empty()) {
+                notifBar.NotifyWarn(L"Self-test refused: " + std::wstring(sch.error.begin(), sch.error.end()));
+                Log("[SKYRUN] self-test refused: %s\n", sch.error.c_str());
+                return;
+            }
+            raduk::app::RunShape shape;
+            shape.mode = st::ModeText(mode);
+            shape.keepOrder = true;
+            shape.parkAtEnd = mode != st::Mode::One;
+            shape.loop = mode == st::Mode::Night;
+            for (const auto& t : st::Catalog()) {
+                shape.budgetSec.push_back({t.id, t.budgetMin * 60.0});
+                shape.phases.push_back({t.id, st::PhasesOf(t)});
+            }
+            shape.notRun = st::NotRunEntries(sch);
+            if (mode == st::Mode::Night)
+                shape.nextCycle = [](const std::vector<std::string>& passed) {
+                    const std::set<std::string> done(passed.begin(), passed.end());
+                    return st::MakeSchedule(st::Mode::Night, "",
+                        [](const std::string& id) { return raduk::app::SkyRunController::Built(id); },
+                        st::kHourMin, done).run;
+                };
+            skyRun.SetShape(shape);
+            groups = sch.run;
+            Log("[SKYRUN] self-test %s: %d tests planned, about %d min\n", shape.mode.c_str(),
+                (int)sch.run.size(), sch.plannedMin);
+        } else {
+            skyRun.ClearShape();
+            if (arg.empty() || arg == "all") groups = { "planet", "jupiter", "moon", "solve", "tracking" };
+            else groups = sr::ParseStarList(arg);   // a comma list, the same parser
+        }
         SYSTEMTIME lt; GetLocalTime(&lt);
+        {   char b[32];
+            std::snprintf(b, sizeof(b), "%04d%02d%02d-%02d%02d%02d", lt.wYear, lt.wMonth, lt.wDay, lt.wHour, lt.wMinute, lt.wSecond);
+            selfTestStamp = b; }
         skyNight = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
 #ifdef RADUK_EMULATOR
         const bool emulator = true;
@@ -6404,6 +6480,16 @@ static int RunApp(bool useEmulator) {
     skyRunWindow.SetButtonCallback([&](const std::string& id) {
         if (id == "START") { Log("[SKYRUN] START from the app\n"); startSkyRun("all"); }
         if (id == "STOP")  { Log("[SKYRUN] STOP from the app\n"); skyRun.Stop(core.Clock().Now()); }
+        // Phase 195.0: the self-test's buttons.
+        if (id == "PREV")  selfTestSel = raduk::app::SelfTestWrap(selfTestSel - 1);
+        if (id == "NEXT")  selfTestSel = raduk::app::SelfTestWrap(selfTestSel + 1);
+        if (id == "ONE") {
+            const std::string t = raduk::core::selftest::Catalog()[(size_t)raduk::app::SelfTestWrap(selfTestSel)].id;
+            Log("[SKYRUN] ONE (%s) from the app\n", t.c_str());
+            startSkyRun("one:" + t);
+        }
+        if (id == "HOUR")  { Log("[SKYRUN] HOUR from the app\n"); startSkyRun("hour"); }
+        if (id == "NIGHT") { Log("[SKYRUN] NIGHT from the app\n"); startSkyRun("night"); }
     });
 
     // Shared by ESC and the MountController STOP button. Both must halt the
@@ -8896,6 +8982,7 @@ static int RunApp(bool useEmulator) {
         while (std::getline(in, line)) Log("[TOOLS] %s\n", line.c_str());
     });
     toolbar.SetToolsCallback([&]() { toolsWin.Show(window.Handle()); });
+    toolsWin.SetSelfTestCallback([&]() { skyRunWindow.Show(); });   // phase 195.0
     window.SetReportHandler([openReport]() { openReport("Ctrl+Shift+R"); });
 
     window.SetHelpToggleHandler([&]()   { doHelp(); });
@@ -10780,7 +10867,7 @@ static int RunApp(bool useEmulator) {
                 skyRun.Tick(core.Clock().Now());
                 // Phase 156.2c: the app's own SKY RUN window. Here, not in the
                 // telemetry block, which runs only while Dash is connected.
-                skyRunWindow.Update(raduk::app::SkyRunLines(raduk::app::BuildSkyRunView(skyRun)));
+                skyRunWindow.Update(raduk::app::SelfTestLines(raduk::app::BuildSelfTestView(skyRun, selfTestSel)));   // phase 195.0
                 {   // phase 171: how a report's sending went, from its thread
                     std::vector<std::pair<bool, std::wstring>> q;
                     { std::lock_guard<std::mutex> lk(reportNotices.mx); q.swap(reportNotices.q); }
