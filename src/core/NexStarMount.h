@@ -236,6 +236,11 @@ private:
     bool SendCommandFixed(const char* cmd, int cmdLen,
                           unsigned char* response, int expectBytes);
     bool SendCommandNoWait(const char* cmd, int cmdLen);
+    // Phase 196.1: the serial work itself; the two above time it and hand
+    // the command to telemetry.
+    bool SendCommandLocked(const char* cmd, int cmdLen,
+                           char* response, int maxResponseLen, int& bytesRead);
+    bool SendCommandNoWaitLocked(const char* cmd, int cmdLen);
     void DrainPendingAcks(); // call with m_serialMutex held
 
     static void   EncodePosition(double fraction, char* out);

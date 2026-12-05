@@ -102,6 +102,12 @@ private:
     // The firmware's backlash when opened, put back on Close so other
     // software finds the EAF as it was.
     int         m_fwBacklashAtOpen = -1;
+    // Phase 196.1: the move in flight, for its telemetry row at the end.
+    struct TelMove { bool active = false; int from = -1, target = -1, leg = -1; long long t0 = 0, steady0 = 0; };
+    mutable TelMove m_telMove;
+    void TelBegin(int from, int target, int leg) const;
+    void TelEnd(int reached, const char* result) const;
+    void TelRefused(int from, int target, const std::string& why) const;
 };
 
 } // namespace raduk::core

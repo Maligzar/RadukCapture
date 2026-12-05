@@ -1524,3 +1524,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     with real-rig runs (11-07 and 11-21 should be among them). The daily
     backup appears in `D:\RadukCapture\telemetry\backup` a minute after a
     launch. Numbered 72 because PR 281 adds 71.
+
+73. **The telemetry database records the whole night** (196.1, added
+    2026-12-05). After a night on the real rig with at least one
+    recording, one autofocus, a GoTo and PLANET LOCK, open telemetry.db
+    (any SQLite viewer, or `python -c` with `sqlite3`) and check each
+    table has rows for the night: `frame` (one per frame of each
+    recording), `focus_sweep`, `eaf_move` (result `arrived` for most),
+    `mount_cmd` (GoTos and syncs; polls only when slow or failed),
+    `lock_event`, `track_sample` (about one a second while locked),
+    `pointing`, `temperature` (about one a minute). The `[TELEMETRY]
+    session closed` line at exit should show 0 bad and 0 dropped. A
+    database first made by 3.3.155 should open without an error (the log
+    says nothing about a migration failing).

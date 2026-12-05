@@ -17,6 +17,16 @@
 //   11. UNC paths are refused.
 //   12. With RADUK_TEST_SQLITE (a Linux bench with libsqlite3): the real
 //       schema applies, rows land, a replayed spool does not duplicate.
+//   Phase 196.1:
+//   13. Migration SQL: fresh, from version 1, nothing at the newest.
+//   14. Quality scores parsed; frames inserted in chunks of kFrameChunk;
+//       a frame_file record expands on the writer thread.
+//   15. Builders: lock event, lock sample, pointing (site out), focus
+//       sweep and followup, EAF move, mount command, temperature.
+//   16. Which mount commands are kept: polls only when slow or failed.
+//   17. Every: one sample a period.
+//   18. With RADUK_TEST_SQLITE: a version 1 database migrates and keeps
+//       its rows; 2,500 frames land from a quality file.
 // ============================================================
 
 #include "core/TelemetryRecords.h"
@@ -266,6 +276,101 @@ int main() {
         (void)f;
     }
 
+    // 13 ─ migration SQL
+    {
+        const std::string fresh = MigrationSql(0);
+        Check(fresh.find("ALTER") == std::string::npos && fresh.find("'schema_version', '2'") != std::string::npos,
+              "fresh database: version written, no ALTER");
+        const std::string v1 = MigrationSql(1);
+        Check(v1.find("ALTER TABLE eaf_move ADD COLUMN result TEXT") != std::string::npos &&
+              v1.rfind("BEGIN;", 0) == 0 && v1.find("COMMIT;") != std::string::npos, "version 1: ALTERs in one transaction");
+        Check(MigrationSql(kSchemaVersion).empty() && MigrationSql(kSchemaVersion + 1).empty(), "newest: nothing to do");
+    }
+
+    // 14 ─ frames
+    {
+        const auto v = ParseQualityScores("# header\n# Frames: 3\n51.5\r\n  60.25\n\nx\n44\n");
+        Check(v.size() == 3 && v[0] == 51.5 && v[1] == 60.25 && v[2] == 44.0, "quality scores parsed, comments and junk skipped");
+        std::vector<double> many(2500, 1.0);
+        const std::string sql = FrameInsertSql("a'b.ser", many);
+        Check(Count({sql}, "INSERT OR REPLACE INTO frame") == 3 && sql.find("('a''b.ser', 2499, 1)") != std::string::npos,
+              "2,500 frames: three statements, last index 2499, name quoted");
+        Check(FrameInsertSql("x", {}).empty(), "no scores: nothing");
+
+        const std::string dir = TempDir("frames");
+        const std::string q = dir + "/run_quality.txt";
+        { std::ofstream(q) << "# q\n10\n20\n30\n"; }
+        auto fb = std::make_unique<FakeBackend>();
+        FakeBackend* f = fb.get();
+        Store st(std::move(fb), dir + "/spool", 5);
+        st.Post(FrameFile("run.ser", q));
+        st.Post(FrameFile("gone.ser", dir + "/missing_quality.txt"));
+        st.FlushNow();
+        Check(Count(f->scripts, "('run.ser', 2, 30)") == 1 && st.Stats().bad == 0,
+              "frame_file read on the writer thread; a missing file is not an error");
+        // Through the spool too: the path travels, the file is read on replay.
+        f->available = false; f->open = false;
+        st.Post(FrameFile("run.ser", q));
+        st.RetryOpenNow(); st.FlushNow();
+        f->available = true; st.RetryOpenNow(); st.FlushNow();
+        Check(Count(f->scripts, "('run.ser', 0, 10)") == 2, "frame_file survives the spool");
+    }
+
+    // 15 ─ builders
+    {
+        const std::string le = InsertSql(LockEventRow("lost", "holding the tracking rates", "", 9, 1));
+        Check(le.find("'lost', 'holding the tracking rates', NULL, 'app'") != std::string::npos, "lock event row", le);
+        const std::string ts = InsertSql(TrackSampleRow("locked", 320, 240, 3, 4, 0.2, 50, NAN, 9, 1));
+        Check(ts.find("'locked', 320, 240, 3, 4, 1, 0.20000000000000001, 50, NULL") != std::string::npos,
+              "lock sample: error 5 px x 0.2\"/px = 1\"", ts);
+
+        PointingRecord p; p.kind = "locked"; p.target = "Saturn"; p.utc = "2026-11-21T05:00:00Z";
+        p.latDeg = 47.1234; p.lonDeg = -122.4321; p.appAlt = 40; p.mountAlt = 41; p.appAz = 180; p.mountAz = 181;
+        const std::string ps = InsertSql(PointingRow(p, 1));
+        Check(ps.rfind("INSERT OR IGNORE INTO pointing", 0) == 0 && ps.find("1795237200000") != std::string::npos &&
+              ps.find("lat_deg") == std::string::npos && ps.find("47.12") == std::string::npos &&
+              ps.find("\"kind\": \"locked\"") != std::string::npos, "pointing row: time, kind, no site", ps);
+
+        focushist::Sweep sw; sw.id = "s1"; sw.unixSec = 100; sw.at.target = "Jupiter"; sw.start = 160000; sw.result = 165984;
+        sw.success = true; sw.at.focuserTempC = 4.5;
+        const std::string fs = InsertSql(FocusSweepRow(sw, "{}", 1));
+        Check(fs.find("'s1', 1, 'sky', 100000, 'Jupiter'") != std::string::npos && fs.find("160000, 165984, 1, 4.5") != std::string::npos,
+              "focus sweep row", fs);
+        focushist::Followup fu; fu.sweepId = "s1"; fu.sweepUnix = 100; fu.sweepResult = 165984;
+        Check(InsertSql(FocusFollowupRow(fu, "{}")).find("'s1', 100000, 165984") != std::string::npos, "followup: no rests, settled = result");
+        fu.rests.push_back({160, 168893, 70.0});
+        Check(InsertSql(FocusFollowupRow(fu, "{}")).find("'s1', 100000, 168893") != std::string::npos, "followup: settled = last rest");
+
+        const std::string em = InsertSql(EafMoveRow(165000, 166000, 166400, 165998, "arrived", 2300, 9, 1));
+        Check(em.find("166000, 165998, 400, 2300, 'app', 165000, 166400, 'arrived'") != std::string::npos, "EAF move row", em);
+        const std::string er = InsertSql(EafMoveRow(1000, 999999, -1, -1, "refused: too far", -1, 9, 1));
+        Check(er.find("999999, NULL, NULL, NULL, 'app', 1000, NULL, 'refused: too far'") != std::string::npos, "EAF refusal row", er);
+
+        const char gotoCmd[] = { 'r', '1', '2', 0x23 };
+        const char resp[] = { '#' };
+        const std::string mc = InsertSql(MountCmdRow(gotoCmd, 4, resp, 1, true, 12.5, 9, 1));
+        Check(mc.find("'r', '31 32 23', '#', 12.5, 0") != std::string::npos, "mount command row", mc);
+        const char bin[] = { 'P', 2, 16, 36 };
+        Check(InsertSql(MountCmdRow(bin, 4, nullptr, 0, false, 500, 9, 1)).find("'P', '02 10 24', NULL, 500, 1") != std::string::npos,
+              "binary slew command, timed out");
+        Check(InsertSql(TemperatureRow("focuser", 3.25, 9, 1)).find("'focuser', 3.25") != std::string::npos, "temperature row");
+    }
+
+    // 16 ─ mount command filter
+    {
+        Check(ShouldRecordMountCmd("r1234", 5, true, 10), "GoTo always kept");
+        Check(!ShouldRecordMountCmd("e", 1, true, 40), "a quick good poll is not kept");
+        Check(ShouldRecordMountCmd("e", 1, false, 40), "a failed poll is kept");
+        Check(ShouldRecordMountCmd("z", 1, true, 1500), "a slow poll is kept");
+        Check(!ShouldRecordMountCmd(nullptr, 0, true, 0), "nothing: nothing");
+    }
+
+    // 17 ─ Every
+    {
+        Every e(1000);
+        Check(e.Due(0) && !e.Due(500) && e.Due(1000) && !e.Due(1999) && e.Due(2500), "one sample a period");
+    }
+
 #ifdef RADUK_TEST_SQLITE
     {
         struct RealBackend : Backend {
@@ -274,7 +379,14 @@ int main() {
                 if (db) return true;
                 if (sqlite3_open(path.c_str(), &db) != 0) return false;
                 std::string w;
-                return Exec(kOpenPragmas, w) && Exec(kSchemaSql, w);
+                if (!Exec(kOpenPragmas, w) || !Exec(kSchemaSql, w)) return false;
+                // The same rule as TelemetrySqlite.h.
+                std::string ver;
+                sqlite3_exec(db, "SELECT value FROM meta WHERE key = 'schema_version';",
+                             [](void* p, int n, char** v, char**) { if (n && v[0]) *(std::string*)p = v[0]; return 0; },
+                             &ver, nullptr);
+                const std::string mig = MigrationSql(ver.empty() ? 0 : std::atoi(ver.c_str()));
+                return mig.empty() || Exec(mig, w);
             }
             bool IsOpen() const override { return db != nullptr; }
             bool Exec(const std::string& s, std::string& why) override {
@@ -323,6 +435,73 @@ int main() {
         Check(one("SELECT COUNT(*) FROM run") == 1 && one("SELECT frames FROM run") == 10, "real sqlite: one run row");
         Check(one("SELECT end_utc_ms FROM session WHERE id = 77") == 88, "real sqlite: session end applied");
         Check(one("SELECT COUNT(*) FROM drop_ledger") == 1, "real sqlite: drop ledger once");
+        Check(one("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == kSchemaVersion,
+              "real sqlite: a fresh database is at the newest version");
+        sqlite3_close(db);
+    }
+    // 18 ─ a version 1 database, migrated; frames from a file.
+    {
+        const std::string dir = TempDir("migrate");
+        const std::string dbPath = dir + "/telemetry.db";
+        {
+            sqlite3* db = nullptr;
+            sqlite3_open(dbPath.c_str(), &db);
+            sqlite3_exec(db,
+                "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);"
+                "INSERT INTO meta VALUES ('schema_version', '1');"
+                "CREATE TABLE eaf_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, commanded INTEGER, reached INTEGER, backlash INTEGER, duration_ms INTEGER, source TEXT);"
+                "CREATE TABLE lock_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, reason TEXT, source TEXT);"
+                "INSERT INTO eaf_move (commanded) VALUES (123);", nullptr, nullptr, nullptr);
+            sqlite3_close(db);
+        }
+        struct RB : Backend {
+            std::string path; sqlite3* db = nullptr;
+            bool Open() override {
+                if (db) return true;
+                if (sqlite3_open(path.c_str(), &db) != 0) return false;
+                std::string w, ver;
+                if (!Exec(kSchemaSql, w)) return false;
+                sqlite3_exec(db, "SELECT value FROM meta WHERE key = 'schema_version';",
+                             [](void* p, int n, char** v, char**) { if (n && v[0]) *(std::string*)p = v[0]; return 0; },
+                             &ver, nullptr);
+                const std::string mig = MigrationSql(ver.empty() ? 0 : std::atoi(ver.c_str()));
+                return mig.empty() || Exec(mig, w);
+            }
+            bool IsOpen() const override { return db != nullptr; }
+            bool Exec(const std::string& s, std::string& why) override {
+                char* e = nullptr;
+                if (sqlite3_exec(db, s.c_str(), nullptr, nullptr, &e) != 0) { why = e ? e : "?"; sqlite3_free(e); return false; }
+                return true;
+            }
+            void Close() override { if (db) sqlite3_close(db); db = nullptr; }
+        };
+        auto rb = std::make_unique<RB>();
+        rb->path = dbPath;
+        const std::string q = dir + "/big_quality.txt";
+        { std::ofstream out(q); out << "# scores\n"; for (int i = 0; i < 2500; ++i) out << (i % 100) << "\n"; }
+        {
+            Store st(std::move(rb), dir + "/spool", 1);
+            st.Post(EafMoveRow(1, 2, 3, 2, "arrived", 10, 5, 1));
+            st.Post(LockEventRow("locked", "", "Saturn", 5, 1));
+            st.Post(TrackSampleRow("locked", 1, 2, 3, 4, 0.2, 50, 180, 5, 1));
+            st.Post(FrameFile("big.ser", q));
+            st.FlushNow();
+            Check(st.Stats().committed == 4 && st.Stats().lastError.empty(), "real sqlite: v1 database migrated, v2 rows commit",
+                  st.Stats().lastError);
+            st.Stop();
+        }
+        sqlite3* db = nullptr;
+        sqlite3_open(dbPath.c_str(), &db);
+        auto one = [&](const char* qq) {
+            sqlite3_stmt* s = nullptr; long long v = -1;
+            if (sqlite3_prepare_v2(db, qq, -1, &s, nullptr) == 0 && sqlite3_step(s) == SQLITE_ROW) v = sqlite3_column_int64(s, 0);
+            sqlite3_finalize(s); return v;
+        };
+        Check(one("SELECT COUNT(*) FROM eaf_move WHERE commanded = 123") == 1, "real sqlite: the version 1 row is kept");
+        Check(one("SELECT COUNT(*) FROM eaf_move WHERE result = 'arrived'") == 1, "real sqlite: the new columns take data");
+        Check(one("SELECT COUNT(*) FROM frame WHERE run_file = 'big.ser'") == 2500 &&
+              one("SELECT sharpness FROM frame WHERE run_file = 'big.ser' AND idx = 2499") == 99, "real sqlite: 2,500 frames from the file");
+        Check(one("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == 2, "real sqlite: version now 2");
         sqlite3_close(db);
     }
 #endif
