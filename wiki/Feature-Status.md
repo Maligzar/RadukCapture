@@ -8,8 +8,8 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 42 |
-| Written, untested | 35 |
+| Emulator-tested | 43 |
+| Written, untested | 34 |
 | Planned | 13 |
 
 **NEW** means changed since the last sky night's build (3.3.86).
@@ -26,6 +26,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested |  | gated 1, wired 5 |
 | 157 | Reliability qualification | Emulator-tested |  | gated 2, written 5 |
 | 154 | The hand-written network code | Emulator-tested |  | gated 1 |
+| 146 | The real camera's throughput, measured indoors | Emulator-tested | NEW | gated 1, written 1 |
 | 132 | The instrument UI | Emulator-tested | NEW | gated 1, written 16 |
 | 114 | Seeing-aware runs | Emulator-tested |  | gated 1 |
 | 113 | Autorun | Emulator-tested |  | gated 1 |
@@ -80,7 +81,6 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 153 | Taking the wiring out of main.cpp | Written, untested |  | written 4 |
 | 151 | Airplane mode: no internet, ever | Written, untested |  | written 2 |
 | 149 | Ready for any ZWO camera | Written, untested |  | written 2 |
-| 146 | The real camera's throughput, measured indoors | Written, untested |  | written 1 |
 | 145 | Autofocus in two stages | Written, untested |  | written 2 |
 | 144 | Jupiter's events put to work | Written, untested |  | written 2 |
 | 143 | Records good enough to submit | Written, untested |  | written 1 |

@@ -171,6 +171,7 @@ $Tests = @(
     @{ Name = "log_archive"; Sources = @() }
     @{ Name = "goto_miss"; Sources = @() }
     @{ Name = "sun_guard"; Sources = @() }
+    @{ Name = "throughput_test"; Sources = @() }
     @{ Name = "autofocus_saturn"; Sources = @() }
     @{ Name = "focus_metric";     Sources = @() }
     @{ Name = "focus_metric_compare"; Sources = @() }

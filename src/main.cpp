@@ -84,6 +84,7 @@
 #include "core/ObservationRecord.h" // phase 48: the record beside each capture, and recall
 #include "core/MountProxy.h"   // phase 46: one mount pointer that never goes stale
 #include "core/SunGuard.h"     // phase 184: no slew ends at, or passes, the Sun
+#include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
@@ -5450,6 +5451,119 @@ static int RunApp(bool useEmulator) {
     };
     window.SetDarksHandler(runDarks);
 
+    // ── Phase 146.4: THROUGHPUT TEST (Ctrl+Shift+T, press twice) ──
+    // 146.2's indoor procedure, planned from the attached camera and run
+    // like RUN DARKS; each run's drop ledger becomes a QUALIFICATION.md
+    // row in data\qualification_throughput.md, for the owner to copy in.
+    raduk::app::ThroughputHooks tputHooks;
+    tputHooks.capture = [&] {
+        raduk::app::ThroughputCameraState st;
+        st.width = roiWidth; st.height = roiHeight; st.bitDepth = roiBits;
+        st.exposureMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+        st.aeEnabled = ae.IsEnabled(); st.aeAuto = ae.IsAuto();
+        st.highSpeed = cam.GetControlValue(ControlId::HighSpeedMode) != 0;
+        st.usbBandwidth = (int)cam.GetControlValue(ControlId::UsbBandwidth);
+        return st;
+    };
+    tputHooks.applyFormat = [&](int w, int h, int bits) {
+        if (w == roiWidth && h == roiHeight && bits == roiBits) return true;
+        return applyFormat(w, h, bits, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "throughput test");
+    };
+    tputHooks.setExposure = [&](double ms) {
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(ms * 1000.0));
+    };
+    tputHooks.setAeAuto = [&](bool on) {
+        ae.SetEnabled(on);
+        if (!on) { controls.SetAEState(0); controls.SetAEStatus(L"AE: off for the throughput test"); }
+    };
+    tputHooks.setHighSpeed = [&](bool on) { cam.SetControlValue(ControlId::HighSpeedMode, on ? 1 : 0); };
+    tputHooks.setUsbMax = [&]() -> int {
+        ControlRange r;
+        if (!cam.GetControlRange(ControlId::UsbBandwidth, r) || !r.writable) return 0;
+        cam.SetControlValue(ControlId::UsbBandwidth, r.max);
+        return (int)cam.GetControlValue(ControlId::UsbBandwidth);
+    };
+    tputHooks.startRecording = [&](const std::string& prefix, double seconds) {
+        if (capturer.IsRecording()) return false;
+        CaptureConfig cfg = capturer.Config();
+        cfg.filePrefix = prefix;
+        cfg.frameType = "Throughput";
+        cfg.limitType = LimitType::Frames;
+        // A frame count no run at 0.1 ms reaches in its seconds: the
+        // controller stops the run on time.
+        cfg.limitFrames = (int)(std::min)(2000000.0, seconds * 2000.0);
+        cfg.derotationStopSec = 0.0;
+        capturer.SetConfig(cfg);
+        core.recCtl.Begin(roiWidth, roiHeight, roiBits, false);
+        return capturer.IsRecording();
+    };
+    tputHooks.recording = [&] { return capturer.IsRecording(); };
+    tputHooks.stopRecording = [&] { if (capturer.IsRecording()) endRecording(true, "throughput test run ended"); };
+    tputHooks.lastReport = [&](std::string& file) {
+        const std::string path = capturer.LastFilePath();
+        const size_t slash = path.find_last_of("\\/");
+        file = slash == std::string::npos ? path : path.substr(slash + 1);
+        return capturer.LastDropReport();
+    };
+    tputHooks.dateLocal = [] {
+        const std::time_t t = std::time(nullptr);
+        std::tm lt{};
+        localtime_s(&lt, &t);
+        char b[32];
+        std::strftime(b, sizeof(b), "%Y-%m-%d %H:%M", &lt);
+        return std::string(b);
+    };
+    tputHooks.writeRow = [](const std::string& row) {
+        const std::string path = raduk::core::Paths::Data() + "\\qualification_throughput.md";
+        const bool fresh = !std::filesystem::exists(path);
+        std::ofstream f(path, std::ios::app);
+        if (fresh)
+            f << "# Throughput self-test rows (phase 146.4)\n\n"
+                 "Rows in the shape of docs/QUALIFICATION.md section 2.1. Set Config (H1 is this rig today) "
+                 "and copy them in. Measured by the app; nothing here is from a spec sheet.\n\n"
+                 "| Date | Config | Target | Frame | Exposure | Frames | Duration | Sustained rate | MB/s | "
+                 "Dropped (SDK, buffer) | Timestamp gaps | Limited by | Source |\n"
+                 "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+        f << row << "\n";
+    };
+    tputHooks.restore = [&](const raduk::app::ThroughputCameraState& st) {
+        if (st.width > 0 && (st.width != roiWidth || st.height != roiHeight || st.bitDepth != roiBits))
+            applyFormat(st.width, st.height, st.bitDepth, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "throughput test done");
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(st.exposureMs * 1000.0));
+        cam.SetControlValue(ControlId::HighSpeedMode, st.highSpeed ? 1 : 0);
+        if (st.usbBandwidth > 0) cam.SetControlValue(ControlId::UsbBandwidth, st.usbBandwidth);
+        ae.SetEnabled(st.aeEnabled);
+        if (st.aeEnabled) ae.SetAuto(st.aeAuto);
+        controls.SetAEState(!st.aeEnabled ? 0 : (st.aeAuto ? 2 : 1));
+        CaptureConfig cfg = capturer.Config();
+        cfg.frameType = controls.GetFrameType();
+        cfg.filePrefix = controls.GetFilePrefix();
+        capturer.SetConfig(cfg);
+    };
+    tputHooks.log = [](const std::string& s) { Log("%s\n", s.c_str()); };
+    static raduk::app::ThroughputTestController tputTest(tputHooks);
+    auto runThroughputTest = [&]() {
+        if (tputTest.Running()) { notifBar.NotifyInfo(L"THROUGHPUT TEST is running - ESC stops it"); return; }
+        if (darkRun.Running()) { notifBar.NotifyWarn(L"THROUGHPUT TEST: RUN DARKS is running"); return; }
+        if (tputTest.Armed()) {
+            if (capturer.IsRecording()) { notifBar.NotifyWarn(L"THROUGHPUT TEST: stop the recording first"); return; }
+            if (tputTest.Confirm(darkNow())) notifBar.NotifyInfo(L"THROUGHPUT TEST: running - keep the camera capped");
+            else notifBar.NotifyWarn(L"THROUGHPUT TEST did not start - see the log ([THROUGHPUT])");
+            return;
+        }
+        const raduk::core::CameraInfo ci = cam.Describe();
+        raduk::core::ThroughputPlanInput in;
+        in.maxWidth = ci.maxWidth; in.maxHeight = ci.maxHeight;
+        in.supports16 = ci.bitDepth > 8;
+        const int secs = (int)GetPrivateProfileIntA("Rig", "ThroughputTestSec", 60,
+                                                    raduk::core::RigConfig::PublicIniPath().c_str());
+        in.seconds = secs > 0 ? secs : 60;
+        const std::string text = tputTest.Arm(raduk::core::PlanThroughputTest(in), darkNow());
+        if (tputTest.Armed()) notifBar.NotifyWarn(raduk::core::ToWide(text));
+        else notifBar.NotifyInfo(raduk::core::ToWide(text));
+    };
+    window.SetThroughputHandler(runThroughputTest);
+
     // Auto-stack hangs off the recording COMPLETING, not off the button.
     // A planned capture ends by reaching its frame limit inside
     // SubmitFrame, so a button hook would almost never fire. 'normal' is
@@ -6519,6 +6633,7 @@ static int RunApp(bool useEmulator) {
         autorun.Abort("emergency stop");
         moonMap.Stop("emergency stop");   // phase 162
         darkRun.Stop("emergency stop");   // phase 173
+        tputTest.Stop("emergency stop");  // phase 146.4
         nightPlan.Stop("emergency stop"); // phase 163
         park.Unpark("emergency stop");    // phase 156.2a: cancels a park slew
         skyRun.Abort("emergency stop", core.Clock().Now());   // and the run, without a park
@@ -11859,6 +11974,7 @@ static int RunApp(bool useEmulator) {
             }
 
             darkRun.Tick(darkNow());   // phase 173
+            tputTest.Tick(darkNow());  // phase 146.4
             // Phase 174.0: the conditions a sweep starts from (held while one
             // runs), and the owner's hand moves after one.
             {

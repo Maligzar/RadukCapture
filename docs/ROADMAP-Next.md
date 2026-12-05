@@ -1531,8 +1531,10 @@ Session counts are estimates.
    for every GoTo, the end and the route; a solar session (filter confirmed at
    the GoTo panel) lifts it until the app closes. **184.1 written (same PR)**: jog
    warnings, Dash refusals, park refused across the Sun. [Plan](Phase184-Plan-Sun-Guard.md). 2 sessions.
-0b. **146.3, the throughput self-test button** (release 3.4): 146.2's indoor
-   procedure as a button that writes a `QUALIFICATION.md` row. 2 sessions.
+0b. **146.4, the throughput self-test button** (release 3.4; numbered 146.4
+   because 146.3 is already "write it down"): 146.2's indoor procedure as a
+   button that writes `QUALIFICATION.md` rows. **Written (3.3.133)**:
+   `Ctrl+Shift+T`, press twice.
 0c. **Release 3.5, planetary:** 185 the Detail meter (finest detail per run in
    arcseconds against the 0.57" limit; 3 sessions plus 3 to 5 calibration
    nights), 186 retro-record (the last minutes kept in RAM, committed on a key

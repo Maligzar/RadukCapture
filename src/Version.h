@@ -29,8 +29,8 @@
 // recompile, so the two always move together.
 // ============================================================
 
-#define RADUK_VERSION_W  L"3.3.132"
-#define RADUK_VERSION_A   "3.3.132"
+#define RADUK_VERSION_W  L"3.3.133"
+#define RADUK_VERSION_A   "3.3.133"
 
 // Release plan A2 (docs/Release-Plan-Alpha-Beta.md): the stage, kept apart
 // from the number. The title bar, the log's first line and every REPORT
