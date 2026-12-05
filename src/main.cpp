@@ -7020,9 +7020,9 @@ static int RunApp(bool useEmulator) {
         if (!tm::ParsePolicy(kbuf, ac.policy))
             Log("[ARCHIVE] ArchiveKeep=%s ignored: all, or best N with N from 1 to 90; keeping every raw frame\n", kbuf);
         if (!slow.empty()) {
-            const std::string vf = raduk::core::VolumeOf(ac.fastRoot), vs = raduk::core::VolumeOf(slow);
-            if (!vf.empty() && vf == vs) {
-                Log("[ARCHIVE] off: ArchiveFolder %s is on the capture drive %s\n", slow.c_str(), vf.c_str());
+            if (tm::SameDrive(ac.fastRoot, slow)) {
+                Log("[ARCHIVE] off: ArchiveFolder %s is on the capture drive %s\n", slow.c_str(),
+                    raduk::core::VolumeOf(slow).c_str());
                 notifBar.NotifyWarn(L"Archive mover off: the archive folder is on the same drive as the capture folder.");
             } else {
                 archiveMover.Start(ac, 60);

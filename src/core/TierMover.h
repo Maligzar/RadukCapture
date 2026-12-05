@@ -497,8 +497,10 @@ inline FileResult TrimSer(const Config& cfg, const Hooks& hk, const std::string&
     ser::Reader rd;
     if (!rd.Open(src)) return MoveWhole(cfg, hk, src, dstWhole, "not a readable SER, kept whole");
     const ser::Info in = rd.GetInfo();
-    if (in.frames < cfg.minFramesToTrim)
+    if (in.frames < cfg.minFramesToTrim) {
+        rd.Close();   // Windows will not delete a file that is open
         return MoveWhole(cfg, hk, src, dstWhole, "too few frames to rank, kept whole");
+    }
 
     const std::string pct = PercentText(cfg.policy.percent);
     fs::path base = fs::path(dstWhole);
@@ -523,17 +525,19 @@ inline FileResult TrimSer(const Config& cfg, const Hooks& hk, const std::string&
     so.stop = [&] { return detail::Paused(hk); };
     const sr::Result ranked = sr::Run(src, so);
     if (!ranked.ok && ranked.error == "stopped") { r.outcome = Outcome::Paused; r.note = "ranking paused"; return r; }
-    if (!ranked.ok) return MoveWhole(cfg, hk, src, dstWhole, "could not rank (" + ranked.error + "), kept whole");
+    if (!ranked.ok) { rd.Close(); return MoveWhole(cfg, hk, src, dstWhole, "could not rank (" + ranked.error + "), kept whole"); }
     const double share = in.frames > 0 ? (double)ranked.scored / (double)in.frames : 0.0;
     if (share < cfg.minRankedShare) {
         char b[160];
         std::snprintf(b, sizeof b, "only %.0f%% of frames had a planet to rank, kept whole", share * 100.0);
+        rd.Close();
         return MoveWhole(cfg, hk, src, dstWhole, b);
     }
     double sig = 0.0;
     if (!detail::HasTarget(ranked.bestRgb, ranked.width, ranked.height, &sig)) {
         char b[160];
         std::snprintf(b, sizeof b, "no clear target in the best frame (%.1f noise sigmas), kept whole", sig);
+        rd.Close();
         return MoveWhole(cfg, hk, src, dstWhole, b);
     }
     std::vector<const sr::FrameRow*> cand;
@@ -685,6 +689,14 @@ inline bool IsOwnedFolder(const std::string& lowerName) {
 }
 
 
+// Both folders on one drive letter: moving gains no space. The app and
+// the tool refuse this before starting; RunPass itself does not, so the
+// tests can run in one temporary folder (CI has one drive).
+inline bool SameDrive(const std::string& fast, const std::string& slow) {
+    const std::string vf = VolumeOf(fast), vs = VolumeOf(slow);
+    return !vf.empty() && vf == vs;
+}
+
 inline PassResult RunPass(const Config& cfg, const Hooks& hk) {
     PassResult pr;
     std::error_code ec;
@@ -695,13 +707,6 @@ inline PassResult RunPass(const Config& cfg, const Hooks& hk) {
     if (detail::Inside(slow, fast) || detail::Inside(fast, slow)) {
         pr.error = "the archive folder and the capture folder must not contain each other";
         return pr;
-    }
-    {
-        const std::string vf = VolumeOf(cfg.fastRoot), vs = VolumeOf(cfg.slowRoot);
-        if (!vf.empty() && vf == vs) {
-            pr.error = "the archive folder is on the same drive as the capture folder; nothing to gain by moving";
-            return pr;
-        }
     }
     pr.ok = true;
 

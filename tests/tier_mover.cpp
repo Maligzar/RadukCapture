@@ -90,7 +90,15 @@ static fs::path Fresh(const char* name) {
     return p;
 }
 
+static int Body();
 int main() {
+    // Unbuffered, and an exception said: a throw from std::filesystem on
+    // Windows CI once ended this test with no output at all.
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    try { return Body(); }
+    catch (const std::exception& e) { std::printf("  FAIL exception: %s\n", e.what()); return 1; }
+}
+static int Body() {
     std::printf("\n=== 183.7 tier mover ===\n");
 
     // Retention text.
@@ -346,9 +354,11 @@ int main() {
     // Same drive: refused (nothing to gain, and the copy would double the
     // space before it freed any).
     {
-        Config c; c.fastRoot = "D:\\captures"; c.slowRoot = "d:\\archive";
-        // Folders do not exist here, so check the rule directly.
-        CHECK(VolumeOf(c.fastRoot) == VolumeOf(c.slowRoot));
+        CHECK(SameDrive("D:\\captures", "d:\\archive"));
+        CHECK(!SameDrive("D:\\captures", "S:\\archive"));
+        CHECK(!SameDrive("/tmp/a", "/tmp/b"));   // no drive letter: not judged
+        tools::ToolOut o;
+        CHECK(tools::RunTierMove({"D:\\captures", "D:\\archive"}, o) == 2);
     }
 
     // The tool.

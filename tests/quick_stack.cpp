@@ -84,14 +84,21 @@ static double Detail(const std::vector<float>& rgb, int sw, int sh) {
 }
 static double SkyNoise(const std::vector<float>& rgb, int sw, int sh) {
     double s = 0, ss = 0; int n = 0;
-    for (int y = 2; y < 10; ++y)
-        for (int x = 2; x < 10; ++x) { const double v = rgb[((size_t)y * sw + x) * 3 + 1]; s += v; ss += v * v; ++n; }
+    // Away from the disc and from the edges frames wander off.
+    for (int y = 12; y < 24; ++y)
+        for (int x = 12; x < 24; ++x) { const double v = rgb[((size_t)y * sw + x) * 3 + 1]; s += v; ss += v * v; ++n; }
     (void)sh;
     const double m = s / n;
     return std::sqrt((std::max)(0.0, ss / n - m * m));
 }
 
+static int Body();
 int main() {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    try { return Body(); }
+    catch (const std::exception& e) { std::printf("  FAIL exception: %s\n", e.what()); return 1; }
+}
+static int Body() {
     std::printf("\n=== 183.2a quick stack ===\n");
     const fs::path dir = fs::temp_directory_path() / "rc_quickstack";
     fs::remove_all(dir);
@@ -138,6 +145,16 @@ int main() {
         const double nBest = SkyNoise(rgb, sw, sh), nStack = SkyNoise(r.stack, r.sw, r.sh);
         std::printf("  sky noise: best frame %.0f, stack %.0f\n", nBest, nStack);
         CHECK(nStack < nBest * 0.3);
+        // The edges are averaged only over frames that reach them: the
+        // corner is sky, not dragged toward zero by the wandering.
+        auto patch = [&](int x0, int y0) {
+            double m = 0;
+            for (int y = y0; y < y0 + 6; ++y) for (int x = x0; x < x0 + 6; ++x) m += r.stack[((size_t)y * r.sw + x) * 3 + 1];
+            return (float)(m / 36.0);
+        };
+        const float corner = patch(0, 0), inner = patch(15, 15);
+        std::printf("  sky level: corner %.0f, inside %.0f\n", corner, inner);
+        CHECK(std::fabs(corner - inner) < 0.15f * inner);
         // Detail on a noise-free copy of the best frame's sharpness, as a ceiling.
         const double dStack = Detail(r.stack, r.sw, r.sh), dBest = Detail(rgb, sw, sh);
         std::printf("  detail (incl. noise): best %.0f, stack %.0f\n", dBest, dStack);

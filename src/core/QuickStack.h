@@ -377,6 +377,7 @@ inline Result Run(const std::string& path, const Options& opt = {}) {
     std::vector<int64_t> seq = order;
     std::sort(seq.begin(), seq.end());
     std::vector<double> sum;
+    std::vector<int> count;
     std::vector<float> shifted, tmp;
     int done = 0;
     for (int64_t i : seq) {
@@ -394,8 +395,19 @@ inline Result Run(const std::string& path, const Options& opt = {}) {
         row.dx = dx; row.dy = dy;
         shifted.resize(rgb.size()); tmp.resize(rgb.size());
         livestack::ShiftCubic(rgb.data(), shifted.data(), tmp.data(), r.sw, r.sh, dx, dy);
-        if (sum.empty()) sum.assign(rgb.size(), 0.0);
-        for (size_t q = 0; q < sum.size(); ++q) sum[q] += shifted[q];
+        if (sum.empty()) { sum.assign(rgb.size(), 0.0); count.assign((size_t)r.sw * r.sh, 0); }
+        // Only where the shifted frame has data: the cubic needs a sample
+        // either side, and the rest is zero fill that would darken the
+        // stack's edges by how far frames wandered.
+        const int bx = (int)std::floor(-dx), by = (int)std::floor(-dy);
+        const int vx0 = (std::max)(0, 1 - bx), vx1 = (std::min)(r.sw - 1, r.sw - 3 - bx);
+        const int vy0 = (std::max)(0, 1 - by), vy1 = (std::min)(r.sh - 1, r.sh - 3 - by);
+        for (int y = vy0; y <= vy1; ++y)
+            for (int x = vx0; x <= vx1; ++x) {
+                const size_t pi = (size_t)y * r.sw + x;
+                ++count[pi];
+                for (int c = 0; c < 3; ++c) sum[pi * 3 + c] += shifted[pi * 3 + c];
+            }
         row.used = true;
         ++r.used;
         r.worstUsedScore = r.worstUsedScore == 0.0f ? row.score : (std::min)(r.worstUsedScore, row.score);
@@ -403,7 +415,10 @@ inline Result Run(const std::string& path, const Options& opt = {}) {
     if (opt.progress) opt.progress(2, (int64_t)seq.size(), (int64_t)seq.size());
     if (r.used == 0) { r.error = "no frame matched the best one"; return r; }
     r.stack.resize(sum.size());
-    for (size_t q = 0; q < sum.size(); ++q) r.stack[q] = (float)(sum[q] / r.used);
+    for (size_t q = 0; q < sum.size(); ++q) {
+        const int n = count[q / 3];
+        r.stack[q] = n > 0 ? (float)(sum[q] / n) : 0.0f;
+    }
     r.ok = true;
     return r;
 }

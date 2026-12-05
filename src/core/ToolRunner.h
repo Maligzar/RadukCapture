@@ -226,6 +226,10 @@ inline int RunTierMove(const std::vector<std::string>& args, ToolOut& o) {
     if (folders.size() != 2) { o.put("%s", usage); return 2; }
     c.fastRoot = folders[0];
     c.slowRoot = folders[1];
+    if (tm::SameDrive(c.fastRoot, c.slowRoot)) {
+        o.put("tier_move: both folders are on %s; moving would free nothing\n", raduk::core::VolumeOf(c.fastRoot).c_str());
+        return 2;
+    }
     o.put("tier_move %s -> %s, %s%s\n", c.fastRoot.c_str(), c.slowRoot.c_str(),
           tm::PolicyText(c.policy).c_str(), c.dryRun ? " (dry run)" : "");
     tm::Hooks hk;
