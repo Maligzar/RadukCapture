@@ -1538,7 +1538,7 @@ Session counts are estimates.
 0c. **Release 3.5, planetary:** 185 the Detail meter (finest detail per run in
    arcseconds against the 0.57" limit; 3 sessions plus 3 to 5 calibration
    nights; **185.0, the measure, written (3.3.134)**; [plan](Phase185-Plan-Detail-Meter.md)), 186 retro-record (the last minutes kept in RAM, committed on a key
-   or an event; 3; **186.0, the ring, written (3.3.135)**; [plan](Phase186-Plan-Retro-Record.md)), 187 the collimation coach (4), 188 seeing in arcseconds
+   or an event; 3; **186.0, the ring, written (3.3.135)**; [plan](Phase186-Plan-Retro-Record.md)), 187 the collimation coach (4; **187.0, the measure and the solve, written (3.3.136)**; [plan](Phase187-Plan-Collimation-Coach.md)), 188 seeing in arcseconds
    with a shake detector (3), 189 thermal readiness (2), 190 the transit
    planner (3).
 0d. **Release 3.7, science:** 191 TIMING CHECK (a GPS PPS LED measures the

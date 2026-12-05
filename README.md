@@ -278,7 +278,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 45 |
+| Emulator-tested | 46 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -287,6 +287,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 187 | The collimation coach | Emulator-tested | NEW | gated 1 |
 | 186 | Retro-record: the last minutes kept in RAM | Emulator-tested | NEW | gated 1 |
 | 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested | NEW | gated 1 |
 | 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested | NEW | gated 2 |
