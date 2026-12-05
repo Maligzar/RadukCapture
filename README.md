@@ -278,7 +278,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 51 |
+| Emulator-tested | 52 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -287,6 +287,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 193 | The apparition ledger | Emulator-tested | NEW | gated 1 |
 | 192 | WinJUPOS-ready packaging | Emulator-tested | NEW | gated 1 |
 | 191 | TIMING CHECK: the stamps measured against GPS | Emulator-tested | NEW | gated 1 |
 | 190 | The transit planner | Emulator-tested | NEW | gated 1 |
