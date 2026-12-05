@@ -84,6 +84,7 @@
 #include "core/ObservationRecord.h" // phase 48: the record beside each capture, and recall
 #include "core/MountProxy.h"   // phase 46: one mount pointer that never goes stale
 #include "core/SunGuard.h"     // phase 184: no slew ends at, or passes, the Sun
+#include "core/SeeingFeed.h"   // phase 188.1
 #include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
@@ -10523,6 +10524,53 @@ static int RunApp(bool useEmulator) {
                 histWindow.SetFocusState(focusRef.State());   // phase 172 finding 3
             }
             freshAnalysis = true;
+        }
+
+        // Phase 188.1: seeing in arcseconds, in the mode rig.ini names
+        // (SeeingMode=planet|dimm, the owner's choice of 2026-12-05).
+        // Planet: the analyser's centroid on each fresh result, at its
+        // frame's own time. DIMM: the two split images found in the newest
+        // frame (a full pass, so only on frames of 2.1 Mpx or less: use an
+        // ROI on the star). A figure every 5 s, on the HUD and in the log.
+        {
+            static raduk::core::SeeingFeed seeingFeed;
+            static uint64_t seeingLastFrame = 0;
+            static std::string seeingLastText;
+            const auto& rc = raduk::core::RigConfig::Get();
+            raduk::core::SeeingFeed::Config sc = seeingFeed.Cfg();
+            sc.mode = raduk::core::ParseSeeingMode(rc.seeingMode);
+            sc.arcsecPerPx = rc.plateScaleArcsecPx;
+            sc.apertureMm = rc.apertureMm;
+            sc.holeMm = rc.dimmHoleMm;
+            sc.separationMm = rc.dimmSeparationMm;
+            sc.starTarget = analyzer.StarMode();
+            seeingFeed.Configure(sc);
+            const double nowS = darkNow();
+            if (sc.mode == raduk::core::SeeingMode::PlanetOnly) {
+                if (freshAnalysis && lastAnalysis.valid && lastAnalysis.centroidValid && lastAnalysis.frameTimeUs)
+                    seeingFeed.Push(lastAnalysis.frameTimeUs * 1e-6, lastAnalysis.centroidX, lastAnalysis.centroidY);
+            } else if (frame && frame->data && frame->frameNumber != seeingLastFrame &&
+                       (size_t)frame->width * frame->height <= 2100000u) {
+                seeingLastFrame = frame->frameNumber;
+                const int ch = frame->imgType == raduk::core::ImageType::Rgb24 ? 3 : 1;
+                seeingFeed.PushPair(frame->timestamp * 1e-6,
+                    raduk::core::FindTwoSpots(frame->data, (int)frame->width, (int)frame->height,
+                                              frame->bitDepth, ch));
+            }
+            if (seeingFeed.Tick(nowS)) {
+                wchar_t sb[96] = L"";
+                if (seeingFeed.Ok()) {
+                    swprintf(sb, 96, L"SEEING %s%.2f\"  %s%s", seeingFeed.Rough() ? L"~" : L"",
+                             seeingFeed.Arcsec(),
+                             sc.mode == raduk::core::SeeingMode::DimmMask ? L"DIMM" : L"planet",
+                             seeingFeed.ShakeHz() > 0 ? L"  SHAKE" : L"");
+                }
+                preview.SetSeeingText(sb);
+                if (seeingFeed.Text() != seeingLastText || seeingFeed.Ok()) {
+                    Log("[SEEING] %s: %s\n", raduk::core::SeeingModeName(sc.mode), seeingFeed.Text().c_str());
+                    seeingLastText = seeingFeed.Text();
+                }
+            }
         }
 
         if (lastAnalysis.valid)

@@ -214,4 +214,106 @@ inline SeeingResult MeasureSeeing(const SeeingInput& in) {
     return r;
 }
 
+// ── Phase 188.0b: the two modes the owner asked for (2026-12-05) ──────
+//
+// Planet only (no mask): MeasureSeeing above, on the planet's centroid.
+// Rough, as said there, but needs nothing on the telescope.
+//
+// Printed DIMM mask: two holes of diameter Dsub, centres d apart, on a
+// mask over the aperture (a wedge or a slight defocus splits the star
+// into two images; both move with the mount, so the mount drops out of
+// their DIFFERENCE). Sarazin and Roddier 1990 (RECALLED, the standard
+// DIMM relations) give the variances of the difference, in radians^2:
+//
+//   longitudinal (along the line joining the holes):
+//       sigma_l^2 = 2 lambda^2 r0^(-5/3) (0.179 Dsub^(-1/3) - 0.0968 d^(-1/3))
+//   transverse:
+//       sigma_t^2 = 2 lambda^2 r0^(-5/3) (0.179 Dsub^(-1/3) - 0.145  d^(-1/3))
+//
+// Each gives an r0; the two should agree, and the measured ratio
+// sigma_t^2 / sigma_l^2 is a check on the setup: from the coefficients
+// alone it is 0.71 for 5 cm holes 14 cm apart. The figure reported is
+// the mean of the two r0.
+
+enum class SeeingMode { PlanetOnly, DimmMask };
+
+inline const char* SeeingModeName(SeeingMode m) {
+    return m == SeeingMode::DimmMask ? "dimm" : "planet";
+}
+inline SeeingMode ParseSeeingMode(const std::string& s) {
+    return (s == "dimm" || s == "DIMM" || s == "mask") ? SeeingMode::DimmMask : SeeingMode::PlanetOnly;
+}
+
+struct DimmInput {
+    std::vector<double> t;
+    std::vector<double> x1, y1, x2, y2;   // the two spots' centroids, pixels
+    double arcsecPerPx = 0.0;
+    double holeDiameterM = 0.0;           // Dsub
+    double holeSeparationM = 0.0;         // d, centre to centre
+    double wavelengthM = 550e-9;
+    double centroidNoisePx = 0.0;         // one spot, one axis
+};
+
+struct DimmResult {
+    bool ok = false;
+    std::string why;
+    double r0LongCm = 0, r0TransCm = 0, r0Cm = 0;
+    double seeingArcsec = 0;
+    double ratioTransLong = 0;            // sigma_t^2 / sigma_l^2 measured
+    std::string summary;
+};
+
+inline DimmResult MeasureSeeingDimm(const DimmInput& in) {
+    using namespace seeing_arcsec;
+    DimmResult r;
+    const size_t n = (std::min)({in.t.size(), in.x1.size(), in.y1.size(), in.x2.size(), in.y2.size()});
+    if (in.arcsecPerPx <= 0 || in.holeDiameterM <= 0 || in.holeSeparationM <= in.holeDiameterM) {
+        r.why = "mask geometry or plate scale unknown (holes must be apart by more than their size)";
+        return r;
+    }
+    if (n < 100) { r.why = "too few frames (need 100)"; return r; }
+    // The baseline direction from the mean separation of the two spots.
+    double mx = 0, my = 0;
+    for (size_t i = 0; i < n; ++i) { mx += in.x2[i] - in.x1[i]; my += in.y2[i] - in.y1[i]; }
+    mx /= n; my /= n;
+    const double L = std::hypot(mx, my);
+    if (L < 3.0) { r.why = "the two images are not apart: split them further"; return r; }
+    const double ux = mx / L, uy = my / L;
+    std::vector<double> lo(n), tr(n);
+    for (size_t i = 0; i < n; ++i) {
+        const double dx = (in.x2[i] - in.x1[i]) - mx, dy = (in.y2[i] - in.y1[i]) - my;
+        lo[i] = dx * ux + dy * uy;
+        tr[i] = -dx * uy + dy * ux;
+    }
+    // Slow drift of the split (focus creep, a wedge warming) removed.
+    std::vector<double> tt(in.t.begin(), in.t.begin() + n);
+    RemoveQuadratic(tt, lo);
+    RemoveQuadratic(tt, tr);
+    auto var = [](const std::vector<double>& v) { double s = 0; for (double a : v) s += a * a; return s / v.size(); };
+    // A difference of two spots carries twice one spot's noise variance.
+    const double noise2 = 2.0 * in.centroidNoisePx * in.centroidNoisePx;
+    const double vl = var(lo) - noise2, vt = var(tr) - noise2;
+    if (vl <= 0 || vt <= 0) { r.why = "no motion above the centroid noise"; return r; }
+    const double k = std::pow(in.arcsecPerPx / kRadToArcsec, 2);
+    const double sl = vl * k, st = vt * k;
+    const double lam2 = in.wavelengthM * in.wavelengthM;
+    const double Ds = std::pow(in.holeDiameterM, -1.0 / 3.0), ds = std::pow(in.holeSeparationM, -1.0 / 3.0);
+    const double Kl = 2.0 * lam2 * (0.179 * Ds - 0.0968 * ds);
+    const double Kt = 2.0 * lam2 * (0.179 * Ds - 0.145 * ds);
+    if (Kl <= 0 || Kt <= 0) { r.why = "mask geometry outside the formula's range"; return r; }
+    const double r0l = std::pow(Kl / sl, 3.0 / 5.0), r0t = std::pow(Kt / st, 3.0 / 5.0);
+    r.r0LongCm = r0l * 100; r.r0TransCm = r0t * 100;
+    r.r0Cm = 0.5 * (r.r0LongCm + r.r0TransCm);
+    r.seeingArcsec = SeeingFwhmArcsec(r.r0Cm / 100.0, in.wavelengthM);
+    r.ratioTransLong = st / sl;
+    r.ok = true;
+    char b[220];
+    std::snprintf(b, sizeof b, "seeing %.2f\" by DIMM mask (r0 %.1f cm; along %.1f, across %.1f)",
+                  r.seeingArcsec, r.r0Cm, r.r0LongCm, r.r0TransCm);
+    r.summary = b;
+    if (std::fabs(r.r0LongCm - r.r0TransCm) > 0.3 * r.r0Cm)
+        r.summary += "; the two directions disagree: check the split and the exposure";
+    return r;
+}
+
 } // namespace raduk::core

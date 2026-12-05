@@ -192,6 +192,17 @@ struct RigConfig {
     }
     // Phase 108: sets the resolution a run can lose to rotation.
     float  apertureMm = 203.0f;
+    // Phase 188.1: how seeing in arcseconds is measured (the owner's
+    // choice, 2026-12-05). "planet": from the target's own image motion,
+    // nothing on the telescope, rough on a disc. "dimm": a printed
+    // two-hole mask splits a star, and the mount cancels out; set the
+    // holes' diameter and centre-to-centre spacing.
+    //   SeeingMode=planet
+    //   DimmHoleMm=50
+    //   DimmSeparationMm=140
+    std::string seeingMode = "planet";
+    float  dimmHoleMm = 0.0f;
+    float  dimmSeparationMm = 0.0f;
     // Phase 161.3: the central obstruction as a fraction of the aperture's
     // diameter. CALIBRATE FOCUS turns the growth of a defocused image into
     // focal-plane travel per step, and the size of the hole in that image
@@ -650,6 +661,9 @@ struct RigConfig {
         wf("NeoMagLimit", neoMagLimit);
         wf("ApertureMm", apertureMm);
         wf("CentralObstruction", centralObstruction);
+        ws("SeeingMode", seeingMode);
+        wf("DimmHoleMm", dimmHoleMm);
+        wf("DimmSeparationMm", dimmSeparationMm);
         ws("AutoStackOnStop", autoStackOnStop ? "1" : "0");
         ws("AutoStakkertPath", autoStakkertPath);
         wf("GuideRateArcsecPerSec", guideRateArcsecPerSec);
@@ -896,6 +910,11 @@ private:
         cfg.grsDriftDegPerMonth   = rf("GrsDriftDegPerMonth", cfg.grsDriftDegPerMonth);
         cfg.neoMagLimit           = (float)rf("NeoMagLimit", cfg.neoMagLimit);
         cfg.apertureMm            = (float)rf("ApertureMm", cfg.apertureMm);
+        cfg.seeingMode            = rs("SeeingMode", cfg.seeingMode) == "dimm" ? "dimm" : "planet";
+        cfg.dimmHoleMm            = (float)rf("DimmHoleMm", cfg.dimmHoleMm);
+        cfg.dimmSeparationMm      = (float)rf("DimmSeparationMm", cfg.dimmSeparationMm);
+        if (!(cfg.dimmHoleMm >= 0.0f) || cfg.dimmHoleMm > 500.0f) cfg.dimmHoleMm = 0.0f;
+        if (!(cfg.dimmSeparationMm >= 0.0f) || cfg.dimmSeparationMm > 1000.0f) cfg.dimmSeparationMm = 0.0f;
         cfg.centralObstruction    = (float)rf("CentralObstruction", cfg.centralObstruction);
         if (!(cfg.centralObstruction >= 0.0f) || cfg.centralObstruction > 0.9f) cfg.centralObstruction = 0.34f;
         cfg.autoStackOnStop       = rs("AutoStackOnStop", cfg.autoStackOnStop ? "1" : "0") == "1";
