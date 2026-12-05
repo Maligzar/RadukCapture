@@ -47,9 +47,10 @@ estimates.
 | 183.3 | The harness: the same SER through QUICK STACK and AutoStakkert, scored on high-frequency power and an edge profile | 1 | 3.5 | Gate G1 decided on three real recordings (Jupiter, Saturn or Mars, Moon) |
 | 183.4 | Multi-point alignment: a grid of alignment points with low-contrast rejection, per-point sub-pixel correlation and quality ranking, raised-cosine patch blend with brightness matching | 5 | after 3.5 | The harness within an agreed margin of AutoStakkert on the same three files |
 | 183.5 | Deconvolution: Richardson-Lucy, Gaussian or measured PSF, damped at the limb | 2 | after 3.5 | Limb ringing below a threshold on the harness |
+| 183.7 | Fast tier to slow tier, verified (below): a background mover from the capture drive to the archive drive, verify then free, paused while REC is armed; a warning when the capture folder is on the slow tier; tonight's free space as runs | 2 | 3.5, beside 183.2 | A night's recordings land on the slow tier, verified, with the fast tier freed and no frame dropped |
 | 183.6 | Speed, and a second route: threads and SIMD; a `siril-cli mpp` runner beside the AutoStakkert one once Siril ships multi-point (documented for 1.5; 1.4.3 is the newest release found) | 2 | after 3.5 | A 4K-frame SER stacked in AutoStakkert's time or better |
 
-183.0 to 183.3 is about 7 sessions; through 183.6 about 16. **The months are
+183.0 to 183.3 and 183.7 is about 9 sessions; through 183.7 about 18. **The months are
 in the tuning, not the code:** every round of 183.4 needs real recordings, and
 the sky decides when those come.
 
@@ -57,6 +58,55 @@ the sky decides when those come.
 built either way. G1 decides whether it comes straight after 183.3 (QUICK
 STACK loses visibly to AutoStakkert) or after the planetary release's other
 work (it does not).
+
+## Hardware: fast tier to slow tier
+
+Added 2026-12-05 from the owner: "the pipeline should be D to S", and that
+this is the shape most PCs have, one fast internal NVMe and everything else
+slower, often USB.
+
+**Live stacking never touches a disk.** It runs on frames already in RAM. Its
+cost is CPU, GPU and memory. Drive speed constrains the recording, QUICK STACK
+reading a recording back, and the archive.
+
+**Two tiers, never two letters.** Setup names a fast tier (the capture drive)
+and a slow tier (the archive), confirmed by each volume's own
+`WriteSpeedMeter` figure and kept per volume. No drive letter in code (149's
+rule, P5.4). One drive only: no slow tier, the mover is off, and the
+free-space forecast does the work.
+
+The pipeline, hot to cold:
+
+1. Camera to RAM: unchanged.
+2. RAM to fast tier: the recording, the critical path. The write buffer can
+   hold a whole run in 64 GB, so the drive has to average the run's rate, not
+   every peak. Nothing else writes to it or reads it heavily while REC is armed.
+3. RAM to the live stack: no disk. A float RGB accumulator is 15 MB at
+   1280x960 and 100 MB at 3840x2160.
+4. Fast tier to RAM: QUICK STACK between runs, streamed, never loaded whole,
+   because the write buffer may still own most of the RAM. The stack is written
+   beside the SER.
+5. Fast tier to slow tier: 183.7's mover. Copy, verify (size, SER frame count
+   and trailer, a hash), and only then free the fast tier. Paused while REC is
+   armed. Capture never writes to the slow tier: 2026-11-22's run to S at about
+   280 MB/s filled the 9.6 GB buffer and dropped frames.
+
+**Why the mover is required (inferred).** A 2-minute run at 280 MB/s is about
+34 GB; twenty runs about 670 GB, more than StarMachine's free space on D (about
+360 GB in October) or S (about 550 GB). A retention rule follows, and it is
+the owner's: keep every raw frame, or the best N% plus a verified stack.
+Default: keep everything until the owner chooses.
+
+**Compute (inferred estimates).** At a 1280x960 ROI, a sub-pixel shift and
+float accumulate is a few ms a frame and five wavelet layers about 50 ms on
+one thread, so CPU at 2 to 5 sharpened updates a second is enough. Full frame
+is about nine times that and wants the GPU through Direct3D 11 compute, not
+CUDA (D4).
+
+**Check D before buying anything.** D measured 292 MB/s with dips to 141 MB/s
+(2026-10-14), low for an NVMe. The full-frame RAW8 rate is about 390 MB/s
+(146's estimate). Phase 146.2's indoor run says whether the drive, its cache or
+the write pattern is the limit.
 
 ## The long horizon: beyond one rig and one person
 

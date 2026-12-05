@@ -1859,7 +1859,9 @@ checked against the eye (clear-night items 1, 37, 55, 57 and 58).
     2026-12-04: stacking is a goal). Phase 74's live stack checked on a
     real SER, then finished (16-bit, sub-pixel, wavelets, SAVE); QUICK
     STACK of a recording from PLAY; a harness that scores it against
-    AutoStakkert on the same file. About 7 sessions. Gate G1 after 183.3
+    AutoStakkert on the same file; and 183.7, recordings moved from the
+    fast drive to the slow one, verified, never during REC (the owner,
+    2026-12-05: "the pipeline should be D to S"). About 9 sessions. Gate G1 after 183.3
     sets when multi-point (183.4) comes, not whether. Plan in
     [`Phase183-Plan-Stacking.md`](Phase183-Plan-Stacking.md).
 26. **Phases 147 and 148 (rows 47, 48)**: AVI, then TIFF.
