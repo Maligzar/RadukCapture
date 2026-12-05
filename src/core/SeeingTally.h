@@ -18,6 +18,7 @@
 // ============================================================
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -57,6 +58,30 @@ public:
         if (m_next == 0) { m_next = nowUnix + m_period; return false; }
         return nowUnix >= m_next;
     }
+
+    // Phase 196.0: the period so far as numbers, for the telemetry
+    // database; read just before TakeLine, which clears it.
+    struct Summary {
+        SeeingForecast forecast;
+        double median = NAN, best = NAN;
+        size_t samples = 0;
+        std::string target;
+    };
+    Summary Peek() const {
+        Summary r;
+        r.forecast = m_forecast;
+        r.target = m_target;
+        r.samples = m_values.size();
+        if (!m_values.empty()) {
+            std::vector<double> v = m_values;
+            std::sort(v.begin(), v.end());
+            const size_t n = v.size();
+            r.median = n % 2 ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
+            r.best = v.back();
+        }
+        return r;
+    }
+    int64_t PeriodSec() const { return m_period; }
 
     // The line for the period just ended, and the start of the next.
     std::string TakeLine(int64_t nowUnix) {

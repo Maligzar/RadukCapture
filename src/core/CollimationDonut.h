@@ -67,9 +67,9 @@ inline DonutResult MeasureDonut(const float* px, int w, int h) {
     for (size_t i = 0; i < n; ++i) dev[i] = std::fabs(px[i] - (float)bg);
     const double mad = DonutMedian(dev) * 1.4826;
     float peak = 0.0f;
-    for (size_t i = 0; i < n; ++i) peak = std::max(peak, px[i]);
-    const double thr = bg + std::max(5.0 * mad, 0.15 * (peak - bg));
-    if (!(peak - bg > 10.0 * std::max(mad, 1e-6))) { r.why = "no star above the background"; return r; }
+    for (size_t i = 0; i < n; ++i) peak = (std::max)(peak, px[i]);
+    const double thr = bg + (std::max)(5.0 * mad, 0.15 * (peak - bg));
+    if (!(peak - bg > 10.0 * (std::max)(mad, 1e-6))) { r.why = "no star above the background"; return r; }
 
     // The ring: flux-weighted centre and size of everything above the threshold.
     double sw = 0, sx = 0, sy = 0;
@@ -148,7 +148,7 @@ inline ScrewPlan SolveScrews(const ScrewResponse& s, const DonutResult& d, doubl
     const double b = s.dx[0] * s.dy[0] + s.dx[1] * s.dy[1] + s.dx[2] * s.dy[2];
     const double c = s.dy[0] * s.dy[0] + s.dy[1] * s.dy[1] + s.dy[2] * s.dy[2];
     const double det = a * c - b * b;
-    if (std::fabs(det) < 1e-12 * std::max(1.0, a * c)) {
+    if (std::fabs(det) < 1e-12 * (std::max)(1.0, a * c)) {
         p.why = "the three screws moved the shadow the same way: calibrate again with larger turns";
         return p;
     }

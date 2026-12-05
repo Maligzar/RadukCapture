@@ -67,7 +67,7 @@ public:
             o.hz = m_hz;
             return o;
         }
-        const double dt = std::max(0.0, t - m_lastT);
+        const double dt = (std::max)(0.0, t - m_lastT);
         m_lastT = t;
         const double a = 1.0 - std::exp(-dt / m_cfg.smoothSec);
         m_smooth += a * (sharpness - m_smooth);
