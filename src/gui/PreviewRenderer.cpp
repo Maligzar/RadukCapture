@@ -102,6 +102,7 @@ void PreviewRenderer::ReleaseBrushes() {
     if (m_histGBrush) { m_histGBrush->Release(); m_histGBrush = nullptr; }
     if (m_histBBrush) { m_histBBrush->Release(); m_histBBrush = nullptr; }
     if (m_panelBgBrush) { m_panelBgBrush->Release(); m_panelBgBrush = nullptr; }
+    if (m_glowBrush) { m_glowBrush->Release(); m_glowBrush = nullptr; }
 }
 
 bool PreviewRenderer::Init(ID2D1HwndRenderTarget* renderTarget,
@@ -510,8 +511,43 @@ void PreviewRenderer::DrawRubberBand() {
 
 // ── EndFrame ──────────────────────────────────────────────────
 
+// The busy glow: red fading inward from each edge, at the level main.cpp
+// sets from core/BusyGlow.h while autofocus runs. One gradient brush (red
+// at the edge, clear 36 DIPs in), re-aimed for each edge. The corners get
+// two strips over each other, which reads as the glow pooling there.
+void PreviewRenderer::DrawBusyGlow() {
+    if (m_busyGlow <= 0.001f || !m_renderTarget) return;
+    if (!m_glowBrush) {
+        const D2D1_GRADIENT_STOP stops[] = {
+            {0.0f, D2D1::ColorF(1.0f, 0.10f, 0.06f, 0.55f)},
+            {0.45f, D2D1::ColorF(1.0f, 0.10f, 0.06f, 0.18f)},
+            {1.0f, D2D1::ColorF(1.0f, 0.10f, 0.06f, 0.0f)},
+        };
+        ID2D1GradientStopCollection* coll = nullptr;
+        if (FAILED(m_renderTarget->CreateGradientStopCollection(stops, 3, &coll)) || !coll) return;
+        m_renderTarget->CreateLinearGradientBrush(
+            D2D1::LinearGradientBrushProperties(D2D1::Point2F(0, 0), D2D1::Point2F(1, 0)),
+            coll, &m_glowBrush);
+        coll->Release();
+        if (!m_glowBrush) return;
+    }
+    const D2D1_SIZE_F sz = m_renderTarget->GetSize();
+    const float w = 36.0f, W = sz.width, H = sz.height;
+    m_glowBrush->SetOpacity((std::min)(1.0f, m_busyGlow));
+    auto strip = [&](D2D1_POINT_2F from, D2D1_POINT_2F to, D2D1_RECT_F r) {
+        m_glowBrush->SetStartPoint(from);
+        m_glowBrush->SetEndPoint(to);
+        m_renderTarget->FillRectangle(r, m_glowBrush);
+    };
+    strip({0, 0}, {w, 0}, D2D1::RectF(0, 0, w, H));                 // left
+    strip({W, 0}, {W - w, 0}, D2D1::RectF(W - w, 0, W, H));         // right
+    strip({0, 0}, {0, w}, D2D1::RectF(0, 0, W, w));                 // top
+    strip({0, H}, {0, H - w}, D2D1::RectF(0, H - w, W, H));         // bottom
+}
+
 void PreviewRenderer::EndFrame() {
     if (!m_renderTarget) return;
+    DrawBusyGlow();
     HRESULT hr = m_renderTarget->EndDraw();
     if (hr == D2DERR_RECREATE_TARGET)
         printf("[PreviewRenderer] Render target lost\n");
