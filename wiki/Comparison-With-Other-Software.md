@@ -501,10 +501,13 @@ worth the most points were the two that needed no code, and neither
 happened: the real camera is still unmeasured over real USB, and there is
 still no installer or binary. Most of the work since went into planetary
 depth, the criterion this page said was already strong. Three sky nights have
-happened (2026-11-07, 11-21, and 11-23/24). PLANET LOCK, the area-flux
-finder, NexStar control, and SER and FITS recording were seen working
-there, with 0 drops in 63,891 frames on 11-21; autofocus ran and failed.
-No feature is yet formally sky-confirmed under the REPORT rule
+happened (2026-11-07, 11-21, and 11-23/24). The owner confirmed on
+2026-12-05 that SER and FITS recording, NexStar control, the area-flux
+finder, PLANET LOCK, and the jog during a lock worked there (0 drops in
+63,891 frames on 11-21). STOP during recording, the meridian lock,
+autofocus, manual focus, the seeing score, and the CENTROID view failed,
+and their fixes are unproven. None of it has been filed through REPORT yet,
+so the generated table still shows 0 sky-confirmed
 ([Feature Status](Feature-Status): 1 rig-tested, 41 emulator-tested, 35
 written and untested, 13 planned).
 
@@ -530,7 +533,7 @@ a guide camera are unchanged.
 |---|---:|---:|---|
 | Throughput (25) | 6 | 6.5 | Real-USB and sky-night runs with zero loss, but exposure-limited; the ceiling is unmeasured |
 | Output (20) | 8 | 8.5 | Midpoint stamps, FITS cube, drop ledger; no AVI or TIFF, timing offset unmeasured |
-| Planetary depth (15) | 7 | 8 | Many new aids; PLANET LOCK seen working on the sky, autofocus failed there |
+| Planetary depth (15) | 7 | 8 | Many new aids; PLANET LOCK owner-confirmed on the sky; autofocus and the meridian lock failed there |
 | Hardware (15) | 1 | 2 | Interfaces and generic ASCOM exist; one camera, focuser, and mount have run |
 | Distribution (15) | 1 | 2 | Paths, CMake, CI, alpha tag; no installer or binary |
 | Language (10) | 7 | 7.5 | Network listener fuzzed and authenticated |
