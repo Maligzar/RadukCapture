@@ -15,7 +15,7 @@ clear nights.
 
 ### Camera
 
-[`src/core/CameraEmulator.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/CameraEmulator.h)
+[`src/core/CameraEmulator.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CameraEmulator.h)
 (984 lines — the largest emulator by far)
 
 Synthetic RAW8/RAW16 frames with a rendered planetary disc: per-planet
@@ -40,7 +40,7 @@ answer.
 
 ### Mount
 
-[`src/core/MountEmulator.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/MountEmulator.h)
+[`src/core/MountEmulator.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/MountEmulator.h)
 
 Implements `IMount`. Simulates RA/Dec drift, slewing, tracking modes, and
 `PulseGuide`.
@@ -68,7 +68,7 @@ value — which matters for anything that measures motion, like the
 
 ### Focuser
 
-[`src/core/EAFEmulator.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/EAFEmulator.h)
+[`src/core/EAFEmulator.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/EAFEmulator.h)
 
 Motor movement at a realistic step rate, with absolute positioning and
 temperature. Coupled to the camera's blur model through
@@ -246,7 +246,7 @@ Honest limits, worth knowing before trusting an emulator result:
 This section used to say there was no automated test suite. There is one,
 and it gates merges — corrected 2026-10-18.
 
-[`tests\run-tests.ps1`](https://github.com/Maligzar/Raduk-Capture/blob/master/tests/run-tests.ps1)
+[`tests\run-tests.ps1`](https://github.com/Maligzar/RadukCapture/blob/master/tests/run-tests.ps1)
 builds and runs every suite in `tests\` and exits non-zero if any fails.
 That is **124 suites** as of 3.3.15 (2026-11-15). The list below is the
 first 26, kept for the record; the runner's own list is the current one.
@@ -273,7 +273,7 @@ copies the ASan runtime DLL beside them.
 > Tier 5 work was checked when the author was not at the Windows box. It
 > is evidence, not a pass: mingw accepts and rejects different things.
 > The recipe and its three known gaps are in
-> [`tests/README.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/tests/README.md).
+> [`tests/README.md`](https://github.com/Maligzar/RadukCapture/blob/master/tests/README.md).
 > It earned its keep once already, finding `AIContextBuilder.h` using
 > `uint32_t` with no `<cstdint>`, which MSVC had been hiding behind a
 > transitive include.
@@ -300,7 +300,7 @@ runner), so `app_headless` is its check of the core.
 
 The suite does not cover the GUI, the device SDKs, or anything that
 needs sky. Those remain the emulator's job and the review documents in
-[`docs/`](https://github.com/Maligzar/Raduk-Capture/tree/master/docs):
+[`docs/`](https://github.com/Maligzar/RadukCapture/tree/master/docs):
 
 | Document | Covers |
 |----------|--------|

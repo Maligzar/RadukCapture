@@ -7,12 +7,15 @@
 #
 #    .\tests\ui-tour.ps1          # run, then write test_runs\ui_tour\index.html
 #    .\tests\ui-tour.ps1 -Open    # and open it in the browser
+#    .\tests\ui-tour.ps1 -Wiki    # and copy one picture per stage to
+#                                  # wiki\images\ for the Screenshots page
+#                                  # (then: python tools\wiki_check.py --write)
 #
 #  Run it on StarMachine for the real screen scale; CI runs it too and
 #  uploads the folder as the "ui-tour" artifact. Exit code: 0 with a
 #  sheet, 1 when the scenario made no pictures.
 # ============================================================
-param([switch]$Open)
+param([switch]$Open, [switch]$Wiki)
 
 $root = Split-Path -Parent $PSScriptRoot
 & (Join-Path $PSScriptRoot "run-scenarios.ps1") "ui-tour" | Out-Host
@@ -56,4 +59,44 @@ $sheet = Join-Path $out "index.html"
 Set-Content -Path $sheet -Value ($html -join "`n") -Encoding UTF8
 Write-Host "UI tour: $($shots.Count) pictures, $($groups.Count) stages, $($clipped.Count) clipped controls -> $sheet"
 if ($Open) { Start-Process $sheet }
+
+# The wiki's Screenshots page: one picture per stage, the window the stage
+# opened (matched by title, else the largest window), at most 1600 px wide
+# so the wiki stays light. tools/wiki_check.py lists the stages it shows.
+if ($Wiki) {
+    Add-Type -AssemblyName System.Drawing
+    $hints = @{ goto = 'GoTo'; map = 'Sky'; moonmap = 'Moon'; tools = 'Tools'; skyrun = 'SKY|Sky';
+                weather = 'Weather'; helpai = 'Assistant|AI|Help'; nightmap = 'Sky' }
+    $dest = Join-Path $root "wiki\images"
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    $n = 0
+    foreach ($g in $groups) {
+        $pick = $null
+        if ($hints.ContainsKey($g.Name)) {
+            $pick = $g.Group | Where-Object { (($_.BaseName -split '_', 2)[1]) -match $hints[$g.Name] } |
+                    Sort-Object Length -Descending | Select-Object -First 1
+        }
+        if (-not $pick) {
+            $best = 0
+            foreach ($f in $g.Group) {
+                $img = [System.Drawing.Image]::FromFile($f.FullName)
+                $area = $img.Width * $img.Height
+                $img.Dispose()
+                if ($area -gt $best) { $best = $area; $pick = $f }
+            }
+        }
+        if (-not $pick) { continue }
+        $src = [System.Drawing.Image]::FromFile($pick.FullName)
+        $scale = [Math]::Min(1.0, 1600.0 / $src.Width)
+        $w = [int]($src.Width * $scale); $h = [int]($src.Height * $scale)
+        $bmp = New-Object System.Drawing.Bitmap $w, $h
+        $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+        $gfx.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $gfx.DrawImage($src, 0, 0, $w, $h)
+        $bmp.Save((Join-Path $dest "$($g.Name).png"), [System.Drawing.Imaging.ImageFormat]::Png)
+        $gfx.Dispose(); $bmp.Dispose(); $src.Dispose()
+        $n++
+    }
+    Write-Host "Wiki: $n pictures -> $dest. Next: python tools\wiki_check.py --write"
+}
 exit 0

@@ -1,5 +1,12 @@
 # Getting Started
 
+> **Not a developer?** There is no installer or download yet: RadukCapture is
+> an alpha, not open to testers, and runs only from a build of this source.
+> An end-user install guide comes with the first binary release. Until then,
+> [Screenshots](Screenshots) shows what it looks like,
+> [Hardware Compatibility](Hardware-Compatibility) says what it runs with, and
+> the [Operations Guide](Operations-Guide) walks a first night once it is built.
+
 Two build configurations from one CMake project. The emulator build needs no
 hardware and no SDKs, so you can do real development indoors with the
 telescope packed away.
@@ -114,7 +121,7 @@ permitted** — it is all three or none, so a test result is never ambiguous
 about what it was testing.
 
 Startup order, from `RunApp()` in
-[`src/main.cpp:515`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/main.cpp#L515):
+[`src/main.cpp:515`](https://github.com/Maligzar/RadukCapture/blob/master/src/main.cpp#L515):
 
 ```
 1. LogInit()                    raduk_log.txt, crash-safe

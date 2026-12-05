@@ -4,8 +4,8 @@ SER v3 is the planetary standard: uncompressed, per-frame UTC timestamps,
 RAW8/RAW16 with a declared Bayer pattern. Files written here open directly
 in AutoStakkert!, Registax, Siril, and PIPP.
 
-[`src/core/SERWriter.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/SERWriter.h) ·
-[`src/core/SERWriter.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/SERWriter.cpp)
+[`src/core/SERWriter.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SERWriter.h) ·
+[`src/core/SERWriter.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SERWriter.cpp)
 
 ---
 
@@ -26,7 +26,7 @@ in AutoStakkert!, Registax, Siril, and PIPP.
   - what was on the disc as the run started (`jupiter_disc`, `JUPDISC`).
 - Each night's capture folder gains `detect_jupiter_<date>.txt` (Jupiter runs for DeTeCt's impact-flash search) and `submission_<date>.txt` (one line per Light run for a measurer or an archive).
 
-**Planned formats.** Uncompressed AVI (phase 147) and TIFF (phase 148), both behind the same `ICaptureWriter` as SER and FITS. Plans: [147](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/Phase147-Plan-AVI-Recording.md), [148](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/Phase148-Plan-TIFF.md).
+**Planned formats.** Uncompressed AVI (phase 147) and TIFF (phase 148), both behind the same `ICaptureWriter` as SER and FITS. Plans: [147](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase147-Plan-AVI-Recording.md), [148](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase148-Plan-TIFF.md).
 
 ## File layout
 
@@ -122,7 +122,7 @@ did not make it say when the light was collected. A frame integrated over
 `exposureMs` has its light spread across that window, and the honest single
 number for it is the middle, so the capture thread now stamps
 `Timestamp::ExposureMidpointUs(Timestamp::Now(), expMs)` at
-[`src/core/CaptureThread.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/CaptureThread.cpp).
+[`src/core/CaptureThread.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CaptureThread.cpp).
 
 > **It is an estimate and the wiki should not pretend otherwise.** Arrival
 > is later than the end of exposure by the sensor readout and the USB
@@ -137,7 +137,7 @@ number for it is the middle, so the capture thread now stamps
 Frame intervals are unaffected while the exposure is steady, because both
 stamps move by the same amount; changing the exposure shifts one interval
 by half the change and nothing after it. Both properties are asserted in
-[`tests/ser_timestamp_midpoint.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/tests/ser_timestamp_midpoint.cpp).
+[`tests/ser_timestamp_midpoint.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/tests/ser_timestamp_midpoint.cpp).
 
 SharpCap's author has stated that SharpCap's SER timestamp is frame-arrival
 with no exposure correction while its FITS path does subtract the exposure.

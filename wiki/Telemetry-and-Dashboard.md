@@ -9,8 +9,8 @@ command set.
 
 ## WebSocket server
 
-[`src/net/WebSocketServer.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/net/WebSocketServer.h) ·
-[`.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/net/WebSocketServer.cpp)
+[`src/net/WebSocketServer.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/WebSocketServer.h) ·
+[`.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/WebSocketServer.cpp)
 
 Minimal, self-contained, pure Win32. Including a **SHA-1 implementation**
 used exactly once per client connection to compute the
@@ -90,7 +90,7 @@ server's unauthenticated `/api/store`.
 ### The parser, tested on its own
 
 The protocol lives in
-[`src/net/WsProtocol.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/net/WsProtocol.h),
+[`src/net/WsProtocol.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/WsProtocol.h),
 with no sockets in it, so it can be tested. Three suites gate a merge:
 
 | Suite | What it does |
@@ -134,8 +134,8 @@ channel.
 
 ## APEX telemetry
 
-[`src/net/APEXTelemetry.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/net/APEXTelemetry.h) ·
-[`.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/net/APEXTelemetry.cpp)
+[`src/net/APEXTelemetry.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/APEXTelemetry.h) ·
+[`.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/APEXTelemetry.cpp)
 
 A flat struct whose field names match exactly what the APEX dashboard's RC
 tab expects. `ToJSON()` uses `std::ostringstream` — **no external JSON
@@ -162,15 +162,11 @@ is that everything else is scalar.
 
 ## Remote commands
 
-Parsed from inbound frames:
-
-| Command | Argument | Effect |
-|---------|----------|--------|
-| `start_capture` | none | Begin recording |
-| `stop_capture` | none | Stop recording |
-| `load_profile` | name | Apply a named profile — `"Jupiter"`, `"Saturn"`, … |
-| `move_eaf` | position | Absolute EAF position |
-| `goto_target` | name | GoTo a named object — `"Jupiter"`, `"M42"`, … |
+Parsed from inbound frames as `{"cmd":"...","arg":"..."}`. Several
+of them slew the mount or move the focuser. **The full list,
+grouped by what each one can move, is on
+[Security and Privacy](Security-and-Privacy#remote-commands)**, where CI
+checks it against `src/main.cpp`. A few examples:
 
 ```json
 {"cmd":"load_profile","arg":"Jupiter"}
@@ -184,7 +180,7 @@ Both a quoted and a numeric `arg` are accepted for numeric commands.
 
 Commands arrive on the WebSocket thread and are **queued, then dispatched
 via `PostMessage` to the GUI thread** —
-[`src/main.cpp:3130`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/main.cpp#L3130).
+[`src/main.cpp:3130`](https://github.com/Maligzar/RadukCapture/blob/master/src/main.cpp#L3130).
 Executing `load_profile` on the socket thread would mean calling Win32
 control updates from a worker, which is the one rule the threading model
 does not bend.
@@ -193,7 +189,7 @@ does not bend.
 
 ## The dashboard
 
-[`RadukCaptureDashboard.html`](https://github.com/Maligzar/Raduk-Capture/blob/master/RadukCaptureDashboard.html)
+[`RadukCaptureDashboard.html`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCaptureDashboard.html)
 is a single-file browser dashboard in the repository root (~286 KB,
 self-contained). It connects directly to the WebSocket server.
 
@@ -255,7 +251,7 @@ PC, and only the finished 10–50 MB stack transfers.
 ## Privacy and network posture
 
 The repository carries a
-[security review](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/SECURITY_REVIEW_2026-07-11.md)
+[security review](https://github.com/Maligzar/RadukCapture/blob/master/docs/SECURITY_REVIEW_2026-07-11.md)
 from the public-release sweep. Its conclusions, in brief:
 
 **Design change made:** the application no longer ships any real-world
