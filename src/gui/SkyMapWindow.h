@@ -38,6 +38,7 @@
 #include <dwrite.h>
 #include <string>
 #include <vector>
+#include <algorithm>
 #include <functional>
 #include <cmath>
 #include <cstdio>
@@ -134,12 +135,25 @@ public:
     // turns the hand control's RA/Dec into where the tube really points,
     // so the crosshair is the corrected position; the points are drawn
     // where they were taken, with each one's residual after the fit.
-    struct ModelPointView { double alt, az, residArcmin; };
+    //
+    // Phase 176.6: the points are a layer, hidden unless asked for (Ctrl+M),
+    // because a model that persists across nights fills the map. A new point
+    // shows the layer for a minute, the newest one ringed, so the operator
+    // sees what was just learned. A muted cross, not a diamond: diamonds are
+    // NEOs. Only outliers (residual over twice the rms) are labelled; the
+    // rest give theirs on hover. The summary is on the status lines.
+    struct ModelPointView { double alt, az, residArcmin; double t; std::string src; };
     void SetMountCorrector(std::function<void(double&, double&)> f) { m_mountCorrect = std::move(f); }
-    void SetModelPoints(std::vector<ModelPointView> pts, std::string summary) {
+    void SetModelPoints(std::vector<ModelPointView> pts, std::string summary, bool pulse = false) {
         m_modelPts = std::move(pts); m_modelSummary = std::move(summary);
+        if (pulse && !m_modelPts.empty()) {
+            m_modelPulseUntil = GetTickCount64() + kModelPulseMs;
+            if (m_hwnd) SetTimer(m_hwnd, kModelPulseTimer, kModelPulseMs + 250, nullptr);
+        }
         Redraw();
     }
+    void SetModelLayerShown(bool on) { m_modelShown = on; m_modelPulseUntil = 0; Redraw(); }
+    bool ModelLayerShown() const { return m_modelShown; }
 
     // Feed current mount RA/Dec each Tick() for crosshair display
     void SetMountPosition(double raH, double decDeg, bool valid) {
@@ -534,6 +548,8 @@ private:
         m_rt->SetTransform(D2D1::Matrix3x2F::Translation(
             0.0f, (float)m_chrome.CaptionHeight()));
         m_rt->Clear(Theme::Color(Theme::BG_VOID));   // 132.3b: was deep-space blue
+        m_labelQ.clear();
+        m_queueLabels = true;   // 176.6: placed by FlushLabels below
 
         float cx = m_w * 0.5f;
         float cy = m_h * 0.5f;
@@ -790,7 +806,7 @@ private:
             // Planet label
             if (obj.visible && m_labelFormat) {
                 DrawObjectLabel(obj.name.c_str(), obj.px + sz + 3, obj.py - 6,
-                                r/255.f, g/255.f, b/255.f);
+                                r/255.f, g/255.f, b/255.f, 0.85f, 0);
             }
         }
 
@@ -820,7 +836,7 @@ private:
                     // Below the horizon it is still named, but faded like
                     // its diamond, so the ones up now stand out.
                     DrawObjectLabel(lbl, obj.px + s + 3, obj.py - 6, 1.0f, 0.7f, 0.3f,
-                                    obj.visible ? 0.85f : 0.35f);
+                                    obj.visible ? 0.85f : 0.35f, obj.visible ? 2 : 5);
                 }
             }
             if (neoBr)   neoBr->Release();
@@ -847,12 +863,12 @@ private:
                     m_rt->DrawRectangle(D2D1::RectF(obj.px - s, obj.py - s, obj.px + s, obj.py + s), br, 1.4f);
                 else
                     m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px, obj.py), s, s), br);
-                // Every one named; the ones that cannot be seen in a dimmer
-                // grey, so the bright names are still what stands out.
-                if (m_labelFormat) {
-                    if (obj.lit) DrawObjectLabel(obj.name.c_str(), obj.px + s + 3, obj.py - 6, 0.6f, 0.9f, 1.0f);
-                    else         DrawObjectLabel(obj.name.c_str(), obj.px + s + 3, obj.py - 6, 0.42f, 0.5f, 0.58f);
-                }
+                // Phase 176.6: only the sunlit ones are named again, as the
+                // comment above always said. The shadowed ones are still
+                // drawn, dim, and named on hover; naming them all crowded
+                // the map with labels for things nobody can see.
+                if (m_labelFormat && obj.lit)
+                    DrawObjectLabel(obj.name.c_str(), obj.px + s + 3, obj.py - 6, 0.6f, 0.9f, 1.0f, 0.85f, 3);
             }
             if (litBr)  litBr->Release();
             if (darkBr) darkBr->Release();
@@ -894,26 +910,36 @@ private:
             }
         }
 
-        // ── Phase 176.4: pointing-model points ─────────────────
-        if (!m_modelPts.empty()) {
+        // ── Phase 176.4/176.6: pointing-model points ───────────
+        if (ModelLayerVisible()) {
             ID2D1SolidColorBrush* mb = nullptr;
-            m_rt->CreateSolidColorBrush(Theme::Color(Theme::AMBER, 0.85f), &mb);
+            m_rt->CreateSolidColorBrush(Theme::Color(Theme::AMBER, 0.55f), &mb);
+            const double rms = ModelRms();
+            const bool pulsing = GetTickCount64() < m_modelPulseUntil;
             if (mb) {
-                for (const auto& p : m_modelPts) {
+                for (size_t i = 0; i < m_modelPts.size(); ++i) {
+                    const auto& p = m_modelPts[i];
                     if (p.alt < -5.0) continue;
                     float px, py;
                     AltAzToXY(p.alt, p.az, px, py);
-                    D2D1_POINT_2F d[4] = {{px, py - 5}, {px + 5, py}, {px, py + 5}, {px - 5, py}};
-                    for (int i = 0; i < 4; ++i) m_rt->DrawLine(d[i], d[(i + 1) % 4], mb, 1.2f);
-                    char lab[24];
-                    std::snprintf(lab, sizeof lab, "%.1f'", p.residArcmin);
-                    DrawObjectLabel(lab, px + 7, py - 6, 1.0f, 0.75f, 0.3f);
+                    if (!InCircle(px, py)) continue;
+                    const float s = 4.0f;
+                    m_rt->DrawLine(D2D1::Point2F(px - s, py), D2D1::Point2F(px + s, py), mb, 1.2f);
+                    m_rt->DrawLine(D2D1::Point2F(px, py - s), D2D1::Point2F(px, py + s), mb, 1.2f);
+                    // The newest is last (the model keeps them in order).
+                    if (pulsing && i + 1 == m_modelPts.size())
+                        m_rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(px, py), 9, 9), mb, 1.2f);
+                    if (ModelOutlier(p.residArcmin, rms)) {
+                        char lab[24];
+                        std::snprintf(lab, sizeof lab, "%.1f'", p.residArcmin);
+                        DrawObjectLabel(lab, px + 6, py - 6, 1.0f, 0.75f, 0.3f, 0.85f, 4);
+                    }
                 }
                 mb->Release();
             }
-            if (!m_modelSummary.empty())
-                DrawObjectLabel(m_modelSummary.c_str(), 10.0f, 10.0f, 1.0f, 0.75f, 0.3f);
         }
+
+        FlushLabels();
 
         // ── Hover highlight ────────────────────────────────────
         if (m_hoverIdx >= 0 && m_hoverIdx < (int)m_objects.size()) {
@@ -932,6 +958,20 @@ private:
             wchar_t full[160];
             swprintf(full, 160, L"%s  %.0f°", tip, ho.altDeg);
             DrawTooltip(full, ho.px, ho.py);
+        }
+
+        // 176.6: a model point's own residual, on hover.
+        if (m_hoverIdx < 0 && m_hoverModel >= 0 && m_hoverModel < (int)m_modelPts.size()
+            && ModelLayerVisible()) {
+            const auto& p = m_modelPts[m_hoverModel];
+            float px, py;
+            AltAzToXY(p.alt, p.az, px, py);
+            const double ageH = p.t > 0 ? ((double)time(nullptr) - p.t) / 3600.0 : -1.0;
+            wchar_t src[16]; MultiByteToWideChar(CP_UTF8, 0, p.src.c_str(), -1, src, 16);
+            wchar_t tip[128];
+            if (ageH >= 0) swprintf(tip, 128, L"Model point (%s): %.1f' after fit, %.1f h old", src, p.residArcmin, ageH);
+            else           swprintf(tip, 128, L"Model point (%s): %.1f' after fit", src, p.residArcmin);
+            DrawTooltip(tip, px, py);
         }
 
         // ── Status bar ─────────────────────────────────────────
@@ -971,10 +1011,19 @@ private:
                         if (o.type == "SAT") { ++up; if (o.lit) ++lit; }
                         else if (o.type == "NEO" && o.altDeg > 0.0f) ++neoUp;
                     }
-                    wchar_t counts[200];
-                    swprintf(counts, 200,
+                    wchar_t counts[400];
+                    swprintf(counts, 400,
                         L"Satellites up: %d (%d visible)   ·   NEOs: %d brighter than mag %.0f of %d, %d up",
                         up, lit, (int)m_neos.size(), m_neoMagLimit, m_neoFetched, neoUp);
+                    // 176.6: the pointing model's summary, here rather than
+                    // under the site panel where it was drawn before.
+                    if (!m_modelSummary.empty()) {
+                        wchar_t ms[200];
+                        MultiByteToWideChar(CP_UTF8, 0, m_modelSummary.c_str(), -1, ms, 200);
+                        const size_t n = wcslen(counts);
+                        swprintf(counts + n, 400 - n, L"   ·   %s%s", ms,
+                                 ModelLayerVisible() ? L"" : L" (Ctrl+M shows)");
+                    }
                     D2D1_RECT_F cr = D2D1::RectF(4, m_h - 2 * sh, m_w - 4.0f, m_h - sh);
                     m_rt->DrawText(counts, (UINT32)wcslen(counts), m_statusFormat, cr, sb);
                     sb->Release();
@@ -1160,8 +1209,50 @@ private:
         }
     }
 
+    // 176.6: while the map draws, labels are queued (prio: 0 planets and the
+    // Moon, 1 deep sky and stars, 2 NEOs, 3 satellites, 4 model outliers)
+    // and FlushLabels places them; outside Draw they are drawn at once.
     void DrawObjectLabel(const char* name, float x, float y, float r, float g, float b,
-                         float a = 0.85f) {
+                         float a = 0.85f, int prio = 1) {
+        if (!m_labelFormat) return;
+        if (m_queueLabels) {
+            m_labelQ.push_back({name, x, y, r, g, b, a, prio, (int)m_labelQ.size()});
+            return;
+        }
+        DrawLabelNow(name, x, y, r, g, b, a);
+    }
+
+    void FlushLabels() {
+        m_queueLabels = false;
+        std::stable_sort(m_labelQ.begin(), m_labelQ.end(),
+                         [](const QueuedLabel& l, const QueuedLabel& r) { return l.prio < r.prio; });
+        std::vector<D2D1_RECT_F> placed;
+        placed.reserve(m_labelQ.size());
+        for (const auto& q : m_labelQ) {
+            const D2D1_RECT_F rc = LabelRect(q.text, q.x, q.y);
+            if (q.prio > 0) {   // planets are always named
+                bool hit = false;
+                for (const auto& o : placed)
+                    if (rc.left < o.right && o.left < rc.right && rc.top < o.bottom && o.top < rc.bottom) { hit = true; break; }
+                if (hit) continue;
+            }
+            placed.push_back(rc);
+            DrawLabelNow(q.text.c_str(), q.x, q.y, q.r, q.g, q.b, q.a);
+        }
+        m_labelQ.clear();
+    }
+
+    // An estimate, not a text layout: Barlow Condensed averages about
+    // 0.45 of its size per character, and a layout per label per frame
+    // is not worth it for a yes/no on overlap.
+    D2D1_RECT_F LabelRect(const std::string& text, float x, float y) const {
+        int chars = 0;
+        for (unsigned char c : text) if ((c & 0xC0) != 0x80) ++chars;   // UTF-8 code points
+        const float w = chars * m_fontPx * 0.45f + 2.0f;
+        return D2D1::RectF(x, y, x + w, y + m_fontPx * 1.05f);
+    }
+
+    void DrawLabelNow(const char* name, float x, float y, float r, float g, float b, float a) {
         if (!m_labelFormat) return;
         wchar_t wname[64]; MultiByteToWideChar(CP_UTF8, 0, name, -1, wname, 64);
         ID2D1SolidColorBrush* br = nullptr;
@@ -1310,6 +1401,33 @@ private:
         }
     }
 
+    // 176.6: the model layer is up when asked for, or for a minute after a
+    // new point.
+    bool ModelLayerVisible() const {
+        return !m_modelPts.empty() && (m_modelShown || GetTickCount64() < m_modelPulseUntil);
+    }
+    double ModelRms() const {
+        if (m_modelPts.empty()) return 0.0;
+        double s2 = 0;
+        for (const auto& p : m_modelPts) s2 += p.residArcmin * p.residArcmin;
+        return std::sqrt(s2 / m_modelPts.size());
+    }
+    // Worth a label: over twice the rms, and over half an arcminute so a
+    // tight model does not label its noise.
+    static bool ModelOutlier(double resid, double rms) { return resid > 2.0 * rms && resid > 0.5; }
+    int ModelHit(float mx, float my) const {
+        if (!ModelLayerVisible()) return -1;
+        for (size_t i = 0; i < m_modelPts.size(); ++i) {
+            const auto& p = m_modelPts[i];
+            if (p.alt < -5.0) continue;
+            float px, py;
+            AltAzToXY(p.alt, p.az, px, py);
+            const float dx = px - mx, dy = py - my;
+            if (dx * dx + dy * dy <= 64.0f) return (int)i;
+        }
+        return -1;
+    }
+
     // Phase 181.3: the tip for a point on the map, in map coordinates.
     const char* TipKeyAt(float mx, float my) const {
         if (m_dragging || m_confirmActive) return nullptr;
@@ -1335,8 +1453,7 @@ private:
             RADecToAltAz(m_mountRA, m_mountDec, LST(), OBS_LAT, alt, az);
             if (alt > -5.0 && within(alt, az, 14.0f)) return Tooltips::TipKey("sky.mount");
         }
-        for (const auto& p : m_modelPts)
-            if (p.alt >= -5.0 && within(p.alt, p.az, 8.0f)) return Tooltips::TipKey("sky.model_point");
+        if (ModelHit(mx, my) >= 0) return Tooltips::TipKey("sky.model_point");
         return Tooltips::TipKey("sky.map");
     }
 
@@ -1518,6 +1635,12 @@ private:
                 break;
 
             case WM_TIMER:
+                // 176.6: the minute after a new model point is up.
+                if (wParam == kModelPulseTimer) {
+                    KillTimer(hwnd, kModelPulseTimer);
+                    self->Redraw();
+                    return 0;
+                }
                 // Rebuild object positions every 30s
                 self->m_catalog.UpdatePlanets();
                 self->BuildObjectList();
@@ -1627,6 +1750,8 @@ private:
                     self->Redraw();
                     SetCursor(LoadCursor(nullptr, idx >= 0 ? IDC_HAND : IDC_CROSS));
                 }
+                const int mi = idx < 0 ? self->ModelHit(mx, my) : -1;   // 176.6
+                if (mi != self->m_hoverModel) { self->m_hoverModel = mi; self->Redraw(); }
                 return 0;
             }
             case WM_LBUTTONDOWN: {
@@ -1741,6 +1866,17 @@ private:
     std::function<void(double&, double&)> m_mountCorrect;      // 176.4
     std::vector<ModelPointView>           m_modelPts;          // 176.4
     std::string                           m_modelSummary;      // 176.4
+    bool                                  m_modelShown = false;  // 176.6: Ctrl+M
+    ULONGLONG                             m_modelPulseUntil = 0; // 176.6
+    int                                   m_hoverModel = -1;     // 176.6
+    static constexpr UINT_PTR  kModelPulseTimer = 2;
+    static constexpr ULONGLONG kModelPulseMs    = 60000;
+    // 176.6: labels are queued while the map draws and placed at the end,
+    // most important first; one that would overlap a placed label is
+    // dropped. Lower prio wins.
+    struct QueuedLabel { std::string text; float x, y, r, g, b, a; int prio; int seq; };
+    std::vector<QueuedLabel>              m_labelQ;
+    bool                                  m_queueLabels = false;
     double               m_mountDec  = 0.0;
     bool                 m_mountValid = false;
 

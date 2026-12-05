@@ -330,7 +330,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
 | 179 | Alpha now, Beta later (release plan) | Written, untested | NEW | written 1 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested | NEW | written 1 |
-| 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 7 |
+| 176 | GoTo that is still right two hours later (pointing over time) | Written, untested | NEW | written 8 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Written, untested | NEW | written 4 |
 | 174 | A focus history that learns | Written, untested | NEW | written 5 |
 | 173 | RUN DARKS | Written, untested |  | written 1 |

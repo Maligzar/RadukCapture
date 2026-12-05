@@ -79,6 +79,7 @@ inline const std::vector<Action>& All() {
         {"objectfull",  "Object panel fullscreen",  "info audience screen",                 "Ctrl+Shift+I", 'I', true,  true,  0, false},
         {"shareview",   "Share view",               "audience screen public caption",       "Shift+V",      'V', true,  false, 0, false},
         {"sharefull",   "Share view fullscreen",    "audience screen public",               "Ctrl+Shift+V", 'V', true,  true,  0, false},
+        {"skymodel",    "Sky map: show or hide the pointing-model points", "alt az model align lock residual markers clutter", "Ctrl+M", 'M', false, true, 0, false},
         {"moonmap",     "Moon map",                 "lunar quadrant section mosaic project coverage", "Y",  'Y', false, false, 0, false},
         {"help",        "Help",                     "keys shortcuts manual",                "?",            0,   false, false, L'?', false},
         {"assistant",   "Assistant",                "ai chat ask",                          "/",            0,   false, false, L'/', false},
@@ -121,6 +122,7 @@ inline const std::vector<Action>& All() {
         {"recalloff",   "Recall the target's place in that frame", "offset nudge centre",   "Ctrl+Shift+G", 'G', true,  true,  0, true},
         {"mosaic",      "Mosaic: start or stop",    "panels tiles lunar sequence",          "Ctrl+Shift+M", 'M', true,  true,  0, true},
         {"moonmaprun",  "Moon map: capture the sections in sunlight, or stop", "lunar quadrant section mosaic run sequence", "Ctrl+Shift+Y", 'Y', true, true, 0, true},
+        {"modelclear",  "Clear the pointing model (press twice)", "alt az model reset forget points align", "Ctrl+Shift+X", 'X', true, true, 0, false},
         {"phemurec",    "Record the next mutual event, or cancel it", "phemu imcce record light curve clock", "Shift+J", 'J', true, false, 0, true},
     };
     return a;

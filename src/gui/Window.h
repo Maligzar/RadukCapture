@@ -119,6 +119,8 @@ public:
     void SetRecallFramingHandler(std::function<void()> h)    { m_onRecallFraming    = h; }
     void SetRecallOffsetHandler(std::function<void()> h)     { m_onRecallOffset     = h; }
     void SetSkyMapToggleHandler(std::function<void()> h)     { m_onSkyMapToggle     = h; }
+    void SetSkyModelToggleHandler(std::function<void()> h)   { m_onSkyModelToggle   = h; }   // 176.6: Ctrl+M
+    void SetModelClearHandler(std::function<void()> h)       { m_onModelClear       = h; }   // 176.6: Ctrl+Shift+X
     void SetZoomWheelHandler(std::function<void(int)> h)     { m_onZoomWheel        = h; }
     void SetFocusFineHandler(std::function<void(int)> h)     { m_onFocusFine        = h; }
     void SetFocusCoarseHandler(std::function<void(int)> h)   { m_onFocusCoarse      = h; }
@@ -313,6 +315,8 @@ private:
     std::function<void()>               m_onRecallFraming;   // phase 48: Shift+G
     std::function<void()>               m_onRecallOffset;    // phase 48: Ctrl+Shift+G
     std::function<void()>               m_onSkyMapToggle;
+    std::function<void()>               m_onSkyModelToggle;  // 176.6
+    std::function<void()>               m_onModelClear;      // 176.6
     std::function<void(int)>            m_onZoomWheel;
     std::function<void(int)>            m_onFocusFine;
     std::function<void(int)>            m_onFocusCoarse;

@@ -141,6 +141,18 @@ int main() {
         a.t = 100; b.t = 250; M t2; t2.Add(a); t2.Add(b); CHECK(t2.NewestT() == 250);
     }
 
+    // 9. Merging (176.6): a lock on the same target again replaces the old
+    // point, newest last; one 2 deg away joins; across north counts as near.
+    {
+        M m; AltAzPoint a; a.tAlt = 40; a.tAz = 359.8; a.t = 1; m.AddMerging(a);
+        AltAzPoint b; b.tAlt = 60; b.tAz = 180; b.t = 2; CHECK(!m.AddMerging(b));
+        AltAzPoint c; c.tAlt = 40.3; c.tAz = 0.2; c.t = 3; CHECK(m.AddMerging(c));
+        CHECK(m.Points().size() == 2);
+        if (m.Points().size() == 2) { CHECK(m.Points()[1].t == 3); CHECK(m.Points()[0].t == 2); }
+        AltAzPoint d; d.tAlt = 62; d.tAz = 180; CHECK(!m.AddMerging(d));
+        CHECK(m.Points().size() == 3);
+    }
+
     std::printf("altaz_pointing_model: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
     return g_fail ? 1 : 0;
 }

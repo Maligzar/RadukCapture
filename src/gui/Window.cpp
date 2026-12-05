@@ -494,6 +494,13 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             }
             return false;
         case 'X':
+            // Ctrl+Shift+X clears the alt-az pointing model (phase 176.6).
+            // A three-key chord, and main asks for it twice, because the
+            // points took a night of locks to collect.
+            if (shift && ModCtrl()) {
+                if (firstPress && m_onModelClear) m_onModelClear();
+                return true;
+            }
             if (firstPress && m_onPixelReadout) m_onPixelReadout();
             return true;
         case 'B':
@@ -569,6 +576,13 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             //
             // The same chord stops it, so whoever started it does not
             // have to find a different key under pressure.
+            // Ctrl+M (phase 176.6): the pointing-model points on the sky
+            // maps, shown or hidden. Ctrl alone, so Ctrl+Shift+M stays
+            // the mosaic.
+            if (!shift && ModCtrl()) {
+                if (firstPress && m_onSkyModelToggle) m_onSkyModelToggle();
+                return true;
+            }
             if (shift) {
                 const bool ctrl = ModCtrl();
                 if (ctrl) {
