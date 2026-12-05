@@ -278,8 +278,8 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 41 |
-| Written, untested | 35 |
+| Emulator-tested | 53 |
+| Written, untested | 34 |
 | Planned | 13 |
 
 **NEW** means changed since the last sky night's build (3.3.86).
@@ -287,6 +287,17 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 194 | Focus by ear | Emulator-tested | NEW | gated 1 |
+| 193 | The apparition ledger | Emulator-tested | NEW | gated 1 |
+| 192 | WinJUPOS-ready packaging | Emulator-tested | NEW | gated 1 |
+| 191 | TIMING CHECK: the stamps measured against GPS | Emulator-tested | NEW | gated 1 |
+| 190 | The transit planner | Emulator-tested | NEW | gated 1 |
+| 189 | Thermal readiness | Emulator-tested | NEW | gated 1 |
+| 188 | Seeing in arcseconds, and a shake detector | Emulator-tested | NEW | gated 1 |
+| 187 | The collimation coach | Emulator-tested | NEW | gated 1 |
+| 186 | Retro-record: the last minutes kept in RAM | Emulator-tested | NEW | gated 1 |
+| 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested | NEW | gated 1 |
+| 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested | NEW | gated 2 |
 | 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 2, written 1 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
@@ -295,6 +306,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested |  | gated 1, wired 5 |
 | 157 | Reliability qualification | Emulator-tested |  | gated 2, written 5 |
 | 154 | The hand-written network code | Emulator-tested |  | gated 1 |
+| 146 | The real camera's throughput, measured indoors | Emulator-tested | NEW | gated 1, written 1 |
 | 132 | The instrument UI | Emulator-tested | NEW | gated 1, written 16 |
 | 114 | Seeing-aware runs | Emulator-tested |  | gated 1 |
 | 113 | Autorun | Emulator-tested |  | gated 1 |
@@ -349,7 +361,6 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 153 | Taking the wiring out of main.cpp | Written, untested |  | written 4 |
 | 151 | Airplane mode: no internet, ever | Written, untested |  | written 2 |
 | 149 | Ready for any ZWO camera | Written, untested |  | written 2 |
-| 146 | The real camera's throughput, measured indoors | Written, untested |  | written 1 |
 | 145 | Autofocus in two stages | Written, untested |  | written 2 |
 | 144 | Jupiter's events put to work | Written, untested |  | written 2 |
 | 143 | Records good enough to submit | Written, untested |  | written 1 |

@@ -83,6 +83,8 @@
 #include "core/GuideSolve.h"   // phase 47: a clicked pixel into guide pulses
 #include "core/ObservationRecord.h" // phase 48: the record beside each capture, and recall
 #include "core/MountProxy.h"   // phase 46: one mount pointer that never goes stale
+#include "core/SunGuard.h"     // phase 184: no slew ends at, or passes, the Sun
+#include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
@@ -206,6 +208,13 @@ static void LogInit() {
 
 // Phase 174.0: the mount's altitude, for the focus history (NaN unknown).
 static std::atomic<float> g_focusAltDeg{NAN};
+// Phase 184.0: a solar session, confirmed by the person at the GoTo panel
+// (a full-aperture solar filter fitted, the finder capped). Lifts the Sun
+// guard until the app closes; never saved, never offered to a scenario.
+static std::atomic<bool> solarSession{false};
+// Phase 184.1: true while a GoTo from the dashboard runs, so the Sun guard
+// refuses without a dialog on a PC nobody may be sitting at.
+static bool g_remoteGoTo = false;
 
 static void Log(const char* fmt, ...) {
     va_list args;
@@ -1596,6 +1605,52 @@ static int RunApp(bool useEmulator) {
     // mount back from the guider, so the slew never races its rate
     // commands. The GoTo-complete callback starts a new search after.
     mountProxy.SetBeforeGoTo([&]() { tracker.YieldMount("a GoTo started"); });
+    // Phase 184.0: the Sun guard, on every GoTo from every panel and
+    // thread (core/SunGuard.h). A solar session, confirmed by the person
+    // at the GoTo panel, lifts it until the app closes.
+    auto sunGuardVerdict = [&](double raH, double decDeg) -> raduk::core::SunGuardVerdict {
+        raduk::core::SunGuardInput in;
+        in.targetRaH = raH; in.targetDecDeg = decDeg;
+        raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), in.sunRaH, in.sunDecDeg);
+        in.sunKnown = true;
+        if (raduk::core::RigConfig::Get().SiteIsSet()) {
+            in.horizKnown = true;
+            raduk::core::RADecToAltAzNow(in.sunRaH, in.sunDecDeg, in.sunAltDeg, in.sunAzDeg);
+            raduk::core::RADecToAltAzNow(raH, decDeg, in.targetAltDeg, in.targetAzDeg);
+            double fr = 0.0, fd = 0.0;
+            if (mountProxy.GetRADec(fr, fd)) {
+                in.fromKnown = true;
+                raduk::core::RADecToAltAzNow(fr, fd, in.fromAltDeg, in.fromAzDeg);
+            }
+        }
+        return raduk::core::CheckSunGuard(in);
+    };
+#ifdef RADUK_EMULATOR
+    // The emulated mount points at nothing real, so daytime bench work may
+    // turn the guard off: RADUK_EMU_SUNGUARD=0. Emulator builds only; on
+    // by default so the guard itself is exercised.
+    bool emuSunGuardOff = false;
+    {
+        char sg[8] = {};
+        if (GetEnvironmentVariableA("RADUK_EMU_SUNGUARD", sg, sizeof(sg)) && sg[0] == '0') {
+            emuSunGuardOff = true;
+            Log("[SUNGUARD] Off for this emulator run (RADUK_EMU_SUNGUARD=0)\n");
+        }
+    }
+#endif
+    mountProxy.SetGoToGuard([&](double raH, double decDeg, std::string& why) -> bool {
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) return true;
+#endif
+        const raduk::core::SunGuardVerdict v = sunGuardVerdict(raH, decDeg);
+        if (v.allowed) return true;
+        if (solarSession.load()) {
+            Log("[SUNGUARD] Solar session: allowed a slew the guard would refuse (%s)\n", v.why.c_str());
+            return true;
+        }
+        why = v.why;
+        return false;
+    });
     Log("[INIT] Centroid tracker ready\n");
 
     // ── WebSocket telemetry server (M12) ───────────────────────
@@ -3463,6 +3518,53 @@ static int RunApp(bool useEmulator) {
     // risk than the wrap. The dialog says which way to jog instead, and
     // the counter visibly falls as it unwinds.
     gotoPanel.SetPreSlewCheck([&](double raH, double decDeg) -> bool {
+        // Phase 184.0: the Sun first, ahead of the keep-out sector and
+        // cord wrap. The mount layer refuses this slew anyway; asking here
+        // is where a person is present, so it is the one place that may
+        // offer a solar session (the owner's choice, 2026-12-05).
+        bool askSun = !solarSession.load();
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) askSun = false;
+#endif
+        if (askSun) {
+            const raduk::core::SunGuardVerdict sv = sunGuardVerdict(raH, decDeg);
+            if (!sv.allowed) {
+                Log("[SUNGUARD] GoTo refused: %s\n", sv.why.c_str());
+                // A scenario has nobody to answer a dialog, and a dashboard
+                // GoTo may have nobody at this PC: refuse, never ask, and
+                // never offer a solar session from afar (184.1).
+                if (g_scenario || g_remoteGoTo) {
+                    slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
+                    notifBar.NotifyError(raduk::core::ToWide("Slew refused by the Sun guard: " + sv.why).c_str());
+                    {
+                        std::lock_guard<std::mutex> lk(eventsMutex);
+                        pendingEvents.push_back({"Sun guard: GoTo refused - " + sv.why, "err"});
+                    }
+                    return false;
+                }
+                const std::wstring why = raduk::core::ToWide(sv.why);
+                wchar_t smsg[900];
+                swprintf(smsg, 900,
+                    L"Slew refused: %s.\n\n"
+                    L"Pointing this telescope at the Sun without a filter destroys sight "
+                    L"instantly and cooks the camera.\n\n"
+                    L"Choose Yes ONLY if a full-aperture solar filter is fitted to the "
+                    L"front of the telescope right now and the finder is capped or "
+                    L"filtered. Yes starts a solar session: the Sun guard stays off until "
+                    L"RadukCapture closes.\n\n"
+                    L"Start a solar session and slew?",
+                    why.c_str());
+                if (MessageBoxW(window.Handle(), smsg, L"Sun guard",
+                                MB_YESNO | MB_ICONSTOP | MB_DEFBUTTON2) != IDYES) {
+                    slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
+                    return false;
+                }
+                solarSession.store(true);
+                Log("[SUNGUARD] Solar session started by the person (filter confirmed)\n");
+                slog.Mount("Solar session started: Sun guard off until the app closes");
+                notifBar.NotifyWarn(L"Solar session: the Sun guard is off until RadukCapture closes");
+            }
+        }
         double alt = 0.0, az = 0.0;
         raduk::core::RADecToAltAzNow(raH, decDeg, alt, az);
         // Phase 67 step 6: an obstruction sector, if one is configured.
@@ -5353,6 +5455,119 @@ static int RunApp(bool useEmulator) {
     };
     window.SetDarksHandler(runDarks);
 
+    // ── Phase 146.4: THROUGHPUT TEST (Ctrl+Shift+T, press twice) ──
+    // 146.2's indoor procedure, planned from the attached camera and run
+    // like RUN DARKS; each run's drop ledger becomes a QUALIFICATION.md
+    // row in data\qualification_throughput.md, for the owner to copy in.
+    raduk::app::ThroughputHooks tputHooks;
+    tputHooks.capture = [&] {
+        raduk::app::ThroughputCameraState st;
+        st.width = roiWidth; st.height = roiHeight; st.bitDepth = roiBits;
+        st.exposureMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+        st.aeEnabled = ae.IsEnabled(); st.aeAuto = ae.IsAuto();
+        st.highSpeed = cam.GetControlValue(ControlId::HighSpeedMode) != 0;
+        st.usbBandwidth = (int)cam.GetControlValue(ControlId::UsbBandwidth);
+        return st;
+    };
+    tputHooks.applyFormat = [&](int w, int h, int bits) {
+        if (w == roiWidth && h == roiHeight && bits == roiBits) return true;
+        return applyFormat(w, h, bits, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "throughput test");
+    };
+    tputHooks.setExposure = [&](double ms) {
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(ms * 1000.0));
+    };
+    tputHooks.setAeAuto = [&](bool on) {
+        ae.SetEnabled(on);
+        if (!on) { controls.SetAEState(0); controls.SetAEStatus(L"AE: off for the throughput test"); }
+    };
+    tputHooks.setHighSpeed = [&](bool on) { cam.SetControlValue(ControlId::HighSpeedMode, on ? 1 : 0); };
+    tputHooks.setUsbMax = [&]() -> int {
+        ControlRange r;
+        if (!cam.GetControlRange(ControlId::UsbBandwidth, r) || !r.writable) return 0;
+        cam.SetControlValue(ControlId::UsbBandwidth, r.max);
+        return (int)cam.GetControlValue(ControlId::UsbBandwidth);
+    };
+    tputHooks.startRecording = [&](const std::string& prefix, double seconds) {
+        if (capturer.IsRecording()) return false;
+        CaptureConfig cfg = capturer.Config();
+        cfg.filePrefix = prefix;
+        cfg.frameType = "Throughput";
+        cfg.limitType = LimitType::Frames;
+        // A frame count no run at 0.1 ms reaches in its seconds: the
+        // controller stops the run on time.
+        cfg.limitFrames = (int)(std::min)(2000000.0, seconds * 2000.0);
+        cfg.derotationStopSec = 0.0;
+        capturer.SetConfig(cfg);
+        core.recCtl.Begin(roiWidth, roiHeight, roiBits, false);
+        return capturer.IsRecording();
+    };
+    tputHooks.recording = [&] { return capturer.IsRecording(); };
+    tputHooks.stopRecording = [&] { if (capturer.IsRecording()) endRecording(true, "throughput test run ended"); };
+    tputHooks.lastReport = [&](std::string& file) {
+        const std::string path = capturer.LastFilePath();
+        const size_t slash = path.find_last_of("\\/");
+        file = slash == std::string::npos ? path : path.substr(slash + 1);
+        return capturer.LastDropReport();
+    };
+    tputHooks.dateLocal = [] {
+        const std::time_t t = std::time(nullptr);
+        std::tm lt{};
+        localtime_s(&lt, &t);
+        char b[32];
+        std::strftime(b, sizeof(b), "%Y-%m-%d %H:%M", &lt);
+        return std::string(b);
+    };
+    tputHooks.writeRow = [](const std::string& row) {
+        const std::string path = raduk::core::Paths::Data() + "\\qualification_throughput.md";
+        const bool fresh = !std::filesystem::exists(path);
+        std::ofstream f(path, std::ios::app);
+        if (fresh)
+            f << "# Throughput self-test rows (phase 146.4)\n\n"
+                 "Rows in the shape of docs/QUALIFICATION.md section 2.1. Set Config (H1 is this rig today) "
+                 "and copy them in. Measured by the app; nothing here is from a spec sheet.\n\n"
+                 "| Date | Config | Target | Frame | Exposure | Frames | Duration | Sustained rate | MB/s | "
+                 "Dropped (SDK, buffer) | Timestamp gaps | Limited by | Source |\n"
+                 "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n";
+        f << row << "\n";
+    };
+    tputHooks.restore = [&](const raduk::app::ThroughputCameraState& st) {
+        if (st.width > 0 && (st.width != roiWidth || st.height != roiHeight || st.bitDepth != roiBits))
+            applyFormat(st.width, st.height, st.bitDepth, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "throughput test done");
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(st.exposureMs * 1000.0));
+        cam.SetControlValue(ControlId::HighSpeedMode, st.highSpeed ? 1 : 0);
+        if (st.usbBandwidth > 0) cam.SetControlValue(ControlId::UsbBandwidth, st.usbBandwidth);
+        ae.SetEnabled(st.aeEnabled);
+        if (st.aeEnabled) ae.SetAuto(st.aeAuto);
+        controls.SetAEState(!st.aeEnabled ? 0 : (st.aeAuto ? 2 : 1));
+        CaptureConfig cfg = capturer.Config();
+        cfg.frameType = controls.GetFrameType();
+        cfg.filePrefix = controls.GetFilePrefix();
+        capturer.SetConfig(cfg);
+    };
+    tputHooks.log = [](const std::string& s) { Log("%s\n", s.c_str()); };
+    static raduk::app::ThroughputTestController tputTest(tputHooks);
+    auto runThroughputTest = [&]() {
+        if (tputTest.Running()) { notifBar.NotifyInfo(L"THROUGHPUT TEST is running - ESC stops it"); return; }
+        if (darkRun.Running()) { notifBar.NotifyWarn(L"THROUGHPUT TEST: RUN DARKS is running"); return; }
+        if (tputTest.Armed()) {
+            if (capturer.IsRecording()) { notifBar.NotifyWarn(L"THROUGHPUT TEST: stop the recording first"); return; }
+            if (tputTest.Confirm(darkNow())) notifBar.NotifyInfo(L"THROUGHPUT TEST: running - keep the camera capped");
+            else notifBar.NotifyWarn(L"THROUGHPUT TEST did not start - see the log ([THROUGHPUT])");
+            return;
+        }
+        const raduk::core::CameraInfo ci = cam.Describe();
+        raduk::core::ThroughputPlanInput in;
+        in.maxWidth = ci.maxWidth; in.maxHeight = ci.maxHeight;
+        in.supports16 = ci.bitDepth > 8;
+        const int secs = (int)GetPrivateProfileIntA("Rig", "ThroughputTestSec", 60,
+                                                    raduk::core::RigConfig::PublicIniPath().c_str());
+        in.seconds = secs > 0 ? secs : 60;
+        const std::string text = tputTest.Arm(raduk::core::PlanThroughputTest(in), darkNow());
+        if (tputTest.Armed()) notifBar.NotifyWarn(raduk::core::ToWide(text));
+        else notifBar.NotifyInfo(raduk::core::ToWide(text));
+    };
+    window.SetThroughputHandler(runThroughputTest);
+
     // Auto-stack hangs off the recording COMPLETING, not off the button.
     // A planned capture ends by reaching its frame limit inside
     // SubmitFrame, so a button hook would almost never fire. 'normal' is
@@ -6422,6 +6637,7 @@ static int RunApp(bool useEmulator) {
         autorun.Abort("emergency stop");
         moonMap.Stop("emergency stop");   // phase 162
         darkRun.Stop("emergency stop");   // phase 173
+        tputTest.Stop("emergency stop");  // phase 146.4
         nightPlan.Stop("emergency stop"); // phase 163
         park.Unpark("emergency stop");    // phase 156.2a: cancels a park slew
         skyRun.Abort("emergency stop", core.Clock().Now());   // and the run, without a park
@@ -9389,7 +9605,9 @@ static int RunApp(bool useEmulator) {
                 Log("[WS] Remote goto_target: %s\n", rc.arg.c_str());
                 slog.Mount("APEX: goto_target %s", rc.arg.c_str());
                 // Same path as sky map click — auto-loads profile + slews
+                g_remoteGoTo = true;    // phase 184.1: no Sun dialog for a remote GoTo
                 gotoPanel.RequestGoToByName(rc.arg);
+                g_remoteGoTo = false;
             } else if (rc.cmd == "moonmap") {
                 // Phase 162: "START", "NEW", "SELECT NE-A1", "MARK", ...
                 // The same commands the Moon map window's buttons send.
@@ -10661,6 +10879,56 @@ static int RunApp(bool useEmulator) {
             if (locate.Active()) mountCtrl.SetLocateState(true, L"STOP LOC");
             else                 mountCtrl.SetLocateState(locateCanStart(nullptr), L"LOCATE");
 
+            // Phase 184.0: a GoTo the Sun guard refused, from any panel or
+            // thread, said once each.
+            {
+                static unsigned seenRefusals = 0;
+                const unsigned n = mountProxy.GoToRefusals();
+                if (n != seenRefusals) {
+                    seenRefusals = n;
+                    const std::string r = mountProxy.LastGoToRefusal();
+                    Log("[SUNGUARD] Slew refused: %s\n", r.c_str());
+                    slog.Mount("Slew refused by the Sun guard: %s", r.c_str());
+                    notifBar.NotifyError(raduk::core::ToWide("Slew refused by the Sun guard: " + r).c_str());
+                    std::lock_guard<std::mutex> lk(eventsMutex);
+                    pendingEvents.push_back({"Sun guard: GoTo refused - " + r, "err"});   // 184.1: Dash
+                }
+            }
+            // Phase 184.1: manual motion near the Sun -- arrows, gamepad,
+            // Mount Control, anything that is not a GoTo -- is warned, four
+            // times a second off the mount's cached position.
+            {
+                static raduk::core::SunProximityWatch sunWatch;
+                static auto lastSunCheck = std::chrono::steady_clock::time_point{};
+                const auto tnow = std::chrono::steady_clock::now();
+                if (mount && mount->IsConnected() && tnow - lastSunCheck > std::chrono::milliseconds(250)) {
+                    lastSunCheck = tnow;
+                    double ra = 0.0, dec = 0.0;
+                    if (mount->GetRADec(ra, dec)) {
+                        double sra = 0.0, sdec = 0.0;
+                        raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), sra, sdec);
+                        bool up = true;   // no site: taken as up, as the guard does
+                        if (raduk::core::RigConfig::Get().SiteIsSet()) {
+                            double salt = 0.0, saz = 0.0;
+                            raduk::core::RADecToAltAzNow(sra, sdec, salt, saz);
+                            up = salt > raduk::core::SunGuardConfig{}.sunUpAltDeg;
+                        }
+                        bool off = solarSession.load();
+#ifdef RADUK_EMULATOR
+                        off = off || emuSunGuardOff;
+#endif
+                        const double sep = raduk::core::sunguard_detail::SepDeg(dec, ra * 15.0, sdec, sra * 15.0);
+                        const std::string w = sunWatch.Tick(sep, up, off);
+                        if (!w.empty()) {
+                            Log("[SUNGUARD] %s\n", w.c_str());
+                            slog.Mount("Sun guard warning: %s", w.c_str());
+                            notifBar.NotifyError(raduk::core::ToWide("Sun guard: " + w).c_str());
+                            std::lock_guard<std::mutex> lk(eventsMutex);
+                            pendingEvents.push_back({"Sun guard: " + w, "err"});
+                        }
+                    }
+                }
+            }
             // 2026-11-24: a GoTo that "completed" with nothing in the frame.
             {
                 std::string miss;
@@ -11809,6 +12077,7 @@ static int RunApp(bool useEmulator) {
             }
 
             darkRun.Tick(darkNow());   // phase 173
+            tputTest.Tick(darkNow());  // phase 146.4
             // Phase 174.0: the conditions a sweep starts from (held while one
             // runs), and the owner's hand moves after one.
             {

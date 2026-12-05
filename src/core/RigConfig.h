@@ -259,7 +259,7 @@ struct RigConfig {
     float       nightPlanVisitMin     = 20.0f;
     float       nightPlanMinVisitMin  = 5.0f;
     // Phase 182.2: a visit's RUNS go on for its whole slot (1), rather than
-    // stopping after AutorunRuns runs (0, as before 3.3.131).
+    // stopping after AutorunRuns runs (0, as before 3.3.144).
     bool        nightPlanRunsFill     = true;
     float       nightPlanSettleSec    = 20.0f;   // after a slew; the slew itself at SatSlewDegPerSec
     float       nightPlanLockSec      = 180.0f;
