@@ -1537,3 +1537,28 @@ the bench already showed, so the night only has to confirm it. The plan is
     session closed` line at exit should show 0 bad and 0 dropped. A
     database first made by 3.3.155 should open without an error (the log
     says nothing about a migration failing).
+
+75. **DETAIL on the HUD reads like the image looks** (185.1a, merged
+    2026-12-05 before any sky test). Numbered 75 because PR 295 adds 74.
+    On a planet with the quick-look stack running, the HUD line `DETAIL
+    x"  limit y"` updates every 2 seconds. Pass: x falls as focus and
+    seeing improve and rises when you defocus by a few EAF steps; the
+    run's best appears in the log as a `[DETAIL]` line. Send the log.
+76. **SEEING, in both modes** (188.1a, merged 2026-12-05 before any sky
+    test). (1) `SeeingMode=planet` (the default): on a planet, the HUD
+    shows `SEEING ~x"` every 5 s, with `~` because a disc reads rough.
+    Compare it with the night's forecast or Meteoblue; within a factor of
+    two is a pass for planet mode. (2) `SeeingMode=dimm` with
+    `DimmHoleMm` and `DimmSeparationMm` set to the printed mask: mask on,
+    a bright star split into two spots, ROI round them (2.1 Mpx or less).
+    The HUD shows `SEEING x" DIMM`. Pass: steadier than planet mode from
+    one reading to the next, and `SHAKE` appears when you tap the tube.
+    Send the log: the `[SEEING]` lines carry both.
+77. **Retro-record keeps the last seconds** (186.1a, added 2026-12-05).
+    Set `RetroSeconds=30` in rig.ini. With the camera running (not
+    recording), the log says `[RETRO] ring N frames ... GB`. Wait a
+    minute, press `Ctrl+Shift+K`: the log says `[RETRO] saved: N of N
+    frames to ...\<target>_retro_<time>.ser`. Pass: the SER opens in
+    AutoStakkert, holds about 30 s of frames, and `ser_drop_audit` on it
+    shows no gaps. Then press it once while RECORDING: the recording must
+    show no extra drops in its own drop ledger.

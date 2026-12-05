@@ -1,5 +1,6 @@
 // retro_ring: phase 186.0. The last N seconds in a fixed RAM pool, oldest
 // overwritten, committed time-contiguous with their own stamps.
+#include <cstring>
 #include "core/RetroRing.h"
 #include <cmath>
 #include <cstdio>
@@ -72,6 +73,32 @@ int main() {
         }
         cap.join();
         CHECK(ok);
+    }
+
+    // 186.1: Freeze gives a view without a copy; pushes meanwhile are
+    // counted and not kept; Configure waits; Thaw resumes.
+    {
+        RetroRing r;
+        CHECK(r.Configure(10, 4));
+        uint8_t f[4];
+        for (int i = 0; i < 12; ++i) { std::memset(f, i, 4); r.Push(f, 4, i * 0.1); }
+        auto v = r.Freeze(1.15, 0.5);   // stamps 0.7 .. 1.1
+        CHECK(r.Frozen());
+        CHECK(v.size() == 5);
+        CHECK(v.front().data[0] == 7 && v.back().data[0] == 11);
+        for (size_t i = 1; i < v.size(); ++i) CHECK(v[i].sequence == v[i - 1].sequence + 1);
+        std::memset(f, 99, 4);
+        CHECK(!r.Push(f, 4, 1.2));
+        CHECK(r.SkippedWhileFrozen() == 1);
+        CHECK(v.back().data[0] == 11);   // the view was not overwritten
+        CHECK(!r.Configure(5, 4));       // refused while a writer reads
+        r.Thaw();
+        CHECK(!r.Frozen());
+        CHECK(r.Push(f, 4, 1.3));
+        CHECK(r.Count() == 10);
+        auto all = r.Freeze(0, 0.0);
+        CHECK(all.size() == 10);
+        r.Thaw();
     }
 
     if (fails) { std::printf("retro_ring: %d failure(s)\n", fails); return 1; }

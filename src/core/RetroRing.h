@@ -64,19 +64,33 @@ struct RetroFrame {
 class RetroRing {
 public:
     // Allocate the pool. Returns false (and holds nothing) when it cannot.
+    // The old pool is freed before the new one is reserved (never both at
+    // once), and the new one is reserved and zeroed outside the lock, so a
+    // Push from the capture thread never waits on several GB being touched.
+    // Call it from one thread only (the window thread).
     bool Configure(size_t frames, size_t frameBytes) {
-        std::lock_guard<std::mutex> lk(m_mx);
-        m_pool.clear(); m_stamps.clear(); m_seq.clear();
-        m_frames = m_frameBytes = 0; m_head = m_count = 0;
+        std::vector<uint8_t> oldPool;
+        {
+            std::lock_guard<std::mutex> lk(m_mx);
+            if (m_frozen) return false;   // a writer is reading the pool
+            oldPool.swap(m_pool);
+            std::vector<double>().swap(m_stamps);
+            std::vector<uint64_t>().swap(m_seq);
+            m_frames = m_frameBytes = 0; m_head = m_count = 0;
+        }
+        oldPool = std::vector<uint8_t>();   // release before reserving anew
         if (frames == 0 || frameBytes == 0) return false;
+        std::vector<uint8_t> pool; std::vector<double> stamps; std::vector<uint64_t> seq;
         try {
-            m_pool.assign(frames * frameBytes, 0);
-            m_stamps.assign(frames, 0.0);
-            m_seq.assign(frames, 0);
+            pool.assign(frames * frameBytes, 0);
+            stamps.assign(frames, 0.0);
+            seq.assign(frames, 0);
         } catch (...) {
-            m_pool.clear(); m_stamps.clear(); m_seq.clear();
             return false;
         }
+        std::lock_guard<std::mutex> lk(m_mx);
+        if (m_frozen) return false;
+        m_pool.swap(pool); m_stamps.swap(stamps); m_seq.swap(seq);
         m_frames = frames; m_frameBytes = frameBytes;
         return true;
     }
@@ -87,6 +101,7 @@ public:
     bool Push(const uint8_t* frame, size_t bytes, double timestamp) {
         std::lock_guard<std::mutex> lk(m_mx);
         if (!m_frames) return false;
+        if (m_frozen) { ++m_skippedFrozen; return false; }
         if (bytes != m_frameBytes) { m_count = 0; m_head = 0; ++m_sizeResets; return false; }
         std::memcpy(&m_pool[m_head * m_frameBytes], frame, bytes);
         m_stamps[m_head] = timestamp;
@@ -116,6 +131,31 @@ public:
         return out;
     }
 
+    // Phase 186.1: saving without a second copy. Freeze() stops Push from
+    // touching the pool (frames arriving meanwhile are counted, not kept),
+    // and returns a view of the selected slots, oldest first, that a writer
+    // thread may read without the lock until Thaw(). A copy of several GB
+    // would double the RAM the ring was sized not to exceed.
+    struct SlotView { const uint8_t* data; double timestamp; uint64_t sequence; };
+    std::vector<SlotView> Freeze(double now, double seconds) {
+        std::lock_guard<std::mutex> lk(m_mx);
+        std::vector<SlotView> out;
+        m_frozen = true;
+        if (!m_count) return out;
+        const size_t first = (m_head + m_frames - m_count) % m_frames;
+        out.reserve(m_count);
+        for (size_t i = 0; i < m_count; ++i) {
+            const size_t slot = (first + i) % m_frames;
+            if (seconds > 0.0 && m_stamps[slot] < now - seconds) continue;
+            out.push_back({&m_pool[slot * m_frameBytes], m_stamps[slot], m_seq[slot]});
+        }
+        return out;
+    }
+    // Back to recording. What was saved stays in the ring.
+    void Thaw() { std::lock_guard<std::mutex> lk(m_mx); m_frozen = false; }
+    bool Frozen() const { std::lock_guard<std::mutex> lk(m_mx); return m_frozen; }
+    uint64_t SkippedWhileFrozen() const { std::lock_guard<std::mutex> lk(m_mx); return m_skippedFrozen; }
+
     size_t Count() const { std::lock_guard<std::mutex> lk(m_mx); return m_count; }
     size_t Capacity() const { std::lock_guard<std::mutex> lk(m_mx); return m_frames; }
     size_t FrameBytes() const { std::lock_guard<std::mutex> lk(m_mx); return m_frameBytes; }
@@ -135,7 +175,8 @@ private:
     std::vector<double>  m_stamps;
     std::vector<uint64_t> m_seq;
     size_t m_frames = 0, m_frameBytes = 0, m_head = 0, m_count = 0;
-    uint64_t m_nextSeq = 0, m_sizeResets = 0;
+    uint64_t m_nextSeq = 0, m_sizeResets = 0, m_skippedFrozen = 0;
+    bool m_frozen = false;
 };
 
 } // namespace raduk::core

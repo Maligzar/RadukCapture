@@ -201,6 +201,14 @@ struct RigConfig {
     //   DimmHoleMm=50
     //   DimmSeparationMm=140
     std::string seeingMode = "planet";
+    // Phase 186.1: retro-record, the last seconds always kept in RAM so
+    // Ctrl+Shift+K can save what already happened. 0 is off (the default:
+    // it takes RAM). RetroRamPercent caps it at a share of the RAM free
+    // when it is set up, whatever the seconds ask for.
+    //   RetroSeconds=60
+    //   RetroRamPercent=25
+    float  retroSeconds = 0.0f;
+    float  retroRamPercent = 25.0f;
     float  dimmHoleMm = 0.0f;
     float  dimmSeparationMm = 0.0f;
     // Phase 161.3: the central obstruction as a fraction of the aperture's
@@ -662,6 +670,8 @@ struct RigConfig {
         wf("ApertureMm", apertureMm);
         wf("CentralObstruction", centralObstruction);
         ws("SeeingMode", seeingMode);
+        wf("RetroSeconds", retroSeconds);
+        wf("RetroRamPercent", retroRamPercent);
         wf("DimmHoleMm", dimmHoleMm);
         wf("DimmSeparationMm", dimmSeparationMm);
         ws("AutoStackOnStop", autoStackOnStop ? "1" : "0");
@@ -911,6 +921,10 @@ private:
         cfg.neoMagLimit           = (float)rf("NeoMagLimit", cfg.neoMagLimit);
         cfg.apertureMm            = (float)rf("ApertureMm", cfg.apertureMm);
         cfg.seeingMode            = rs("SeeingMode", cfg.seeingMode) == "dimm" ? "dimm" : "planet";
+        cfg.retroSeconds          = (float)rf("RetroSeconds", cfg.retroSeconds);
+        cfg.retroRamPercent       = (float)rf("RetroRamPercent", cfg.retroRamPercent);
+        if (!(cfg.retroSeconds >= 0.0f) || cfg.retroSeconds > 3600.0f) cfg.retroSeconds = 0.0f;
+        if (!(cfg.retroRamPercent > 0.0f) || cfg.retroRamPercent > 75.0f) cfg.retroRamPercent = 25.0f;
         cfg.dimmHoleMm            = (float)rf("DimmHoleMm", cfg.dimmHoleMm);
         cfg.dimmSeparationMm      = (float)rf("DimmSeparationMm", cfg.dimmSeparationMm);
         if (!(cfg.dimmHoleMm >= 0.0f) || cfg.dimmHoleMm > 500.0f) cfg.dimmHoleMm = 0.0f;

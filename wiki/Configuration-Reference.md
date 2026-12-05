@@ -146,6 +146,8 @@ The full list, with every key, is the help file's
 | `FocuserOneSidedMoves` | `1` | Every focuser move ends travelling one way by at least the backlash (139) |
 | `SeeingMode` | `planet` | Seeing in arcseconds from the target's motion (`planet`) or a printed two-hole DIMM mask (`dimm`) (188.1) |
 | `DimmHoleMm` / `DimmSeparationMm` | `0` / `0` | The DIMM mask's hole diameter and centre spacing, mm (188.1) |
+| `RetroSeconds` | `0` | Seconds of every frame kept in RAM for retro-record, `Ctrl+Shift+K` saves them; 0 is off (186.1) |
+| `RetroRamPercent` | `25` | The most of the free RAM retro-record may take, percent (186.1) |
 | `CentralObstruction` | `0.34` | Obstruction as a fraction of the aperture's diameter, for CALIBRATE FOCUS (161.3) |
 | `FocuserOvershootSteps` | `-1` | How far a one-sided move goes past before coming back; `-1` is three times the backlash figure, at least 1500 (161.2) |
 | `FocuserMaxTravelSteps` | `12000` | The furthest one focuser command may travel; a longer one is refused, and GO TO asks twice. `0` off (161.0a) |
