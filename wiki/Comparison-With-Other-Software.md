@@ -335,7 +335,7 @@ P5.1 is what moved it ahead.
 | Video output | SER, AVI | SER, AVI (16-bit removes AVI) | AVI (8-bit), SER (16-bit) | SER v3; FITS cube per run |
 | Still output | PNG, TIFF, FITS above a 5 s exposure | FIT, TIF | none found | none yet (TIFF snapshot planned, phase 148) |
 | Per-frame timestamps | SER arrival-time; FITS corrected | Unconfirmed; WinJUPOS filenames built in | **Open question** | Exposure midpoint by construction, in SER and FITS |
-| Live stacking | Planetary Live Stacking with wavelets (4.1) | Not evidenced | None found | Display-only quick-look stack of the best preview frames; not saved, no sharpening |
+| Live stacking | Planetary Live Stacking with wavelets (4.1) | Not evidenced | None found | Live stack of the best preview frames, 16-bit with sub-pixel shifts, wavelet sharpening, and SAVE (phase 183.1, written 3.3.148, untested on a camera) |
 | Planet centering / tracking | Not evidenced as a planetary feature | AutoAlign, three modes; AutoGuide off the main camera | No equivalent found | Measured 2x2 pulse-to-pixel solve, closed loop at sky rates; confirmed on the sky |
 | Focus aids | Multi-star FWHM, HFD, Bahtinov, Pro auto-scans | Third-party autofocus plugin only | Coarse and fine EAF buttons only | Two-stage autofocus (HFD sweep, then edge metric) with backlash handling; failed on the sky, fixes unproven |
 | ADC support | Not evidenced | Tuning aids (named differentiator) | None found | Edlen advisor over the fitted filter band; RGB ALIGN; alignment tool dark until an ADC is fitted |

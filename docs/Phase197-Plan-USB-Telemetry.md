@@ -45,7 +45,7 @@ advice, scan_error). A version 2 database gains the two tables on open.
 
 ## Stages
 
-- **197.0** (3.3.165): all of the above. Not yet rig tested: CLEAR-NIGHT
+- **197.0** (3.3.169): all of the above. Not yet rig tested: CLEAR-NIGHT
   item 74.
 - **197.1** (later, if wanted): the Dash panel, and a per-run summary row
   (the layout each recording was made on) joined to `drop_ledger` so the
