@@ -166,7 +166,7 @@ view. Unconfirmed either way: the AutoStakkert handoff at night,
 click-recentre, ROI following, surface lock, plate solving, RUNS and
 Autorun, the planning tools, and Dash. Because none of this has gone
 through REPORT yet, `wiki/Feature-Status.md` still shows 0 sky-confirmed
-(1 rig-tested, 41 emulator-tested, 35 written and untested, 13 planned). `docs/sky_sessions.json` is missing the
+(1 rig-tested, 53 emulator-tested, 34 written and untested, 13 planned). `docs/sky_sessions.json` is missing the
 11-21 night.
 
 ### What each recommendation became
@@ -214,7 +214,7 @@ through REPORT yet, `wiki/Feature-Status.md` still shows 0 sky-confirmed
   the single place status is asserted (2026-10-18), and phase 180 generates
   the README and wiki feature tables from it with a CI check. Drift still
   exists in hand-written prose: the Help's Phase History said "The current
-  version is v3.1" at 3.3.128, corrected in 3.3.131.
+  version is v3.1" at 3.3.128, corrected in 3.3.144.
 
 ### Corrections to this report
 

@@ -270,7 +270,10 @@ lost, at 22 to 40 fps and 22 to 31 MB/s. Its emulator figures, 3840x2160 at
 293 MB/s with zero drops, are the write path against the real disk, not
 the camera. What nobody has measured is the camera at its own USB ceiling,
 which is phase 146.2: about 30 minutes indoors with
-the exposure capped at 0.1 ms, needing no sky. Since October the app also
+the exposure capped at 0.1 ms, needing no sky. Since 3.3.133 the app runs it
+itself: THROUGHPUT TEST (`Ctrl+Shift+T`, phase 146.4, gated on the bench)
+plans the runs from the attached camera and writes each as a
+`QUALIFICATION.md` row. Since October the app also
 accounts for every frame it does not keep (`DropLedger.h`: SDK drops,
 frames skipped by choice, buffer overruns, and unexplained timestamp gaps),
 and `--tool ser_drop_audit` does the same from any SER's trailer. That is
@@ -313,7 +316,8 @@ SER. FireCapture's behavior is unconfirmed; ASICap's is unknown.
 > the stamp carries an unknown offset. For WinJUPOS derotation that offset
 > does not matter; for occultation or mutual-event timing it is the whole
 > question. The claim stays "midpoint by construction" until a GPS-timed
-> LED or a known event measures it, and no SER stamped this way has been
+> LED (TIMING CHECK, phase 191, written and gated on the bench) or a known
+> event measures it, and no SER stamped this way has been
 > opened in WinJUPOS yet.
 
 The history is worth keeping: before phase 59 the trailer recorded
@@ -586,7 +590,8 @@ In descending order of weighted points returned per unit of work, as of
 5 December.
 
 1. **Run phase 146.2 indoors.** About 30 minutes with the camera capped at
-   0.1 ms; no sky. Throughput 6.5 to 8 is worth **+0.375** and passes
+   0.1 ms; no sky. THROUGHPUT TEST (`Ctrl+Shift+T`) now does it from inside
+   the app. Throughput 6.5 to 8 is worth **+0.375** and passes
    ASICap. If the camera holds full-sensor RAW8 at the USB ceiling with
    zero drops, 9 is defensible (**+0.625**).
 2. **Run a second camera, or an ASCOM mount other than the 8SE**, and add a
@@ -601,9 +606,12 @@ In descending order of weighted points returned per unit of work, as of
    moves, but it ends the "0 sky-confirmed" headline every reader sees
    first. A clean autofocus result on the next clear night is what moves
    depth toward 9 (**+0.15**).
-5. **Open one midpoint-stamped SER in WinJUPOS**, and later measure the
-   timing offset. That turns the timestamp lead from "by construction" into
-   a published, quantified one.
+5. **Open one midpoint-stamped SER in WinJUPOS**, and measure the timing
+   offset. The tools for both now exist on the bench: WinJUPOS-ready
+   packaging (phase 192) and TIMING CHECK against a GPS-pulsed LED
+   (phase 191, hardware waiting on the owner's choice). Running them turns
+   the timestamp lead from "by construction" into a published, quantified
+   one.
 
 Items 1 to 3 together take the score to about **6.55 to 6.95**: third
 place, clear of ASICap, still 0.4 to 0.8 behind FireCapture. Beyond that
@@ -691,6 +699,7 @@ Still open:
    and bearing directly on the ranking above.
 7. **RadukCapture's timing offset**, the latency between the end of an
    exposure and the frame's arrival, on which the midpoint claim rests.
+   TIMING CHECK (phase 191) can measure it once its LED hardware is built.
 
 Two claims that circulate about FireCapture appear nowhere in this page's
 reasoning, being supported by nothing gathered: that its UI is dated, and
@@ -728,7 +737,7 @@ became the only place a phase's status is asserted (2026-10-18), and
 [Feature Status](Feature-Status) is generated from it, with a CI check that
 fails when the table is stale. Hand-written prose still drifts: on
 5 December the Help's Phase History read "The current version is v3.1" at
-3.3.128 (corrected in 3.3.131), and the README and `docs/sky_sessions.json`
+3.3.128 (corrected in 3.3.144), and the README and `docs/sky_sessions.json`
 listed two sky nights where there had been three.
 
 Every prose number and every status label in this project needs checking
