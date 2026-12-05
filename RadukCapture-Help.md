@@ -3284,7 +3284,11 @@ are drawn rather than made of controls.
 - `goto.night_plan` **PLAN TONIGHT**: gives each ticked target one visit while it is high (GOOD or PRIME), with time to slew, lock and focus. More: GoTo Panel (`G` key)
 - `goto.night_run` **RUN TONIGHT**: runs the plan: GoTo, PLANET LOCK, then RUNS for each visit in turn. Press again to stop. More: GoTo Panel (`G` key)
 - `goto.night_pause` **PAUSE**: stops the plan's clock only; the runs and the mount carry on. CONTINUE plans again from now. More: GoTo Panel (`G` key)
-- `goto.plan` **The plan**: when each target slews, when its runs start and end, and why any target was left out. More: GoTo Panel (`G` key)
+- `goto.night_length` **Visit length**: how long each visit's runs go on, in minutes (90) or hours (2h), or ALL for each target's whole GOOD and PRIME window. No cap. PLAN TONIGHT uses it and keeps it. More: GoTo Panel (`G` key)
+- `goto.plan` **The plan**: when each target slews, when its runs start and end, and why any target was left out. Pick a visit to change it with SET or REMOVE. More: GoTo Panel (`G` key)
+- `goto.plan_edit` **Runs for**: for the visit picked in the plan: minutes from its first run (90, 2h), an end time (23:30), or ALL to run until the next visit. More: GoTo Panel (`G` key)
+- `goto.plan_set` **SET**: the picked visit's runs go on that long, inside its window or not. Refused only if it would run into the next visit's slew or a ticked pass. More: GoTo Panel (`G` key)
+- `goto.plan_remove` **REMOVE**: takes the picked visit out of the plan, which frees its time for the visit before it. More: GoTo Panel (`G` key)
 - `goto.jpl_target` **JPL target**: an asteroid number with a semicolon (99942;), a comet or a spacecraft ID, for FOLLOW. More: GoTo Panel (`G` key)
 - `goto.follow` **FOLLOW**: fetches positions from JPL Horizons and flies the target as it would a satellite pass. More: GoTo Panel (`G` key)
 - `goto.motion` **TRACK WHAT IS IN FRAME**: follows whatever is in the frame from the image alone, for things with no prediction. Not yet tried on a real mount. More: GoTo Panel (`G` key)
@@ -3552,7 +3556,9 @@ slew is worked out from where the tube will be: the target before it, or for
 the first visit where the mount points now. It is the bigger of the azimuth
 and altitude moves at `SatSlewDegPerSec`, so a visit next to the last one gets
 about 5.5 minutes and one across the sky about 6.5. After a pass, or with no
-mount, it allows the longest slew. Then 20 minutes of imaging. Visits never overlap, and passes ticked on the Passes tab are kept
+mount, it allows the longest slew. Then the imaging: 20 minutes, or what the
+length box beside PLAN TONIGHT says (minutes, hours such as 2h, or ALL for the
+target's whole GOOD and PRIME window; there is no cap). Visits never overlap, and passes ticked on the Passes tab are kept
 clear, with 2 minutes either side. The plan below the buttons says, for each
 target, when it slews, when its runs start and end, which window, how many
 minutes of each, and its peak height. A target left out says why: it never
@@ -3560,9 +3566,26 @@ reaches 45 degrees, the Sun rules leave it no time, it is not a planet or a
 star, or other visits take its window. When a window is too short, a visit is
 shortened to as little as 5 minutes and says so.
 
+**Editing the plan (3.3.149).** Before RUN TONIGHT, pick a visit in the plan
+and type how long its runs should go on in the box below it: minutes from its
+first run (90), hours (2h), an end time (23:30, the next one after its runs
+start), or ALL to run right up to the next visit's slew (or to the plan's end
+for the last one). SET makes it so, inside its window or not: the minutes
+below GOOD are counted and the plan says so ("set by hand to 90 min: PRIME 40
+min, GOOD 30 min, 20 min below GOOD"). The only refusals are an end that runs
+into the next visit's slew or a ticked pass, or runs shorter than
+`NightPlanMinVisitMin`. To give a visit more room, REMOVE the one after it.
+Each length set is kept for its target, so PLAN TONIGHT, and CONTINUE after a
+PAUSE, plan that target for that long again (inside its window); while paused,
+SET only keeps the length for CONTINUE. CLEAR forgets them. Editing is refused
+while the plan runs: PAUSE it, or STOP it. RUNS during a visit now go on for
+the whole visit, however long, rather than stopping after `AutorunRuns` runs;
+`NightPlanRunsFill=0` puts the old count back. Dash has the same: a length box
+beside PLAN, and a box with SET and a remove button on each planned visit.
+
 RUN TONIGHT takes the visits in time order: GoTo, which loads the target's own
-profile; PLANET LOCK's full acquisition; then the RUNS sequence. It moves on
-when the runs are done or the visit's time is up, and stops the runs if they
+profile; PLANET LOCK's full acquisition; then the RUNS sequence, for as long as
+the visit lasts. It moves on when the runs are done or the visit's time is up, and stops the runs if they
 are still going. A visit starts early only when the one before finished early
 and the target is already as high as its plan puts it. No lock in 5 minutes,
 or a slew the cord refuses, skips that target and the plan goes on. STOP
@@ -3584,8 +3607,8 @@ that is sooner. Daylight is allowed by default, for bright planets and stars;
 set `NightPlanSunMaxDeg` to -12, say, for dark sky only. Whatever that is set
 to, a target is never visited while the Sun is up and within 30 degrees of it
 (`NightPlanSunAvoidDeg`, 10 at the least). Other rig.ini keys:
-`NightPlanVisitMin`, `NightPlanMinVisitMin`, `NightPlanSettleSec`,
-`NightPlanLockSec`, `NightPlanFocusSec`, `NightPlanPassMarginSec`. Dash has the
+`NightPlanVisitMin` (0 is ALL), `NightPlanMinVisitMin`, `NightPlanSettleSec`,
+`NightPlanLockSec`, `NightPlanFocusSec`, `NightPlanPassMarginSec`, `NightPlanRunsFill`. Dash has the
 same controls under NIGHT PLAN. Not yet tried on the sky: it is checked on the
 bench and on two stars in the emulator.
 
@@ -3999,6 +4022,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.149 | 182.2 | **Edit tonight's plan, and runs as long as you want.** On the GoTo panel's Tonight tab, a length box beside PLAN TONIGHT sets how long each visit runs: minutes, hours (2h), or ALL for each target's whole GOOD and PRIME window, with no cap (the old 240-minute limit is gone). Pick a visit in the plan to change it: type minutes, an end time such as 23:30, or ALL (until the next visit), and press SET, inside its window or not, with the minutes below GOOD shown; or REMOVE it. Lengths are kept per target for the next PLAN and for CONTINUE. A visit's RUNS now go on for the whole visit rather than stopping after `AutorunRuns` runs (`NightPlanRunsFill=0` for the old way). Dash has the same controls. |
 | 3.3.148 | 183 (plan), 183.0, 183.1, 183.8 | **Stacking becomes a goal, and the live stacker can be checked on a recording.** The roadmap no longer calls stacking a non-goal: phase 183 plans it, from finishing the live stack (16-bit, wavelets, SAVE) and a QUICK STACK of a recording, to multi-point alignment as a long project, with recordings moved from the fast drive to the slow one. AutoStakkert stays the final stacker until RadukCapture's own stack measures as good. New: TOOLS → **Stack replay** (or `RadukCapture.exe --tool stack_replay capture.ser`) runs a recording through the live stacker exactly as the preview would, and says how the best-15% live stack and a best-15% stack of the whole recording score against the best and a typical single frame, whether the quality gate held steady, and why frames were turned away. It writes `<name>.replay.csv` and three pictures (`.ppm`) beside the recording; `--no-files` skips them. **The live stack, finished:** the STACK modes now keep the stack in 16 bits, line frames up to a fraction of a pixel, and `Shift+B` sharpens it (off, low, medium, high). `S` while stacking also saves `_stack.png` and a 16-bit `_stack.fits`. **In the sky self-test:** a new test, "Live stack and stack replay", runs the live stack on a locked planet, saves it, records 30 s and replays it, for tomorrow night's automated testing. Gated by `stack_replay`, `live_stack` and `sky_run_controller`. |
 | 3.3.147 | 195.0, 195.2 | **TOOLS → SKY SELF-TEST: test one feature, every feature in about an hour, or all night.** The SKY RUN window (`Shift+R`) becomes the sky self-test. It lists eleven tests in the order the hour runs them, what failed on the sky on 2026-12-04 first, each with its time cap and the features it settles. ◀ ▶ pick one and **ONE** runs it, leaving the tube where it is; **1 HOUR** runs every test that fits in 60 minutes and lists the rest as not run; **NIGHT** loops them until dawn and parks. A test past its cap is not reached, never failed. Results go to `results.json` (now with each test's features) and `confirmations.json` in REPORT's format: a pass is never complete, collected evidence records nothing, and an emulator run records no confirmations. After a sky night the same files wait in `selftest-outbox` for the pull request the app will open (a later stage); `tools\report_confirm.py` folds them in by hand until then. **Built: the tests of what failed on the sky on 2026-12-04.** STOP under load (STOP back in 0.5 s, the window never paused a second, FLUSHING ends, frames in the file), PLANET LOCK after ALIGN with the CENTROID view judged apart, EAF GO TO (five moves across the backlash, a dropped one caught, the focus put back), auto-exposure from three starts, and the seeing score over 2 minutes, beside autofocus and tracking from the sky run. The meridian, the AutoStakkert handoff, plate solve and RUNS say not built yet. |
 | 3.3.143 | 194.0 | Nothing changes in the app yet. Focus by ear is written and tested on the bench: a tone that rises as the image sharpens, slides rather than jumps, ticks when you beat your best, and gives one low tick when you have turned past focus. 194.1 adds the sound and a key, off by default. Gated by `focus_tone`. |
