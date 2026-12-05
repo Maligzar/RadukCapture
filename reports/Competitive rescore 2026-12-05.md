@@ -4,9 +4,9 @@ Scored on the October 18 weighting from `reports/Astronomy capture software comp
 
 ## Bottom line
 
-RadukCapture moves from **5.15 to 5.75** and stays **fourth of four**, but the gap to ASICap shrinks from 0.90 to 0.30. Nearly all of the gain is in output fidelity, planetary depth and engineering posture. Throughput and hardware barely move, because the new work there is emulator-tested or written-only, and the scoring rule does not let that count.
+RadukCapture moves from **5.15 to 5.88** and stays **fourth of four**, but the gap to ASICap shrinks from 0.90 to 0.17. Most of the gain is in output fidelity, planetary depth and engineering posture. Throughput moves half a point on three real nights under the sky with no frame lost. Hardware barely moves, because nothing beyond the one rig has run, and the scoring rule does not let emulator-only or untested work count.
 
-The finding that matters most: **one indoor run of about 30 minutes (Phase 146.2) is worth more than everything merged since October.** Moving throughput from 6 to 8 adds +0.50 and puts RadukCapture ahead of ASICap. It needs no sky. The wiki addendum says it "needs a clear night"; the Phase 146 plan says it does not. The plan is right (tested: `docs/Phase146-Plan-Real-Camera-Throughput.md:32`), and the wiki line is corrected in the same change as this report.
+The finding that matters most: **one indoor run of about 30 minutes (Phase 146.2) is worth more than everything merged since October.** Moving throughput from 6.5 to 8 adds +0.375 and puts RadukCapture ahead of ASICap. It needs no sky. The wiki addendum says it "needs a clear night"; the Phase 146 plan says it does not. The plan is right (tested: `docs/Phase146-Plan-Real-Camera-Throughput.md:32`), and the wiki line is corrected in the same change as this report.
 
 The second finding is strategic. **On this weighting, "best in class" is out of reach by policy, not by engineering.** With the license kept at PolyForm Noncommercial (decided 2026-11-01), the release marked "not open to testers," no binaries, and code contributions refused, distribution is capped near 3. Even with near-perfect scores elsewhere (throughput 9, output 9, depth 9, hardware 3, distribution 3, language 8) the ceiling is **7.10**, below FireCapture (7.35) and SharpCap (8.25). Either the distribution policy changes, or the project should say plainly that it is optimizing for a different goal (best instrument for one rig) and adopt a weighting that measures that. Both are legitimate. Mixing them is not. Confidence: high on the arithmetic, medium on whether the weighting fits the owner's actual goal.
 
@@ -19,7 +19,7 @@ Weights unchanged: throughput 25, output 20, planetary depth 15, hardware 15, di
 | 1 | SharpCap | 8 | 8 | 9 | 9 | 9 | 6 | **8.25** | 8.25 | 0 |
 | 2 | FireCapture | 7 | 8 | 9 | 8 | **5** | 7 | **7.35** | 7.50 | -0.15 |
 | 3 | ASICap | 9 | 6 | 4 | 3 | 7 | 5 | **6.05** | 6.05 | 0 |
-| 4 | RadukCapture | 6 | **8.5** | **8** | **2** | **2** | **7.5** | **5.75** | 5.15 | +0.60 |
+| 4 | RadukCapture | **6.5** | **8.5** | **8** | **2** | **2** | **7.5** | **5.88** | 5.15 | +0.73 |
 
 N.I.N.A. and SGPro stay excluded from the planetary ranking for the October reasons (no SER/AVI writer; vendor says SGPro is not for planetary cameras). Current versions are noted below for completeness.
 
@@ -42,9 +42,16 @@ The October report worked through a network block on most vendor sites. Today **
 
 ## RadukCapture, criterion by criterion
 
-### Throughput: 6, unchanged (the score is now earned, not generous)
-New real-hardware evidence exists: **20,374 frames from the ASI678MC over real USB, 0 dropped, 0 timestamp gaps** across three Uranus runs on 2026-11-08 (tested, `docs/QUALIFICATION.md` §2.1). New accounting tools now catch what earlier versions missed: `DropLedger`, `tools/ser_drop_audit`, a 4-hour emulator soak with 0 unexplained frames, and disk-slow fault injection.
-But every hardware run was **exposure-limited at 22 to 31 MB/s**, about a tenth of what the camera can push, and `QUALIFICATION.md` says so. The ceiling is still unmeasured. And the owner's 2026-11-24 report of **the app freezing on STOP with RAM nearly full** is the first real-world throughput defect on record. It is fixed (3.3.80), but the fix has not been tested on hardware. October called the 6 "generous"; today it is about right. Under the scoring rule it does not go up.
+### Throughput: 6 → 6.5 (second pass, on the sky evidence)
+The first version of this review counted one night. The owner has had **three nights under the sky** with the app, and the project's own records only knew about two: `docs/sky_sessions.json` and the README list 2026-11-07 and 2026-11-24, and **leave out 2026-11-21 completely** (tested). Reading the logs as the phase plans quote them:
+
+| Night (local) | Target | What the record shows | Source |
+|---|---|---|---|
+| 2026-11-07 | Saturn, then Uranus | **20,374 frames, 0 dropped, 0 timestamp gaps** in three Uranus runs at 51.1 and 37.0 fps (640x480 16-bit), re-audited from the SER trailers | `docs/QUALIFICATION.md` §2.1 |
+| 2026-11-21 | Saturn (hazy) | **0 drops in 63,891 recorded frames**, at 25 ms and gain 230 | `docs/Phase172-Plan-Gamepad-And-Night-Findings.md:7`, `docs/Phase170-Plan-AE-Rebalance.md:3` |
+| 2026-11-23/24 | Saturn | The app froze on STOP with RAM nearly full | Help 3.3.80, `docs/PHASE-STATUS.md` row 157 |
+
+That comes to **about 84,000 frames recorded on real hardware across two nights with none lost**, which is more than one lucky run. It earns half a point. It does not earn more, for two reasons. **Every run was exposure-limited**, at roughly 22 to 40 fps and a tenth of the camera's USB rate, so behaviour at the ceiling, which is what this criterion weights, is still unmeasured. And the third night's **freeze on STOP with RAM nearly full** is the one real-world look at the app under memory pressure, and it failed. It is fixed in 3.3.80, but the fix has not been tested on hardware. The 63,891 figure is quoted from a plan document, not re-audited from the SER files the way `QUALIFICATION.md` audited 11-07, so it is labeled sourced, not tested. Adding it to `QUALIFICATION.md` with `ser_drop_audit` would make it tested.
 
 ### Output fidelity: 8 → 8.5
 - **Exposure-midpoint SER timestamps (P5.1)** are in and gated by `tests/ser_timestamp_midpoint.cpp`, now built through MSVC in CI. October named this the one differentiator within reach: RadukCapture is the only product here known to stamp midpoints.
@@ -56,7 +63,12 @@ Why not 9: still no AVI or TIFF (Phases 147 and 148 are planned), and FireCaptur
 
 ### Planetary depth: 7 → 8
 The feature surface has grown well past FireCapture's on paper: sensor analysis and smart histogram, ROI following, surface lock, derotation limit, seeing-aware runs, Autorun, Jupiter event planning (Red Spot, moon transits, prime-spell deferral), Galilean mutual events, DeTeCt impact-flash handoff, RGB ALIGN on computed dispersion, PLANET LOCK fed by sky-model rates through the meridian, and focus stated with an error bar.
-The evidence is thin. The feature table shows **0 sky-confirmed, 1 rig-tested, 41 emulator-tested, 35 written-only** (tested, `wiki/Feature-Status.md`). The two sky nights (11-07, 11-24) exercised autofocus and PLANET LOCK, and on 11-24 the lock was lost at Saturn's meridian transit. That is fixed in 175, but the fix is unproven on the sky. Breadth earns one point. The field-proven competitors keep the 9 that RadukCapture has not earned (inferred judgment).
+The evidence is thin but real. The feature table shows **0 sky-confirmed, 1 rig-tested, 41 emulator-tested, 35 written-only** (tested, `wiki/Feature-Status.md`). That "0" is a bookkeeping rule: a feature counts as confirmed only when the owner marks it in REPORT's checklist, and no REPORT has been filed (`docs/sky_confirmations.jsonl` is empty). The logs say more. Across the three nights:
+
+- **Worked under the sky:** PLANET LOCK rate guiding (1 to 2" on Saturn on 11-07; **1.5" mean on a hazy 11-21**), the area-flux target finder, the NexStar command sender and tracking kept across stops, SER and FITS recording with frame times, and the app's own hand jog suspending and restoring the lock.
+- **Ran and failed, now fixed but unproven:** PLANET LOCK lost Saturn at its meridian transit (11-24; fixed in 175); the lock overshot and gave up after a long centring, and took about 40 s to return after ALIGN (11-21; Phase 172 items 11 and 12); autofocus reported SUCCESS about 11,000 steps from focus (11-23; fixed in 3.3.91) and ended 2,909 steps from where the owner settled (11-21); the seeing score read blur as steadiness (11-21); an absolute focuser move sent mid-move was silently dropped (11-21); a centroid locked onto a hot pixel, and closing a FITS recording crashed (11-07).
+
+So the headline planetary feature, the closed-loop lock, works on the sky, and the second, autofocus, has failed on the sky every time it has been recorded. Breadth earns one point, and the sky record supports keeping it rather than adding to it. The field-proven competitors keep the 9 that RadukCapture has not earned (inferred judgment).
 
 ### Hardware breadth: 1 → 2
 `ICamera` and `IFocuser` now exist, the callers have been migrated, a CI step keeps ZWO names inside the backend, the ASI678MC literals are gone (149.0), and a generic ASCOM mount is reachable by ProgId. That is real architecture.
@@ -72,10 +84,10 @@ The WebSocket parser is now fuzzed (`ws_fuzz.cpp`) and token-gated, which closes
 
 ## What would move the score, ranked by points per hour
 
-1. **Run 146.2 indoors** (about 30 min, owner): throughput 6 → 8 is **+0.50** and passes ASICap. If the camera holds full-sensor RAW8 at the USB ceiling with zero drops, 9 is defensible (+0.75).
+1. **Run 146.2 indoors** (about 30 min, owner): throughput 6.5 → 8 is **+0.375** and passes ASICap. If the camera holds full-sensor RAW8 at the USB ceiling with zero drops, 9 is defensible (+0.625).
 2. **Run a second ZWO camera, or any ASCOM mount other than the 8SE, and add a `QUALIFICATION.md` row**: hardware 2 → 3 or 4, **+0.15 to +0.30**. It needs a borrowed camera, not code.
 3. **Attach a binary to the alpha release** (zip of `build/Release`, unsigned is fine for an alpha): distribution 2 → 3, **+0.15**. It costs nothing, and it is reversible.
-4. **REPORT-confirm the 2026-11-24 night's features on the next clear night**: this does not move throughput or hardware, but it is what turns depth from 8 toward 9 (+0.15) and moves the "0 sky-confirmed" headline that every reader sees first.
+4. **File REPORT confirmations for what already worked** (PLANET LOCK, the target finder, recording), and add 2026-11-21 to `docs/sky_sessions.json` and `QUALIFICATION.md`. No new night is needed for that. It does not move a score by itself, but it ends the "0 sky-confirmed" headline every reader sees first. A clean autofocus result on the next clear night is what moves depth toward 9 (+0.15).
 5. **License**: not re-litigated here. The owner decided, and the ceiling arithmetic above is the cost of that decision.
 
 Doing items 1 through 3 alone takes the score to about **6.55 to 6.95**: third place, clear of ASICap, still 0.4 to 0.8 behind FireCapture.
