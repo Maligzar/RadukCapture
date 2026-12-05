@@ -1,6 +1,7 @@
 # Phase 182 plan: RUNS that know when to stop, started from GoTo
 
-Status: 182.0 and 182.1 written 2026-11-30 (3.3.128). 182.2 planned.
+Status: 182.0 and 182.1 written 2026-11-30 (3.3.128). 182.2 written
+2026-12-05 (3.3.149). 182.3 planned.
 
 ## The owner's request (2026-11-30)
 
@@ -55,9 +56,41 @@ RUNS keeps `AutorunRuns`, and the night plan is unchanged. A GoTo to any
 other object before the slew lands drops it. The clock time is local and
 rolls to tomorrow when already past.
 
-**182.2, the night plan (planned).** A visit could also end when its
-target's window falls below GOOD, rather than only at its planned end, and
-Dash gets the GoTo row's controls (166's parity: the app first).
+**182.2, the night plan edited by hand (written, 3.3.149).** The owner,
+2026-12-05: "Improve the Plan Tonight of the GoTo capabilities. I should be
+able to edit the planning from here so I can have the Runs go for as long as
+I want them to." Three things held a visit short: `NightPlanVisitMin`
+(20 min, capped at 240, no control), the planner's GOOD/PRIME window, and
+the visit's RUNS stopping after `AutorunRuns` runs whatever the slot.
+
+- *Length for the plan.* A box beside PLAN TONIGHT (and `PLAN <length>`):
+  minutes, hours (2h), or ALL for each target's whole window. Saved to
+  rig.ini; 0 is ALL; the cap is a day. Per target, `NightTarget::visitMin`.
+  The planner still keeps visits inside GOOD and PRIME.
+- *A visit set by hand.* Pick a visit, type minutes, an end time (HH:MM,
+  local, the next after its runs start) or ALL (until the next visit's slew,
+  or the plan's end), press SET (`SET <n> <what>`): `EditNightVisitEnd`
+  accepts any end, inside the window or not, and counts the minutes again,
+  the ones below GOOD named. Refused only into the next visit's slew, a
+  ticked pass, or under `NightPlanMinVisitMin`. REMOVE (`REMOVE <n>`) takes a
+  visit out and frees its time. Not while the plan runs; while paused, SET
+  only keeps the target's length for CONTINUE.
+- *Lengths kept.* Each length set is kept by target name in the controller
+  and fed to PLAN and CONTINUE's re-plan; CLEAR forgets them.
+- *RUNS for the slot.* A visit's RUNS start with the Minutes stop rule (182.0)
+  for the slot's minutes left, not the run count. `NightPlanRunsFill=0` puts
+  the count back. The plan still ends the visit at its end, as before.
+- *Dash.* A length box beside PLAN; each planned visit gets a box, SET and a
+  remove button when the plan is not running. Rows carry the visit number
+  as a sixth field; `nightplan_visit_min` carries the length.
+
+Not done: the later visits do not move when one grows (it is refused and
+names the visit in the way); the next visit's slew is not worked out again
+from the new end, a few seconds at most.
+
+**182.3 (planned).** A visit could also end when its target's window falls
+below GOOD, rather than only at its planned end, and Dash gets the GoTo
+row's controls (166's parity: the app first).
 
 ## Not changed
 
@@ -68,6 +101,10 @@ the ranked list all apply to a bounded session as before.
 
 - **Bench:** `tests/autorun.cpp` (each rule, the cap, an unknown window,
   seeing as an option, refusals) and `tests/autorun_controller.cpp`.
+- **182.2 bench:** `tests/night_plan.cpp` 27-31 (lengths per target and
+  ALL, an end by hand past the window and the plan's end, the refusals, what
+  can be typed, the controller's edits and kept lengths). Dash's rows and
+  boxes checked in headless Chromium against made-up telemetry.
 - **Owes:** the GoTo row and the chain in the emulator (GOTO + RUNS on a
   star with "for 10 minutes", then "until window" on a low target), and on
   the sky.

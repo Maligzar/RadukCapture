@@ -2249,7 +2249,7 @@ static int RunApp(bool useEmulator) {
     // 500 ms tick fits it (Log and the file are main-thread only).
     // Phase 176.4: assigned below, once the maps' hooks are in scope; the
     // advice waits for the notification bar (it does not exist yet here).
-    std::function<void()> altAzPushToMapsLocked = [] {};
+    std::function<void(bool)> altAzPushToMapsLocked = [](bool) {};
     std::string altAzAdvice;
     auto altAzQueuePoint = [&](double raJ, double decJ, const char* src) -> bool {
         if (!altAzModelOn || !mount || !mount->IsConnected()
@@ -2278,36 +2278,39 @@ static int RunApp(bool useEmulator) {
                 continue;
             }
             std::lock_guard<std::mutex> lk(altAzMx);
-            altAzModel.Add(pt);
+            // 176.6: a point within a degree of one already held replaces
+            // it, so repeated locks on one planet do not stack up there.
+            const bool replaced = altAzModel.AddMerging(pt, 1.0);
             altAzModel.Trim(40);
             altAzModel.Fit();
             altAzSave();
-            altAzPushToMapsLocked();   // 176.4
-            Log("[POINT] model: + %s point, %.1f' off before\n", p.src.c_str(), sep * 60.0);
+            altAzPushToMapsLocked(true);   // 176.4; 176.6: shown for a minute
+            Log("[POINT] model: %s %s point, %.1f' off before\n", replaced ? "~ (replaced the one near it)" : "+",
+                p.src.c_str(), sep * 60.0);
             Log("%s\n", altAzModel.Summary().c_str());
             slog.Mount("Pointing model: %zu points, %d terms, rms %.1f'",
                        altAzModel.Points().size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin());
         }
     };
     // Phase 176.4: the model on the sky maps. Called with altAzMx held.
-    altAzPushToMapsLocked = [&]() {
+    altAzPushToMapsLocked = [&](bool pulse) {
         std::vector<raduk::gui::SkyMapWindow::ModelPointView> v;
         const auto& pts = altAzModel.Points();
         for (size_t i = 0; i < pts.size(); ++i)
-            v.push_back({pts[i].tAlt, pts[i].tAz, altAzModel.ResidualArcmin(i)});
+            v.push_back({pts[i].tAlt, pts[i].tAz, altAzModel.ResidualArcmin(i), pts[i].t, pts[i].src});
         std::string sum;
         if (!pts.empty()) {
             char b[128];
             const double ageH = ((double)std::time(nullptr) - altAzModel.NewestT()) / 3600.0;
-            std::snprintf(b, sizeof b, "Pointing model: %zu points, %d terms, rms %.1f', newest %.1f h old",
+            std::snprintf(b, sizeof b, "Pointing model: %zu pts, %d terms, rms %.1f', newest %.1f h old",
                           pts.size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin(), ageH);
             sum = b;
         }
-        for (auto* m : kMaps) m->SetModelPoints(v, sum);
+        for (auto* m : kMaps) m->SetModelPoints(v, sum, pulse);
     };
     if (altAzModelOn) {
         std::lock_guard<std::mutex> lk(altAzMx);
-        altAzPushToMapsLocked();
+        altAzPushToMapsLocked(false);
         // The crosshair: where the tube really points, not where the hand
         // control thinks it does.
         for (auto* m : kMaps)
@@ -2363,6 +2366,9 @@ static int RunApp(bool useEmulator) {
         std::string target;
         raduk::gui::GoToPanel::RunsBound b;
     } runsBound;
+    // Phase 182.2: the end of the night plan's visit whose RUNS start next
+    // (UT), so they go on for the whole slot rather than AutorunRuns runs.
+    double nightSlotEndJd = 0.0;
     gotoPanel.SetGoToStartCallback([&](double ra, double dec, const std::string& name) {
         // Phase 182.1: a GoTo to anything else disarms a waiting GOTO + RUNS.
         if (runsBound.armed && name != runsBound.target) {
@@ -7396,6 +7402,38 @@ static int RunApp(bool useEmulator) {
     window.SetRecallFramingHandler(doRecallFraming);   // phase 48
     window.SetRecallOffsetHandler(doRecallOffset);
     window.SetSkyMapToggleHandler([&]()     { skyMap.Toggle();       });
+    // Phase 176.6: the model layer on both maps, and clearing the model.
+    window.SetSkyModelToggleHandler([&]() {
+        const bool on = !skyMap.ModelLayerShown();
+        for (auto* m : kMaps) m->SetModelLayerShown(on);
+        notifBar.NotifyInfo(on ? L"Sky map: pointing-model points shown (Ctrl+M hides)"
+                               : L"Sky map: pointing-model points hidden (Ctrl+M shows)");
+    });
+    window.SetModelClearHandler([&, armedAt = ULONGLONG(0)]() mutable {
+        if (!altAzModelOn) { notifBar.NotifyInfo(L"The alt-az pointing model is off (rig.ini AltAzModel=0)"); return; }
+        const ULONGLONG now = GetTickCount64();
+        size_t n = 0;
+        { std::lock_guard<std::mutex> lk(altAzMx); n = altAzModel.Points().size(); }
+        if (n == 0) { notifBar.NotifyInfo(L"The pointing model has no points to clear"); return; }
+        if (armedAt == 0 || now - armedAt > 5000) {
+            armedAt = now;
+            notifBar.NotifyWarn(L"Press Ctrl+Shift+X again within 5 s to clear the pointing model ("
+                                + std::to_wstring(n) + L" points). GoTos go uncorrected until it relearns.");
+            return;
+        }
+        armedAt = 0;
+        // Kept beside it, so a clear by mistake can be put back by hand.
+        CopyFileA(altAzPath.c_str(), (altAzPath + ".bak").c_str(), FALSE);
+        {
+            std::lock_guard<std::mutex> lk(altAzMx);
+            altAzModel.Clear();
+            altAzSave();
+            altAzPushToMapsLocked(false);
+        }
+        Log("[POINT] model: cleared by the operator (%zu points; previous file kept as pointing_model.csv.bak)\n", n);
+        slog.Mount("Pointing model cleared (%zu points)", n);
+        notifBar.NotifyInfo(L"Pointing model cleared. The old points are in pointing_model.csv.bak.");
+    });
 
     // ── Phase 128: near-Earth objects on both sky maps ─────────
     // Fetched off the UI thread (NeoDesk), refreshed every six hours;
@@ -8476,6 +8514,20 @@ static int RunApp(bool useEmulator) {
                 runsBound.target.c_str(), rb.rule, v.c_str(), rb.window, rb.seeing ? "yes" : "no");
         }
 
+        // Phase 182.2 (the owner, 2026-12-05): a night plan's visit runs for
+        // as long as its slot, however long that was set, not for
+        // AutorunRuns runs. The plan still ends the visit at its end.
+        if (nightSlotEndJd > 0.0) {
+            const double left = (nightSlotEndJd - raduk::sky::PreciseJdNow()) * 1440.0;
+            nightSlotEndJd = 0.0;
+            if (rig.nightPlanRunsFill && left > 0.0) {
+                c.stopRule = raduk::core::AutorunRunner::Config::StopRule::Minutes;
+                c.stopMinutes = left;
+                c.runs = 0;
+                Log("[AUTORUN] night plan: runs for the visit's %.0f min left\n", left);
+            }
+        }
+
         if (fromPress) {
             raduk::core::RunsBaseline b;
             b.set = true;
@@ -8492,8 +8544,16 @@ static int RunApp(bool useEmulator) {
             why = autorun.Reason();
             return false;
         }
-        Log("[AUTORUN] start: %d runs of %.0f s, gap %.0f s, focus every %d, "
-            "floor %.0f deg, seeing bar %d%%\n", c.runs, c.runSec, c.gapSec,
+        // 182.2: a bounded session has no count to show; say its bound.
+        char boundTxt[48];
+        if (c.stopRule == raduk::core::AutorunRunner::Config::StopRule::Runs)
+            std::snprintf(boundTxt, sizeof boundTxt, "%d runs", c.runs);
+        else if (c.stopRule == raduk::core::AutorunRunner::Config::StopRule::Minutes)
+            std::snprintf(boundTxt, sizeof boundTxt, "runs for %.0f min", c.stopMinutes);
+        else
+            std::snprintf(boundTxt, sizeof boundTxt, "bounded runs");
+        Log("[AUTORUN] start: %s of %.0f s, gap %.0f s, focus every %d, "
+            "floor %.0f deg, seeing bar %d%%\n", boundTxt, c.runSec, c.gapSec,
             c.refocusEvery, c.minAltDeg, rig.autorunSeeingPct);
         if (onJupiter) {
             const double jd = raduk::sky::PreciseJdNow();
@@ -8502,9 +8562,9 @@ static int RunApp(bool useEmulator) {
                 d.Prime() ? raduk::sky::jupiter::DiscLine(d).c_str() : "nothing prime on the disc now",
                 c.deferFocusInPrime ? "waits out a Red Spot or moon spell" : "never waits (AutorunPrimeDeferMin=0)");
         }
-        slog.Capture("Autorun: %d runs of %.0f s", c.runs, c.runSec);
+        slog.Capture("Autorun: %s of %.0f s", boundTxt, c.runSec);
         wchar_t msg[128];
-        swprintf(msg, 128, L"Sequence: %d runs of %.1f min", c.runs,
+        swprintf(msg, 128, L"Sequence: %hs, each %.1f min", boundTxt,
                  c.runSec / 60.0);
         notifBar.NotifyInfo(msg);
         return true;
@@ -8814,7 +8874,17 @@ static int RunApp(bool useEmulator) {
             controls.SetPlanetLockState(false);
             controls.SetSkyMapLocked(false);
         };
-        h.startRuns   = [&](std::string& why) { return startRuns(why); };
+        h.startRuns   = [&](std::string& why) {
+            // 182.2: the RUNS go on to the end of this visit's slot.
+            if (nightPlan.runner.Running()) {
+                const auto& vs = nightPlan.runner.Visits();
+                const int at = nightPlan.runner.Index();
+                if (at >= 0 && at < (int)vs.size()) nightSlotEndJd = vs[(size_t)at].endJd;
+            }
+            const bool ok = startRuns(why);
+            nightSlotEndJd = 0.0;
+            return ok;
+        };
         h.runsRunning = [&]() { return autorun.Running(); };
         h.framesFlowing = [&]() { return capture.Stats().fps.load() > 0.0; };
         h.stopRuns    = [&](const char* why) { if (autorun.Running()) autorun.Abort(why); };
@@ -8840,7 +8910,8 @@ static int RunApp(bool useEmulator) {
         h.ticked = [&]() { return gotoPanel.NightTicked(); };
         h.replan = [&](const std::vector<std::string>& names) {
             return gotoPanel.BuildNightPlanFor(names, nightPlanOptions(),
-                                               raduk::core::RigConfig::Get().nightPlanHours);
+                                               raduk::core::RigConfig::Get().nightPlanHours,
+                                               [&](const std::string& n) { return nightPlan.WantedMin(n); });
         };
         nightPlan.SetHooks(std::move(h));
         gotoPanel.SetNightPlanModel(&nightPlan);
@@ -8850,6 +8921,10 @@ static int RunApp(bool useEmulator) {
     // tab's ticks and buttons, Dash, a scenario -- comes through here.
     //   TICK <name>, UNTICK <name>, CLEAR, PLAN, RUN (or stop), STOP,
     //   PAUSE, CONTINUE (phase 163b)
+    //   Phase 182.2: PLAN <length> (minutes, 2h, or ALL: the default visit,
+    //   saved to rig.ini), SET <n> <length | HH:MM | ALL> (visit n's runs),
+    //   REMOVE <n> (visit n taken out). n counts the plan's visits from 1.
+    gotoPanel.SetNightPlanLength(raduk::core::RigConfig::Get().nightPlanVisitMin);
     std::function<void(const std::string&, const std::string&)> nightPlanCommand =
         [&](const std::string& cmdIn, const std::string& argIn) {
         std::string cmd = cmdIn;
@@ -8883,7 +8958,22 @@ static int RunApp(bool useEmulator) {
             if (nightPlan.runner.Running()) return refuse("the plan is running: STOP it first");
             const auto names = gotoPanel.NightTicked();
             if (names.empty()) return refuse("tick some planets or stars first");
-            nightPlan.SetPlan(gotoPanel.BuildNightPlanFor(names, nightPlanOptions(), rig.nightPlanHours));
+            if (!arg.empty()) {   // 182.2: the default visit length, kept
+                double m = 0.0;
+                std::string why;
+                if (!raduk::core::ParseNightLength(arg, m, why)) return refuse(why);
+                auto& rw = raduk::core::RigConfig::Get();
+                if (std::fabs(rw.nightPlanVisitMin - m) > 1e-3) {
+                    rw.nightPlanVisitMin = (float)m;
+                    if (m > 0.0 && rw.nightPlanMinVisitMin > m) rw.nightPlanMinVisitMin = (float)m;
+                    rw.Save();
+                    Log("[NIGHTPLAN] visit length %s\n", m > 0.0 ? (std::to_string((int)std::lround(m)) + " min").c_str()
+                                                                 : "the whole window");
+                }
+                gotoPanel.SetNightPlanLength(m);
+            }
+            nightPlan.SetPlan(gotoPanel.BuildNightPlanFor(names, nightPlanOptions(), rig.nightPlanHours,
+                                                          [&](const std::string& n) { return nightPlan.WantedMin(n); }));
             const auto& p = nightPlan.Plan();
             wchar_t msg[160];
             swprintf(msg, 160, L"Night plan: %d visits, %d not planned", (int)p.visits.size(),
@@ -8900,6 +8990,43 @@ static int RunApp(bool useEmulator) {
         } else if (cmd == "STOP") {
             if (!nightPlan.runner.Running()) return refuse("the plan is not running");
             nightPlan.Stop("stopped by the operator");
+        } else if (cmd == "SET" || cmd == "REMOVE") {
+            // Phase 182.2: "SET 2 90", "SET 1 23:30", "SET 3 ALL", "REMOVE 2".
+            const size_t sp = arg.find(' ');
+            const int n = std::atoi(arg.substr(0, sp).c_str());
+            const std::string what = sp == std::string::npos ? std::string() : arg.substr(sp + 1);
+            const auto& plan = nightPlan.Plan();
+            if (n < 1 || n > (int)plan.visits.size())
+                return refuse("no visit " + arg.substr(0, sp) + " in the plan: pick one of its visits");
+            const std::string name = plan.visits[(size_t)n - 1].name;
+            std::string why;
+            if (cmd == "REMOVE") {
+                if (!nightPlan.RemoveVisit(n - 1, why)) return refuse(why);
+            } else if (nightPlan.Paused()) {
+                // CONTINUE plans the rest again: keep the length for it.
+                double m = 0.0;
+                if (!raduk::core::ParseNightLength(what, m, why))
+                    return refuse("paused: type a length for " + name + " (minutes or ALL), which CONTINUE plans with");
+                nightPlan.SetWantedMin(name, m > 0.0 ? m : -1.0);
+                Log("[NIGHTPLAN] %s: %s kept for CONTINUE\n", name.c_str(), what.c_str());
+                notifBar.NotifyInfo(raduk::core::ToWide("Night plan: " + name + " will be planned for " +
+                                                         (m > 0.0 ? what + " min" : std::string("its whole window")) +
+                                                         " when you CONTINUE"));
+            } else {
+                // Local time = UT + offset, for an end typed as HH:MM.
+                const time_t tt = (time_t)((plan.visits[(size_t)n - 1].imageJd - 2440587.5) * 86400.0);
+                struct tm lt{};
+                double offMin = 0.0;
+                if (localtime_s(&lt, &tt) == 0) offMin = (double)(_mkgmtime(&lt) - tt) / 60.0;
+                double endJd = 0.0;
+                if (!raduk::core::ParseNightVisitEnd(plan, n - 1, what, offMin, endJd, why)) return refuse(why);
+                if (!nightPlan.SetVisitEnd(n - 1, endJd, gotoPanel.NightSamplerFor(name), nightPlanOptions(), why))
+                    return refuse(why);
+                // A length typed as ALL is the whole window next time too.
+                double m = 0.0;
+                std::string ignore;
+                if (raduk::core::ParseNightLength(what, m, ignore) && m == 0.0) nightPlan.SetWantedMin(name, -1.0);
+            }
         } else if (cmd == "PAUSE" || cmd == "CONTINUE" || cmd == "RESUME") {
             // One button: PAUSE when running, CONTINUE when paused.
             std::string why;
@@ -12054,7 +12181,7 @@ static int RunApp(bool useEmulator) {
                 telemetry.limit_frames = cfg.limitFrames;
 
                 // Phase 163: the night plan, for Dash. Rows are
-                // "slew|runs|target|why|state", one a visit or a target
+                // "slew|runs|target|why|state|visit", one a visit or a target
                 // not planned, joined by ';'.
                 {
                     auto join = [](const std::vector<std::string>& v) {
@@ -12077,9 +12204,11 @@ static int RunApp(bool useEmulator) {
                     for (const auto& r : nightPlan.Rows()) {
                         if (!rows.empty()) rows += ';';
                         rows += field(r.slew) + "|" + field(r.runs) + "|" + field(r.name) + "|" +
-                                field(r.why) + "|" + field(r.state);
+                                field(r.why) + "|" + field(r.state) + "|" +
+                                (r.visit >= 0 ? std::to_string(r.visit + 1) : std::string());   // 182.2
                     }
                     telemetry.nightplan_rows = rows;
+                    telemetry.nightplan_visit_min = raduk::core::RigConfig::Get().nightPlanVisitMin;   // 182.2
                 }
 
                 // Phase 162: the Moon map, for Dash.
