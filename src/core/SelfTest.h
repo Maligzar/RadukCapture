@@ -73,6 +73,7 @@ enum class Tier { FailedOnSky = 0, NotSure = 1 };
 struct PhaseLink {
     const char*      phase;
     std::vector<int> items;   // the group's items that decide it; empty: the test's own status
+    const char*      check = nullptr;   // 195.2: or a named check inside the test (Entry::checks)
 };
 
 struct Test {
@@ -87,8 +88,8 @@ struct Test {
 // runs it. Night plan and Dash are not sky tests and are not here.
 inline const std::vector<Test>& Catalog() {
     static const std::vector<Test> c = {
-        {"stop",       "STOP under load",                         {{"157", {}}},                                       5,  Tier::FailedOnSky},
-        {"align-lock", "PLANET LOCK after ALIGN, CENTROID view",  {{"172", {}}, {"157", {}}},                          8,  Tier::FailedOnSky},
+        {"stop",       "STOP under load",                         {{"157", {}, "stop"}},                                       5,  Tier::FailedOnSky},
+        {"align-lock", "PLANET LOCK after ALIGN, CENTROID view",  {{"172", {}, "lock-after-align"}, {"157", {}, "centroid-view"}}, 10,  Tier::FailedOnSky},
         {"eaf-goto",   "EAF GO TO",                               {{"161", {}}},                                       4,  Tier::FailedOnSky},
         {"planet",     "Autofocus and throughput",                {{"145", {47}}, {"161", {47}}, {"167", {47}}, {"146", {13}}}, 25, Tier::FailedOnSky},
         {"seeing",     "Seeing score",                            {{"114", {}}, {"138", {}}},                          4,  Tier::FailedOnSky},
@@ -207,6 +208,12 @@ inline const char* Verdict(sr::Status s) {
 // One phase's status in one entry: through its items when the group
 // reported them, else the entry's own.
 inline sr::Status LinkStatus(const sr::Entry& e, const PhaseLink& link) {
+    if (link.check) {
+        for (const auto& [name, st] : e.checks) if (name == link.check) return st;
+        // Not reached inside the test (a GoTo refused, out of time):
+        // nothing to say of this feature.
+        return sr::Status::NotReached;
+    }
     if (link.items.empty() || e.itemStatus.empty()) return e.status;
     bool any = false, collected = false;
     for (int it : link.items)

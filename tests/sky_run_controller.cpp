@@ -74,6 +74,12 @@ struct Rig {
     double fps = 98, expectedFps = 100;
     int    exposureUs = 4000, gain = 300, saves = 0, restores = 0;
     std::vector<std::pair<int, int>> ladder;   // (exposure us, gain) each recording started at
+    // 195.2: the self-test's own tests
+    double stopMs = 20, loopGap = 40, flushTakes = 10, flushEnds = -1, recStartAt = -1;
+    bool   aeOn = false, aeNever = false, alignRefuses = false, lockNeverAfterAlign = false, dropAfterAlign = false;
+    bool   viewHeld = true, seeingStuck = false, seeingNone = false;
+    double aeOnAt = -1, aeTakes = 10;
+    int    alignCount = 0, eafMoves = 0, eafDropAt = -1, eafShortAt = -1;
     // phase 183: the live stack and the replay
     int    stackDepth = 0, stackSharpen = 0, stackSets = 0, stackFillsBy = 1;   // frames admitted per tick
     double stackOn = -1, liveScore = 0.10, stackScore = 0.13;
@@ -119,6 +125,7 @@ struct Rig {
             calPendingOk = !(nearEdge && !edgeCalibrates) && !(small && smallBoxCalFails);
             calPendingMsg = calPendingOk ? "calibrated" : (nearEdge ? edgeRefusal : std::string("no stable centroid to calibrate against"));
             if (!calPendingOk) lockAt = 1e18;
+            if (alignCount > 0 && lockNeverAfterAlign) lockAt = 1e18;
             return true;
         };
         h.resetTracker = [this] { lockAt = -1; };
@@ -137,6 +144,7 @@ struct Rig {
             if (lockNever || lockAt < 0 || now < lockAt) return LockState::Acquiring;
             if (dropLockAtBox && boxes.size() >= 3) return LockState::Acquiring;
             if (abandonAfterJog && jogAt >= 0) return LockState::Acquiring;
+            if (dropAfterAlign && alignCount > 0 && now - lockAt > 30) return LockState::Acquiring;
             return LockState::Locked;
         };
         h.setBox = [this](int w, int hh) { boxes.push_back({w, hh}); boxW = w; boxH = hh; return true; };
@@ -152,7 +160,9 @@ struct Rig {
         h.focuserPos = [this] { return focusPos; };
         h.moveFocuser = [this](int t, std::string& why) {
             if (focuserRefuses) { why = "outside the travel guard"; return false; }
-            focusPos = t; moveEnds = now + 10; return true;
+            const int n = eafMoves++;
+            if (n == eafDropAt) return true;   // accepted, never moved: the dropped GO TO
+            focusPos = t + (n == eafShortAt ? 5 : 0); moveEnds = now + 10; return true;
         };
         h.focuserMoving = [this] { return moveEnds >= 0 && now < moveEnds; };
         h.startAutofocus = [this](std::string&) {
@@ -171,7 +181,7 @@ struct Rig {
         };
         h.startRecording = [this](double sec, std::string& why) {
             if (recNeverStarts) { why = "the disk is full"; return false; }
-            recEnds = now + sec; recLen = sec; recStopped = false; recCount++;
+            recEnds = now + sec; recLen = sec; recStopped = false; recCount++; recStartAt = now;
             ladder.push_back({exposureUs, gain});
             return true;
         };
@@ -198,7 +208,29 @@ struct Rig {
         h.gainRange = [](int& lo, int& hi) { lo = 0; hi = 600; };
         // Brighter with exposure and gain; the gain's units are this
         // camera's (0.1 dB here), which the run must not assume.
-        h.highlightFrac = [this] { return std::min(1.0, exposureUs / 1000.0 * std::pow(10.0, gain / 200.0) * 0.01); };
+        h.highlightFrac = [this] {
+            if (aeOn && !aeNever && now - aeOnAt >= aeTakes) return 0.78;   // AE has brought it into its band
+            return std::min(1.0, exposureUs / 1000.0 * std::pow(10.0, gain / 200.0) * 0.01);
+        };
+        h.pressStop = [this] { if (recEnds >= 0 && !recStopped) { recStopped = true; recStops++; flushEnds = now + flushTakes; } return stopMs; };
+        h.flushing = [this] { return flushEnds >= 0 && now < flushEnds; };
+        h.bufferFill = [this] { return recStartAt >= 0 && recEnds >= 0 && !recStopped ? std::min(1.0, (now - recStartAt) / 60.0) : 0.0; };
+        h.loopGapMs = [this](bool) { return loopGap; };
+        h.alignOn = [this](const sr::Target&, std::string& why) {
+            if (alignRefuses) { why = "the mount refused the sync"; return false; }
+            alignCount++; lockAt = -1; return true;
+        };
+        h.viewHeld = [this] { return viewHeld; };
+        h.setAeAuto = [this](bool on) { if (on && !aeOn) aeOnAt = now; aeOn = on; };
+        h.aeSettled = [this] { return aeOn && !aeNever && now - aeOnAt >= aeTakes; };
+        h.aeBand = [](double& lo, double& hi) { lo = 0.73; hi = 0.84; };
+        h.exposureUsNow = [this] { return exposureUs; };
+        h.seeingScore = [this]() -> double {
+            if (seeingNone) return NAN;
+            if (seeingStuck) return 10.0;
+            return 1.0 + 9.0 * (0.5 + 0.5 * std::sin(now / 7.0));
+        };
+        h.sharpness = [this]() -> double { return seeingNone ? NAN : 40.0 + 20.0 * std::sin(now / 7.0); };
         h.setLiveStack = [this](int depth, int sharpen) { stackDepth = depth; stackSharpen = sharpen; stackSets++; stackOn = depth ? now : -1; return true; };
         h.liveStackStats = [this](double& live, double& stack, int& filled, bool& learning) {
             const double t = stackOn >= 0 ? now - stackOn : 0;
@@ -536,12 +568,13 @@ int main() {
                 if (plan[(size_t)i].group == "planet") iPlanet = i;
                 if (plan[(size_t)i].group == "tracking") iTracking = i;
             }
-            Check(iPlanet == 0 && iTracking == 1, "the hour: autofocus (failed on the sky) before tracking (unsure), the rest after",
+            Check(iPlanet >= 0 && iTracking > iPlanet && plan[0].group == "stop",
+                  "the hour: what failed on the sky first (STOP), autofocus before tracking (unsure)",
                   std::to_string(iPlanet) + "," + std::to_string(iTracking));
             const sr::Entry* pe = Find(c, "planet");
             Check(pe && pe->budgetSec == 25 * 60 && pe->phases.size() == 4 && pe->phases[0] == "145",
                   "each test carries its cap and its features");
-            const sr::Entry* se = Find(c, "stop");
+            const sr::Entry* se = Find(c, "runs");
             Check(se && se->status == sr::Status::NotAvailable && se->detail == "its steps are not built yet",
                   "a test whose steps are not built yet says so, never failed");
             RunNight(c, r, 4000);
@@ -655,9 +688,9 @@ int main() {
                 if (e.status == sr::Status::NotAvailable) notAvail++;
             }
             Check(cycles >= 2, "NIGHT loops the tests", std::to_string(cycles) + " passes");
-            int builtCount = 0;
-            for (const auto& t : st::Catalog()) if (SkyRunController::Built(t.id)) builtCount++;
-            Check(notAvail == (int)st::Catalog().size() - builtCount, "what cannot run is said once, not every pass", std::to_string(notAvail));
+            int built = 0;
+            for (const auto& t : st::Catalog()) if (SkyRunController::Built(t.id)) built++;
+            Check(notAvail == (int)st::Catalog().size() - built, "what cannot run is said once, not every pass", std::to_string(notAvail));
             Check(c.phase() == SkyRunController::Phase::Done && r.parkCalled && c.Supervisor().StopReason() == "the dark window closed",
                   "and parks when the dark window closes", c.Supervisor().StopReason());
         }
@@ -687,6 +720,103 @@ int main() {
             raduk::json::JsonReader rd(r.results);
             Check(r.parkCalled && rd.Parse(root) && root.Get("version")->n == 1 && !root.Get("mode"),
                   "cleared: the sky run as before (version 1, parks)");
+        }
+    }
+
+    printf("\n9. The self-test's own tests (phase 195.2)\n");
+    {
+        auto run = [](const std::string& group, std::function<void(Rig&)> setup) {
+            Rig r; setup(r);
+            SkyRunController c;
+            Start(c, r, {group});
+            RunNight(c, r, 4000);
+            const sr::Entry* e = Find(c, group);
+            return std::make_pair(e ? *e : sr::Entry{}, r);
+        };
+        auto check = [](const sr::Entry& e, const std::string& name) {
+            for (const auto& [n, st] : e.checks) if (n == name) return st;
+            return sr::Status::Pending;
+        };
+        // STOP under load
+        auto [st, sr1] = run("stop", [](Rig&) {});
+        Check(st.status == sr::Status::Passed && check(st, "stop") == sr::Status::Passed, "STOP under load passes on a good rig", st.detail);
+        Check(sr1.slewEnds < 0, "and needs no slew");
+        Check(run("stop", [](Rig& r) { r.stopMs = 2500; }).first.detail.find("STOP took 2500 ms") != std::string::npos,
+              "STOP that takes 2.5 s fails, and says so");
+        Check(run("stop", [](Rig& r) { r.loopGap = 4000; }).first.detail.find("the window paused 4000 ms") != std::string::npos,
+              "a window that froze 4 s fails, and says so");
+        Check(run("stop", [](Rig& r) { r.flushTakes = 500; }).first.detail == "FLUSHING did not end in 2 minutes",
+              "FLUSHING that never ends fails");
+        Check(run("stop", [](Rig& r) { r.recNeverStarts = true; }).first.status == sr::Status::Failed, "a recording that will not start fails");
+        // PLANET LOCK after ALIGN, CENTROID view
+        auto [al, ar] = run("align-lock", [](Rig&) {});
+        Check(al.status == sr::Status::Passed && check(al, "lock-after-align") == sr::Status::Passed &&
+              check(al, "centroid-view") == sr::Status::Passed && ar.alignCount == 1, "lock after ALIGN and the view: both pass", al.detail);
+        const auto noLock = run("align-lock", [](Rig& r) { r.lockNeverAfterAlign = true; }).first;
+        Check(noLock.status == sr::Status::Failed && check(noLock, "lock-after-align") == sr::Status::Failed &&
+              check(noLock, "centroid-view") == sr::Status::Passed, "no lock after ALIGN fails the lock, the view still judged", noLock.detail);
+        const auto badView = run("align-lock", [](Rig& r) { r.viewHeld = false; }).first;
+        Check(badView.status == sr::Status::Failed && check(badView, "lock-after-align") == sr::Status::Passed &&
+              check(badView, "centroid-view") == sr::Status::Failed, "the view losing its scale fails the view only", badView.detail);
+        const auto drop = run("align-lock", [](Rig& r) { r.dropAfterAlign = true; }).first;
+        Check(drop.status == sr::Status::Failed && drop.detail.find("dropped after") != std::string::npos, "a lock that drops in the 2 minutes fails", drop.detail);
+        Check(check(run("align-lock", [](Rig& r) { r.alignRefuses = true; }).first, "lock-after-align") == sr::Status::Failed,
+              "ALIGN refused fails the lock-after-ALIGN check");
+        {
+            namespace st2 = raduk::core::selftest;
+            const auto c1 = st2::Confirmations({badView}, false);
+            bool p172 = false, f157 = false;
+            for (const auto& c : c1) { if (c.phase == "172" && c.result == "pass") p172 = true; if (c.phase == "157" && c.result == "fail") f157 = true; }
+            Check(p172 && f157, "confirmations follow the checks: 172 passes, 157 fails");
+        }
+        // EAF GO TO
+        auto [ea, er] = run("eaf-goto", [](Rig&) {});
+        Check(ea.status == sr::Status::Passed && er.focusPos == 10000 && er.eafMoves == 5, "five GO TOs land and the focus ends where it began", ea.detail);
+        const auto dropped = run("eaf-goto", [](Rig& r) { r.eafDropAt = 2; });
+        Check(dropped.first.status == sr::Status::Failed && dropped.first.detail.find("(3 of 5) never started (dropped)") != std::string::npos,
+              "a dropped GO TO is caught, with which", dropped.first.detail);
+        Check(dropped.second.focusPos == 10000, "and the focus is put back");
+        Check(run("eaf-goto", [](Rig& r) { r.eafShortAt = 1; }).first.detail.find("stopped 5 steps away") != std::string::npos,
+              "a GO TO that lands 5 steps off fails");
+        // Auto-exposure
+        auto [ae, aer] = run("ae", [](Rig&) {});
+        Check(ae.status == sr::Status::Passed && ae.measures.size() == 3, "AE settles from all three starts", ae.detail);
+        Check(aer.restores >= 1, "and the camera is put back");
+        Check(run("ae", [](Rig& r) { r.aeNever = true; }).first.status == sr::Status::Failed, "AE that never settles fails");
+        // Seeing
+        auto [se, ser] = run("seeing", [](Rig&) {});
+        (void)ser;
+        Check(se.status == sr::Status::Passed, "the seeing score: there, moving, following sharpness", se.detail);
+        Check(run("seeing", [](Rig& r) { r.seeingStuck = true; }).first.detail.find("never moved") != std::string::npos, "a score stuck at 10 fails");
+        Check(run("seeing", [](Rig& r) { r.seeingNone = true; }).first.detail.find("a score in only 0") != std::string::npos, "no score fails");
+        Check(std::fabs(SkyRunController::Spearman({1, 2, 3, 4}, {10, 20, 30, 40}) - 1.0) < 1e-9 &&
+              std::fabs(SkyRunController::Spearman({1, 2, 3, 4}, {4, 3, 2, 1}) + 1.0) < 1e-9 &&
+              std::isnan(SkyRunController::Spearman({1, 1, 1}, {1, 2, 3})), "rank correlation: +1, -1, none");
+        // The hour on a good rig: everything built runs, in priority order, inside 60 minutes.
+        {
+            namespace st2 = raduk::core::selftest;
+            Rig r;
+            SkyRunController c;
+            const st2::Schedule sch = st2::MakeSchedule(st2::Mode::Hour, "", [](const std::string& id) { return SkyRunController::Built(id); });
+            RunShape sh; sh.mode = "hour"; sh.keepOrder = true;
+            for (const auto& t : st2::Catalog()) { sh.budgetSec.push_back({t.id, t.budgetMin * 60.0}); sh.phases.push_back({t.id, st2::PhasesOf(t)}); }
+            sh.notRun = st2::NotRunEntries(sch);
+            c.SetShape(sh);
+            Start(c, r, sch.run);
+            RunNight(c, r, 7200);
+            int passed = 0; double end = 0;
+            std::string order;
+            for (const auto& e : c.Supervisor().Plan()) {
+                if (e.status == sr::Status::Passed || e.status == sr::Status::Collected) { passed++; order += e.group + " "; }
+                end = std::max(end, e.endSec);
+            }
+            std::string all;
+            for (const auto& e : c.Supervisor().Plan()) all += e.group + "=" + sr::StatusText(e.status) + "(" + e.detail + ") ";
+            const sr::Entry* tr = Find(c, "tracking");
+            Check(passed == 6, "the hour on a good rig: the six failed-on-the-sky tests that are built come to a result", passed == 6 ? order : all);
+            Check(tr && tr->status == sr::Status::NotReached && tr->detail.find("not run: it needs about 13 min") == 0,
+                  "tracking does not fit the hour's caps and is said not run", tr ? tr->detail : "");
+            Check(end < 3600, "inside the hour", std::to_string((int)end) + " s");
         }
     }
 
