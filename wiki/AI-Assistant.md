@@ -23,11 +23,11 @@ button opens the chat panel.
 - a written, scored check deciding the models and the scope;
 - both scenarios tested, including the switch between them.
 
-Plan: [`Phase152-Plan-AI-Assistant-Revisited.md`](https://github.com/Maligzar/Raduk-Capture/blob/master/docs/Phase152-Plan-AI-Assistant-Revisited.md).
+Plan: [`Phase152-Plan-AI-Assistant-Revisited.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase152-Plan-AI-Assistant-Revisited.md).
 
 ## The client
 
-[`src/core/AIAssistant.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/AIAssistant.h)
+[`src/core/AIAssistant.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AIAssistant.h)
 
 Phase 50. WinHTTP streaming client against `localhost:11434/api/chat`. No
 SDK, no external dependency beyond `winhttp.lib`.
@@ -53,7 +53,7 @@ of a garden, no API key, and no cost per question.
 
 ## Context assembly
 
-[`src/core/AIContextBuilder.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/AIContextBuilder.h)
+[`src/core/AIContextBuilder.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AIContextBuilder.h)
 
 Six blocks, refreshed on every message:
 
@@ -202,8 +202,8 @@ the state the model cannot see it.
 
 ## Object knowledge base
 
-[`src/core/ObjectKnowledgeDB.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/ObjectKnowledgeDB.h) ·
-built by [`tools/build_knowledge_db.py`](https://github.com/Maligzar/Raduk-Capture/blob/master/tools/build_knowledge_db.py)
+[`src/core/ObjectKnowledgeDB.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/ObjectKnowledgeDB.h) ·
+built by [`tools/build_knowledge_db.py`](https://github.com/Maligzar/RadukCapture/blob/master/tools/build_knowledge_db.py)
 
 Phase 50a. Queries `data/object_knowledge.db` (~2.4 MB SQLite) and returns
 a rich multi-paragraph context block for any object:
@@ -233,8 +233,8 @@ needs nothing but a compiler.
 
 ## The chat panel
 
-[`src/gui/AIChatPanel.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/gui/AIChatPanel.h) ·
-[`src/gui/ObjectInfoPanel.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/gui/ObjectInfoPanel.h)
+[`src/gui/AIChatPanel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/AIChatPanel.h) ·
+[`src/gui/ObjectInfoPanel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/ObjectInfoPanel.h)
 
 Direct2D-rendered, streams tokens as they arrive, follows night vision like
 the rest of the interface. The object info panel surfaces knowledge-base

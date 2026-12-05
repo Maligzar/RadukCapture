@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish wiki/*.md to the GitHub wiki for Maligzar/Raduk-Capture.
+# Publish wiki/*.md to the GitHub wiki for Maligzar/RadukCapture.
 #
 # The GitHub wiki is a separate git repository (<repo>.wiki.git) with no
 # REST API, so publishing is a clone, copy, commit, push.
@@ -9,7 +9,7 @@
 #
 # Prerequisites:
 #   - The wiki must exist. If it does not, create one page once via the
-#     web UI: https://github.com/Maligzar/Raduk-Capture/wiki
+#     web UI: https://github.com/Maligzar/RadukCapture/wiki
 #   - Push access to the wiki repo (git credentials or gh auth).
 #
 # Usage:
@@ -18,11 +18,21 @@
 
 set -euo pipefail
 
-REPO_SLUG="${WIKI_REPO:-Maligzar/Raduk-Capture}"
+REPO_SLUG="${WIKI_REPO:-Maligzar/RadukCapture}"
 WIKI_URL="${WIKI_URL:-https://github.com/${REPO_SLUG}.wiki.git}"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRY_RUN=0
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
+
+PY="$(command -v python3 || command -v python || true)"
+if [[ -z "$PY" ]]; then
+  echo "ERROR: Python is needed to check the wiki and pin its links (tools/wiki_check.py)." >&2
+  exit 1
+fi
+
+# The same checks CI runs. A broken link or a stale page is not published.
+echo "==> Checking the wiki source"
+"$PY" "$SRC_DIR/../tools/wiki_check.py" --check
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -52,6 +62,23 @@ for page in "$SRC_DIR"/*.md; do
   [[ "$base" == "README.md" ]] && continue
   cp "$page" "$WORK/wiki/$base"
 done
+
+# Pictures for the Screenshots page, with the same stale-file rule.
+for existing in "$WORK/wiki/images"/*.png; do
+  [[ -e "$existing" ]] || continue
+  base="$(basename "$existing")"
+  if [[ ! -f "$SRC_DIR/images/$base" ]]; then
+    echo "    - removing stale picture: images/$base"
+    git -C "$WORK/wiki" rm --quiet -- "images/$base"
+  fi
+done
+if compgen -G "$SRC_DIR/images/*.png" > /dev/null; then
+  mkdir -p "$WORK/wiki/images"
+  cp "$SRC_DIR"/images/*.png "$WORK/wiki/images/"
+fi
+
+# Pin source links to the commit being published and stamp the footer.
+"$PY" "$SRC_DIR/../tools/wiki_check.py" --stage "$WORK/wiki"
 
 git -C "$WORK/wiki" add -A
 

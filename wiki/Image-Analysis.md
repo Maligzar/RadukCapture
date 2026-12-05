@@ -13,8 +13,8 @@ more than the current formulas.
 
 ## FrameAnalyzer
 
-[`src/core/FrameAnalyzer.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/FrameAnalyzer.h) ·
-[`src/core/FrameAnalyzer.cpp`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/FrameAnalyzer.cpp)
+[`src/core/FrameAnalyzer.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FrameAnalyzer.h) ·
+[`src/core/FrameAnalyzer.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FrameAnalyzer.cpp)
 
 One below-normal-priority thread. `Submit()` is non-blocking and skips the
 frame if the thread is busy — you want the latest result, never a queue.
@@ -56,7 +56,7 @@ a spike at bin 0 compresses everything else to invisibility.
 
 ## Sharpness
 
-[`src/core/Sharpness.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/Sharpness.h)
+[`src/core/Sharpness.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/Sharpness.h)
 
 One definition, shared by the live analyzer and the SER writer's sidecar.
 
@@ -242,7 +242,7 @@ not what the number looks like it means.
 
 ## Quick-look stacker
 
-[`src/core/QuickLookStacker.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/QuickLookStacker.h)
+[`src/core/QuickLookStacker.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/QuickLookStacker.h)
 
 A **display-only** aligned, quality-gated preview stack, so you know that
 night whether a capture was soft. Nothing here touches what is written to
@@ -301,7 +301,7 @@ has the best SNR of the three.
 
 ## Dark and flat masters
 
-[`src/core/CalibrationFrames.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/CalibrationFrames.h)
+[`src/core/CalibrationFrames.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CalibrationFrames.h)
 
 ```
 corrected = (raw - dark) * channelMean(flat) / flat
@@ -349,7 +349,7 @@ filtered by a gate meant for pictures of planets.
 
 ## AutoStakkert handoff
 
-[`src/core/AutoStakkertRunner.h`](https://github.com/Maligzar/Raduk-Capture/blob/master/src/core/AutoStakkertRunner.h)
+[`src/core/AutoStakkertRunner.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AutoStakkertRunner.h)
 
 Phase 77. `K`, or `AutoStackOnStop` in `rig.ini` (off by default — stacking
 is minutes of CPU and should be opted into, not sprung on someone

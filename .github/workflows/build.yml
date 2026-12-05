@@ -117,6 +117,14 @@ jobs:
           python tools/feature_table.py --check
           python tools/report_confirm.py --self-test
 
+      # The wiki's links, the rig.ini keys it documents and the remote
+      # commands it lists are checked against the code, and its generated
+      # Screenshots page is current. Publishing runs the same check.
+      - name: Wiki in step with the code
+        run: |
+          python tools/wiki_check.py --self-test
+          python tools/wiki_check.py --check
+
       # Phase 178.3: no new stock-drawn controls (a ratchet on
       # docs/control_style_baseline.txt; 178.3b sweeps it to nothing).
       - name: Control style

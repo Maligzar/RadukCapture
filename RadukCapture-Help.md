@@ -342,6 +342,8 @@ emergency stop.
 | `Ctrl+Shift+G` | After a recall, put the target back where it sat **in that capture's frame**. |
 | `H` | Cycle Channel Mode (All → Red → Green → Blue → All) |
 | `M` | Open Map (Sky Map) |
+| `Ctrl+M` | Show or hide the **pointing-model points** on the sky maps. Hidden by default; a new point shows them for a minute on its own (3.3.150). |
+| `Ctrl+Shift+X` | **Clear the pointing model.** Press twice within 5 seconds. The old points are kept as `data\pointing_model.csv.bak`. GoTos are uncorrected until new ALIGNs, solves or locks teach it again (3.3.150). |
 | `F11` *(in the Sky Map window)* | Fill the display the map is on, with no title bar. `Esc` or `F11` again to come back. See **Putting the Sky Map on its own screen**. |
 | `Ctrl+Shift+Home` | **Bring every window back to the main screen.** Works from anywhere, even with the app in the background. See **The multi-monitor workspace**. |
 | `Ctrl+Shift+End` | **Save the current arrangement** as the layout to open with. |
@@ -3285,7 +3287,11 @@ are drawn rather than made of controls.
 - `goto.night_plan` **PLAN TONIGHT**: gives each ticked target one visit while it is high (GOOD or PRIME), with time to slew, lock and focus. More: GoTo Panel (`G` key)
 - `goto.night_run` **RUN TONIGHT**: runs the plan: GoTo, PLANET LOCK, then RUNS for each visit in turn. Press again to stop. More: GoTo Panel (`G` key)
 - `goto.night_pause` **PAUSE**: stops the plan's clock only; the runs and the mount carry on. CONTINUE plans again from now. More: GoTo Panel (`G` key)
-- `goto.plan` **The plan**: when each target slews, when its runs start and end, and why any target was left out. More: GoTo Panel (`G` key)
+- `goto.night_length` **Visit length**: how long each visit's runs go on, in minutes (90) or hours (2h), or ALL for each target's whole GOOD and PRIME window. No cap. PLAN TONIGHT uses it and keeps it. More: GoTo Panel (`G` key)
+- `goto.plan` **The plan**: when each target slews, when its runs start and end, and why any target was left out. Pick a visit to change it with SET or REMOVE. More: GoTo Panel (`G` key)
+- `goto.plan_edit` **Runs for**: for the visit picked in the plan: minutes from its first run (90, 2h), an end time (23:30), or ALL to run until the next visit. More: GoTo Panel (`G` key)
+- `goto.plan_set` **SET**: the picked visit's runs go on that long, inside its window or not. Refused only if it would run into the next visit's slew or a ticked pass. More: GoTo Panel (`G` key)
+- `goto.plan_remove` **REMOVE**: takes the picked visit out of the plan, which frees its time for the visit before it. More: GoTo Panel (`G` key)
 - `goto.jpl_target` **JPL target**: an asteroid number with a semicolon (99942;), a comet or a spacecraft ID, for FOLLOW. More: GoTo Panel (`G` key)
 - `goto.follow` **FOLLOW**: fetches positions from JPL Horizons and flies the target as it would a satellite pass. More: GoTo Panel (`G` key)
 - `goto.motion` **TRACK WHAT IS IN FRAME**: follows whatever is in the frame from the image alone, for things with no prediction. Not yet tried on a real mount. More: GoTo Panel (`G` key)
@@ -3359,7 +3365,7 @@ are drawn rather than made of controls.
 - `sky.satellite` **A satellite**, sunlit. Click to follow its next pass. More: GoTo Panel (`G` key)
 - `sky.jpl` **A JPL target**, such as an asteroid or a comet. Click to follow it. More: GoTo Panel (`G` key)
 - `sky.mount` **Where the telescope points**: the green crosshair, corrected by the pointing model, and the camera's field around it. More: GoTo Panel (`G` key)
-- `sky.model_point` **A pointing-model point**: where an ALIGN, solve or lock taught the model, labelled with its error left after the fit, in arcminutes. More: GoTo Panel (`G` key)
+- `sky.model_point` **A pointing-model point**: a small amber cross where an ALIGN, solve or lock taught the model. Shown with Ctrl+M. Only points left more than twice the rms off after the fit are labelled; hover over one for its error, source and age. More: GoTo Panel (`G` key)
 
 ### STATUS BAR
 
@@ -3553,7 +3559,9 @@ slew is worked out from where the tube will be: the target before it, or for
 the first visit where the mount points now. It is the bigger of the azimuth
 and altitude moves at `SatSlewDegPerSec`, so a visit next to the last one gets
 about 5.5 minutes and one across the sky about 6.5. After a pass, or with no
-mount, it allows the longest slew. Then 20 minutes of imaging. Visits never overlap, and passes ticked on the Passes tab are kept
+mount, it allows the longest slew. Then the imaging: 20 minutes, or what the
+length box beside PLAN TONIGHT says (minutes, hours such as 2h, or ALL for the
+target's whole GOOD and PRIME window; there is no cap). Visits never overlap, and passes ticked on the Passes tab are kept
 clear, with 2 minutes either side. The plan below the buttons says, for each
 target, when it slews, when its runs start and end, which window, how many
 minutes of each, and its peak height. A target left out says why: it never
@@ -3561,9 +3569,26 @@ reaches 45 degrees, the Sun rules leave it no time, it is not a planet or a
 star, or other visits take its window. When a window is too short, a visit is
 shortened to as little as 5 minutes and says so.
 
+**Editing the plan (3.3.149).** Before RUN TONIGHT, pick a visit in the plan
+and type how long its runs should go on in the box below it: minutes from its
+first run (90), hours (2h), an end time (23:30, the next one after its runs
+start), or ALL to run right up to the next visit's slew (or to the plan's end
+for the last one). SET makes it so, inside its window or not: the minutes
+below GOOD are counted and the plan says so ("set by hand to 90 min: PRIME 40
+min, GOOD 30 min, 20 min below GOOD"). The only refusals are an end that runs
+into the next visit's slew or a ticked pass, or runs shorter than
+`NightPlanMinVisitMin`. To give a visit more room, REMOVE the one after it.
+Each length set is kept for its target, so PLAN TONIGHT, and CONTINUE after a
+PAUSE, plan that target for that long again (inside its window); while paused,
+SET only keeps the length for CONTINUE. CLEAR forgets them. Editing is refused
+while the plan runs: PAUSE it, or STOP it. RUNS during a visit now go on for
+the whole visit, however long, rather than stopping after `AutorunRuns` runs;
+`NightPlanRunsFill=0` puts the old count back. Dash has the same: a length box
+beside PLAN, and a box with SET and a remove button on each planned visit.
+
 RUN TONIGHT takes the visits in time order: GoTo, which loads the target's own
-profile; PLANET LOCK's full acquisition; then the RUNS sequence. It moves on
-when the runs are done or the visit's time is up, and stops the runs if they
+profile; PLANET LOCK's full acquisition; then the RUNS sequence, for as long as
+the visit lasts. It moves on when the runs are done or the visit's time is up, and stops the runs if they
 are still going. A visit starts early only when the one before finished early
 and the target is already as high as its plan puts it. No lock in 5 minutes,
 or a slew the cord refuses, skips that target and the plan goes on. STOP
@@ -3585,8 +3610,8 @@ that is sooner. Daylight is allowed by default, for bright planets and stars;
 set `NightPlanSunMaxDeg` to -12, say, for dark sky only. Whatever that is set
 to, a target is never visited while the Sun is up and within 30 degrees of it
 (`NightPlanSunAvoidDeg`, 10 at the least). Other rig.ini keys:
-`NightPlanVisitMin`, `NightPlanMinVisitMin`, `NightPlanSettleSec`,
-`NightPlanLockSec`, `NightPlanFocusSec`, `NightPlanPassMarginSec`. Dash has the
+`NightPlanVisitMin` (0 is ALL), `NightPlanMinVisitMin`, `NightPlanSettleSec`,
+`NightPlanLockSec`, `NightPlanFocusSec`, `NightPlanPassMarginSec`, `NightPlanRunsFill`. Dash has the
 same controls under NIGHT PLAN. Not yet tried on the sky: it is checked on the
 bench and on two stars in the emulator.
 
@@ -3733,8 +3758,9 @@ A capture recorded before v2.1 has no record, and recall says so.
 
 ## Phase History
 
-**The current version is v3.1**; the title bar reads the exact build, such as
-`3.1.0`. v2.0 and v3.0 match their tags, and v2.1 to v2.4 have no tag of
+**The current version is the one in `src/Version.h`**, and the title bar
+reads the exact build, such as `3.3.151`. (This line said v3.1 until 3.3.151,
+long after the number had moved on.) v2.0 and v3.0 match their tags, and v2.1 to v2.4 have no tag of
 their own. Rows marked `pre-2.1` shipped before v2.1 under no number of their
 own, and rows marked `3.0+` shipped after 3.0.0 without changing the number.
 **From 3.1.0 the number moves with every pull request** (the owner's rule,
@@ -4002,6 +4028,12 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
 | 3.3.156 | 188.0b | Nothing changes in the app yet. Seeing in arcseconds gets the two modes asked for: *planet only*, from the planet's own motion with nothing on the telescope (rough), and *printed DIMM mask*, a card with two holes over the front of the tube that splits a star in two, so the mount's shake cancels and only the air is measured. Tested on the bench; 188.1 adds the `SeeingMode` setting and shows it. Gated by `seeing_arcsec`. |
 | 3.3.154 | 185.1a | **DETAIL on screen.** While a STACK mode is on, the aligned stack is measured every 2 seconds and the finest detail it holds is shown under LIVE and STACK, in arcseconds, beside the telescope's limit (`DETAIL 0.71"  limit 0.56"`). The log gets a `[DETAIL]` line, and each recording's best when it ends. It uses the plate scale and `ApertureMm` from rig.ini. Not yet sky tested. |
+| 3.3.153 | wiki for users | Nothing changes in the app. The wiki's Home page now opens with what RadukCapture does, who it is for, what it runs on and where it stands, before the architecture. Four new pages: **Hardware Compatibility** (every camera, focuser, mount and helper program, labelled by what has been shown on it), **Failure Modes** (what the app notices, says, does and keeps when the camera drops, the disk fills, the app freezes or the mount stops answering, each with the test that covers it or a plain "no test"), **Security and Privacy** (who can connect, every remote command grouped by whether it can move the mount or the focuser, and what leaves the PC) and **Screenshots** (generated from the UI tour's pictures; `tests\ui-tour.ps1 -Wiki` fills it). `tools/wiki_check.py` checks in CI, and before every publish, that the wiki's links and anchors resolve, linked source files and line numbers exist, documented `rig.ini` keys and remote commands match the code, and Screenshots is current. Publishing now pins source links to the commit published and stamps every page's footer with that commit and the app version. |
+| 3.3.152 | competitive rescore | Nothing changes in the app. `reports/Competitive rescore 2026-12-05.md` rescores the planetary field on the October weighting with vendor pages re-read on 2026-12-05: SharpCap 8.25, FireCapture 7.35 (v2.7.15 of March 2025 is still its latest), ASICap 6.05, RadukCapture 5.88, still fourth. It reads all three sky nights (2026-11-07, 11-21, 11-23/24) and records the owner's review of them: six features confirmed, auto-exposure partly, seven failed with fixes unproven. It counts Phase 74's quick-look stack as a weaker equivalent to SharpCap's live stack, names the cheapest gain (146.2, indoors) and the 7.10 ceiling that the license and release policy set. |
+| 3.3.151 | comparison progress | Nothing changes in the app. The October competitive comparison (`reports/Astronomy capture software comparison.md` and the wiki's Comparison With Other Software) gains a progress section dated 2026-12-05: what each recommendation became, its evidence level from `docs/PHASE-STATUS.md`, corrections to the comparison's own claims, and RadukCapture rescored from 5.15 to 5.88 with the competitors held at their October scores. |
+| 3.3.130 | autofocus | **A red glow while autofocus runs.** The edges of the preview glow red and pulse slowly, a breath about every 2.4 seconds that never goes fully dark, for as long as autofocus is busy (including while it waits for auto-exposure to settle). It fades in over 0.4 s and out over 0.8 s. Drawn over the preview only; the recording and the analyser never see it. |
+| 3.3.150 | 176.6 | **A tidier sky map.** The pointing-model points no longer fill the map. They are hidden unless you press `Ctrl+M`, and a new point shows them for a minute with the newest ringed. They are drawn as small amber crosses, because the amber diamonds are near-Earth objects. Only outliers (more than twice the rms off after the fit) carry a label; hover over any point for its error, where it came from (align, solve, lock) and how old it is. A new point within a degree of one already held replaces it, so locking on the same planet all night no longer piles points up in one patch of sky, where they outweighed the rest of the fit. The model's summary moved from under the observing-site panel to the status lines at the bottom. `Ctrl+Shift+X`, pressed twice, clears the model and keeps the old file as `pointing_model.csv.bak`. Shadowed satellites are no longer named (hover still names them), and labels that would land on top of one another are dropped, most important first: planets, then deep sky and stars, then NEOs, then sunlit satellites, then model outliers. Planets are always named. |
+| 3.3.149 | 182.2 | **Edit tonight's plan, and runs as long as you want.** On the GoTo panel's Tonight tab, a length box beside PLAN TONIGHT sets how long each visit runs: minutes, hours (2h), or ALL for each target's whole GOOD and PRIME window, with no cap (the old 240-minute limit is gone). Pick a visit in the plan to change it: type minutes, an end time such as 23:30, or ALL (until the next visit), and press SET, inside its window or not, with the minutes below GOOD shown; or REMOVE it. Lengths are kept per target for the next PLAN and for CONTINUE. A visit's RUNS now go on for the whole visit rather than stopping after `AutorunRuns` runs (`NightPlanRunsFill=0` for the old way). Dash has the same controls. |
 | 3.3.148 | 183 (plan), 183.0, 183.1, 183.8 | **Stacking becomes a goal, and the live stacker can be checked on a recording.** The roadmap no longer calls stacking a non-goal: phase 183 plans it, from finishing the live stack (16-bit, wavelets, SAVE) and a QUICK STACK of a recording, to multi-point alignment as a long project, with recordings moved from the fast drive to the slow one. AutoStakkert stays the final stacker until RadukCapture's own stack measures as good. New: TOOLS → **Stack replay** (or `RadukCapture.exe --tool stack_replay capture.ser`) runs a recording through the live stacker exactly as the preview would, and says how the best-15% live stack and a best-15% stack of the whole recording score against the best and a typical single frame, whether the quality gate held steady, and why frames were turned away. It writes `<name>.replay.csv` and three pictures (`.ppm`) beside the recording; `--no-files` skips them. **The live stack, finished:** the STACK modes now keep the stack in 16 bits, line frames up to a fraction of a pixel, and `Shift+B` sharpens it (off, low, medium, high). `S` while stacking also saves `_stack.png` and a 16-bit `_stack.fits`. **In the sky self-test:** a new test, "Live stack and stack replay", runs the live stack on a locked planet, saves it, records 30 s and replays it, for tomorrow night's automated testing. Gated by `stack_replay`, `live_stack` and `sky_run_controller`. |
 | 3.3.147 | 195.0, 195.2 | **TOOLS → SKY SELF-TEST: test one feature, every feature in about an hour, or all night.** The SKY RUN window (`Shift+R`) becomes the sky self-test. It lists eleven tests in the order the hour runs them, what failed on the sky on 2026-12-04 first, each with its time cap and the features it settles. ◀ ▶ pick one and **ONE** runs it, leaving the tube where it is; **1 HOUR** runs every test that fits in 60 minutes and lists the rest as not run; **NIGHT** loops them until dawn and parks. A test past its cap is not reached, never failed. Results go to `results.json` (now with each test's features) and `confirmations.json` in REPORT's format: a pass is never complete, collected evidence records nothing, and an emulator run records no confirmations. After a sky night the same files wait in `selftest-outbox` for the pull request the app will open (a later stage); `tools\report_confirm.py` folds them in by hand until then. **Built: the tests of what failed on the sky on 2026-12-04.** STOP under load (STOP back in 0.5 s, the window never paused a second, FLUSHING ends, frames in the file), PLANET LOCK after ALIGN with the CENTROID view judged apart, EAF GO TO (five moves across the backlash, a dropped one caught, the focus put back), auto-exposure from three starts, and the seeing score over 2 minutes, beside autofocus and tracking from the sky run. The meridian, the AutoStakkert handoff, plate solve and RUNS say not built yet. |
 | 3.3.143 | 194.0 | Nothing changes in the app yet. Focus by ear is written and tested on the bench: a tone that rises as the image sharpens, slides rather than jumps, ticks when you beat your best, and gives one low tick when you have turned past focus. 194.1 adds the sound and a key, off by default. Gated by `focus_tone`. |
