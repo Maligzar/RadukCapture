@@ -70,6 +70,18 @@ The evidence is thin but real. The feature table shows **0 sky-confirmed, 1 rig-
 
 So the headline planetary feature, the closed-loop lock, works on the sky, and the second, autofocus, has failed on the sky every time it has been recorded. Breadth earns one point, and the sky record supports keeping it rather than adding to it. The field-proven competitors keep the 9 that RadukCapture has not earned (inferred judgment).
 
+#### The owner's review of the three nights (2026-12-05)
+The owner went through a checklist of 20 features that plausibly ran on the three nights and accepted these statuses. This is the owner's word, not a REPORT bundle, so `docs/sky_confirmations.jsonl` still needs it filed.
+
+| Status | Features |
+|---|---|
+| **Confirmed under the sky** | SER recording; FITS recording with frame times; NexStar control, GoTo and tracking kept across stops; area-flux target finder; PLANET LOCK guiding; the app's jog during a lock |
+| **Partly** | Auto-exposure (ran, but held 25 ms at gain 230 where shorter would have given more frames) |
+| **Failed under the sky** (fixes written, unproven) | STOP during a recording; PLANET LOCK through the meridian; the lock after ALIGN or a long centring; autofocus; manual focus; the seeing score; the CENTROID acquisition view |
+| **Unconfirmed** (no evidence either way; scored neither for nor against) | AutoStakkert handoff at night; click to recentre, ROI following, surface lock; plate solve and the plate scale check; RUNS/Autorun; night plan, sky map, Jupiter and mutual-event planning; Dash |
+
+**Effect on the scores: none beyond the second pass.** The confirmed set is exactly what throughput 6.5, output 8.5 and depth 8 already credit. The failures are why depth stays at 8. Six features confirmed under the sky against seven failed is an honest picture for an alpha. It also says where the next clear night is best spent: autofocus and the meridian lock, not new features.
+
 ### Hardware breadth: 1 → 2
 `ICamera` and `IFocuser` now exist, the callers have been migrated, a CI step keeps ZWO names inside the backend, the ASI678MC literals are gone (149.0), and a generic ASCOM mount is reachable by ProgId. That is real architecture.
 What has actually run is still **one camera, one focuser, one mount** (`QUALIFICATION.md` H1). There is **no QHY or Player One backend in the tree** (tested: no source files, and Phases 159/160 are still planned in `PHASE-STATUS.md`). The one point covers two things: October's own admitted error (the ASCOM mount path already existed, so the 1 was partly a baseline mistake), and the whole ZWO camera line becoming reachable through the same SDK. Both are untested. Strictly applied, the rule would hold this at 1. I chose 2 because part of the original 1 was an error, not because of new evidence (inferred).
