@@ -23,6 +23,7 @@
 #include "core/CalibrationFrames.h"
 #include "../core/FrameAnalyzer.h"
 #include "../core/QuickLookStacker.h"
+#include "../core/DetailMeter.h"   // phase 185.1
 #include "Tooltips.h"   // phase 181.3b
 
 namespace raduk::gui {
@@ -542,6 +543,12 @@ public:
     bool        QuickLookLearning() const { return m_ql.Learning(); }
     int         QuickLookAdmitted() const { return m_ql.Admitted(); }
     const char* QuickLookReason() const { return m_qlReason; }
+    // Phase 185.1: the Detail meter on the aligned stack, at most every 2 s.
+    // Valid only while a stack mode runs; cleared with the stack.
+    void SetDetailOptics(double arcsecPerPx, double apertureMm) {
+        m_detArcsecPx = arcsecPerPx; m_detApertureMm = apertureMm;
+    }
+    const raduk::core::DetailResult& QuickLookDetail() const { return m_detail; }
 
     // Phase 26: Night Vision Mode — red tint for dark adaptation
     void SetNightVision(bool on)   { m_nightVision = on; }
@@ -729,6 +736,10 @@ private:
     float                   m_qlLive        = 0.0f;        // live frame score
     float                   m_qlStack       = 0.0f;        // composed stack score
     const char*             m_qlReason      = "";          // why a frame was skipped
+    raduk::core::DetailResult m_detail;                     // phase 185.1
+    double                  m_detArcsecPx   = 0.0;
+    double                  m_detApertureMm = 0.0;
+    std::chrono::steady_clock::time_point m_detLast{};
 
     // Night Vision Mode (Phase 26)
     bool                    m_nightVision   = false;

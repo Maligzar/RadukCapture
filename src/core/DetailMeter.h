@@ -37,6 +37,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstdint>
 #include <vector>
 
 namespace raduk::core {
@@ -185,6 +186,33 @@ inline DetailResult MeasureDetail(const DetailInput& in) {
     if (res.finestPeriodArcsec > 0.0 && res.opticalLimitArcsec > 0.0)
         res.fractionOfLimit = std::min(1.0, res.opticalLimitArcsec / res.finestPeriodArcsec);
     return res;
+}
+
+// Phase 185.1: the measure on an 8-bit RGB buffer (the preview's aligned
+// quick-look stack), cropped around (cx, cy) to a window that fits.
+// Luminance as Rec. 601 weights; an 8-bit stack's quantisation floor is
+// part of the noise floor, so the figure is a lower bound on what a
+// 16-bit stack would show (183.0 moves it there).
+inline DetailResult MeasureDetailRgb8(const uint8_t* rgb, int w, int h, int cx, int cy,
+                                      double arcsecPerPx, double apertureMm, int windowPx = 256) {
+    DetailResult res;
+    if (!rgb || w <= 0 || h <= 0) { res.why = "no image"; return res; }
+    int n = windowPx;
+    while (n > 32 && (n > w || n > h)) n >>= 1;
+    if (n < 32 || n > w || n > h) { res.why = "the image is smaller than a 32 px window"; return res; }
+    if (cx < 0) cx = w / 2;
+    if (cy < 0) cy = h / 2;
+    const int x0 = std::clamp(cx - n / 2, 0, w - n), y0 = std::clamp(cy - n / 2, 0, h - n);
+    std::vector<float> lum((size_t)n * n);
+    for (int y = 0; y < n; ++y) {
+        const uint8_t* row = rgb + ((size_t)(y0 + y) * w + x0) * 3;
+        for (int x = 0; x < n; ++x)
+            lum[(size_t)y * n + x] = 0.299f * row[3 * x] + 0.587f * row[3 * x + 1] + 0.114f * row[3 * x + 2];
+    }
+    DetailInput in;
+    in.pixels = lum.data(); in.width = n; in.height = n; in.windowPx = n;
+    in.arcsecPerPx = arcsecPerPx; in.apertureMm = apertureMm;
+    return MeasureDetail(in);
 }
 
 } // namespace raduk::core

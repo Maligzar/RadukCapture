@@ -200,6 +200,7 @@ bool PreviewRenderer::SetFrameSize(int width, int height) {
         m_ql.Reset();
         m_fxStackBuf.clear();
         m_qlLive = m_qlStack = 0.0f; m_qlReason = "";
+        m_detail = raduk::core::DetailResult{};   // phase 185.1
         if (m_fxN > 0) { // stack mode still active — rebuild at new size
             size_t frameBytes = (size_t)width * height * 3;
             for (int i = 0; i < m_fxN; i++)
@@ -791,6 +792,20 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
                         m_qlStack = raduk::core::QuickLookStacker::ScoreWindow(
                             m_fxStackBuf.data(), (int)frame->width,
                             (int)frame->height, m_ql.RefX(), m_ql.RefY());
+                        // Phase 185.1: the Detail meter on the same stack,
+                        // around the same reference, every 2 s at most
+                        // (a 256 px 2-D FFT is a few ms; not every frame).
+                        {
+                            const auto now = std::chrono::steady_clock::now();
+                            if (!m_ql.Learning() &&
+                                now - m_detLast >= std::chrono::seconds(2)) {
+                                m_detLast = now;
+                                m_detail = raduk::core::MeasureDetailRgb8(
+                                    m_fxStackBuf.data(), (int)frame->width,
+                                    (int)frame->height, m_ql.RefX(), m_ql.RefY(),
+                                    m_detArcsecPx, m_detApertureMm);
+                            }
+                        }
                     }
                 }
                 // Hold the last composed stack on skipped frames and held
@@ -1102,6 +1117,19 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
             m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
             m_renderTarget->DrawText(qb, (UINT32)wcslen(qb),
                                      m_hudFont, qRect, m_amberBrush);
+            // Phase 185.1: the finest period the stack holds, against
+            // what the aperture can pass at all.
+            if (m_detail.valid && m_detail.finestPeriodArcsec > 0.0) {
+                wchar_t db[96];
+                if (m_detail.opticalLimitArcsec > 0.0)
+                    swprintf(db, 96, L"DETAIL %.2f\"  limit %.2f\"",
+                             m_detail.finestPeriodArcsec, m_detail.opticalLimitArcsec);
+                else
+                    swprintf(db, 96, L"DETAIL %.2f\"", m_detail.finestPeriodArcsec);
+                D2D1_RECT_F dRect = D2D1::RectF(px+pw-220, 170, px+pw-8, 184);
+                m_renderTarget->DrawText(db, (UINT32)wcslen(db),
+                                         m_hudFont, dRect, m_amberBrush);
+            }
         }
 
         // Phase 26: Night Vision HUD label
@@ -1706,6 +1734,7 @@ void PreviewRenderer::SetDisplayFX(DisplayFX fx) {
     m_ql.Reset();
     m_fxStackBuf.clear();
     m_qlLive = m_qlStack = 0.0f; m_qlReason = "";
+        m_detail = raduk::core::DetailResult{};   // phase 185.1
 
     if (isStack(fx) && m_frameWidth > 0 && m_frameHeight > 0) {
         m_fxN = (fx == DisplayFX::Stack3) ? 3 :
