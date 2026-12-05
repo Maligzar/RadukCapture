@@ -1,6 +1,6 @@
 # Planetary capture ranked: where language actually decides
 
-> **Snapshot of 18 October 2026.** What the project did with these findings, and RadukCapture rescored at 5.75, is in [Progress since 18 October 2026](#progress-since-18-october-2026-re-checked-5-december-2026) at the end.
+> **Snapshot of 18 October 2026.** What the project did with these findings, and RadukCapture rescored at 5.88, is in [Progress since 18 October 2026](#progress-since-18-october-2026-re-checked-5-december-2026) at the end.
 
 For the high-frame-rate planetary workload RadukCapture actually serves, the ranking is **SharpCap, then FireCapture, then ASICap, then RadukCapture** — and N.I.N.A. and Sequence Generator Pro do not belong in that ranking at all, because N.I.N.A.'s tree contains no SER or AVI writer of any kind and SGPro's own vendor FAQ states it "is not currently compatible with planetary or video cameras" ([FileTypeEnum.cs](https://github.com/isbeorn/nina/blob/develop/NINA.Core/Enum/FileTypeEnum.cs), [SGPro FAQ](https://www.sequencegeneratorpro.com/faq_category/sgpro-help/)). The language-and-runtime question that motivates much of this comparison produces a negative result that has to be carried honestly: across every practitioner thread, bug report and vendor statement gathered, **not one attributes an astronomy-capture frame drop to garbage collection**. Every documented cause is USB link bandwidth, cable or hub topology, sustained disk write throughput, software buffer depth, ROI size, or CPU saturation during save. The commonly repeated interop objection fails on arithmetic too: a P/Invoke call measured at **~46 ns** and a JNI call at **~22–65 ns** are 0.001–0.005% of the **5,000,000 ns** frame budget at 200 fps. Where language choice *does* decide outcomes is narrower and more specific than folklore assumes — cross-platform reach, the measured gulf between GDI+ at **32 fps** and Direct2D at **415 fps** in Microsoft's own test, the memory-safety posture of a C++ application running a hand-rolled network listener, and the size of the pool of people who could ever contribute. RadukCapture's honest position in that field is fourth of four: its capture architecture and its correctness discipline are genuinely good, its device breadth (one camera, one focuser, one mount family), its distribution (none) and its licence (PolyForm Noncommercial, not open source) are not, and its headline throughput numbers are still emulator-derived rather than measured against real silicon over real USB.
 
@@ -145,22 +145,30 @@ Five of the seven ranking recommendations were acted on, and the work since
 has been enormous: phases 101 to 182, the source tree grown from 44,754 lines
 in 100 files to **105,978 lines in 288 files**, and the test bench from 13
 tests to **200 `.cpp` files in `tests/`, run by CI on `windows-latest`**. The weighted score
-moved from **5.15 to 5.75**, which is still fourth, now 0.30 behind
+moved from **5.15 to 5.88**, which is still fourth, now 0.17 behind
 ASICap's October score. It moved less than the October projection of about
 7 for one reason: the two recommendations that carried the most points were
 the ones that did not require code, and neither happened. The real camera
 has still not been measured over real USB, and there is still no installer
 or binary release. Meanwhile most of the new phases deepened planetary
 features, the criterion this report said was already strong and worth the
-least per unit of work. **No feature is yet marked measured on the sky**
+least per unit of work. **Three sky nights have happened** (2026-11-07, 2026-11-21, and
+2026-11-23/24, all Saturn). Seen working under the sky: PLANET LOCK (1.5"
+mean on a hazy night), the area-flux planet finder, NexStar mount control,
+and SER and FITS recording, with 0 drops in 63,891 recorded frames on
+2026-11-21 (`docs/Phase172-Plan-Gamepad-And-Night-Findings.md`). Autofocus
+ran on the sky on 11-21 and 11-23 and failed; its fixes are unproven. **No
+feature is yet marked sky-confirmed** under the REPORT bookkeeping rule
 (`wiki/Feature-Status.md`: 1 rig-tested, 41 emulator-tested, 35 written
-and untested, 13 planned).
+and untested, 13 planned), so "seen working" here means observed at the
+scope, not formally confirmed. `docs/sky_sessions.json` is missing the
+11-21 night.
 
 ### What each recommendation became
 
 | # | October recommendation | What it became | Evidence in `PHASE-STATUS.md` | Still owes |
 |---|---|---|---|---|
-| 1 | Measure the real camera over real USB | First real-USB evidence: 20,374 frames from the ASI678MC across three runs on 2026-11-08, 0 dropped, 0 timestamp gaps, but every run exposure-limited at 22 to 31 MB/s, about a tenth of the camera's ceiling (`docs/QUALIFICATION.md`). Phase 146: the drop ledger (`DropLedger.h`) and `ser_drop_audit` now account for every frame not kept: SDK drops, frames skipped by choice, buffer overruns, and timestamp gaps | `PLANNED`; 146.0 and 146.1 `WRITTEN` 2026-11-13 (3.3.3) | **146.2, the owner's indoor runs.** No sky needed: a capped camera at 0.1 ms |
+| 1 | Measure the real camera over real USB | First real-USB evidence: 20,374 frames from the ASI678MC across three runs on 2026-11-08, 0 dropped, 0 timestamp gaps, and 63,891 frames with 0 drops under the sky on 2026-11-21, but every measured run was exposure-limited at 22 to 31 MB/s, about a tenth of the camera's ceiling (`docs/QUALIFICATION.md`). Phase 146: the drop ledger (`DropLedger.h`) and `ser_drop_audit` now account for every frame not kept: SDK drops, frames skipped by choice, buffer overruns, and timestamp gaps | `PLANNED`; 146.0 and 146.1 `WRITTEN` 2026-11-13 (3.3.3) | **146.2, the owner's indoor runs.** No sky needed: a capped camera at 0.1 ms |
 | 2 | `ICamera` and `IFocuser`, and open the generic ASCOM path | P5.2: both interfaces exist and are load-bearing; `CaptureThread` names no vendor type. P5.3: the refusal list is a default and `AscomProgId` pins any driver past it. Phases 149 (any ZWO camera), 159 (QHY), and 160 (Player One) planned | P5.2 and P5.3 `GATED (bench) 2026-10-30`, green under MSVC by the owner's report | A second camera backend actually running. The seam is permitted, not demonstrated |
 | 3 | Installer and tagged releases; remove `D:/` paths and the CMake 4.2 floor | P5.4 paths half: one root in `Paths.h`. P5.5: floor lowered to CMake 3.21 by building. Phase 179: old releases deleted, `v3.3.125-alpha.1` published 2026-11-29 as a source-only pre-release | P5.4 `PARTIAL - GATED (bench)`; P5.5 `MEASURED (bench) 2026-10-25`; 179 A1 to A3 done | The installer, and any binary attached to a release |
 | 4 | Relicense to MPL-2.0 or dual-license | Decided by the owner: PolyForm Noncommercial stays. Phase 179 also rules out outside code contributions | P5.7 `DECIDED 2026-11-01` | Nothing. Closed by choice, not left open |
@@ -231,13 +239,13 @@ whole point would overstate the evidence.
 
 | Criterion (weight) | Oct 18 | Dec 5 | Why it moved, or did not |
 |---|---:|---:|---|
-| Throughput (25) | 6 | 6 | Real-USB runs now exist with zero loss, but all were exposure-limited, so the ceiling is unmeasured. October called the 6 generous; it is now about right |
+| Throughput (25) | 6 | 6.5 | Real-USB runs with zero loss, including 63,891 frames on a sky night, earn half a point. All were exposure-limited, so the ceiling is unmeasured |
 | Output (20) | 8 | 8.5 | Mid-exposure timestamps (unique in this field), a FITS cube with per-frame `MJD_MID`, and an honest drop ledger. Not 9: no AVI or TIFF yet, and the midpoint assumes frame arrival equals end of exposure, an offset nobody has measured |
-| Planetary depth (15) | 7 | 8 | ROI following, surface lock, derotation limit, seeing-aware autorun, two-stage autofocus, RGB align, lunar mosaics, and a night planner. Held below SharpCap and FireCapture's 9 because none of it is sky-proven and two field reports (167, 168) found real defects |
+| Planetary depth (15) | 7 | 8 | ROI following, surface lock, derotation limit, seeing-aware autorun, two-stage autofocus, RGB align, lunar mosaics, and a night planner. Held below SharpCap and FireCapture's 9 because only PLANET LOCK and the planet finder have been seen working on the sky, autofocus failed there twice, and two field reports (167, 168) found real defects |
 | Hardware (15) | 1 | 2 | Interfaces and a generic ASCOM path are real architecture, but what has run is still one camera, one focuser, and one mount. The point partly corrects October's ASCOM error rather than rewarding new evidence |
 | Distribution (15) | 1 | 2 | Paths fixed, CMake 3.21, CI, a version on every PR, a public alpha tag. No installer and no binary |
 | Language (10) | 7 | 7.5 | The network listener is now fuzzed and authenticated, which answers this report's sharpest memory-safety point. Still Windows-only by design |
-| **Weighted** | **5.15** | **5.75** | Fourth. ASICap 6.05, FireCapture 7.50, SharpCap 8.25, all as of October |
+| **Weighted** | **5.15** | **5.88** | Fourth (5.875 exactly). ASICap 6.05, FireCapture 7.50, SharpCap 8.25, all as of October |
 
 The companion rescore reached the vendor pages directly on 5 December and
 moved one competitor: FireCapture's site still lists v2.7.15 (March 2025)
@@ -253,9 +261,10 @@ bench gates and an unmeasured timing offset.
 ### What moves the ranking now
 
 1. **Run phase 146.2 indoors.** It needs an evening, not a clear night. A
-   clean FULL RAW8 result moves throughput from 6 toward 8 and is worth
-   +0.5 on its own, enough to pass ASICap's October score. If the camera holds
-   full-sensor RAW8 at the USB ceiling with zero drops, 9 is defensible.
+   clean FULL RAW8 result moves throughput from 6.5 to 8 and is worth
+   +0.375 on its own, enough to pass ASICap's October score. If the camera
+   holds full-sensor RAW8 at the USB ceiling with zero drops, 9 is defensible
+   (+0.625).
 2. **Attach a binary to the alpha release.** Even a signed zip with no
    installer moves distribution, and the PolyForm decision does not cap it:
    SharpCap is proprietary and scores 9 here. The license limits who can
