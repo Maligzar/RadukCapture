@@ -1527,7 +1527,7 @@ and the best-in-class feature review. 183 stays with the stacking plan.
 Session counts are estimates.
 
 0. **184, the Sun guard (category 2, ahead of everything below).** Manual
-   GoTo had no Sun check. **184.0 written (3.3.144)**: one check at the mount
+   GoTo had no Sun check. **184.0 written (3.3.132)**: one check at the mount
    for every GoTo, the end and the route; a solar session (filter confirmed at
    the GoTo panel) lifts it until the app closes. **184.1 written (same PR)**: jog
    warnings, Dash refusals, park refused across the Sun. [Plan](Phase184-Plan-Sun-Guard.md). 2 sessions.
