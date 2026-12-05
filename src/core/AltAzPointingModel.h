@@ -61,6 +61,27 @@ public:
 
     void Clear() { m_pts.clear(); m_p.fill(0); m_nTerms = 0; m_rms = 0; }
     void Add(const AltAzPoint& p) { m_pts.push_back(p); }
+    // Phase 176.6: a new point within minSepDeg of one already held (on
+    // the sky, true positions) replaces it instead of joining it. Repeated
+    // locks on one target would otherwise stack near-duplicates there: they
+    // crowd the map and outweigh the rest of the sky in the fit. Returns
+    // true when a point was replaced.
+    bool AddMerging(const AltAzPoint& p, double minSepDeg = 1.0) {
+        for (size_t i = 0; i < m_pts.size(); ++i) {
+            if (SepDeg(p.tAlt, p.tAz, m_pts[i].tAlt, m_pts[i].tAz) < minSepDeg) {
+                m_pts.erase(m_pts.begin() + i);
+                m_pts.push_back(p);   // newest last, so Trim keeps it
+                return true;
+            }
+        }
+        m_pts.push_back(p);
+        return false;
+    }
+    static double SepDeg(double alt1, double az1, double alt2, double az2) {
+        const double c = std::sin(alt1 * D2R) * std::sin(alt2 * D2R)
+                       + std::cos(alt1 * D2R) * std::cos(alt2 * D2R) * std::cos((az1 - az2) * D2R);
+        return std::acos(c > 1 ? 1 : (c < -1 ? -1 : c)) / D2R;
+    }
     // Keep the newest maxPoints.
     void Trim(size_t maxPoints) {
         if (m_pts.size() > maxPoints) m_pts.erase(m_pts.begin(), m_pts.begin() + (m_pts.size() - maxPoints));
@@ -126,9 +147,7 @@ public:
     double NearestPointDeg(double alt, double az) const {
         double best = -1;
         for (const auto& p : m_pts) {
-            const double c = std::sin(alt * D2R) * std::sin(p.tAlt * D2R)
-                           + std::cos(alt * D2R) * std::cos(p.tAlt * D2R) * std::cos((az - p.tAz) * D2R);
-            const double d = std::acos(c > 1 ? 1 : (c < -1 ? -1 : c)) / D2R;
+            const double d = SepDeg(alt, az, p.tAlt, p.tAz);
             if (best < 0 || d < best) best = d;
         }
         return best;

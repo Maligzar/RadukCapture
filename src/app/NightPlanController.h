@@ -14,10 +14,17 @@
 //
 //  Every step and skip goes to the session log with its reason, and to
 //  raduk_log.txt as a [NIGHTPLAN] line. Everything outside is a hook.
+//
+//  Phase 182.2: the plan can be edited before it runs. A visit's runs can
+//  be given any end (SetVisitEnd), or the visit taken out (RemoveVisit).
+//  Each length set is also kept for its target (WantedMin), so PLAN
+//  TONIGHT and CONTINUE plan that target for that long again.
 // ============================================================
 
+#include <cctype>
 #include <cstdio>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -54,6 +61,7 @@ struct NightPlanHooks {
 // is planned, then what was left out.
 struct NightRow {
     std::string slew, runs, name, state, why;
+    int visit = -1;    // phase 182.2: its place in the plan, or -1 (done, or not planned)
 };
 
 class NightPlanController {
@@ -104,12 +112,65 @@ public:
     const raduk::core::NightPlan& Plan() const { return m_plan; }
     void ClearPlan() {
         if (runner.Running()) return;
+        m_want.clear();
         m_plan = {};
         m_havePlan = false;
         m_ran = false;
         m_paused = false;
         m_history.clear();
         Changed();
+    }
+
+    // ── Phase 182.2: editing the plan ─────────────────────────
+    //
+    // Allowed while the plan is not running. While it is paused the plan is
+    // about to be planned again by CONTINUE, so only the target's length is
+    // kept. A finished or stopped plan that is edited is a fresh plan again.
+
+    // Minutes wanted for a target, as last set; 0 when none (the default).
+    // Below 0: its whole window.
+    double WantedMin(const std::string& name) const {
+        auto it = m_want.find(Key(name));
+        return it == m_want.end() ? 0.0 : it->second;
+    }
+    void SetWantedMin(const std::string& name, double minutes) { m_want[Key(name)] = minutes; }
+
+    // The plan's visit shown on this row of Rows(), or -1.
+    int VisitOfRow(int row) const {
+        const auto rows = Rows();
+        return row >= 0 && row < (int)rows.size() ? rows[(size_t)row].visit : -1;
+    }
+
+    // Visit `i` (0-based) runs until `endJd`, worked out by the caller from
+    // what was typed (core ParseNightVisitEnd).
+    bool SetVisitEnd(int i, double endJd, const raduk::core::NightTargetSampler& sample,
+                     const raduk::core::NightPlanOptions& o, std::string& why) {
+        if (!CanEdit(why)) return false;
+        if (!raduk::core::EditNightVisitEnd(m_plan, i, endJd, sample, o, why)) return false;
+        const auto& v = m_plan.visits[(size_t)i];
+        SetWantedMin(v.name, v.wantedMin);
+        m_ran = false;
+        char b[260];
+        std::snprintf(b, sizeof(b), "[NIGHTPLAN] edited: %s runs %s-%s (%d min): %s\n", v.name.c_str(),
+                      Clock(v.imageJd).c_str(), Clock(v.endJd).c_str(), v.RunMin(), v.Why().c_str());
+        Line(b);
+        std::snprintf(b, sizeof(b), "Night plan: %s now runs until %s (%d min)", v.name.c_str(),
+                      Clock(v.endJd).c_str(), v.RunMin());
+        Session(b);
+        Changed();
+        return true;
+    }
+
+    bool RemoveVisit(int i, std::string& why) {
+        if (!CanEdit(why)) return false;
+        if (i < 0 || i >= (int)m_plan.visits.size()) { why = "no such visit in the plan"; return false; }
+        const std::string name = m_plan.visits[(size_t)i].name;
+        if (!raduk::core::RemoveNightVisit(m_plan, i, why)) return false;
+        m_ran = false;
+        Line("[NIGHTPLAN] edited: " + name + " taken out of the plan\n");
+        Session("Night plan: " + name + " taken out");
+        Changed();
+        return true;
     }
 
     // ── Running it ────────────────────────────────────────────
@@ -292,7 +353,7 @@ public:
         std::vector<NightRow> out = m_history;
         if (!m_havePlan) return out;
         for (int i = 0; i < (int)m_plan.visits.size(); ++i)
-            out.push_back(RowOf(m_plan.visits[(size_t)i], VisitState(i)));
+            out.push_back(RowOf(m_plan.visits[(size_t)i], VisitState(i), i));
         for (const auto& s : m_plan.skipped)
             out.push_back({"--", "--", s.name, "not planned", s.why});
         return out;
@@ -407,8 +468,21 @@ private:
         Session("Night plan: " + name + " skipped: " + why);
     }
 
-    NightRow RowOf(const raduk::core::NightVisit& v, const std::string& state) const {
-        return {Clock(v.slewJd), Clock(v.imageJd) + "-" + Clock(v.endJd), v.name, state, v.Why()};
+    NightRow RowOf(const raduk::core::NightVisit& v, const std::string& state, int visit = -1) const {
+        return {Clock(v.slewJd), Clock(v.imageJd) + "-" + Clock(v.endJd), v.name, state, v.Why(), visit};
+    }
+
+    bool CanEdit(std::string& why) const {
+        if (m_paused)          { why = "the plan is paused: CONTINUE plans the rest again"; return false; }
+        if (runner.Running())  { why = "the plan is running: PAUSE or STOP it first"; return false; }
+        if (!m_havePlan || m_plan.visits.empty()) { why = "no plan: press PLAN TONIGHT first"; return false; }
+        return true;
+    }
+
+    static std::string Key(const std::string& n) {
+        std::string k = n;
+        for (auto& c : k) c = (char)std::tolower((unsigned char)c);
+        return k;
     }
 
     void Ended() {
@@ -446,6 +520,7 @@ private:
     bool           m_pausedOn = false;          // on a target, not between two
     Runner::Phase  m_pausedPhase = Runner::Phase::Idle;
     std::vector<NightRow> m_history;            // before the last CONTINUE
+    std::map<std::string, double> m_want;       // 182.2: minutes by target, lower case
     int            m_doneBefore = 0, m_skippedBefore = 0;
 };
 

@@ -214,7 +214,7 @@ through REPORT yet, `wiki/Feature-Status.md` still shows 0 sky-confirmed
   the single place status is asserted (2026-10-18), and phase 180 generates
   the README and wiki feature tables from it with a CI check. Drift still
   exists in hand-written prose: the Help's Phase History said "The current
-  version is v3.1" at 3.3.128, corrected in 3.3.144.
+  version is v3.1" at 3.3.128, corrected in 3.3.151.
 
 ### Corrections to this report
 
