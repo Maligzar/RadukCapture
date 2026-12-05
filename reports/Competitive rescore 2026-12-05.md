@@ -113,6 +113,10 @@ These are aimed at being better, not merely at parity. Each one builds on someth
 - **Throughput self-qualification.** Ship 146.2 as a button, like SharpCap's disk Speed Test but end to end: it drives the camera to its USB ceiling and writes a `QUALIFICATION.md` row automatically. Every future user then generates hardware evidence, which is exactly what the scoring rule rewards.
 - **WinJUPOS-ready packaging.** Output already carries midpoint stamps and disc metadata. Emitting the WinJUPOS image-measurement header and a derotation-ready batch would close the loop from capture to measurement, a step every competitor leaves to the user.
 
+## Since this was written (later on 2026-12-05)
+
+Three of the features proposed above became phases the same day: **146.4 THROUGHPUT TEST**, **191 TIMING CHECK** (191.0 gated on the bench, 3.3.140) and **192 WinJUPOS-ready packaging** (192.0 gated on the bench, 3.3.141). Other merges moved the feature table to **53 emulator-tested and 34 written-only**, from the 41 and 35 counted above. None of that changes a score: bench-gated work does not raise throughput or hardware under this review's rule, and none of it has run on the sky. The counts above are left as they were at 3.3.128, the build this review scored.
+
 ## What this review could not establish
 - What ASIStudio V1.20 to V1.23 changed in ASICap (release log did not render).
 - What SharpCap's 4.2 betas added since October (forum unreachable; home page undated).
