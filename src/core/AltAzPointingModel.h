@@ -33,8 +33,23 @@
 // bunched together), it falls back to four terms (zero points and tilt),
 // then two.
 //
+// 2026-12-06 (the owner's night): "ill-conditioned" was a pivot test, and
+// points a few degrees apart passed it. Five ALIGNs on Saturn, all in one
+// patch of sky, fitted tilt terms of up to 13 degrees, and the model then
+// sent a GoTo to Uranus 1.4 degrees wide of it, out of a 0.2-degree field.
+// So the terms are now chosen by how far the points are SPREAD, which is
+// what decides whether a term can be told apart from the zero points:
+//   - the tilt terms (AN, AW) vary with azimuth: four terms need the points
+//     to cover kAzSpreadDeg of azimuth;
+//   - CA and NPAE are told from IA by altitude: six terms also need
+//     kAltSpreadDeg of altitude;
+// and a fit whose tilt or collimation terms come out larger than
+// kMaxShapeTermDeg is not physical, so it falls back a level. The zero
+// points are not capped: a Quick Align off true north can be degrees out.
+//
 // Pure: no I/O, no Windows. tests/altaz_pointing_model.cpp.
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -92,19 +107,65 @@ public:
     double RmsArcmin() const { return m_rms * 60.0; }
     bool   Active() const { return m_nTerms > 0; }
 
+    static constexpr double kAzSpreadDeg     = 60.0;   // four terms and up
+    static constexpr double kAltSpreadDeg    = 20.0;   // six terms
+    static constexpr double kMaxShapeTermDeg = 3.0;    // CA, NPAE, AN, AW
+
     // Fit as many terms as the points support. Returns the number used.
     int Fit() {
-        m_p.fill(0); m_nTerms = 0; m_rms = 0;
+        m_p.fill(0); m_nTerms = 0; m_rms = 0; m_limit.clear();
         const int n = (int)m_pts.size();
         if (n == 0) return 0;
         static const int set6[] = {IA, IE, CA, NPAE, AN, AW};
         static const int set4[] = {IA, IE, AN, AW};
         static const int set2[] = {IA, IE};
-        if (n >= 3 && Solve(set6, 6)) m_nTerms = 6;
-        else if (n >= 2 && Solve(set4, 4)) m_nTerms = 4;
-        else if (Solve(set2, 2)) m_nTerms = 2;
+        const double azS = AzSpreadDeg(), altS = AltSpreadDeg();
+        char b[160];
+        if (n >= 3 && azS >= kAzSpreadDeg && altS >= kAltSpreadDeg) {
+            if (Solve(set6, 6) && ShapePlausible()) { m_nTerms = 6; }
+            else m_limit = "six terms not separable or not physical";
+        } else if (n >= 3 && azS >= kAzSpreadDeg) {
+            std::snprintf(b, sizeof b, "collimation terms need %.0f deg of altitude, points span %.0f",
+                          kAltSpreadDeg, altS);
+            m_limit = b;
+        }
+        if (!m_nTerms && n >= 2 && azS >= kAzSpreadDeg) {
+            if (Solve(set4, 4) && ShapePlausible()) m_nTerms = 4;
+            else if (m_limit.empty()) m_limit = "tilt terms not separable or not physical";
+        } else if (!m_nTerms && n >= 2) {
+            std::snprintf(b, sizeof b, "tilt terms need %.0f deg of azimuth, points span %.0f",
+                          kAzSpreadDeg, azS);
+            m_limit = b;
+        }
+        if (!m_nTerms && Solve(set2, 2)) m_nTerms = 2;
         if (m_nTerms) m_rms = ComputeRms();
         return m_nTerms;
+    }
+
+    // Why the last Fit used fewer terms than the point count allows; empty
+    // when it did not hold back.
+    const std::string& Limit() const { return m_limit; }
+
+    // How much of the sky the points cover: azimuth as the smallest arc
+    // holding every point (so 350 and 10 are 20 apart), altitude as its range.
+    double AzSpreadDeg() const {
+        if (m_pts.size() < 2) return 0;
+        std::vector<double> a;
+        for (const auto& p : m_pts) if (std::isfinite(p.tAz)) a.push_back(Wrap360(p.tAz));
+        if (a.size() < 2) return 0;
+        std::sort(a.begin(), a.end());
+        double gap = 360.0 - (a.back() - a.front());   // across north
+        for (size_t i = 1; i < a.size(); ++i) gap = std::fmax(gap, a[i] - a[i - 1]);
+        return 360.0 - gap;
+    }
+    double AltSpreadDeg() const {
+        bool any = false; double lo = 0, hi = 0;
+        for (const auto& p : m_pts) {
+            if (!std::isfinite(p.tAlt)) continue;
+            if (!any) { lo = hi = p.tAlt; any = true; }
+            lo = std::fmin(lo, p.tAlt); hi = std::fmax(hi, p.tAlt);
+        }
+        return any ? hi - lo : 0;
     }
 
     // Correction (true minus mount) at a mount position, degrees.
@@ -162,6 +223,7 @@ public:
             if (m_p[i] != 0) { std::snprintf(b, sizeof b, " %s=%+.1f'", TermName(i), m_p[i] * 60.0); o << b; }
         std::snprintf(b, sizeof b, ", rms %.1f'", RmsArcmin());
         o << b;
+        if (!m_limit.empty()) o << " (held back: " << m_limit << ")";
         return o.str();
     }
 
@@ -241,6 +303,12 @@ private:
         return true;
     }
 
+    bool ShapePlausible() const {
+        for (int t : {CA, NPAE, AN, AW})
+            if (std::fabs(m_p[t]) > kMaxShapeTermDeg) return false;
+        return true;
+    }
+
     double ComputeRms() const {
         double s = 0;
         for (size_t i = 0; i < m_pts.size(); ++i) { const double r = ResidualArcmin(i) / 60.0; s += r * r; }
@@ -251,6 +319,7 @@ private:
     std::array<double, NTERMS> m_p{};
     int    m_nTerms = 0;
     double m_rms = 0;   // degrees
+    std::string m_limit;
 };
 
 } // namespace raduk::core
