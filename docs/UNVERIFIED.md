@@ -56,7 +56,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
-| `autorunSeeingPct` | `80` | `src/core/RigConfig.h` | seeing figure logged beside the eye through a change in the sky |
+| `autorunSeeingPct` | `0` | `src/core/RigConfig.h` | seeing figure logged beside the eye through a change in the sky |
 
 ## Item 53: Pointing
 

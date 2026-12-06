@@ -15,7 +15,9 @@
 //  The mount is not touched. The focuser moves only between runs.
 // ============================================================
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 
 namespace raduk::core {
@@ -150,6 +152,7 @@ public:
         m_seeingWaived = false;
         m_seeingGaveUp = 0;
         m_acqHeld      = false;
+        m_flushHeld    = false;
         m_deferring    = false;
         m_focusDeferred = 0;
         m_stopPending = false;
@@ -264,6 +267,25 @@ public:
     bool  HoldingForAcquisition() const {
         return m_phase == Phase::Waiting && m_acqHeld;
     }
+    // 2026-12-06 (the owner's report 20261206_015626: "Runs is not starting
+    // a Record after the first Run"; it was waiting for the seeing, and
+    // nothing on screen said so). What the sequence is waiting on now, and
+    // for how long at most; secLeft < 0 when there is no limit.
+    enum class Wait { None, Gap, Flushing, Acquiring, TargetLost, Seeing, Focusing };
+    struct WaitState { Wait what = Wait::None; double secLeft = -1.0; };
+    WaitState WaitInfo(double nowSec) const {
+        WaitState w;
+        auto left = [&](double limit, double since) { return (std::max)(0.0, limit - (nowSec - since)); };
+        if (m_phase == Phase::Focusing) { w.what = Wait::Focusing; return w; }
+        if (m_phase != Phase::Waiting) return w;
+        const double elapsed = nowSec - m_entered;
+        if (elapsed < m_waitSec)  { w.what = Wait::Gap; w.secLeft = m_waitSec - elapsed; }
+        else if (m_flushHeld)     { w.what = Wait::Flushing; }
+        else if (m_acqHeld)       { w.what = Wait::Acquiring;  w.secLeft = left(m_cfg.acquireHoldSec, m_acqSince); }
+        else if (m_held)          { w.what = Wait::TargetLost; w.secLeft = left(m_cfg.holdLimitSec, m_heldSince); }
+        else if (m_seeingHeld)    { w.what = Wait::Seeing;     w.secLeft = left(m_cfg.seeingHoldSec, m_seeingSince); }
+        return w;
+    }
     const std::string& Reason() const { return m_reason; }
     bool Running() const {
         return m_phase == Phase::Waiting || m_phase == Phase::Focusing ||
@@ -326,7 +348,12 @@ private:
             Fail("no room on the capture disk for another run");
             return Action::None;
         }
-        if (in.flushing) return Action::None;
+        // 2026-12-06: held, not silent: WaitInfo() says so.
+        if (in.flushing) {
+            if (!m_flushHeld) { m_flushHeld = true; m_flushSince = nowSec; }
+            return Action::None;
+        }
+        m_flushHeld = false;
         // 157.0c: ahead of the target, because on the wide frame the
         // target may not be found yet, and that is not it leaving.
         if (in.acquiring) {
@@ -421,6 +448,8 @@ private:
     double m_seeingSince  = 0.0;
     bool   m_acqHeld      = false;
     double m_acqSince     = 0.0;
+    bool   m_flushHeld    = false;   // 2026-12-06
+    double m_flushSince   = 0.0;
     int    m_seeingGaveUp = 0;
     bool   m_deferring    = false;
     double m_deferSince   = 0.0;
@@ -462,4 +491,47 @@ inline uint64_t AutorunRunBytes(int width, int height, int bitDepth,
 // exercised by tests/autorun.cpp, which is a different claim.
 inline constexpr bool AUTORUN_PROVEN_ON_SKY = false;
 
+
+// 2026-12-06: what a person reads while RUNS waits between runs. Short,
+// for a button: "SEEING 2:12", "WRITING", "GAP 0:09"; empty when nothing
+// is holding it.
+inline std::string RunsWaitText(const AutorunRunner::WaitState& w) {
+    using W = AutorunRunner::Wait;
+    const char* what = "";
+    switch (w.what) {
+    case W::Gap:        what = "GAP";        break;
+    case W::Flushing:   what = "WRITING";    break;
+    case W::Acquiring:  what = "LOCKING";    break;
+    case W::TargetLost: what = "NO TARGET";  break;
+    case W::Seeing:     what = "SEEING";     break;
+    case W::Focusing:   what = "FOCUS";      break;
+    default:            return {};
+    }
+    if (w.secLeft < 0.0) return what;
+    const int s = (int)(w.secLeft + 0.999);
+    char b[32];
+    std::snprintf(b, sizeof b, "%s %d:%02d", what, s / 60, s % 60);
+    return b;
+}
+
+// The log line when a wait begins: what it waits on and the most it waits.
+inline std::string RunsWaitLine(const AutorunRunner::WaitState& w, int ordinal) {
+    using W = AutorunRunner::Wait;
+    char b[200];
+    switch (w.what) {
+    case W::Flushing:
+        std::snprintf(b, sizeof b, "[AUTORUN] run %d waits for the last run to finish writing to disk (FLUSHING)\n", ordinal);
+        return b;
+    case W::TargetLost:
+        std::snprintf(b, sizeof b, "[AUTORUN] run %d waits for the target to come back into the frame: %.0f s at most, then the sequence ends\n",
+                      ordinal, w.secLeft);
+        return b;
+    case W::Seeing:
+        std::snprintf(b, sizeof b, "[AUTORUN] run %d waits for the seeing: %.0f s at most, then it goes anyway (AutorunSeeingPct=0 never waits)\n",
+                      ordinal, w.secLeft);
+        return b;
+    default:
+        return {};
+    }
+}
 } // namespace raduk::core

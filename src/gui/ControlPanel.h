@@ -572,6 +572,8 @@ public:
     // The callback gets the count; it is pressed again to stop.
     void SetRunsGoCallback(std::function<void(int)> cb) { m_onRunsGo = std::move(cb); }
     void SetRunsRunning(bool running, int ordinal);
+    // 2026-12-06: what RUNS waits on ("SEEING 2:12"), empty when nothing.
+    void SetRunsWait(const std::string& text);
     void SetRunCountDefault(int n);
     int  GetRunCount() const;
     // 2026-11-10: [PLAY] beside it opens a SER in the PLAY window.
@@ -938,6 +940,7 @@ private:
     HWND m_btnRunsGo       = nullptr;
     bool m_runsRunning     = false;
     int  m_runsOrdinal     = 0;
+    std::wstring m_runsWait;            // 2026-12-06
     HWND m_btnPlay         = nullptr;
     HWND m_editFilePrefix  = nullptr;
     HWND m_comboFrameType  = nullptr;

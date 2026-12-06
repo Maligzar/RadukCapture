@@ -49,6 +49,8 @@ struct AutorunHooks {
     std::function<void(const std::string&)> session;         // a Capture line in the session log
     std::function<void(ToastLevel, const std::string&)> notify;
     std::function<void(bool, int)>          toolbar;         // running, ordinal
+    // 2026-12-06: what RUNS waits on, for the buttons; empty when nothing.
+    std::function<void(const std::string&)> waitText;
     // Where the ranked list goes: <output dir>\autorun_<stamp>.txt.
     std::function<std::string(const std::string& stamp)> rankingPath;
     // 2026-11-24, the RUNS baseline (core/RunsBaseline.h): the rig's state
@@ -237,6 +239,22 @@ public:
         }
 
         if (m_hooks.toolbar) m_hooks.toolbar(runner.Running(), runner.Ordinal());
+
+        // 2026-12-06: every wait says what it is, in the log once and on
+        // the buttons with the time left.
+        {
+            const auto w = runner.WaitInfo(nowSec);
+            if (w.what != m_lastWait) {
+                m_lastWait = w.what;
+                const std::string l = raduk::core::RunsWaitLine(w, runner.Ordinal());
+                if (!l.empty()) Line(l);
+            }
+            const std::string t = runner.Running() ? raduk::core::RunsWaitText(w) : std::string();
+            if (t != m_lastWaitText) {
+                m_lastWaitText = t;
+                if (m_hooks.waitText) m_hooks.waitText(t);
+            }
+        }
         const bool ended = (m_shown || runningBefore) && !runner.Running();
         m_shown = runner.Running();
         if (ended) { Ended(); m_baseline = {}; }
@@ -341,6 +359,8 @@ private:
     bool              m_shown = false;
     bool              m_wasHolding = false;
     bool m_wasHoldingAcq = false;   // phase 157.0c
+    raduk::core::AutorunRunner::Wait m_lastWait = raduk::core::AutorunRunner::Wait::None;   // 2026-12-06
+    std::string m_lastWaitText;
     bool              m_wasDeferring = false;
     bool              m_jupiter = false;
     std::atomic<bool> m_focusFailed{false};
