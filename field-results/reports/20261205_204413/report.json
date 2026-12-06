@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261205_204413","night":"20261205","app":"3.3.166","stage":"alpha","emulator":false,
+"description":"quick align done.  Slew to saturn did not take the scope to Saturn.  map shows scope is just below saturn.  ",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"6.17 ms, gain 307",
+ "frame":"3840x2160 16-bit",
+ "capture":"22.0 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"183878",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"SEARCHING",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}

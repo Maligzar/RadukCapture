@@ -1,0 +1,964 @@
+20:41:20.114 [STARTUP] Hardware build
+20:41:20.114 [CHECK] Scanning for hardware...
+20:41:20.119 [CHECK]   Camera: OK (1)
+20:41:20.246 [CHECK]   EAF:    OK (1)
+20:41:20.306 [CHECK]   Mount:  OK (COM4 responded)
+==============================================
+  RADUKCAPTURE v3.3.166 alpha  (built Dec  5 2026 15:59:51) 
+==============================================
+
+20:41:20.307 [SessionLog] Opened: D:\RadukCapture\logs\session_20261205_204120.log
+20:41:20.308 [TELEMETRY] D:\RadukCapture\telemetry\telemetry.db, session 1796528480307
+20:41:20.323 [INIT] 13 profiles loaded
+(a line naming the site, removed from the report)
+20:41:20.703 [INIT] Camera: ZWO ASI678MC
+20:41:20.704 [INIT] Identity (C): ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+20:41:20.704 [INIT] Imaging train: ZWO ASI678MC, 3840x2160, 2.00 um, colour; 2032 mm x 1.00; 0.203"/px (derived from the camera and focal length); field 0.217 x 0.122 deg
+20:41:20.742 [FORMAT] startup -> 3840x2160 16-bit (requested 3840x2160 16-bit, restored from last session)
+20:41:20.769 [CAMERA] startup -> gain=408 exp=6.17ms gamma=81 wb=52/55 usb=92 (restored)
+20:41:20.781 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+20:41:20.782 [INIT] EAF OK pos=183878
+20:41:20.783 [INIT] Identity (F): EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+20:41:20.783 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+20:41:20.783 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+20:41:20.783 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+20:41:20.783 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+20:41:20.783 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+20:41:20.783 [ASCOMMount] Enumerating ASCOM telescope drivers from registry...
+20:41:20.783 [ASCOMMount]   Found driver: ASCOM.ASIMount.Telescope
+20:41:20.783 [ASCOMMount]   Found driver: ASCOM.CPWI.Telescope
+20:41:20.784 [ASCOMMount]   Found driver: ASCOM.DeviceHub.Telescope
+20:41:20.784 [ASCOMMount]   Found driver: ASCOM.JustAHub.Telescope
+20:41:20.784 [ASCOMMount]   Found driver: ASCOM.JustAHub64.Telescope
+20:41:20.785 [ASCOMMount]   Found driver: ASCOM.OmniSim.Telescope
+20:41:20.785 [ASCOMMount]   Found driver: ASCOM.Simulator.Telescope
+20:41:20.785 [ASCOMMount]   Found driver: ScopeSim.Telescope
+20:41:20.786 [ASCOMMount] ProgID not resolved: ASCOM.CPWI.Telescope
+20:41:20.787 [ASCOMMount] ProgID not resolved: CPWI.Telescope
+20:41:20.787 [ASCOMMount] ProgID not resolved: Celestron.Telescope
+20:41:20.787 [ASCOMMount] Skipping blacklisted driver: ASCOM.ASIMount.Telescope
+20:41:20.788 [ASCOMMount] Skipping blacklisted driver: ASCOM.DeviceHub.Telescope
+20:41:20.788 [ASCOMMount] Skipping blacklisted driver: ASCOM.JustAHub.Telescope
+20:41:20.788 [ASCOMMount] Skipping blacklisted driver: ASCOM.JustAHub64.Telescope
+20:41:20.788 [ASCOMMount] Skipping blacklisted driver: ASCOM.OmniSim.Telescope
+20:41:20.789 [ASCOMMount] Skipping blacklisted driver: ASCOM.Simulator.Telescope
+20:41:20.789 [ASCOMMount] Skipping blacklisted driver: ScopeSim.Telescope
+20:41:20.789 [ASCOMMount] No ASCOM mount found. Required steps:
+  1. Install ASCOM Platform (ascom-standards.org)
+  2. Install/reinstall CPWI
+  3. Launch CPWI and connect to mount
+  4. Start RadukCapture
+  Falling back to NexStar direct serial...
+20:41:20.857 [NexStarMount] Connected on COM4 — HC version 1.22
+20:41:20.861 [NexStarMount] Mount reports ALIGNED - leaving its site and clock untouched
+(a line naming the site, removed from the report)
+20:41:20.882 [POINT] hand control: clock -7 s vs PC; site lat +0.000 deg, lon +0.000 deg vs rig.ini
+20:41:20.957 [NexStarMount] Clock -> 2026-12-05 20:41:20 UTC-7 dst=0 : accepted
+20:41:20.961 [NexStarMount] Clock set from the PC on an aligned mount: accepted; alignment kept
+(a line naming the site, removed from the report)
+20:41:20.982 [POINT] hand control: clock +0 s vs PC; site lat +0.000 deg, lon +0.000 deg vs rig.ini
+20:41:20.983 [INIT] Mount: NexStar direct (COM4) — RC in control
+20:41:20.983 [NexStarMount] Watchdog started (timeout=8000ms)
+20:41:20.983 [NexStarMount] Poll thread started
+20:41:20.983 [NexStarMount] Motion sender started
+20:41:20.987 [INIT] Identity (M): Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+20:41:20.987 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+20:41:20.988 [CordWrap] Reset - was +0 deg (0 discontinuities ignored)
+20:41:20.988 [RingBuffer] Allocated 64 slots x 16588800 bytes = 1012.5 MB
+20:41:20.988 [CaptureThread] Started (exposure=8.00ms, core=-1)
+20:41:20.988 [CaptureThread] Capture loop running — 3840x2160 RAW16 (16588800 bytes/frame)
+20:41:20.988 [INIT] Capture thread started
+20:41:20.989 [INIT] USB traffic manager ready
+20:41:20.990 [FrameAnalyzer] Started
+20:41:20.990 [INIT] Frame analyzer started
+20:41:20.991 [INIT] Centroid tracker ready
+20:41:20.992 [INIT] WebSocket server on 0.0.0.0:8765 (home network: WsLan / RADUK_WS_LAN) - private-network clients need no token (WsLanOpen)
+20:41:20.992 [WX] Weather source: internal
+20:41:20.993 [INIT] Capture manager ready
+20:41:21.160 [SKYWX] open-meteo: ok
+20:41:21.169 [CAMERA] control 0: 0 to 600, default 200, writable
+20:41:21.169 [CAMERA] control 1: 32 to 2000000000, default 10000, writable
+20:41:21.170 [CAMERA] control 2: NOT LISTED by this camera
+20:41:21.170 [CAMERA] control 3: 1 to 99, default 62, writable
+20:41:21.170 [CAMERA] control 4: 1 to 99, default 99, writable
+20:41:21.171 [CAMERA] control 5: 40 to 100, default 50, writable
+20:41:21.257 [PointingModel] Loaded 0 historical entries from D:\RadukCapture\data\pointing_model.csv
+20:41:21.257 [ALIGN] The mount was already aligned when the app started - an alignment from before; if the mount or tube moved since, power-cycle it and run Quick Align
+20:41:21.394 [LAYOUT] 5 monitor(s) detected
+20:41:21.394 [LAYOUT]   \\.\DISPLAY5  1920x1080 at (0,0)  [primary]
+20:41:21.395 [LAYOUT]       driven by NVIDIA GeForce RTX 2060
+20:41:21.396 [LAYOUT]   \\.\DISPLAY2  1920x1080 at (25,1080)
+20:41:21.396 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:41:21.397 [LAYOUT]   \\.\DISPLAY4  1920x1080 at (1945,1080)
+20:41:21.397 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:41:21.398 [LAYOUT]   \\.\DISPLAY1  1920x1080 at (-11,2160)
+20:41:21.398 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:41:21.398 [LAYOUT]   \\.\DISPLAY3  1920x1080 at (1909,2160)
+20:41:21.398 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:41:21.399 [LAYOUT] loaded 1 profile(s) from workspace.ini
+20:41:21.399 [LAYOUT] using [monitors.5]
+20:41:21.400 [POINT] model: 1 point(s), 2 terms IA=-253.8' IE=-360.4', rms 0.0' (loaded)
+20:41:21.407 [INIT] GoTo panel ready (G key to toggle)
+20:41:21.422 [INIT] Mount controller ready (always on top)
+20:41:21.490 [INIT] Help window ready
+20:41:21.493 [AIContextBuilder] Help.md loaded (362516 bytes)
+20:41:21.511 [AIContextBuilder] 112 document(s) loaded (1403125 bytes)
+20:41:21.519 [AIContextBuilder] 6 session log(s) loaded
+20:41:21.520 [ObjectKnowledgeDB] Ready: D:\RadukCapture\data\object_knowledge.db
+20:41:21.533 [INIT] AI chat panel ready
+20:41:21.583 [INIT] Histogram window ready
+20:41:21.630 [INIT] Sharpness window ready
+20:41:21.653 [SKYWX] 7timer: ok
+20:41:21.678 [INIT] Temperature window ready
+20:41:21.831 [INIT] Status window ready
+20:41:21.832 [SKYWX] nws: ok
+20:41:21.842 [LAYOUT] skymap: restored open (startup)
+20:41:21.842 [LAYOUT] skymap2: restored closed (startup)
+20:41:21.842 [LAYOUT] goto: restored closed (startup)
+20:41:21.842 [LAYOUT] mount: restored open (startup)
+20:41:21.843 [LAYOUT] help: restored closed (startup)
+20:41:21.843 [LAYOUT] aichat: restored closed (startup)
+20:41:21.846 [LAYOUT] histogram: restored open (startup)
+20:41:21.850 [LAYOUT] sharpness: restored open (startup)
+20:41:21.854 [LAYOUT] temperature: restored open (startup)
+20:41:21.858 [LAYOUT] status: restored open (startup)
+20:41:21.858 [LAYOUT] adcalign: restored closed (startup)
+20:41:21.883 [LAYOUT] share: restored open (startup)
+20:41:21.917 [LAYOUT] objectpanel: restored open (startup)
+20:41:21.920 [LAYOUT] moonmap: restored closed (startup)
+20:41:21.922 [LAYOUT] skyrun: restored closed (startup)
+20:41:21.923 [LAYOUT] weather: restored closed (startup)
+20:41:21.923 [LAYOUT] panel state (startup): 8 open, 8 closed, 0 with no saved state
+20:41:21.924 [LAYOUT] main -> \\.\DISPLAY5 (-8,-8) 1936x1096 maximised
+20:41:21.927 [LAYOUT] skymap -> \\.\DISPLAY4 (1945,1080) 1920x1080
+20:41:21.929 [LAYOUT] skymap2 -> \\.\DISPLAY5 (140,232) 835x580 (was closed; positioned, not shown)
+20:41:21.951 [LAYOUT] goto -> \\.\DISPLAY5 (716,184) 487x711 (was closed; positioned, not shown)
+20:41:21.955 [LAYOUT] mount -> \\.\DISPLAY5 (1359,610) 286x434
+20:41:22.015 [LAYOUT] help -> \\.\DISPLAY5 (643,97) 745x900 (was closed; positioned, not shown)
+20:41:22.018 [LAYOUT] aichat -> \\.\DISPLAY5 (1115,545) 777x364 (was closed; positioned, not shown)
+20:41:22.020 [LAYOUT] histogram -> \\.\DISPLAY2 (69,1098) 695x564
+20:41:22.022 [LAYOUT] sharpness -> \\.\DISPLAY2 (69,1662) 697x366
+20:41:22.023 [LAYOUT] temperature -> \\.\DISPLAY2 (770,1664) 1106x370
+20:41:22.025 [LAYOUT] status -> \\.\DISPLAY2 (764,1098) 1112x566
+20:41:22.026 [LAYOUT] adcalign -> \\.\DISPLAY5 (360,360) 980x560 (was closed; positioned, not shown)
+20:41:22.028 [LAYOUT] share -> \\.\DISPLAY1 (-11,2160) 1920x1080
+20:41:22.030 [LAYOUT] objectpanel -> \\.\DISPLAY3 (1909,2160) 1920x1080
+20:41:22.031 [LAYOUT] moonmap -> \\.\DISPLAY5 (260,120) 880x980 (was closed; positioned, not shown)
+20:41:22.032 [LAYOUT] skyrun -> \\.\DISPLAY5 (360,260) 560x520 (was closed; positioned, not shown)
+20:41:22.033 [LAYOUT] weather -> \\.\DISPLAY5 (400,300) 420x420 (was closed; positioned, not shown)
+20:41:22.051 [THEME] Dark scrollbars: on
+20:41:22.153 [KNOWLEDGE] object_knowledge.db open - 14521 objects reachable
+20:41:22.154 [INIT] Notification bar ready
+20:41:22.154 [LAYOUT] preview presents through NVIDIA GeForce RTX 2060
+20:41:22.155 [SCREENS] full-screen windows rotate every 15 min (rig.ini ScreenRotateMinutes; 0 = off)
+20:41:22.156 [READY] 6 ok, 0 warn, 0 fail, 1 unknown, 5 to check by hand
+20:41:22.156 [READY]   Tracking   ????  mode could not be read - a link problem, not a tracking one
+20:41:22.159 [INIT] RC in control (NexStar direct)
+20:41:22.212 [STACK] AutoStakkert found
+20:41:22.212 [INIT] Auto-exposure assistant ready
+20:41:22.213 [GUIDE] base rates: from the sky model (LockFeedForward=1)
+20:41:22.216 [CAL] Loaded master dark (32 frames averaged)
+(a line naming the site, removed from the report)
+20:41:22.226 [LAYOUT] goto: startup default skipped, the layout file has a saved state for it
+20:41:22.226 [LAYOUT] help: startup default skipped, the layout file has a saved state for it
+20:41:22.227 [LAYOUT] aichat: startup default skipped, the layout file has a saved state for it
+20:41:22.295 [DOCK] Restored from dock.ini: 0 panel(s) in the dock; a group in fullscreen
+20:41:22.295 [DOCK] 13 panels snap to each other
+20:41:22.296 [INIT] Player window ready
+20:41:22.360 [MOONMAP] albedo map: 4096 x 2048 from D:\RadukCapture\data\moon_wac_4k.png
+20:41:22.392 [MOONMAP] gazetteer: 9087 named places from D:\RadukCapture\data\moon_gazetteer.csv
+20:41:22.399 [MOONMAP] project 'Moon 2026-11-18 l': 0 of 332 sections (NE 0/83, NW 0/83, SW 0/83, SE 0/83)
+20:41:22.476 [LAYOUT] skymap: restored open (final)
+20:41:22.476 [LAYOUT] skymap2: restored closed (final)
+20:41:22.476 [LAYOUT] goto: restored closed (final)
+20:41:22.477 [LAYOUT] mount: restored open (final)
+20:41:22.477 [LAYOUT] help: restored closed (final)
+20:41:22.478 [LAYOUT] aichat: restored closed (final)
+20:41:22.480 [LAYOUT] histogram: restored open (final)
+20:41:22.483 [LAYOUT] sharpness: restored open (final)
+20:41:22.486 [LAYOUT] temperature: restored open (final)
+20:41:22.490 [LAYOUT] status: restored open (final)
+20:41:22.492 [LAYOUT] adcalign: restored closed (final)
+20:41:22.494 [LAYOUT] share: restored open (final)
+20:41:22.496 [LAYOUT] objectpanel: restored open (final)
+20:41:22.496 [LAYOUT] moonmap: restored closed (final)
+20:41:22.497 [LAYOUT] skyrun: restored closed (final)
+20:41:22.497 [LAYOUT] weather: restored closed (final)
+20:41:22.497 [LAYOUT] panel state (final): 8 open, 8 closed, 0 with no saved state
+
+--- RADUKCAPTURE v0.9 READY  [Phase 4 Complete] ---
+  M7:  USB traffic manager active (EAF 10s / Mount 2s during capture)
+  M9:  Frame analyzer active (histogram + sharpness)
+  M12: WebSocket server on :8765 (APEX dashboard)
+  P4:  Remote commands: start/stop_capture, load_profile, move_eaf, goto_target
+  P4:  Session summary written to log at shutdown
+
+20:41:22.502 [PAD] XInput available
+20:41:22.809 [SATMAP] 373 satellites and rocket bodies from D:\RadukCapture\satellites_omm.json
+20:41:22.810 [SATMAP] 16 up, 1 sunlit against a dark sky
+20:41:22.822 [SEEING] planet: too few frames (need 128)
+20:41:23.024 [WX] ADC now uses live air (internal): 956.1 hPa at the site (1018.6 at sea level), 9.8 C
+20:41:23.026 [OBJECT] Saturn -> Saturn
+20:41:23.043 [SHARP] pct=49.32  seeing=10.0/10  raw=493.2  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:23.572 [SHARP] pct=49.42  seeing=9.8/10  raw=494.2  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:24.088 [SHARP] pct=49.80  seeing=9.8/10  raw=498.0  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:24.589 [SHARP] pct=50.98  seeing=10.0/10  raw=509.8  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:25.097 [SHARP] pct=48.30  seeing=9.5/10  raw=483.0  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:25.658 [SHARP] pct=50.29  seeing=9.9/10  raw=502.9  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:26.168 [SHARP] pct=49.12  seeing=9.6/10  raw=491.2  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:26.716 [SHARP] pct=48.91  seeing=9.6/10  raw=489.1  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:27.124 [NEO] 48 close approaches within 0.05 au from 7 days ago to 30 ahead; tables for 20 of the nearest 20.
+20:41:27.229 [SHARP] pct=48.73  seeing=9.5/10  raw=487.3  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:27.778 [SHARP] pct=49.20  seeing=9.6/10  raw=492.0  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:28.289 [SHARP] pct=49.66  seeing=9.7/10  raw=496.6  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:28.791 [SHARP] pct=49.80  seeing=9.7/10  raw=498.0  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:28.791 [MOTION] src=MOUNT  8.63 arcsec/s  samples=2
+20:41:29.301 [SHARP] pct=48.61  seeing=9.5/10  raw=486.1  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:29.301 [MOTION] src=MOUNT  8.63 arcsec/s  samples=2
+20:41:29.811 [SHARP] pct=50.46  seeing=9.8/10  raw=504.6  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:29.811 [MOTION] src=MOUNT  8.63 arcsec/s  samples=2
+20:41:30.345 [SHARP] pct=48.35  seeing=9.4/10  raw=483.5  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:30.345 [MOTION] src=MOUNT  8.63 arcsec/s  samples=2
+20:41:30.851 [SHARP] pct=50.37  seeing=9.8/10  raw=503.7  darkest-decile-gradient=2393.7 (diagnostic, not subtracted)
+20:41:30.851 [MOTION] src=MOUNT  8.48 arcsec/s  samples=3
+20:41:31.359 [SHARP] pct=48.52  seeing=9.5/10  raw=485.2  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:31.360 [MOTION] src=MOUNT  8.48 arcsec/s  samples=3
+20:41:31.869 [SHARP] pct=49.92  seeing=9.9/10  raw=499.2  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:31.870 [MOTION] src=MOUNT  8.48 arcsec/s  samples=3
+20:41:32.389 [SHARP] pct=51.21  seeing=9.7/10  raw=512.1  darkest-decile-gradient=1978.2 (diagnostic, not subtracted)
+20:41:32.389 [MOTION] src=MOUNT  8.48 arcsec/s  samples=3
+20:41:32.839 [NEO] 1 on the map (of 20 with tables), brighter than mag 16.0
+20:41:32.896 [SHARP] pct=49.47  seeing=9.4/10  raw=494.7  darkest-decile-gradient=1978.2 (diagnostic, not subtracted)
+20:41:32.896 [MOTION] src=MOUNT  8.60 arcsec/s  samples=4
+20:41:33.426 [SHARP] pct=50.65  seeing=9.9/10  raw=506.5  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:33.426 [MOTION] src=MOUNT  8.60 arcsec/s  samples=4
+20:41:33.933 [SHARP] pct=48.18  seeing=9.4/10  raw=481.8  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:33.933 [MOTION] src=MOUNT  8.60 arcsec/s  samples=4
+20:41:34.445 [SHARP] pct=49.87  seeing=9.7/10  raw=498.7  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:34.445 [MOTION] src=MOUNT  8.60 arcsec/s  samples=4
+20:41:34.959 [SHARP] pct=50.29  seeing=9.8/10  raw=502.9  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:34.959 [MOTION] src=MOUNT  8.41 arcsec/s  samples=5
+20:41:35.477 [SHARP] pct=49.21  seeing=9.6/10  raw=492.1  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:35.477 [MOTION] src=MOUNT  8.41 arcsec/s  samples=5
+20:41:35.988 [SHARP] pct=49.75  seeing=9.7/10  raw=497.5  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:35.989 [MOTION] src=MOUNT  8.41 arcsec/s  samples=5
+20:41:36.498 [SHARP] pct=49.77  seeing=9.8/10  raw=497.7  darkest-decile-gradient=1978.2 (diagnostic, not subtracted)
+20:41:36.498 [MOTION] src=MOUNT  8.41 arcsec/s  samples=5
+20:41:37.002 [SHARP] pct=49.25  seeing=9.6/10  raw=492.5  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:37.002 [MOTION] src=MOUNT  8.44 arcsec/s  samples=5
+20:41:37.513 [SHARP] pct=47.89  seeing=9.3/10  raw=478.9  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:37.514 [MOTION] src=MOUNT  8.44 arcsec/s  samples=5
+20:41:38.028 [SHARP] pct=49.71  seeing=9.8/10  raw=497.1  darkest-decile-gradient=1978.2 (diagnostic, not subtracted)
+20:41:38.028 [MOTION] src=MOUNT  8.44 arcsec/s  samples=5
+20:41:38.549 [SHARP] pct=50.55  seeing=9.9/10  raw=505.5  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:38.549 [MOTION] src=MOUNT  8.44 arcsec/s  samples=5
+20:41:39.063 [SHARP] pct=49.29  seeing=9.6/10  raw=492.9  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:39.064 [MOTION] src=MOUNT  8.37 arcsec/s  samples=5
+20:41:39.576 [SHARP] pct=48.86  seeing=9.5/10  raw=488.6  darkest-decile-gradient=1978.2 (diagnostic, not subtracted)
+20:41:39.576 [MOTION] src=MOUNT  8.37 arcsec/s  samples=5
+20:41:40.110 [SHARP] pct=49.62  seeing=9.7/10  raw=496.2  darkest-decile-gradient=2112.3 (diagnostic, not subtracted)
+20:41:40.111 [MOTION] src=MOUNT  8.37 arcsec/s  samples=5
+20:41:40.216 [SKYMAP] GoTo: Saturn (0.5253h, 0.6042°)
+20:41:40.308 [POINT] goto Saturn at 2026-12-06T03:41:40Z: app alt 55.58 az 197.98, mount alt -0.00 az 360.00, off -55.58 alt +162.02 az (122.52 deg); target J2000 0.5253h +0.604, of date 0.5483h +0.753; LST 1.2183h
+20:41:40.308 [PROFILE] Auto-loading 'Saturn' profile for target 'Saturn'
+20:41:40.309 [PROFILE] 'Saturn': focuser left at 183878 (a GoTo does not move it; GoToMovesFocuser=0)
+20:41:40.309 [PROFILE] Applying: Saturn
+20:41:40.309 [AE] ladder now 8-25 ms, knee 25 ms, gain 182/182/570 for a 'planet' target (the profile's exposure band)
+20:41:40.310 [PROFILE] Star focus metrics off
+20:41:40.600 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+20:41:40.681 [CaptureThread] Stopped — 430 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+20:41:40.786 [RingBuffer] Allocated 64 slots x 614400 bytes = 37.5 MB
+20:41:40.786 [CaptureThread] Started (exposure=8.00ms, core=-1)
+20:41:40.786 [CaptureThread] Capture loop running — 640x480 RAW16 (614400 bytes/frame)
+20:41:40.789 [FORMAT] profile -> 640x480 @ (1600,840)  16-bit  614400 bytes/frame
+20:41:40.853 [RigConfig] Saved D:\RadukCapture\build\Release\rig.ini
+20:41:40.853 [SESSION] Saved (format change): 640x480 16-bit gain=307 exp=6.17ms gamma=81 wb=52/55 usb=92
+20:41:40.854 [PROFILE] Panel synced: gain=307 exp=6.17ms gamma=81 wb=52/55 usb=92 limit=frames/100000 prefix=Saturn
+20:41:40.854 [POINT] model GoTo: correction over 5 deg refused - [POINT] model: 1 point(s), 2 terms IA=-253.8' IE=-360.4', rms 0.0'
+20:41:40.966 [SHARP] pct=47.75  seeing=9.4/10  raw=477.5  darkest-decile-gradient=2250.8 (diagnostic, not subtracted)
+20:41:40.966 [MOTION] src=MOUNT  8.37 arcsec/s  samples=5
+20:41:41.007 [PHEMU] could not reach IMCCE's prediction service; keeping what is cached; trying again in 30 min.
+20:41:41.474 [SHARP] pct=10.09  seeing=9.8/10  raw=100.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:41.474 [MOTION] src=MOUNT  7.15 arcsec/s  samples=5
+20:41:41.854 [NexStarMount] Tracking ALT-AZ confirmed by the position poll
+20:41:41.981 [SHARP] pct=10.15  seeing=9.9/10  raw=101.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:41.981 [MOTION] src=MOUNT  7.15 arcsec/s  samples=5
+20:41:42.492 [SHARP] pct=9.94  seeing=9.5/10  raw=99.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:42.492 [MOTION] src=MOUNT  7.15 arcsec/s  samples=5
+20:41:42.997 [SHARP] pct=9.91  seeing=9.6/10  raw=99.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:42.998 [MOTION] src=MOUNT  7.15 arcsec/s  samples=5
+20:41:43.510 [ADC] alt=1.2  67.14 arcsec  band 400-700nm (UV/IR cut)
+20:41:43.519 [SHARP] pct=9.97  seeing=9.6/10  raw=99.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:43.519 [MOTION] src=MOUNT  2886.91 arcsec/s  samples=5
+20:41:44.015 [SHARP] pct=9.76  seeing=9.3/10  raw=97.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:44.015 [MOTION] src=MOUNT  2886.91 arcsec/s  samples=5
+20:41:44.525 [SHARP] pct=10.27  seeing=9.6/10  raw=102.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:44.525 [MOTION] src=MOUNT  2886.91 arcsec/s  samples=5
+20:41:45.062 [SHARP] pct=9.70  seeing=9.5/10  raw=97.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:45.063 [MOTION] src=MOUNT  2886.91 arcsec/s  samples=5
+20:41:45.581 [ADC] alt=11.1  7.01 arcsec  band 400-700nm (UV/IR cut)
+20:41:45.585 [SHARP] pct=10.42  seeing=9.9/10  raw=104.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:45.585 [MOTION] src=MOUNT  24238.42 arcsec/s  samples=5
+20:41:46.092 [SHARP] pct=10.08  seeing=9.7/10  raw=100.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:46.092 [MOTION] src=MOUNT  24238.42 arcsec/s  samples=5
+20:41:46.613 [SHARP] pct=10.42  seeing=10.0/10  raw=104.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:46.614 [MOTION] src=MOUNT  24238.42 arcsec/s  samples=5
+20:41:47.126 [SHARP] pct=9.97  seeing=9.5/10  raw=99.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:47.126 [MOTION] src=MOUNT  24238.42 arcsec/s  samples=5
+20:41:47.640 [ADC] alt=21.5  3.50 arcsec  band 400-700nm (UV/IR cut)
+20:41:47.644 [SHARP] pct=9.95  seeing=9.5/10  raw=99.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:47.644 [MOTION] src=MOUNT  24067.44 arcsec/s  samples=5
+20:41:48.151 [SHARP] pct=10.21  seeing=9.5/10  raw=102.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:48.151 [MOTION] src=MOUNT  24067.44 arcsec/s  samples=5
+20:41:48.668 [SHARP] pct=10.23  seeing=9.8/10  raw=102.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:48.668 [MOTION] src=MOUNT  24067.44 arcsec/s  samples=5
+20:41:49.174 [SHARP] pct=10.45  seeing=9.9/10  raw=104.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:49.174 [MOTION] src=MOUNT  24067.44 arcsec/s  samples=5
+20:41:49.677 [ADC] alt=31.8  2.23 arcsec  band 400-700nm (UV/IR cut)
+20:41:49.680 [SHARP] pct=10.04  seeing=9.6/10  raw=100.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:49.681 [MOTION] src=MOUNT  22029.62 arcsec/s  samples=5
+20:41:50.192 [SHARP] pct=10.07  seeing=9.8/10  raw=100.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:50.192 [MOTION] src=MOUNT  22029.62 arcsec/s  samples=5
+20:41:50.714 [SHARP] pct=10.05  seeing=9.6/10  raw=100.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:50.714 [MOTION] src=MOUNT  22029.62 arcsec/s  samples=5
+20:41:51.233 [SHARP] pct=9.90  seeing=9.2/10  raw=99.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:51.233 [MOTION] src=MOUNT  22029.62 arcsec/s  samples=5
+20:41:51.737 [ADC] alt=42.0  1.53 arcsec  band 400-700nm (UV/IR cut)
+20:41:51.741 [SHARP] pct=10.24  seeing=9.9/10  raw=102.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:51.741 [MOTION] src=MOUNT  19308.54 arcsec/s  samples=5
+20:41:52.250 [SHARP] pct=9.83  seeing=9.4/10  raw=98.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:52.250 [MOTION] src=MOUNT  19308.54 arcsec/s  samples=5
+20:41:52.759 [SHARP] pct=9.69  seeing=9.3/10  raw=96.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:52.759 [MOTION] src=MOUNT  19308.54 arcsec/s  samples=5
+20:41:53.280 [SHARP] pct=10.22  seeing=9.8/10  raw=102.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:53.281 [MOTION] src=MOUNT  19308.54 arcsec/s  samples=5
+20:41:53.788 [ADC] alt=52.2  1.07 arcsec  band 400-700nm (UV/IR cut)
+20:41:53.791 [SHARP] pct=10.09  seeing=9.7/10  raw=100.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:53.791 [MOTION] src=MOUNT  18001.83 arcsec/s  samples=5
+20:41:54.309 [SHARP] pct=9.97  seeing=9.5/10  raw=99.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:54.309 [MOTION] src=MOUNT  18001.83 arcsec/s  samples=5
+20:41:54.833 [SHARP] pct=10.68  seeing=10.0/10  raw=106.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:54.833 [MOTION] src=MOUNT  18001.83 arcsec/s  samples=5
+20:41:55.342 [SHARP] pct=10.67  seeing=10.0/10  raw=106.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:55.342 [MOTION] src=MOUNT  18001.83 arcsec/s  samples=5
+20:41:55.862 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:41:55.867 [SHARP] pct=10.34  seeing=9.9/10  raw=103.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:55.868 [MOTION] src=MOUNT  8965.47 arcsec/s  samples=5
+20:41:56.375 [SHARP] pct=10.07  seeing=9.6/10  raw=100.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:56.375 [MOTION] src=MOUNT  8965.47 arcsec/s  samples=5
+20:41:56.884 [SHARP] pct=10.28  seeing=10.0/10  raw=102.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:56.884 [MOTION] src=MOUNT  8965.47 arcsec/s  samples=5
+20:41:57.400 [SHARP] pct=10.10  seeing=9.7/10  raw=101.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:57.400 [MOTION] src=MOUNT  8965.47 arcsec/s  samples=5
+20:41:57.904 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:41:57.908 [SHARP] pct=9.97  seeing=9.5/10  raw=99.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:57.908 [MOTION] src=MOUNT  10795.63 arcsec/s  samples=5
+20:41:58.409 [SHARP] pct=9.95  seeing=9.6/10  raw=99.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:41:58.409 [MOTION] src=MOUNT  10795.63 arcsec/s  samples=5
+20:41:58.913 [SHARP] pct=9.66  seeing=9.3/10  raw=96.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:58.914 [MOTION] src=MOUNT  10795.63 arcsec/s  samples=5
+20:41:59.430 [SHARP] pct=9.59  seeing=9.1/10  raw=95.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:59.430 [MOTION] src=MOUNT  10795.63 arcsec/s  samples=5
+20:41:59.943 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:41:59.947 [SHARP] pct=10.14  seeing=9.8/10  raw=101.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:41:59.947 [MOTION] src=MOUNT  10652.80 arcsec/s  samples=5
+20:42:00.450 [SHARP] pct=10.08  seeing=9.6/10  raw=100.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:00.450 [MOTION] src=MOUNT  10652.80 arcsec/s  samples=5
+20:42:00.958 [SHARP] pct=10.03  seeing=9.6/10  raw=100.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:00.958 [MOTION] src=MOUNT  10652.80 arcsec/s  samples=5
+20:42:01.475 [SHARP] pct=10.43  seeing=10.0/10  raw=104.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:01.476 [MOTION] src=MOUNT  10652.80 arcsec/s  samples=5
+20:42:01.980 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:01.984 [SHARP] pct=10.29  seeing=9.7/10  raw=102.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:01.984 [MOTION] src=MOUNT  10756.43 arcsec/s  samples=5
+20:42:02.496 [SHARP] pct=10.31  seeing=9.9/10  raw=103.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:02.496 [MOTION] src=MOUNT  10756.43 arcsec/s  samples=5
+20:42:03.007 [SHARP] pct=9.98  seeing=9.7/10  raw=99.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:03.007 [MOTION] src=MOUNT  10756.43 arcsec/s  samples=5
+20:42:03.514 [SHARP] pct=10.11  seeing=9.4/10  raw=101.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:03.514 [MOTION] src=MOUNT  10756.43 arcsec/s  samples=5
+20:42:04.030 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:04.033 [SHARP] pct=10.17  seeing=9.5/10  raw=101.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:04.034 [MOTION] src=MOUNT  10523.43 arcsec/s  samples=5
+20:42:04.540 [SHARP] pct=10.39  seeing=9.9/10  raw=103.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:04.540 [MOTION] src=MOUNT  10523.43 arcsec/s  samples=5
+20:42:05.041 [SHARP] pct=10.47  seeing=9.9/10  raw=104.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:05.041 [MOTION] src=MOUNT  10523.43 arcsec/s  samples=5
+20:42:05.563 [SHARP] pct=9.79  seeing=9.5/10  raw=97.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:05.563 [MOTION] src=MOUNT  10523.43 arcsec/s  samples=5
+20:42:06.070 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:06.074 [SHARP] pct=10.11  seeing=9.7/10  raw=101.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:06.074 [MOTION] src=MOUNT  10645.32 arcsec/s  samples=5
+20:42:06.596 [SHARP] pct=10.10  seeing=9.6/10  raw=101.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:06.596 [MOTION] src=MOUNT  10645.32 arcsec/s  samples=5
+20:42:07.109 [SHARP] pct=10.48  seeing=10.0/10  raw=104.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:07.109 [MOTION] src=MOUNT  10645.32 arcsec/s  samples=5
+20:42:07.625 [SHARP] pct=10.01  seeing=9.8/10  raw=100.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:07.625 [MOTION] src=MOUNT  10645.32 arcsec/s  samples=5
+20:42:08.138 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:08.142 [SHARP] pct=9.90  seeing=9.6/10  raw=99.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:08.142 [MOTION] src=MOUNT  10489.91 arcsec/s  samples=5
+20:42:08.664 [SHARP] pct=10.22  seeing=9.8/10  raw=102.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:08.664 [MOTION] src=MOUNT  10489.91 arcsec/s  samples=5
+20:42:09.180 [SHARP] pct=10.19  seeing=9.8/10  raw=101.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:09.180 [MOTION] src=MOUNT  10489.91 arcsec/s  samples=5
+20:42:09.691 [SHARP] pct=9.77  seeing=9.4/10  raw=97.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:09.692 [MOTION] src=MOUNT  10489.91 arcsec/s  samples=5
+20:42:10.205 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:10.208 [SHARP] pct=10.25  seeing=9.7/10  raw=102.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:10.209 [MOTION] src=MOUNT  10657.39 arcsec/s  samples=5
+20:42:10.716 [SHARP] pct=10.48  seeing=9.8/10  raw=104.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:10.716 [MOTION] src=MOUNT  10657.39 arcsec/s  samples=5
+20:42:11.224 [SHARP] pct=10.19  seeing=9.9/10  raw=101.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:11.224 [MOTION] src=MOUNT  10657.39 arcsec/s  samples=5
+20:42:11.734 [SHARP] pct=10.18  seeing=9.7/10  raw=101.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:11.734 [MOTION] src=MOUNT  10657.39 arcsec/s  samples=5
+20:42:12.238 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:12.241 [SHARP] pct=10.59  seeing=10.0/10  raw=105.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:12.241 [MOTION] src=MOUNT  10782.87 arcsec/s  samples=5
+20:42:12.763 [SHARP] pct=10.29  seeing=9.9/10  raw=102.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:12.763 [MOTION] src=MOUNT  10782.87 arcsec/s  samples=5
+20:42:13.280 [SHARP] pct=10.12  seeing=9.6/10  raw=101.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:13.280 [MOTION] src=MOUNT  10782.87 arcsec/s  samples=5
+20:42:13.782 [SHARP] pct=9.75  seeing=9.3/10  raw=97.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:13.782 [MOTION] src=MOUNT  10782.87 arcsec/s  samples=5
+20:42:14.289 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:14.292 [SHARP] pct=10.11  seeing=9.7/10  raw=101.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:14.292 [MOTION] src=MOUNT  10583.39 arcsec/s  samples=5
+20:42:14.808 [SHARP] pct=9.85  seeing=9.6/10  raw=98.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:14.808 [MOTION] src=MOUNT  10583.39 arcsec/s  samples=5
+20:42:15.321 [SHARP] pct=9.71  seeing=9.4/10  raw=97.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:15.321 [MOTION] src=MOUNT  10583.39 arcsec/s  samples=5
+20:42:15.825 [SHARP] pct=9.82  seeing=9.3/10  raw=98.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:15.825 [MOTION] src=MOUNT  10583.39 arcsec/s  samples=5
+20:42:16.326 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:16.330 [SHARP] pct=10.32  seeing=10.0/10  raw=103.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:16.330 [MOTION] src=MOUNT  10704.06 arcsec/s  samples=5
+20:42:16.842 [SHARP] pct=10.05  seeing=9.5/10  raw=100.5  darkest-decile-gradient=371.5 (diagnostic, not subtracted)
+20:42:16.842 [MOTION] src=MOUNT  10704.06 arcsec/s  samples=5
+20:42:17.343 [SHARP] pct=10.30  seeing=9.9/10  raw=103.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:17.343 [MOTION] src=MOUNT  10704.06 arcsec/s  samples=5
+20:42:17.866 [SHARP] pct=9.58  seeing=9.2/10  raw=95.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:17.867 [MOTION] src=MOUNT  10704.06 arcsec/s  samples=5
+20:42:18.371 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:18.375 [SHARP] pct=9.87  seeing=9.4/10  raw=98.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:18.375 [MOTION] src=MOUNT  10560.58 arcsec/s  samples=5
+20:42:18.891 [SHARP] pct=9.90  seeing=9.4/10  raw=99.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:18.892 [MOTION] src=MOUNT  10560.58 arcsec/s  samples=5
+20:42:19.413 [SHARP] pct=9.91  seeing=9.5/10  raw=99.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:19.413 [MOTION] src=MOUNT  10560.58 arcsec/s  samples=5
+20:42:19.925 [SHARP] pct=9.91  seeing=9.5/10  raw=99.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:19.925 [MOTION] src=MOUNT  10560.58 arcsec/s  samples=5
+20:42:20.438 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:20.442 [SHARP] pct=10.06  seeing=9.6/10  raw=100.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:20.442 [MOTION] src=MOUNT  360032.34 arcsec/s  samples=5
+20:42:20.952 [SHARP] pct=10.09  seeing=9.7/10  raw=100.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:20.953 [MOTION] src=MOUNT  360032.34 arcsec/s  samples=5
+20:42:21.458 [SHARP] pct=9.76  seeing=9.2/10  raw=97.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:21.458 [MOTION] src=MOUNT  360032.34 arcsec/s  samples=5
+20:42:21.967 [SHARP] pct=10.26  seeing=10.0/10  raw=102.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:21.967 [MOTION] src=MOUNT  360032.34 arcsec/s  samples=5
+20:42:22.471 [ADC] alt=53.8  1.01 arcsec  band 400-700nm (UV/IR cut)
+20:42:22.475 [SHARP] pct=10.38  seeing=10.0/10  raw=103.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:22.475 [MOTION] src=MOUNT  10715.99 arcsec/s  samples=5
+20:42:22.984 [SHARP] pct=10.34  seeing=9.7/10  raw=103.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:22.984 [MOTION] src=MOUNT  10715.99 arcsec/s  samples=5
+20:42:23.485 [SHARP] pct=10.31  seeing=9.5/10  raw=103.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:23.486 [MOTION] src=MOUNT  10715.99 arcsec/s  samples=5
+20:42:24.000 [SHARP] pct=10.30  seeing=9.9/10  raw=103.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:24.000 [MOTION] src=MOUNT  10715.99 arcsec/s  samples=5
+20:42:24.508 [GOTO] Slew to 'Saturn' complete — starting acquisition in 3s
+20:42:24.599 [POINT] arrive Saturn at 2026-12-06T03:42:24Z: app alt 55.53 az 198.30, mount alt 55.54 az 198.30, off +0.00 alt +0.00 az (0.00 deg); target J2000 0.5253h +0.604, of date 0.5483h +0.753; LST 1.2306h
+20:42:24.599 [CentroidTracker] Reset -> OFF
+20:42:24.602 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:24.606 [SHARP] pct=9.77  seeing=9.4/10  raw=97.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:24.606 [MOTION] src=MOUNT  9076.78 arcsec/s  samples=5
+20:42:25.032 [SHARP] pct=10.29  seeing=10.0/10  raw=102.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:25.032 [MOTION] src=MOUNT  9076.78 arcsec/s  samples=5
+20:42:25.547 [SHARP] pct=10.17  seeing=9.6/10  raw=101.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:25.547 [MOTION] src=MOUNT  9076.78 arcsec/s  samples=5
+20:42:26.067 [SHARP] pct=9.93  seeing=9.6/10  raw=99.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:26.067 [MOTION] src=MOUNT  9076.78 arcsec/s  samples=5
+20:42:26.576 [SHARP] pct=10.12  seeing=9.8/10  raw=101.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:26.576 [MOTION] src=MOUNT  9076.78 arcsec/s  samples=5
+20:42:27.078 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:27.081 [SHARP] pct=10.02  seeing=9.4/10  raw=100.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:27.081 [MOTION] src=MOUNT  757.20 arcsec/s  samples=5
+20:42:27.155 [CaptureThread] Stopped — 7428 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+20:42:27.249 [RingBuffer] Allocated 64 slots x 16588800 bytes = 1012.5 MB
+20:42:27.249 [CaptureThread] Started (exposure=8.00ms, core=-1)
+20:42:27.249 [CaptureThread] Capture loop running — 3840x2160 RAW16 (16588800 bytes/frame)
+20:42:27.254 [FORMAT] resolution button -> 3840x2160 @ (0,0)  16-bit  16588800 bytes/frame
+20:42:27.316 [RigConfig] Saved D:\RadukCapture\build\Release\rig.ini
+20:42:27.316 [SESSION] Saved (format change): 3840x2160 16-bit gain=307 exp=6.17ms gamma=81 wb=52/55 usb=92
+20:42:27.625 [SHARP] pct=10.13  seeing=9.5/10  raw=101.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:27.625 [MOTION] src=MOUNT  757.20 arcsec/s  samples=5
+20:42:27.628 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+20:42:27.628 [CentroidTracker] Stage -> SEARCHING
+20:42:27.629 [CentroidTracker] Correction thread running
+20:42:28.160 [SHARP] pct=10.36  seeing=10.0/10  raw=103.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:28.160 [MOTION] src=MOUNT  757.20 arcsec/s  samples=5
+20:42:28.710 [SHARP] pct=10.31  seeing=9.9/10  raw=103.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:28.710 [MOTION] src=MOUNT  757.20 arcsec/s  samples=5
+20:42:29.238 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:29.242 [SHARP] pct=10.54  seeing=10.0/10  raw=105.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:29.242 [MOTION] src=MOUNT  7.86 arcsec/s  samples=5
+20:42:29.773 [SHARP] pct=9.82  seeing=9.3/10  raw=98.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:29.773 [MOTION] src=MOUNT  7.86 arcsec/s  samples=5
+20:42:30.305 [SHARP] pct=10.64  seeing=10.0/10  raw=106.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:30.306 [MOTION] src=MOUNT  7.86 arcsec/s  samples=5
+20:42:30.848 [SHARP] pct=10.56  seeing=9.9/10  raw=105.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:30.848 [MOTION] src=MOUNT  7.86 arcsec/s  samples=5
+20:42:31.354 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:31.359 [SHARP] pct=10.09  seeing=9.5/10  raw=100.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:31.359 [MOTION] src=MOUNT  6.67 arcsec/s  samples=5
+20:42:31.867 [SHARP] pct=10.16  seeing=9.7/10  raw=101.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:31.867 [MOTION] src=MOUNT  6.67 arcsec/s  samples=5
+20:42:32.385 [SHARP] pct=10.30  seeing=9.8/10  raw=103.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:32.385 [MOTION] src=MOUNT  6.67 arcsec/s  samples=5
+20:42:32.895 [SHARP] pct=10.01  seeing=9.6/10  raw=100.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:32.895 [MOTION] src=MOUNT  6.67 arcsec/s  samples=5
+20:42:33.401 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:33.405 [SHARP] pct=10.28  seeing=9.8/10  raw=102.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:33.406 [MOTION] src=MOUNT  6.87 arcsec/s  samples=5
+20:42:33.912 [SHARP] pct=10.50  seeing=10.0/10  raw=105.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:33.912 [MOTION] src=MOUNT  6.87 arcsec/s  samples=5
+20:42:34.423 [SHARP] pct=10.18  seeing=9.7/10  raw=101.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:34.423 [MOTION] src=MOUNT  6.87 arcsec/s  samples=5
+20:42:34.931 [SHARP] pct=9.74  seeing=9.5/10  raw=97.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:34.931 [MOTION] src=MOUNT  6.87 arcsec/s  samples=5
+20:42:35.440 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:35.444 [SHARP] pct=10.03  seeing=9.8/10  raw=100.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:35.444 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:42:35.950 [SHARP] pct=10.25  seeing=9.6/10  raw=102.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:35.950 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:42:36.459 [SHARP] pct=10.53  seeing=9.8/10  raw=105.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:36.460 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:42:36.965 [SHARP] pct=9.87  seeing=9.4/10  raw=98.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:36.966 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:42:37.475 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:37.478 [SHARP] pct=10.52  seeing=10.0/10  raw=105.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:37.478 [MOTION] src=MOUNT  6.71 arcsec/s  samples=5
+20:42:37.987 [SHARP] pct=10.16  seeing=9.7/10  raw=101.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:37.987 [MOTION] src=MOUNT  6.71 arcsec/s  samples=5
+20:42:38.502 [SHARP] pct=9.77  seeing=9.4/10  raw=97.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:38.502 [MOTION] src=MOUNT  6.71 arcsec/s  samples=5
+20:42:39.008 [SHARP] pct=9.70  seeing=9.2/10  raw=97.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:39.008 [MOTION] src=MOUNT  6.71 arcsec/s  samples=5
+20:42:39.521 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:39.525 [SHARP] pct=10.34  seeing=9.7/10  raw=103.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:39.525 [MOTION] src=MOUNT  6.39 arcsec/s  samples=5
+20:42:40.036 [SHARP] pct=10.18  seeing=9.7/10  raw=101.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:40.036 [MOTION] src=MOUNT  6.39 arcsec/s  samples=5
+20:42:40.545 [SHARP] pct=9.92  seeing=9.5/10  raw=99.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:40.545 [MOTION] src=MOUNT  6.39 arcsec/s  samples=5
+20:42:41.053 [SHARP] pct=9.95  seeing=9.6/10  raw=99.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:41.053 [MOTION] src=MOUNT  6.39 arcsec/s  samples=5
+20:42:41.558 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:41.562 [SHARP] pct=10.37  seeing=9.9/10  raw=103.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:41.562 [MOTION] src=MOUNT  6.90 arcsec/s  samples=5
+20:42:42.070 [SHARP] pct=9.73  seeing=9.3/10  raw=97.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:42.070 [MOTION] src=MOUNT  6.90 arcsec/s  samples=5
+20:42:42.572 [SHARP] pct=9.82  seeing=9.3/10  raw=98.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:42.572 [MOTION] src=MOUNT  6.90 arcsec/s  samples=5
+20:42:43.092 [SHARP] pct=10.47  seeing=9.8/10  raw=104.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:43.092 [MOTION] src=MOUNT  6.90 arcsec/s  samples=5
+20:42:43.591 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:43.595 [SHARP] pct=10.62  seeing=9.9/10  raw=106.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:43.595 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:42:44.109 [SHARP] pct=10.51  seeing=9.9/10  raw=105.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:44.110 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:42:44.606 [GOTO] GoTo to Saturn finished, but it is not in the frame. If the mount or tube moved since the hand control was last aligned, its alignment is stale: power-cycle the mount and run Quick Align.
+20:42:44.616 [SHARP] pct=10.26  seeing=9.8/10  raw=102.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:44.616 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:42:45.144 [SHARP] pct=9.77  seeing=9.4/10  raw=97.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:45.144 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:42:45.643 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:45.647 [SHARP] pct=10.04  seeing=9.7/10  raw=100.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:45.647 [MOTION] src=MOUNT  6.16 arcsec/s  samples=5
+20:42:46.162 [SHARP] pct=10.34  seeing=9.7/10  raw=103.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:46.162 [MOTION] src=MOUNT  6.16 arcsec/s  samples=5
+20:42:46.665 [SHARP] pct=9.91  seeing=9.4/10  raw=99.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:46.665 [MOTION] src=MOUNT  6.16 arcsec/s  samples=5
+20:42:47.182 [SHARP] pct=10.43  seeing=9.9/10  raw=104.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:47.182 [MOTION] src=MOUNT  6.16 arcsec/s  samples=5
+20:42:47.679 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:47.683 [SHARP] pct=10.10  seeing=9.7/10  raw=101.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:47.683 [MOTION] src=MOUNT  6.95 arcsec/s  samples=5
+20:42:48.198 [SHARP] pct=10.29  seeing=9.6/10  raw=102.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:48.198 [MOTION] src=MOUNT  6.95 arcsec/s  samples=5
+20:42:48.700 [SHARP] pct=10.02  seeing=9.4/10  raw=100.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:48.701 [MOTION] src=MOUNT  6.95 arcsec/s  samples=5
+20:42:49.216 [SHARP] pct=9.85  seeing=9.5/10  raw=98.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:49.216 [MOTION] src=MOUNT  6.95 arcsec/s  samples=5
+20:42:49.714 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:49.718 [SHARP] pct=10.32  seeing=9.9/10  raw=103.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:49.718 [MOTION] src=MOUNT  6.43 arcsec/s  samples=5
+20:42:49.827 [SATMAP] 17 up, 1 sunlit against a dark sky
+20:42:50.237 [SHARP] pct=10.12  seeing=9.8/10  raw=101.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:50.237 [MOTION] src=MOUNT  6.43 arcsec/s  samples=5
+20:42:50.739 [SHARP] pct=10.02  seeing=9.7/10  raw=100.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:50.739 [MOTION] src=MOUNT  6.43 arcsec/s  samples=5
+20:42:51.254 [SHARP] pct=10.02  seeing=9.6/10  raw=100.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:51.254 [MOTION] src=MOUNT  6.43 arcsec/s  samples=5
+20:42:51.756 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:51.760 [SHARP] pct=10.37  seeing=9.9/10  raw=103.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:51.760 [MOTION] src=MOUNT  6.83 arcsec/s  samples=5
+20:42:52.274 [SHARP] pct=10.41  seeing=10.0/10  raw=104.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:52.274 [MOTION] src=MOUNT  6.83 arcsec/s  samples=5
+20:42:52.781 [SHARP] pct=10.47  seeing=10.0/10  raw=104.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:52.781 [MOTION] src=MOUNT  6.83 arcsec/s  samples=5
+20:42:53.302 [SHARP] pct=9.82  seeing=9.4/10  raw=98.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:53.302 [MOTION] src=MOUNT  6.83 arcsec/s  samples=5
+20:42:53.800 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:53.803 [SHARP] pct=9.65  seeing=9.3/10  raw=96.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:53.803 [MOTION] src=MOUNT  6.84 arcsec/s  samples=5
+20:42:54.316 [SHARP] pct=10.26  seeing=9.8/10  raw=102.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:54.317 [MOTION] src=MOUNT  6.84 arcsec/s  samples=5
+20:42:54.820 [SHARP] pct=9.64  seeing=9.3/10  raw=96.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:54.820 [MOTION] src=MOUNT  6.84 arcsec/s  samples=5
+20:42:55.336 [SHARP] pct=10.07  seeing=9.6/10  raw=100.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:55.336 [MOTION] src=MOUNT  6.84 arcsec/s  samples=5
+20:42:55.835 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:55.839 [SHARP] pct=10.39  seeing=9.8/10  raw=103.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:55.840 [MOTION] src=MOUNT  6.70 arcsec/s  samples=5
+20:42:56.356 [SHARP] pct=10.22  seeing=9.7/10  raw=102.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:56.356 [MOTION] src=MOUNT  6.70 arcsec/s  samples=5
+20:42:56.858 [SHARP] pct=9.63  seeing=9.2/10  raw=96.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:56.858 [MOTION] src=MOUNT  6.70 arcsec/s  samples=5
+20:42:57.376 [SHARP] pct=10.16  seeing=9.7/10  raw=101.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:57.376 [MOTION] src=MOUNT  6.70 arcsec/s  samples=5
+20:42:57.886 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:57.890 [SHARP] pct=10.78  seeing=10.0/10  raw=107.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:57.890 [MOTION] src=MOUNT  6.37 arcsec/s  samples=5
+20:42:58.421 [SHARP] pct=10.07  seeing=9.4/10  raw=100.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:58.421 [MOTION] src=MOUNT  6.37 arcsec/s  samples=5
+20:42:58.944 [SHARP] pct=10.43  seeing=9.7/10  raw=104.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:58.944 [MOTION] src=MOUNT  6.37 arcsec/s  samples=5
+20:42:59.488 [SHARP] pct=10.06  seeing=9.6/10  raw=100.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:42:59.488 [MOTION] src=MOUNT  6.37 arcsec/s  samples=5
+20:42:59.993 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:42:59.997 [SHARP] pct=10.22  seeing=9.9/10  raw=102.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:42:59.997 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:43:00.514 [SHARP] pct=10.01  seeing=9.5/10  raw=100.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:00.515 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:43:01.027 [SHARP] pct=10.38  seeing=9.9/10  raw=103.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:01.027 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:43:01.397 [SKYMAP] GoTo: Saturn (0.5253h, 0.6042°)
+20:43:01.480 [POINT] goto Saturn at 2026-12-06T03:43:01Z: app alt 55.49 az 198.56, mount alt 55.50 az 198.56, off +0.00 alt -0.00 az (0.00 deg); target J2000 0.5253h +0.604, of date 0.5483h +0.753; LST 1.2409h
+20:43:01.481 [POINT] model GoTo: correction over 5 deg refused - [POINT] model: 1 point(s), 2 terms IA=-253.8' IE=-360.4', rms 0.0'
+20:43:01.481 [CentroidTracker] Mount yielded: a GoTo started
+20:43:01.621 [ACQ] Centroid lost — resetting to Off
+20:43:01.672 [CentroidTracker] Correction thread stopped
+20:43:01.673 [CentroidTracker] Reset -> OFF
+20:43:01.679 [SHARP] pct=10.06  seeing=9.7/10  raw=100.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:01.679 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:43:02.142 [SHARP] pct=10.74  seeing=10.0/10  raw=107.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:02.143 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:43:02.649 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:02.653 [SHARP] pct=10.14  seeing=9.5/10  raw=101.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:02.653 [MOTION] src=MOUNT  5.16 arcsec/s  samples=5
+20:43:03.191 [SHARP] pct=10.34  seeing=9.7/10  raw=103.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:03.191 [MOTION] src=MOUNT  5.16 arcsec/s  samples=5
+20:43:03.698 [SHARP] pct=10.38  seeing=9.9/10  raw=103.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:03.699 [MOTION] src=MOUNT  5.16 arcsec/s  samples=5
+20:43:04.214 [SHARP] pct=9.85  seeing=9.4/10  raw=98.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:04.214 [MOTION] src=MOUNT  5.16 arcsec/s  samples=5
+20:43:04.717 [ADC] alt=51.8  1.09 arcsec  band 400-700nm (UV/IR cut)
+20:43:04.721 [SHARP] pct=9.73  seeing=9.3/10  raw=97.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:04.721 [MOTION] src=MOUNT  19747.49 arcsec/s  samples=5
+20:43:05.231 [SHARP] pct=10.18  seeing=9.7/10  raw=101.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:05.231 [MOTION] src=MOUNT  19747.49 arcsec/s  samples=5
+20:43:05.737 [SHARP] pct=9.76  seeing=9.3/10  raw=97.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:05.737 [MOTION] src=MOUNT  19747.49 arcsec/s  samples=5
+20:43:06.250 [SHARP] pct=9.93  seeing=9.4/10  raw=99.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:06.250 [MOTION] src=MOUNT  19747.49 arcsec/s  samples=5
+20:43:06.753 [ADC] alt=52.7  1.05 arcsec  band 400-700nm (UV/IR cut)
+20:43:06.756 [SHARP] pct=9.83  seeing=9.5/10  raw=98.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:06.756 [MOTION] src=MOUNT  5599.72 arcsec/s  samples=5
+20:43:07.270 [SHARP] pct=9.97  seeing=9.4/10  raw=99.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:07.271 [MOTION] src=MOUNT  5599.72 arcsec/s  samples=5
+20:43:07.779 [SHARP] pct=9.85  seeing=9.3/10  raw=98.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:07.779 [MOTION] src=MOUNT  5599.72 arcsec/s  samples=5
+20:43:08.283 [GOTO] Slew to 'Saturn' complete — starting acquisition in 3s
+20:43:08.370 [POINT] arrive Saturn at 2026-12-06T03:43:08Z: app alt 55.48 az 198.61, mount alt 55.49 az 198.61, off +0.00 alt +0.00 az (0.00 deg); target J2000 0.5253h +0.604, of date 0.5483h +0.753; LST 1.2428h
+20:43:08.371 [CentroidTracker] Reset -> OFF
+20:43:08.377 [SHARP] pct=9.84  seeing=9.4/10  raw=98.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:08.377 [MOTION] src=MOUNT  5599.72 arcsec/s  samples=5
+20:43:08.834 [SHARP] pct=9.83  seeing=9.4/10  raw=98.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:08.834 [MOTION] src=MOUNT  5599.72 arcsec/s  samples=5
+20:43:09.342 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:09.345 [SHARP] pct=10.23  seeing=9.7/10  raw=102.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:09.345 [MOTION] src=MOUNT  11045.31 arcsec/s  samples=5
+20:43:09.852 [SHARP] pct=10.09  seeing=9.6/10  raw=100.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:09.852 [MOTION] src=MOUNT  11045.31 arcsec/s  samples=5
+20:43:10.372 [SHARP] pct=9.95  seeing=9.5/10  raw=99.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:10.372 [MOTION] src=MOUNT  11045.31 arcsec/s  samples=5
+20:43:10.883 [SHARP] pct=10.55  seeing=9.9/10  raw=105.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:10.883 [MOTION] src=MOUNT  11045.31 arcsec/s  samples=5
+20:43:11.400 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:11.404 [SHARP] pct=10.14  seeing=9.5/10  raw=101.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:11.406 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+20:43:11.406 [CentroidTracker] Stage -> SEARCHING
+20:43:11.406 [CentroidTracker] Correction thread running
+20:43:11.917 [SHARP] pct=10.11  seeing=9.5/10  raw=101.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:12.434 [SHARP] pct=10.30  seeing=9.8/10  raw=103.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:12.943 [SHARP] pct=9.98  seeing=9.4/10  raw=99.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:13.478 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:13.482 [SHARP] pct=10.48  seeing=9.8/10  raw=104.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:13.482 [MOTION] src=MOUNT  419.24 arcsec/s  samples=5
+20:43:14.002 [SHARP] pct=10.39  seeing=9.7/10  raw=103.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:14.002 [MOTION] src=MOUNT  419.24 arcsec/s  samples=5
+20:43:14.522 [SHARP] pct=10.38  seeing=9.9/10  raw=103.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:14.522 [MOTION] src=MOUNT  419.24 arcsec/s  samples=5
+20:43:15.035 [SHARP] pct=10.23  seeing=9.8/10  raw=102.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:15.035 [MOTION] src=MOUNT  419.24 arcsec/s  samples=5
+20:43:15.552 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:15.556 [SHARP] pct=9.77  seeing=9.4/10  raw=97.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:16.068 [SHARP] pct=9.73  seeing=9.3/10  raw=97.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:16.588 [SHARP] pct=10.14  seeing=9.6/10  raw=101.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:17.108 [SHARP] pct=9.85  seeing=9.3/10  raw=98.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:17.623 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:17.627 [SHARP] pct=10.36  seeing=9.9/10  raw=103.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:17.627 [MOTION] src=MOUNT  13.22 arcsec/s  samples=5
+20:43:18.145 [SHARP] pct=10.04  seeing=9.6/10  raw=100.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:18.145 [MOTION] src=MOUNT  13.22 arcsec/s  samples=5
+20:43:18.656 [SHARP] pct=10.13  seeing=9.6/10  raw=101.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:18.656 [MOTION] src=MOUNT  13.22 arcsec/s  samples=5
+20:43:19.169 [SHARP] pct=10.21  seeing=9.9/10  raw=102.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:19.169 [MOTION] src=MOUNT  13.22 arcsec/s  samples=5
+20:43:19.677 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:19.680 [SHARP] pct=9.80  seeing=9.3/10  raw=98.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:20.196 [SHARP] pct=10.23  seeing=9.7/10  raw=102.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:20.698 [SHARP] pct=10.36  seeing=9.8/10  raw=103.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:21.214 [SHARP] pct=10.35  seeing=9.8/10  raw=103.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:21.719 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:21.722 [SHARP] pct=9.91  seeing=9.4/10  raw=99.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:21.722 [MOTION] src=MOUNT  13.29 arcsec/s  samples=5
+20:43:22.239 [SHARP] pct=10.03  seeing=9.3/10  raw=100.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:22.239 [MOTION] src=MOUNT  13.29 arcsec/s  samples=5
+20:43:22.749 [SHARP] pct=9.97  seeing=9.3/10  raw=99.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:22.749 [MOTION] src=MOUNT  13.29 arcsec/s  samples=5
+20:43:23.267 [SHARP] pct=10.27  seeing=9.8/10  raw=102.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:23.267 [MOTION] src=MOUNT  13.29 arcsec/s  samples=5
+20:43:23.775 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:23.779 [SHARP] pct=10.10  seeing=9.6/10  raw=101.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:23.779 [MOTION] src=MOUNT  6.29 arcsec/s  samples=5
+20:43:24.299 [SHARP] pct=10.09  seeing=9.4/10  raw=100.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:24.299 [MOTION] src=MOUNT  6.29 arcsec/s  samples=5
+20:43:24.804 [SHARP] pct=10.55  seeing=9.8/10  raw=105.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:24.804 [MOTION] src=MOUNT  6.29 arcsec/s  samples=5
+20:43:25.320 [SHARP] pct=10.04  seeing=9.6/10  raw=100.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:25.321 [MOTION] src=MOUNT  6.29 arcsec/s  samples=5
+20:43:25.830 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:25.834 [SHARP] pct=10.09  seeing=9.6/10  raw=100.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:25.834 [MOTION] src=MOUNT  6.64 arcsec/s  samples=5
+20:43:25.892 [REPORT] opened from the REPORT button
+20:43:25.899 [REPORT] window shown at 640,220 (640x640)
+20:43:26.365 [SHARP] pct=10.19  seeing=9.7/10  raw=101.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:26.365 [MOTION] src=MOUNT  6.64 arcsec/s  samples=5
+20:43:26.873 [SHARP] pct=10.59  seeing=10.0/10  raw=105.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:26.873 [MOTION] src=MOUNT  6.64 arcsec/s  samples=5
+20:43:27.406 [SHARP] pct=10.41  seeing=9.8/10  raw=104.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:27.406 [MOTION] src=MOUNT  6.64 arcsec/s  samples=5
+20:43:27.907 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:27.911 [SHARP] pct=10.38  seeing=9.8/10  raw=103.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:27.911 [MOTION] src=MOUNT  6.46 arcsec/s  samples=5
+20:43:28.415 [GOTO] GoTo to Saturn finished, but it is not in the frame - the second GoTo in a row to miss. The mount's alignment is almost certainly stale: power-cycle the mount, level the tube, point it north and run Quick Align on the hand control.
+20:43:28.435 [SHARP] pct=10.10  seeing=9.8/10  raw=101.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:28.435 [MOTION] src=MOUNT  6.46 arcsec/s  samples=5
+20:43:28.943 [SHARP] pct=10.10  seeing=9.7/10  raw=101.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:28.943 [MOTION] src=MOUNT  6.46 arcsec/s  samples=5
+20:43:29.458 [SHARP] pct=10.11  seeing=9.6/10  raw=101.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:29.458 [MOTION] src=MOUNT  6.46 arcsec/s  samples=5
+20:43:29.968 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:29.972 [SHARP] pct=10.12  seeing=9.6/10  raw=101.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:29.973 [MOTION] src=MOUNT  6.59 arcsec/s  samples=5
+20:43:30.490 [SHARP] pct=10.03  seeing=9.6/10  raw=100.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:30.490 [MOTION] src=MOUNT  6.59 arcsec/s  samples=5
+20:43:31.002 [SHARP] pct=10.62  seeing=10.0/10  raw=106.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:31.002 [MOTION] src=MOUNT  6.59 arcsec/s  samples=5
+20:43:31.518 [SHARP] pct=10.29  seeing=9.7/10  raw=102.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:31.518 [MOTION] src=MOUNT  6.59 arcsec/s  samples=5
+20:43:32.022 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:32.026 [SHARP] pct=10.09  seeing=9.5/10  raw=100.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:32.026 [MOTION] src=MOUNT  6.87 arcsec/s  samples=5
+20:43:32.545 [SHARP] pct=10.08  seeing=9.7/10  raw=100.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:32.545 [MOTION] src=MOUNT  6.87 arcsec/s  samples=5
+20:43:33.058 [SHARP] pct=9.94  seeing=9.5/10  raw=99.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:33.059 [MOTION] src=MOUNT  6.87 arcsec/s  samples=5
+20:43:33.579 [SHARP] pct=9.82  seeing=9.3/10  raw=98.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:33.579 [MOTION] src=MOUNT  6.87 arcsec/s  samples=5
+20:43:34.080 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:34.084 [SHARP] pct=10.35  seeing=9.7/10  raw=103.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:34.084 [MOTION] src=MOUNT  6.30 arcsec/s  samples=5
+20:43:34.597 [SHARP] pct=10.00  seeing=9.3/10  raw=100.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:34.597 [MOTION] src=MOUNT  6.30 arcsec/s  samples=5
+20:43:35.108 [SHARP] pct=10.14  seeing=9.5/10  raw=101.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:35.108 [MOTION] src=MOUNT  6.30 arcsec/s  samples=5
+20:43:35.621 [SHARP] pct=10.25  seeing=9.9/10  raw=102.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:35.621 [MOTION] src=MOUNT  6.30 arcsec/s  samples=5
+20:43:36.135 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:36.139 [SHARP] pct=10.21  seeing=9.8/10  raw=102.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:36.139 [MOTION] src=MOUNT  6.96 arcsec/s  samples=5
+20:43:36.661 [SHARP] pct=10.01  seeing=9.5/10  raw=100.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:36.661 [MOTION] src=MOUNT  6.96 arcsec/s  samples=5
+20:43:37.175 [SHARP] pct=10.34  seeing=9.8/10  raw=103.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:37.175 [MOTION] src=MOUNT  6.96 arcsec/s  samples=5
+20:43:37.689 [SHARP] pct=10.25  seeing=9.7/10  raw=102.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:37.689 [MOTION] src=MOUNT  6.96 arcsec/s  samples=5
+20:43:38.200 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:38.204 [SHARP] pct=9.91  seeing=9.4/10  raw=99.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:38.204 [MOTION] src=MOUNT  6.30 arcsec/s  samples=5
+20:43:38.722 [SHARP] pct=10.01  seeing=9.5/10  raw=100.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:38.722 [MOTION] src=MOUNT  6.30 arcsec/s  samples=5
+20:43:39.232 [SHARP] pct=9.99  seeing=9.6/10  raw=99.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:39.232 [MOTION] src=MOUNT  6.30 arcsec/s  samples=5
+20:43:39.741 [SHARP] pct=9.75  seeing=9.4/10  raw=97.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:39.741 [MOTION] src=MOUNT  6.30 arcsec/s  samples=5
+20:43:40.254 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:40.258 [SHARP] pct=9.90  seeing=9.6/10  raw=99.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:40.258 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:43:40.763 [SHARP] pct=9.98  seeing=9.6/10  raw=99.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:40.763 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:43:41.277 [SHARP] pct=10.22  seeing=9.7/10  raw=102.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:41.277 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:43:41.783 [SHARP] pct=9.80  seeing=9.4/10  raw=98.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:41.784 [MOTION] src=MOUNT  6.81 arcsec/s  samples=5
+20:43:42.295 [ADC] alt=55.5  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:42.299 [SHARP] pct=9.91  seeing=9.6/10  raw=99.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:42.299 [MOTION] src=MOUNT  6.39 arcsec/s  samples=5
+20:43:42.809 [SHARP] pct=10.28  seeing=9.9/10  raw=102.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:42.809 [MOTION] src=MOUNT  6.39 arcsec/s  samples=5
+20:43:43.327 [SHARP] pct=9.62  seeing=9.3/10  raw=96.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:43.327 [MOTION] src=MOUNT  6.39 arcsec/s  samples=5
+20:43:43.835 [SHARP] pct=10.01  seeing=9.6/10  raw=100.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:43.835 [MOTION] src=MOUNT  6.39 arcsec/s  samples=5
+20:43:44.352 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:44.356 [SHARP] pct=9.91  seeing=9.5/10  raw=99.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:44.356 [MOTION] src=MOUNT  6.40 arcsec/s  samples=5
+20:43:44.865 [SHARP] pct=9.94  seeing=9.5/10  raw=99.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:44.866 [MOTION] src=MOUNT  6.40 arcsec/s  samples=5
+20:43:45.387 [SHARP] pct=10.15  seeing=9.7/10  raw=101.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:45.387 [MOTION] src=MOUNT  6.40 arcsec/s  samples=5
+20:43:45.898 [SHARP] pct=10.12  seeing=9.7/10  raw=101.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:45.898 [MOTION] src=MOUNT  6.40 arcsec/s  samples=5
+20:43:46.413 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:46.416 [SHARP] pct=9.92  seeing=9.6/10  raw=99.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:46.416 [MOTION] src=MOUNT  6.52 arcsec/s  samples=5
+20:43:46.922 [SHARP] pct=9.99  seeing=9.4/10  raw=99.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:46.922 [MOTION] src=MOUNT  6.52 arcsec/s  samples=5
+20:43:47.441 [SHARP] pct=9.86  seeing=9.3/10  raw=98.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:47.441 [MOTION] src=MOUNT  6.52 arcsec/s  samples=5
+20:43:47.953 [SHARP] pct=9.76  seeing=9.4/10  raw=97.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:47.954 [MOTION] src=MOUNT  6.52 arcsec/s  samples=5
+20:43:48.471 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:48.475 [SHARP] pct=9.96  seeing=9.5/10  raw=99.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:48.475 [MOTION] src=MOUNT  6.24 arcsec/s  samples=5
+20:43:48.996 [SHARP] pct=9.63  seeing=9.1/10  raw=96.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:48.996 [MOTION] src=MOUNT  6.24 arcsec/s  samples=5
+20:43:49.517 [SHARP] pct=10.12  seeing=9.5/10  raw=101.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:49.517 [MOTION] src=MOUNT  6.24 arcsec/s  samples=5
+20:43:50.026 [SHARP] pct=10.24  seeing=9.8/10  raw=102.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:50.026 [MOTION] src=MOUNT  6.24 arcsec/s  samples=5
+20:43:50.540 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:50.544 [SHARP] pct=9.83  seeing=9.5/10  raw=98.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:50.544 [MOTION] src=MOUNT  6.89 arcsec/s  samples=5
+20:43:50.605 [SATMAP] 16 up, 2 sunlit against a dark sky
+20:43:51.053 [SHARP] pct=10.30  seeing=9.7/10  raw=103.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:51.053 [MOTION] src=MOUNT  6.89 arcsec/s  samples=5
+20:43:51.572 [SHARP] pct=10.18  seeing=9.6/10  raw=101.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:51.572 [MOTION] src=MOUNT  6.89 arcsec/s  samples=5
+20:43:52.082 [SHARP] pct=10.21  seeing=9.8/10  raw=102.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:52.082 [MOTION] src=MOUNT  6.89 arcsec/s  samples=5
+20:43:52.593 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:52.597 [SHARP] pct=10.57  seeing=10.0/10  raw=105.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:52.597 [MOTION] src=MOUNT  6.41 arcsec/s  samples=5
+20:43:53.102 [SHARP] pct=9.98  seeing=9.5/10  raw=99.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:53.103 [MOTION] src=MOUNT  6.41 arcsec/s  samples=5
+20:43:53.619 [SHARP] pct=10.33  seeing=9.9/10  raw=103.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:53.619 [MOTION] src=MOUNT  6.41 arcsec/s  samples=5
+20:43:54.134 [SHARP] pct=9.93  seeing=9.5/10  raw=99.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:54.134 [MOTION] src=MOUNT  6.41 arcsec/s  samples=5
+20:43:54.637 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:54.641 [SHARP] pct=10.23  seeing=9.7/10  raw=102.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:54.641 [MOTION] src=MOUNT  6.26 arcsec/s  samples=5
+20:43:55.156 [SHARP] pct=10.09  seeing=9.6/10  raw=100.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:55.156 [MOTION] src=MOUNT  6.26 arcsec/s  samples=5
+20:43:55.666 [SHARP] pct=10.04  seeing=9.6/10  raw=100.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:55.666 [MOTION] src=MOUNT  6.26 arcsec/s  samples=5
+20:43:56.181 [SHARP] pct=10.31  seeing=9.7/10  raw=103.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:56.181 [MOTION] src=MOUNT  6.26 arcsec/s  samples=5
+20:43:56.686 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:56.690 [SHARP] pct=10.31  seeing=9.7/10  raw=103.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:56.690 [MOTION] src=MOUNT  6.82 arcsec/s  samples=5
+20:43:57.206 [SHARP] pct=9.96  seeing=9.5/10  raw=99.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:57.206 [MOTION] src=MOUNT  6.82 arcsec/s  samples=5
+20:43:57.714 [SHARP] pct=10.17  seeing=9.6/10  raw=101.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:57.714 [MOTION] src=MOUNT  6.82 arcsec/s  samples=5
+20:43:58.225 [SHARP] pct=9.96  seeing=9.4/10  raw=99.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:58.225 [MOTION] src=MOUNT  6.82 arcsec/s  samples=5
+20:43:58.747 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:43:58.751 [SHARP] pct=10.17  seeing=9.7/10  raw=101.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:58.751 [MOTION] src=MOUNT  6.34 arcsec/s  samples=5
+20:43:59.262 [SHARP] pct=10.31  seeing=9.8/10  raw=103.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:43:59.263 [MOTION] src=MOUNT  6.34 arcsec/s  samples=5
+20:43:59.793 [SHARP] pct=9.87  seeing=9.4/10  raw=98.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:43:59.793 [MOTION] src=MOUNT  6.34 arcsec/s  samples=5
+20:44:00.309 [SHARP] pct=10.14  seeing=9.7/10  raw=101.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:00.309 [MOTION] src=MOUNT  6.34 arcsec/s  samples=5
+20:44:00.809 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:44:00.814 [SHARP] pct=10.72  seeing=10.0/10  raw=107.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:00.814 [MOTION] src=MOUNT  6.66 arcsec/s  samples=5
+20:44:01.333 [SHARP] pct=10.23  seeing=9.6/10  raw=102.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:01.333 [MOTION] src=MOUNT  6.66 arcsec/s  samples=5
+20:44:01.838 [SHARP] pct=10.16  seeing=9.7/10  raw=101.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:01.838 [MOTION] src=MOUNT  6.66 arcsec/s  samples=5
+20:44:02.352 [SHARP] pct=10.32  seeing=9.9/10  raw=103.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:02.352 [MOTION] src=MOUNT  6.66 arcsec/s  samples=5
+20:44:02.856 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:44:02.860 [SHARP] pct=10.11  seeing=9.7/10  raw=101.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:02.860 [MOTION] src=MOUNT  6.77 arcsec/s  samples=5
+20:44:03.371 [SHARP] pct=10.00  seeing=9.5/10  raw=100.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:03.371 [MOTION] src=MOUNT  6.77 arcsec/s  samples=5
+20:44:03.880 [SHARP] pct=10.00  seeing=9.5/10  raw=100.0  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:03.880 [MOTION] src=MOUNT  6.77 arcsec/s  samples=5
+20:44:04.404 [SHARP] pct=10.33  seeing=9.8/10  raw=103.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:04.404 [MOTION] src=MOUNT  6.77 arcsec/s  samples=5
+20:44:04.915 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:44:04.919 [SHARP] pct=10.03  seeing=9.5/10  raw=100.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:04.919 [MOTION] src=MOUNT  6.24 arcsec/s  samples=5
+20:44:05.435 [SHARP] pct=10.04  seeing=9.7/10  raw=100.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:05.435 [MOTION] src=MOUNT  6.24 arcsec/s  samples=5
+20:44:05.947 [SHARP] pct=10.09  seeing=9.7/10  raw=100.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:05.947 [MOTION] src=MOUNT  6.24 arcsec/s  samples=5
+20:44:06.468 [SHARP] pct=10.17  seeing=9.7/10  raw=101.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:06.468 [MOTION] src=MOUNT  6.24 arcsec/s  samples=5
+20:44:06.976 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:44:06.979 [SHARP] pct=10.45  seeing=9.9/10  raw=104.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:06.979 [MOTION] src=MOUNT  6.93 arcsec/s  samples=5
+20:44:07.501 [SHARP] pct=9.97  seeing=9.6/10  raw=99.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:07.501 [MOTION] src=MOUNT  6.93 arcsec/s  samples=5
+20:44:08.013 [SHARP] pct=10.11  seeing=9.6/10  raw=101.1  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:08.014 [MOTION] src=MOUNT  6.93 arcsec/s  samples=5
+20:44:08.535 [SHARP] pct=10.34  seeing=9.8/10  raw=103.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:08.535 [MOTION] src=MOUNT  6.93 arcsec/s  samples=5
+20:44:09.045 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:44:09.049 [SHARP] pct=10.10  seeing=9.6/10  raw=101.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:09.049 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:44:09.570 [SHARP] pct=10.38  seeing=9.8/10  raw=103.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:09.571 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:44:10.080 [SHARP] pct=10.03  seeing=9.4/10  raw=100.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:10.080 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:44:10.603 [SHARP] pct=10.42  seeing=9.7/10  raw=104.2  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:10.604 [MOTION] src=MOUNT  6.23 arcsec/s  samples=5
+20:44:11.110 [ADC] alt=55.4  0.95 arcsec  band 400-700nm (UV/IR cut)
+20:44:11.115 [SHARP] pct=9.97  seeing=9.5/10  raw=99.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:11.115 [MOTION] src=MOUNT  6.75 arcsec/s  samples=5
+20:44:11.628 [SHARP] pct=10.05  seeing=9.6/10  raw=100.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:11.628 [MOTION] src=MOUNT  6.75 arcsec/s  samples=5
+20:44:12.152 [SHARP] pct=10.07  seeing=9.6/10  raw=100.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:44:12.152 [MOTION] src=MOUNT  6.75 arcsec/s  samples=5
+20:44:12.667 [SHARP] pct=10.48  seeing=9.9/10  raw=104.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:44:12.667 [MOTION] src=MOUNT  6.75 arcsec/s  samples=5
+20:44:13.611 [REPORT] 20261205_204413: saved to D:\RadukCapture\reports\20261205_204413 (0 feature mark(s)); pushing to GitHub as report/20261205_204413
