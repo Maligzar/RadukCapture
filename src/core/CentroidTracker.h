@@ -112,6 +112,10 @@ struct GuideCalibration {
     // response (GuideSolve.h CanReuseGeometry). 0 = not known.
     unsigned frameW = 0, frameH = 0;
     float axisSignAz = 0.0f, axisSignAlt = 0.0f;
+    // 2026-12-06, second look: seconds the planet kept moving after the
+    // altitude step ended (GuideLaw.h StepSettle); 0 = it stopped with the
+    // motor. Non-zero turns on move-and-wait for a slow altitude axis.
+    float altLagSec = 0.0f;
 };
 
 class CentroidTracker {
@@ -172,6 +176,8 @@ public:
     static constexpr int   CAL_SAMPLES         = 4;     // centroids averaged per measurement
     static constexpr int   CAL_SETTLE_MS       = 700;   // post-pulse settle before measuring
     static constexpr int   CAL_PRELOAD_MS      = 1500;  // 2026-12-06: a slow axis takes up its slack first
+    static constexpr int   CAL_SETTLE_STEP_MS  = 2000;  // 2026-12-06: between samples while the planet arrives (about 2.3 s with the averaging)
+    static constexpr int   CAL_LAG_MAX_MS      = 12000; // 2026-12-06: still moving after this: refused
     static constexpr int   CAL_STEP_TIMEOUT_MS = 8000;  // max wait for samples per step
     static constexpr float CAL_MIN_MOVE_PX     = 2.5f;  // min measurable pulse response
     // Axes must be >~45 deg apart. Azimuth and altitude motion are at

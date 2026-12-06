@@ -61,6 +61,7 @@ $Tests = @(
     @{ Name = "runs_report"; Sources = @() }
     @{ Name = "runs_wait"; Sources = @() }
     @{ Name = "meridian_slack"; Sources = @() }
+    @{ Name = "alt_lag"; Sources = @() }
     @{ Name = "jupiter_sanity"; Sources = @() }
     @{ Name = "ini_keep"; Sources = @() }
     @{ Name = "focus_trim"; Sources = @() }

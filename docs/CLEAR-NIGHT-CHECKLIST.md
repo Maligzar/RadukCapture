@@ -1608,3 +1608,26 @@ the bench already showed, so the night only has to confirm it. The plan is
     it swings steadily by more than 10", the slack is larger than the
     change handles (60" or more), and the next step is a jump across the
     slack at each reversal.
+81. **PLANET LOCK near the meridian with a lagging altitude tube**
+    (added 2026-12-06). On the night of 2026-12-05/06 every
+    failed lock was where the altitude rate was under 4 "/s (Saturn at 56,
+    Mars at 69, Uranus at 76 degrees, all near the meridian); every good
+    lock was at 6 to 12 "/s. The logs showed the tube not following the
+    altitude motor at low speed: an altitude step that moved the planet 6
+    of 196 px without any reversal, the planet still moving after the motor
+    stopped, and a 27" coast with the motor nearly stopped. Item 79 (slack)
+    and this item are the same session; run them together. Start PLANET
+    LOCK on a planet within about 20 minutes of the meridian. Watch the log
+    for `[CAL] alt: the planet kept moving N s after the motor went back to
+    its rate (lag)` and, when it appears, check the lock does not swing:
+    `CENTERING err` and `LOCKED err` lines should come down in steps a few
+    seconds apart, not swing past centre. Pass: the planet stays in the
+    frame for 10 minutes with no "corrections were making it worse".
+    `LOCKED err` may sit at 5 to 15" (the tube moves in jumps; this keeps
+    the planet in the frame, it cannot make the axis smooth). If
+    calibration refuses with "the altitude axis did not follow its motor",
+    note the altitude rate in the message and send a REPORT: that is the
+    case the app can no longer steer, and the next step is at the mount
+    (it is a hardware question, which the logs cannot answer). Also note,
+    for the record, whether the altitude axis feels stiff or uneven by hand
+    with the clutch released, if the mount has one.

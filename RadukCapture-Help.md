@@ -993,6 +993,19 @@ it measures that axis, and an altitude response cut short by the slack is
 given the size the plate scale says it must have (`[CAL] alt response ...` in
 the log). Not yet sky tested (clear-night item 79).
 
+**When the altitude tube lags its motor** (since 2026-12-06, second look).
+On the night of 2026-12-05/06 the logs showed the tube not keeping up with
+the altitude motor while it turned slowly: it fell behind, then caught up in
+a jump, sometimes after the motor had stopped. Calibration now waits for the
+planet to stop moving before it reads each step (`[CAL] alt: the planet kept
+moving N s ... (lag)`), and refuses with "the altitude axis did not follow
+its motor" when the planet never arrived; the hand control keeps tracking.
+With a lag, the lock steers altitude in moves: it moves most of the way to
+centre, then waits for the tube to arrive before it looks again. Expect the
+planet to step toward centre a few seconds apart and to wander a few
+arcseconds once locked; it stays in the frame. Not yet sky tested
+(clear-night item 81).
+
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
 acknowledge a tracking command but do not answer the mode query right after
