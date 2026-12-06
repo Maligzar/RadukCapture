@@ -1,5 +1,6 @@
 // Phase 176.5: tests for core/LocateSearch.h on a simulated sky.
 #include "core/LocateSearch.h"
+#include "core/SkyRun.h"
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -143,6 +144,44 @@ int main() {
         g.autofocusBusy = false; g.mountConnected = false;
         CHECK(!g.CanStart(&why) && why == "no mount");
         CHECK(!g.CanStart());                                      // why may be null
+    }
+
+    // 2026-12-06: LOCATE with no horizon set. Every point was refused and
+    // the search ended at once: "not found (radius limit); could not
+    // return to the start". Mars was at 67 deg.
+    {
+        namespace sr = raduk::core::skyrun;
+        sr::Limits unset;                                   // SkyHorizon not set
+        CHECK(!sr::WithinLimits(unset, 67.0, 156.0));       // a sky run still refuses it
+        const sr::Limits att = sr::ForAttendedSearch(unset);
+        CHECK(sr::WithinLimits(att, 67.0, 156.0));          // LOCATE may go there
+        CHECK(sr::WithinLimits(att, 10.5, 90.0));
+        CHECK(!sr::WithinLimits(att, 9.0, 90.0));           // the floor holds
+        sr::Limits set; std::string w;
+        sr::ParseHorizon("0:25,180:25", set.horizon, w);
+        CHECK(!sr::WithinLimits(sr::ForAttendedSearch(set), 20.0, 90.0));   // a set horizon is kept as it is
+
+        // The search through the guard: the night's case, then the fix.
+        auto run = [](const sr::Limits& lim, std::string& said) {
+            LocateSearch s;
+            std::string refusal;
+            s.moveTo = [&](double, double dy) {
+                std::string why;
+                if (!sr::WithinLimits(lim, 67.0 + dy, 156.0, &why)) { refusal = why; return false; }
+                return true;
+            };
+            s.moveDone = [] { return true; };
+            s.lastRefusal = [&] { return refusal; };
+            s.log = [&](const std::string& m) { said += m + "\n"; };
+            s.Start(LocateSearch::Config{}, 0.0);
+            return s.GetState();
+        };
+        std::string said;
+        CHECK(run(unset, said) == LocateSearch::State::NotFound);
+        CHECK(said.find("every point was refused: at ") != std::string::npos && said.find("below the horizon limit of 90 deg") != std::string::npos);
+        said.clear();
+        CHECK(run(sr::ForAttendedSearch(unset), said) == LocateSearch::State::Moving);   // it searches
+        CHECK(said.empty());
     }
 
     std::printf("locate_search: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
