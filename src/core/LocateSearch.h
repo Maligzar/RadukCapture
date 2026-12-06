@@ -178,4 +178,38 @@ private:
     std::string m_reason;
 };
 
+// Whether LOCATE may start now, and if not, why (shown on the bar). Pure:
+// main.cpp fills the inputs from the live objects, and the same answer
+// enables the button every 500 ms.
+// lockStage: PLANET LOCK. PlainSearch is the search a GoTo starts on
+// arrival (no corrections, never advances with nothing in the frame), so
+// LOCATE takes it over; Busy is anything further along, or the full
+// sequence PLANET LOCK runs, which LOCATE leaves alone. The 2026-12-06
+// case: a sky-map GoTo onto an empty frame left LOCATE greyed out behind
+// that search.
+struct LocateGate {
+    enum class Lock { Off, PlainSearch, Busy };
+    bool mountConnected = false;
+    bool haveTarget     = false;   // a GoTo has been made
+    bool slewing        = false;
+    bool runsWaiting    = false;   // a GOTO + RUNS waits for its lock
+    Lock lockStage      = Lock::Off;
+    bool centroidInView = false;
+    bool recording      = false;
+    bool autofocusBusy  = false;
+
+    bool CanStart(std::string* why = nullptr) const {
+        auto no = [&](const char* w) { if (why) *why = w; return false; };
+        if (!mountConnected)         return no("no mount");
+        if (!haveTarget)             return no("no target: GoTo one first");
+        if (slewing)                 return no("the mount is slewing");
+        if (runsWaiting)             return no("GOTO + RUNS is waiting for its lock");
+        if (lockStage == Lock::Busy) return no("PLANET LOCK is on");
+        if (centroidInView)          return no("a centroid is already in view");
+        if (recording)               return no("recording");
+        if (autofocusBusy)           return no("autofocus is running");
+        return true;
+    }
+};
+
 } // namespace raduk::core
