@@ -265,8 +265,8 @@ and warns; the observer unwinds.
 ## Where the version is declared
 
 **MAJOR and MINOR in `src/Version.h`; PATCH counted from git** (from
-2026-12-06, after 3.3.172, the last number written by hand; the count
-starts at 3.3.173).
+2026-12-06, after 3.3.173, the last number written by hand; the count
+starts at 3.3.174).
 
 ```c
 #define RADUK_VERSION_MAJOR     3
@@ -299,9 +299,9 @@ includes. It also expands `src/RadukCapture.rc.in` as before:
 
 | Consumer | Gets | Form |
 |----------|------|------|
-| Title bar | `RADUK_VERSION_W` and the build tag, plus `main.cpp`'s compile timestamp | `3.3.169`, or `3.3.169+2.ab12cd3` |
-| Log's first line | the same, plus the commit | `3.3.169 alpha (commit ab12cd3, ...)` |
-| Sky sessions, confirmations, telemetry | `RADUK_VERSION_A`, the plain number | `3.3.169` |
+| Title bar | `RADUK_VERSION_W` and the build tag, plus `main.cpp`'s compile timestamp | `3.3.174`, or `3.3.174+2.ab12cd3` |
+| Log's first line | the same, plus the commit | `3.3.174 alpha (commit ab12cd3, ...)` |
+| Sky sessions, confirmations, telemetry | `RADUK_VERSION_A`, the plain number | `3.3.174` |
 | `FILEVERSION` / `PRODUCTVERSION` | `RADUK_VERSION_COMMA` | `3,3,161,0` |
 
 The number is taken where `HEAD` meets `origin/master`. On `master` that is

@@ -14,7 +14,7 @@
 //          master adds one first-parent commit, so every merged pull
 //          request still gets its own, higher number (the owner's rule
 //          of 2026-11-12, "PATCH moves with every pull request"), but
-//          no pull request edits a version line. Until 3.3.166 each PR
+//          no pull request edits a version line. Until 3.3.172 each PR
 //          bumped a literal here, every merge then conflicted every
 //          other open PR on this file, and each one had to sit through
 //          the two-hour Windows CI again.
@@ -40,8 +40,8 @@
 #define RADUK_VERSION_MAJOR     3
 #define RADUK_VERSION_MINOR     3
 // master's first-parent commit count when PATCH was 0. At the switch master
-// had 435 (3.3.172, the last written by hand), so counting starts above it:
-// 435 - 263 = 172, and this switch itself merges as 3.3.173.
+// had 436 (3.3.173, the last written by hand), so counting starts above it:
+// 436 - 263 = 173, and this switch itself merges as 3.3.174.
 #define RADUK_PATCH_ZERO_COUNT  263
 
 // CMake writes RadukBuildVersion.h (in the build directory) with
