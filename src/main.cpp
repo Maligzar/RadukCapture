@@ -7029,15 +7029,20 @@ static int RunApp(bool useEmulator) {
     };
     locate.moveDone = [&]() { return !mount || !mount->IsSlewing(); };
     auto locateCanStart = [&](std::string* why) -> bool {
-        auto no = [&](const char* w) { if (why) *why = w; return false; };
-        if (!mount || !mount->IsConnected()) return no("no mount");
-        if (!lastGoTo.valid) return no("no target: GoTo one first");
-        if (mount->IsSlewing()) return no("the mount is slewing");
-        if (tracker.Stage() != raduk::core::AcquisitionStage::Off) return no("PLANET LOCK is on");
-        if (lastAnalysis.valid && lastAnalysis.centroidValid) return no("a centroid is already in view");
-        if (capturer.IsRecording()) return no("recording");
-        if (core.afCtl.Busy()) return no("autofocus is running");
-        return true;
+        using G = raduk::core::LocateGate;
+        G g;
+        g.mountConnected = mount && mount->IsConnected();
+        g.haveTarget     = lastGoTo.valid;
+        g.slewing        = g.mountConnected && g.haveTarget && mount->IsSlewing();   // a serial round-trip: only when it can matter
+        g.runsWaiting    = runsBound.armed;
+        const auto stg   = tracker.Stage();
+        g.lockStage = stg == raduk::core::AcquisitionStage::Off ? G::Lock::Off
+                    : (stg == raduk::core::AcquisitionStage::Searching && !tracker.AutoAdvancing())
+                          ? G::Lock::PlainSearch : G::Lock::Busy;
+        g.centroidInView = lastAnalysis.valid && lastAnalysis.centroidValid;
+        g.recording      = capturer.IsRecording();
+        g.autofocusBusy  = core.afCtl.Busy();
+        return g.CanStart(why);
     };
     auto locateRestoreFrame = [&](const char* why) {
         if (!locateFrame.saved) return;
@@ -7051,6 +7056,13 @@ static int RunApp(bool useEmulator) {
         if (!locateCanStart(&why)) {
             notifBar.NotifyWarn(L"LOCATE: " + raduk::core::ToWide(why));
             return;
+        }
+        if (tracker.Stage() != raduk::core::AcquisitionStage::Off) {
+            // The post-GoTo search found nothing; end it so Found can start
+            // the full acquisition from Off.
+            Log("[LOCATE] ending the post-GoTo search (nothing in frame)\n");
+            tracker.Reset();
+            controls.SetSkyMapLocked(false);
         }
         // FULL first (the owner, 2026-11-28): the widest field per look.
         locateFrame.saved = true; locateFrame.restoreOnLock = false;
@@ -9859,6 +9871,12 @@ static int RunApp(bool useEmulator) {
             // 3s post-slew settle complete — auto-start Stage 1 (Searching)
             // The render loop will auto-advance to Centering and Locked
             // as IsStable() and IsDwellMet() thresholds are met.
+            if (locate.Active()) {
+                // LOCATE was pressed during the settle: it owns the mount and
+                // hands to PLANET LOCK itself when it finds the target.
+                Log("[ACQ] Auto-start skipped: LOCATE is searching\n");
+                return;
+            }
             if (tracker.Stage() == raduk::core::AcquisitionStage::Off) {
                 Log("[ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)\n");
                 slog.Mount("Auto-acquisition: Searching");

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <set>
+#include <string>
 #include <utility>
 
 using namespace raduk::core;
@@ -113,6 +114,35 @@ int main() {
         s.moveDone = [] { return false; };
         s.Start(cfg, 0); s.Abort("STOP");
         CHECK(s.GetState() == LocateSearch::State::Aborted && !s.Active());
+    }
+
+    // The gate. 2026-12-06: a sky-map GoTo onto an empty frame left the
+    // arrival search running and LOCATE greyed out behind it.
+    {
+        LocateGate g;
+        g.mountConnected = true; g.haveTarget = true;
+        std::string why;
+        CHECK(g.CanStart(&why));
+        g.lockStage = LocateGate::Lock::PlainSearch;
+        CHECK(g.CanStart(&why));                                   // the fix
+        g.lockStage = LocateGate::Lock::Busy;
+        CHECK(!g.CanStart(&why) && why == "PLANET LOCK is on");    // calibrating, centring, locked, full sequence
+        g.lockStage = LocateGate::Lock::PlainSearch;
+        g.centroidInView = true;
+        CHECK(!g.CanStart(&why) && why == "a centroid is already in view");   // the search has something
+        g.centroidInView = false; g.runsWaiting = true;
+        CHECK(!g.CanStart(&why) && why == "GOTO + RUNS is waiting for its lock");
+        g.runsWaiting = false; g.slewing = true;
+        CHECK(!g.CanStart(&why) && why == "the mount is slewing");
+        g.slewing = false; g.haveTarget = false;
+        CHECK(!g.CanStart(&why) && why == "no target: GoTo one first");
+        g.haveTarget = true; g.recording = true;
+        CHECK(!g.CanStart(&why) && why == "recording");
+        g.recording = false; g.autofocusBusy = true;
+        CHECK(!g.CanStart(&why) && why == "autofocus is running");
+        g.autofocusBusy = false; g.mountConnected = false;
+        CHECK(!g.CanStart(&why) && why == "no mount");
+        CHECK(!g.CanStart());                                      // why may be null
     }
 
     std::printf("locate_search: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);

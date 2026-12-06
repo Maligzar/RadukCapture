@@ -3298,7 +3298,7 @@ are drawn rather than made of controls.
 - `mount.jog` **N / S / E / W**: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same. More: Mount Controller (Floating Panel)
 - `mount.stop` **STOP**: halts all movement at once, and ends a LOCATE search. The Space key does the same. More: Mount Controller (Floating Panel)
 - `mount.align` **ALIGN**: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included. More: Mount Controller (Floating Panel)
-- `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, with the mount still and no target in view. More: Mount Controller (Floating Panel)
+- `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. More: Mount Controller (Floating Panel)
 - `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
 - `mount.motion` **Motion plot**: where the scope actually moved over the last ten seconds, and how fast. CAMERA uses the planet in the image; MOUNT means the planet is out of the frame. More: Motion plot (v1.2.1)
 
