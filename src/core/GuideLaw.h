@@ -56,7 +56,9 @@ struct GuideLawParams {
     //     rate (2026-11-24, Saturn: 10 "/s), only more slowly;
     //   - a 3" dead band on this axis's error, under the seeing
     //     (tests/meridian_slack.cpp: 40" of slack held to 2" rms with 3,
-    //     6" with 2; 60" is about 11" with any setting);
+    //     6" with 2; 60" is about 11" with any setting). Only once LOCKED:
+    //     CENTERING's threshold (10 px, about 2") is narrower, and the
+    //     caller sets it to 0 until then;
     //   - the motor command may change sign at most once per
     //     slowMinFlipSec; inside that it stops instead (a stop crosses no
     //     slack, a reversal does).
