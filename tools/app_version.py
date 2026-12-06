@@ -6,8 +6,8 @@ src/Version.h, taken at the commit where HEAD meets origin/master. A build
 past that commit gets a tag, "+<commits past>.<short hash>"; no git or a
 shallow clone gives PATCH 0 and "+nogit" or "+shallow". See src/Version.h.
 
-  python tools/app_version.py                  3.3.173 (or 3.3.173+2.ab12cd3)
-  python tools/app_version.py --plain          3.3.173 (the number only)
+  python tools/app_version.py                  3.3.174 (or 3.3.174+2.ab12cd3)
+  python tools/app_version.py --plain          3.3.174 (the number only)
   python tools/app_version.py --zero-count     the RADUK_PATCH_ZERO_COUNT for a MINOR cut now
   python tools/app_version.py --expect FILE    exit 1 unless FILE (CMake's RadukVersion.txt) agrees
   python tools/app_version.py --self-test

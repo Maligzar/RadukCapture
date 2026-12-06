@@ -509,6 +509,8 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             else       { if (firstPress && m_onFXCycle)      m_onFXCycle();      }
             return true;
         case 'K':   // stacK the last recording in AutoStakkert
+            // Phase 186.1: Ctrl+Shift+K keeps the last seconds (retro-record).
+            if (ModCtrl() && shift) { if (firstPress && m_onRetro) m_onRetro(); return true; }
             // Phase 132.7: Ctrl+K is the command palette.
             if (ModCtrl() && !shift) {
                 if (firstPress && m_onCommandPalette) m_onCommandPalette();
