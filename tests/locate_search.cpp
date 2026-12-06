@@ -145,6 +145,17 @@ int main() {
         CHECK(!g.CanStart(&why) && why == "no mount");
         CHECK(!g.CanStart());                                      // why may be null
     }
+    // 2026-12-06: a target outside LOCATE's limits is refused at the
+    // button, with why, instead of a search that can take no point.
+    {
+        LocateGate g;
+        g.mountConnected = true; g.haveTarget = true;
+        std::string why;
+        CHECK(g.CanStart(&why));
+        g.targetOutside = "at 6 deg, below the horizon limit of 10 deg at azimuth 90";
+        CHECK(!g.CanStart(&why));
+        CHECK(why.find("outside the limits") != std::string::npos && why.find("at 6 deg") != std::string::npos);
+    }
 
     // 2026-12-06: LOCATE with no horizon set. Every point was refused and
     // the search ended at once: "not found (radius limit); could not

@@ -119,6 +119,71 @@ int main() {
               SkyRunStatusTone(sr::Status::Collected) == SkyRunLine::Tone::Accent, "each status has its tone");
     }
 
+    // 2026-12-06: the owner's self-test refused with "the horizon limits
+    // are not set (rig.ini SkyHorizon)" and three more, and read it as "Sky
+    // Self test does not work": the reasons named keys, not what to do.
+    printf("\n5. Setup: what to set, and the two buttons\n");
+    {
+        sr::SetupState none; none.siteSet = true;          // the owner's rig.ini that night
+        const sr::SetupView sv = sr::SetupSteps(none);
+        Check(!sv.Complete() && sv.limitsWritable && !sv.horizonOk && !sv.slewOk && !sv.parkOk,
+              "nothing set: incomplete, LIMITS has keys to fill");
+        auto stepHas = [&](const sr::SetupView& v, const std::string& n) {
+            for (const auto& x : v.steps) if (x.find(n) != std::string::npos) return true;
+            return false;
+        };
+        Check(stepHas(sv, "Horizon: not set. LIMITS") && stepHas(sv, "Slew bounds: not set") &&
+              stepHas(sv, "press PARK HERE") && stepHas(sv, "no restart"), "each missing limit says what to do");
+        Check(!stepHas(sv, "Site"), "a site that is set is not listed");
+
+        sr::SetupState all = none;
+        all.horizonText = "0:15"; all.slewAltMaxText = "85"; all.slewAzText = "0..360"; all.parkText = "0:5";
+        const sr::SetupView ok = sr::SetupSteps(all);
+        Check(ok.Complete() && ok.steps.empty() && !ok.limitsWritable, "all set: complete, no steps, LIMITS has nothing to fill");
+
+        sr::SetupState bad = all; bad.horizonText = "north:15";
+        const sr::SetupView bv = sr::SetupSteps(bad);
+        Check(!bv.horizonOk && !bv.limitsWritable && stepHas(bv, "could not be read"),
+              "an unreadable horizon is named; LIMITS never replaces it");
+
+        sr::SetupState half = all; half.slewAzText = "";
+        const sr::SetupView hv = sr::SetupSteps(half);
+        Check(!hv.slewOk && hv.limitsWritable && stepHas(hv, "only one of") && stepHas(hv, "SkySlewAz=0..360"),
+              "one slew key missing: LIMITS fills only that one");
+
+        sr::SetupState out = all; out.slewAzText = "90..270"; out.parkText = "0:5";
+        const sr::SetupView ov = sr::SetupSteps(out);
+        Check(!ov.parkOk && stepHas(ov, "outside the slew bounds"), "a park outside the slew bounds says so");
+
+        // The window: setup lines, and LIMITS and PARK HERE in place of PREV and NEXT.
+        SkyRunController c;
+        auto v = BuildSelfTestView(c, 0, &sv, true);
+        auto w = SelfTestLines(v);
+        Check(v.setupNeeded && Has(v, "SET UP FIRST") && Has(v, "Horizon: not set"), "idle, nothing set: SET UP FIRST and the steps");
+        Check(w.Button("LIMITS") && w.Button("LIMITS")->enabled && w.Button("PARKHERE") &&
+              w.Button("PARKHERE")->enabled && !w.Button("PREV") && w.buttons.size() == 6,
+              "LIMITS and PARK HERE on, the row still six wide");
+        w = SelfTestLines(BuildSelfTestView(c, 0, &sv, false));
+        Check(!w.Button("PARKHERE")->enabled, "PARK HERE off with no mount to ask where it points");
+        v = BuildSelfTestView(c, 0, &ok, true);
+        w = SelfTestLines(v);
+        Check(!v.setupNeeded && !Has(v, "SET UP FIRST") && w.Button("PREV") && !w.Button("LIMITS"),
+              "all set: no setup lines, PREV and NEXT back");
+
+        // Refused, as on the night: the reasons first, then what to do.
+        Rig r; r.aligned = false;
+        SkyRunController rc; rc.SetHooks(r.Hooks());
+        rc.Start({"tracking"}, -10, false, "20261206", "x", 0);
+        v = BuildSelfTestView(rc, 0, &sv, true);
+        size_t iReason = 99, iSetup = 99;
+        for (size_t i = 0; i < v.lines.size(); i++) {
+            if (iReason == 99 && v.lines[i].text.find("Every reason") != std::string::npos) iReason = i;
+            if (iSetup == 99 && v.lines[i].text.find("SET UP FIRST") != std::string::npos) iSetup = i;
+        }
+        Check(iReason < iSetup && iSetup < v.lines.size(), "refused: every reason, then SET UP FIRST under it");
+        Check(SelfTestLines(v).Button("LIMITS")->enabled, "and LIMITS can be pressed straight away");
+    }
+
     printf("\n%s\n", g_fail ? "SOME CHECKS FAILED" : "ALL CHECKS PASSED");
     return g_fail ? 1 : 0;
 }

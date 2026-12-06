@@ -28,6 +28,9 @@ struct SkyRunViewModel {
     std::string state;                 // the one-line headline
     std::vector<SkyRunLine> lines;
     bool canStart = false, canStop = false;
+    // 2026-12-06: the self-test's setup buttons, shown while a limit is
+    // missing (core/SkyRun.h SetupSteps).
+    bool setupNeeded = false, canLimits = false, canParkHere = false;
 };
 
 inline const char* SkyRunPhaseText(SkyRunController::Phase p) {
@@ -125,7 +128,10 @@ inline LinesView SkyRunLines(const SkyRunViewModel& v) {
 inline int SelfTestCount() { return (int)raduk::core::selftest::Catalog().size(); }
 inline int SelfTestWrap(int sel) { const int n = SelfTestCount(); return n ? ((sel % n) + n) % n : 0; }
 
-inline SkyRunViewModel BuildSelfTestView(const SkyRunController& c, int selected) {
+// setup: what rig.ini's limits say now (null: not known, no setup lines).
+// mountConnected: PARK HERE reads where the mount points.
+inline SkyRunViewModel BuildSelfTestView(const SkyRunController& c, int selected,
+                                         const sr::SetupView* setup = nullptr, bool mountConnected = false) {
     namespace st = raduk::core::selftest;
     using T = SkyRunLine::Tone;
     SkyRunViewModel v = BuildSkyRunView(c);
@@ -134,6 +140,16 @@ inline SkyRunViewModel BuildSelfTestView(const SkyRunController& c, int selected
         return v;
     std::vector<SkyRunLine> head;
     if (c.phase() == SkyRunController::Phase::Idle) v.lines.clear();
+    // 2026-12-06: what to set before a run, above the test list, so a
+    // refusal for a missing limit says what to do and not only which key.
+    std::vector<SkyRunLine> setupLines;
+    if (setup && !setup->Complete()) {
+        v.setupNeeded = true;
+        v.canLimits   = setup->limitsWritable;
+        v.canParkHere = mountConnected;
+        setupLines.push_back({"SET UP FIRST: a run needs these, and none has a default", T::Warn, true});
+        for (const auto& s : setup->steps) setupLines.push_back({"  " + s, T::Warn});
+    }
     head.push_back({"ONE runs the picked test now; HOUR runs every test, what failed on the sky first, "
                     "cut to fit an hour; NIGHT loops them until dawn and parks. Each checks the rig first, "
                     "waits for the dark window, and every slew goes through the GoTo panel's guards.", T::Dim});
@@ -153,6 +169,7 @@ inline SkyRunViewModel BuildSelfTestView(const SkyRunController& c, int selected
                     "selftest-outbox for the pull request the app will open (195.3).", T::Dim});
     // Refused or done: what happened first, then the list to go again.
     if (!v.lines.empty()) v.lines.insert(v.lines.begin(), {"LAST RUN", T::Normal, true});
+    v.lines.insert(v.lines.end(), setupLines.begin(), setupLines.end());
     v.lines.insert(v.lines.end(), head.begin(), head.end());
     return v;
 }
@@ -162,8 +179,15 @@ inline LinesView SelfTestLines(const SkyRunViewModel& v) {
     LinesView w;
     w.headline = "SKY SELF-TEST: " + v.state;
     w.lines = v.lines;
-    w.buttons.push_back({"PREV", "\xE2\x97\x80", v.canStart, Tone::Accent});
-    w.buttons.push_back({"NEXT", "\xE2\x96\xB6", v.canStart, Tone::Accent});
+    if (v.setupNeeded) {
+        // Setup first: LIMITS and PARK HERE in place of PREV and NEXT, so
+        // the row stays six wide.
+        w.buttons.push_back({"LIMITS", "LIMITS", v.canStart && v.canLimits, Tone::Warn});
+        w.buttons.push_back({"PARKHERE", "PARK HERE", v.canStart && v.canParkHere, Tone::Warn});
+    } else {
+        w.buttons.push_back({"PREV", "\xE2\x97\x80", v.canStart, Tone::Accent});
+        w.buttons.push_back({"NEXT", "\xE2\x96\xB6", v.canStart, Tone::Accent});
+    }
     w.buttons.push_back({"ONE", "ONE", v.canStart, Tone::Good});
     w.buttons.push_back({"HOUR", "1 HOUR", v.canStart, Tone::Good});
     w.buttons.push_back({"NIGHT", "NIGHT", v.canStart, Tone::Good});
