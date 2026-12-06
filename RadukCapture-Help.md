@@ -344,7 +344,7 @@ emergency stop.
 | `H` | Cycle Channel Mode (All → Red → Green → Blue → All) |
 | `M` | Open Map (Sky Map) |
 | `Ctrl+M` | Show or hide the **pointing-model points** on the sky maps. Hidden by default; a new point shows them for a minute on its own (3.3.150). |
-| `Ctrl+Shift+X` | **Clear the pointing model.** Press twice within 5 seconds. The old points are kept as `data\pointing_model.csv.bak`. GoTos are uncorrected until new ALIGNs, solves or locks teach it again (3.3.150). |
+| `Ctrl+Shift+X` | **Clear the pointing model.** Press twice within 5 seconds. The old points are kept as `data\pointing_model.csv.bak`. GoTos are uncorrected until new ALIGNs, solves or locks teach it again (and, since 2026-12-06, a lock that is held: a point every 3 degrees the target travels while it stays centred) (3.3.150). |
 | `F11` *(in the Sky Map window)* | Fill the display the map is on, with no title bar. `Esc` or `F11` again to come back. See **Putting the Sky Map on its own screen**. |
 | `Ctrl+Shift+Home` | **Bring every window back to the main screen.** Works from anywhere, even with the app in the background. See **The multi-monitor workspace**. |
 | `Ctrl+Shift+End` | **Save the current arrangement** as the layout to open with. |

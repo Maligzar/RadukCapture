@@ -119,6 +119,7 @@ void CentroidTracker::StartLocked() {
 
 void CentroidTracker::Reset() {
     m_stage.store(AcquisitionStage::Off);
+    m_errEmaAs.store(1e9f);   // 2026-12-06
     // 2026-11-16 (157.0c): the sequence ends here. Tick used to clear it on
     // seeing Off, but the main loop calls Tick only while the stage is not
     // Off, so after a RESET AutoAdvancing() stayed true and the wide
@@ -299,6 +300,7 @@ void CentroidTracker::_ResetCounters() {
 
 void CentroidTracker::_StartThread() {
     if (m_threadRunning.load()) return;
+    m_errEmaAs.store(1e9f);   // 2026-12-06: no error yet for this guiding run
     m_threadRunning.store(true);
     m_thread = std::thread(&CentroidTracker::Run, this);
 }
@@ -1011,6 +1013,10 @@ void CentroidTracker::Run() {
         const float deadband = GUIDE_DEADBAND_AS;
         const float kp = (stage == AcquisitionStage::Locked) ? GUIDE_KP_LOCKED : GUIDE_KP;
         const float errAs = std::sqrt(dxPx*dxPx + dyPx*dyPx) * cal.arcsecPerPx;
+        {   // 2026-12-06: smoothed, for "still centred" (GuideErrArcsec)
+            const float was = m_errEmaAs.load();
+            m_errEmaAs.store(was > 1e8f ? errAs : 0.7f * was + 0.3f * errAs);
+        }
 
         GuideResponse resp{ cal.exPerMs, cal.eyPerMs, cal.nxPerMs, cal.nyPerMs };
         resp = RescaleForAltitude(resp, cal.altDeg, lastAltDeg);

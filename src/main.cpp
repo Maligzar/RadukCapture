@@ -56,6 +56,7 @@
 #include "core/CordWrap.h"
 #include "core/LocateSearch.h"   // phase 176.5
 #include "core/AltAzPointingModel.h"   // phase 176.2
+#include "core/TrackLearn.h"           // 2026-12-06: learn along a held lock
 #include "gui/ToolsWindow.h"           // 2026-11-28: the tools, inside the app
 #include "gui/TextFitCheck.h"          // phase 178.1: the scenario step `fit`
 #include "gui/FlatControls.h"          // phase 178.3b
@@ -2283,6 +2284,7 @@ static int RunApp(bool useEmulator) {
     const bool altAzModelOn = GetPrivateProfileIntA("Rig", "AltAzModel", 1,
                                   raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
     raduk::core::AltAzPointingModel altAzModel;
+    raduk::core::TrackLearner trackLearn;   // 2026-12-06: points along a held lock
     std::mutex altAzMx;   // the solve worker queues points
     struct AltAzPending { double raJ, decJ, mAlt, mAz; std::string src; };
     std::vector<AltAzPending> altAzQueue;
@@ -11666,6 +11668,31 @@ static int RunApp(bool useEmulator) {
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
             altAzDrain();   // phase 176.2
+            // 2026-12-06: a held, centred lock on a named target is a fresh
+            // pointing measurement wherever the target has got to; one
+            // every few degrees (core/TrackLearn.h). The stored position
+            // decides the spacing; the catalog's current one goes in the
+            // point, so a planet's own motion since the GoTo is not counted
+            // as pointing error.
+            if (altAzModelOn) {
+                // Centred: the smoothed guide error under 5" (3 % of the
+                // short side of the frame; a point's own error is then
+                // far below the model's arcminutes).
+                const bool held = lastGoTo.valid && tracker.GuideErrArcsec() < 5.0f &&
+                                  tracker.Stage() == raduk::core::AcquisitionStage::Locked;
+                double ta = 0, tz = 0;
+                if (held) altAzTrueNow(lastGoTo.raH, lastGoTo.decDeg, ta, tz);
+                const double nowS = (double)std::time(nullptr);
+                if (trackLearn.Due(held, ta, tz, nowS)) {
+                    double ra = lastGoTo.raH, dec = lastGoTo.decDeg;
+                    gotoPanel.LookupNow(lastGoTo.name, ra, dec);   // keeps the GoTo's if not found
+                    if (altAzQueuePoint(ra, dec, "track")) {
+                        trackLearn.Took(ta, tz, nowS);
+                        Log("[POINT] model: along the lock on %s, a point at alt %.1f az %.1f (%d from locks held tonight)\n",
+                            lastGoTo.name.c_str(), ta, tz, trackLearn.Count());
+                    }
+                }
+            }
             if (archiveMover.Running()) {   // phase 183.7
                 archiveMover.SetBusy(capturer.IsRecording() || capturer.Flushing() || capturer.BufferPending() > 0);
                 archiveMover.SetFastRoot(controls.GetOutputDir());
