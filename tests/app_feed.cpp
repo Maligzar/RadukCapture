@@ -35,7 +35,7 @@ struct FakeRoutine {
     bool FineOnly() const { return fineOnly; }
     float regionHfd = 0.0f;
     float FineRegionHfdPx() const { return regionHfd; }   // phase 161.5b
-    void SubmitFastScore(float, uint64_t t = 0) { ++fast; lastFastTime = t; }
+    void SubmitFastScore(float, uint64_t t = 0, int = -1) { ++fast; lastFastTime = t; }
     uint64_t lastFastTime = 0, lastSharpTime = 0;
     void SubmitSharpness(float s, bool v, int p, uint64_t t = 0) { ++sharp; lastSharp = s; lastValid = v; lastPeak = p; lastSharpTime = t; }
 };

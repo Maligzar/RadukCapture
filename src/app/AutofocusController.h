@@ -180,6 +180,13 @@ public:
     }
     bool Calibrating() const { return m_calibrate; }
 
+    // Phase 198.1: what the AUTO FOCUS button (and Autorun, and a remote
+    // command) runs once AE has settled: REFINE, autofocus for a planet
+    // that is already in focus (the owner's MVP1, 2026-12-06), or the old
+    // wide sweep. rig.ini AutofocusMode=refine|sweep; the app sets it.
+    void SetRefineMode(bool on) { m_refine = on; }
+    bool RefineMode() const { return m_refine; }
+
     // The user's abort: the panel says so.
     void Abort() {
         m_waitingForAE = false;
@@ -238,6 +245,22 @@ public:
                 if (m_hooks.running) m_hooks.running(false);
                 Status("The focuser calibration could not start");
                 if (m_hooks.failed) m_hooks.failed();
+                return false;
+            }
+            return true;
+        }
+        if (m_refine) {
+            // Phase 198.1: REFINE from where the focuser is. Exposure was
+            // just settled for the focused planet, inside its target range.
+            std::snprintf(b, sizeof(b), "AutoFocus REFINE: from pos=%d", pos);
+            Session(b);
+            Status("Refining focus (probes one focus zone apart), exposure held");
+            if (!m_af.StartRefine(pos)) {
+                if (m_hooks.running) m_hooks.running(false);
+                Status("Autofocus could not start");
+                Line("[AF] Not started: the routine refused (already running, or no focuser)\n");
+                if (m_hooks.failed) m_hooks.failed();
+                NotStarted();
                 return false;
             }
             return true;
@@ -378,7 +401,8 @@ private:
     double                 m_waitStart = 0.0;
     double                 m_confirmUntil = -1e18;
     int                    m_centreNext = -1;     // 2026-11-24: RUNS baseline centre, one sweep
-    bool                   m_calibrate = false;   // phase 161.3: what Tick starts is a calibration
+    bool                   m_calibrate = false;
+    bool                   m_refine = false;      // phase 198.1: Tick starts a REFINE   // phase 161.3: what Tick starts is a calibration
     std::mutex             m_resultMx;            // phase 161.1
     std::function<void()>  m_result;
     std::atomic<bool>      m_resultPending{false};

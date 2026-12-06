@@ -36,6 +36,9 @@ struct FakeRoutine {
     // Phase 161.3.
     int calStarts = 0; raduk::core::FocusCalibration cal;
     bool StartCalibration(int pos) { ++calStarts; lastPos = pos; running = true; return true; }
+    // Phase 198.1.
+    int refineStarts = 0;
+    bool StartRefine(int pos) { ++refineStarts; lastPos = pos; running = true; return true; }
     raduk::core::FocusCalibration Calibration() const { return cal; }
     // Phase 161: AE between the stages.
     bool wants = false; int settledCalls = 0;
@@ -329,6 +332,20 @@ int main() {
         Check(r.af.lastPos == 12345, "and its centre is not carried to the next");
     }
 
+    {
+        // Phase 198.1: in REFINE mode the same way in (AE first, inside the
+        // target's range) starts a REFINE from where the focuser is, not a sweep.
+        Rig r; r.f.pos = 183600;
+        r.c.SetRefineMode(true);
+        r.c.Start();
+        Check(r.c.WaitingForAE() && r.ae.autoMode, "REFINE: AE settles first");
+        r.clk.Advance(4.0);
+        r.ae.settled = true;
+        Check(r.c.Tick(false, false, true) && r.af.refineStarts == 1 && r.af.starts == 0 && r.af.lastPos == 183600,
+              "REFINE starts from the focuser's position once AE settles, no sweep");
+        Check(r.LastStatus().find("Refining focus") == 0 && !r.sessions.empty() &&
+              r.sessions.back() == "AutoFocus REFINE: from pos=183600", "REFINE says so", r.LastStatus());
+    }
     if (g_fail) { printf("af_controller: %d FAILED\n", g_fail); return 1; }
     printf("af_controller: all passed\n");
     return 0;

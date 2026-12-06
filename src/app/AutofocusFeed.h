@@ -105,7 +105,9 @@ public:
         const raduk::core::EdgeFocus ef = raduk::core::MeasureEdgeFocus(
             f.data, f.width, f.height, f.bitDepth, ecx, ecy, m_edgeHalf, bg, m_scratch,
             raduk::core::kEdgeGateK, m_channel);
-        if (ef.valid) af.SubmitFastScore(ef.score, f.timeUs);
+        // Phase 198.1: with the planet's peak, for REFINE's validity band.
+        if (ef.valid) af.SubmitFastScore(ef.score, f.timeUs,
+                                         (a.valid && a.centroidValid) ? (int)a.centroidPeak : -1);
     }
 
     template <class Routine>
