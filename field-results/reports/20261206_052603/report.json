@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_052603","night":"20261205","app":"3.3.182","stage":"alpha","emulator":false,
+"description":"Good example of me working from an unfocused object to a focused object ",
+"state":{
+ "target":"Venus",
+ "profile":"Venus",
+ "camera":"open",
+ "exposure":"0.31 ms, gain 263",
+ "frame":"3840x2160 16-bit",
+ "capture":"19.1 fps, 0 dropped",
+ "recording":"yes",
+ "auto exposure":"manual",
+ "focuser":"172431",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
