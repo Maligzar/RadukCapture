@@ -137,6 +137,7 @@
 #include "gui/LinesWindow.h"       // phases 156.2c, 166.1: SKY RUN and the weather, in the app
 #include "gui/ReportDialog.h"      // phase 171: report a problem to Claude
 #include "core/ProblemReport.h"
+#include "core/RunsReport.h"   // 2026-12-06: the whole RUNS night in a report
 #include "app/WeatherView.h"
 #include "app/SkyRunView.h"         // phase 156.2c: what the SKY RUN window says
 #include "gui/ConfirmToast.h"
@@ -9584,7 +9585,8 @@ static int RunApp(bool useEmulator) {
         const std::string logPath = raduk::core::Paths::LogFile();
         const std::string logsDir = raduk::core::Paths::Logs();
         const std::string iniPath = raduk::core::RigConfig::PublicIniPath();
-        std::thread([st, desc, dir, logPath, logsDir, iniPath, reportNotice, runClaude]() mutable {
+        const std::string capDir = controls.GetOutputDir();   // 2026-12-06: tonight's autorun_*.txt
+        std::thread([st, desc, dir, logPath, logsDir, iniPath, capDir, reportNotice, runClaude]() mutable {
             auto readAll = [](const std::string& p) {
                 std::string out;
                 if (FILE* f = fopen(p.c_str(), "rb")) {
@@ -9598,10 +9600,36 @@ static int RunApp(bool useEmulator) {
                 if (FILE* f = fopen(p.c_str(), "wb")) { fwrite(t.data(), 1, t.size(), f); fclose(f); return true; }
                 return false;
             };
-            int removed = 0;
-            writeAll(dir + "\\log_tail.txt", rep::LogTail(readAll(logPath), 4000, &removed));
+            // 2026-12-06 (the owner: "get Report to provide quality feedback
+            // from 10 or more runs"): the tail leaves out [MOUNT-IO], so the
+            // same 4000 lines cover more of the night; sequence.txt has the
+            // whole session's runs, focus, recording and lock lines;
+            // runs_quality.md a row per run; and tonight's ranking files.
+            int removed = 0, dropped = 0;
+            const std::string fullLog = readAll(logPath);
+            writeAll(dir + "\\log_tail.txt", rep::LogTailWithout(fullLog, 4000, &removed, &dropped));
             writeAll(dir + "\\rig_redacted.ini", rep::RedactIni(readAll(iniPath)));
             st.files = {"log_tail.txt", "rig_redacted.ini"};
+            size_t seqLines = 0;
+            const std::string seq = rep::SequenceLog(fullLog, 60000, &seqLines);
+            if (seqLines && writeAll(dir + "\\sequence.txt", seq)) st.files.push_back("sequence.txt");
+            if (writeAll(dir + "\\runs_quality.md", rep::RunsQuality(fullLog))) st.files.push_back("runs_quality.md");
+            {
+                const std::string morning = st.stamp.substr(0, 8);
+                WIN32_FIND_DATAA fd{};
+                HANDLE h = FindFirstFileA((capDir + "\\autorun_*.txt").c_str(), &fd);
+                if (h != INVALID_HANDLE_VALUE) {
+                    do {
+                        const std::string name = fd.cFileName;
+                        if (rep::NightRankingFile(name, st.night, morning) &&
+                            CopyFileA((capDir + "\\" + name).c_str(), (dir + "\\" + name).c_str(), FALSE))
+                            st.files.push_back(name);
+                    } while (FindNextFileA(h, &fd));
+                    FindClose(h);
+                }
+            }
+            Log("[REPORT] %s: the tail without %d [MOUNT-IO] line(s); %zu sequence line(s); %zu file(s)\n",
+                st.stamp.c_str(), dropped, seqLines, st.files.size());
             writeAll(dir + "\\report.json", rep::ReportJson(desc, st));
 
             // The hand-off lives in the clone the app was built from:
