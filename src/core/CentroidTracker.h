@@ -171,6 +171,7 @@ public:
     static constexpr int   CAL_PULSE_MS        = 800;   // per calibration offset pulse (8" at 10"/s)
     static constexpr int   CAL_SAMPLES         = 4;     // centroids averaged per measurement
     static constexpr int   CAL_SETTLE_MS       = 700;   // post-pulse settle before measuring
+    static constexpr int   CAL_PRELOAD_MS      = 1500;  // 2026-12-06: a slow axis takes up its slack first
     static constexpr int   CAL_STEP_TIMEOUT_MS = 8000;  // max wait for samples per step
     static constexpr float CAL_MIN_MOVE_PX     = 2.5f;  // min measurable pulse response
     // Axes must be >~45 deg apart. Azimuth and altitude motion are at
@@ -479,6 +480,7 @@ private:
     std::atomic<float>           m_zenithDeg{87.0f};    // phase 175.3
     std::atomic<unsigned>        m_handBacks{0};        // phase 175.1    // the model against the calibration, once per calibration
     std::atomic<bool>            m_calSuccess{false};
+    int                          m_calParity = 0;       // 2026-12-06: +1/-1 from a good calibration, 0 unknown
     std::atomic<float>           m_driftRA{0.0f};
     std::atomic<float>           m_driftDec{0.0f};
 
