@@ -77,18 +77,22 @@ CREATE TABLE IF NOT EXISTS selftest (id INTEGER PRIMARY KEY, session_id INTEGER,
 CREATE TABLE IF NOT EXISTS confirmation (id INTEGER PRIMARY KEY, night TEXT, phase TEXT, mark TEXT, json TEXT, source TEXT, UNIQUE (night, phase, mark, json));
 CREATE TABLE IF NOT EXISTS sky_night (night TEXT PRIMARY KEY, version TEXT, json TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS sample (id INTEGER PRIMARY KEY, run_file TEXT, kind TEXT, path TEXT, sha256 TEXT, UNIQUE (run_file, kind, path));
+CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS import_source (path TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, imported_utc_ms INTEGER, rows INTEGER);
 CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_focus_t ON focus_sweep (target, t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_pointing_t ON pointing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_track_t ON track_sample (t_utc_ms);
+CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);
 """
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # Must equal kMigrations in src/core/Telemetry.h (--check). Only appended to.
 MIGRATIONS = {
     2: "ALTER TABLE eaf_move ADD COLUMN from_pos INTEGER; ALTER TABLE eaf_move ADD COLUMN leg INTEGER; ALTER TABLE eaf_move ADD COLUMN result TEXT; ALTER TABLE lock_event ADD COLUMN target TEXT;",
+    3: "CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT); CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);",
 }
 
 TABLES_WITH_SOURCE = ("session", "run", "drop_ledger", "seeing", "runs_baseline", "focus_sweep",
@@ -152,6 +156,7 @@ def iso_utc_ms(s):
 LOG_NAME = re.compile(r"session_(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})\.log$")
 STAMP = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\] \[([A-Z ]+?)\s*\] (.*)$")
 TALLY = re.compile(r"measured median ([\d.]+), best ([\d.]+) over (\d+) samples(?:, target (.+))?$")
+STOPPED = re.compile(r"^Recording stopped: (\d+) frames\s+(\d+) drops\s+([\d.]+) MB\s+([\d.]+)s")
 FRAMES = re.compile(r"^Frames: (.*?): (\d+) frames(?: at ([\d.]+) fps \(nominal ([\d.]+), median ([\d.]+) ms, "
                     r"(exposure|transfer)-limited\))?.*?dropped: camera/USB (\d+), our buffer (\d+); "
                     r"skipped by choice (\d+)(?:; timestamp gaps (\d+) implying (\d+) missing, (\d+) unexplained)?")
@@ -164,6 +169,7 @@ class Session:
         self.version = ""
         self.seeing = []        # (t_ms, kind, values...)
         self.drops = []         # (run_file, dict)
+        self.recs = []          # dicts: path, base, t_ms, frames, drops, mb, sec
 
 
 def parse_session_log(path):
@@ -207,6 +213,16 @@ def parse_session_log(path):
             elif msg.startswith("Recording started: "):
                 p = msg[19:].split("  ")[0].strip()
                 current_rec = os.path.basename(p.replace("\\", "/"))
+                sess.recs.append({"path": p, "base": current_rec, "t_ms": t, "frames": None, "drops": None,
+                                  "mb": None, "sec": None})
+            elif msg.startswith("Recording stopped: ") and sess.recs and sess.recs[-1]["frames"] is None:
+                sm = STOPPED.match(msg)
+                if sm:
+                    r = sess.recs[-1]
+                    r["frames"], r["drops"] = int(sm.group(1)), int(sm.group(2))
+                    r["mb"], r["sec"] = float(sm.group(3)), float(sm.group(4))
+                elif "0 frames, nothing kept" in msg:
+                    sess.recs.pop()
             elif msg.startswith("Frames: ") and current_rec:
                 fm = FRAMES.match(msg)
                 if fm:
@@ -246,6 +262,38 @@ class Sessions:
 
 # ── The importer ────────────────────────────────────────────────
 
+def source_name(path, base, relpath=os.path.relpath):
+    """Row source for an imported file: relative to the data root when the
+    file is under it, else the absolute path. On Windows relpath raises
+    ValueError for a file on another drive (S:\\Captures with root D:)."""
+    rel = path
+    if base:
+        try:
+            r = relpath(path, base)
+            if r.replace("\\", "/").split("/")[0] != "..":
+                rel = r
+        except ValueError:
+            rel = path
+    return "import:" + rel.replace("\\", "/")
+
+
+CALIBRATION_TYPES = ("dark", "flat", "bias")
+
+
+def folder_key(folder):
+    """Windows paths are case-insensitive: s:\\captures, S:\\captures and
+    s:\\Captures are one folder."""
+    return folder.replace("/", "\\").rstrip("\\").lower()
+
+
+def is_dark_recording(path):
+    """A recording the darks run made: it writes Dark_<settings> files into
+    a Darks folder beside the lights (DarkRunController, DarkPrefix)."""
+    p = path.replace("/", "\\")
+    parent = p.rsplit("\\", 2)[-2].lower() if p.count("\\") >= 1 else ""
+    return parent == "darks" or p.rsplit("\\", 1)[-1].lower().startswith("dark_")
+
+
 class Importer:
     def __init__(self, db_path, dry_run=False, keep_unplaced=False, out=print):
         self.db = sqlite3.connect(":memory:" if dry_run else db_path)
@@ -258,6 +306,8 @@ class Importer:
         self.counts = {}
         self.skipped = {}
         self.accepted_runs = set()
+        self.hw_recordings = []   # (session id, log path, recording) from HARDWARE session logs
+        self.log_runs = {"with_record": 0, "log_only": 0, "folders": {}, "darks": 0}
         self.base = ""
         # Sessions the app itself recorded (3.3.155 on) are hardware by construction.
         for sid, s, e in self.db.execute("SELECT id, start_utc_ms, end_utc_ms FROM session WHERE source = 'app'"):
@@ -270,8 +320,7 @@ class Importer:
         self.counts[table] = self.counts.get(table, 0) + n
 
     def source_of(self, path):
-        rel = os.path.relpath(path, self.base) if self.base else path
-        return "import:" + rel.replace("\\", "/")
+        return source_name(path, self.base)
 
     def begin_file(self, path):
         """True if the file needs importing; clears its earlier rows if it changed."""
@@ -312,6 +361,8 @@ class Importer:
             if mode != "hardware":
                 self.skip("emulator session (or not marked HARDWARE)", path)
                 continue
+            for r in sess.recs:
+                self.hw_recordings.append((app[0] if app else sid, path, r))
             if app or not self.begin_file(path):
                 continue
             src = self.source_of(path)
@@ -357,49 +408,104 @@ class Importer:
         for d in captures_dirs:
             obs_files += glob.glob(os.path.join(d, "**", "*_observation.txt"), recursive=True)
         for path in sorted(set(obs_files)):
-            kv = self.parse_obs(path)
-            camera = kv.get("camera", "")
-            start = iso_utc_ms(kv.get("start_utc", ""))
-            if "[EMU]" in camera.upper() or "EMULATOR" in camera.upper():
-                self.skip("emulator capture (camera [EMU])", path)
-                continue
+            self.import_one_obs(path)
+
+    def import_one_obs(self, path, trusted_sid=None):
+        """One _observation.txt. trusted_sid: a HARDWARE session log named this
+        recording, so it is the rig's even without a camera name."""
+        kv = self.parse_obs(path)
+        camera = kv.get("camera", "")
+        start = iso_utc_ms(kv.get("start_utc", ""))
+        if "[EMU]" in camera.upper() or "EMULATOR" in camera.upper():
+            self.skip("emulator capture (camera [EMU])", path)
+            return
+        if trusted_sid is not None:
+            sid = trusted_sid
+        else:
             mode, sid = self.sessions.place(start) if start else (None, None)
             if not camera:
-                if mode == "emulator" or (mode is None and not self.keep_unplaced):
-                    self.skip("capture with no camera name, not inside a HARDWARE session", path)
-                    continue
+                if mode == "emulator":
+                    self.skip("capture with no camera name, inside an emulator session", path)
+                    return
+                if mode is None and not self.keep_unplaced:
+                    self.skip("capture with no camera name, in no session log (kept with --keep-unplaced)", path)
+                    return
             elif mode == "emulator":
                 # A real camera name inside an emulator session cannot happen;
                 # trust the camera, but say so.
                 self.skip("note: real camera inside an emulator session window (kept)", path)
-            base = path[: -len("_observation.txt")]
-            run_file = kv.get("file") or os.path.basename(base) + ".ser"
-            if not self.begin_file(path):
-                self.accepted_runs.add(base)
-                continue
-            src = self.source_of(path)
-            raw_present = any(os.path.exists(base + ext) for ext in (".ser", ".avi", ".fits", ".fit", ".tif"))
-            obs_text = "\n".join("%s = %s" % (k, v) for k, v in kv.items() if not k.startswith("site_"))
-
-            def num(k, cast=float):
-                try:
-                    return cast(kv[k])
-                except (KeyError, ValueError):
-                    return None
-            end = iso_utc_ms(kv.get("end_utc", ""))
-            self.db.execute(
-                "INSERT OR IGNORE INTO run (file, session_id, rig, target, profile, filter, frame_type, start_utc_ms, "
-                "end_utc_ms, duration_s, frames, frames_dropped, exposure_ms, gain, width, height, bit_depth, "
-                "focuser_pos, focuser_temp_c, alt_deg, az_deg, raw_deleted, obs, source) "
-                "VALUES (?, ?, 'sky', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (run_file, sid, kv.get("target"), kv.get("profile"), kv.get("filter"), kv.get("frame_type"),
-                 start, end, num("duration_s"), num("frames", int), num("frames_dropped", int), num("exposure_ms"),
-                 num("gain"), num("width", int), num("height", int), num("bit_depth", int), num("focuser_pos", int),
-                 num("focuser_temp_c"), num("alt_deg"), num("az_deg"), 0 if raw_present else 1, obs_text, src))
-            self.count("run")
+        base = path[: -len("_observation.txt")]
+        run_file = kv.get("file") or os.path.basename(base) + ".ser"
+        if not self.begin_file(path):
             self.accepted_runs.add(base)
-            rows = 1 + self.import_quality(base + "_quality.txt", run_file)
-            self.end_file(rows)
+            return
+        src = self.source_of(path)
+        raw_present = any(os.path.exists(base + ext) for ext in (".ser", ".avi", ".fits", ".fit", ".tif"))
+        obs_text = "\n".join("%s = %s" % (k, v) for k, v in kv.items() if not k.startswith("site_"))
+
+        def num(k, cast=float):
+            try:
+                return cast(kv[k])
+            except (KeyError, ValueError):
+                return None
+        end = iso_utc_ms(kv.get("end_utc", ""))
+        self.db.execute(
+            "INSERT OR IGNORE INTO run (file, session_id, rig, target, profile, filter, frame_type, start_utc_ms, "
+            "end_utc_ms, duration_s, frames, frames_dropped, exposure_ms, gain, width, height, bit_depth, "
+            "focuser_pos, focuser_temp_c, alt_deg, az_deg, raw_deleted, obs, source) "
+            "VALUES (?, ?, 'sky', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (run_file, sid, kv.get("target"), kv.get("profile"), kv.get("filter"), kv.get("frame_type"),
+             start, end, num("duration_s"), num("frames", int), num("frames_dropped", int), num("exposure_ms"),
+             num("gain"), num("width", int), num("height", int), num("bit_depth", int), num("focuser_pos", int),
+             num("focuser_temp_c"), num("alt_deg"), num("az_deg"), 0 if raw_present else 1, obs_text, src))
+        self.count("run")
+        self.accepted_runs.add(base)
+        rows = 1 + self.import_quality(base + "_quality.txt", run_file)
+        self.end_file(rows)
+
+    # 2b ─ every recording a HARDWARE session log names. Its sidecars are
+    # looked for where the log says it was written (any drive or folder,
+    # and under its WinJUPOS name), so a night whose captures went to
+    # another folder is still found. One with no sidecar left becomes a run
+    # from the log alone: its time, frames, drops and length.
+    def import_log_recordings(self):
+        known = {r[0] for r in self.db.execute("SELECT file FROM run")}
+        for sid, log_path, rec in self.hw_recordings:
+            base = rec["base"]
+            stem = os.path.splitext(base)[0]
+            folder = os.path.dirname(rec["path"].replace("\\", os.sep).replace("/", os.sep))
+            dark = is_dark_recording(rec["path"])
+            if dark:
+                self.log_runs["darks"] += 1
+                # A run an earlier import stored with no type: tag it now.
+                self.db.execute("UPDATE run SET frame_type = 'Dark' WHERE file = ? AND frame_type IS NULL", (base,))
+            if base in known or any(k.endswith("-" + base) for k in known):
+                continue
+            fk = folder_key(folder)
+            shown, n = self.log_runs["folders"].get(fk, (folder, 0))
+            self.log_runs["folders"][fk] = (shown, n + 1)
+            obs = os.path.join(folder, stem + "_observation.txt")
+            renamed = sorted(glob.glob(os.path.join(glob.escape(folder), "*-" + glob.escape(stem) + "_observation.txt")))
+            obs_path = obs if os.path.exists(obs) else (renamed[0] if renamed else None)
+            if obs_path:
+                self.import_one_obs(obs_path, trusted_sid=sid)
+                self.log_runs["with_record"] += 1
+                known.add(base)
+                continue
+            # From the log alone.
+            src = "import:log:" + os.path.basename(log_path)
+            raw_present = os.path.exists(rec["path"].replace("\\", os.sep))
+            dur = rec["sec"]
+            self.db.execute(
+                "INSERT OR IGNORE INTO run (file, session_id, rig, frame_type, start_utc_ms, end_utc_ms, duration_s, "
+                "frames, frames_dropped, raw_deleted, obs, source) VALUES (?, ?, 'sky', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (base, sid, "Dark" if dark else None, rec["t_ms"], rec["t_ms"] + int(dur * 1000) if dur is not None else None, dur,
+                 rec["frames"], rec["drops"], 0 if raw_present else 1,
+                 "from the session log only: %s" % rec["path"], src))
+            self.count("run (from log only)")
+            n = self.import_quality(os.path.join(folder, stem + "_quality.txt"), base)
+            self.log_runs["log_only"] += 1
+            known.add(base)
 
     def import_quality(self, qpath, run_file):
         if not os.path.exists(qpath):
@@ -439,7 +545,9 @@ class Importer:
                 t = int(o.get("unix", o.get("sweep_unix", 0)) or 0) * 1000
                 mode, sid = self.sessions.place(t)
                 if mode != "hardware" and not (mode is None and self.keep_unplaced):
-                    self.skip("focus line outside a HARDWARE session", "%s @ %s" % (os.path.basename(path), o.get("id") or o.get("sweep")))
+                    self.skip("focus line inside an emulator session" if mode == "emulator"
+                              else "focus line in no session log (kept with --keep-unplaced)",
+                              "%s @ %s" % (os.path.basename(path), o.get("id") or o.get("sweep")))
                     continue
                 if o.get("kind") == "sweep":
                     at = o.get("at", {}) or {}
@@ -477,7 +585,9 @@ class Importer:
                     continue
                 mode, sid = self.sessions.place(t)
                 if mode != "hardware" and not (mode is None and self.keep_unplaced):
-                    self.skip("pointing row outside a HARDWARE session", "%s @ %s" % (os.path.basename(path), r.get("utc")))
+                    self.skip("pointing row inside an emulator session" if mode == "emulator"
+                              else "pointing row in no session log (kept with --keep-unplaced)",
+                              "%s @ %s" % (os.path.basename(path), r.get("utc")))
                     continue
                 for k in ("lat_deg", "lon_deg"):
                     r.pop(k, None)                     # the site stays out
@@ -590,9 +700,13 @@ class Importer:
             self.end_file(rows)
 
     def hardware_nights(self):
-        """Evenings (local date of the session start, before noon counts as the night before) with HARDWARE runs."""
+        """Evenings (local date of the session start, before noon counts as the night before) with HARDWARE
+        light runs. Darks, flats and bias frames are calibration, not sky data."""
         nights = {}
-        for (start,) in self.db.execute("SELECT start_utc_ms FROM run WHERE start_utc_ms IS NOT NULL"):
+        for (start,) in self.db.execute(
+                "SELECT start_utc_ms FROM run WHERE start_utc_ms IS NOT NULL "
+                "AND lower(COALESCE(frame_type, 'light')) NOT IN (%s)"
+                % ", ".join("'%s'" % t for t in CALIBRATION_TYPES)):
             lt = time.localtime((start - 12 * 3600 * 1000) / 1000.0)
             key = time.strftime("%Y-%m-%d", lt)
             nights[key] = nights.get(key, 0) + 1
@@ -602,6 +716,7 @@ class Importer:
         self.base = root
         self.import_logs(os.path.join(root, "logs"))
         self.import_captures(captures)
+        self.import_log_recordings()
         self.import_focus(os.path.join(root, "logs", "focus_history.jsonl"))
         self.import_pointing_log(os.path.join(root, "data", "pointing_log.csv"))
         self.import_pointing_model(os.path.join(root, "data", "pointing_model.csv"))
@@ -621,6 +736,17 @@ class Importer:
         lines.append("Skipped:")
         for why in sorted(self.skipped):
             lines.append("  %-60s %d" % (why, len(self.skipped[why])))
+        if self.hw_recordings:
+            lines.append("Recordings named in real-rig session logs: %d (already known %d; found by the log's path %d; "
+                         "from the log alone %d)" % (
+                             len(self.hw_recordings),
+                             len(self.hw_recordings) - self.log_runs["with_record"] - self.log_runs["log_only"],
+                             self.log_runs["with_record"], self.log_runs["log_only"]))
+            for folder, n in sorted(self.log_runs["folders"].values(), key=lambda x: -x[1])[:5]:
+                lines.append("  %d of them were written to %s" % (n, folder))
+            if self.log_runs["darks"]:
+                lines.append("  %d of them are darks: stored with frame type Dark and left out of the nights below"
+                             % self.log_runs["darks"])
         nights = self.hardware_nights()
         if nights:
             lines.append("Nights with real-rig runs in the database: " +
@@ -636,6 +762,16 @@ def default_db(root):
 # ── Self-test ───────────────────────────────────────────────────
 
 def self_test():
+    import ntpath
+    assert source_name(r"S:\Captures\a_quality.txt", r"D:\RadukCapture",
+                       ntpath.relpath) == "import:S:/Captures/a_quality.txt"
+    assert source_name(r"D:\RadukCapture\captures\a.txt", r"D:\RadukCapture",
+                       ntpath.relpath) == "import:captures/a.txt"
+    assert source_name(r"D:\Other\a.txt", r"D:\RadukCapture",
+                       ntpath.relpath) == "import:D:/Other/a.txt"
+    assert folder_key(r"s:\captures") == folder_key(r"S:\Captures\\") == folder_key("S:/captures")
+    assert is_dark_recording(r"D:\RadukCapture\captures\Darks\Dark_10ms_g300_640x480_8bit.ser")
+    assert is_dark_recording(r"S:\caps\darks\x.ser") and not is_dark_recording(r"S:\caps\sat.ser")
     fails = []
 
     def check(ok, what):
@@ -684,6 +820,34 @@ def self_test():
           "missing, 1 unexplained\n"
           "[23:59:59] [SYSTEM      ] tick\n"
           "[01:00:00] [SYSTEM      ] Shutdown\n")
+        # 11-07: captures went to another folder, the record has no camera
+        # name, one was renamed for WinJUPOS, and one has no sidecar at all.
+        other = os.path.join(tmp, "Planets")
+        os.makedirs(other)
+        w(os.path.join(logs, "session_20261107_200000.log"),
+          "[20:00:00] [SYSTEM      ] Started -- HARDWARE\n"
+          "[20:30:00] [CAPTURE     ] Recording started: %s  640x480  8-bit\n"
+          "[20:31:00] [CAPTURE     ] Recording stopped: 9000 frames  2 drops  2700.0 MB  60.0s\n"
+          "[20:40:00] [CAPTURE     ] Recording started: %s  640x480  8-bit\n"
+          "[20:41:00] [CAPTURE     ] Recording stopped: 6000 frames  0 drops  1800.0 MB  60.0s\n"
+          "[20:50:00] [CAPTURE     ] Recording started: %s  640x480  8-bit\n"
+          "[20:51:00] [CAPTURE     ] Recording stopped: 3000 frames  1 drops  900.0 MB  30.0s\n"
+          "[21:00:00] [CAPTURE     ] Recording started: %s  640x480  8-bit\n"
+          "[21:00:01] [CAPTURE     ] Recording stopped: 0 frames, nothing kept\n"
+          "[22:00:00] [SYSTEM      ] Shutdown\n" % (
+              os.path.join(other, "sat_a.ser"), os.path.join(other, "sat_b.ser"),
+              os.path.join(other, "sat_c.ser"), os.path.join(other, "empty.ser")))
+        s07 = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(local_to_utc_ms(2026, 11, 7, 20, 30, 0) / 1000))
+        w(os.path.join(other, "sat_a_observation.txt"), "file = sat_a.ser\ntarget = Saturn\nstart_utc = %s\n" % s07)
+        w(os.path.join(other, "sat_a_quality.txt"), "10\n20\n")
+        w(os.path.join(other, "2026-11-07-2040_6-sat_b_observation.txt"),
+          "file = 2026-11-07-2040_6-sat_b.ser\ntarget = Saturn\n")
+        # 11-09: a night of darks only, into a Darks folder, sidecars gone.
+        w(os.path.join(logs, "session_20261109_200000.log"),
+          "[20:00:00] [SYSTEM      ] Started -- HARDWARE\n"
+          "[20:30:00] [CAPTURE     ] Recording started: %s  640x480  8-bit\n"
+          "[20:31:00] [CAPTURE     ] Recording stopped: 500 frames  0 drops  150.0 MB  10.0s\n"
+          "[22:00:00] [SYSTEM      ] Shutdown\n" % os.path.join(other, "Darks", "Dark_10ms_g300_640x480_8bit.ser"))
         w(os.path.join(logs, "session_20261122_140000.log"),
           "[14:00:00] [SYSTEM      ] Started -- EMULATOR\n"
           "[14:05:00] [SEEING      ] forecast none given | measured median 9.9, best 9.9 over 50 samples, target Jupiter\n"
@@ -732,13 +896,28 @@ def self_test():
         imp.run_all(root, [caps], repo)
         q = lambda sql, *a: imp.db.execute(sql, a).fetchall()
 
-        check(q("SELECT COUNT(*) FROM session")[0][0] == 1, "only the HARDWARE session imported")
-        sess = q("SELECT end_utc_ms - start_utc_ms FROM session")[0][0]
+        check(q("SELECT COUNT(*) FROM session")[0][0] == 3, "only the HARDWARE sessions imported")
+        r07 = dict(q("SELECT file, frames FROM run WHERE file IN ('sat_a.ser', '2026-11-07-2040_6-sat_b.ser', 'sat_c.ser', 'empty.ser')"))
+        check("sat_a.ser" in r07, "record found by the log's path, though it has no camera name")
+        check("2026-11-07-2040_6-sat_b.ser" in r07, "record found under its WinJUPOS name")
+        check(r07.get("sat_c.ser") == 3000, "no sidecar left: the run from the log alone, 3000 frames")
+        check("empty.ser" not in r07, "a recording that kept nothing is not a run")
+        check(q("SELECT COUNT(*) FROM frame WHERE run_file = 'sat_a.ser'")[0][0] == 2, "its frames from the quality file")
+        check("2026-11-07" in imp.hardware_nights(), "night 2026-11-07 found")
+        dk = "Dark_10ms_g300_640x480_8bit.ser"
+        check(q("SELECT frame_type FROM run WHERE file = ?", dk) == [("Dark",)], "a log-only recording in Darks is a Dark")
+        check("2026-11-09" not in imp.hardware_nights(), "a night of darks only is not a sky night")
+        summ = imp.summary()
+        summ = "\n".join(summ) if isinstance(summ, list) else str(summ)
+        check("1 of them are darks" in summ and "2026-11-09" not in summ, "the summary names the darks apart")
+        imp.db.execute("UPDATE run SET frame_type = NULL WHERE file = ?", (dk,))
+        imp.db.commit()
+        sess = q("SELECT end_utc_ms - start_utc_ms FROM session WHERE start_utc_ms = ?", local_to_utc_ms(2026, 11, 21, 21, 0, 0))[0][0]
         check(sess == 4 * 3600 * 1000, "a log past midnight ends the next morning")
         check(q("SELECT measured_median FROM seeing") == [(6.5,)], "hardware seeing tally kept, emulator's 9.9 not")
         d = q("SELECT run_file, frames_written, dropped_sdk, unexplained, exposure_limited FROM drop_ledger")
         check(d == [("sat1.ser", 9000, 3, 1, 0)], "drop ledger parsed from the log")
-        runs = dict(q("SELECT file, raw_deleted FROM run"))
+        runs = dict(q("SELECT file, raw_deleted FROM run WHERE file IN ('sat1.ser', 'hw2.ser', 'emu1.ser', 'old.ser')"))
         check(set(runs) == {"sat1.ser", "hw2.ser"}, "runs: hardware kept; [EMU] and unplaced no-camera skipped")
         check(runs.get("sat1.ser") == 1 and runs.get("hw2.ser") == 0, "raw_deleted says which SER is gone")
         obs = q("SELECT obs FROM run WHERE file = 'sat1.ser'")[0][0]
@@ -763,6 +942,8 @@ def self_test():
         imp2.run_all(root, [caps], repo)
         after = {t: imp2.db.execute("SELECT COUNT(*) FROM %s" % t).fetchone()[0] for t in before}
         check(before == after and not imp2.counts, "a second run imports nothing and duplicates nothing")
+        check(imp2.db.execute("SELECT frame_type FROM run WHERE file = 'Dark_10ms_g300_640x480_8bit.ser'").fetchall()
+              == [("Dark",)], "a dark stored untyped by an earlier import is tagged on the next run")
 
         # A grown focus history: re-imported, no duplicates.
         with open(os.path.join(logs, "focus_history.jsonl"), "a", encoding="utf-8") as f:

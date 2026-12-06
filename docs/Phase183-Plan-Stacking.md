@@ -124,7 +124,8 @@ The pipeline, hot to cold:
 34 GB; twenty runs about 670 GB, more than StarMachine's free space on D (about
 360 GB in October) or S (about 550 GB). A retention rule follows, and it is
 the owner's: keep every raw frame, or the best N% plus a verified stack.
-Default: keep everything until the owner chooses.
+The owner chose (2026-12-05) to make it a setting: rig.ini `ArchiveKeep=all`
+(the default) or `ArchiveKeep=best N`. Written in 3.3.168 (`core/TierMover.h`).
 
 **Compute (inferred estimates).** At a 1280x960 ROI, a sub-pixel shift and
 float accumulate is a few ms a frame and five wavelet layers about 50 ms on

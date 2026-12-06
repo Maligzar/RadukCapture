@@ -296,6 +296,27 @@ public:
     }
     int AEState() const { return m_aeState; }
 
+    // Phase 197.0 -- USB telemetry under CAMERA: one label a line, each
+    // with its tone (core/UsbTelemetry.h Tone: 0 dim, 1 normal, 2 good,
+    // 3 caution, 4 bad). Cached, because a tab switch rebuilds the labels.
+    // Call from the UI thread.
+    static constexpr int kUsbLines = 18;
+    void SetUsbLines(const std::vector<std::pair<std::wstring, int>>& lines) {
+        if (lines == m_usbLines) return;   // most seconds nothing changes: no repaint
+        m_usbLines = lines;
+        for (int i = 0; i < kUsbLines; ++i) {
+            if (!m_lblUsb[i]) continue;
+            SetWindowTextW(m_lblUsb[i], i < (int)m_usbLines.size() ? m_usbLines[i].first.c_str() : L"");
+            InvalidateRect(m_lblUsb[i], nullptr, TRUE);
+        }
+    }
+    // The CAMERA tab's USB %, for the bandwidth stand-in. The slider when
+    // it exists (CAMERA showing), else the last value read.
+    int UsbPercent() {
+        if (m_sliderUSB) m_usbPercent = (int)SendMessageW(m_sliderUSB, TBM_GETPOS, 0, 0);
+        return m_usbPercent;
+    }
+
     // Phase 23 — RGB Align
     void SetRGBAlignCallback(std::function<void()> cb) { m_onRGBAlign = cb; }
     int  GetRGBManual() const {
@@ -682,7 +703,8 @@ private:
     // overlays on the preview now (PreviewRenderer::DrawSidePanels), so
     // they no longer need a collapse state or a header to hit-test.
     enum class Section { Default, Header, Camera, EAF, Mount,
-                         Image, Profile, Capture, Notes, Status };
+                         Image, Profile, Capture, Notes, Status,
+                         Usb };   // phase 197.0, under CAMERA
     std::unordered_map<HWND, Section> m_ctrlSection;
     std::unordered_set<HWND> m_sectionHeaders;
     void TagControl(HWND h, Section s) { if (h) m_ctrlSection[h] = s; }
@@ -733,7 +755,8 @@ private:
     // the tabs, and their chevrons, were removed 2026-11-28.)
     static int TabOf(Section s) {
         switch (s) {
-            case Section::Image: case Section::Camera: return 0;
+            case Section::Image: case Section::Camera:
+            case Section::Usb:                         return 0;
             case Section::EAF:                         return 1;
             case Section::Mount:                       return 2;
             default:                                   return 3;
@@ -813,6 +836,9 @@ private:
     HWND m_sliderWBB = nullptr, m_sliderUSB = nullptr;
     HWND m_btnAEAuto = nullptr;   // Phase 12: AE mode toggle
     HWND m_lblAEStatus = nullptr; // Phase 12: AE status text
+    HWND m_lblUsb[kUsbLines] = {}; // phase 197.0: USB telemetry lines
+    std::vector<std::pair<std::wstring, int>> m_usbLines;
+    int m_usbPercent = 80;
 
     // ── Focuser controls ───────────────────────────────────────
     HWND m_lblFocusPos = nullptr, m_lblFocusTemp = nullptr;
@@ -1001,6 +1027,7 @@ private:
         ID_BTN_PLAY,            // 2026-11-10: a SER in the PLAY window
         ID_LBL_FOCUS_STATE,     // 2026-11-24: the FOCUSER panel's state line
         ID_LBL_FOCUS_LAST,      // and what the last press did
+        ID_LBL_USB_FIRST = 1950, // phase 197.0: kUsbLines (18) labels from here
     };
 
     // ── Callbacks ─────────────────────────────────────────────
