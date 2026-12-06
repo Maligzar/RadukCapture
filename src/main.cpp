@@ -8642,7 +8642,12 @@ static int RunApp(bool useEmulator) {
     // `fromPress`: the owner pressed RUNS, with the target centred and in
     // focus (2026-11-24), so that moment is the sequence's baseline. The
     // night plan starts runs without one.
+    // 2026-12-06: the OUTPUT tab's RUNS count, applied to the next start
+    // only (0: rig.ini's AutorunRuns, as the toolbar's RUNS has it).
+    int runsCountNext = 0;
     std::function<bool(std::string&, bool)> startRunsAs = [&](std::string& why, bool fromPress) -> bool {
+        const int countAsked = runsCountNext;
+        runsCountNext = 0;
         const double nowSec = std::chrono::duration<double>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
         if (capturer.IsRecording() || gotoPanel.MosaicRunning() ||
@@ -8663,7 +8668,7 @@ static int RunApp(bool useEmulator) {
             return false;
         }
         raduk::core::AutorunRunner::Config c;
-        c.runs         = rig.autorunRuns;
+        c.runs         = countAsked > 0 ? countAsked : rig.autorunRuns;
         c.gapSec       = rig.autorunGapSec;
         c.refocusEvery = focuser.IsOpen() ? rig.autorunRefocusEvery : 0;
         c.minAltDeg    = rig.autorunMinAltDeg;
@@ -8797,6 +8802,29 @@ static int RunApp(bool useEmulator) {
         Log("[AUTORUN] GOTO + RUNS armed for %s\n", target.c_str());
         slog.Mount("GOTO + RUNS: %s", target.c_str());
     });
+    // 2026-12-06 (the owner): "Runs also needs to Run from output in real
+    // simple ways like configure the number of Runs and go." The OUTPUT
+    // tab's RUN: how many runs, typed beside it; what is in the frame
+    // now, with the focus and exposure it has. No GoTo and no lock.
+    controls.SetRunCountDefault(raduk::core::RigConfig::Get().autorunRuns);
+    controls.SetRunsGoCallback([&](int count) {
+        if (autorun.Running()) {
+            autorun.Abort("stopped by the operator");
+            return;
+        }
+        if (count < 1) {
+            notifBar.NotifyWarn(L"RUNS: type how many runs first");
+            return;
+        }
+        Log("[AUTORUN] RUN from the OUTPUT tab: %d runs, on what is in the frame\n", count);
+        runsCountNext = count;
+        std::string why;
+        if (startRunsAs(why, true)) return;
+        runsCountNext = 0;
+        wchar_t msg[160];
+        swprintf(msg, 160, L"Runs not started: %hs", why.c_str());
+        notifBar.NotifyWarn(msg);
+    });
     toolbar.SetRunsCallback([&]() {
         if (autorun.Running()) {
             autorun.Abort("stopped by the operator");
@@ -8887,7 +8915,10 @@ static int RunApp(bool useEmulator) {
             if (l == raduk::app::ToastLevel::Info) notifBar.NotifyInfo(w);
             else                                   notifBar.NotifyWarn(w);
         };
-        h.toolbar = [&](bool running, int ordinal) { toolbar.SetRuns(running, ordinal); };
+        h.toolbar = [&](bool running, int ordinal) {
+            toolbar.SetRuns(running, ordinal);
+            controls.SetRunsRunning(running, ordinal);   // 2026-12-06: the OUTPUT tab's RUN
+        };
         h.rankingPath = [&](const std::string& stamp) {
             return controls.GetOutputDir() + "\\autorun_" + stamp + ".txt";
         };

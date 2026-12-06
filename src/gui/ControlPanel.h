@@ -568,6 +568,12 @@ public:
     }
     // [TO SER] beside the output folder: convert FITS cubes to SER.
     void SetToSerCallback(std::function<void()> cb) { m_onToSer = std::move(cb); }
+    // 2026-12-06: RUNS from the OUTPUT tab: type how many runs, press RUN.
+    // The callback gets the count; it is pressed again to stop.
+    void SetRunsGoCallback(std::function<void(int)> cb) { m_onRunsGo = std::move(cb); }
+    void SetRunsRunning(bool running, int ordinal);
+    void SetRunCountDefault(int n);
+    int  GetRunCount() const;
     // 2026-11-10: [PLAY] beside it opens a SER in the PLAY window.
     void SetPlayCallback(std::function<void()> cb) { m_onPlay = std::move(cb); }
     std::string GetOutputDir() const;
@@ -728,6 +734,7 @@ private:
     // opened and closed constantly.
     struct UiValues {
         std::wstring filePrefix, outputDir, limitFrames, limitTime;
+        std::wstring runCount;            // 2026-12-06
         std::wstring notes, gateThreshold;
         // The TELESCOPE card's GoTo target. It was not cached, so every
         // collapse toggle rebuilt the control and reset it to the
@@ -927,6 +934,10 @@ private:
     HWND m_editOutputDir   = nullptr;
     HWND m_btnBrowseDir    = nullptr;
     HWND m_btnToSer        = nullptr;
+    HWND m_editRunCount    = nullptr;   // 2026-12-06: RUNS count, OUTPUT tab
+    HWND m_btnRunsGo       = nullptr;
+    bool m_runsRunning     = false;
+    int  m_runsOrdinal     = 0;
     HWND m_btnPlay         = nullptr;
     HWND m_editFilePrefix  = nullptr;
     HWND m_comboFrameType  = nullptr;
@@ -1027,6 +1038,8 @@ private:
         ID_BTN_PLAY,            // 2026-11-10: a SER in the PLAY window
         ID_LBL_FOCUS_STATE,     // 2026-11-24: the FOCUSER panel's state line
         ID_LBL_FOCUS_LAST,      // and what the last press did
+        ID_EDIT_RUN_COUNT,      // 2026-12-06: RUNS from the OUTPUT tab
+        ID_BTN_RUNS_GO,
         ID_LBL_USB_FIRST = 1950, // phase 197.0: kUsbLines (18) labels from here
     };
 
@@ -1055,6 +1068,7 @@ private:
     std::function<void()>                   m_onCalDark;
     std::function<void(bool)>               m_onCaptureFormat;
     std::function<void()>                   m_onToSer;
+    std::function<void(int)>                m_onRunsGo;
     std::function<void()>                   m_onPlay;
     std::function<void(int,int)>            m_onStretch;
     std::function<void()>                   m_onCalFlat;

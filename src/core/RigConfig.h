@@ -307,6 +307,11 @@ struct RigConfig {
     // further than this many steps from it, goes back to the baseline.
     // UNVERIFIED(item 65): refocus results logged against the baseline over a sequence
     int         runsFocusMaxDrift    = 2000;
+    // 2026-12-06 (the owner): "The Goto option is a problem since it
+    // introduces alignment to just use auto runs. Until we master
+    // alignment it just makes it frustrating." GOTO + RUNS on the GoTo
+    // tab is hidden unless this is 1; RUN on the OUTPUT tab needs no GoTo.
+    bool        goToRunsShown        = false;
     // Phase 128: near-Earth objects fainter than this stay off the sky
     // map. 16 is a guess at what the 8SE and the 678MC show in a few
     // seconds of video; the night will say.
@@ -656,6 +661,7 @@ struct RigConfig {
         wf("AutorunSeeingHoldSec", autorunSeeingHoldSec);
         wf("AutorunPrimeDeferMin", autorunPrimeDeferMin);
         wf("RunsFocusMaxDrift", runsFocusMaxDrift);
+        wf("GoToRunsShown", goToRunsShown ? 1 : 0);
         wf("FocuserBacklashSteps", focuserBacklashSteps);
         ws("FocuserOneSidedMoves", focuserOneSidedMoves ? "1" : "0");
         wf("FocuserMaxTravelSteps", focuserMaxTravelSteps);
@@ -905,6 +911,7 @@ private:
         if (!(cfg.autorunPrimeDeferMin >= 0.0f) || cfg.autorunPrimeDeferMin > 120.0f) cfg.autorunPrimeDeferMin = 30.0f;
         cfg.runsFocusMaxDrift     = (int)rf("RunsFocusMaxDrift", cfg.runsFocusMaxDrift);
         if (cfg.runsFocusMaxDrift < 100 || cfg.runsFocusMaxDrift > 50000) cfg.runsFocusMaxDrift = 2000;
+        cfg.goToRunsShown         = rf("GoToRunsShown", cfg.goToRunsShown ? 1 : 0) != 0.0;
         cfg.focuserBacklashSteps  = (int)rf("FocuserBacklashSteps", cfg.focuserBacklashSteps);
         if (cfg.focuserBacklashSteps < -1 || cfg.focuserBacklashSteps > 20000) cfg.focuserBacklashSteps = -1;
         cfg.focuserOneSidedMoves  = rs("FocuserOneSidedMoves", cfg.focuserOneSidedMoves ? "1" : "0") == "1";
