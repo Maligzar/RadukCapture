@@ -8645,6 +8645,7 @@ static int RunApp(bool useEmulator) {
     // 2026-12-06: the OUTPUT tab's RUNS count, applied to the next start
     // only (0: rig.ini's AutorunRuns, as the toolbar's RUNS has it).
     int runsCountNext = 0;
+    std::string runsWaitNow;   // 2026-12-06: "SEEING 2:12" while RUNS waits
     std::function<bool(std::string&, bool)> startRunsAs = [&](std::string& why, bool fromPress) -> bool {
         const int countAsked = runsCountNext;
         runsCountNext = 0;
@@ -8916,8 +8917,13 @@ static int RunApp(bool useEmulator) {
             else                                   notifBar.NotifyWarn(w);
         };
         h.toolbar = [&](bool running, int ordinal) {
-            toolbar.SetRuns(running, ordinal);
+            toolbar.SetRuns(running, ordinal, running && !runsWaitNow.empty());
             controls.SetRunsRunning(running, ordinal);   // 2026-12-06: the OUTPUT tab's RUN
+        };
+        // 2026-12-06: what RUNS waits on between runs, on both buttons.
+        h.waitText = [&](const std::string& t) {
+            runsWaitNow = t;
+            controls.SetRunsWait(t);
         };
         h.rankingPath = [&](const std::string& stamp) {
             return controls.GetOutputDir() + "\\autorun_" + stamp + ".txt";

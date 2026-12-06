@@ -212,9 +212,11 @@ public:
     }
     void SetRunsCallback    (std::function<void()> cb) { m_onRuns     = cb; }
     // Phase 113: lit with the run under way, which is all that fits.
-    void SetRuns(bool active, int ordinal) {
-        wchar_t lbl[8];
-        swprintf(lbl, 8, L"#%d", ordinal);
+    // 2026-12-06: "#2 WAIT" while it waits between runs (the OUTPUT tab's
+    // button says what for, and how long).
+    void SetRuns(bool active, int ordinal, bool waiting = false) {
+        wchar_t lbl[16];
+        swprintf(lbl, 16, waiting ? L"#%d WAIT" : L"#%d", ordinal);
         Show(ID_TB_RUNS, active ? lbl : L"RUNS",
              active ? State::Active : State::Idle);
     }

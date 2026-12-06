@@ -1784,11 +1784,17 @@ void ControlPanel::SetRunsRunning(bool running, int ordinal) {
     m_runsRunning = running;
     m_runsOrdinal = ordinal;
     if (!m_btnRunsGo) return;
-    wchar_t t[40];
-    if (running && ordinal > 0) swprintf(t, 40, L"STOP RUNS (%d)", ordinal);
-    else if (running)           swprintf(t, 40, L"STOP RUNS");
-    else                        swprintf(t, 40, L"RUN");
+    wchar_t t[64];
+    if (running && !m_runsWait.empty()) swprintf(t, 64, L"STOP #%d: %ls", ordinal, m_runsWait.c_str());
+    else if (running && ordinal > 0)    swprintf(t, 64, L"STOP RUNS (%d)", ordinal);
+    else if (running)                   swprintf(t, 64, L"STOP RUNS");
+    else                                swprintf(t, 64, L"RUN");
     SetWindowTextW(m_btnRunsGo, t);
+}
+
+void ControlPanel::SetRunsWait(const std::string& text) {
+    m_runsWait.assign(text.begin(), text.end());   // ASCII only
+    SetRunsRunning(m_runsRunning, m_runsOrdinal);
 }
 
 bool ControlPanel::GetLimitByFrames() const {

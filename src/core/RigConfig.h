@@ -296,7 +296,10 @@ struct RigConfig {
     float       autorunMinAltDeg    = 20.0f;
     // Phase 114: the bar as a percentage of tonight's best. 0 never waits.
     // UNVERIFIED(item 37): seeing figure logged beside the eye through a change in the sky
-    int         autorunSeeingPct     = 80;
+    // 2026-12-06: 0 by default (it was 80). The seeing figure is not yet
+    // calibrated, and on 2026-12-05 the wait held every run for 3 minutes
+    // against one good moment early in the night.
+    int         autorunSeeingPct     = 0;
     float       autorunSeeingHoldSec = 180.0f;
     // Phase 144: on Jupiter, a due focus sweep waits out a prime spell
     // (the Red Spot near the meridian, a moon or shadow on the disc) for
