@@ -148,6 +148,7 @@ public:
     void SetStatusToggleHandler(std::function<void()> h) { m_onStatusToggle = h; }
     void SetDarksHandler(std::function<void()> h)        { m_onDarks = h; }          // phase 173
     void SetThroughputHandler(std::function<void()> h)   { m_onThroughput = h; }     // phase 146.4
+    void SetRetroHandler(std::function<void()> h)        { m_onRetro = h; }          // phase 186.1
     void SetSkyRunToggleHandler(std::function<void()> h) { m_onSkyRunToggle = h; }   // phase 156.2c
     void SetReportHandler(std::function<void()> h)       { m_onReport = h; }        // phase 171
     void SetWeatherToggleHandler(std::function<void()> h) { m_onWeatherToggle = h; } // phase 166.1
@@ -336,6 +337,7 @@ private:
     std::function<void()>               m_onStatusToggle;
     std::function<void()>               m_onDarks;
     std::function<void()>               m_onThroughput;   // phase 146.4
+    std::function<void()>               m_onRetro;        // phase 186.1
     std::function<void()>               m_onSkyRunToggle;
     std::function<void()>               m_onReport;
     std::function<void()>               m_onWeatherToggle;

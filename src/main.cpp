@@ -87,6 +87,8 @@
 #include "core/MountProxy.h"   // phase 46: one mount pointer that never goes stale
 #include "core/SunGuard.h"     // phase 184: no slew ends at, or passes, the Sun
 #include "core/SeeingFeed.h"   // phase 188.1
+#include "core/RetroRing.h"    // phase 186.1
+#include "core/SERWriter.h"
 #include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
@@ -219,6 +221,11 @@ static std::atomic<float> g_focusAltDeg{NAN};
 // (a full-aperture solar filter fitted, the finder capped). Lifts the Sun
 // guard until the app closes; never saved, never offered to a scenario.
 static std::atomic<bool> solarSession{false};
+// Phase 186.1: retro-record. The capture thread pushes every frame while it
+// is on; the window thread sizes it and saves it (Ctrl+Shift+K).
+static raduk::core::RetroRing g_retro;
+static std::atomic<bool> g_retroOn{false};
+static std::atomic<bool> g_retroSaving{false};
 // Phase 184.1: true while a GoTo from the dashboard runs, so the Sun guard
 // refuses without a dialog on a PC nobody may be sitting at.
 static bool g_remoteGoTo = false;
@@ -1884,6 +1891,8 @@ static int RunApp(bool useEmulator) {
     raduk::core::SatFrameTap satTap;       // Phase 117
     capture.SetFrameSink([&capturer, &roiFollow, &satTap](const raduk::core::FrameSlot* slot) {
         capturer.SubmitFromCaptureThread(slot);
+        if (g_retroOn.load(std::memory_order_relaxed))   // phase 186.1
+            g_retro.Push(slot->data, slot->dataSize, slot->timestamp * 1e-6);
         satTap.OnFrame(slot->data, (int)slot->width, (int)slot->height,
                        (int)slot->bitDepth);
         roiFollow.OnFrame(slot->data, (int)slot->width, (int)slot->height,
@@ -5636,6 +5645,65 @@ static int RunApp(bool useEmulator) {
         else notifBar.NotifyInfo(raduk::core::ToWide(text));
     };
     window.SetThroughputHandler(runThroughputTest);
+
+    // Phase 186.1: retro-record. rig.ini RetroSeconds > 0 keeps the last
+    // seconds of every frame in RAM (sized in the render loop, below, from
+    // RetroRamPercent of the RAM free); Ctrl+Shift+K saves them to a SER
+    // named <target>_retro_<time>.ser in the captures folder, on a thread
+    // of its own. While it saves, the ring holds still (no copy of several
+    // GB): frames arriving meanwhile are not kept, and recording is not
+    // touched at all.
+    static struct { int w = 0, h = 0, bits = 8; bool bayer = false; } retroFmt;
+    static std::atomic<int> retroResult{0};          // 1 saved, -1 failed
+    static std::string retroResultText;
+    static std::mutex retroResultMx;
+    auto saveRetro = [&]() {
+        if (!g_retroOn.load() || g_retro.Count() == 0) {
+            notifBar.NotifyInfo(raduk::core::RigConfig::Get().retroSeconds > 0
+                ? L"RETRO: nothing kept yet - the camera has to be running"
+                : L"RETRO: off - set RetroSeconds in rig.ini (for example 60) to keep the last seconds");
+            return;
+        }
+        if (g_retroSaving.exchange(true)) { notifBar.NotifyInfo(L"RETRO: still saving the last one"); return; }
+        auto view = g_retro.Freeze(0.0, 0.0);
+        const size_t bytes = g_retro.FrameBytes();
+        const TargetProfile* rap = profiles.Active();
+        std::string tgt = CurrentTargetName(gotoPanel.CurrentTarget(),
+                                            rap ? rap->name : std::string(),
+                                            gotoPanel.PlanetAtMount());
+        for (char& c : tgt) if (!(isalnum((unsigned char)c) || c == '-')) c = '_';
+        if (tgt.empty()) tgt = "Capture";
+        SYSTEMTIME st; GetLocalTime(&st);
+        char nm[96];
+        snprintf(nm, sizeof nm, "%s_retro_%04d%02d%02d_%02d%02d%02d.ser", tgt.c_str(),
+                 st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+        std::string dir = controls.GetOutputDir();
+        if (dir.empty()) dir = raduk::core::Paths::Captures();
+        CreateDirectoryA(dir.c_str(), nullptr);
+        const std::string path = dir + "\\" + nm;
+        const auto fmt = retroFmt;
+        Log("[RETRO] saving %zu frames (%.1f s) to %s\n", view.size(),
+            view.size() > 1 ? view.back().timestamp - view.front().timestamp : 0.0, path.c_str());
+        notifBar.NotifyInfo(L"RETRO: saving the last seconds...");
+        std::thread([view = std::move(view), bytes, path, fmt]() {
+            raduk::core::SERWriter w;
+            bool ok = w.Open(path, fmt.w, fmt.h, fmt.bits, fmt.bayer);
+            for (size_t i = 0; ok && i < view.size(); ++i)
+                ok = w.WriteFrame(view[i].data, bytes, (uint64_t)(view[i].timestamp * 1e6));
+            const uint32_t n = w.FramesWritten();
+            if (w.IsOpen()) ok = w.Close() && ok;
+            g_retro.Thaw();
+            {
+                std::lock_guard<std::mutex> lk(retroResultMx);
+                char b[400];
+                snprintf(b, sizeof b, "%s: %u of %zu frames to %s", ok ? "saved" : "FAILED", n, view.size(), path.c_str());
+                retroResultText = b;
+            }
+            retroResult.store(ok ? 1 : -1);
+            g_retroSaving.store(false);
+        }).detach();
+    };
+    window.SetRetroHandler(saveRetro);
 
     // Auto-stack hangs off the recording COMPLETING, not off the button.
     // A planned capture ends by reaching its frame limit inside
@@ -10602,6 +10670,64 @@ static int RunApp(bool useEmulator) {
             freshAnalysis = true;
         }
 
+        // Phase 186.1: retro-record's ring, sized from the frames actually
+        // arriving (their size and rate) and RetroRamPercent of the RAM free.
+        // Set up again only when the frame size changes or it is turned on,
+        // never while a save is reading it; checked once a second.
+        {
+            static double retroNext = 0.0;
+            static size_t retroBytes = 0;
+            static float  retroSecs = 0.0f;
+            const double nowS = darkNow();
+            if (nowS >= retroNext) {
+                retroNext = nowS + 1.0;
+                const auto& rc = raduk::core::RigConfig::Get();
+                if (rc.retroSeconds <= 0.0f) {
+                    if (g_retroOn.exchange(false) && !g_retroSaving.load()) {
+                        g_retro.Configure(0, 0);
+                        retroBytes = 0;
+                        Log("[RETRO] off\n");
+                    }
+                } else if (frame && frame->dataSize && !g_retroSaving.load() &&
+                           frame->imgType != raduk::core::ImageType::Rgb24 &&
+                           (frame->dataSize != retroBytes || rc.retroSeconds != retroSecs)) {
+                    const double fpsNow = capture.Stats().fps.load();
+                    MEMORYSTATUSEX ms{}; ms.dwLength = sizeof(ms);
+                    GlobalMemoryStatusEx(&ms);
+                    const uint64_t budget = (uint64_t)(ms.ullAvailPhys * (rc.retroRamPercent / 100.0));
+                    const auto sz = raduk::core::SizeRetroRing(rc.retroSeconds, fpsNow > 1 ? fpsNow : 30.0,
+                                                               frame->dataSize, budget);
+                    g_retroOn.store(false);
+                    if (g_retro.Configure(sz.frames, frame->dataSize)) {
+                        retroFmt.w = (int)frame->width; retroFmt.h = (int)frame->height;
+                        retroFmt.bits = frame->bitDepth > 8 ? 16 : 8;
+                        retroFmt.bayer = rc.cameraColor && raduk::core::IsBayerRaw(frame->imgType);
+                        retroBytes = frame->dataSize;
+                        retroSecs = rc.retroSeconds;
+                        g_retroOn.store(true);
+                        Log("[RETRO] ring %zu frames of %ux%u (%.1f s at %.0f fps, %.2f GB)%s\n",
+                            sz.frames, frame->width, frame->height, sz.seconds, fpsNow,
+                            sz.frames * (double)frame->dataSize / 1e9,
+                            sz.ramLimited ? " - cut to fit RetroRamPercent" : "");
+                        if (sz.ramLimited)
+                            notifBar.NotifyWarn(L"RETRO: fewer seconds kept than asked - RAM limit (RetroRamPercent)");
+                    } else {
+                        retroBytes = frame->dataSize; retroSecs = rc.retroSeconds;   // do not retry every second
+                        Log("[RETRO] could not set up the ring (%zu frames of %zu bytes)\n", sz.frames, frame->dataSize);
+                        notifBar.NotifyError(L"RETRO: could not reserve the RAM - lower RetroSeconds");
+                    }
+                }
+            }
+            const int rr = retroResult.exchange(0);
+            if (rr) {
+                std::string t;
+                { std::lock_guard<std::mutex> lk(retroResultMx); t = retroResultText; }
+                Log("[RETRO] %s\n", t.c_str());
+                if (rr > 0) notifBar.NotifyInfo(L"RETRO: saved - see the log for the file");
+                else        notifBar.NotifyError(L"RETRO: the save failed - see the log");
+            }
+        }
+
         // Phase 188.1: seeing in arcseconds, in the mode rig.ini names
         // (SeeingMode=planet|dimm, the owner's choice of 2026-12-05).
         // Planet: the analyser's centroid on each fresh result, at its
@@ -12832,6 +12958,14 @@ static int RunApp(bool useEmulator) {
     }
     telemetryQuit = true;
     if (telemetryBackup.joinable()) telemetryBackup.join();
+
+    // Phase 186.1: a retro save still writing finishes before the ring it
+    // reads is torn down (at most two minutes; it says so if it gives up).
+    if (g_retroSaving.load()) {
+        Log("[RETRO] waiting for the save to finish before closing\n");
+        for (int i = 0; i < 1200 && g_retroSaving.load(); ++i) Sleep(100);
+        if (g_retroSaving.load()) Log("[RETRO] the save did not finish in 2 minutes; closing anyway\n");
+    }
 
     slog.System("Done");
     Log("Goodbye.\n");
