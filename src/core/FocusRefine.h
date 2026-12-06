@@ -44,6 +44,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -86,6 +87,28 @@ inline Zone ResolveZone(double focalRatio, double calibZoneSteps, double rigZone
     z.steps = (std::max)(4, z.steps);
     z.umPerStep = z.fullUm / z.steps;
     return z;
+}
+
+// The newest measured zone in focus_calibration.ini's text (blocks
+// appended by CALIBRATE FOCUS, phase 161.3): the last block with ok=1 and
+// a critical_zone_steps line. 0 when there is none.
+inline double NewestCalibratedZone(const std::string& text) {
+    double found = 0.0, cur = 0.0;
+    bool ok = false, inBlock = false;
+    size_t p = 0;
+    auto close = [&]() { if (inBlock && ok && cur > 0) found = cur; };
+    while (p <= text.size()) {
+        size_t e = text.find('\n', p);
+        if (e == std::string::npos) e = text.size();
+        std::string line = text.substr(p, e - p);
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (line.rfind("[calibration", 0) == 0) { close(); inBlock = true; ok = false; cur = 0.0; }
+        else if (line == "ok=1") ok = true;
+        else if (line.rfind("critical_zone_steps=", 0) == 0) cur = std::atof(line.c_str() + 20);
+        p = e + 1;
+    }
+    close();
+    return found;
 }
 
 // ── Robust statistics ───────────────────────────────────────────

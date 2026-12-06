@@ -592,6 +592,18 @@ struct RigConfig {
     // where dispersion draws the colours apart; see FocusMetric.h.
     //   AutofocusChannel=luminance
     std::string autofocusChannel = "luminance";
+    // Phase 198.1: what AUTO FOCUS runs. refine (the default): REFINE,
+    // autofocus for a planet already in focus, exposure set inside the
+    // target's range first, probes one critical focus zone apart, one
+    // capped correction. sweep: the old wide V-curve sweep (kept until
+    // MVP2, focusing a disc from far out, replaces it).
+    //   AutofocusMode=refine
+    std::string autofocusMode = "refine";
+    // Phase 198.1: the critical focus zone in focuser steps, when CALIBRATE
+    // FOCUS has not measured it. 0 (the default): the newest calibration's
+    // figure, else the mechanical estimate (about 66 steps at f/10).
+    //   FocusZoneSteps=0
+    int  focusZoneSteps = 0;
 
     // Phase 137. The Great Red Spot's System II longitude, measured on a
     // date, and its drift. Published figures disagree (Sky & Telescope
@@ -694,6 +706,8 @@ struct RigConfig {
         ws("FocuserFinalDirection", focuserFinalDirection);
         ws("AutofocusFineStage", autofocusFineStage ? "1" : "0");
         ws("AutofocusChannel", autofocusChannel);
+        ws("AutofocusMode", autofocusMode);
+        wf("FocusZoneSteps", focusZoneSteps);
         wf("GrsLonSys2", grsLonSys2);
         ws("GrsEpoch", grsEpoch);
         wf("GrsDriftDegPerMonth", grsDriftDegPerMonth);
@@ -949,6 +963,9 @@ private:
         cfg.focuserFinalDirection = rs("FocuserFinalDirection", cfg.focuserFinalDirection) == "in" ? "in" : "out";
         cfg.autofocusFineStage    = rs("AutofocusFineStage", cfg.autofocusFineStage ? "1" : "0") == "1";
         cfg.autofocusChannel      = rs("AutofocusChannel", cfg.autofocusChannel) == "green" ? "green" : "luminance";
+        cfg.autofocusMode         = rs("AutofocusMode", cfg.autofocusMode) == "sweep" ? "sweep" : "refine";
+        cfg.focusZoneSteps        = (int)rf("FocusZoneSteps", cfg.focusZoneSteps);
+        if (cfg.focusZoneSteps < 0 || cfg.focusZoneSteps > 5000) cfg.focusZoneSteps = 0;
         cfg.grsLonSys2            = rf("GrsLonSys2", cfg.grsLonSys2);
         cfg.grsEpoch              = rs("GrsEpoch", cfg.grsEpoch);
         cfg.grsDriftDegPerMonth   = rf("GrsDriftDegPerMonth", cfg.grsDriftDegPerMonth);

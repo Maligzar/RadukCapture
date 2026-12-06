@@ -42,6 +42,13 @@ static void TestZone() {
     CHECK(m.Half() == m.steps / 2, "half");
     const Zone r = ResolveZone(10.0, 0, 120);
     CHECK(r.steps == 120 && r.source == "rig.ini FocusZoneSteps", "rig %d %s", r.steps, r.source.c_str());
+    const std::string ini =
+        "[calibration 2026-11-20T05:00:00Z]\nok=1\ncritical_zone_steps=70\n\n"
+        "[calibration 2026-11-21T05:00:00Z]\nok=0\ncritical_zone_steps=900\n\n"
+        "[calibration 2026-11-22T05:00:00Z]\r\nok=1\r\ncritical_zone_steps=48\r\n\r\n"
+        "[calibration 2026-11-23T05:00:00Z]\nok=1\nslack_steps=4000\n";
+    CHECK(NewestCalibratedZone(ini) == 48, "newest ok zone %.0f", NewestCalibratedZone(ini));
+    CHECK(NewestCalibratedZone("") == 0, "no file, no zone");
     const Zone c = ResolveZone(10.0, 48, 120);
     CHECK(c.steps == 48 && c.source == "calibration", "calibration first %d %s", c.steps, c.source.c_str());
 }

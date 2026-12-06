@@ -1254,6 +1254,28 @@ static int RunApp(bool useEmulator) {
                                  cam.IsOpen() ? cam.Describe().bayer : raduk::core::BayerPattern::None);
         Log("[FOCUS] fine pass scores %s (AutofocusChannel)\n",
             core.AutofocusChannel() == raduk::core::EdgeChannel::Luminance ? "luminance, all four sites" : "the green sites");
+        // Phase 198.1: REFINE's critical focus zone, and which AUTO FOCUS runs.
+        {
+            const double fRatio = rig.Train().FocalRatio(rig.apertureMm);
+            double calZone = 0.0;
+            const std::string cpath = raduk::core::Paths::Root() + "\\focus_calibration.ini";
+            FILE* cf = nullptr;
+            if (fopen_s(&cf, cpath.c_str(), "rb") == 0 && cf) {
+                std::string text;
+                char buf[4096];
+                size_t got = 0;
+                while ((got = fread(buf, 1, sizeof buf, cf)) > 0 && text.size() < (1u << 20)) text.append(buf, got);
+                fclose(cf);
+                calZone = raduk::core::refine::NewestCalibratedZone(text);
+            }
+            const raduk::core::refine::Zone zone = raduk::core::refine::ResolveZone(fRatio, calZone, rig.focusZoneSteps);
+            ap.refineZoneSteps = zone.steps;
+            ap.refineZoneSource = zone.source;
+            core.afCtl.SetRefineMode(rig.autofocusMode != "sweep");
+            Log("[FOCUS] AUTO FOCUS runs %s (AutofocusMode); critical focus zone %d steps at f/%.1f (%.0f um, %s)\n",
+                rig.autofocusMode != "sweep" ? "REFINE, for a planet already in focus" : "the wide sweep",
+                zone.steps, fRatio, zone.fullUm, zone.source.c_str());
+        }
         autofocus.SetParams(ap);
         Log("[FOCUS] every move ends %s (FocuserFinalDirection); fine pass %s (AutofocusFineStage)\n",
             finalDir > 0 ? "outward, rising numbers" : "inward, falling numbers",
