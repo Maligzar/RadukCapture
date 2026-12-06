@@ -310,7 +310,7 @@ public:
     // The last REFINE's per-point figures, for telemetry (198.3); read in
     // the completion callback, on the routine's thread.
     struct RefinePointRec {
-        int pos = 0; double score = 0, spread = 0, snr = 0, weight = 0;
+        int pos = 0, dir = 0; double score = 0, spread = 0, snr = 0, weight = 0;
         int frames = 0, dropped = 0; double peak = 0; bool kept = false; std::string why;
     };
     struct RefineRec {
@@ -373,6 +373,8 @@ public:
         // Reap the previous (finished) scan thread before starting a new one
         if (m_thread.joinable()) m_thread.join();
         m_diag = AFDiagnostics{};   // 155.4b: this sweep's figures only, once the last thread is gone
+        m_refineRec = RefineRec{};  // 198.3: likewise, so telemetry never repeats an old run's points
+        m_keepRec = KeepRec{};
         // Phase 161.1: running from this instant, not from whenever the
         // thread gets to say so. In that gap IsRunning() was false with a
         // sweep on its way: a second Start() would have joined a live
@@ -1654,7 +1656,7 @@ private:
                 double pk = 0.0;
                 const refine::PointScore p = ScorePointHere(&pk);
                 RefinePointRec pr;
-                pr.pos = pos; pr.score = p.score; pr.spread = p.spread; pr.snr = p.snr; pr.weight = p.weight;
+                pr.pos = pos; pr.dir = rdir; pr.score = p.score; pr.spread = p.spread; pr.snr = p.snr; pr.weight = p.weight;
                 pr.frames = p.used; pr.dropped = p.dropped; pr.peak = pk;
                 std::string why;
                 bool use = p.ok;
@@ -1716,7 +1718,7 @@ private:
             if (!p.ok) why = "too few frames";
             else if (basePeak > 0 && pk > 0 && !refine::PeakInBand(pk, basePeak, &why)) use = false;
             RefinePointRec pr;
-            pr.pos = next; pr.score = p.score; pr.spread = p.spread; pr.snr = p.snr; pr.weight = p.weight;
+            pr.pos = next; pr.dir = rdir; pr.score = p.score; pr.spread = p.spread; pr.snr = p.snr; pr.weight = p.weight;
             pr.frames = p.used; pr.dropped = p.dropped; pr.peak = pk; pr.kept = use; pr.why = use ? "" : why;
             rec.points.push_back(pr);
             Emit("[REFINE] probe pos=%d offset=%+d %s score=%.5f spread=%.5f snr=%.1f weight=%.3g peak=%.0f "

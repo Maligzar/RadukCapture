@@ -273,4 +273,61 @@ inline Record TemperatureRow(const std::string& sensor, double celsius, long lon
     return r;
 }
 
+// ── 198.3 ───────────────────────────────────────────────────
+// REFINE's probes and every REFINE / keeper decision, with why. Plain
+// structs so this header needs nothing from the routine; main.cpp fills
+// them from AutofocusRoutine::LastRefine() / LastKeep() and the sweep's
+// conditions. refineId is the focus_sweep row's id.
+
+struct FocusPointIn {
+    std::string refineId, target;
+    int pos = 0, offset = 0, dir = 0;
+    double exposureMs = NAN, gain = NAN, peak = NAN;
+    double score = NAN, spread = NAN, snr = NAN, weight = NAN;
+    int frames = 0, spikes = 0; bool kept = false; std::string why;
+};
+inline Record FocusPointRow(const FocusPointIn& p, long long tUtcMs, long long sessionId) {
+    Record r;
+    r.table = "focus_point";
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("refine_id", Value::T(p.refineId)).Set("target", p.target.empty() ? Value::N() : Value::T(p.target))
+     .Set("pos", Value::I(p.pos)).Set("offset_steps", Value::I(p.offset)).Set("direction", Value::I(p.dir))
+     .Set("exposure_ms", Value::R(p.exposureMs)).Set("gain", Value::R(p.gain)).Set("peak", Value::R(p.peak))
+     .Set("score", Value::R(p.score)).Set("spread", Value::R(p.spread)).Set("snr", Value::R(p.snr))
+     .Set("weight", Value::R(p.weight)).Set("frames", Value::I(p.frames)).Set("spikes", Value::I(p.spikes))
+     .Set("kept", Value::I(p.kept ? 1 : 0)).Set("why", p.why.empty() ? Value::N() : Value::T(p.why))
+     .Set("source", Value::T("app"));
+    return r;
+}
+
+// kind: "refine" (an AUTO FOCUS REFINE) or "keep" (the in-run keeper).
+// predicted / applied / variance are the keeper's offset from the RUNS
+// baseline (steps, steps, steps^2); fit_pos minus baseline_pos is what the
+// image said, beside what the temperature model predicted.
+struct FocusDecisionIn {
+    std::string refineId, target, kind;
+    int posBefore = 0, posAfter = 0, baselinePos = -1, zoneSteps = 0; std::string zoneSource;
+    double fitPos = NAN, fitSigma = NAN, focuserTempC = NAN, cameraTempC = NAN;
+    double predicted = NAN, applied = NAN, variance = NAN, scoreRatio = NAN, peakRatio = NAN;
+    double exposureMs = NAN, gain = NAN;
+    std::string decision, why;
+};
+inline Record FocusDecisionRow(const FocusDecisionIn& d, long long tUtcMs, long long sessionId) {
+    Record r;
+    r.table = "focus_decision";
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("refine_id", Value::T(d.refineId)).Set("target", d.target.empty() ? Value::N() : Value::T(d.target))
+     .Set("kind", Value::T(d.kind)).Set("pos_before", Value::I(d.posBefore)).Set("pos_after", Value::I(d.posAfter))
+     .Set("baseline_pos", Value::IKnown(d.baselinePos)).Set("zone_steps", Value::I(d.zoneSteps))
+     .Set("zone_source", d.zoneSource.empty() ? Value::N() : Value::T(d.zoneSource))
+     .Set("fit_pos", Value::R(d.fitPos)).Set("fit_sigma", Value::R(d.fitSigma))
+     .Set("focuser_temp_c", Value::R(d.focuserTempC)).Set("camera_temp_c", Value::R(d.cameraTempC))
+     .Set("predicted", Value::R(d.predicted)).Set("applied", Value::R(d.applied)).Set("variance", Value::R(d.variance))
+     .Set("score_ratio", Value::R(d.scoreRatio)).Set("peak_ratio", Value::R(d.peakRatio))
+     .Set("exposure_ms", Value::R(d.exposureMs)).Set("gain", Value::R(d.gain))
+     .Set("decision", Value::T(d.decision)).Set("why", d.why.empty() ? Value::N() : Value::T(d.why))
+     .Set("source", Value::T("app"));
+    return r;
+}
+
 } // namespace raduk::core::telemetry

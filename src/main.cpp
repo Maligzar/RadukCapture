@@ -6098,6 +6098,44 @@ static int RunApp(bool useEmulator) {
                 appendFocusLine(swJson);
                 tel::Emit(tel::FocusSweepRow(sw, swJson, tel::SessionId()));   // phase 196.1
             }
+            // Phase 198.3: REFINE's probes and the REFINE / keeper decision,
+            // each with why, keyed to this sweep row.
+            {
+                const auto& rr = autofocus.LastRefine();
+                const auto& kr = autofocus.LastKeep();
+                const long long tMs = (long long)sw.unixSec * 1000;
+                if (rr.ran) {
+                    for (const auto& p : rr.points) {
+                        tel::FocusPointIn fp;
+                        fp.refineId = sw.id; fp.target = sw.at.target;
+                        fp.pos = p.pos; fp.offset = p.pos - rr.start; fp.dir = p.dir;
+                        fp.exposureMs = sw.at.exposureMs; fp.gain = sw.at.gain; fp.peak = p.peak;
+                        fp.score = p.score; fp.spread = p.spread; fp.snr = p.snr; fp.weight = p.weight;
+                        fp.frames = p.frames; fp.spikes = p.dropped; fp.kept = p.kept; fp.why = p.why;
+                        tel::Emit(tel::FocusPointRow(fp, tMs, tel::SessionId()));
+                    }
+                }
+                if (rr.ran || kr.ran) {
+                    tel::FocusDecisionIn fd;
+                    fd.refineId = sw.id; fd.target = sw.at.target;
+                    fd.kind = kr.ran ? "keep" : "refine";
+                    fd.posBefore = result.startPosition; fd.posAfter = result.bestPosition;
+                    fd.zoneSteps = kr.ran ? kr.zone : rr.zone; fd.zoneSource = rr.zoneSource;
+                    fd.fitPos = rr.ran ? rr.fitPos : NAN; fd.fitSigma = rr.ran ? rr.fitSigma : NAN;
+                    fd.focuserTempC = (kr.ran && std::isfinite(kr.tempC)) ? kr.tempC : sw.at.focuserTempC;
+                    fd.cameraTempC = sw.at.sensorTempC;
+                    fd.exposureMs = sw.at.exposureMs; fd.gain = sw.at.gain;
+                    if (kr.ran) {
+                        fd.baselinePos = kr.baselinePos;
+                        fd.predicted = kr.predicted; fd.applied = kr.applied; fd.variance = kr.variance;
+                        fd.scoreRatio = kr.scoreRatio; fd.peakRatio = kr.peakRatio;
+                        fd.decision = kr.kind; fd.why = kr.why;
+                    } else {
+                        fd.decision = rr.decision; fd.why = rr.why;
+                    }
+                    tel::Emit(tel::FocusDecisionRow(fd, tMs, tel::SessionId()));
+                }
+            }
             { std::lock_guard<std::mutex> lk(focusCtx.mx); focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition); }
             Log("[FOCUSHIST] sweep %s written (%s, %d -> %d)\n", sw.id.c_str(),
                 result.success ? "ok" : "failed", result.startPosition, result.bestPosition);
