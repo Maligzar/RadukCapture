@@ -1988,7 +1988,10 @@ Behind the scenes, the app:
 1. **Saves a report** in `<data root>\reports\<date_time>\`:
    - your words;
    - what the app was doing: target, profile, exposure, focuser, mount, lock, recording;
-   - the log's last 4000 lines;
+   - the log's last 4000 lines, without the mount's command chatter (`[MOUNT-IO]`), so they cover more of the night;
+   - `sequence.txt` (since 2026-12-06): every line of the session about the runs, focus, recording and the lock, and every warning or failure from anywhere;
+   - `runs_quality.md`: one row per RUNS run (start, length, frames, drops, disk speed, gap before it, lock error, seeing, focus and sharpness against the baseline, and what the trim did before it), then what stands out: dropped frames, slow starts and why, the worst lock, and whether the trims moved focus back and forth;
+   - tonight's `autorun_*.txt` ranking files from the capture folder;
    - your `rig.ini`;
    - screenshots of its windows, unless you untick that.
 2. **Removes your site and anything secret before anything leaves the PC:** the site lines in the log and `rig.ini`, the Dash token, keys, passwords and Leoben's address.
