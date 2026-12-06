@@ -100,6 +100,20 @@ struct Limits {
     double azMinDeg = 0, azMaxDeg = 360; // and the azimuth range (min > max wraps north)
 };
 
+// 2026-12-06: LOCATE with no horizon set. MinAltAt treats an unset horizon
+// as "nothing is allowed", which is right for an unattended sky run and
+// wrong for LOCATE: someone at the scope has just sent the mount to a
+// planet, and the search goes at most a degree around it. On the owner's
+// night every LOCATE ended 2 ms after it began ("not found (radius limit);
+// could not return to the start") because each point was refused. An
+// attended search with no horizon gets a flat floor instead; a horizon
+// that is set is used as it is.
+inline constexpr double kAttendedFloorDeg = 10.0;
+inline Limits ForAttendedSearch(Limits l, double floorDeg = kAttendedFloorDeg) {
+    if (l.horizon.empty()) l.horizon.push_back(HorizonPoint{0.0, floorDeg});
+    return l;
+}
+
 // rig.ini SkySlewAltMax=<deg> and SkySlewAz=<min>..<max> ("0..360" for
 // no azimuth limit, set on purpose). Both must be set.
 inline bool ParseSlewBounds(const std::string& altMax, const std::string& azRange, Limits& l, std::string& why) {

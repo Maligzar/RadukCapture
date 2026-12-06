@@ -60,6 +60,7 @@ $Tests = @(
     @{ Name = "autorun_controller"; Sources = @() }
     @{ Name = "runs_report"; Sources = @() }
     @{ Name = "runs_wait"; Sources = @() }
+    @{ Name = "meridian_slack"; Sources = @() }
     @{ Name = "jupiter_sanity"; Sources = @() }
     @{ Name = "ini_keep"; Sources = @() }
     @{ Name = "track_learn"; Sources = @() }

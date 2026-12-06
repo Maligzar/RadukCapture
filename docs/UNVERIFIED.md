@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-34 constants across 17 checklist items.
+35 constants across 18 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -126,3 +126,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `enum class Result { Idle, Watching, Held, Moving };` |  | `src/core/HandBackWatch.h` | RA/Dec held after a hand-back on the sky |
+
+## Item 79: PLANET LOCK holds through the meridian at 69 degrees
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `slowShaping` | `true` | `src/core/GuideLaw.h` | a lock held through a meridian crossing at 69 deg |
