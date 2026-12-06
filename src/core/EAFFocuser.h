@@ -92,6 +92,10 @@ private:
     std::atomic<int> m_lastReplaced{-1};
 public:
     int LastReplacedTarget() const override { return m_lastReplaced.load(); }
+    bool ApproachPending() const override { return m_approach.Pending(); }
+    std::string LastStopNote() const override { std::lock_guard<std::mutex> nl(m_noteMx); return m_stopNote; }
+    mutable std::mutex m_noteMx;
+    std::string        m_stopNote;
 private:
     // Phase 161.0b: every move, stop, second leg and SDK call, one at a
     // time. Recursive: a move reads the position under it.

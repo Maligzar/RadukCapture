@@ -175,6 +175,8 @@ public:
         m_a.loadedUp = false;
     }
     bool Pending() const { std::lock_guard<std::mutex> lk(m_mx); return m_pending >= 0; }
+    // Where the second leg would have ended; -1 when none is waiting.
+    int  PendingTarget() const { std::lock_guard<std::mutex> lk(m_mx); return m_pending; }
 
 private:
     mutable std::mutex m_mx;
@@ -623,6 +625,24 @@ inline int ResolveBacklash(int rigSteps, int firmwareSteps, const char** source)
     if (firmwareSteps > 0) { if (source) *source = "the EAF's own setting"; return firmwareSteps; }
     if (source) *source = "the default 200, not measured";
     return 200;
+}
+
+// 2026-12-06: what STOP says when it cancels a one-sided move's return
+// leg. The focuser is left where the first leg had got to, possibly the
+// whole overshoot away from where it was sent, and the owner was not told.
+// `at` < 0: the position could not be read.
+inline std::string StopNote(int at, int pendingTarget) {
+    char b[200];
+    if (pendingTarget < 0) {
+        if (at < 0) return "stopped";
+        std::snprintf(b, sizeof(b), "stopped at %d", at);
+    } else if (at < 0) {
+        std::snprintf(b, sizeof(b), "stopped before the return leg to %d; that leg will not come", pendingTarget);
+    } else {
+        std::snprintf(b, sizeof(b), "stopped at %d, %+d steps from %d where it was sent: the return leg will not come",
+                      at, at - pendingTarget, pendingTarget);
+    }
+    return b;
 }
 
 }  // namespace raduk::core

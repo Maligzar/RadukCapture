@@ -145,6 +145,11 @@ public:
     // Phase 169.1: when the last move command stopped a move in flight and
     // replaced it, that move's target; -1 when it replaced none.
     virtual int LastReplacedTarget() const { return -1; }
+    // 2026-12-06: a one-sided move's second leg is still to come.
+    virtual bool ApproachPending() const { return false; }
+    // What the last Stop() said: where it left the focuser and whether it
+    // cancelled a return leg. Empty before the first stop.
+    virtual std::string LastStopNote() const { return {}; }
 };
 
 } // namespace raduk::core
