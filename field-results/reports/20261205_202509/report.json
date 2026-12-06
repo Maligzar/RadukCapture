@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261205_202509","night":"20261205","app":"3.3.166","stage":"alpha","emulator":false,
+"description":"I just completed Quick Align.  Successful.  Yet the mount is reportinmg that it is not aligned.  I have used quick align several times tonight.  Far more than I should need to.  because I am constantly losing mount alignment.  ",
+"state":{
+ "target":"Saturn",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"6.17 ms, gain 307",
+ "frame":"640x480 16-bit",
+ "capture":"160.3 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"182330",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"OFF",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}

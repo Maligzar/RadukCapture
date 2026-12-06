@@ -1,0 +1,409 @@
+20:23:27.182 [STARTUP] Hardware build
+20:23:27.182 [CHECK] Scanning for hardware...
+20:23:27.187 [CHECK]   Camera: OK (1)
+20:23:27.314 [CHECK]   EAF:    OK (1)
+20:23:27.438 [CHECK]   Mount:  OK (COM4 responded)
+==============================================
+  RADUKCAPTURE v3.3.166 alpha  (built Dec  5 2026 15:59:51) 
+==============================================
+
+20:23:27.439 [SessionLog] Opened: D:\RadukCapture\logs\session_20261205_202327.log
+20:23:27.439 [TELEMETRY] D:\RadukCapture\telemetry\telemetry.db, session 1796527407439
+20:23:27.454 [INIT] 13 profiles loaded
+(a line naming the site, removed from the report)
+20:23:27.830 [INIT] Camera: ZWO ASI678MC
+20:23:27.831 [INIT] Identity (C): ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+20:23:27.831 [INIT] Imaging train: ZWO ASI678MC, 3840x2160, 2.00 um, colour; 2032 mm x 1.00; 0.203"/px (derived from the camera and focal length); field 0.217 x 0.122 deg
+20:23:27.870 [FORMAT] startup -> 640x480 16-bit (requested 640x480 16-bit, restored from last session)
+20:23:27.897 [CAMERA] startup -> gain=307 exp=6.17ms gamma=81 wb=52/55 usb=92 (restored)
+20:23:27.910 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+20:23:27.911 [INIT] EAF OK pos=182330
+20:23:27.912 [INIT] Identity (F): EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+20:23:27.912 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+20:23:27.912 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+20:23:27.912 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+20:23:27.912 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+20:23:27.912 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+20:23:27.913 [ASCOMMount] Enumerating ASCOM telescope drivers from registry...
+20:23:27.913 [ASCOMMount]   Found driver: ASCOM.ASIMount.Telescope
+20:23:27.913 [ASCOMMount]   Found driver: ASCOM.CPWI.Telescope
+20:23:27.913 [ASCOMMount]   Found driver: ASCOM.DeviceHub.Telescope
+20:23:27.913 [ASCOMMount]   Found driver: ASCOM.JustAHub.Telescope
+20:23:27.914 [ASCOMMount]   Found driver: ASCOM.JustAHub64.Telescope
+20:23:27.914 [ASCOMMount]   Found driver: ASCOM.OmniSim.Telescope
+20:23:27.914 [ASCOMMount]   Found driver: ASCOM.Simulator.Telescope
+20:23:27.914 [ASCOMMount]   Found driver: ScopeSim.Telescope
+20:23:27.915 [ASCOMMount] ProgID not resolved: ASCOM.CPWI.Telescope
+20:23:27.915 [ASCOMMount] ProgID not resolved: CPWI.Telescope
+20:23:27.916 [ASCOMMount] ProgID not resolved: Celestron.Telescope
+20:23:27.916 [ASCOMMount] Skipping blacklisted driver: ASCOM.ASIMount.Telescope
+20:23:27.916 [ASCOMMount] Skipping blacklisted driver: ASCOM.DeviceHub.Telescope
+20:23:27.916 [ASCOMMount] Skipping blacklisted driver: ASCOM.JustAHub.Telescope
+20:23:27.917 [ASCOMMount] Skipping blacklisted driver: ASCOM.JustAHub64.Telescope
+20:23:27.917 [ASCOMMount] Skipping blacklisted driver: ASCOM.OmniSim.Telescope
+20:23:27.917 [ASCOMMount] Skipping blacklisted driver: ASCOM.Simulator.Telescope
+20:23:27.917 [ASCOMMount] Skipping blacklisted driver: ScopeSim.Telescope
+20:23:27.918 [ASCOMMount] No ASCOM mount found. Required steps:
+  1. Install ASCOM Platform (ascom-standards.org)
+  2. Install/reinstall CPWI
+  3. Launch CPWI and connect to mount
+  4. Start RadukCapture
+  Falling back to NexStar direct serial...
+20:23:27.985 [NexStarMount] Connected on COM4 — HC version 1.22
+20:23:27.989 [NexStarMount] Mount reports NOT aligned - pushing site and clock
+(a line naming the site, removed from the report)
+20:23:28.000 [NexStarMount] Mount site agrees with rig.ini (0.0 km)
+(a line naming the site, removed from the report)
+20:23:28.202 [NexStarMount] Clock -> 2026-12-05 20:23:27 UTC-7 dst=0 : accepted
+20:23:28.202 [INIT] Mount: NexStar direct (COM4) — RC in control
+20:23:28.203 [NexStarMount] Poll thread started
+20:23:28.203 [NexStarMount] Motion sender started
+20:23:28.203 [NexStarMount] Watchdog started (timeout=8000ms)
+20:23:28.207 [INIT] Identity (M): Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+20:23:28.207 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+20:23:28.208 [CordWrap] Reset - was +0 deg (0 discontinuities ignored)
+20:23:28.208 [RingBuffer] Allocated 64 slots x 614400 bytes = 37.5 MB
+20:23:28.208 [CaptureThread] Started (exposure=8.00ms, core=-1)
+20:23:28.208 [CaptureThread] Capture loop running — 640x480 RAW16 (614400 bytes/frame)
+20:23:28.209 [INIT] Capture thread started
+20:23:28.209 [INIT] USB traffic manager ready
+20:23:28.209 [FrameAnalyzer] Started
+20:23:28.210 [INIT] Frame analyzer started
+20:23:28.210 [INIT] Centroid tracker ready
+20:23:28.211 [INIT] WebSocket server on 0.0.0.0:8765 (home network: WsLan / RADUK_WS_LAN) - private-network clients need no token (WsLanOpen)
+20:23:28.212 [WX] Weather source: internal
+20:23:28.212 [INIT] Capture manager ready
+20:23:28.385 [SKYWX] open-meteo: ok
+20:23:28.406 [CAMERA] control 0: 0 to 600, default 200, writable
+20:23:28.406 [CAMERA] control 1: 32 to 2000000000, default 10000, writable
+20:23:28.406 [CAMERA] control 2: NOT LISTED by this camera
+20:23:28.407 [CAMERA] control 3: 1 to 99, default 62, writable
+20:23:28.407 [CAMERA] control 4: 1 to 99, default 99, writable
+20:23:28.407 [CAMERA] control 5: 40 to 100, default 50, writable
+20:23:28.494 [PointingModel] Loaded 0 historical entries from D:\RadukCapture\data\pointing_model.csv
+20:23:28.494 [ALIGN] Mount reports NOT aligned - showing Quick Align helper
+20:23:30.707 [SKYWX] 7timer: ok
+20:23:30.866 [SKYWX] nws: ok
+20:23:36.401 [NexStarMount] *** WATCHDOG FIRED — heartbeat lost for 8198ms ***
+20:23:36.401 [NexStarMount] App may have frozen or crashed — stopping mount
+20:23:36.401 [NexStarMount] *** EMERGENCY STOP ***
+20:23:36.402 [NexStarMount] Emergency stop sent on both axes
+20:23:42.794 [RigConfig] Saved D:\RadukCapture\build\Release\rig.ini
+20:23:42.970 [LAYOUT] 5 monitor(s) detected
+20:23:42.970 [LAYOUT]   \\.\DISPLAY5  1920x1080 at (0,0)  [primary]
+20:23:42.970 [LAYOUT]       driven by NVIDIA GeForce RTX 2060
+20:23:42.971 [LAYOUT]   \\.\DISPLAY2  1920x1080 at (25,1080)
+20:23:42.971 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:23:42.971 [LAYOUT]   \\.\DISPLAY4  1920x1080 at (1945,1080)
+20:23:42.972 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:23:42.972 [LAYOUT]   \\.\DISPLAY1  1920x1080 at (-11,2160)
+20:23:42.972 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:23:42.972 [LAYOUT]   \\.\DISPLAY3  1920x1080 at (1909,2160)
+20:23:42.973 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:23:42.973 [LAYOUT] loaded 1 profile(s) from workspace.ini
+20:23:42.974 [LAYOUT] using [monitors.5]
+20:23:42.974 [POINT] model: the mount was not aligned at start - previous points dropped
+20:23:42.983 [INIT] GoTo panel ready (G key to toggle)
+20:23:42.997 [INIT] Mount controller ready (always on top)
+20:23:43.050 [INIT] Help window ready
+20:23:43.051 [AIContextBuilder] Help.md loaded (362516 bytes)
+20:23:43.061 [AIContextBuilder] 112 document(s) loaded (1403125 bytes)
+20:23:43.068 [AIContextBuilder] 6 session log(s) loaded
+20:23:43.068 [ObjectKnowledgeDB] Ready: D:\RadukCapture\data\object_knowledge.db
+20:23:43.079 [INIT] AI chat panel ready
+20:23:43.112 [INIT] Histogram window ready
+20:23:43.142 [INIT] Sharpness window ready
+20:23:43.172 [INIT] Temperature window ready
+20:23:43.265 [INIT] Status window ready
+20:23:43.272 [LAYOUT] skymap: restored open (startup)
+20:23:43.272 [LAYOUT] skymap2: restored closed (startup)
+20:23:43.272 [LAYOUT] goto: restored closed (startup)
+20:23:43.272 [LAYOUT] mount: restored open (startup)
+20:23:43.273 [LAYOUT] help: restored closed (startup)
+20:23:43.273 [LAYOUT] aichat: restored closed (startup)
+20:23:43.276 [LAYOUT] histogram: restored open (startup)
+20:23:43.279 [LAYOUT] sharpness: restored open (startup)
+20:23:43.283 [LAYOUT] temperature: restored open (startup)
+20:23:43.286 [LAYOUT] status: restored open (startup)
+20:23:43.286 [LAYOUT] adcalign: restored closed (startup)
+20:23:43.310 [LAYOUT] share: restored open (startup)
+20:23:43.357 [LAYOUT] objectpanel: restored open (startup)
+20:23:43.357 [LAYOUT] moonmap: restored closed (startup)
+20:23:43.357 [LAYOUT] skyrun: restored closed (startup)
+20:23:43.357 [LAYOUT] weather: restored closed (startup)
+20:23:43.357 [LAYOUT] panel state (startup): 8 open, 8 closed, 0 with no saved state
+20:23:43.358 [LAYOUT] main -> \\.\DISPLAY5 (-8,-8) 1936x1096 maximised
+20:23:43.360 [LAYOUT] skymap -> \\.\DISPLAY4 (1945,1080) 1920x1080
+20:23:43.361 [LAYOUT] skymap2 -> \\.\DISPLAY5 (140,232) 835x580 (was closed; positioned, not shown)
+20:23:43.380 [LAYOUT] goto -> \\.\DISPLAY5 (716,184) 487x711 (was closed; positioned, not shown)
+20:23:43.382 [LAYOUT] mount -> \\.\DISPLAY5 (1359,610) 286x434
+20:23:43.427 [LAYOUT] help -> \\.\DISPLAY5 (643,97) 745x900 (was closed; positioned, not shown)
+20:23:43.430 [LAYOUT] aichat -> \\.\DISPLAY5 (1115,545) 777x364 (was closed; positioned, not shown)
+20:23:43.432 [LAYOUT] histogram -> \\.\DISPLAY2 (69,1098) 695x564
+20:23:43.433 [LAYOUT] sharpness -> \\.\DISPLAY2 (69,1662) 697x366
+20:23:43.435 [LAYOUT] temperature -> \\.\DISPLAY2 (770,1664) 1106x370
+20:23:43.436 [LAYOUT] status -> \\.\DISPLAY2 (764,1098) 1112x566
+20:23:43.437 [LAYOUT] adcalign -> \\.\DISPLAY5 (360,360) 980x560 (was closed; positioned, not shown)
+20:23:43.438 [LAYOUT] share -> \\.\DISPLAY1 (-11,2160) 1920x1080
+20:23:43.440 [LAYOUT] objectpanel -> \\.\DISPLAY3 (1909,2160) 1920x1080
+20:23:43.441 [LAYOUT] moonmap -> \\.\DISPLAY5 (260,120) 880x980 (was closed; positioned, not shown)
+20:23:43.442 [LAYOUT] skyrun -> \\.\DISPLAY5 (360,260) 560x520 (was closed; positioned, not shown)
+20:23:43.442 [LAYOUT] weather -> \\.\DISPLAY5 (400,300) 420x420 (was closed; positioned, not shown)
+20:23:43.450 [THEME] Dark scrollbars: on
+20:23:43.474 [KNOWLEDGE] object_knowledge.db open - 14521 objects reachable
+20:23:43.477 [INIT] Notification bar ready
+20:23:43.478 [LAYOUT] preview presents through NVIDIA GeForce RTX 2060
+20:23:43.479 [SCREENS] full-screen windows rotate every 15 min (rig.ini ScreenRotateMinutes; 0 = off)
+20:23:43.481 [READY] 6 ok, 0 warn, 2 fail, 0 unknown, 4 to check by hand
+20:23:43.481 [READY]   Alignment  FAIL  mount reports NOT aligned - hand control, Align > Quick Align (needs no stars)
+20:23:43.483 [READY]   Tracking   FAIL  off - acquisition and guiding cannot work; the planet drifts out of the lock window in under a second
+20:23:47.822 [INIT] RC in control (NexStar direct)
+20:23:47.883 [STACK] AutoStakkert found
+20:23:47.883 [INIT] Auto-exposure assistant ready
+20:23:47.884 [GUIDE] base rates: from the sky model (LockFeedForward=1)
+20:23:47.885 [CAL] Loaded master dark (32 frames averaged)
+(a line naming the site, removed from the report)
+20:23:47.886 [LAYOUT] goto: startup default skipped, the layout file has a saved state for it
+20:23:47.886 [LAYOUT] help: startup default skipped, the layout file has a saved state for it
+20:23:47.886 [LAYOUT] aichat: startup default skipped, the layout file has a saved state for it
+20:23:47.940 [DOCK] Restored from dock.ini: 0 panel(s) in the dock; a group in fullscreen
+20:23:47.941 [DOCK] 13 panels snap to each other
+20:23:47.941 [INIT] Player window ready
+20:23:47.987 [MOONMAP] albedo map: 4096 x 2048 from D:\RadukCapture\data\moon_wac_4k.png
+20:23:48.006 [MOONMAP] gazetteer: 9087 named places from D:\RadukCapture\data\moon_gazetteer.csv
+20:23:48.010 [MOONMAP] project 'Moon 2026-11-18 l': 0 of 332 sections (NE 0/83, NW 0/83, SW 0/83, SE 0/83)
+20:23:48.069 [LAYOUT] skymap: restored open (final)
+20:23:48.069 [LAYOUT] skymap2: restored closed (final)
+20:23:48.070 [LAYOUT] goto: restored closed (final)
+20:23:48.070 [LAYOUT] mount: restored open (final)
+20:23:48.070 [LAYOUT] help: restored closed (final)
+20:23:48.071 [LAYOUT] aichat: restored closed (final)
+20:23:48.073 [LAYOUT] histogram: restored open (final)
+20:23:48.075 [LAYOUT] sharpness: restored open (final)
+20:23:48.077 [LAYOUT] temperature: restored open (final)
+20:23:48.080 [LAYOUT] status: restored open (final)
+20:23:48.080 [LAYOUT] adcalign: restored closed (final)
+20:23:48.082 [LAYOUT] share: restored open (final)
+20:23:48.083 [LAYOUT] objectpanel: restored open (final)
+20:23:48.083 [LAYOUT] moonmap: restored closed (final)
+20:23:48.084 [LAYOUT] skyrun: restored closed (final)
+20:23:48.084 [LAYOUT] weather: restored closed (final)
+20:23:48.085 [LAYOUT] panel state (final): 8 open, 8 closed, 0 with no saved state
+
+--- RADUKCAPTURE v0.9 READY  [Phase 4 Complete] ---
+  M7:  USB traffic manager active (EAF 10s / Mount 2s during capture)
+  M9:  Frame analyzer active (histogram + sharpness)
+  M12: WebSocket server on :8765 (APEX dashboard)
+  P4:  Remote commands: start/stop_capture, load_profile, move_eaf, goto_target
+  P4:  Session summary written to log at shutdown
+
+20:23:48.088 [PAD] XInput available
+20:23:48.126 [SATMAP] 373 satellites and rocket bodies from D:\RadukCapture\satellites_omm.json
+20:23:48.127 [SATMAP] 10 up, 5 sunlit against a dark sky
+20:23:48.127 [SEEING] planet: too few frames (need 128)
+20:23:48.332 [NexStarMount] Watchdog: heartbeat restored — watchdog reset
+20:23:48.606 [WX] ADC now uses live air (internal): 955.8 hPa at the site (1018.4 at sea level), 9.6 C
+20:23:48.609 [OBJECT] Saturn -> Saturn
+20:23:48.620 [SHARP] pct=10.09  seeing=10.0/10  raw=100.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:49.108 [SHARP] pct=9.69  seeing=9.6/10  raw=96.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:49.618 [SHARP] pct=9.60  seeing=9.5/10  raw=96.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:50.123 [SHARP] pct=9.97  seeing=10.0/10  raw=99.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:50.312 [REPORT] opened from the REPORT button
+20:23:50.319 [REPORT] window shown at 640,220 (640x640)
+20:23:50.642 [SHARP] pct=10.01  seeing=9.8/10  raw=100.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:51.158 [SHARP] pct=10.32  seeing=10.0/10  raw=103.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:51.669 [SHARP] pct=9.68  seeing=9.5/10  raw=96.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:52.192 [SHARP] pct=9.90  seeing=9.8/10  raw=99.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:52.706 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:23:52.710 [SHARP] pct=9.73  seeing=9.6/10  raw=97.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:52.771 [NEO] 48 close approaches within 0.05 au from 7 days ago to 30 ahead; tables for 20 of the nearest 20.
+20:23:53.211 [SHARP] pct=9.93  seeing=9.9/10  raw=99.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:53.718 [SHARP] pct=9.44  seeing=9.4/10  raw=94.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:54.225 [SHARP] pct=9.79  seeing=9.8/10  raw=97.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:54.737 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:23:54.740 [SHARP] pct=9.68  seeing=9.6/10  raw=96.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:55.251 [SHARP] pct=9.55  seeing=9.2/10  raw=95.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:55.759 [SHARP] pct=9.78  seeing=9.4/10  raw=97.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:56.261 [SHARP] pct=9.68  seeing=9.6/10  raw=96.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:56.770 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:23:56.774 [SHARP] pct=9.72  seeing=9.7/10  raw=97.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:57.290 [SHARP] pct=9.64  seeing=9.6/10  raw=96.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:57.801 [SHARP] pct=9.84  seeing=9.7/10  raw=98.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:23:58.123 [NEO] 1 on the map (of 20 with tables), brighter than mag 16.0
+20:23:58.310 [SHARP] pct=9.58  seeing=9.5/10  raw=95.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:23:58.824 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:23:58.827 [SHARP] pct=9.48  seeing=9.5/10  raw=94.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:59.330 [SHARP] pct=9.98  seeing=9.7/10  raw=99.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:59.840 [SHARP] pct=9.20  seeing=9.0/10  raw=92.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:00.351 [SHARP] pct=9.64  seeing=9.6/10  raw=96.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:00.865 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:00.869 [SHARP] pct=9.67  seeing=9.7/10  raw=96.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:01.377 [SHARP] pct=10.01  seeing=9.9/10  raw=100.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:01.885 [SHARP] pct=9.68  seeing=9.7/10  raw=96.8  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:24:02.402 [SHARP] pct=9.94  seeing=9.8/10  raw=99.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:02.904 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:02.907 [SHARP] pct=9.56  seeing=9.5/10  raw=95.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:03.419 [SHARP] pct=9.74  seeing=9.7/10  raw=97.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:03.945 [SHARP] pct=9.37  seeing=9.4/10  raw=93.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:04.223 [PHEMU] could not reach IMCCE's prediction service; keeping what is cached; trying again in 30 min.
+20:24:04.451 [SHARP] pct=9.94  seeing=9.9/10  raw=99.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:04.954 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:04.957 [SHARP] pct=9.79  seeing=9.7/10  raw=97.9  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:24:05.458 [SHARP] pct=9.85  seeing=9.7/10  raw=98.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:05.968 [SHARP] pct=9.50  seeing=9.6/10  raw=95.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:06.485 [SHARP] pct=9.67  seeing=9.6/10  raw=96.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:06.990 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:06.993 [SHARP] pct=9.99  seeing=9.7/10  raw=99.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:07.502 [SHARP] pct=9.41  seeing=9.4/10  raw=94.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:08.018 [SHARP] pct=9.34  seeing=9.2/10  raw=93.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:08.542 [SHARP] pct=9.79  seeing=9.6/10  raw=97.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:09.057 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:09.060 [SHARP] pct=9.80  seeing=9.7/10  raw=98.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:09.571 [SHARP] pct=10.23  seeing=10.0/10  raw=102.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:10.073 [SHARP] pct=9.67  seeing=9.5/10  raw=96.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:10.574 [SHARP] pct=9.94  seeing=9.7/10  raw=99.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:11.081 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:11.084 [SHARP] pct=9.51  seeing=9.4/10  raw=95.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:11.594 [SHARP] pct=9.97  seeing=9.8/10  raw=99.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:12.110 [SHARP] pct=9.67  seeing=9.5/10  raw=96.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:12.611 [SHARP] pct=9.33  seeing=9.3/10  raw=93.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:13.115 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:13.118 [SHARP] pct=9.88  seeing=9.8/10  raw=98.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:13.623 [SHARP] pct=9.61  seeing=9.6/10  raw=96.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:14.135 [SHARP] pct=9.74  seeing=9.6/10  raw=97.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:14.652 [SHARP] pct=9.67  seeing=9.8/10  raw=96.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:15.167 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:15.170 [SHARP] pct=9.53  seeing=9.5/10  raw=95.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:15.685 [SHARP] pct=9.69  seeing=9.4/10  raw=96.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:16.190 [SHARP] pct=9.71  seeing=9.5/10  raw=97.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:16.706 [SHARP] pct=9.67  seeing=9.6/10  raw=96.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:17.216 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:17.219 [SHARP] pct=9.50  seeing=9.5/10  raw=95.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:17.726 [SHARP] pct=9.56  seeing=9.5/10  raw=95.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:24:18.236 [SHARP] pct=9.62  seeing=9.7/10  raw=96.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:18.740 [SHARP] pct=9.35  seeing=9.3/10  raw=93.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:19.249 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:19.252 [SHARP] pct=10.23  seeing=10.0/10  raw=102.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:19.757 [SHARP] pct=9.73  seeing=9.4/10  raw=97.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:20.259 [SHARP] pct=9.70  seeing=9.7/10  raw=97.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:20.770 [SHARP] pct=9.75  seeing=9.6/10  raw=97.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:21.273 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:21.277 [SHARP] pct=9.35  seeing=9.4/10  raw=93.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:21.784 [SHARP] pct=9.37  seeing=9.3/10  raw=93.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:22.302 [SHARP] pct=9.52  seeing=9.5/10  raw=95.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:22.818 [SHARP] pct=9.62  seeing=9.3/10  raw=96.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:23.317 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:23.340 [SHARP] pct=10.24  seeing=10.0/10  raw=102.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:23.827 [SHARP] pct=9.99  seeing=9.9/10  raw=99.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:24.353 [SHARP] pct=9.80  seeing=9.8/10  raw=98.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:24.872 [SHARP] pct=10.08  seeing=9.9/10  raw=100.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:25.382 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:25.386 [SHARP] pct=9.56  seeing=9.5/10  raw=95.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:25.907 [SHARP] pct=9.63  seeing=9.6/10  raw=96.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:26.430 [SHARP] pct=9.96  seeing=10.0/10  raw=99.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:26.946 [SHARP] pct=9.65  seeing=9.6/10  raw=96.5  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:24:27.449 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:27.453 [SHARP] pct=9.57  seeing=9.4/10  raw=95.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:27.968 [SHARP] pct=9.77  seeing=9.8/10  raw=97.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:28.485 [SHARP] pct=9.50  seeing=9.4/10  raw=95.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:29.006 [SHARP] pct=9.84  seeing=10.0/10  raw=98.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:29.506 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:29.510 [SHARP] pct=9.63  seeing=9.5/10  raw=96.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:30.018 [SHARP] pct=9.38  seeing=9.3/10  raw=93.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:30.540 [SHARP] pct=9.50  seeing=9.6/10  raw=95.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:31.052 [SHARP] pct=9.92  seeing=9.7/10  raw=99.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:31.553 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:31.556 [SHARP] pct=9.71  seeing=9.8/10  raw=97.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:32.073 [SHARP] pct=9.88  seeing=9.8/10  raw=98.8  darkest-decile-gradient=371.5 (diagnostic, not subtracted)
+20:24:32.577 [SHARP] pct=9.91  seeing=9.8/10  raw=99.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:33.094 [SHARP] pct=9.66  seeing=9.7/10  raw=96.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:33.600 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:33.604 [SHARP] pct=9.93  seeing=9.8/10  raw=99.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:34.107 [SHARP] pct=10.11  seeing=10.0/10  raw=101.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:34.629 [SHARP] pct=9.40  seeing=9.5/10  raw=94.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:35.140 [SHARP] pct=10.50  seeing=10.0/10  raw=105.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:35.656 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:35.660 [SHARP] pct=10.11  seeing=9.9/10  raw=101.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:36.168 [SHARP] pct=9.79  seeing=9.8/10  raw=97.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:36.690 [SHARP] pct=9.62  seeing=9.4/10  raw=96.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:37.208 [SHARP] pct=9.48  seeing=9.4/10  raw=94.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:37.721 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:37.725 [SHARP] pct=9.54  seeing=9.5/10  raw=95.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:24:38.237 [SHARP] pct=9.48  seeing=9.4/10  raw=94.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:38.743 [SHARP] pct=9.81  seeing=9.8/10  raw=98.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:39.252 [SHARP] pct=9.56  seeing=9.5/10  raw=95.6  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:24:39.751 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:39.755 [SHARP] pct=9.59  seeing=9.5/10  raw=95.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:40.272 [SHARP] pct=9.63  seeing=9.4/10  raw=96.3  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:24:40.793 [SHARP] pct=9.63  seeing=9.5/10  raw=96.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:41.301 [SHARP] pct=9.94  seeing=10.0/10  raw=99.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:41.815 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:41.819 [SHARP] pct=9.78  seeing=9.7/10  raw=97.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:42.333 [SHARP] pct=9.65  seeing=9.5/10  raw=96.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:42.839 [SHARP] pct=10.02  seeing=9.8/10  raw=100.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:43.345 [SHARP] pct=9.51  seeing=9.6/10  raw=95.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:43.856 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:43.860 [SHARP] pct=9.56  seeing=9.4/10  raw=95.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:44.367 [SHARP] pct=9.80  seeing=9.7/10  raw=98.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:44.890 [SHARP] pct=10.16  seeing=10.0/10  raw=101.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:45.406 [SHARP] pct=9.61  seeing=9.4/10  raw=96.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:45.906 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:45.909 [SHARP] pct=9.48  seeing=9.4/10  raw=94.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:46.419 [SHARP] pct=9.46  seeing=9.5/10  raw=94.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:46.927 [SHARP] pct=9.86  seeing=9.8/10  raw=98.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:47.435 [SHARP] pct=9.70  seeing=9.7/10  raw=97.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:47.948 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:47.952 [SHARP] pct=9.24  seeing=9.3/10  raw=92.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:48.457 [SHARP] pct=9.71  seeing=9.6/10  raw=97.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:48.706 [SATMAP] 13 up, 10 sunlit against a dark sky
+20:24:48.971 [SHARP] pct=9.80  seeing=9.8/10  raw=98.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:49.477 [SHARP] pct=9.62  seeing=9.5/10  raw=96.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:49.991 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:49.994 [SHARP] pct=9.72  seeing=9.8/10  raw=97.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:50.501 [SHARP] pct=9.46  seeing=9.4/10  raw=94.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:51.018 [SHARP] pct=9.81  seeing=9.6/10  raw=98.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:51.527 [SHARP] pct=9.92  seeing=10.0/10  raw=99.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:52.031 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:52.034 [SHARP] pct=9.69  seeing=9.6/10  raw=96.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:52.536 [SHARP] pct=9.43  seeing=9.5/10  raw=94.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:53.051 [SHARP] pct=9.54  seeing=9.4/10  raw=95.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:53.569 [SHARP] pct=9.70  seeing=9.6/10  raw=97.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:54.089 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:54.093 [SHARP] pct=9.94  seeing=9.9/10  raw=99.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:54.610 [SHARP] pct=9.48  seeing=9.5/10  raw=94.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:55.124 [SHARP] pct=9.77  seeing=9.6/10  raw=97.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:55.641 [SHARP] pct=9.76  seeing=9.7/10  raw=97.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:56.147 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:56.151 [SHARP] pct=9.47  seeing=9.4/10  raw=94.7  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:24:56.668 [SHARP] pct=9.85  seeing=9.7/10  raw=98.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:57.169 [SHARP] pct=9.47  seeing=9.3/10  raw=94.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:57.689 [SHARP] pct=9.74  seeing=9.6/10  raw=97.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:58.203 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:24:58.207 [SHARP] pct=10.02  seeing=10.0/10  raw=100.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:58.718 [SHARP] pct=9.69  seeing=9.8/10  raw=96.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:59.240 [SHARP] pct=9.99  seeing=9.8/10  raw=99.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:24:59.763 [SHARP] pct=9.99  seeing=9.6/10  raw=99.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:00.265 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:25:00.269 [SHARP] pct=9.85  seeing=9.8/10  raw=98.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:00.789 [SHARP] pct=9.52  seeing=9.4/10  raw=95.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:01.300 [SHARP] pct=9.55  seeing=9.3/10  raw=95.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:01.802 [SHARP] pct=10.07  seeing=10.0/10  raw=100.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:02.300 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:25:02.304 [SHARP] pct=9.47  seeing=9.6/10  raw=94.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:02.809 [SHARP] pct=9.76  seeing=9.8/10  raw=97.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:03.327 [SHARP] pct=9.58  seeing=9.6/10  raw=95.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:03.834 [SHARP] pct=9.84  seeing=9.7/10  raw=98.4  darkest-decile-gradient=494.6 (diagnostic, not subtracted)
+20:25:04.338 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:25:04.344 [SHARP] pct=9.50  seeing=9.6/10  raw=95.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:04.851 [SHARP] pct=9.71  seeing=9.6/10  raw=97.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:05.363 [SHARP] pct=9.89  seeing=9.8/10  raw=98.9  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:05.868 [SHARP] pct=9.70  seeing=9.5/10  raw=97.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:06.365 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:25:06.369 [SHARP] pct=9.37  seeing=9.4/10  raw=93.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:06.890 [SHARP] pct=9.62  seeing=9.5/10  raw=96.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:07.401 [SHARP] pct=9.84  seeing=9.7/10  raw=98.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:07.903 [SHARP] pct=9.95  seeing=9.7/10  raw=99.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:08.415 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:25:08.418 [SHARP] pct=9.51  seeing=9.5/10  raw=95.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:08.944 [SHARP] pct=9.53  seeing=9.5/10  raw=95.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:25:09.690 [REPORT] 20261205_202509: saved to D:\RadukCapture\reports\20261205_202509 (0 feature mark(s)); pushing to GitHub as report/20261205_202509
