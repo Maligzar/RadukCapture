@@ -33,6 +33,7 @@
 #include <ctime>
 #include <cmath>
 #include "CoreLog.h"
+#include "IniKeep.h"   // 2026-12-06: a hand edit is not overwritten
 
 namespace raduk::core {
 
@@ -183,12 +184,12 @@ struct RigConfig {
     void SaveCamera() const {
         const std::string p = IniPath();
         char buf[64];
-        WritePrivateProfileStringA("Rig", "CameraName", cameraName.c_str(), p.c_str());
-        snprintf(buf, sizeof(buf), "%d", cameraWidth);  WritePrivateProfileStringA("Rig", "CameraWidth", buf, p.c_str());
-        snprintf(buf, sizeof(buf), "%d", cameraHeight); WritePrivateProfileStringA("Rig", "CameraHeight", buf, p.c_str());
-        snprintf(buf, sizeof(buf), "%.3f", cameraPixelUm); WritePrivateProfileStringA("Rig", "CameraPixelUm", buf, p.c_str());
-        WritePrivateProfileStringA("Rig", "CameraColor", cameraColor ? "1" : "0", p.c_str());
-        snprintf(buf, sizeof(buf), "%.4f", plateScaleArcsecPx); WritePrivateProfileStringA("Rig", "PlateScaleArcsecPx", buf, p.c_str());
+        WriteOwn("CameraName", cameraName.c_str(), p.c_str());
+        snprintf(buf, sizeof(buf), "%d", cameraWidth);  WriteOwn("CameraWidth", buf, p.c_str());
+        snprintf(buf, sizeof(buf), "%d", cameraHeight); WriteOwn("CameraHeight", buf, p.c_str());
+        snprintf(buf, sizeof(buf), "%.3f", cameraPixelUm); WriteOwn("CameraPixelUm", buf, p.c_str());
+        WriteOwn("CameraColor", cameraColor ? "1" : "0", p.c_str());
+        snprintf(buf, sizeof(buf), "%.4f", plateScaleArcsecPx); WriteOwn("PlateScaleArcsecPx", buf, p.c_str());
     }
     // Phase 108: sets the resolution a run can lose to rotation.
     float  apertureMm = 203.0f;
@@ -467,23 +468,23 @@ struct RigConfig {
     std::string wsToken;
 
     void SaveRoiFollow() const {
-        WritePrivateProfileStringA("Rig", "RoiFollow", roiFollow ? "1" : "0",
+        WriteOwn("RoiFollow", roiFollow ? "1" : "0",
                                    IniPath().c_str());
     }
 
     void SaveDerotationStop() const {
-        WritePrivateProfileStringA("Rig", "DerotationStop",
+        WriteOwn("DerotationStop",
                                    derotationStop ? "1" : "0",
                                    IniPath().c_str());
     }
 
     void SaveCaptureFormat() const {
-        WritePrivateProfileStringA("Rig", "CaptureFormat", captureFormat.c_str(),
+        WriteOwn("CaptureFormat", captureFormat.c_str(),
                                    IniPath().c_str());
     }
 
     void SaveWsToken() const {
-        WritePrivateProfileStringA("Rig", "WsToken", wsToken.c_str(), IniPath().c_str());
+        WriteOwn("WsToken", wsToken.c_str(), IniPath().c_str());
     }
 
     // The home network (owner's decision, 2026-10-25). Hand-set in
@@ -614,16 +615,37 @@ struct RigConfig {
     // first Get, so it reads the file again from there.
     static void Reload() { Get() = LoadFromDisk(); }
 
+    // 2026-12-06: what the loader read, so Save can tell a hand edit made
+    // while the app ran from its own value (core/IniKeep.h).
+    static IniKeep& Keep() { static IniKeep k; return k; }
+    // A key the app writes on its own (camera, ROI follow, the site...):
+    // its own value, so the next Save does not take it for a hand edit.
+    static void WriteOwn(const char* key, const char* text, const std::string& path) {
+        WritePrivateProfileStringA("Rig", key, text, path.c_str());
+        Keep().Wrote(key, text);
+    }
+
     void Save() const {
         std::string p = IniPath();
+        // 2026-12-06: a key edited by hand since it was read is left as the
+        // owner wrote it (it was put back at every save before this).
+        auto put = [&](const char* key, const char* text) {
+            char cur[512] = {};
+            GetPrivateProfileStringA("Rig", key, "", cur, sizeof(cur), p.c_str());
+            std::string why;
+            if (!Keep().MayWrite(key, cur[0] != 0, cur, &why)) {
+                if (!why.empty()) raduk::core::CoreLog("[RIG] %s\n", why.c_str());
+                return;
+            }
+            WritePrivateProfileStringA("Rig", key, text, p.c_str());
+            Keep().Wrote(key, text);
+        };
         auto wf = [&](const char* key, double v) {
             char buf[32];
             snprintf(buf, sizeof(buf), "%.6f", v);
-            WritePrivateProfileStringA("Rig", key, buf, p.c_str());
+            put(key, buf);
         };
-        auto ws = [&](const char* key, const std::string& v) {
-            WritePrivateProfileStringA("Rig", key, v.c_str(), p.c_str());
-        };
+        auto ws = [&](const char* key, const std::string& v) { put(key, v.c_str()); };
         wf("SiteLatDeg", siteLatDeg);
         wf("SiteLonDeg", siteLonDeg);
         wf("PlateScaleArcsecPx", plateScaleArcsecPx);   // the effective figure, for reading
@@ -718,10 +740,10 @@ struct RigConfig {
         wf("LastWbRed",      (double)lastWbRed);
         wf("LastWbBlue",     (double)lastWbBlue);
         wf("LastUsb",        (double)lastUsb);
-        WritePrivateProfileStringA("Rig", "SiteSource",
+        WriteOwn("SiteSource",
                                    siteSource.empty() ? "manual" : siteSource.c_str(),
                                    p.c_str());
-        WritePrivateProfileStringA("Rig", "MountPort",
+        WriteOwn("MountPort",
                                    mountPort.c_str(), p.c_str());
         raduk::core::CoreLog("[RigConfig] Saved %s\n", p.c_str());
     }
@@ -747,11 +769,13 @@ private:
         auto rs = [&](const char* key, const std::string& def) -> std::string {
             char buf[512] = {};
             GetPrivateProfileStringA("Rig", key, "", buf, sizeof(buf), p.c_str());
+            Keep().Loaded(key, buf[0] != 0, buf);   // 2026-12-06
             return buf[0] ? std::string(buf) : def;
         };
         auto rf = [&](const char* key, double def) -> double {
             char buf[64] = {};
             GetPrivateProfileStringA("Rig", key, "", buf, sizeof(buf), p.c_str());
+            Keep().Loaded(key, buf[0] != 0, buf);   // 2026-12-06
             if (!buf[0]) return def;
             char* end = nullptr;
             double v = strtod(buf, &end);

@@ -1576,3 +1576,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     AutoStakkert, holds about 30 s of frames, and `ser_drop_audit` on it
     shows no gaps. Then press it once while RECORDING: the recording must
     show no extra drops in its own drop ledger.
+78. **The focuser's slack, measured** (added 2026-12-06). On 2026-12-06
+    at 04:25-04:28 the same focus on Jupiter sat near 173,500 approached
+    from above and near 183,600 approached from below: about 10,000 steps
+    of slack between the knob and the mirror, against the 200 the app
+    assumes and the 1,500 its one-sided moves overshoot by (a sweep on
+    2026-12-05 measured 3,891). On a bright planet, steady air, tracking
+    locked: (1) focus with + presses only, coming up from well below,
+    until it is sharp; note the position. (2) Press -500 again and again,
+    watching the planet, and count the presses until it *starts* to
+    soften. Presses x 500 is the slack. (3) Press + until it is sharp
+    again and note how many steps that took. (4) Send a REPORT straight
+    away with the two counts in the text. Pass: the two counts agree to
+    within about 1,000. Then `FocuserBacklashSteps=<the slack>` goes in
+    rig.ini, and the one-sided overshoot and the RUNS trim's take-up are
+    set from it (the follow-on change waits for this figure).

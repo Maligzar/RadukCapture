@@ -3777,6 +3777,14 @@ work, and nothing here would beat it.
 Sits next to the executable, is never committed, and is the only place your
 real site is stored. Most of it is written for you.
 
+You can edit it while the app runs (since 2026-12-06). A setting whose line
+no longer reads as it did when the app started is yours: the app's saves
+leave it alone, the log says so once (`[RIG] AutorunSeeingPct=0 was edited
+while the app ran: kept`), and it takes effect at the next start. Before,
+the next save put the app's value back. What the app detects for itself
+(the camera, the COM port, the plate scale, the site source) is still
+written as found.
+
 | Key | Meaning |
 |-----|---------|
 | `SiteLatDeg` / `SiteLonDeg` | Observing site. Auto-detected if absent. |
