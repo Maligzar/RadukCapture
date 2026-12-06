@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_042948","night":"20261205","app":"3.3.182","stage":"alpha","emulator":false,
+"description":"good recovery from lost focus and lost lock",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"2.22 ms, gain 261",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.9 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"183630",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
