@@ -108,7 +108,7 @@ public:
         if (!runner.Start(rc, nowSec)) { m_baseline = {}; return false; }
         if (m_baseline.set) {
             Line(raduk::core::BaselineLine(m_baseline) + "\n");
-            Line("[RUNS] no sweep before run 1: the owner centred and focused it\n");
+            Line("[RUNS] no sweep before run 1: it starts from the focus it has\n");
         }
         return true;
     }
@@ -130,9 +130,17 @@ public:
         if (m_focusResult.exchange(false) && runner.Running() && m_baseline.set) {
             m_awaitResult = false;
             const int pos = m_focusPos.load();
-            const auto v = raduk::core::JudgeRefocus(m_baseline, pos >= 0, pos, m_maxDrift);
-            Line("[RUNS] refocus: " + v.why + "\n");
-            if (v.backToBaseline && m_hooks.moveFocuser) m_hooks.moveFocuser(m_baseline.at.focusPos);
+            if (pos < 0) {
+                // 2026-12-06: the refocus is a trim, and a trim that does not
+                // finish has already put the focuser back where it began.
+                // Moving to the baseline from there would undo earlier trims,
+                // and the move (a GO TO) goes the full overshoot past.
+                Line("[RUNS] refocus: the trim did not finish: focus stays where it was\n");
+            } else {
+                const auto v = raduk::core::JudgeRefocus(m_baseline, true, pos, m_maxDrift);
+                Line("[RUNS] refocus: " + v.why + "\n");
+                if (v.backToBaseline && m_hooks.moveFocuser) m_hooks.moveFocuser(m_baseline.at.focusPos);
+            }
         }
 
         Runner::Inputs ai;

@@ -58,6 +58,7 @@ $Tests = @(
     @{ Name = "af_controller";     Sources = @() }
     @{ Name = "rec_controller";    Sources = @() }
     @{ Name = "autorun_controller"; Sources = @() }
+    @{ Name = "focus_trim"; Sources = @() }
     @{ Name = "precession";      Sources = @() }
     @{ Name = "pointing_record"; Sources = @() }
     @{ Name = "hand_control_check"; Sources = @() }
