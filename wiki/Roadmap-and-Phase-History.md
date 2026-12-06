@@ -264,57 +264,75 @@ and warns; the observer unwinds.
 
 ## Where the version is declared
 
-**`src/Version.h`, and nowhere else.** Everything else derives from it at
-configure time.
+**MAJOR and MINOR in `src/Version.h`; PATCH counted from git** (from
+2026-12-05, after 3.3.166; the count starts at 3.3.169, above
+numbers open PRs had already claimed).
 
 ```c
-#define RADUK_VERSION_W  L"2.1.0"
-#define RADUK_VERSION_A   "2.1.0"
+#define RADUK_VERSION_MAJOR     3
+#define RADUK_VERSION_MINOR     3
+#define RADUK_PATCH_ZERO_COUNT  264
 ```
 
-To bump the version, edit those two lines. Nothing else. The form must be
-`MAJOR.MINOR.PATCH` — the configure step rejects anything else — so the
-`v2.0` tag is declared as `2.0.0`.
+PATCH is the number of commits on `master`'s first-parent line, minus
+`RADUK_PATCH_ZERO_COUNT`. Every merge adds one first-parent commit, so every
+merged pull request still gets its own, higher number, which was the owner's
+rule of 2026-11-12. What changed is that no pull request writes it. Until
+3.3.166 each PR bumped a literal in `Version.h` and added a numbered row to
+the Help's Phase History; two open PRs always conflicted on both, and each
+merge sent every other PR back through the two-hour Windows CI.
+
+`master` cannot be force-pushed (the repository's ruleset), so a number never
+moves back or names two builds. A rebase merge adds one first-parent commit
+per commit, which only skips numbers.
+
+To cut a MINOR (a release milestone), raise `RADUK_VERSION_MINOR` and set
+`RADUK_PATCH_ZERO_COUNT` to the value `python tools/app_version.py
+--zero-count` prints, in one pull request; it becomes `x.y.1` when it merges.
 
 ### How it propagates
 
-`CMakeLists.txt` reads `src/Version.h` **before `project()`**, parses
-`RADUK_VERSION_A` with a regex, and uses it as the project version. It then
-expands `src/RadukCapture.rc.in` into `${CMAKE_BINARY_DIR}/RadukCapture.rc`
-and compiles that:
+`CMakeLists.txt` reads MAJOR, MINOR and the zero count **before
+`project()`**, asks git for the count, and writes
+`${CMAKE_BINARY_DIR}/generated/RadukBuildVersion.h`, which `Version.h`
+includes. It also expands `src/RadukCapture.rc.in` as before:
 
 | Consumer | Gets | Form |
 |----------|------|------|
-| Title bar | `RADUK_VERSION_A` directly, plus `main.cpp`'s compile timestamp | `2.1.0` |
-| `project(RadukCapture VERSION ...)` | Parsed from the header | `2.1.0` |
-| `FILEVERSION` / `PRODUCTVERSION` | `RADUK_VERSION_COMMA` | `2,1,0,0` |
-| `FileVersion` / `ProductVersion` strings | `RADUK_VERSION_DOT` | `2.1.0.0` |
-| Icon path in the resource | `RADUK_ICON_PATH`, absolute | — |
+| Title bar | `RADUK_VERSION_W` and the build tag, plus `main.cpp`'s compile timestamp | `3.3.169`, or `3.3.169+2.ab12cd3` |
+| Log's first line | the same, plus the commit | `3.3.169 alpha (commit ab12cd3, ...)` |
+| Sky sessions, confirmations, telemetry | `RADUK_VERSION_A`, the plain number | `3.3.169` |
+| `FILEVERSION` / `PRODUCTVERSION` | `RADUK_VERSION_COMMA` | `3,3,161,0` |
 
-The generated `.rc` is a build artefact and is not committed. The template
-`src/RadukCapture.rc.in` is. The icon is named by absolute path so the
-generated file resolves it from the build directory without depending on
-the RC compiler's include path.
+The number is taken where `HEAD` meets `origin/master`. On `master` that is
+`HEAD` and there is no tag. A branch (`try_branch.bat`) or a pull request's
+CI build shows the master build it starts from plus `+commits.hash`. With no
+git (a zip download) or a depth-1 clone, PATCH is 0 and the tag says
+`+nogit` or `+shallow`.
 
-### Three guards
+`tools/app_version.py` implements the same rule for the Python tools (the
+wiki publish stamp, `try_branch.bat`); CI compares it with CMake's answer on
+every run. Configure re-runs when `HEAD` or `origin/master` moves, and
+`build_all.bat` configures on every run anyway.
 
-Deriving a value is only an improvement if the derivation fails loudly:
+### The Phase History's new rows
+
+A pull request adds one file, `docs/phase-history/<phase>-<slug>.md`, holding
+one row with `next` for the version. No two PRs share a file. Now and then
+`python tools/phase_history.py --fold`, run on an up-to-date `master`
+checkout, writes each row into the table with the number its merge became,
+deletes the files, and goes in as a docs-only PR that conflicts with nothing.
+Until a row is folded, the feature table counts it as newer than any sky
+night, and the in-app Help does not show it yet.
+
+### Guards
 
 | Guard | Fires when | Result |
 |-------|-----------|--------|
-| `RADUK_VERSION_A` regex | The macro is missing or not `MAJOR.MINOR.PATCH` | `FATAL_ERROR` naming the file and the required form |
-| `RADUK_VERSION_W` vs `_A` | The two macros disagree — a bump that updated one and not the other | `FATAL_ERROR` printing both values |
-| `CMAKE_CONFIGURE_DEPENDS` on `Version.h` | Always | Editing the header re-runs configure on the next build, so the resource follows without a manual re-configure |
-
-That second guard matters because nothing in the compiler checks it. The
-wide macro feeds the title bar and the narrow one feeds the log and the
-resource, so a half-done bump would put two different versions in one
-binary.
-
-`file(READ)` creates no configure dependency on its own, which is what the
-third guard supplies. Without it a version bump would silently keep the
-previous number in the resource until someone re-configured by hand — the
-same class of staleness the whole arrangement exists to prevent.
+| MAJOR, MINOR, zero count regexes | A macro is missing | `FATAL_ERROR` naming it |
+| `phase_history.py --pr-guard` in CI | A PR adds a numbered row to the table (other than a fold) or puts a literal version back in `Version.h` | the PR fails, saying what to do instead |
+| `app_version.py --expect` in CI | CMake's rule and the Python rule disagree | the build fails |
+| `CMAKE_CONFIGURE_DEPENDS` on `Version.h` and git's `HEAD` log | Always | the version follows a commit, checkout or MINOR cut without a manual re-configure |
 
 ### What this replaced, and why
 
