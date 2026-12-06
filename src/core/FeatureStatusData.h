@@ -7,6 +7,7 @@ namespace raduk::core::features {
 inline constexpr const char* kLastSkyVersion = "3.3.86";
 inline constexpr Row kRows[] = {
     {"77", "AutoStakkert handoff", "Rig-tested", false},
+    {"198", "Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run", "Emulator-tested", true},
     {"197", "USB telemetry: what is plugged in, where, and whether it causes trouble", "Emulator-tested", true},
     {"196", "One telemetry database every feature learns from, kept after the recordings are deleted", "Emulator-tested", true},
     {"195", "The sky self-test: one feature, all in an hour, or all night", "Emulator-tested", true},

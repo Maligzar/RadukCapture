@@ -38,7 +38,7 @@
 // and focus be one feature: exposure is set for the focused planet first
 // and the band then checks that every probe is still lit as it was.
 //
-// UNVERIFIED(item 79): REFINE's probes one zone apart rise and fall on a real planet; the zone figure matches CALIBRATE FOCUS
+// UNVERIFIED(item 82): REFINE's probes one zone apart rise and fall on a real planet; the zone figure matches CALIBRATE FOCUS
 // ============================================================
 
 #include <algorithm>
@@ -434,7 +434,7 @@ inline bool CoarseAgree(int fitPos, double crossPos, int spacing, std::string* w
 // steps per degree C, FocusTempModel.h, used only when that model says it
 // is confident); observation from a micro-refine's fitted position.
 //
-// UNVERIFIED(item 80): focus on this tube follows the focuser's temperature closely enough for the keeper's prediction to help
+// UNVERIFIED(item 83): focus on this tube follows the focuser's temperature closely enough for the keeper's prediction to help
 struct KeeperConfig {
     int    maxMove = 30;            // one micro move, steps
     int    maxFromBaseline = 100;   // net, per sequence (the owner's own moves on 12-06 were under 100)
