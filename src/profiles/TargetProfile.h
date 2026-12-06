@@ -30,6 +30,7 @@
 #include <string>
 #include <cstdio>
 #include "../core/PixelFormat.h"   // phase 149.0b: no vendor header here any more
+#include "TargetRanges.h"           // phase 198.0b
 
 namespace raduk::profiles {
 
@@ -214,16 +215,37 @@ struct TargetProfile {
     // The rail auto-exposure is held to: the type's rail, narrowed to the
     // band when there is one, with the gain knee at the floor so exposure
     // takes all the light up to the ceiling before gain moves.
+    //
+    // Phase 198.0b: then held inside the target's range (TargetRanges.h):
+    // exposure and gain an automated feature may use for this object. The
+    // band narrows the range and never widens it, so an old saved band
+    // (Saturn 8-25 ms before 198) is held to the range's 20 ms.
     CameraRails::ExposureRail AERail() const {
         CameraRails::ExposureRail r = CameraRails::RailsFor(targetType);
+        const TargetRange tr = RangeFor(name, targetType);
+        if (tr.known) {
+            r.minMs = (std::max)(r.minMs, tr.expMinMs);
+            r.maxMs = (std::min)(r.maxMs, tr.expMaxMs);
+            if (r.maxMs <= r.minMs) { r.minMs = tr.expMinMs; r.maxMs = tr.expMaxMs; }
+            r.gainFloor = (std::max)(tr.gainMin, (std::min)(r.gainFloor, tr.gainMax));
+            if (tr.gainMin < r.gainFloor && (name == "Venus" || name == "Mercury" || name == "Moon"))
+                r.gainFloor = tr.gainMin;   // bright targets may sit below HCG
+            r.gainMax   = (std::min)(r.gainMax, tr.gainMax);
+            r.gainKnee  = (std::max)(r.gainFloor, (std::min)(r.gainKnee, r.gainMax));
+            r.expKneeMs = (std::max)(r.minMs, (std::min)(r.expKneeMs, r.maxMs));
+        }
         if (!HasBand()) return r;
-        r.minMs     = (std::max)(r.minMs, bandFloorMs);
-        r.maxMs     = (std::min)(r.maxMs, bandCeilMs);
-        if (r.maxMs <= r.minMs) return CameraRails::RailsFor(targetType);   // a band outside the rail
+        const double lo = (std::max)(r.minMs, bandFloorMs);
+        const double hi = (std::min)(r.maxMs, bandCeilMs);
+        if (hi <= lo) return r;   // a band outside the range: the range stands
+        r.minMs     = lo;
+        r.maxMs     = hi;
         r.expKneeMs = r.maxMs;
         r.gainKnee  = r.gainFloor;
         return r;
     }
+    // Phase 198.0b: the range this profile is held to, for logs and help.
+    TargetRange Range() const { return RangeFor(name, targetType); }
 
     // ── Camera ─────────────────────────────────────────────────
     int         gain         = 200;   // >= 182 for HCG mode (0.8e read noise)
@@ -373,7 +395,7 @@ inline TargetProfile DefaultSaturn() {
               "ADC strongly recommended at any altitude. "
               "IR685 filter can improve detail.";
     p.bandFloorMs = 8.0;      // 140.2 starting band, to be set by clear-night item 55
-    p.bandCeilMs  = 25.0;
+    p.bandCeilMs  = 20.0;      // 198.0b: inside the target range (TargetRanges.h)
     return p;
 }
 
@@ -496,7 +518,7 @@ inline TargetProfile DefaultUranus() {
     p.notes = "Starting point. About 3.7\" (~18 px): high gain, longer "
               "exposures than Saturn. Shows as a pale blue-green disc.";
     p.bandFloorMs = 10.0;      // 140.2 starting band, to be set by clear-night item 55
-    p.bandCeilMs  = 50.0;
+    p.bandCeilMs  = 30.0;      // 198.0b: inside the target range (TargetRanges.h)
     return p;
 }
 
@@ -524,7 +546,7 @@ inline TargetProfile DefaultNeptune() {
     p.notes = "Starting point. About 2.3\" (~11 px): the highest gain and "
               "longest exposures of the planets.";
     p.bandFloorMs = 15.0;      // 140.2 starting band, to be set by clear-night item 55
-    p.bandCeilMs  = 50.0;
+    p.bandCeilMs  = 35.0;      // 198.0b: inside the target range (TargetRanges.h)
     return p;
 }
 

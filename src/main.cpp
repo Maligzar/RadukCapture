@@ -6191,7 +6191,7 @@ static int RunApp(bool useEmulator) {
         const auto rail = p.AERail();
         if (cfg.expMinMs == rail.minMs && cfg.expMaxMs == rail.maxMs &&
             cfg.expKneeMs == rail.expKneeMs && cfg.gainKnee == rail.gainKnee &&
-            cfg.gainMin == rail.gainFloor) return;
+            cfg.gainMin == rail.gainFloor && cfg.gainMax == rail.gainMax) return;
         cfg.expMinMs  = rail.minMs;
         cfg.expMaxMs  = rail.maxMs;
         cfg.expKneeMs = rail.expKneeMs;
@@ -6199,10 +6199,12 @@ static int RunApp(bool useEmulator) {
         cfg.gainKnee  = rail.gainKnee;
         cfg.gainMax   = rail.gainMax;
         ae.SetConfig(cfg);
+        const auto range = p.Range();   // phase 198.0b
         Log("[AE] ladder now %.3g-%.3g ms, knee %.3g ms, gain %d/%d/%d for "
-            "a '%s' target%s\n", rail.minMs, rail.maxMs, rail.expKneeMs,
+            "a '%s' target%s%s%s\n", rail.minMs, rail.maxMs, rail.expKneeMs,
             rail.gainFloor, rail.gainKnee, rail.gainMax, p.targetType.c_str(),
-            p.HasBand() ? " (the profile's exposure band)" : "");
+            p.HasBand() ? " (the profile's exposure band)" : "",
+            range.known ? "; held to the target's range: " : "", range.known ? range.basis : "");
     };
 
     controls.SetAECallback([&](bool enabled, bool autoApply) {
