@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_041110","night":"20261205","app":"3.3.182","stage":"alpha","emulator":false,
+"description":"Runs ran all the way and traked great.  I stopped to refocus",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"2.39 ms, gain 261",
+ "frame":"640x480 8-bit",
+ "capture":"215.3 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"173521",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
