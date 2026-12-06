@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_001912","night":"20261205","app":"3.3.176","stage":"alpha","emulator":false,
+"description":"locate did not work.\r\nUSB telemetry reported but looks very messy.  This should be more like a dashboard view.\r\n",
+"state":{
+ "target":"Uranus",
+ "profile":"Uranus",
+ "camera":"open",
+ "exposure":"15.00 ms, gain 400",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.1 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"184808",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"OFF",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
