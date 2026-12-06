@@ -178,7 +178,8 @@ static void TestOldSweepGuards() {
     std::string why;
     CHECK(!CoarseAgree(184075, 180721, 600, &why), "23:37: fit and cross-check disagree by 3354");
     CHECK(why.find("disagree") != std::string::npos, "why: %s", why.c_str());
-    CHECK(CoarseAgree(184075, 183500, 600), "within 1200 agrees");
+    CHECK(CoarseAgree(184075, 183500, 600), "within 1800 agrees");
+    CHECK(CoarseAgree(167600, 168848, 600), "the emulator's good sweep (2.1 spacings) agrees");
     CHECK(CoarseAgree(184075, NAN, 600), "no cross-check: nothing to disagree with");
 }
 

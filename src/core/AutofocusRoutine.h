@@ -52,6 +52,7 @@
 #include "Timestamp.h"      // phase 161.1
 #include "FocusCalibration.h"   // phase 161.3
 #include "FocusTrim.h"          // 2026-12-06: RUNS trims, never sweeps
+#include "FocusRefine.h"        // phase 198: REFINE, the keeper, the sweep guards
 
 namespace raduk::core {
 
@@ -491,6 +492,8 @@ private:
         // beyond it, so the sweep is run again centred there, up to
         // MAX_EXTRA_SWEEPS times, before a position is chosen.
         int bestPos = -1;
+        double crossV = NAN;      // 198.4: the HFD^2 cross-check's focus, NaN if none
+        int    spacing = 0;       // 198.4: the last pass's sample spacing
         for (int pass = 0; ; ++pass) {
         m_samples.clear();
         if (pass > 0) {
@@ -634,6 +637,22 @@ private:
             }
             m_samples.push_back({posAt[(size_t)i], ((a > 0 ? a : 0) + (b > 0 ? b : 0)) / k});
         }
+        // Phase 198.4: a point over three times both neighbours and the
+        // sweep's median is a spike, not focus (2026-12-05 23:36: 98%
+        // among 3.5-7% won the fit and moved Saturn 1,299 steps out).
+        if (m_samples.size() >= 3) {
+            std::vector<double> sv;
+            for (const auto& smp : m_samples) sv.push_back(smp.sharpness);
+            const std::vector<bool> keep = refine::DropSpikePoints(sv);
+            std::vector<AFSample> kept;
+            for (size_t k = 0; k < m_samples.size(); ++k) {
+                if (keep[k]) { kept.push_back(m_samples[k]); continue; }
+                Emit("[AF] pos=%d scored %.2f, over 3x both neighbours and the sweep's median: "
+                     "a spike, left out of the fit\n", m_samples[k].position, m_samples[k].sharpness);
+            }
+            m_samples.swap(kept);
+        }
+        if (n > 1) spacing = range / (n - 1);
         if (m_samples.size() < 3) {
             if (!GoOneSided(m_startPosition)) {
                 Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
@@ -710,6 +729,7 @@ private:
             double A = 0, B = 0, C = 0;
             if (qx.size() >= 4 && FitParabola(qx, qy, A, B, C) && A > 0.0) {
                 const double v = x0 - B / (2.0 * A);
+                crossV = v;
                 Emit("[AF] Coarse cross-check: HFD^2 over all %d points puts focus at %.0f; the "
                      "peak-window fit says %d (%+.0f)\n", (int)qx.size(), v, bestPos,
                      bestPos >= 0 ? bestPos - v : 0.0);
@@ -751,6 +771,21 @@ private:
             float bestS = m_samples[0].sharpness;
             for (auto& s : m_samples) {
                 if (s.sharpness > bestS) { bestS = s.sharpness; bestPos = s.position; }
+            }
+        }
+        // Phase 198.4: two opinions that disagree are no result. Before,
+        // the disagreement was logged and the fit moved focus anyway.
+        {
+            std::string why;
+            if (!refine::CoarseAgree(bestPos, crossV, spacing, &why)) {
+                Emit("[AF] Not moving: %s\n", why.c_str());
+                if (!GoOneSided(m_startPosition)) {
+                    Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                    return;
+                }
+                Finish(false, m_startPosition, 0.0f, startSharpness,
+                       ("not moving: " + why + " - left at the start").c_str());
+                return;
             }
         }
         // Phase 139.1: from the mirror's focus to the step a final-way

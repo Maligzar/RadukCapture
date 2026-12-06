@@ -386,11 +386,14 @@ inline std::vector<bool> DropSpikePoints(const std::vector<double>& scores, doub
     return keep;
 }
 
-// The fit and the HFD^2 cross-check must agree to within two sample
+// The fit and the HFD^2 cross-check must agree to within three sample
 // spacings (and at least 1,200 steps), or the sweep does not move focus.
+// Three, not two: on the emulator good sweeps disagree by up to ~2.1
+// spacings (the coarse result only seeds the fine pass); 2026-12-05 23:37
+// disagreed by 5.6 (3,354 steps at 600).
 inline bool CoarseAgree(int fitPos, double crossPos, int spacing, std::string* why = nullptr) {
     if (!std::isfinite(crossPos)) return true;   // no cross-check: nothing to disagree with
-    const double tol = (std::max)(2.0 * spacing, 1200.0);
+    const double tol = (std::max)(3.0 * spacing, 1200.0);
     const double d = fitPos - crossPos;
     if (std::fabs(d) <= tol) return true;
     if (why) {
