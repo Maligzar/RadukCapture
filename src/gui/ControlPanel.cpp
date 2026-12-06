@@ -775,6 +775,7 @@ bool ControlPanel::Create(HWND mainHwnd,
             {ID_COMBO_FRAME_TYPE, "panel.frame_type"}, {ID_COMBO_CAPTURE_FORMAT, "panel.format"},
             {ID_EDIT_OUTPUT_DIR, "panel.output_dir"},
             {ID_BTN_PLAY, "panel.play"}, {ID_BTN_TO_SER, "panel.to_ser"},
+            {ID_EDIT_RUN_COUNT, "panel.runs_count"}, {ID_BTN_RUNS_GO, "panel.runs_go"},
             {ID_RADIO_FRAMES, "panel.limit_frames"}, {ID_EDIT_LIMIT_FRAMES, "panel.limit_frames"},
             {ID_RADIO_TIME, "panel.limit_time"}, {ID_EDIT_LIMIT_TIME, "panel.limit_time"},
             {ID_EDIT_GATE_THRESHOLD, "panel.gate_threshold"}, {ID_BTN_GATE_ENABLE, "panel.gate"},
@@ -933,6 +934,9 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
             if (m_onRecordStart) m_onRecordStart();
             return true;
 
+        case ID_BTN_RUNS_GO:
+            if (m_onRunsGo) m_onRunsGo(GetRunCount());
+            return true;
         case ID_BTN_TO_SER:
             if (m_onToSer) m_onToSer();
             return true;
@@ -1764,6 +1768,29 @@ double ControlPanel::GetLimitTimeSec() const {
     return (v > 0) ? v : 60.0;
 }
 
+int ControlPanel::GetRunCount() const {
+    const int v = _wtoi(LiveText(m_editRunCount, m_ui.runCount).c_str());
+    return v > 0 ? (v > 999 ? 999 : v) : 0;
+}
+
+void ControlPanel::SetRunCountDefault(int n) {
+    if (n < 1) n = 1;
+    if (!m_ui.runCount.empty()) return;   // the owner's own number wins
+    m_ui.runCount = std::to_wstring(n);
+    if (m_editRunCount) SetWindowTextW(m_editRunCount, m_ui.runCount.c_str());
+}
+
+void ControlPanel::SetRunsRunning(bool running, int ordinal) {
+    m_runsRunning = running;
+    m_runsOrdinal = ordinal;
+    if (!m_btnRunsGo) return;
+    wchar_t t[40];
+    if (running && ordinal > 0) swprintf(t, 40, L"STOP RUNS (%d)", ordinal);
+    else if (running)           swprintf(t, 40, L"STOP RUNS");
+    else                        swprintf(t, 40, L"RUN");
+    SetWindowTextW(m_btnRunsGo, t);
+}
+
 bool ControlPanel::GetLimitByFrames() const {
     if (m_radioFrames) return SendMessage(m_radioFrames, BM_GETCHECK, 0, 0) == BST_CHECKED;
     return m_ui.limitByFrames != 0;   // unknown (-1) reads as frames, as before
@@ -2082,6 +2109,7 @@ void ControlPanel::SnapshotUi() {
     grab(m_editOutputDir,     m_ui.outputDir);
     grab(m_editLimitFrames,   m_ui.limitFrames);
     grab(m_editLimitTime,     m_ui.limitTime);
+    grab(m_editRunCount,      m_ui.runCount);
     grab(m_editGoToTarget,    m_ui.goToTarget);
     grab(m_editNotes,         m_ui.notes);
     grab(m_editGateThreshold, m_ui.gateThreshold);
@@ -2106,6 +2134,7 @@ void ControlPanel::RestoreUi() {
     put(m_editOutputDir,     m_ui.outputDir);
     put(m_editLimitFrames,   m_ui.limitFrames);
     put(m_editLimitTime,     m_ui.limitTime);
+    put(m_editRunCount,      m_ui.runCount);
     put(m_editGoToTarget,    m_ui.goToTarget);
     put(m_editNotes,         m_ui.notes);
     put(m_editGateThreshold, m_ui.gateThreshold);
@@ -2164,6 +2193,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_editGoToTarget = m_btnGoToFind = nullptr;
     m_editFilePrefix = m_btnBrowseDir = m_editOutputDir = nullptr;
     m_btnToSer = m_btnPlay = nullptr;
+    m_editRunCount = m_btnRunsGo = nullptr;
     m_comboFrameType = nullptr;
     m_comboCaptureFormat = nullptr;
     m_btnRGBAlign = m_sliderRGBManual = m_lblRGBAlign = nullptr;
@@ -2751,6 +2781,21 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
             (HMENU)(INT_PTR)ID_RADIO_TIME, GetModuleHandle(nullptr), nullptr);
         m_editLimitTime = MakeEditBox(L"60", x+222, y-1, w-222, BH-2, ID_EDIT_LIMIT_TIME);
         SendMessage(m_radioFrames, BM_SETCHECK, BST_CHECKED, 0);
+        y += BH + 2;
+    }
+    // 2026-12-06 (the owner): "Runs also needs to Run from output in real
+    // simple ways like configure the number of Runs and go." How many,
+    // then RUN: it records what is in the frame now, with the focus and
+    // exposure it has, each run as long as the limit above. No GoTo and
+    // no lock; pressed again it stops.
+    {
+        TagControl(MakeLabel(L"RUNS:", x, y, 76, SH), Section::Capture);
+        m_editRunCount = MakeEditBox(m_ui.runCount.empty() ? L"5" : m_ui.runCount.c_str(),
+                                     x+80, y-1, 70, BH-2, ID_EDIT_RUN_COUNT);
+        TagControl(m_editRunCount, Section::Capture);
+        m_btnRunsGo = MakeButton(L"RUN", x+162, y-2, w-162, BH, ID_BTN_RUNS_GO);
+        TagControl(m_btnRunsGo, Section::Capture);
+        SetRunsRunning(m_runsRunning, m_runsOrdinal);
         y += BH + 2;
     }
     // Quality gate row

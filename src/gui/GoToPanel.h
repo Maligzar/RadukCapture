@@ -1460,9 +1460,10 @@ private:
         // give the list the remainder -- a taller window should mean
         // more objects visible, not more empty space under the last
         // button.
+        const bool goRuns = raduk::core::RigConfig::Get().goToRunsShown;   // 2026-12-06
         const int below = BH + 4 + 8            // GOTO SELECTED
-                        + BH + 4                // RUNS row (182.1)
-                        + BH + 4 + 8            // seeing, GOTO + RUNS
+                        + (goRuns ? BH + 4 : 0)          // RUNS row (182.1)
+                        + (goRuns ? BH + 4 + 8 : 0)      // seeing, GOTO + RUNS
                         + SH + 4                // MANUAL COORDS
                         + BH + 4                // RA / DEC row
                         + BH + 8                // GOTO COORDS
@@ -1485,7 +1486,7 @@ private:
             place(m_btnMoonMap, x + cw - mw, y, mw, BH + 4);
         }
         y += BH + 4 + 8;
-        {   // Phase 182.1: the RUNS row, then the seeing option and GOTO + RUNS.
+        if (goRuns) {   // Phase 182.1: the RUNS row, then the seeing option and GOTO + RUNS.
             const int rw = cw * 2 / 5, vw = cw / 5;
             place(m_comboRunsRule,   x, y - 2, rw, BH * 8);
             place(m_editRunsValue,   x + rw + 4, y - 2, vw - 4, BH);
@@ -1695,8 +1696,11 @@ private:
         setVis(m_listObjects,   g);
         setVis(m_btnGoTo,       g);
         setVis(m_btnMoonMap,    g);
+        // 2026-12-06: hidden unless rig.ini GoToRunsShown=1 (RUN on the
+        // OUTPUT tab needs no GoTo, and no alignment).
+        const bool gr = g && raduk::core::RigConfig::Get().goToRunsShown;
         for (HWND h : { m_comboRunsRule, m_editRunsValue, m_comboRunsWindow, m_chkRunsSeeing, m_btnGoToRuns })
-            setVis(h, g);   // phase 182.1
+            setVis(h, gr);   // phase 182.1
         setVis(m_editRA,        g);
         setVis(m_editDec,       g);
         setVis(m_btnGoToCoord,  g);
@@ -2921,6 +2925,9 @@ private:
             SetWindowTheme(m_chkRunsSeeing, L"", L"");
             m_btnGoToRuns = Button(L"GOTO + RUNS", 0, 0, 10, BH + 4, ID_BTN_GOTO_RUNS);
             EnableWindow(m_btnGoToRuns, FALSE);   // like GOTO SELECTED, until aligned
+            if (!raduk::core::RigConfig::Get().goToRunsShown)   // 2026-12-06
+                for (HWND h : { m_comboRunsRule, m_editRunsValue, m_comboRunsWindow, m_chkRunsSeeing, m_btnGoToRuns })
+                    if (h) ShowWindow(h, SW_HIDE);
         }
 
         // ── Manual RA/DEC entry ───────────────────────────────
@@ -3744,7 +3751,7 @@ private:
                     if (self->m_onMoonMap) self->m_onMoonMap();
                     return 0;
                 }
-                if (id == ID_BTN_GOTO_RUNS) {   // phase 182.1
+                if (id == ID_BTN_GOTO_RUNS && raduk::core::RigConfig::Get().goToRunsShown) {   // phase 182.1
                     int sel = ListView_GetNextItem(self->m_listObjects, -1, LVNI_SELECTED);
                     if (sel >= 0 && sel < (int)self->m_listItems.size()) {
                         const auto* obj = self->m_listItems[sel];
