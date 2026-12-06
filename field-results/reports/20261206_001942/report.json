@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_001942","night":"20261205","app":"3.3.176","stage":"alpha","emulator":false,
+"description":"Sky Self test does not work.  ",
+"state":{
+ "target":"Uranus",
+ "profile":"Uranus",
+ "camera":"open",
+ "exposure":"15.00 ms, gain 400",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.0 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"184808",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"OFF",
+ "sky run":"refused",
+ "park":"idle",
+ "screenshots":"12"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
