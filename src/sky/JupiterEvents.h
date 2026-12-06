@@ -343,12 +343,61 @@ inline std::string JovicentricVectorsPath(const std::string& target, double from
     return p;
 }
 
+// ── Sanity (2026-12-06) ───────────────────────────────────────
+// On 2026-12-06 the cache had all four shadows on the disc at 11:23 UTC,
+// each running to the cache's far edge (03:12 UTC, three days on): at least
+// 16 hours, and every focus sweep that night was put off for nothing.
+// The longest a moon or its shadow can stay on (or behind) the disc is a
+// central crossing, Jupiter's diameter over the moon's orbital speed:
+// Io 2.3 h, Europa 2.9 h, Ganymede 3.6 h, Callisto 4.8 h (inferred from
+// the orbits, not from a table). Half as much again allows for the
+// penumbra and an eclipse running into an occultation; anything longer
+// is bad data, not the sky.
+inline double MaxSpanDays(int moon) {
+    static const double h[5] = { 0, 2.3, 2.9, 3.6, 4.8 };
+    return (moon >= 1 && moon <= 4 ? h[moon] : 0.0) * 1.5 / 24.0;
+}
+inline bool SaneEvent(const Event& e) {
+    if (e.moon < 1 || e.moon > 4) return false;
+    if (!(e.endJd >= e.startJd)) return false;          // NaN or reversed
+    return e.endJd - e.startJd <= MaxSpanDays(e.moon);
+}
+// The events that can be real; `dropped` gets how many could not.
+inline std::vector<Event> SaneEvents(const std::vector<Event>& in, int* dropped = nullptr) {
+    std::vector<Event> out;
+    for (const auto& e : in) if (SaneEvent(e)) out.push_back(e);
+    if (dropped) *dropped = (int)(in.size() - out.size());
+    return out;
+}
+
+// Civil UT date of a JD (Meeus, ch. 7), for a time that is not today.
+inline void UtDate(double jd, int& y, int& m, int& d) {
+    const double z = std::floor(jd + 0.5), f = jd + 0.5 - z;
+    double a = z;
+    if (z >= 2299161) { const double al = std::floor((z - 1867216.25) / 36524.25); a = z + 1 + al - std::floor(al / 4); }
+    const double b = a + 1524, c = std::floor((b - 122.1) / 365.25), dd = std::floor(365.25 * c);
+    const double e = std::floor((b - dd) / 30.6001);
+    d = (int)(b - dd - std::floor(30.6001 * e) + f);
+    m = (int)(e < 14 ? e - 1 : e - 13);
+    y = (int)(m > 2 ? c - 4716 : c - 4715);
+}
+
 // ── Text ──────────────────────────────────────────────────────
 inline std::string HhMm(double jd) {
     const double f = jd + 0.5 - std::floor(jd + 0.5);
     int mins = (int)std::lround(f * 1440.0) % 1440;
     char b[8]; snprintf(b, sizeof(b), "%02d:%02d", mins / 60, mins % 60);
     return b;
+}
+// "03:12 UTC", or "03:12 UTC on 2026-12-09" when that is not nowJd's UT day.
+inline std::string WhenUtc(double jd, double nowJd) {
+    int y, m, d, ny, nm, nd;
+    // The minute HhMm shows, so 23:59:50 is not called tomorrow's 00:00.
+    const double r = std::floor(jd * 1440.0 + 0.5) / 1440.0;
+    UtDate(r, y, m, d); UtDate(nowJd, ny, nm, nd);
+    std::string out = HhMm(jd) + " UTC";
+    if (y != ny || m != nm || d != nd) { char b[24]; snprintf(b, sizeof(b), " on %04d-%02d-%02d", y, m, d); out += b; }
+    return out;
 }
 inline std::string EventLine(const Event& e) {
     char b[160];

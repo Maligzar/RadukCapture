@@ -366,7 +366,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 151 | Airplane mode: no internet, ever | Written, untested |  | written 2 |
 | 149 | Ready for any ZWO camera | Written, untested |  | written 2 |
 | 145 | Autofocus in two stages | Written, untested |  | written 2 |
-| 144 | Jupiter's events put to work | Written, untested |  | written 2 |
+| 144 | Jupiter's events put to work | Written, untested | NEW | written 2 |
 | 143 | Records good enough to submit | Written, untested |  | written 1 |
 | 142 | Jupiter impact flashes through DeTeCt | Written, untested |  | written 1 |
 | 141 | Galilean mutual events, the 2026-27 season | Written, untested |  | written 3 |

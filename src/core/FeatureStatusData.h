@@ -86,7 +86,7 @@ inline constexpr Row kRows[] = {
     {"151", "Airplane mode: no internet, ever", "Written, untested", false},
     {"149", "Ready for any ZWO camera", "Written, untested", false},
     {"145", "Autofocus in two stages", "Written, untested", false},
-    {"144", "Jupiter's events put to work", "Written, untested", false},
+    {"144", "Jupiter's events put to work", "Written, untested", true},
     {"143", "Records good enough to submit", "Written, untested", false},
     {"142", "Jupiter impact flashes through DeTeCt", "Written, untested", false},
     {"141", "Galilean mutual events, the 2026-27 season", "Written, untested", false},

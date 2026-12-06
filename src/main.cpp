@@ -8900,9 +8900,11 @@ static int RunApp(bool useEmulator) {
                 const auto d = jupiterDisc(jd);
                 const double end = raduk::sky::jupiter::PrimeEndJd(jd, grsModel(),
                                        jupiterDesk.Events(jd - 0.5, jd + 0.5));
-                Log("[AUTORUN] focus put off: %s, until about %s UTC (at most %.0f min)\n",
+                // 2026-12-06: with the date when it is not today (it said
+                // "03:12" at 11:23, three days early, and looked like the past).
+                Log("[AUTORUN] focus put off: %s, until about %s (at most %.0f min)\n",
                     raduk::sky::jupiter::DiscLine(d).c_str(),
-                    raduk::sky::jupiter::HhMm(end).c_str(),
+                    raduk::sky::jupiter::WhenUtc(end, jd).c_str(),
                     raduk::core::RigConfig::Get().autorunPrimeDeferMin);
                 slog.Capture("Autorun: focus put off for %s", raduk::sky::jupiter::DiscLine(d).c_str());
             } else {
