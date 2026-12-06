@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261205_221706","night":"20261205","app":"3.3.166","stage":"alpha","emulator":false,
+"description":"Some excellent outcomes.  Tracking is now working.  Imaging is working.  Every session that is stopped I stopped because I wanted to make an adjustment.  I used several different features and they all worked as designed.  ",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"8.54 ms, gain 283",
+ "frame":"640x480 8-bit",
+ "capture":"116.2 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"182980",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
