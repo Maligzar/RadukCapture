@@ -23,8 +23,16 @@
 //
 // Keys: Space play/pause; Left/Right step (Shift x10, Ctrl x100);
 // Home/End; Up/Down speed; B best frame; S stretch; C colour/RAW;
-// O open; wheel zoom, drag pan, double-click fit; F11 full screen;
-// Esc leaves full screen, then closes.
+// Q QUICK STACK (again stops it); V stack or frames; O open; wheel
+// zoom, drag pan, double-click fit; F11 full screen; Esc leaves full
+// screen, then closes.
+//
+// Phase 183.2b: QUICK STACK stacks the open recording off the window's
+// thread (core/QuickStack.h Job): every frame ranked, the best N%
+// lined up on the best frame to a fraction of a pixel, averaged in 16
+// bits, with the app's master dark when it fits. The stack is saved
+// beside the recording (FITS, CSV, preview) and shown here; V switches
+// between it and the frames.
 // ============================================================
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -52,6 +60,7 @@
 #include "Theme.h"
 #include "../core/SerReader.h"
 #include "../core/SerScan.h"
+#include "../core/QuickStack.h"
 
 #pragma comment(lib, "d2d1.lib")
 #pragma comment(lib, "dwrite.lib")
@@ -94,6 +103,7 @@ public:
     }
 
     void Destroy() {
+        m_qs.Stop();
         m_scan.Stop();
         m_reader.Close();
         m_chrome.Release();
@@ -116,11 +126,19 @@ public:
     void SetLog(std::function<void(const std::string&)> f) { m_log = std::move(f); }
     // Where OPEN starts looking.
     void SetFolderSource(std::function<std::wstring()> f) { m_folder = std::move(f); }
+    // QUICK STACK's share of frames (rig.ini QuickStackPercent) and the
+    // app's master dark, applied when it matches the recording.
+    void SetQuickStackPercent(double p) { m_qsPercent = (std::clamp)(p, 1.0, 100.0); }
+    using Calibrate = std::function<bool(const uint8_t*, uint8_t*, const raduk::core::ser::Info&)>;
+    // Asked at each start for the calibration to use (empty: none).
+    void SetQuickStackCalibrate(std::function<Calibrate()> f) { m_qsCalibrate = std::move(f); }
 
     // Path in the ANSI code page, as the rest of the app's fopen paths.
     bool OpenFile(const std::string& path) {
         Pause();
         m_scan.Stop();
+        m_qs.Stop();
+        DropStack();
         if (!m_reader.Open(path)) {
             Say("[PLAY] Cannot open " + path + ": " + m_reader.GetInfo().error);
             m_error = Widen("Cannot open " + Leaf(path) + ": " + m_reader.GetInfo().error);
@@ -182,9 +200,12 @@ public:
         if (c == "PAUSE") { Pause(); return true; }
         if (c == "BEST")  { JumpBest(); return true; }
         if (c.rfind("GOTO ", 0) == 0) { GoTo(_atoi64(c.c_str() + 5) - 1, true); return true; }
+        if (c == "QUICKSTACK") { StartQuickStack(); return true; }
         return false;
     }
     bool ScanFinished() const { return m_reader.IsOpen() && !m_scan.Running(); }
+    // "WAIT QUICKSTACK": nothing stacking now (finished, stopped or never started).
+    bool QuickStackFinished() const { return !m_qs.Running(); }
 
     // ── Drops from the main window go through here too ──────────
     bool OpenDropped(HDROP drop) {
@@ -238,7 +259,9 @@ private:
             { L"speed",   sp,       {}, false },
             { L"stretch", m_autoStretch ? L"STRETCH AUTO" : L"STRETCH OFF", {}, m_autoStretch },
             { L"color",   m_color ? L"COLOUR" : L"RAW", {}, m_color },
+            { L"qstack",  QuickStackLabel(), {}, m_qs.Running() },
         };
+        if (m_stackBitmap) v.push_back({ L"view", m_showStack ? L"VIEW FRAMES" : L"VIEW STACK", {}, m_showStack });
         const float y = TraceRect().bottom + kPad;
         float x = kPad;
         for (Btn& b : v) {
@@ -247,6 +270,71 @@ private:
             x += w + 6.0f;
         }
         return v;
+    }
+
+    // ── QUICK STACK (phase 183.2b) ─────────────────────────────
+    std::wstring QuickStackLabel() const {
+        if (m_qs.Running()) { wchar_t b[40]; swprintf(b, 40, L"STACKING %d%%", m_qs.Percent()); return b; }
+        return L"QUICK STACK";
+    }
+    void StartQuickStack() {
+        if (!m_reader.IsOpen()) return;
+        if (m_qs.Running()) {
+            m_qs.Stop();
+            raduk::core::quickstack::Result r; std::string saved;
+            m_qs.TakeFinished(r, saved);   // discard the stopped run
+            Say("[PLAY] QUICK STACK stopped");
+            InvalidateRect(m_hwnd, nullptr, FALSE);
+            return;
+        }
+        Pause();
+        raduk::core::quickstack::Options o;
+        o.percent = m_qsPercent;
+        if (m_qsCalibrate) o.calibrate = m_qsCalibrate();
+        m_qs.Start(m_reader.Path(), o);
+        char b[300];
+        snprintf(b, sizeof b, "[PLAY] QUICK STACK started: best %s%% of %s", raduk::core::quickstack::PercentTag(m_qsPercent).c_str(),
+                 Leaf(m_reader.Path()).c_str());
+        Say(b);
+        InvalidateRect(m_hwnd, nullptr, FALSE);
+    }
+    void PollQuickStack() {
+        raduk::core::quickstack::Result r; std::string saved;
+        if (!m_qs.TakeFinished(r, saved)) return;
+        if (!r.ok) {
+            if (r.error != "stopped") {
+                Say("[PLAY] QUICK STACK failed: " + r.error);
+                m_qsLine = Widen("QUICK STACK failed: " + r.error);
+            }
+            InvalidateRect(m_hwnd, nullptr, FALSE);
+            return;
+        }
+        // The stack, stretched for the eye, as a bitmap the size of its grid.
+        const std::vector<uint8_t> rgb = raduk::core::quickstack::Preview8(r);
+        std::vector<uint8_t> bgra((size_t)r.sw * r.sh * 4);
+        for (size_t i = 0; i < (size_t)r.sw * r.sh; ++i) {
+            bgra[i * 4 + 0] = rgb[i * 3 + 2]; bgra[i * 4 + 1] = rgb[i * 3 + 1];
+            bgra[i * 4 + 2] = rgb[i * 3 + 0]; bgra[i * 4 + 3] = 255;
+        }
+        DropStack();
+        if (m_rt)
+            m_rt->CreateBitmap(D2D1::SizeU((UINT32)r.sw, (UINT32)r.sh), bgra.data(), (UINT32)r.sw * 4,
+                D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE)),
+                &m_stackBitmap);
+        m_showStack = m_stackBitmap != nullptr;
+        char b[600];
+        snprintf(b, sizeof b, "QUICK STACK: %d of %lld frames (best %s%%)%s, %s",
+                 r.used, (long long)r.frames, raduk::core::quickstack::PercentTag(m_qs.StackPercent()).c_str(),
+                 r.calibrated ? ", dark applied" : "",
+                 saved.empty() ? "NOT SAVED (could not write beside the recording)" : ("saved " + Leaf(saved)).c_str());
+        m_qsLine = Widen(b);
+        Say(std::string("[PLAY] ") + b + (r.surface ? " [surface: correlation only]" : " [disc]"));
+        InvalidateRect(m_hwnd, nullptr, FALSE);
+    }
+    void DropStack() {
+        if (m_stackBitmap) { m_stackBitmap->Release(); m_stackBitmap = nullptr; }
+        m_showStack = false;
+        m_qsLine.clear();
     }
 
     // ── Frames ─────────────────────────────────────────────────
@@ -293,6 +381,7 @@ private:
 
     void GoTo(int64_t i, bool log) {
         if (!m_reader.IsOpen()) return;
+        m_showStack = false;
         LoadFrame(i);
         m_pos = (double)m_frame;
         if (log) LogFrame();
@@ -310,6 +399,7 @@ private:
 
     void Play() {
         if (!m_reader.IsOpen() || m_playing) return;
+        m_showStack = false;
         m_playing = true;
         m_pos = (double)m_frame;
         m_lastTick = std::chrono::steady_clock::now();
@@ -336,6 +426,8 @@ private:
     }
 
     void OnTimer() {
+        if (m_qs.Running()) { if (++m_qsTicks >= 15) { m_qsTicks = 0; InvalidateRect(m_hwnd, nullptr, FALSE); } }
+        PollQuickStack();
         if (m_playing) {
             const auto now = std::chrono::steady_clock::now();
             const double dt = std::chrono::duration<double>(now - m_lastTick).count();
@@ -380,6 +472,8 @@ private:
         else if (id == L"speed") { m_speedIdx = (m_speedIdx + 1) % 8; }
         else if (id == L"stretch") { m_autoStretch = !m_autoStretch; LoadFrame(m_frame); }
         else if (id == L"color") { m_color = !m_color; LoadFrame(m_frame); }
+        else if (id == L"qstack") StartQuickStack();
+        else if (id == L"view") { if (m_stackBitmap) m_showStack = !m_showStack; }
         InvalidateRect(m_hwnd, nullptr, FALSE);
     }
 
@@ -471,6 +565,8 @@ private:
             case 'S': Press(L"stretch"); return true;
             case 'C': Press(L"color"); return true;
             case 'O': OpenWithDialog(); return true;
+            case 'Q': StartQuickStack(); return true;
+            case 'V': Press(L"view"); return true;
             case VK_F11: ToggleFullscreen(); return true;
             case VK_ESCAPE: if (m_fullscreen) ToggleFullscreen(); else Hide(); return true;
         }
@@ -533,11 +629,12 @@ private:
         m_rt->Clear(Theme::Color(Theme::BG_VOID));
 
         const D2D1_RECT_F area = ImageArea();
-        if (m_bitmap) {
+        ID2D1Bitmap* shown = (m_showStack && m_stackBitmap) ? m_stackBitmap : m_bitmap;
+        if (shown) {
             const D2D1_RECT_F d = ImageRect();
-            const float scale = (d.right - d.left) / (float)m_reader.GetInfo().width;
+            const float scale = (d.right - d.left) / shown->GetPixelSize().width;
             m_rt->PushAxisAlignedClip(area, D2D1_ANTIALIAS_MODE_ALIASED);
-            m_rt->DrawBitmap(m_bitmap, d, 1.0f,
+            m_rt->DrawBitmap(shown, d, 1.0f,
                              scale >= 2.0f ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
                                            : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             m_rt->PopAxisAlignedClip();
@@ -589,6 +686,8 @@ private:
             for (int64_t i = 0; i < n; ++i) if (m_scan.Score(i) > 0) ++found;
             wchar_t q[96]; swprintf(q, 96, L"    target in %lld%% of frames", (long long)(found * 100 / n)); s += q;
         }
+        if (m_showStack && !m_qsLine.empty()) s = m_qsLine;
+        else if (!m_qsLine.empty()) s += L"    " + m_qsLine;
         if (in.recovered) s += L"    UNCLOSED: count from file size";
         if (in.swap16)    s += L"    big-endian samples";
         if (raduk::core::ser::PippWouldMisread(in)) s += L"    PIPP WILL MISREAD THIS: pick it in TO SER to repair";
@@ -685,6 +784,7 @@ private:
     }
     void ReleaseTarget() {
         ReleaseBrushes();
+        if (m_stackBitmap) { m_stackBitmap->Release(); m_stackBitmap = nullptr; m_showStack = false; }
         if (m_bitmap) { m_bitmap->Release(); m_bitmap = nullptr; }
         if (m_rt) { m_rt->Release(); m_rt = nullptr; }
     }
@@ -824,6 +924,15 @@ private:
 
     std::function<void(const std::string&)> m_log;
     std::function<std::wstring()>           m_folder;
+
+    // Phase 183.2b
+    raduk::core::quickstack::Job m_qs;
+    double                  m_qsPercent = 25.0;
+    std::function<Calibrate()> m_qsCalibrate;
+    ID2D1Bitmap*            m_stackBitmap = nullptr;
+    bool                    m_showStack = false;
+    std::wstring            m_qsLine;
+    int                     m_qsTicks = 0;
 };
 
 } // namespace raduk::gui

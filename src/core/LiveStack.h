@@ -282,8 +282,10 @@ inline void To16(const std::vector<float>& img, std::vector<uint16_t>& out) {
 // A 16-bit RGB image as one FITS file: NAXIS3 = 3 planes, red, green,
 // blue, BITPIX 16 with BZERO 32768 as the capture's own FITS does.
 // `img` is interleaved RGB, sw*sh*3.
+// `type`, when given, replaces the live stack's STACKTYP and CREATOR
+// note (phase 183.7's archive stack writes "best-N%").
 inline std::vector<uint8_t> RgbFits16(const std::vector<uint16_t>& img, int sw, int sh,
-                                      int frames, bool exponential) {
+                                      int frames, bool exponential, const char* type = nullptr) {
     namespace fx = raduk::core::fits;
     std::string h;
     h += fx::CardBool("SIMPLE", true, "conforms to FITS");
@@ -294,9 +296,15 @@ inline std::vector<uint8_t> RgbFits16(const std::vector<uint16_t>& img, int sw, 
     h += fx::CardInt("NAXIS3", 3, "planes: red, green, blue");
     h += fx::CardInt("BZERO", 32768, "unsigned 16-bit");
     h += fx::CardInt("BSCALE", 1);
-    h += fx::CardInt("STACKCNT", frames, exponential ? "frames in the weighted mean" : "frames in the ring");
-    h += fx::CardString("STACKTYP", exponential ? "exponential" : "ring", "RadukCapture live stack");
-    h += fx::CardString("CREATOR", "RadukCapture", "phase 183.1b, unsharpened");
+    if (type) {
+        h += fx::CardInt("STACKCNT", frames, "frames in the mean");
+        h += fx::CardString("STACKTYP", type, "RadukCapture archive stack");
+        h += fx::CardString("CREATOR", "RadukCapture", "phase 183.7, unsharpened");
+    } else {
+        h += fx::CardInt("STACKCNT", frames, exponential ? "frames in the weighted mean" : "frames in the ring");
+        h += fx::CardString("STACKTYP", exponential ? "exponential" : "ring", "RadukCapture live stack");
+        h += fx::CardString("CREATOR", "RadukCapture", "phase 183.1b, unsharpened");
+    }
     h += fx::CardEnd();
     h.append(fx::PaddingFor(h.size()), ' ');
     std::vector<uint8_t> out(h.begin(), h.end());
