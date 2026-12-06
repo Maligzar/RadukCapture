@@ -558,6 +558,46 @@ Every slider has a box beside it. Type a value and press Enter; Escape restores 
 
 AE holds during a recording. **AUTO FOCUS** turns AE to AUTO and opens this section, waits up to 20 seconds for AE to settle, holds it for the sweep, and leaves it on afterwards. All these settings are written to the record beside each capture.
 
+### USB TELEMETRY
+Under CAMERA (phase 197, 3.3.172). Plug something in or pull it, and within
+a second the list changes.
+
+- **The advice line** (top, in colour): the one thing to do, or "No USB
+  trouble seen". Red means act, amber means watch.
+- **Each device, two lines**: what it is, its name and the speed it
+  actually negotiated (`USB3 5G`, `USB3 10G`, `USB2 480M`, `USB1 12M`);
+  then where it is (`C2 > hub p4 > p3`: controller 2, a hub on port 4, port
+  3 of that hub) and the Windows driver that runs it. `open in RadukCapture`
+  marks the camera, focuser and mount the app is using. Which other program
+  holds a device is not something Windows tells an app, so it is not shown.
+- **C1, C2...**: the host controllers by name, last. Ports on the same
+  controller share its bandwidth; that is the split that matters.
+- **GONE**: a device unplugged in the last 10 minutes.
+
+**What it cannot do.** Electrical noise on a cable is invisible to software:
+Windows has no counter for it. So the flags are **stand-ins** for it, the
+things that are measurable and that move with a bad layout:
+
+- the camera and a drive on **one controller** (or one hub): the commonest
+  cause of dropped frames while recording to a USB drive;
+- a USB3 camera that came up at **USB2 speed** (a cable, hub or front-panel
+  port);
+- the camera's stream against its link and the **USB %** setting (estimates);
+- **dropped frames that line up with disk writes**, second by second, over
+  the last two minutes of a recording;
+- a device **dropping off the bus** and coming back (three times in 10
+  minutes is a loose plug, a marginal cable or a sagging supply);
+- what Windows reports: a **problem code** on a device, or a hub port that
+  says **over-current**, **not enough power** or **failed to enumerate**.
+
+Every device at start, every plug, unplug and change, and every change of
+advice goes to the log as `[USB]` lines and to `telemetry.db`
+(`usb_device`, `usb_event`). The emulator lists the PC's real devices but
+never writes to `telemetry.db`. The list is read from Windows' device tree
+and the hub driver's own state; nothing is asked of the devices themselves,
+so it puts no traffic on the bus, and it does not rescan on a timer while a
+recording runs.
+
 ### FOCUSER
 - **Position readout** — Current EAF stepper position (0–500000).
 - **State line** — `AT REST`, `MOVING`, or `POSITION NOT TRUSTED` (confirm the position before moving; see the startup check).
@@ -3315,6 +3355,7 @@ are drawn rather than made of controls.
 - `panel.exposure` **Exposure**: the exposure time. Short exposures freeze the seeing; type a value in the box and press Enter. More: CAMERA
 - `panel.gamma` **Gamma**: the camera's gamma, 50 is neutral. Shows n/a if the camera has none. More: CAMERA
 - `panel.usb` **USB**: how hard the camera pushes the USB bus, 40 to 100%. Lower it if frames drop. More: CAMERA
+- `panel.usb_telemetry` **USB telemetry**: every USB device, its speed, where it is plugged in and its driver, with one line of advice. Flags are stand-ins: software cannot measure noise. More: USB TELEMETRY
 - `panel.wb_red` **WB R**: white balance, the red channel. More: CAMERA
 - `panel.wb_blue` **WB B**: white balance, the blue channel. More: CAMERA
 - `panel.ae` **AE**: auto-exposure. OFF is manual, ADV suggests settings, AUTO sets gain and exposure from the planet's highlights. More: CAMERA
@@ -4115,6 +4156,7 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
+| 3.3.172 | 197.0 | **USB telemetry under CAMERA.** The blank space under the CAMERA section now shows every USB device: what it is (camera, focuser, mount, drive, keyboard, mouse), the speed it actually negotiated (USB3 5G, USB2 480M...), where it is plugged in (controller C1 or C2, any hubs, the port), and the driver that controls it, with `open in RadukCapture` for the camera, focuser and mount the app is using. It updates within a second of plugging or unplugging something. A line at the top gives one piece of advice, for example "The camera shares a controller with the S: drive: move one of them to a port on controller C1." **Software cannot measure electrical noise**, so the flags are stand-ins, and say so: two busy devices on one controller or hub, a USB3 camera running at USB2, the camera's stream against its link and USB %, dropped frames that line up with disk writes, a device dropping off the bus, and what Windows itself reports (a problem code, an over-current or low-power port). Every device, plug, unplug, change and advice is written to the log (`[USB]`) and to `telemetry.db` (tables `usb_device` and `usb_event`; a database from 3.3.159 gets them the first time it opens). **The emulator never writes to telemetry.db**; it still lists the PC's real USB devices. Gated by `usb_telemetry`; **not yet rig tested**. |
 | 3.3.171 | 196.0 fix (the owner's first import, 2026-12-05) | **The telemetry importer finds captures wherever they were written.** The first import on StarMachine found only one real-rig night, because it searched just `D:\RadukCapture\captures` and older nights were saved elsewhere. Now every recording named in a real-rig session log is looked for where the log says it was written (any drive or folder, under its WinJUPOS name too). One whose sidecars are gone still becomes a run from the log alone, with its time, frames, drops and length. The summary lists how many recordings the logs name and the folders they went to. Skipped focus and pointing rows now say whether they fell in an emulator session or in no session log. `--captures` (repeatable) still adds folders by hand, e.g. `--captures D:\RadukCapture\captures --captures S:\Captures`. A capture folder on a different drive from the data root no longer stops the import with "path is on mount 'S:'": its rows are named by full path. Recordings in a `Darks` folder (or named `Dark_...`) are stored with frame type Dark and left out of the sky-night count, including ones an earlier import stored untyped. Folders that differ only in letter case (`s:\captures`, `S:\Captures`) are listed once. Gated by `telemetry_import.py --self-test`. |
 | 3.3.168 | 183.7, 183.2a | **Recordings can move to a bigger, slower drive on their own, checked before anything is deleted.** Set `ArchiveFolder` in `rig.ini` to a folder on your big drive (on StarMachine, a folder on S:) and keep capturing to the fast drive. Once a minute, while nothing is recording and the write buffer is empty, recordings older than `ArchiveAfterMinutes` (30) are copied to the same place under the archive folder, read back from both drives and compared (size, a 64-bit hash, and for a SER its frame count), and only then deleted from the fast drive. Starting a recording pauses the mover within a fraction of a second; a plain copy picks up where it left off. A file already in the archive with the same name but different contents is reported and left alone. `ArchiveKeep=best 25` keeps the best 25% of each SER (ranked by the quick-look stacker's score) as `<name>_best25.ser` plus `<name>_best25_stack.fits`, a 16-bit stack of them, and deletes the full recording; a SER it cannot rank (short, cloud-out, no clear disc) is kept whole. The default, `ArchiveKeep=all`, keeps every frame. Every action is a line in `RadukCapture-mover-ledger.csv` in the archive folder and an `[ARCHIVE]` line in the log. `--tool tier_move <fast> <slow> [--keep ...] [--dry-run]` runs one pass by hand. Not yet tested on the rig. Gated by `tier_mover`. **QUICK STACK's engine (183.2a):** `--tool quick_stack <file.ser> --percent 25` ranks every frame of a finished SER, lines the best 25% up on the best frame to a fraction of a pixel (by the disc, then correlation; correlation alone for the Moon or Sun filling the frame) and writes a 16-bit FITS stack, a CSV of every frame and a preview. **QUICK STACK in PLAY (183.2b):** the PLAY window's QUICK STACK button (or `Q`) does the same while you keep looking, shows `STACKING n%`, then shows the stack (`V` switches back to the frames) and saves it beside the recording, with your master dark applied when it matches; `QuickStackPercent` in `rig.ini` (25). Gated by `quick_stack`. |
 | 3.3.166 | rescore follow-up | Nothing changes in the app. The October report links the 2026-12-05 rescore; the rescore notes that phase 183.1 made the live stack 16-bit with sub-pixel shifts, wavelets and SAVE (written, untested); the wiki comparison's live-stacking row says the same. |
