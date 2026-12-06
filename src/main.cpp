@@ -20,6 +20,8 @@
 
 #include <winsock2.h>    // must be first — before windows.h
 #include <windows.h>
+#include <array>
+#include <deque>
 #include <shellapi.h>
 #include <shellscalingapi.h>  // SetProcessDpiAwarenessContext — must be after windows.h
 #include <commdlg.h>          // phase 48: the recall file picker (LEAN_AND_MEAN leaves it out)
@@ -173,6 +175,7 @@
 #include "core/RunsBaseline.h"
 #include "core/TelemetryRecords.h"   // phase 196.0: telemetry.db rows
 #include "core/TelemetrySqlite.h"    // phase 196.0: the store, sqlite3.dll
+#include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
 #include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
 #include "core/SeeingMonitor.h"
@@ -1986,6 +1989,18 @@ static int RunApp(bool useEmulator) {
                     focuser.IsOpen()    ? &focuser : nullptr,
                     mount && mount->IsConnected() ? mount : nullptr);
     controls.SnapToMainWindow();
+
+    // ── Phase 197.0: USB telemetry ────────────────────────────
+    // What is plugged in, where, what drives it, and the stand-ins for
+    // trouble (core/UsbTelemetry.h). The scan runs on the monitor's own
+    // thread; the readout block below copies its latest snapshot once a
+    // second. It runs in the emulator too (the host's real USB tree is
+    // read, never written); telemetry rows are only written with a store,
+    // which the emulator never opens.
+    namespace usbt = raduk::core::usb;
+    usbt::UsbMonitor usbMonitor;
+    usbMonitor.Start();
+
     // Phase 88: the sliders start from hardcoded constants, so after a
     // restore the camera and the panel would have disagreed on every
     // value -- and nudging a slider then wrote its stale number back to
@@ -7115,6 +7130,43 @@ static int RunApp(bool useEmulator) {
         if (gbuf[0] && !custom) Log("[FX] LiveStackGains=%s ignored: six numbers from 0 to 10, comma-separated\n", gbuf);
         preview.SetLiveStackOptions(expo, 0.1f, custom ? &g : nullptr);
     }
+
+    // Phase 183.7: recordings move from the capture folder (fast tier) to
+    // rig.ini's ArchiveFolder (slow tier), verified before the original
+    // is freed, never while a recording runs or its buffer drains. The
+    // retention is the owner's: ArchiveKeep=all (default) or best N, the
+    // best N% of each SER plus a 16-bit stack. ArchiveAfterMinutes (30)
+    // leaves a fresh recording where STACK, Shift+K and PLAY expect it.
+    // Off when ArchiveFolder is empty. core/TierMover.h.
+    raduk::core::tiermover::Worker archiveMover;
+    {
+        namespace tm = raduk::core::tiermover;
+        const std::string ini = raduk::core::RigConfig::PublicIniPath();
+        char abuf[MAX_PATH] = {}, kbuf[64] = {};
+        GetPrivateProfileStringA("Rig", "ArchiveFolder", "", abuf, sizeof abuf, ini.c_str());
+        GetPrivateProfileStringA("Rig", "ArchiveKeep", "all", kbuf, sizeof kbuf, ini.c_str());
+        const int afterMin = GetPrivateProfileIntA("Rig", "ArchiveAfterMinutes", 30, ini.c_str());
+        std::string slow = abuf;
+        while (!slow.empty() && (slow.back() == ' ' || slow.back() == '\\' || slow.back() == '/')) slow.pop_back();
+        while (!slow.empty() && slow.front() == ' ') slow.erase(slow.begin());
+        tm::Config ac;
+        ac.slowRoot = slow;
+        ac.fastRoot = controls.GetOutputDir();
+        ac.minAgeSec = std::max(2, afterMin) * 60;
+        if (!tm::ParsePolicy(kbuf, ac.policy))
+            Log("[ARCHIVE] ArchiveKeep=%s ignored: all, or best N with N from 1 to 90; keeping every raw frame\n", kbuf);
+        if (!slow.empty()) {
+            if (tm::SameDrive(ac.fastRoot, slow)) {
+                Log("[ARCHIVE] off: ArchiveFolder %s is on the capture drive %s\n", slow.c_str(),
+                    raduk::core::VolumeOf(slow).c_str());
+                notifBar.NotifyWarn(L"Archive mover off: the archive folder is on the same drive as the capture folder.");
+            } else {
+                archiveMover.Start(ac, 60);
+                Log("[ARCHIVE] on: %s -> %s, %s, files older than %d min\n", ac.fastRoot.c_str(), slow.c_str(),
+                    tm::PolicyText(ac.policy).c_str(), ac.minAgeSec / 60);
+            }
+        }
+    }
     window.SetStackLastHandler([&]() { doStackFile(capturer.LastFilePath()); });
     toolbar.SetStackCallback([&]() { doStackFile(capturer.LastFilePath()); });
 
@@ -8441,6 +8493,29 @@ static int RunApp(bool useEmulator) {
         raduk::gui::panel_dock::Enabled() ? "" : " - OFF (PanelSnap=0 in rig.ini)");
     player.SetLog([](const std::string& s) { Log("%s\n", s.c_str()); });
     player.SetFolderSource([&]() { return toWide(controls.GetOutputDir()); });
+    // Phase 183.2b: QUICK STACK in PLAY. rig.ini QuickStackPercent (25);
+    // the master dark is applied when it was taken at the recording's
+    // size and depth, and the samples are in the camera's own order.
+    {
+        char qb[32] = {};
+        GetPrivateProfileStringA("Rig", "QuickStackPercent", "25", qb, sizeof qb,
+                                 raduk::core::RigConfig::PublicIniPath().c_str());
+        const double qp = atof(qb);
+        if (qp >= 1.0 && qp <= 100.0) player.SetQuickStackPercent(qp);
+        else Log("[PLAY] QuickStackPercent=%s ignored: 1 to 100\n", qb);
+    }
+    // A copy of the masters per stack, taken on this thread: the stack
+    // runs on its own, and a master being rebuilt meanwhile must not
+    // change under it.
+    player.SetQuickStackCalibrate([]() -> raduk::gui::PlayerWindow::Calibrate {
+        if (!calib.HasDark()) return {};
+        auto m = std::make_shared<raduk::core::CalibrationFrames>(calib);
+        return [m](const uint8_t* raw, uint8_t* out, const raduk::core::ser::Info& in) {
+            const int bits = in.depth > 8 ? 16 : 8;
+            if (in.swap16 || in.Planes() != 1 || !m->DarkApplies(in.width, in.height, bits)) return false;
+            return m->Apply(raw, out, in.width, in.height, bits);
+        };
+    });
     controls.SetPlayCallback([&]() { player.OpenWithDialog(); });
     window.SetDropFilesHandler([&](WPARAM drop) {
         if (!player.OpenDropped(reinterpret_cast<HDROP>(drop)))
@@ -11380,9 +11455,133 @@ static int RunApp(bool useEmulator) {
                 }
             }
 
+            // Phase 197.0: USB telemetry, once a second: the snapshot's
+            // changes to the log and telemetry.db, the stand-ins measured,
+            // the advice and the device lines to the CAMERA tab.
+            {
+                static tel::Every usbEvery(1000);
+                static usbt::DropBurstCorrelator usbBurst;
+                static usbt::ChurnTracker usbChurn;
+                static std::vector<usbt::Node> usbPrev;
+                static unsigned usbGen = 0;
+                static bool usbFirst = true;
+                static std::string usbAdvice, usbScanError;
+                static long long lastDrops = -1, lastFrames = -1, lastErrs = -1, lastBytes = -1;
+                static std::deque<std::array<long long, 3>> usbMinute;   // frames, drops, errors a second
+                const long long steadyMs = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    now.time_since_epoch()).count();
+                if (usbEvery.Due(steadyMs)) {
+                    const bool rec = capturer.IsRecording();
+                    usbMonitor.SetQuiet(rec);
+                    auto delta = [](long long v, long long& last) {
+                        const long long d = (last < 0 || v < last) ? 0 : v - last;   // a reset counts as 0
+                        last = v;
+                        return d;
+                    };
+                    const auto& cs = capture.Stats();
+                    const long long dDrops  = delta((long long)cs.droppedFrames.load(), lastDrops);
+                    const long long dFrames = delta((long long)cs.framesCaptured.load(), lastFrames);
+                    const long long dErrs   = delta((long long)(cs.errors.load() + cs.timeouts.load()), lastErrs);
+                    const long long dBytes  = delta((long long)capturer.BytesWritten(), lastBytes);
+                    if (rec) usbBurst.AddSecond(dDrops, dBytes);
+                    else     usbBurst.Reset();
+                    usbMinute.push_back({ dFrames, dDrops, dErrs });
+                    while (usbMinute.size() > 60) usbMinute.pop_front();
+
+                    const std::string mountPort =
+                        (!useEmulator && mountProxy.IsConnected()) ? mountProxy.ConnectionId() : std::string();
+                    const unsigned gen = usbMonitor.Generation();
+                    if (gen != usbGen) {
+                        usbGen = gen;
+                        usbt::UsbMonitor::Snapshot snap = usbMonitor.Get();
+                        for (auto& n : snap.nodes) n.role = usbt::Classify(n, mountPort);
+                        const auto ci = usbt::ControllerIndex(snap.nodes);
+                        auto ctrlOf = [&](const usbt::Node& n) {
+                            auto it = ci.find(n.rootId);
+                            return it == ci.end() ? 0 : it->second;
+                        };
+                        const long long t = tel::UtcMsNow();
+                        if (snap.error != usbScanError) {
+                            usbScanError = snap.error;
+                            if (!snap.error.empty()) {
+                                Log("[USB] scan failed: %s\n", snap.error.c_str());
+                                if (telemetryStore) tel::Emit(usbt::EventRow("scan_error", nullptr, snap.error, t, tel::SessionId()));
+                            }
+                        }
+                        if (usbFirst) {
+                            usbFirst = false;
+                            for (const auto& n : snap.nodes) {
+                                Log("[USB] %s\n", usbt::LogLine(n, ctrlOf(n)).c_str());
+                                if (telemetryStore) tel::Emit(usbt::DeviceRow(n, ctrlOf(n), t, tel::SessionId()));
+                            }
+                        } else {
+                            const usbt::Diff d = usbt::Compare(usbPrev, snap.nodes);
+                            for (const auto& n : d.arrived) {
+                                Log("[USB] plugged in: %s\n", usbt::LogLine(n, ctrlOf(n)).c_str());
+                                if (telemetryStore) {
+                                    tel::Emit(usbt::DeviceRow(n, ctrlOf(n), t, tel::SessionId()));
+                                    tel::Emit(usbt::EventRow("arrive", &n, usbt::WhereText(n, ctrlOf(n)), t, tel::SessionId()));
+                                }
+                            }
+                            for (const auto& n : d.removed) {
+                                usbChurn.Removed(n, steadyMs);
+                                Log("[USB] unplugged: %s %s\n", usbt::RoleName(n.role), n.name.c_str());
+                                if (telemetryStore) tel::Emit(usbt::EventRow("remove", &n, "", t, tel::SessionId()));
+                            }
+                            for (const auto& [n, what] : d.changed) {
+                                Log("[USB] changed: %s %s: %s\n", usbt::RoleName(n.role), n.name.c_str(), what.c_str());
+                                if (telemetryStore) {
+                                    tel::Emit(usbt::DeviceRow(n, ctrlOf(n), t, tel::SessionId()));
+                                    tel::Emit(usbt::EventRow("change", &n, what, t, tel::SessionId()));
+                                }
+                            }
+                        }
+                        usbPrev = std::move(snap.nodes);
+                    }
+
+                    usbChurn.Trim(steadyMs);
+                    usbt::Inputs in;
+                    in.nodes = usbPrev;
+                    in.mountPort = mountPort;
+                    in.cameraOpen = cam.IsOpen();
+                    in.focuserOpen = focuser.IsOpen();
+                    in.emulator = useEmulator;
+                    in.recording = rec;
+                    in.cameraFps = cs.fps.load();
+                    in.frameBytes = (double)roiWidth * roiHeight * (roiBits == 16 ? 2.0 : 1.0);
+                    in.usbPercent = controls.UsbPercent();
+                    for (const auto& m : usbMinute) {
+                        in.framesLastMin += m[0];
+                        in.dropsLastMin  += m[1];
+                        in.errorsLastMin += m[2];
+                    }
+                    in.burst = usbBurst.Evaluate();
+                    in.churn = &usbChurn;
+                    in.nowMs = steadyMs;
+                    const usbt::Verdict v = usbt::Analyze(in);
+                    if (v.advice != usbAdvice) {
+                        usbAdvice = v.advice;
+                        Log("[USB] advice: %s\n", v.advice.c_str());
+                        if (telemetryStore && v.worst >= usbt::Sev::Watch)
+                            tel::Emit(usbt::EventRow("advice", nullptr, v.advice, tel::UtcMsNow(), tel::SessionId()));
+                    }
+                    std::vector<std::pair<std::wstring, int>> lines;
+                    for (const auto& l : usbt::PanelLines(in, v, 66, ControlPanel::kUsbLines))
+                        lines.push_back({ raduk::core::ToWide(l.text), (int)l.tone });
+                    controls.SetUsbLines(lines);
+                }
+            }
+
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
             altAzDrain();   // phase 176.2
+            if (archiveMover.Running()) {   // phase 183.7
+                archiveMover.SetBusy(capturer.IsRecording() || capturer.Flushing() || capturer.BufferPending() > 0);
+                archiveMover.SetFastRoot(controls.GetOutputDir());
+                std::vector<std::string> notes;
+                archiveMover.DrainNotes(notes);
+                for (const std::string& n : notes) Log("[ARCHIVE] %s\n", n.c_str());
+            }
             if (!altAzAdvice.empty()) {   // phase 176.4
                 notifBar.NotifyInfo(raduk::core::ToWide(altAzAdvice));
                 altAzAdvice.clear();
@@ -12668,6 +12867,7 @@ static int RunApp(bool useEmulator) {
     }
     // ── Cleanup ────────────────────────────────────────────────
     Log("\nShutting down...\n");
+    usbMonitor.Stop();   // phase 197.0: joins its thread; nothing reads it after this
     gotoPanel.StopSatellite("closing");
     slog.System("Shutdown");
 
@@ -12875,7 +13075,9 @@ static int RunToolFromCommandLine() {
     else if (name == "phemu_lightcurve") rc = tl::RunPhemuLightcurve(args, o);
     else if (name == "focus_replay")     rc = tl::RunFocusReplay(args, o);
     else if (name == "stack_replay")     rc = tl::RunStackReplay(args, o);
-    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay or stack_replay\n";
+    else if (name == "tier_move")        rc = tl::RunTierMove(args, o);
+    else if (name == "quick_stack")      rc = tl::RunQuickStack(args, o);
+    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay, stack_replay, tier_move or quick_stack\n";
     // A GUI program has no console of its own: write to the inherited
     // handle when there is one, else to the console it was started from.
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);

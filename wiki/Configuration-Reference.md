@@ -158,6 +158,10 @@ The full list, with every key, is the help file's
 | `AutorunPrimeDeferMin` | `30` | On Jupiter, how long `[RUNS]` puts a due focus sweep off for the Red Spot or a moon (144) |
 | `TimeServer` | `pool.ntp.org` | The NTP server for the mutual-event clock check (141) |
 | `LeobenUrl` / `LeobenToken` | empty | Weather, and the seeing forecast, from Leoben on the home network |
+| `ArchiveFolder` | empty | A folder on the slow drive; finished recordings move there from the capture folder, verified before the original is deleted. Empty is off (183.7) |
+| `ArchiveKeep` | `all` | `all` keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack (183.7) |
+| `ArchiveAfterMinutes` | `30` | How old a recording must be before it moves (183.7) |
+| `QuickStackPercent` | `25` | The share of frames PLAY's QUICK STACK keeps, 1 to 100 (183.2b) |
 
 ### The imaging train (phase 149.0)
 

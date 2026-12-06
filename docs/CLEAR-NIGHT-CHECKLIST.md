@@ -1538,6 +1538,20 @@ the bench already showed, so the night only has to confirm it. The plan is
     database first made by 3.3.155 should open without an error (the log
     says nothing about a migration failing).
 
+74. **USB telemetry names every device, on the bench** (197.0, added
+    2026-12-05; no sky needed). On StarMachine (not the emulator) with
+    the camera, EAF, mount, keyboard, mouse and the 2 TB drive plugged
+    in, open the CAMERA tab. Under USB each device should appear with the
+    right role, a speed (the camera `USB3 5G` or better), a `C1`/`C2`
+    place and a driver; the camera, focuser and mount should say `open in
+    RadukCapture` once connected; the drive should show its letter.
+    Unplug the EAF: within about a second it should go to a `GONE` line,
+    and come back when replugged. Plug the camera into a USB2 port (or
+    through a USB2 hub) once: the advice should turn red and say it runs
+    at USB2. Then record one short run to the S drive and check the log's
+    `[USB]` lines and, in telemetry.db, rows in `usb_device` and
+    `usb_event`. Send a screenshot of the panel if any role or place
+    looks wrong.
 75. **DETAIL on the HUD reads like the image looks** (185.1a, merged
     2026-12-05 before any sky test). Numbered 75 because PR 295 adds 74.
     On a planet with the quick-look stack running, the HUD line `DETAIL

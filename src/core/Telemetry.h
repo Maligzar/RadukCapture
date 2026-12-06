@@ -55,9 +55,10 @@
 namespace raduk::core::telemetry {
 
 // 1: 196.0. 2: 196.1 (eaf_move from/leg/result, lock_event target,
-// track_sample). A fresh database is created at the newest version; an
+// track_sample). 3: 197.0 (usb_device, usb_event: core/UsbTelemetry.h).
+// A fresh database is created at the newest version; an
 // older one is brought up by kMigrations, in order (see MigrationSql).
-inline constexpr int kSchemaVersion = 2;
+inline constexpr int kSchemaVersion = 3;
 
 // The whole schema. tools/telemetry_import.py --check reads the text
 // between the BEGIN and END markers and fails CI if its own copy differs.
@@ -86,12 +87,15 @@ CREATE TABLE IF NOT EXISTS selftest (id INTEGER PRIMARY KEY, session_id INTEGER,
 CREATE TABLE IF NOT EXISTS confirmation (id INTEGER PRIMARY KEY, night TEXT, phase TEXT, mark TEXT, json TEXT, source TEXT, UNIQUE (night, phase, mark, json));
 CREATE TABLE IF NOT EXISTS sky_night (night TEXT PRIMARY KEY, version TEXT, json TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS sample (id INTEGER PRIMARY KEY, run_file TEXT, kind TEXT, path TEXT, sha256 TEXT, UNIQUE (run_file, kind, path));
+CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS import_source (path TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, imported_utc_ms INTEGER, rows INTEGER);
 CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_focus_t ON focus_sweep (target, t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_pointing_t ON pointing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_track_t ON track_sample (t_utc_ms);
+CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);
 )SQL";
 // TELEMETRY-SCHEMA-END
 
@@ -102,6 +106,7 @@ CREATE INDEX IF NOT EXISTS ix_track_t ON track_sample (t_utc_ms);
 struct Migration { int to; const char* sql; };
 inline constexpr Migration kMigrations[] = {
     {2, "ALTER TABLE eaf_move ADD COLUMN from_pos INTEGER; ALTER TABLE eaf_move ADD COLUMN leg INTEGER; ALTER TABLE eaf_move ADD COLUMN result TEXT; ALTER TABLE lock_event ADD COLUMN target TEXT;"},
+    {3, "CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT); CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);"},
 };
 // TELEMETRY-MIGRATIONS-END
 

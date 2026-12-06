@@ -35,6 +35,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -45,6 +46,9 @@ struct Options {
     int     depth   = 10;      // the live ring: the preview's STACK 3, 5 or 10
     int64_t maxFrames = 0;     // 0 = the whole recording
     double  percent = 15.0;    // the global stack's share of the best frames
+    // Phase 183.7: asked before each frame; true stops the run with
+    // error "stopped" (the archive mover yields the disk to a recording).
+    std::function<bool()> stop;
 };
 
 struct FrameRow {
@@ -168,6 +172,7 @@ inline Result Run(const std::string& path, const Options& opt = {}) {
     std::vector<float> scores, thr;
 
     for (int64_t i = 0; i < r.frames; ++i) {
+        if (opt.stop && opt.stop()) { r.error = "stopped"; return r; }
         if (!rd.ReadFrame(i, raw)) { r.error = "read failed at frame " + std::to_string(i); return r; }
         ToPreviewRgb(raw.data(), in, rgb);
         const QuickLookVerdict v = ql.Offer(rgb.data(), w, h);
@@ -226,6 +231,7 @@ inline Result Run(const std::string& path, const Options& opt = {}) {
         std::vector<uint8_t> shifted(n3);
         int used = 0;
         for (size_t k = 0; k < cand.size() && (size_t)used < want; ++k) {
+            if (opt.stop && opt.stop()) { r.error = "stopped"; return r; }
             const int dx = (int)std::lround(best.cx - cand[k]->cx) & ~1;
             const int dy = (int)std::lround(best.cy - cand[k]->cy) & ~1;
             // A centroid a quarter of the frame away is a moon or a
