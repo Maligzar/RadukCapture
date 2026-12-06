@@ -121,6 +121,48 @@ int main() {
         CHECK(m.RmsArcmin() < 0.1);
     }
 
+    // 6b. 2026-12-06, the owner's night: every ALIGN and lock was on
+    //     Saturn, so the points sat along a few degrees of its track. The
+    //     old fit took four terms from them (tilts of up to 13 degrees) and
+    //     sent a GoTo to Uranus 1.4 degrees wide. Spread now decides.
+    {
+        const Mount qa{{2.0, -1.5, 0.3, -0.2, 0.6, -0.4}};   // a Quick Align a few degrees out
+        M m;
+        const double sat[][2] = {{41.7, 133.3}, {42.5, 135.0}, {43.1, 136.6}, {44.2, 139.7}};
+        for (auto& q : sat) m.Add(qa.Observe(q[0], q[1], 1.0 / 60.0, g));   // 1' scatter
+        const int used = m.Fit();
+        std::printf("  points on one track: %d terms; %s\n", used, m.Summary().c_str());
+        CHECK(used == 2);
+        CHECK(m.Param(M::AN) == 0 && m.Param(M::AW) == 0 && m.Param(M::CA) == 0 && m.Param(M::NPAE) == 0);
+        CHECK(m.Limit().find("azimuth") != std::string::npos);
+        CHECK(m.Summary().find("held back") != std::string::npos);
+        CHECK(m.AzSpreadDeg() > 6.0 && m.AzSpreadDeg() < 7.0);
+        // Uranus, 45 deg away: the GoTo lands within half a degree, where
+        // an extrapolated tilt fit landed 1.4 deg off.
+        double cmdAlt, cmdAz; m.MountForTrue(41.2, 91.0, cmdAlt, cmdAz);
+        double dh, dA; qa.Correct(cmdAlt, cmdAz, dh, dA);
+        const double miss = std::hypot(cmdAlt + dh - 41.2,
+                                       M::Wrap180(cmdAz + dA - 91.0) * std::cos(41.2 * 3.14159265358979 / 180.0));
+        std::printf("  GoTo 45 deg from every point: misses by %.2f deg\n", miss);
+        CHECK(miss < 0.5);
+    }
+
+    // 6c. Azimuth spread is measured across north, and enough of it (with
+    //     altitude) brings the terms back; a tilt larger than any real base
+    //     has is refused.
+    {
+        M m; AltAzPoint a; a.tAz = 350; a.tAlt = 30; m.Add(a); AltAzPoint b2; b2.tAz = 20; b2.tAlt = 30; m.Add(b2);
+        CHECK(std::fabs(m.AzSpreadDeg() - 30.0) < 1e-9);
+        M w; const double pa[][2] = {{30, 100}, {55, 175}, {40, 250}};
+        for (auto& q : pa) w.Add(mount.Observe(q[0], q[1], 0, g));
+        CHECK(w.Fit() == 6);
+        CHECK(w.Limit().empty());
+        const Mount tipped{{0.5, 0.2, 0.1, 0.0, 6.0, 0.0}};   // a 6-degree tilt: not physical
+        M t; for (auto& q : pa) t.Add(tipped.Observe(q[0], q[1], 0, g));
+        CHECK(t.Fit() == 2);
+        CHECK(!t.Limit().empty());
+    }
+
     // 7. CSV round trip, and no site in it.
     {
         M m; m.Add(mount.Observe(40, 120, 0, g)); m.Add(mount.Observe(55, 250, 0, g));
