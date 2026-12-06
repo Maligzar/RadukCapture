@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_055233","night":"20261205","app":"3.3.182","stage":"alpha","emulator":false,
+"description":"Final status of the night before I shut down,  ",
+"state":{
+ "target":"Mars",
+ "profile":"Mars",
+ "camera":"open",
+ "exposure":"1.81 ms, gain 245",
+ "frame":"3840x2160 8-bit",
+ "capture":"38.3 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"184425",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"SEARCHING",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
