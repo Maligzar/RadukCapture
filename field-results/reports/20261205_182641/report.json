@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261205_182641","night":"20261205","app":"3.3.166","stage":"alpha","emulator":false,
+"description":"Auto focus is not working.\r\n\r\nFocus is bugged.  the up and the down are not at the same intervals.\r\n\r\nTracking is failing entirely.  Worse than it has been in weeks. ",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"60.00 ms, gain 444",
+ "frame":"1280x960 16-bit",
+ "capture":"16.6 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"183018",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"SEARCHING",
+ "sky run":"refused",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
