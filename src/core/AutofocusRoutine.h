@@ -51,6 +51,7 @@
 #include "CoreLog.h"
 #include "Timestamp.h"      // phase 161.1
 #include "FocusCalibration.h"   // phase 161.3
+#include "FocusTrim.h"          // 2026-12-06: RUNS trims, never sweeps
 
 namespace raduk::core {
 
@@ -115,6 +116,13 @@ struct AutofocusParams {
     // the first move to the last, as before. The app sets it; a test
     // that does not answer for AE leaves it 0.
     int   exposureWindowMs = 0;
+
+    // 2026-12-06: RUNS' refocus is a trim (FocusTrim.h): one step each
+    // side of where the focuser is, never further than the limit from the
+    // RUNS baseline. Not rig.ini settings on purpose: the owner asked for
+    // small and fixed.
+    int   trimStep             = kTrimStepDefault;
+    int   trimMaxFromBaseline  = kTrimMaxFromBaseline;
 };
 
 // ── State machine ─────────────────────────────────────────────
@@ -240,6 +248,20 @@ public:
         return m_cal;
     }
 
+    // 2026-12-06: RUNS' refocus. A trim round the current position, held
+    // within trimMaxFromBaseline of `baseline` (the focus the owner set
+    // before pressing RUNS). Completes like a sweep: success with the
+    // position it ended at (possibly where it began), or failure with the
+    // focuser back where it began.
+    bool StartTrim(int currentPosition, int baseline) {
+        m_trimNext = true;
+        m_trimBaseline = baseline;
+        const bool ok = Start(currentPosition, false);
+        if (!ok) m_trimNext = false;
+        return ok;
+    }
+    bool Trimming() const { return m_runTrim && IsRunning(); }
+
     bool Start(int currentPosition, bool fineOnly = false) {
         if (m_state.load() == AFState::Scanning ||
             m_state.load() == AFState::Moving)
@@ -258,6 +280,8 @@ public:
         m_fineError = -1.0f;
         m_runCalibration = m_calibrate;   // 161.3: this run's kind
         m_calibrate = false;
+        m_runTrim = m_trimNext;            // 2026-12-06
+        m_trimNext = false;
         m_stopGen = m_focuser->StopGeneration();   // 161.0b: this run's
         m_aeWindow.store(false);
         m_aeSettled.store(false);
@@ -416,6 +440,7 @@ private:
         m_state.store(AFState::Scanning);
         m_notBracketed = false;
         if (m_runCalibration) { RunCalibration(); return; }
+        if (m_runTrim) { RunTrim(); return; }
         if (m_fineOnly) { RunFineOnly(); return; }
 
         // Build list of positions to sample
@@ -1322,6 +1347,91 @@ private:
         return result;
     }
 
+    // ── 2026-12-06: RUNS' trim (FocusTrim.h) ──────────────────
+    // Scores where the focuser is first, without moving; then the low side
+    // and the high side, each reached the final way after a short take-up
+    // of the slack; then ends on the winner, or back where it began. The
+    // furthest it ever goes from the start is the take-up plus one step.
+    void RunTrim() {
+        const int dir  = m_params.finalDir < 0 ? -1 : 1;
+        const int step = (std::max)(1, m_params.trimStep);
+        const TrimPlan plan = PlanTrim(m_startPosition, m_trimBaseline, step, m_params.trimMaxFromBaseline,
+                                       m_params.minStepBound, m_params.maxStepBound);
+        if (!plan.ok) {
+            char b[200];
+            sprintf_s(b, "trim not run: %s (baseline %d, focuser at %d)", plan.why.c_str(),
+                      m_trimBaseline, m_startPosition);
+            Finish(false, m_startPosition, 0.0f, 0.0f, b);
+            return;
+        }
+        const int takeup = TrimTakeup(m_params.backlash, step, Over());
+        const int n = (int)plan.pos.size();
+        const int c = plan.pos[(size_t)plan.centre];
+        Emit("[AF] Trim round %d (RUNS baseline %d, allowed %d to %d): %d point(s) %d steps apart, "
+             "each reached %s after %d steps of take-up, %d frames a point\n",
+             c, m_trimBaseline, plan.low, plan.high, n, step, dir > 0 ? "outward" : "inward",
+             takeup, m_params.fineFrames);
+
+        int at = m_startPosition;
+        bool loaded = false;   // the slack taken up in the final direction
+        // To `to`, the last travel the final way: straight on when already
+        // travelling that way, else the take-up first.
+        auto reach = [&](int to) -> bool {
+            if (to == at && loaded) return true;
+            if (!(loaded && dir * (to - at) > 0)) {
+                const int via = (std::max)(m_params.minStepBound,
+                                           (std::min)(m_params.maxStepBound, to - dir * takeup));
+                if (!GoDirect(via)) return false;
+            }
+            if (!GoDirect(to)) return false;
+            at = to; loaded = true;
+            return true;
+        };
+        // On any failure: back where it began, the final way, and say why.
+        auto giveUp = [&](const char* why) {
+            char b[240];
+            if (m_abortFlag.load() || MoveFailed()) {
+                Finish(false, at, 0.0f, 0.0f, MoveFailure());
+                return;
+            }
+            const bool back = reach(m_startPosition);
+            sprintf_s(b, "trim: %s; %s", why, back ? "back where it began" : MoveFailure());
+            Finish(false, back ? m_startPosition : at, 0.0f, 0.0f, b);
+        };
+
+        std::vector<float> sc((size_t)n, 0.0f);
+        std::vector<std::vector<float>> frames((size_t)n);
+        const int need = (std::max)(3, m_params.fineFrames / 2);
+        // The centre first, where the focuser already is when it is inside
+        // the band: no move at all.
+        std::vector<int> order;
+        order.push_back(plan.centre);
+        for (int i = 0; i < n; ++i) if (i != plan.centre) order.push_back(i);   // low, then high
+        if (c != m_startPosition && !reach(c)) { giveUp("could not reach the band round the baseline"); return; }
+        for (size_t k = 0; k < order.size(); ++k) {
+            const int i = order[k];
+            if (m_abortFlag.load()) { giveUp("aborted"); return; }
+            char st[64];
+            sprintf_s(st, "Trim %d/%d  pos=%d", (int)k + 1, n, plan.pos[(size_t)i]);
+            SetStatus(st);
+            if (k > 0 && !reach(plan.pos[(size_t)i])) { giveUp("a move did not complete"); return; }
+            int got = 0;
+            sc[(size_t)i] = ScoreHere(&got, &frames[(size_t)i]);
+            Emit("[AF] Trim %d/%d  pos=%d  edge=%.4f  (%d frames)\n", (int)k + 1, n,
+                 plan.pos[(size_t)i], sc[(size_t)i], got);
+            if (got < need) { giveUp("too few frames scored (is the target in the frame?)"); return; }
+        }
+        const TrimDecision d = DecideTrim(plan.pos, sc, frames, plan.centre);
+        Emit("[AF] Trim: %s\n", d.why.c_str());
+        m_state.store(AFState::Moving);
+        if (!reach(d.to)) { giveUp("the final move did not complete"); return; }
+        size_t ti = (size_t)plan.centre;
+        for (size_t i = 0; i < plan.pos.size(); ++i) if (plan.pos[i] == d.to) ti = i;
+        char msg[260];
+        sprintf_s(msg, "trim: %s", d.why.c_str());
+        Finish(true, d.to, sc[ti], sc[(size_t)plan.centre], msg);
+    }
+
     // The Moon, or anything else that fills the frame: no disc, so no
     // coarse HFD sweep. The fine pass alone, round the start, wider.
     void RunFineOnly() {
@@ -1855,6 +1965,10 @@ private:
     // Phase 161.3.
     bool             m_calibrate = false;       // the next Start() is a calibration
     bool             m_runCalibration = false;  // this run is one
+    // 2026-12-06: RUNS' trim.
+    bool             m_trimNext = false;        // the next Start() is a trim
+    bool             m_runTrim = false;         // this run is one
+    int              m_trimBaseline = -1;
     mutable std::mutex m_calMutex;
     FocusCalibration m_cal;
 

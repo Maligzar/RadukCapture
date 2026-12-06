@@ -219,8 +219,11 @@ int main() {
         Check(centres.size() == 2 && centres[0] == 170923 && centres[1] == 170923,
               "each refocus is centred on the baseline", std::to_string(centres.size()));
         Check(r.ui.Saw("[RUNS] refocus: the sweep ended +11065 steps from the baseline"), "a far result is judged");
-        Check(r.ui.Saw("[RUNS] refocus: the sweep failed: back to the baseline"), "a failed sweep is judged");
-        Check(moves.size() == 2 && moves[0] == 170923 && moves[1] == 170923, "both go back to the baseline",
+        // 2026-12-06: a refocus that does not finish (a trim) has already put
+        // the focuser back where it began; RUNS leaves it there.
+        Check(r.ui.Saw("[RUNS] refocus: the trim did not finish: focus stays where it was"),
+              "a refocus that did not finish is judged");
+        Check(moves.size() == 1 && moves[0] == 170923, "only the far result goes back to the baseline",
               std::to_string(moves.size()));
         Check(!recordedWhileMoving, "a run waits for the focuser to get back");
         Check(r.ui.Saw("[RUNS] run 1 against the baseline: focus +0 steps") &&

@@ -129,6 +129,45 @@ public:
         m_waitStart = m_clock->Now();
     }
 
+    // 2026-12-06: RUNS' refocus, a trim (core/FocusTrim.h). Not Start():
+    // no AE change and no wait for it. Exposure is what the owner set for
+    // the run, and AE is held while the trim runs (ExposureHold), so the
+    // points are compared under one exposure. Never moves further than the
+    // routine's trimMaxFromBaseline from `baseline`.
+    void StartTrim(int baseline) {
+        if (!m_focuser.IsOpen()) { Status("No focuser connected"); NotStarted(); return; }
+        if (!m_focuser.PositionTrusted()) {
+            const std::string why = m_focuser.TrustProblem();
+            Status("Focus trim not started: " + why);
+            Line("[AF] Trim not started: " + why + "\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+            return;
+        }
+        int pos = 0;
+        if (!m_focuser.TryGetPosition(pos)) {
+            Status("The focuser's position could not be read: trim not started");
+            Line("[AF] Trim not started: the focuser's position could not be read\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+            return;
+        }
+        m_centreNext = -1;
+        if (m_hooks.running) m_hooks.running(true);
+        char b[160];
+        std::snprintf(b, sizeof(b), "[AF] RUNS trim from pos=%d, baseline %d: small steps only, exposure held\n",
+                      pos, baseline);
+        Line(b);
+        Status("Trimming focus (small steps), exposure held");
+        if (!m_af.StartTrim(pos, baseline)) {
+            if (m_hooks.running) m_hooks.running(false);
+            Status("Focus trim could not start");
+            Line("[AF] Trim not started: the routine refused (already running, or no focuser)\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+        }
+    }
+
     // Phase 161.3: CALIBRATE FOCUS. The same way in as autofocus (AE on,
     // settled, then held), because auto-exposure is part of anything
     // that sweeps the focuser; what starts when AE is done is the

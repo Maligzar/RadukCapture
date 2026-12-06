@@ -8737,18 +8737,21 @@ static int RunApp(bool useEmulator) {
             }
         }
 
-        if (fromPress) {
+        // 2026-12-06: every RUNS has a baseline, however it was started
+        // (the button, GOTO + RUNS, the night plan), so its refocus is
+        // always a trim held near the focus it began with, never a sweep.
+        {
             raduk::core::RunsBaseline b;
             b.set = true;
             b.target = targetNow();
             runsSnapshot(b.at);
             core.arCtl.SetBaseline(b, rig.runsFocusMaxDrift);
             tel::Emit(tel::BaselineRow(b, tel::UtcMsNow(), tel::SessionId()));   // phase 196.0
+        }
+        if (fromPress) {
             // The focus readout measures from the owner's focus, not the
             // last sweep's.
             focusRef.ArmAfterAutofocus();
-        } else {
-            core.arCtl.ClearBaseline();
         }
         if (!core.arCtl.Start(c, nowSec, onJupiter, rig.autorunSeeingPct / 100.0)) {
             why = autorun.Reason();
@@ -8844,7 +8847,9 @@ static int RunApp(bool useEmulator) {
         h.abortFocus = [&]() { abortAutofocus(); };
         // 2026-11-24: the RUNS baseline.
         h.snapshot = [&](raduk::core::RunsSnapshot& r) { runsSnapshot(r); };
-        h.focusAround = [&](int centre) { core.afCtl.CentreNextSweepAt(centre); startAutofocus(); };
+        // 2026-12-06: RUNS refocuses by a trim round where the focuser is,
+        // held near the baseline (core/FocusTrim.h), never by a sweep.
+        h.focusAround = [&](int centre) { core.afCtl.StartTrim(centre); };
         h.moveFocuser = [&](int pos) {
             if (!focuser.IsOpen() || !focuser.MoveTo(pos))
                 Log("[RUNS] could not move the focuser back to %d: %s\n", pos, focuser.LastRefusal().c_str());
