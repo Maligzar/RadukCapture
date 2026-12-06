@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_053118","night":"20261205","app":"3.3.182","stage":"alpha","emulator":false,
+"description":"I should be right on Jupiter.  we have tracked this object the entire night.  yet once again when I slew away and slew back Jupiter ios no where to  be found.  There is a major problem with the way that the star map tracking is working and we neecd to fix it.  ",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"17.20 ms, gain 215",
+ "frame":"3840x2160 16-bit",
+ "capture":"22.0 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"172431",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"SEARCHING",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
