@@ -7047,6 +7047,43 @@ static int RunApp(bool useEmulator) {
         if (gbuf[0] && !custom) Log("[FX] LiveStackGains=%s ignored: six numbers from 0 to 10, comma-separated\n", gbuf);
         preview.SetLiveStackOptions(expo, 0.1f, custom ? &g : nullptr);
     }
+
+    // Phase 183.7: recordings move from the capture folder (fast tier) to
+    // rig.ini's ArchiveFolder (slow tier), verified before the original
+    // is freed, never while a recording runs or its buffer drains. The
+    // retention is the owner's: ArchiveKeep=all (default) or best N, the
+    // best N% of each SER plus a 16-bit stack. ArchiveAfterMinutes (30)
+    // leaves a fresh recording where STACK, Shift+K and PLAY expect it.
+    // Off when ArchiveFolder is empty. core/TierMover.h.
+    raduk::core::tiermover::Worker archiveMover;
+    {
+        namespace tm = raduk::core::tiermover;
+        const std::string ini = raduk::core::RigConfig::PublicIniPath();
+        char abuf[MAX_PATH] = {}, kbuf[64] = {};
+        GetPrivateProfileStringA("Rig", "ArchiveFolder", "", abuf, sizeof abuf, ini.c_str());
+        GetPrivateProfileStringA("Rig", "ArchiveKeep", "all", kbuf, sizeof kbuf, ini.c_str());
+        const int afterMin = GetPrivateProfileIntA("Rig", "ArchiveAfterMinutes", 30, ini.c_str());
+        std::string slow = abuf;
+        while (!slow.empty() && (slow.back() == ' ' || slow.back() == '\\' || slow.back() == '/')) slow.pop_back();
+        while (!slow.empty() && slow.front() == ' ') slow.erase(slow.begin());
+        tm::Config ac;
+        ac.slowRoot = slow;
+        ac.fastRoot = controls.GetOutputDir();
+        ac.minAgeSec = std::max(2, afterMin) * 60;
+        if (!tm::ParsePolicy(kbuf, ac.policy))
+            Log("[ARCHIVE] ArchiveKeep=%s ignored: all, or best N with N from 1 to 90; keeping every raw frame\n", kbuf);
+        if (!slow.empty()) {
+            if (tm::SameDrive(ac.fastRoot, slow)) {
+                Log("[ARCHIVE] off: ArchiveFolder %s is on the capture drive %s\n", slow.c_str(),
+                    raduk::core::VolumeOf(slow).c_str());
+                notifBar.NotifyWarn(L"Archive mover off: the archive folder is on the same drive as the capture folder.");
+            } else {
+                archiveMover.Start(ac, 60);
+                Log("[ARCHIVE] on: %s -> %s, %s, files older than %d min\n", ac.fastRoot.c_str(), slow.c_str(),
+                    tm::PolicyText(ac.policy).c_str(), ac.minAgeSec / 60);
+            }
+        }
+    }
     window.SetStackLastHandler([&]() { doStackFile(capturer.LastFilePath()); });
     toolbar.SetStackCallback([&]() { doStackFile(capturer.LastFilePath()); });
 
@@ -8373,6 +8410,29 @@ static int RunApp(bool useEmulator) {
         raduk::gui::panel_dock::Enabled() ? "" : " - OFF (PanelSnap=0 in rig.ini)");
     player.SetLog([](const std::string& s) { Log("%s\n", s.c_str()); });
     player.SetFolderSource([&]() { return toWide(controls.GetOutputDir()); });
+    // Phase 183.2b: QUICK STACK in PLAY. rig.ini QuickStackPercent (25);
+    // the master dark is applied when it was taken at the recording's
+    // size and depth, and the samples are in the camera's own order.
+    {
+        char qb[32] = {};
+        GetPrivateProfileStringA("Rig", "QuickStackPercent", "25", qb, sizeof qb,
+                                 raduk::core::RigConfig::PublicIniPath().c_str());
+        const double qp = atof(qb);
+        if (qp >= 1.0 && qp <= 100.0) player.SetQuickStackPercent(qp);
+        else Log("[PLAY] QuickStackPercent=%s ignored: 1 to 100\n", qb);
+    }
+    // A copy of the masters per stack, taken on this thread: the stack
+    // runs on its own, and a master being rebuilt meanwhile must not
+    // change under it.
+    player.SetQuickStackCalibrate([]() -> raduk::gui::PlayerWindow::Calibrate {
+        if (!calib.HasDark()) return {};
+        auto m = std::make_shared<raduk::core::CalibrationFrames>(calib);
+        return [m](const uint8_t* raw, uint8_t* out, const raduk::core::ser::Info& in) {
+            const int bits = in.depth > 8 ? 16 : 8;
+            if (in.swap16 || in.Planes() != 1 || !m->DarkApplies(in.width, in.height, bits)) return false;
+            return m->Apply(raw, out, in.width, in.height, bits);
+        };
+    });
     controls.SetPlayCallback([&]() { player.OpenWithDialog(); });
     window.SetDropFilesHandler([&](WPARAM drop) {
         if (!player.OpenDropped(reinterpret_cast<HDROP>(drop)))
@@ -11257,6 +11317,13 @@ static int RunApp(bool useEmulator) {
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
             altAzDrain();   // phase 176.2
+            if (archiveMover.Running()) {   // phase 183.7
+                archiveMover.SetBusy(capturer.IsRecording() || capturer.Flushing() || capturer.BufferPending() > 0);
+                archiveMover.SetFastRoot(controls.GetOutputDir());
+                std::vector<std::string> notes;
+                archiveMover.DrainNotes(notes);
+                for (const std::string& n : notes) Log("[ARCHIVE] %s\n", n.c_str());
+            }
             if (!altAzAdvice.empty()) {   // phase 176.4
                 notifBar.NotifyInfo(raduk::core::ToWide(altAzAdvice));
                 altAzAdvice.clear();
@@ -12741,7 +12808,9 @@ static int RunToolFromCommandLine() {
     else if (name == "phemu_lightcurve") rc = tl::RunPhemuLightcurve(args, o);
     else if (name == "focus_replay")     rc = tl::RunFocusReplay(args, o);
     else if (name == "stack_replay")     rc = tl::RunStackReplay(args, o);
-    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay or stack_replay\n";
+    else if (name == "tier_move")        rc = tl::RunTierMove(args, o);
+    else if (name == "quick_stack")      rc = tl::RunQuickStack(args, o);
+    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay, stack_replay, tier_move or quick_stack\n";
     // A GUI program has no console of its own: write to the inherited
     // handle when there is one, else to the console it was started from.
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);

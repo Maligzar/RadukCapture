@@ -3,7 +3,7 @@
 //
 // The owner: everything is launched from RadukCapture.exe, never a separate
 // executable. fits2ser, ser_drop_audit, phemu_lightcurve and focus_replay
-// (stack_replay joined them in 3.3.148, phase 183.0)
+// (stack_replay joined them in 3.3.148, phase 183.0; tier_move in 3.3.168, 183.7; quick_stack, 183.2a)
 // were each a main() built beside the app; their code is here unchanged
 // except that output goes to a string rather than the console, so the app's
 // TOOLS window (gui/ToolsWindow.h) runs them and shows what they say.
@@ -17,7 +17,9 @@
 #include "core/FocusTempModel.h"
 #include "core/MoonPhotometry.h"
 #include "core/SerReader.h"
+#include "core/QuickStack.h"
 #include "core/StackReplay.h"
+#include "core/TierMover.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -158,6 +160,84 @@ inline int RunStackReplay(const std::vector<std::string>& args, ToolOut& o) {
               b ? ", live stack" : "", c ? ", global stack (.ppm)" : "");
     }
     return 0;
+}
+
+// ── quick_stack (phase 183.2a) ──
+// A finished SER stacked globally: every frame ranked, the best N%
+// registered on the best frame and averaged at 16 bits. Writes
+// <file>_quickstackN.fits, .csv (every frame) and .ppm (a preview).
+inline int RunQuickStack(const std::vector<std::string>& args, ToolOut& o) {
+    namespace qs = raduk::core::quickstack;
+    if (args.empty()) { o.put("usage: quick_stack <file.ser> [--percent P] [--frames N] [--no-files]\n"); return 2; }
+    qs::Options opt;
+    std::string path;
+    bool files = true;
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--percent" || a == "--frames") {
+            if (i + 1 >= args.size()) { o.put("%s needs a value\n", a.c_str()); return 2; }
+            if (a == "--percent") opt.percent = std::atof(args[++i].c_str());
+            else opt.maxFrames = std::atoll(args[++i].c_str());
+        }
+        else if (a == "--no-files") files = false;
+        else if (!a.empty() && a[0] == '-') { o.put("unknown option %s\n", a.c_str()); return 2; }
+        else path = a;
+    }
+    if (path.empty()) { o.put("no .ser given\n"); return 2; }
+    if (!(opt.percent >= 1.0 && opt.percent <= 100.0)) { o.put("--percent: 1 to 100\n"); return 2; }
+    const auto r = qs::Run(path, opt);
+    o.text += qs::Report(r, path, opt.percent);
+    if (!r.ok) return 1;
+    if (files) {
+        const std::string fits = qs::SaveOutputs(r, path, opt.percent);
+        if (fits.empty()) { o.put("  could not write the stack beside %s\n", path.c_str()); return 1; }
+        o.put("  wrote %s (16-bit, unsharpened), and .csv, .ppm beside it\n", fits.c_str());
+    }
+    return 0;
+}
+
+// ── tier_move (phase 183.7) ──
+// One pass of the archive mover by hand: every file in <fast> older than
+// two minutes to the same place under <slow>, verified before the
+// original is freed. --dry-run says what would happen and touches nothing.
+inline int RunTierMove(const std::vector<std::string>& args, ToolOut& o) {
+    namespace tm = raduk::core::tiermover;
+    const char* usage = "usage: tier_move <fast folder> <slow folder> [--keep all|\"best N\"] [--dry-run] [--min-age S]\n";
+    tm::Config c;
+    std::vector<std::string> folders;
+    bool sameDriveOk = false;   // tests: CI has one drive
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--dry-run") c.dryRun = true;
+        else if (a == "--same-drive-ok") sameDriveOk = true;
+        else if (a == "--keep" || a == "--min-age") {
+            if (i + 1 >= args.size()) { o.put("%s needs a value\n", a.c_str()); return 2; }
+            const std::string v = args[++i];
+            if (a == "--min-age") c.minAgeSec = (std::max)(0, std::atoi(v.c_str()));
+            else if (!tm::ParsePolicy(v, c.policy)) {
+                o.put("--keep: \"%s\" is not all or best N (N from 1 to 90)\n", v.c_str());
+                return 2;
+            }
+        }
+        else if (!a.empty() && a[0] == '-') { o.put("unknown option %s\n%s", a.c_str(), usage); return 2; }
+        else folders.push_back(a);
+    }
+    if (folders.size() != 2) { o.put("%s", usage); return 2; }
+    c.fastRoot = folders[0];
+    c.slowRoot = folders[1];
+    if (!sameDriveOk && tm::SameDrive(c.fastRoot, c.slowRoot)) {
+        o.put("tier_move: both folders are on %s; moving would free nothing\n", raduk::core::VolumeOf(c.fastRoot).c_str());
+        return 2;
+    }
+    o.put("tier_move %s -> %s, %s%s\n", c.fastRoot.c_str(), c.slowRoot.c_str(),
+          tm::PolicyText(c.policy).c_str(), c.dryRun ? " (dry run)" : "");
+    tm::Hooks hk;
+    hk.log = [&](const std::string& s) { o.put("  %s\n", s.c_str()); };
+    const tm::PassResult r = tm::RunPass(c, hk);
+    o.put("%s\n", tm::Summary(r).c_str());
+    if (!r.ok) return 1;
+    if (!c.dryRun) o.put("ledger: %s\n", tm::LedgerPath(c.slowRoot).c_str());
+    return r.failed > 0 ? 1 : 0;
 }
 
 // ── focus_replay ──
