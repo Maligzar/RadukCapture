@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_042703","night":"20261205","app":"3.3.182","stage":"alpha","emulator":false,
+"description":"had focus and then lost it",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"2.22 ms, gain 261",
+ "frame":"640x480 8-bit",
+ "capture":"215.4 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"173511",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
