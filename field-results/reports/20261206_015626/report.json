@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261206_015626","night":"20261205","app":"3.3.176","stage":"alpha","emulator":false,
+"description":"Runs is not starting a Record after the first Run",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"4.46 ms, gain 301",
+ "frame":"640x480 8-bit",
+ "capture":"215.4 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"177361",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
