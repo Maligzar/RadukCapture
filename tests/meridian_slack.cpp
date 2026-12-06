@@ -133,6 +133,22 @@ int main() {
         }
         Check(same, "azimuth at 40 \"/s: exactly the law before");
     }
+    {
+        // CENTERING has no slow dead band (CentroidTracker sets it to 0 until
+        // LOCKED): a slow axis 2.7" off, as tracking_emulator was on CI,
+        // still comes inside the 10 px threshold (about 2").
+        GuideLawParams centring; centring.slowDeadbandAs = 0.0f; centring.kp = 0.5f;
+        GuideAxisState st;
+        float e = -2.7f;
+        for (int i = 0; i < 120; ++i) e -= GuideAxisStep(e, -0.22f, 0.5f, centring, st) * 0.5f;
+        std::snprintf(b, sizeof b, "%.2f\"", e);
+        Check(std::fabs(e) < 1.0f, "while centring, a slow axis still comes to the centre", b);
+        GuideLawParams locked; locked.kp = 0.5f;
+        GuideAxisState st2;
+        float e2 = -2.7f;
+        for (int i = 0; i < 120; ++i) e2 -= GuideAxisStep(e2, -0.22f, 0.5f, locked, st2) * 0.5f;
+        Check(std::fabs(e2 + 2.7f) < 1e-4f, "once locked the same 2.7\" is left alone (the dead band)");
+    }
     if (g_fail) { std::printf("meridian_slack: %d FAILED\n", g_fail); return 1; }
     std::printf("meridian_slack: all passed\n");
     return 0;
