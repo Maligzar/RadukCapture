@@ -328,7 +328,12 @@ bool EAFFocuser::MoveRelative(int steps) {
     raduk::core::CoreLog("[EAFFocuser] hand step %+d: at %d, %s %d -> %d%s\n", steps, position,
                          h.fromTarget ? "added to the move in flight to" : "from", h.base, h.to,
                          h.staleTarget ? " (an old target was ignored)" : "");
-    return Command(h.to, true, false, nullptr, true);
+    // 2026-12-06: a hand step moves exactly what was pressed, never via
+    // the one-sided approach. The owner closes this loop by eye; the
+    // approach made a -10 press travel 1510 in and back, and an outward
+    // press do the same whenever the slack state was forgotten (after
+    // STOP, a press mid-move, a restart). tests/focus_hand_step.cpp.
+    return Command(h.to, false, false, nullptr, true);
 }
 
 bool EAFFocuser::Stop() {
@@ -338,13 +343,20 @@ bool EAFFocuser::Stop() {
     std::lock_guard<std::recursive_mutex> cmd(m_cmd);
     m_stopGen.fetch_add(1);
     if (!m_isOpen) return false;
+    const int pending = m_approach.PendingTarget();
     m_approach.Cancel();
     m_ledger.Idle();
     const bool ok = EAFStop(m_focuserId) == EAF_SUCCESS;
-    if (m_telMove.active) {   // phase 196.1
-        int at = -1;
-        TelEnd(TryGetPosition(at) ? at : -1, "stopped");
+    // 2026-12-06: say where STOP left the focuser, and that a cancelled
+    // return leg will not come (it may be the whole overshoot out).
+    int at = -1;
+    if (!TryGetPosition(at)) at = -1;
+    {
+        std::lock_guard<std::mutex> nl(m_noteMx);
+        m_stopNote = raduk::core::StopNote(at, pending);
     }
+    raduk::core::CoreLog("[EAFFocuser] %s\n", LastStopNote().c_str());
+    if (m_telMove.active) TelEnd(at, "stopped");   // phase 196.1
     return ok;
 }
 

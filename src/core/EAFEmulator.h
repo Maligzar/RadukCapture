@@ -240,6 +240,8 @@ public:
     // How many moves have replaced one in flight.
     int  ReplacedMoves() const { return m_replaced.load(); }
     int  LastReplacedTarget() const override { return m_lastReplaced.load(); }
+    bool ApproachPending() const override { return m_approach.Pending(); }
+    std::string LastStopNote() const override { std::lock_guard<std::mutex> nl(m_noteMx); return m_stopNote; }
     // The furthest the motor has been from where it was when this was
     // last reset: what a test asserts a fault could not exceed.
     void ResetExcursion()        { m_excursionFrom.store(m_position.load()); m_excursion.store(0); }
@@ -358,19 +360,30 @@ public:
         raduk::core::CoreLog("[EAFEmulator] hand step %+d: at %d, %s %d -> %d%s\n", steps, position,
                              h.fromTarget ? "added to the move in flight to" : "from", h.base, h.to,
                              h.staleTarget ? " (an old target was ignored)" : "");
-        return Command(h.to, true, false, nullptr, true);
+        // 2026-12-06: a hand step moves exactly what was pressed, never via
+        // the one-sided approach. The owner closes this loop by eye; the
+        // approach made a -10 press travel 1510 in and back, and an outward
+        // press do the same whenever the slack state was forgotten (after
+        // STOP, a press mid-move, a restart). tests/focus_hand_step.cpp.
+        return Command(h.to, false, false, nullptr, true);
     }
 
     bool Stop() override {
         std::lock_guard<std::recursive_mutex> cmd(m_cmd);
         m_stopGen.fetch_add(1);
         if (!m_isOpen) return false;
+        const int pending = m_approach.PendingTarget();
         m_approach.Cancel();
         m_ledger.Idle();
         std::lock_guard<std::mutex> lk(m_mutex);
         m_target = m_position.load();  // Cancel move — target = current
         m_moving = false;
+        {
+            std::lock_guard<std::mutex> nl(m_noteMx);
+            m_stopNote = raduk::core::StopNote(m_position.load(), pending);
+        }
         raduk::core::CoreLog("[EAFEmulator] Stop at %d\n", m_position.load());
+        if (pending >= 0) raduk::core::CoreLog("[EAFEmulator] %s\n", LastStopNote().c_str());
         return true;
     }
 
@@ -518,6 +531,8 @@ private:
     std::atomic<bool>   m_refusesWhileMoving{false};
     std::atomic<int>    m_replaced{0};
     std::atomic<int>    m_lastReplaced{-1};
+    mutable std::mutex  m_noteMx;
+    std::string         m_stopNote;
     bool                m_reversed = false;
     int                 m_backlash = 0;
     mutable ApproachSequencer m_approach;
