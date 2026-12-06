@@ -279,12 +279,16 @@ int main() {
     // 13 ─ migration SQL
     {
         const std::string fresh = MigrationSql(0);
-        Check(fresh.find("ALTER") == std::string::npos && fresh.find("'schema_version', '2'") != std::string::npos,
+        Check(fresh.find("ALTER") == std::string::npos && fresh.find("'schema_version', '" + std::to_string(kSchemaVersion) + "'") != std::string::npos,
               "fresh database: version written, no ALTER");
         const std::string v1 = MigrationSql(1);
         Check(v1.find("ALTER TABLE eaf_move ADD COLUMN result TEXT") != std::string::npos &&
               v1.rfind("BEGIN;", 0) == 0 && v1.find("COMMIT;") != std::string::npos, "version 1: ALTERs in one transaction");
         Check(MigrationSql(kSchemaVersion).empty() && MigrationSql(kSchemaVersion + 1).empty(), "newest: nothing to do");
+        // 197.0: a 196.1 database (version 2) gets the USB tables and nothing else.
+        const std::string v2 = MigrationSql(2);
+        Check(v2.find("usb_device") != std::string::npos && v2.find("usb_event") != std::string::npos &&
+              v2.find("ALTER TABLE eaf_move") == std::string::npos, "version 2: the USB tables only");
     }
 
     // 14 ─ frames
@@ -501,7 +505,7 @@ int main() {
         Check(one("SELECT COUNT(*) FROM eaf_move WHERE result = 'arrived'") == 1, "real sqlite: the new columns take data");
         Check(one("SELECT COUNT(*) FROM frame WHERE run_file = 'big.ser'") == 2500 &&
               one("SELECT sharpness FROM frame WHERE run_file = 'big.ser' AND idx = 2499") == 99, "real sqlite: 2,500 frames from the file");
-        Check(one("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == 2, "real sqlite: version now 2");
+        Check(one("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == kSchemaVersion, "real sqlite: version now the newest");
         sqlite3_close(db);
     }
 #endif

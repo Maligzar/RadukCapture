@@ -124,6 +124,7 @@ inline constexpr Tip kTips[] = {
     {"panel.tab_output", "OUTPUT tab: the target profile, file names, limits and RECORD.", "Control Panel Sections"},
     {"panel.to_ser", "TO SER: converts FITS recordings to SER. Press again to stop.", "CAPTURE"},
     {"panel.usb", "USB: how hard the camera pushes the USB bus, 40 to 100%. Lower it if frames drop.", "CAMERA"},
+    {"panel.usb_telemetry", "USB telemetry: every USB device, its speed, where it is plugged in and its driver, with one line of advice. Flags are stand-ins: software cannot measure noise.", "USB TELEMETRY"},
     {"panel.wb_blue", "WB B: white balance, the blue channel.", "CAMERA"},
     {"panel.wb_red", "WB R: white balance, the red channel.", "CAMERA"},
     {"panel.white", "White: the display's white point. Display only; recordings are untouched.", "Display stretch"},
