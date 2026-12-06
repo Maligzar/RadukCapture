@@ -1,0 +1,8 @@
+{
+"format":"raduk-validation","version":1,"night":"20261205","app":"3.3.158","start_unix":1796505367,
+"solves":[],
+"focus":[
+ {"t":1796505609,"target":"","success":true,"fine_only":false,"start":167992,"best":168005,"best_sharp":352.2269,"improvement":11.3324,"backlash_measured":22,"backlash_in_use":200,"message":"conditions changed during the sweep (target faded) - focus kept from the out-and-back fit","coarse_peak":168091,"fine_peak":168005,"fine_used":true,"fine_passes":1,"fades_corrected":0,"fade_ratio":1.002,"fade_action":"steady","fine_pos":[168091,168291,167891,167691,168491,168691,167491],"fine_score":[299.5486,130.9331,287.1263,119.3866,18.0847,2.8137,12.6225],"fine_spread":[0.0134,0.0183,0.0112,0.0185,0.0501,0.1160,0.0534]}],
+"targets":{
+}
+}
