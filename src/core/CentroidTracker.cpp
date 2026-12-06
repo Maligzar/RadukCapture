@@ -1100,6 +1100,12 @@ void CentroidTracker::Run() {
             GuideLawParams gp;
             gp.kp = kp; gp.ki = GUIDE_KI; gp.maxCorr = GUIDE_MAX_CORR_AS;
             gp.maxInteg = GUIDE_MAX_CORR_AS * 0.5f;
+            // 2026-12-06: the slow axis's dead band (GuideLaw.h, 3") is wider
+            // than CENTERING's threshold (CENTRE_THRESHOLD_PX, 10 px, about
+            // 2"), so while centring it would leave the planet 13 px off and
+            // the lock never made (tracking_emulator, CI on PR 310). It
+            // applies once LOCKED; centring gets inside the threshold first.
+            if (stage != AcquisitionStage::Locked) gp.slowDeadbandAs = 0.0f;
             // Phase 175.0: the base is the sky model's rate here and now plus
             // what the lock has learned on top of it.
             double pAlt = 0.0, pAz = 0.0;
