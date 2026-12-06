@@ -12,6 +12,10 @@
 //  Nothing about the site is sent: the requests are geocentric, and
 //  whether Jupiter is up is judged here. Horizons' output is NASA/JPL
 //  data and may be kept.
+//
+//  2026-12-06: events no moon can do (on the disc longer than a central
+//  crossing allows, sky::jupiter::SaneEvents) are left out, on fetch and
+//  on load; a cache that held any is fetched again.
 // ============================================================
 
 #include "../sky/JupiterEvents.h"
@@ -62,6 +66,17 @@ public:
             if (line.rfind("# cover_to_jd ", 0) == 0) { coverTo = atof(line.c_str() + 14); continue; }
             raduk::sky::jupiter::Event e;
             if (ParseCacheLine(line, e)) evs.push_back(e);
+        }
+        // 2026-12-06: a cache holding what cannot be (all four shadows on
+        // the disc for 16 hours) is not used; it is fetched again.
+        int bad = 0;
+        evs = raduk::sky::jupiter::SaneEvents(evs, &bad);
+        if (bad > 0) {
+            coverTo = 0;   // so Refresh fetches at once
+            char b[200];
+            snprintf(b, sizeof(b), "the cached events held %d that no moon can do (on the disc too long); "
+                     "fetching them again.", bad);
+            Say(b);
         }
         std::lock_guard<std::mutex> lk(m_mutex);
         m_events = std::move(evs);
@@ -124,6 +139,14 @@ private:
             all.insert(all.end(), sh.begin(), sh.end());
         }
         std::sort(all.begin(), all.end(), [](const Event& a, const Event& b) { return a.startJd < b.startJd; });
+        int bad = 0;
+        std::string badList;
+        for (const auto& e : all)
+            if (!SaneEvent(e) && bad++ < 4) badList += (badList.empty() ? "" : "; ") + EventLine(e);
+        all = SaneEvents(all);
+        if (bad > 0)
+            Say("left out " + std::to_string(bad) + " event(s) longer than a moon can stay on the disc, "
+                "bad data rather than the sky: " + badList + ".");
         std::ofstream out(CachePath(), std::ios::trunc);
         if (out) {
             out << "# Jupiter moon and shadow events, from JPL Horizons (phase 137)\n"
