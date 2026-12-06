@@ -24,7 +24,7 @@ What the 2026-12-05/06 logs showed (`report/20261205_234022`, `report/20261205_2
 
 **198.0, the pure core (`core/FocusRefine.h`).** Emulator- and bench-provable.
 - Exposure for focus: target the disc's peak at 70% of full scale (band 55-85%), clipped fraction under 0.1%, exposure first, capped per target (rig.ini `FocusMaxExposureMs`, default 10 ms), gain only when exposure is at its cap or floor. A few small steps, then held for the whole refine.
-- The validity band: every probe's median peak must stay within 0.75-1.33x of the refine's opening peak. Outside it the light changed (cloud, altitude, a defocus too big for these settings) and the point does not count.
+- The validity band: every probe's median peak must stay within 0.75 to 1.33 times the refine's opening peak. Outside it the light changed (cloud, altitude, a defocus too big for these settings) and the point does not count.
 - Robust point score: best-percentile frames, MAD spike rejection, SNR weight.
 - Weighted Huber parabola, the move gate (half-zone threshold, cap, refusal reasons).
 
