@@ -30,6 +30,9 @@ echo  Switching to %BRANCH% and building it
 echo  (RadukCapture will be closed by the build)
 echo ============================================================
 
+REM master too, so the version this branch starts from is counted from the
+REM current master (src\Version.h). A failure here changes nothing.
+git fetch -q origin master
 git fetch origin %BRANCH%
 if errorlevel 1 (
     echo *** Could not fetch %BRANCH% from GitHub. Check the name and the network.
@@ -49,7 +52,9 @@ if errorlevel 1 (
     popd & exit /b 1
 )
 
-for /f "delims=" %%v in ('findstr /c:"RADUK_VERSION_A" src\Version.h') do echo  Now on: %BRANCH%   %%v
+REM The version is counted from git (src\Version.h says how); a branch shows
+REM the master build it starts from plus "+commits.hash".
+for /f "delims=" %%v in ('python tools\app_version.py 2^>nul') do echo  Now on: %BRANCH%   version %%v
 call build_all.bat
 set RC=%ERRORLEVEL%
 

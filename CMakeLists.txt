@@ -19,65 +19,127 @@
 # they are VS's bundled build. build_all.bat uses the VS generator.
 cmake_minimum_required(VERSION 3.21...4.2)
 
-# ── Version — src/Version.h is the single source of truth ─────
+# ── Version — counted from git, MAJOR.MINOR from src/Version.h ─
 #
 # The title bar shows RADUK_VERSION_A together with main.cpp's compile
 # timestamp, so a stale exe (wrong build dir, or run before a rebuild
 # finished) is obvious at a glance. That only works if the number is
-# current, so it is written by hand in exactly one place and everything
-# else is derived from it here: this project's version, and the Win32
-# version resource in src/RadukCapture.rc.in.
+# current. It used to live in four hand-maintained places that drifted
+# apart (1.1.9, 1.0.5, 1.0.8.0 twice); then in one hand-edited line in
+# src/Version.h that every pull request bumped, which made every merge
+# conflict every other open PR (2026-12-05).
 #
-# Why it is derived rather than copied: it used to live in four
-# hand-maintained places and they drifted to 1.1.9 (Version.h), 1.0.5
-# (here) and 1.0.8.0 (twice, in the two .rc files) while the help file
-# documented v1.2.3 as shipped. The authoritative runtime number was the
-# stalest of them, which is precisely the failure the title-bar check
-# exists to prevent.
+# Now src/Version.h holds MAJOR, MINOR and RADUK_PATCH_ZERO_COUNT, and
+# PATCH is master's first-parent commit count minus that. One merge adds
+# one first-parent commit (squash or merge commit; a rebase merge adds
+# one per commit, which still only moves the number up). master can not
+# be force-pushed (the "Primary" ruleset), so a number never moves back
+# or means two builds.
 #
-# To bump the version, edit src/Version.h and nothing else. Editing it
-# re-runs this configure step (CMAKE_CONFIGURE_DEPENDS below), so the
-# resource follows on the next build without a manual re-configure.
+# The number is taken from the commit where HEAD meets origin/master. On
+# master that is HEAD itself and the tag is empty. On a branch, or a pull
+# request's merge commit in CI, the tag says how far past it HEAD is:
+# "+2.ab12cd3". With no git, or a shallow clone, PATCH is 0 and the tag
+# says why. tools/app_version.py implements the same rule; CI compares.
+#
+# The result is written to ${CMAKE_BINARY_DIR}/generated/RadukBuildVersion.h,
+# which src/Version.h includes, and to the Win32 version resource
+# (src/RadukCapture.rc.in). configure_file rewrites the header only when
+# its text changes, so main.cpp (and its timestamp) recompiles exactly
+# when the version does.
 
 set(RADUK_VERSION_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/Version.h")
 file(READ "${RADUK_VERSION_HEADER}" RADUK_VERSION_H_TEXT)
+foreach(_part MAJOR MINOR)
+    string(REGEX MATCH "#define[ \t]+RADUK_VERSION_${_part}[ \t]+([0-9]+)" _m "${RADUK_VERSION_H_TEXT}")
+    if(NOT _m)
+        message(FATAL_ERROR "Could not parse RADUK_VERSION_${_part} from ${RADUK_VERSION_HEADER}.")
+    endif()
+    set(RADUK_VERSION_${_part} "${CMAKE_MATCH_1}")
+endforeach()
+string(REGEX MATCH "#define[ \t]+RADUK_PATCH_ZERO_COUNT[ \t]+([0-9]+)" _m "${RADUK_VERSION_H_TEXT}")
+if(NOT _m)
+    message(FATAL_ERROR "Could not parse RADUK_PATCH_ZERO_COUNT from ${RADUK_VERSION_HEADER}.")
+endif()
+set(RADUK_PATCH_ZERO_COUNT "${CMAKE_MATCH_1}")
 
-string(REGEX MATCH
-    "#define[ \t]+RADUK_VERSION_A[ \t]+\"([0-9]+)\\.([0-9]+)\\.([0-9]+)\""
-    RADUK_VERSION_A_MATCH "${RADUK_VERSION_H_TEXT}")
-if(NOT RADUK_VERSION_A_MATCH)
-    message(FATAL_ERROR
-        "Could not parse RADUK_VERSION_A from ${RADUK_VERSION_HEADER}.\n"
-        "It must read:  #define RADUK_VERSION_A   \"MAJOR.MINOR.PATCH\"")
+set(RADUK_VERSION_PATCH 0)
+set(RADUK_BUILD_TAG "+nogit")
+set(RADUK_COMMIT "unknown")
+find_program(RADUK_GIT git HINTS "C:/Program Files/Git/cmd")
+if(RADUK_GIT AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
+    macro(_raduk_git out)
+        execute_process(COMMAND "${RADUK_GIT}" ${ARGN}
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            OUTPUT_VARIABLE ${out} ERROR_QUIET RESULT_VARIABLE _rc
+            OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(NOT _rc EQUAL 0)
+            set(${out} "")
+        endif()
+    endmacro()
+    _raduk_git(RADUK_COMMIT rev-parse --short=7 HEAD)
+    _raduk_git(_shallow rev-parse --is-shallow-repository)
+    if(RADUK_COMMIT STREQUAL "")
+        set(RADUK_COMMIT "unknown")
+    elseif(_shallow STREQUAL "true")
+        set(RADUK_BUILD_TAG "+shallow")
+    else()
+        _raduk_git(_base merge-base HEAD origin/master)
+        if(_base STREQUAL "")
+            set(_base HEAD)       # no origin/master: count HEAD itself
+        endif()
+        _raduk_git(_count rev-list --count --first-parent ${_base})
+        _raduk_git(_ahead rev-list --count --first-parent ${_base}..HEAD)
+        if(_count MATCHES "^[0-9]+$" AND NOT _count LESS RADUK_PATCH_ZERO_COUNT)
+            math(EXPR RADUK_VERSION_PATCH "${_count} - ${RADUK_PATCH_ZERO_COUNT}")
+            if(_ahead MATCHES "^[0-9]+$" AND _ahead GREATER 0)
+                set(RADUK_BUILD_TAG "+${_ahead}.${RADUK_COMMIT}")
+            else()
+                set(RADUK_BUILD_TAG "")
+            endif()
+        else()
+            set(RADUK_BUILD_TAG "+nocount")
+        endif()
+    endif()
+    # Re-run configure when HEAD moves (commit, checkout, pull, merge) or
+    # origin/master does (fetch), so an IDE build follows without a manual
+    # re-configure. build_all.bat configures on every run anyway.
+    _raduk_git(_head_log rev-parse --git-path logs/HEAD)
+    _raduk_git(_om_log rev-parse --git-path logs/refs/remotes/origin/master)
+    foreach(_f IN ITEMS "${_head_log}" "${_om_log}")
+        if(NOT _f STREQUAL "")
+            if(NOT IS_ABSOLUTE "${_f}")
+                set(_f "${CMAKE_CURRENT_SOURCE_DIR}/${_f}")
+            endif()
+            if(EXISTS "${_f}")
+                set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_f}")
+            endif()
+        endif()
+    endforeach()
 endif()
-set(RADUK_VERSION "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
-
-# The wide and narrow macros are two literals that must agree. Nothing in
-# the compiler checks that, and a bump that updates one and not the other
-# would put a different version in the title bar than in the resource.
-string(REGEX MATCH
-    "#define[ \t]+RADUK_VERSION_W[ \t]+L\"([0-9]+\\.[0-9]+\\.[0-9]+)\""
-    RADUK_VERSION_W_MATCH "${RADUK_VERSION_H_TEXT}")
-if(NOT RADUK_VERSION_W_MATCH)
-    message(FATAL_ERROR
-        "Could not parse RADUK_VERSION_W from ${RADUK_VERSION_HEADER}.\n"
-        "It must read:  #define RADUK_VERSION_W  L\"MAJOR.MINOR.PATCH\"")
-endif()
-if(NOT CMAKE_MATCH_1 STREQUAL RADUK_VERSION)
-    message(FATAL_ERROR
-        "Version mismatch in ${RADUK_VERSION_HEADER}:\n"
-        "  RADUK_VERSION_W = ${CMAKE_MATCH_1}\n"
-        "  RADUK_VERSION_A = ${RADUK_VERSION}\n"
-        "Both macros must carry the same version.")
-endif()
+set(RADUK_VERSION "${RADUK_VERSION_MAJOR}.${RADUK_VERSION_MINOR}.${RADUK_VERSION_PATCH}")
 
 project(RadukCapture VERSION ${RADUK_VERSION} LANGUAGES CXX)
 
-message(STATUS "RadukCapture version ${RADUK_VERSION} (from src/Version.h)")
+message(STATUS "RadukCapture version ${RADUK_VERSION}${RADUK_BUILD_TAG} (commit ${RADUK_COMMIT})")
 
-# Editing Version.h must re-run configure, or the generated resource keeps
-# the previous version until someone re-configures by hand. file(READ)
-# creates no such dependency on its own.
+set(RADUK_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+file(WRITE "${RADUK_GENERATED_DIR}/RadukBuildVersion.h.in"
+"#pragma once
+// GENERATED by CMakeLists.txt at configure time -- do not edit. See src/Version.h.
+#define RADUK_VERSION_PATCH @RADUK_VERSION_PATCH@
+#define RADUK_VERSION_A \"@RADUK_VERSION@\"
+#define RADUK_VERSION_W L\"@RADUK_VERSION@\"
+#define RADUK_BUILD_A   \"@RADUK_BUILD_TAG@\"
+#define RADUK_BUILD_W  L\"@RADUK_BUILD_TAG@\"
+#define RADUK_COMMIT_A  \"@RADUK_COMMIT@\"
+")
+configure_file("${RADUK_GENERATED_DIR}/RadukBuildVersion.h.in"
+               "${RADUK_GENERATED_DIR}/RadukBuildVersion.h" @ONLY)
+# One line CI compares with tools/app_version.py.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/RadukVersion.txt" "${RADUK_VERSION}${RADUK_BUILD_TAG}\n")
+
+# Editing Version.h (a MINOR cut) must re-run configure too.
 set_property(DIRECTORY APPEND
     PROPERTY CMAKE_CONFIGURE_DEPENDS "${RADUK_VERSION_HEADER}")
 
@@ -184,6 +246,7 @@ add_executable(RadukCapture WIN32
 target_include_directories(RadukCapture PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${CMAKE_SOURCE_DIR}/src/core
+    ${RADUK_GENERATED_DIR}      # RadukBuildVersion.h, see the version block
 )
 
 if(NOT RADUK_EMULATOR)

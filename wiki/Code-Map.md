@@ -15,7 +15,7 @@ numbers below are older than that: search for the name instead.
 | File | Lines | Owns |
 |------|-------|------|
 | [`src/main.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/main.cpp) | **4,305** | `WinMain`, `RunApp()`, startup dialog, hardware check, crash handler, all callback wiring, the render loop, the profile editor modal, shutdown summary |
-| `src/Version.h` | 16 | `RADUK_VERSION_W` / `_A`. **The single source of truth for the version** — CMake derives the project version and the `.rc` resource from it. Shown in the title bar with `main.cpp`'s compile timestamp |
+| `src/Version.h` | 68 | MAJOR, MINOR and `RADUK_PATCH_ZERO_COUNT`. CMake counts PATCH from git and writes `RADUK_VERSION_W` / `_A` into a generated header and the `.rc` resource. Shown in the title bar with `main.cpp`'s compile timestamp |
 | `src/RadukCapture.rc.in` | 54 | Win32 resource **template** — icon and version info (Phase 44). Expanded by `configure_file` into `${CMAKE_BINARY_DIR}/RadukCapture.rc`, which is what compiles |
 
 `RunApp()` is the composition root: every device, thread, and panel is a
