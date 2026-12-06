@@ -84,6 +84,9 @@ public:
     std::function<bool(double dx, double dy)> moveTo;
     std::function<bool()>                     moveDone;
     std::function<void(const std::string&)>   log;
+    // Optional: why moveTo last refused a point, so a search that could
+    // take none of them says so (2026-12-06; it said only "radius limit").
+    std::function<std::string()>              lastRefusal;
 
     void Start(const Config& c, double now) {
         m_cfg = c;
@@ -156,6 +159,11 @@ private:
             ++m_skipped;
         }
         m_reason = "radius limit";
+        if (m_visited == 0 && m_skipped == (int)m_pts.size()) {
+            m_reason = "every point was refused";
+            const std::string w = lastRefusal ? lastRefusal() : std::string();
+            if (!w.empty()) m_reason += ": " + w;
+        }
         BeginReturn();
     }
     void BeginReturn() {

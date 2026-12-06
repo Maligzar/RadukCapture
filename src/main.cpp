@@ -7011,6 +7011,8 @@ static int RunApp(bool useEmulator) {
         Log("%s\n", m.c_str());
         slog.Mount("%s", m.c_str());
     };
+    std::string locateRefusal;   // why moveTo last refused a point
+    locate.lastRefusal = [&]() { return locateRefusal; };
     locate.moveTo = [&](double dx, double dy) -> bool {
         if (!mount || !mount->IsConnected() || !lastGoTo.valid) return false;
         double alt0 = 0, az0 = 0;
@@ -7019,14 +7021,18 @@ static int RunApp(bool useEmulator) {
         const double alt = alt0 + dy;
         const double az  = raduk::core::NormDeg360(az0 + dx / (c > 0.05 ? c : 0.05));
         // The guards: horizon/altitude floor and slew bounds, and cord wrap.
+        // 2026-12-06: with no horizon set, a flat floor (SkyRun.h
+        // ForAttendedSearch); it refused every point before.
         sr::Limits lim; skyLimits(lim);
+        lim = sr::ForAttendedSearch(lim);
         std::string why;
-        if (!sr::WithinLimits(lim, alt, az, &why)) return false;
+        if (!sr::WithinLimits(lim, alt, az, &why)) { locateRefusal = why; return false; }
         const auto fc = cordWrap.ForecastSlewTo(az);
-        if (fc.usable && fc.wouldExceed) return false;
+        if (fc.usable && fc.wouldExceed) { locateRefusal = "the cable would wrap past its limit"; return false; }
         double ra = 0, dec = 0;
         raduk::core::AltAzToRADecNow(alt, az, ra, dec);
-        return mount->GoToRADec(ra, dec);
+        if (!mount->GoToRADec(ra, dec)) { locateRefusal = "the mount did not take the GoTo"; return false; }
+        return true;
     };
     locate.moveDone = [&]() { return !mount || !mount->IsSlewing(); };
     auto locateCanStart = [&](std::string* why) -> bool {
