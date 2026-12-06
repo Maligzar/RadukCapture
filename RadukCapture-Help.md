@@ -643,8 +643,17 @@ boxes, the boxes silently won every time. One section, one set of values.
   - **Space** play/pause · **←/→** step (Shift ×10, Ctrl ×100) · **Home/End** ·
     **↑/↓** speed · **B** best frame · **S** auto stretch on/off ·
     **C** colour/RAW · **O** open · mouse wheel zoom, drag to pan, double-click
-    to fit · **F11** full screen · **Esc** close. Click or drag on the trace to
-    scrub.
+    to fit · **F11** full screen · **Esc** close · **Q** QUICK STACK ·
+    **V** stack or frames. Click or drag on the trace to scrub.
+  - **QUICK STACK** (or **Q**) stacks the open recording while you keep
+    looking: every frame is ranked, the best 25% are lined up on the best
+    frame to a fraction of a pixel and averaged in 16 bits. The button shows
+    `STACKING 40%` while it works; press it again to stop. The stack then
+    shows in the window (**VIEW FRAMES** / **V** goes back) and is saved
+    beside the recording as `<name>_quickstack25.fits`, `.csv` and `.ppm`.
+    Your master dark (and flat) is applied when it was taken at the
+    recording's size and bit depth. `QuickStackPercent` in `rig.ini` changes
+    the share. See *QUICK STACK, inside RadukCapture*.
   - The arrow keys step frames here. They do not jog the mount while this
     window has focus.
   - It reads recordings the app never closed (it counts the frames from the
@@ -2740,6 +2749,29 @@ AutoStakkert.exe "<file>.ser" /apgrid /process /hide /exit
                  /outputdirectory "<folder>"
 ```
 
+### QUICK STACK, inside RadukCapture (3.3.168, phase 183.2a)
+
+A first stack without leaving the app: every frame of a finished SER is
+ranked, the best N% are lined up to a fraction of a pixel on the best frame
+and averaged in 16 bits. A planet is lined up by its disc first and then by
+correlation; the Moon or the Sun filling the frame by correlation alone.
+It is AutoStakkert's global alignment without its many alignment points, so
+AutoStakkert still does better on a large or distorted target. For now it
+runs from the PLAY window's QUICK STACK button (183.2b, see PLAY under
+CAPTURE) or from the command line:
+
+```
+RadukCapture.exe --tool quick_stack "<file>.ser" --percent 25
+```
+
+It writes `<file>_quickstack25.fits` (16-bit, three colour planes,
+unsharpened, ready for wavelets elsewhere), `<file>_quickstack25.csv` (every
+frame's score, position, shift and whether it was used) and a `.ppm`
+preview, beside the recording. Bench tests line frames up to about 0.03 px.
+Pixels near the edge are averaged over the frames that reach them. Not yet
+run on a real recording.
+
+
 If it ever does misbehave, AutoStakkert's own log at `debug_data\log.txt`
 tells you which kind of failure you have, and the two look identical from
 outside:
@@ -2771,6 +2803,56 @@ repeated across long runs of frames, and could not rank anything. It is now
 measured per frame.
 
 ---
+
+## Moving recordings to the archive drive
+
+Most PCs have one fast drive and one or more big, slower ones. Capture
+has to go to the fast one: on 2026-11-22 a 280 MB/s run written straight to
+StarMachine's slower S: filled the write buffer and dropped frames. A night
+of runs is more than the fast drive holds, so RadukCapture can move finished
+recordings to the slow drive by itself (phase 183.7).
+
+Set `ArchiveFolder` in `rig.ini` to a folder on the big drive, for example
+`ArchiveFolder=S:\RadukArchive`. That is all. Once a minute, while nothing
+is recording and the write buffer has drained, every recording older than
+`ArchiveAfterMinutes` (default 30, so `K`, `Shift+K` and PLAY still find the
+last run where they expect it) is:
+
+1. copied to the same place under the archive folder, as a `.part` file;
+2. read back from both drives and compared: same size, same 64-bit hash, and
+   for a SER the same frame count and timestamps;
+3. renamed into place, and only then deleted from the capture folder.
+
+Starting a recording pauses the mover within a fraction of a second; an
+interrupted copy picks up from its `.part` file next time. Recordings and
+pictures move (SER, FITS, AVI, PNG, TIFF, JPEG), with any file named after
+one of them (its `_quality.txt`, `.replay.csv`). Logs the app keeps adding to
+stay, and so does the moon map's own `MoonMap_` folder. A file already in the
+archive under the same name but with different contents is reported and left
+alone, never overwritten. If the archive folder is on the same drive as the
+capture folder the mover stays off and says so.
+
+**What to keep** is yours to choose, with `ArchiveKeep`:
+
+- `ArchiveKeep=all` (the default): every raw frame is kept.
+- `ArchiveKeep=best 25` (any number from 1 to 90): each SER is ranked with
+  the quick-look stacker's sharpness score, and the archive gets
+  `<name>_best25.ser`, the best 25% of frames in recording order with their
+  own timestamps, and `<name>_best25_stack.fits`, a 16-bit stack of them,
+  unsharpened. The full recording is then deleted. A SER that cannot be
+  ranked is kept whole: under 50 frames, under 80% of frames with a planet
+  found, or no clear disc in the best frame (a cloud-out). Lunar surface
+  runs are usually in that group.
+
+Every action is a line in `RadukCapture-mover-ledger.csv` in the archive
+folder (what moved, where, the hash, frames in and kept) and an `[ARCHIVE]`
+line in the log. To try it by hand first, `RadukCapture.exe --tool tier_move
+<capture folder> <archive folder> --dry-run` says what one pass would do and
+touches nothing; without `--dry-run` it does it. `--keep "best 25"` and
+`--min-age 0` work there too. It refuses two folders on the same drive.
+
+The read-back may come from Windows' file cache rather than the drive
+itself, so it proves what Windows accepted, not that the drive kept it.
 
 ## Emulator test switches
 
@@ -3668,6 +3750,10 @@ real site is stored. Most of it is written for you.
 | `ShowAlignHelper` | `0` suppresses the align helper. |
 | `ShowReadinessCheck` | `0` suppresses the readiness dialog (the log line remains). |
 | `FilterName` | Filter fitted to the camera. One of the presets, or your own label. |
+| `ArchiveFolder` | Phase 183.7: a folder on your big, slower drive. Finished recordings move there from the capture folder, verified before the original is deleted (see *Moving recordings to the archive drive*). Empty (default): off. |
+| `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
+| `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |
+| `QuickStackPercent` | Phase 183.2b: the share of frames PLAY's QUICK STACK keeps, 1 to 100. Default 25. |
 | `NightVision` | `1` restores night vision at launch. |
 | `AdvisoryEnabled` | `1` turns on occasional AI advice (`W`). |
 | `AdvisoryIntervalS` | Seconds between advice checks; 30-3600, default 180. |
@@ -4029,7 +4115,8 @@ un-soak.ps1` runs the emulator for hours through GoTo, lock, autofocus and runs,
 | 3.3.91 | 174 (2026-11-23's false SUCCESS) | **Autofocus no longer reports SUCCESS without finding focus.** On 2026-11-23 a sweep saw a peak on its outward pass only, the fine pass could not bracket focus twice, and the routine kept the one-sided peak and reported SUCCESS (+0.4%) about 11,000 steps from focus. Now, when the fine pass gives no result, the coarse peak is kept only if both passes of the sweep saw it; otherwise the sweep fails with *Focus not found*, the focuser goes back to where it started, and a sequence counts it as a failed sweep. |
 | 3.3.92 | the owner's request, 2026-11-28 | **A GoTo no longer moves the focuser.** A GoTo loads the target's profile, and the profile used to drive the focuser to its saved position: a number from whichever night it was saved (on 2026-11-23, Saturn's was 168,665 and the Moon's 179,746, against a real focus near 170,923). On this train every planet, the Moon and the stars focus at the same place, so the jump only ever took a focused rig out of focus. A GoTo now applies the profile's camera settings, frame and tracking mode and leaves the focuser where it is; the log says `focuser left at N`. LOAD on a profile still moves the focuser to its saved position. rig.ini `GoToMovesFocuser=1` brings the old behaviour back. |
 | 3.3.93 | 176 (plan) | Nothing changes in the app. The plan for GoTos that are still right hours after an ALIGN is written: a record of every GoTo and sync first, then precession to the date, a pointing model fitted in the mount's own alt/az from several aligns, and a check of the hand control's clock and site. |
-| 3.3.167 | 196.0 fix (the owner's first import, 2026-12-05) | **The telemetry importer finds captures wherever they were written.** The first import on StarMachine found only one real-rig night, because it searched just `D:\RadukCapture\captures` and older nights were saved elsewhere. Now every recording named in a real-rig session log is looked for where the log says it was written (any drive or folder, under its WinJUPOS name too). One whose sidecars are gone still becomes a run from the log alone, with its time, frames, drops and length. The summary lists how many recordings the logs name and the folders they went to. Skipped focus and pointing rows now say whether they fell in an emulator session or in no session log. `--captures` (repeatable) still adds folders by hand, e.g. `--captures D:\RadukCapture\captures --captures S:\Captures`. A capture folder on a different drive from the data root no longer stops the import with "path is on mount 'S:'": its rows are named by full path. Recordings in a `Darks` folder (or named `Dark_...`) are stored with frame type Dark and left out of the sky-night count, including ones an earlier import stored untyped. Folders that differ only in letter case (`s:\captures`, `S:\Captures`) are listed once. Gated by `telemetry_import.py --self-test`. |
+| 3.3.171 | 196.0 fix (the owner's first import, 2026-12-05) | **The telemetry importer finds captures wherever they were written.** The first import on StarMachine found only one real-rig night, because it searched just `D:\RadukCapture\captures` and older nights were saved elsewhere. Now every recording named in a real-rig session log is looked for where the log says it was written (any drive or folder, under its WinJUPOS name too). One whose sidecars are gone still becomes a run from the log alone, with its time, frames, drops and length. The summary lists how many recordings the logs name and the folders they went to. Skipped focus and pointing rows now say whether they fell in an emulator session or in no session log. `--captures` (repeatable) still adds folders by hand, e.g. `--captures D:\RadukCapture\captures --captures S:\Captures`. A capture folder on a different drive from the data root no longer stops the import with "path is on mount 'S:'": its rows are named by full path. Recordings in a `Darks` folder (or named `Dark_...`) are stored with frame type Dark and left out of the sky-night count, including ones an earlier import stored untyped. Folders that differ only in letter case (`s:\captures`, `S:\Captures`) are listed once. Gated by `telemetry_import.py --self-test`. |
+| 3.3.168 | 183.7, 183.2a | **Recordings can move to a bigger, slower drive on their own, checked before anything is deleted.** Set `ArchiveFolder` in `rig.ini` to a folder on your big drive (on StarMachine, a folder on S:) and keep capturing to the fast drive. Once a minute, while nothing is recording and the write buffer is empty, recordings older than `ArchiveAfterMinutes` (30) are copied to the same place under the archive folder, read back from both drives and compared (size, a 64-bit hash, and for a SER its frame count), and only then deleted from the fast drive. Starting a recording pauses the mover within a fraction of a second; a plain copy picks up where it left off. A file already in the archive with the same name but different contents is reported and left alone. `ArchiveKeep=best 25` keeps the best 25% of each SER (ranked by the quick-look stacker's score) as `<name>_best25.ser` plus `<name>_best25_stack.fits`, a 16-bit stack of them, and deletes the full recording; a SER it cannot rank (short, cloud-out, no clear disc) is kept whole. The default, `ArchiveKeep=all`, keeps every frame. Every action is a line in `RadukCapture-mover-ledger.csv` in the archive folder and an `[ARCHIVE]` line in the log. `--tool tier_move <fast> <slow> [--keep ...] [--dry-run]` runs one pass by hand. Not yet tested on the rig. Gated by `tier_mover`. **QUICK STACK's engine (183.2a):** `--tool quick_stack <file.ser> --percent 25` ranks every frame of a finished SER, lines the best 25% up on the best frame to a fraction of a pixel (by the disc, then correlation; correlation alone for the Moon or Sun filling the frame) and writes a 16-bit FITS stack, a CSV of every frame and a preview. **QUICK STACK in PLAY (183.2b):** the PLAY window's QUICK STACK button (or `Q`) does the same while you keep looking, shows `STACKING n%`, then shows the stack (`V` switches back to the frames) and saves it beside the recording, with your master dark applied when it matches; `QuickStackPercent` in `rig.ini` (25). Gated by `quick_stack`. |
 | 3.3.166 | rescore follow-up | Nothing changes in the app. The October report links the 2026-12-05 rescore; the rescore notes that phase 183.1 made the live stack 16-bit with sub-pixel shifts, wavelets and SAVE (written, untested); the wiki comparison's live-stacking row says the same. |
 | 3.3.164 | code of conduct | Nothing changes in the app. The repository gains `CODE_OF_CONDUCT.md` (the Contributor Covenant 2.0, written by the owner in PR 290), so anyone who joins the project knows the rules and where to report a problem. |
 | 3.3.160 | wiki publish fix | Nothing changes in the app. `wiki\publish-wiki.bat` no longer takes over or hangs the console. Its `git diff --stat` summary used to start git's pager (`less`) in an interactive cmd window, which sat at a `:` prompt and, when interrupted, left the window broken; every git call that can page now runs with `--no-pager`. Git's terminal username and password prompt is always off, so a push without stored credentials fails with a message saying how to sign in instead of waiting forever. The new `--no-prompt` option also turns off Git Credential Manager's sign-in window, for runs from Claude Code or any other captured shell. An unknown option is now an error. `publish-wiki.sh` gets the same pager and prompt rules. Not yet run on Windows. |
