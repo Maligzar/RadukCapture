@@ -501,7 +501,7 @@ tests\run-tests.bat && build_all.bat
 ```
 
 The CMake floor is 3.21. Below 4.2, Kitware's builds need `-G Ninja`.
-`src/Version.h` is the single source of the version number. Launch the emulator
+`src/Version.h` holds MAJOR and MINOR; CMake counts PATCH from git (master's first-parent commits), so no pull request edits a version. Launch the emulator
 from PowerShell or `cmd`; Git Bash rewrites `/switches` into paths, which also
 breaks the AutoStakkert command line.
 

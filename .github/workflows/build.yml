@@ -21,29 +21,23 @@ jobs:
     # passed all 144 and was then cancelled at 60:00 in the file checks.
     timeout-minutes: 90
     steps:
+      # Full history: PATCH is counted from master's first-parent commits
+      # (src/Version.h, CMakeLists.txt). A depth-1 clone would build as
+      # x.y.0+shallow.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      # Every pull request bumps src/Version.h (the owner's rule,
-      # 2026-11-12; see that file). It said so for months and the number
-      # did not move through about seventy merges, so it is checked here.
-      - name: Version bumped
+      # 2026-12-05: no pull request writes a version any more. Until 3.3.166
+      # each one bumped src/Version.h and added a numbered row to the Help's
+      # Phase History, so every merge conflicted every other open PR and sent
+      # it back through this two-hour job. Now PATCH comes from git and a PR
+      # adds docs/phase-history/<phase>-<slug>.md; this refuses the old way.
+      # On a pull request the checkout is GitHub's merge commit, so HEAD^1
+      # is the base branch as it is now.
+      - name: No hand-written versions
         if: github.event_name == 'pull_request'
-        shell: pwsh
-        run: |
-          git fetch --depth=1 origin "${{ github.base_ref }}"
-          function Ver([string]$t) {
-            if ($t -match 'RADUK_VERSION_A\s+"(\d+)\.(\d+)\.(\d+)"') {
-              return [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
-            }
-            throw "RADUK_VERSION_A not found in src/Version.h"
-          }
-          $base = Ver ((git show "origin/${{ github.base_ref }}:src/Version.h") -join "`n")
-          $head = Ver (Get-Content src/Version.h -Raw)
-          if ($head -le $base) {
-            Write-Host "::error file=src/Version.h::Version $head is not above $base on ${{ github.base_ref }}. Every PR bumps PATCH (a release milestone bumps MINOR): see src/Version.h."
-            exit 1
-          }
-          Write-Host "Version $base -> $head"
+        run: python tools/phase_history.py --pr-guard "HEAD^1"
 
       # Phase 149.0b: ZWO's names stay inside the ZWO backend (src/core/ASI*)
       # and the emulator of it, so a second camera backend never finds the
@@ -115,6 +109,9 @@ jobs:
       # history; a PR that changes those regenerates it in the same PR.
       - name: Feature status table is current
         run: |
+          python tools/app_version.py --self-test
+          python tools/phase_history.py --self-test
+          python tools/phase_history.py --check
           python tools/feature_table.py --self-test
           python tools/feature_table.py --check
           python tools/report_confirm.py --self-test
@@ -153,6 +150,7 @@ jobs:
       - name: Emulator build
         run: |
           cmake -S . -B build_emu -DRADUK_EMULATOR=ON
+          python tools/app_version.py --expect build_emu/RadukVersion.txt
           cmake --build build_emu --config Release
 
       - name: Hardware build

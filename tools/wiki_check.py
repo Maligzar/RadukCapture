@@ -276,9 +276,16 @@ def git(*args):
 
 
 def app_version(root):
-    with open(os.path.join(root, "src", "Version.h"), encoding="utf-8") as fh:
-        m = re.search(r'RADUK_VERSION_A\s+"([^"]+)"', fh.read())
-    return m.group(1) if m else "unknown"
+    """The version counted from git, as the build counts it (tools/app_version.py)."""
+    sys.path.insert(0, os.path.join(root, "tools"))
+    try:
+        import app_version as av
+        number, tag, _ = av.compute(root)
+        return number + tag
+    except (ImportError, OSError, SystemExit):
+        return "unknown"
+    finally:
+        sys.path.pop(0)
 
 
 def pin_links(text, ref):

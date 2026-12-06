@@ -35,7 +35,7 @@ The recordings aren't in the bundle, but this is the capture PC, so the paths in
 - The app is the instrument; Dash is a remote and a test harness (the owner's rule, 2026-11-21). Don't propose anything that makes Dash do what the app can't.
 - No camera model, resolution or plate scale in code (Phase 149).
 - Nothing may need the internet (rule 7).
-- Every pull request bumps the PATCH in `src/Version.h` and adds its row to the Phase History in `RadukCapture-Help.md`. Do both only if you change code.
+- No pull request writes a version number: PATCH is counted from git when the app is built. If you change code, add one file `docs/phase-history/<phase>-<slug>.md` holding one row, `| next | <phase> | <what changed> |`; do not edit `src/Version.h` or the Phase History table (`tools/phase_history.py` explains).
 - **Commit on the branch you are on, and push it.** Then open a **draft** pull request against `master`, with `findings.md` as its body: run `gh pr create --draft --base master --title "Night {NIGHT}: findings" --body-file field-results/{NIGHT}/findings.md` if `gh` is available. Otherwise push, and say in your last message that the pull request still needs opening.
 - **Never merge, approve, or push to `master`.** The owner reviews and merges.
 - If the bundle is empty or the run never started, write that in `findings.md`, push it, and stop.
