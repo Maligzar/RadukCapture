@@ -479,6 +479,18 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                     : Theme::NV(Theme::Rgb::TEXT_DIM)); // --dim
                 HBRUSH hTgtBg = Theme::Brush(Theme::Rgb::DEEP);
                 return (LRESULT)hTgtBg;
+            } else if (const int uid = GetDlgCtrlID(ctrl);
+                       uid >= ID_LBL_USB_FIRST && uid < ID_LBL_USB_FIRST + kUsbLines &&
+                       ctrl == self->m_lblUsb[uid - ID_LBL_USB_FIRST]) {
+                // Phase 197.0: a USB line's tone. Caution and bad are the
+                // colours 132.3 kept for exactly that; most lines stay dim.
+                const int k = uid - ID_LBL_USB_FIRST;
+                const int tone = k < (int)self->m_usbLines.size() ? self->m_usbLines[k].second : 0;
+                SetTextColor(hdc, Theme::NV(tone == 4 ? Theme::Rgb::RED
+                                          : tone == 3 ? Theme::Rgb::AMBER
+                                          : tone == 2 ? Theme::Rgb::GREEN
+                                          : tone == 1 ? Theme::Rgb::TEXT
+                                          :             Theme::Rgb::TEXT_DIM));
             } else if (it != self->m_ctrlSection.end()) {
                 // Phase 132.3: a section's labels no longer wear its
                 // colour. Camera cyan, focuser amber and mount green were
@@ -767,6 +779,16 @@ bool ControlPanel::Create(HWND mainHwnd,
             {ID_RADIO_TIME, "panel.limit_time"}, {ID_EDIT_LIMIT_TIME, "panel.limit_time"},
             {ID_EDIT_GATE_THRESHOLD, "panel.gate_threshold"}, {ID_BTN_GATE_ENABLE, "panel.gate"},
             {ID_BTN_RECORD, "panel.record"},
+            // Phase 197.0: every USB line has the same tip.
+            {ID_LBL_USB_FIRST + 0, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 1, "panel.usb_telemetry"},
+            {ID_LBL_USB_FIRST + 2, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 3, "panel.usb_telemetry"},
+            {ID_LBL_USB_FIRST + 4, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 5, "panel.usb_telemetry"},
+            {ID_LBL_USB_FIRST + 6, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 7, "panel.usb_telemetry"},
+            {ID_LBL_USB_FIRST + 8, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 9, "panel.usb_telemetry"},
+            {ID_LBL_USB_FIRST + 10, "panel.usb_telemetry"}, {ID_LBL_USB_FIRST + 11, "panel.usb_telemetry"},
+            {ID_LBL_USB_FIRST + 12, "panel.usb_telemetry"}, {ID_LBL_USB_FIRST + 13, "panel.usb_telemetry"},
+            {ID_LBL_USB_FIRST + 14, "panel.usb_telemetry"}, {ID_LBL_USB_FIRST + 15, "panel.usb_telemetry"},
+            {ID_LBL_USB_FIRST + 16, "panel.usb_telemetry"}, {ID_LBL_USB_FIRST + 17, "panel.usb_telemetry"},
         };
         m_tips.Create(m_panelHwnd, GetPrivateProfileIntA("Rig", "Tooltips", 1,
                           raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
@@ -2130,6 +2152,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_btnAutofocus   = m_lblAFStatus     = nullptr;
     m_lblADCStatus   = nullptr;
     m_btnAEAuto      = m_lblAEStatus     = nullptr;
+    for (HWND& h : m_lblUsb) h = nullptr;
     m_lblMountRA = m_lblMountDec = m_lblMountTrack = m_lblMountControl = nullptr;
     m_lblMountAz = m_lblMountAlt = m_lblMountHA = m_lblMountConnected = nullptr;
     m_btnTracking = m_btnPark = m_btnMountStop = nullptr;
@@ -2413,6 +2436,27 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
         y += BH + 2;
     }
     } // end Camera
+
+    // ── USB ── phase 197.0 ────────────────────────────────────────
+    // The owner, 2026-12-05: what is plugged in, into what, what controls
+    // it, and whether it is causing trouble. The text comes from
+    // core/UsbTelemetry.h through SetUsbLines once a second; these are
+    // plain labels so the panel's scroll, tabs and night vision apply.
+    secC("USB", Section::Usb);
+    if (InTab(Section::Usb)) {
+        for (int i = 0; i < kUsbLines; ++i) {
+            const wchar_t* t = i < (int)m_usbLines.size() ? m_usbLines[i].first.c_str()
+                             : i == 0 ? L"USB: looking at what is plugged in..." : L"";
+            m_lblUsb[i] = MakeLabel(t, x, y, w, SH, ID_LBL_USB_FIRST + i);
+            // One line each, cut with "..." rather than wrapped out of sight.
+            SetWindowLongPtrW(m_lblUsb[i], GWL_STYLE,
+                (GetWindowLongPtrW(m_lblUsb[i], GWL_STYLE) & ~(LONG_PTR)SS_TYPEMASK) |
+                SS_LEFTNOWORDWRAP | SS_ENDELLIPSIS);
+            TagControl(m_lblUsb[i], Section::Usb);
+            y += SH;
+        }
+        y += 4;
+    }
 
     // ── FOCUSER ───────────────────────────────────────────────────
     secC("FOCUSER", Section::EAF);
