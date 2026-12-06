@@ -265,20 +265,20 @@ and warns; the observer unwinds.
 ## Where the version is declared
 
 **MAJOR and MINOR in `src/Version.h`; PATCH counted from git** (from
-2026-12-05, after 3.3.166; the count starts at 3.3.169, above
-numbers open PRs had already claimed).
+2026-12-06, after 3.3.172, the last number written by hand; the count
+starts at 3.3.173).
 
 ```c
 #define RADUK_VERSION_MAJOR     3
 #define RADUK_VERSION_MINOR     3
-#define RADUK_PATCH_ZERO_COUNT  264
+#define RADUK_PATCH_ZERO_COUNT  263
 ```
 
 PATCH is the number of commits on `master`'s first-parent line, minus
 `RADUK_PATCH_ZERO_COUNT`. Every merge adds one first-parent commit, so every
 merged pull request still gets its own, higher number, which was the owner's
 rule of 2026-11-12. What changed is that no pull request writes it. Until
-3.3.166 each PR bumped a literal in `Version.h` and added a numbered row to
+3.3.172 each PR bumped a literal in `Version.h` and added a numbered row to
 the Help's Phase History; two open PRs always conflicted on both, and each
 merge sent every other PR back through the two-hour Windows CI.
 

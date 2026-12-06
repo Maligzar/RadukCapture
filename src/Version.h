@@ -40,9 +40,9 @@
 #define RADUK_VERSION_MAJOR     3
 #define RADUK_VERSION_MINOR     3
 // master's first-parent commit count when PATCH was 0. At the switch master
-// had 432 (3.3.166, written by hand) and open PRs had claimed up to 3.3.168,
-// so counting starts above those: 432 - 264 = 168, and the next merge is 3.3.169.
-#define RADUK_PATCH_ZERO_COUNT  264
+// had 435 (3.3.172, the last written by hand), so counting starts above it:
+// 435 - 263 = 172, and this switch itself merges as 3.3.173.
+#define RADUK_PATCH_ZERO_COUNT  263
 
 // CMake writes RadukBuildVersion.h (in the build directory) with
 // RADUK_VERSION_PATCH, RADUK_VERSION_A/_W, RADUK_BUILD_A/_W and

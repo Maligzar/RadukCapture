@@ -66,6 +66,8 @@ $Tests = @(
     @{ Name = "tool_runner";     Sources = @() }
     @{ Name = "stack_replay";    Sources = @() }
     @{ Name = "live_stack";      Sources = @() }
+    @{ Name = "tier_mover";      Sources = @() }
+    @{ Name = "quick_stack";     Sources = @() }
     @{ Name = "feature_confirm"; Sources = @() }
     @{ Name = "text_fit";        Sources = @() }
     @{ Name = "handback_watch";  Sources = @() }
@@ -113,6 +115,7 @@ $Tests = @(
     @{ Name = "focus_replay"; Sources = @() }
     @{ Name = "focus_temp_model"; Sources = @() }
     @{ Name = "telemetry"; Sources = @() }
+    @{ Name = "usb_telemetry"; Sources = @() }   # phase 197.0
     @{ Name = "screen_rotation"; Sources = @() }
     @{ Name = "problem_report"; Sources = @() }
     @{ Name = "mutual_events";     Sources = @() }

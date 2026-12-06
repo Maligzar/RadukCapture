@@ -278,7 +278,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Status | Phases |
 |---|---|
 | Rig-tested | 1 |
-| Emulator-tested | 56 |
+| Emulator-tested | 57 |
 | Written, untested | 34 |
 | Planned | 13 |
 
@@ -287,6 +287,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 197 | USB telemetry: what is plugged in, where, and whether it causes trouble | Emulator-tested | NEW | gated 1, written 1 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 2 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Emulator-tested | NEW | gated 2 |
 | 194 | Focus by ear | Emulator-tested | NEW | gated 1 |
@@ -300,7 +301,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 186 | Retro-record: the last minutes kept in RAM | Emulator-tested | NEW | gated 1 |
 | 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested | NEW | gated 1, written 1 |
 | 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested | NEW | gated 2 |
-| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested | NEW | gated 2, written 2 |
+| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested | NEW | gated 3, written 4 |
 | 182 | RUNS that know when to stop, started from GoTo | Emulator-tested | NEW | gated 1, written 1 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested | NEW | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
