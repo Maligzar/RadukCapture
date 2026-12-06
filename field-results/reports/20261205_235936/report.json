@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261205_235936","night":"20261205","app":"3.3.166","stage":"alpha","emulator":false,
+"description":"tracking failing for Uranus",
+"state":{
+ "target":"Uranus",
+ "profile":"Uranus",
+ "camera":"open",
+ "exposure":"11.82 ms, gain 378",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.0 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"183316",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"SEARCHING",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
