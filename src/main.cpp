@@ -8909,7 +8909,41 @@ static int RunApp(bool useEmulator) {
         h.snapshot = [&](raduk::core::RunsSnapshot& r) { runsSnapshot(r); };
         // 2026-12-06: RUNS refocuses by a trim round where the focuser is,
         // held near the baseline (core/FocusTrim.h), never by a sweep.
-        h.focusAround = [&](int centre) { core.afCtl.StartTrim(centre); };
+        // Phase 198.2: in REFINE mode (AutofocusMode=refine, the default)
+        // the in-run keeper instead: a look between runs, a micro move only
+        // when sharpness has dropped with the light unchanged and the
+        // drift is past half a focus zone, at most 100 steps a sequence.
+        h.focusAround = [&](int centre) {
+            if (!core.afCtl.RefineMode()) { core.afCtl.StartTrim(centre); return; }
+            raduk::core::AutofocusParams ap = autofocus.Params();
+            ap.keeper = raduk::core::refine::KeeperConfig{};
+            // The temperature model for this target, used only when confident.
+            namespace ft = raduk::core::focustemp;
+            std::string text;
+            {
+                std::lock_guard<std::mutex> lk(focusFileMx);
+                const std::string path = raduk::core::Paths::Logs() + "\\focus_history.jsonl";
+                if (FILE* hf = fopen(path.c_str(), "rb")) {
+                    char buf[65536]; size_t n;
+                    while ((n = fread(buf, 1, sizeof(buf), hf)) > 0) text.append(buf, n);
+                    fclose(hf);
+                }
+            }
+            const std::string target = profiles.Active() ? profiles.Active()->name : std::string();
+            const ft::Fit tf = ft::FitPoints(ft::KeyOf(target, raduk::core::RigConfig::Get().filterName),
+                                             ft::PointsFromHistory(text));
+            if (tf.ok && tf.confident && std::isfinite(tf.slope)) {
+                ap.keeper.slopeConfident = true;
+                ap.keeper.slopeStepsPerC = tf.slope;
+                const double span = (std::isfinite(tf.tMax) && std::isfinite(tf.tMin)) ? (std::max)(1.0, tf.tMax - tf.tMin) : 5.0;
+                ap.keeper.slopeSigma = std::isfinite(tf.scatter) ? tf.scatter / span : std::fabs(tf.slope) * 0.5;
+            }
+            autofocus.SetParams(ap);
+            Log("[KEEP] temperature model for %s: %s\n", target.c_str(),
+                ap.keeper.slopeConfident ? (std::to_string(tf.slope) + " steps/C, confident").c_str()
+                                         : (tf.ok ? ("not used, " + tf.why).c_str() : ("none, " + tf.why).c_str()));
+            core.afCtl.StartKeep(centre);
+        };
         h.moveFocuser = [&](int pos) {
             if (!focuser.IsOpen() || !focuser.MoveTo(pos))
                 Log("[RUNS] could not move the focuser back to %d: %s\n", pos, focuser.LastRefusal().c_str());

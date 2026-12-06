@@ -465,8 +465,10 @@ public:
     float GetTemperature() const override {
         // Stable temperature with minor noise — realistic for a focuser
         float noise = ((m_tempTick.load() % 10) - 5) * 0.02f;
-        return 18.3f + noise;
+        return m_tempBase.load() + noise;
     }
+    // Phase 198.2: a cooling night, for the in-run keeper's tests.
+    void SetSimulatedTemperature(float c) { m_tempBase.store(c); }
 
     // ── Info ───────────────────────────────────────────────────
 
@@ -538,6 +540,7 @@ private:
     mutable ApproachSequencer m_approach;
     std::atomic<double> m_optic{166500.0};
     int                 m_slackHalf = 0;
+    std::atomic<float>  m_tempBase{18.3f};   // phase 198.2
     mutable std::mutex  m_mutex;
     // Phase 161.0a.
     mutable MoveLedger  m_ledger;

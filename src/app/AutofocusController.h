@@ -168,6 +168,39 @@ public:
         }
     }
 
+    // Phase 198.2: RUNS' in-run focus keeper, in place of the trim when
+    // AUTO FOCUS is in REFINE mode. Exposure is the run's and is held.
+    // One look (and at most one micro move or micro-REFINE) between runs.
+    void StartKeep(int baseline) {
+        if (!m_focuser.IsOpen()) { Status("No focuser connected"); NotStarted(); return; }
+        if (!m_focuser.PositionTrusted()) {
+            const std::string why = m_focuser.TrustProblem();
+            Status("Focus keeper not started: " + why);
+            Line("[KEEP] Not started: " + why + "\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+            return;
+        }
+        int pos = 0;
+        if (!m_focuser.TryGetPosition(pos)) {
+            Status("The focuser's position could not be read: keeper not started");
+            Line("[KEEP] Not started: the focuser's position could not be read\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+            return;
+        }
+        m_centreNext = -1;
+        if (m_hooks.running) m_hooks.running(true);
+        Status("Keeping focus between runs, exposure held");
+        if (!m_af.StartKeep(pos, baseline)) {
+            if (m_hooks.running) m_hooks.running(false);
+            Status("Focus keeper could not start");
+            Line("[KEEP] Not started: the routine refused (already running, or no focuser)\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+        }
+    }
+
     // Phase 161.3: CALIBRATE FOCUS. The same way in as autofocus (AE on,
     // settled, then held), because auto-exposure is part of anything
     // that sweeps the focuser; what starts when AE is done is the

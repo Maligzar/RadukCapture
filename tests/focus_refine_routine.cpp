@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <mutex>
 #include <random>
 #include <string>
 #include <thread>
@@ -116,6 +117,89 @@ static Run Refine(const Case& c) {
     return out;
 }
 
+// ── Phase 198.2: the keeper over a sequence ─────────────────────
+// One focuser and one routine across several looks, as RUNS calls it
+// between runs. The world: true focus (steps from the mirror as found),
+// the light (1.0 normal), the focuser's temperature.
+struct World { std::atomic<int> focus{0}; std::atomic<double> light{1.0}; };
+struct Keeper {
+    EAFFocuser f; AutofocusRoutine af; World w; int home = 0, baselinePos = 0;
+    std::atomic<bool> feed{true}, done{false}; AFResult res; std::thread feeder;
+    std::vector<std::string> log; std::mutex lm;
+    explicit Keeper(const refine::KeeperConfig& kc) {
+        f.Open(0); f.SetMaxTravel(0); f.SetApproachBacklash(1500); f.SetApproachDirection(+1);
+        const int at = f.GetPosition();
+        f.MoveToDirect(at - 2000); for (int i = 0; i < 4000 && f.IsMoving(); ++i) Ms(2);
+        f.MoveToDirect(at);        for (int i = 0; i < 4000 && f.IsMoving(); ++i) Ms(2);
+        home = f.GetOpticalPosition();
+        f.TryGetPosition(baselinePos);
+        af.SetFocuser(&f);
+        AutofocusParams p; p.settleMs = 15; p.backlash = 200; p.overshoot = 1500; p.finalDir = 1;
+        p.fineFrames = 20; p.refineZoneSteps = kZone; p.refineZoneSource = "test"; p.refineCap = 100; p.keeper = kc;
+        af.SetParams(p);
+        af.SetLogger([this](const char* s) { std::lock_guard<std::mutex> lk(lm); log.push_back(s); });
+        af.SetOnComplete([this](AFResult r) { res = r; done.store(true); });
+        feeder = std::thread([this] {
+            std::mt19937 rng(99);
+            std::normal_distribution<double> seeing(1.0, 0.04);
+            while (feed.load()) {
+                const double d = (f.GetOpticalPosition() - home - w.focus.load()) / (2.5 * kZone);
+                const double L = w.light.load();
+                const int peak = (int)std::lround(L * (150.0 + 50.0 / (1.0 + d * d)));
+                af.SubmitSharpness((float)(50.0 / (1.0 + d * d)), true, peak);
+                if (af.WantsFastScores())
+                    af.SubmitFastScore((float)((0.020 / (1.0 + d * d)) * std::max(0.2, seeing(rng)) * (L < 0.8 ? 0.7 : 1.0)), 0, peak);
+                Ms(2);
+            }
+        });
+    }
+    ~Keeper() { feed.store(false); feeder.join(); f.Close(); }
+    std::string Look() {
+        done.store(false);
+        size_t from; { std::lock_guard<std::mutex> lk(lm); from = log.size(); }
+        int pos = 0; f.TryGetPosition(pos);
+        if (!af.StartKeep(pos, baselinePos)) return "not started";
+        for (int i = 0; i < 6000 && !done.load(); ++i) Ms(10);
+        std::lock_guard<std::mutex> lk(lm);
+        std::string kind;
+        for (size_t i = from; i < log.size(); ++i) if (log[i].rfind("[KEEP] ", 0) == 0 && log[i].find(": ") != std::string::npos) kind = log[i];
+        return kind;
+    }
+    int Mirror() { return f.GetOpticalPosition() - home; }
+};
+
+static void KeeperTests() {
+    std::printf("\n7. The in-run keeper (phase 198.2)\n");
+    {
+        refine::KeeperConfig kc;   // no confident temperature model
+        Keeper k(kc);
+        std::string r = k.Look();
+        Check(r.find("[KEEP] baseline") == 0, "the first look of a sequence records the picture to keep", r.substr(0, 90));
+        r = k.Look();
+        Check(r.find("[KEEP] none") == 0 && std::abs(k.Mirror()) <= 1, "nothing changed: no move", r.substr(0, 90));
+        k.w.focus.store(70);   // the tube cooled: focus walked 70 steps out
+        r = k.Look();
+        Check(std::abs(k.Mirror() - 70) <= kZone / 2, "focus walked 70 steps: a micro-REFINE follows it inside half a zone",
+              "mirror " + std::to_string(k.Mirror()) + ": " + r.substr(0, 90));
+        Check(k.af.LastKeep().applied <= 100, "within 100 steps of the baseline", std::to_string((int)k.af.LastKeep().applied));
+        k.w.light.store(0.5);  // cloud
+        const int before = k.Mirror();
+        r = k.Look();
+        Check(k.Mirror() == before && r.find("light") != std::string::npos, "cloud: the light changed, not focus; no move", r.substr(0, 110));
+    }
+    {
+        refine::KeeperConfig kc; kc.slopeConfident = true; kc.slopeStepsPerC = -20; kc.slopeSigma = 2;
+        Keeper k(kc);
+        k.f.SetSimulatedTemperature(12.0f);
+        k.Look();   // baseline at 12 C
+        k.f.SetSimulatedTemperature(9.0f);   // cooled 3 C: the model predicts +60
+        k.w.focus.store(60);
+        const std::string r = k.Look();
+        Check(r.find("[KEEP] micro") == 0, "a confident temperature model: a micro move, no probing", r.substr(0, 100));
+        Check(k.Mirror() > 0 && k.Mirror() <= 30, "at most 30 steps, in the predicted direction", std::to_string(k.Mirror()));
+    }
+}
+
 int main() {
     std::printf("REFINE on the emulated EAF (phase 198.1), zone %d steps\n", kZone);
     CoreLogHook() = [](const char*) {};
@@ -178,6 +262,8 @@ int main() {
         Check(r.Saw("probing again from the other side"),
               "the start reached outward was not the picture as found: it probed again from the other side");
     }
+
+    KeeperTests();
 
     if (g_fail) { std::printf("\nfocus_refine_routine: %d FAILED\n", g_fail); return 1; }
     std::printf("\nfocus_refine_routine: all passed\n");
