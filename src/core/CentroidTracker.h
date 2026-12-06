@@ -347,6 +347,10 @@ public:
     // ── State queries ─────────────────────────────────────────
     bool IsStable()   const { return m_stableCount >= STABLE_FRAMES;  }
     bool IsDwellMet() const { return m_dwellCount  >= DWELL_FRAMES;   }
+    // 2026-12-06: the guide error, smoothed over the last few corrections
+    // (arcsec; huge before the first). IsDwellMet stops counting once the
+    // lock is made, so this is what says a held lock is still centred.
+    float GuideErrArcsec() const { return m_errEmaAs.load(); }
     int  StableCount() const { return m_stableCount; }
     int  DwellCount()  const { return m_dwellCount;  }
 
@@ -480,6 +484,7 @@ private:
     std::atomic<float>           m_zenithDeg{87.0f};    // phase 175.3
     std::atomic<unsigned>        m_handBacks{0};        // phase 175.1    // the model against the calibration, once per calibration
     std::atomic<bool>            m_calSuccess{false};
+    std::atomic<float>           m_errEmaAs{1e9f};      // 2026-12-06: smoothed guide error
     int                          m_calParity = 0;       // 2026-12-06: +1/-1 from a good calibration, 0 unknown
     std::atomic<float>           m_driftRA{0.0f};
     std::atomic<float>           m_driftDec{0.0f};

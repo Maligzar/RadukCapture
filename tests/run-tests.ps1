@@ -63,6 +63,7 @@ $Tests = @(
     @{ Name = "meridian_slack"; Sources = @() }
     @{ Name = "jupiter_sanity"; Sources = @() }
     @{ Name = "ini_keep"; Sources = @() }
+    @{ Name = "track_learn"; Sources = @() }
     @{ Name = "focus_trim"; Sources = @() }
     @{ Name = "precession";      Sources = @() }
     @{ Name = "pointing_record"; Sources = @() }
