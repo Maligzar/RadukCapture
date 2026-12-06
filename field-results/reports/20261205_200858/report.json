@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261205_200858","night":"20261205","app":"3.3.166","stage":"alpha","emulator":false,
+"description":"When IO run Quick Align the first time the mount is pointed North and is level on the horizon.  Therefore the app should know where North is and where level on the horizon is.  I should be able to see this by either looking at the mount control or by looking at the main view panel.  both should indicate at all times the exact direction that the telescope is pointing.  Thios will also help measure when alignment drift from quick align is happening.  ",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"6.17 ms, gain 307",
+ "frame":"640x480 16-bit",
+ "capture":"160.4 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"182330",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"SEARCHING",
+ "sky run":"refused",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini"]
+}
