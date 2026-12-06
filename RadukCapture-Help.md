@@ -983,6 +983,16 @@ the rest:
    control: the lock re-sends the axis rates every quarter second, so a hand
    control press is undone.
 
+**Near the meridian** (since 2026-12-06) the altitude rate falls through zero
+and the altitude gears float in their slack. While an axis turns slower than
+5 "/s, the lock corrects it more gently: errors under 3" are left, the motor
+is not reversed more than once in 4 seconds, and the slow-acting part of the
+correction runs at a quarter speed unless the planet has stayed off to one
+side for 15 seconds. Calibration takes up the slack with a short move before
+it measures that axis, and an altitude response cut short by the slack is
+given the size the plate scale says it must have (`[CAL] alt response ...` in
+the log). Not yet sky tested (clear-night item 79).
+
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
 acknowledge a tracking command but do not answer the mode query right after

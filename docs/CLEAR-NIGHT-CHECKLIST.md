@@ -1591,3 +1591,20 @@ the bench already showed, so the night only has to confirm it. The plan is
     within about 1,000. Then `FocuserBacklashSteps=<the slack>` goes in
     rig.ini, and the one-sided overshoot and the RUNS trim's take-up are
     set from it (the follow-on change waits for this figure).
+79. **PLANET LOCK holds through the meridian at 69 degrees** (added
+    2026-12-06). On 2026-12-06 the lock on Jupiter and Mars failed four
+    times within 25 minutes of the meridian: the altitude error swung
+    back and forth and grew until the lock was abandoned, and two
+    calibrations failed with "an offset barely moved the planet". The
+    cause was the altitude gears floating in their slack while the
+    altitude rate passed through zero. Start PLANET LOCK on a planet
+    about 30 minutes before it crosses the meridian (azimuth about 165
+    degrees) and leave it alone until about 30 minutes after. Watch for:
+    `[CAL] alt is slow ... slack taken up` and, if it appears,
+    `[CAL] alt response ... given its full size` or `rebuilt from
+    azimuth`; then `LOCKED err` lines. Pass: the lock is still held at
+    the end and `LOCKED err` stays under about 5" most of the time, with
+    no "corrections were making it worse". Send a REPORT either way. If
+    it swings steadily by more than 10", the slack is larger than the
+    change handles (60" or more), and the next step is a jump across the
+    slack at each reversal.

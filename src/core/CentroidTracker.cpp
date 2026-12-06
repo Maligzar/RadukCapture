@@ -682,6 +682,20 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         // 10). The response is stored per +GUIDE_OFFSET_AS all the same.
         const float base = (axis == 0) ? rAz : rAlt;
         const float o = (base >= 0.0f ? 1.0f : -1.0f) * GUIDE_OFFSET_AS;
+        // 2026-12-06: a slow axis (near the meridian, for altitude) floats
+        // in the gears' slack and a step is spent taking it up: 6 px of 196
+        // twice that night. A short move the same way first takes it up;
+        // the step is measured from where that leaves the planet.
+        if (std::fabs(base) < GuideLawParams{}.reverseGuardMinBase) {
+            _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
+            std::this_thread::sleep_for(std::chrono::milliseconds(CAL_PRELOAD_MS));
+            _DriveAxes(mount, rAz, rAlt);
+            if (!_CalSettle(CAL_SETTLE_MS)) return false;
+            if (!_WaitCentroidAvg(CAL_SAMPLES, fromX, fromY)) return false;
+            tFrom = clk::now();
+            CoreLog("[CAL] %s is slow (%.2f \"/s): slack taken up with %d ms first\n",
+                    axis == 0 ? "az" : "alt", base, CAL_PRELOAD_MS);
+        }
         _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
         std::this_thread::sleep_for(std::chrono::milliseconds(offMs));
         _DriveAxes(mount, rAz, rAlt);
@@ -709,6 +723,7 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         endX = ax2; endY = ay2; tEnd = tA;
         return true;
     };
+    int parityHere = 0;   // 2026-12-06: this calibration's az x alt sign, if measured
     float ex, ey, e2x, e2y; clk::time_point tE;
     if (!measure(0, b2x, b2y, tB2, ex, ey, e2x, e2y, tE))
         return finish(false, "azimuth measurement failed or aborted");
@@ -716,6 +731,29 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     if (!measure(1, e2x, e2y, tE, nx, ny, n2x, n2y, tN))
         return finish(false, "altitude measurement failed or aborted");
 
+    // 2026-12-06: an altitude response cut short by slack would make the
+    // loop too fierce, or fail outright; given its expected size, or
+    // rebuilt from azimuth by the rig's parity (GuideLaw.h RepairAltResponse).
+    {
+        const float scale = RigConfig::Get().plateScaleArcsecPx;
+        if (scale > 0.0f) {
+            const float expect = GUIDE_OFFSET_AS / 1000.0f / scale;   // px per ms
+            const float mx = nx, my = ny;
+            const AltRepair rep = RepairAltResponse(ex, ey, nx, ny, expect, m_calParity);
+            if (rep.changed)
+                CoreLog("[CAL] alt response (%.1f, %.1f) px was %.0f%% of the %.0f px due: %s (%.1f, %.1f) px\n",
+                        mx * offMs, my * offMs, rep.share * 100.0f, expect * offMs,
+                        rep.rebuilt ? "rebuilt from azimuth by the rig's parity as" : "given its full size,",
+                        nx * offMs, ny * offMs);
+            else if (rep.share < kCalAltFullShare)
+                CoreLog("[CAL] alt response was %.0f%% of what was due, and no earlier calibration gives the parity to rebuild it\n",
+                        rep.share * 100.0f);
+            if (!rep.rebuilt) {
+                const int par = CalParity(ex, ey, nx, ny);
+                if (par != 0) parityHere = par;
+            }
+        }
+    }
     const float eMag = std::sqrt(ex*ex + ey*ey) * offMs;
     const float nMag = std::sqrt(nx*nx + ny*ny) * offMs;
     if (eMag < 10.0f || nMag < 10.0f) {
@@ -763,6 +801,7 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         cal.frameW = m_frameW; cal.frameH = m_frameH;          // finding 11
         cal.axisSignAz = m_axisSign[0]; cal.axisSignAlt = m_axisSign[1];
         m_cal = cal;
+        if (parityHere != 0) m_calParity = parityHere;   // 2026-12-06: the rig's sense, for a repair later
     }
 
     const float secOff = offMs / 1000.0f;
@@ -825,6 +864,9 @@ void CentroidTracker::Run() {
     // has been well beyond it.
     AcquisitionStage watchStage = AcquisitionStage::Off;
     auto lastControl  = std::chrono::steady_clock::now();
+    // 2026-12-06: each axis's last command and when it last changed sign,
+    // for the slow-axis rule in GuideLaw.h (the integral lives in m_integAs).
+    GuideAxisState axSt[2];
     auto lastGuideLog = lastControl;
     auto lostSince    = lastControl;
     bool lostReported = false;
@@ -1082,7 +1124,9 @@ void CentroidTracker::Run() {
             GuideLawParams gpAlt = gp;
             if (holding) gpAlt.ki = 0.0f;
             base[0] = m_baseRateAs[0]; base[1] = m_baseRateAs[1];
-            GuideAxisState sa{ m_integAs[0] }, sb{ m_integAs[1] };
+            GuideAxisState& sa = axSt[0];
+            GuideAxisState& sb = axSt[1];
+            sa.integ = m_integAs[0]; sb.integ = m_integAs[1];
             corr[0] = GuideAxisStep(aAz,  base[0], dtc, gp, sa);
             corr[1] = GuideAxisStep(aAlt, base[1], dtc, gpAlt, sb);
             m_integAs[0] = sa.integ; m_integAs[1] = sb.integ;

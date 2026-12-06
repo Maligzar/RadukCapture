@@ -24,6 +24,8 @@
 // Pure; the caller (CentroidTracker's correction thread) holds the state.
 // ============================================================
 
+#include <cmath>
+
 namespace raduk::core {
 
 struct GuideLawParams {
@@ -43,10 +45,36 @@ struct GuideLawParams {
     // cost that has to be paid; losing the lock is not.
     // UNVERIFIED(item 66): a lock held through a meridian crossing on the alt-az mount
     float reverseGuardMinBase = 5.0f;   // "/s; 0 guards always (the law before)
+    // 2026-12-06, 05:02-05:42 at the scope: Jupiter and Mars at 69 deg,
+    // within 25 minutes of the meridian, where the altitude rate was 0.7
+    // to 1.9 "/s. Below reverseGuardMinBase nothing stopped a correction
+    // reversing the motor, and every reversal crossed the gears' slack:
+    // the altitude error swung +-12" growing to +-25" every 25 s, and the
+    // lock was abandoned four times. So, on a slow axis only:
+    //   - a slower integral: one fighting slack at full rate is what turns
+    //     the dead time into a growing swing; it still absorbs a stale
+    //     rate (2026-11-24, Saturn: 10 "/s), only more slowly;
+    //   - a 3" dead band on this axis's error, under the seeing
+    //     (tests/meridian_slack.cpp: 40" of slack held to 2" rms with 3,
+    //     6" with 2; 60" is about 11" with any setting);
+    //   - the motor command may change sign at most once per
+    //     slowMinFlipSec; inside that it stops instead (a stop crosses no
+    //     slack, a reversal does).
+    // A fast axis (the planet away from the meridian) is as before.
+    // UNVERIFIED(item 79): a lock held through a meridian crossing at 69 deg
+    bool  slowShaping     = true;   // false: the law before 2026-12-06, for the test's comparison
+    float slowDeadbandAs  = 3.0f;
+    float slowKiScale     = 0.25f;
+    float slowSustainSec  = 15.0f;  // an error one side this long is a rate, not a swing: full integral
+    float slowMinFlipSec  = 4.0f;
 };
 
 struct GuideAxisState {
     float integ = 0.0f;
+    float lastCmd = 0.0f;       // the last motor command, base + correction ("/s)
+    float sinceFlip = 1e9f;     // seconds since it last changed sign
+    float oneSideSec = 0.0f;    // seconds the error has kept one sign
+    float lastErr = 0.0f;
 };
 
 // err: axis arcseconds to the centre (the solve's output; positive asks
@@ -63,14 +91,30 @@ inline float GuideAxisStep(float err, float base, float dt, const GuideLawParams
         if (base < -1.0f && base + c > -1.0f) return -1.0f - base;
         return c;
     };
+    const bool slow = p.slowShaping && !guard;   // 2026-12-06: the slow axis, shaped
+    if (slow && err < p.slowDeadbandAs && err > -p.slowDeadbandAs) err = 0.0f;
+    if (err != 0.0f && (err > 0.0f) == (st.lastErr > 0.0f) && st.lastErr != 0.0f) st.oneSideSec += dt;
+    else st.oneSideSec = 0.0f;
+    st.lastErr = err;
+    const float kiScale = !slow ? 1.0f : (st.oneSideSec >= p.slowSustainSec ? 1.0f : p.slowKiScale);
     // What the output would be with the integral as it stands.
     const float want  = p.kp * err + st.integ;
     const float outNow = reverseClamp(clampf(want, p.maxCorr));
     // Pinned: the limits cut the output, and the error pushes further into them.
     const bool pinned = (outNow != want) && ((want - outNow) * err > 0.0f);
     if (!p.antiWindup || !pinned)
-        st.integ = clampf(st.integ + p.ki * err * dt, p.maxInteg);
-    return reverseClamp(clampf(p.kp * err + st.integ, p.maxCorr));
+        st.integ = clampf(st.integ + kiScale * p.ki * err * dt, p.maxInteg);
+    float out = reverseClamp(clampf(p.kp * err + st.integ, p.maxCorr));
+    st.sinceFlip += dt;
+    if (slow) {
+        const float cmd = base + out;
+        const bool flips = (cmd > 0.0f && st.lastCmd < 0.0f) || (cmd < 0.0f && st.lastCmd > 0.0f);
+        if (flips && st.sinceFlip < p.slowMinFlipSec) out = -base;   // stop, do not reverse yet
+    }
+    const float cmd = base + out;
+    if ((cmd > 0.0f && st.lastCmd < 0.0f) || (cmd < 0.0f && st.lastCmd > 0.0f)) st.sinceFlip = 0.0f;
+    if (cmd != 0.0f) st.lastCmd = cmd;   // a stop keeps the direction it last turned
+    return out;
 }
 
 // ── Phase 172 finding 4: the base rate follows a long lock ──────────
@@ -112,6 +156,57 @@ inline bool FoldIntegralIntoBase(float errAs, bool locked, float dt, float& base
     integ = 0.0f;
     st.calmSec = 0.0f;
     return true;
+}
+
+// ── 2026-12-06: an altitude calibration eaten by slack ──────────────
+//
+// Near the meridian the altitude gears float in their slack, and a
+// calibration's +10 "/s altitude step moved the planet 128, 6, 85 and 6 px
+// where 196 were due (the encoders said the motor moved; the azimuth steps
+// came out right, 77, 63, 76, 55 of about 70). The guider divides by that
+// response: one 2.3 times too small makes the loop 2.3 times too fierce,
+// and with the slack no law holds it (tests/meridian_slack.cpp). A 6 px
+// one failed the calibration outright.
+//
+// The altitude axis moves the image at right angles to azimuth, by an
+// amount the plate scale fixes; only its sense depends on the optics (the
+// parity, the sign of az x alt, which does not change for a rig). So:
+//   - a response at least kCalAltMinShare of the expected size, roughly at
+//     right angles to azimuth (within 20 degrees), keeps its direction and gets the expected
+//     size (never smaller: the loop is never fiercer than designed);
+//   - one smaller or skewed is rebuilt from azimuth turned 90 degrees, by
+//     the parity of an earlier good calibration, if there was one;
+//   - with no parity known yet it is left, and the caller's checks decide.
+inline constexpr float kCalAltMinShare = 0.3f;
+inline constexpr float kCalAltFullShare = 0.8f;
+inline int CalParity(float ex, float ey, float nx, float ny) {
+    const float c = ex * ny - ey * nx;
+    return c > 0.0f ? 1 : (c < 0.0f ? -1 : 0);
+}
+struct AltRepair { bool changed = false; bool rebuilt = false; float share = 1.0f; };
+// e: azimuth response, n: altitude response (px per ms, either unit as
+// long as both match); expectAltPx: what n's length should be in that unit.
+// parity: +1 or -1 from an earlier good calibration, 0 unknown.
+inline AltRepair RepairAltResponse(float ex, float ey, float& nx, float& ny, float expectAltPx, int parity) {
+    AltRepair r;
+    const float eM = std::sqrt(ex * ex + ey * ey), nM = std::sqrt(nx * nx + ny * ny);
+    if (!(expectAltPx > 0.0f) || !(eM > 0.0f)) return r;
+    r.share = nM / expectAltPx;
+    if (r.share >= kCalAltFullShare) return r;                    // as measured
+    const float sinAng = nM > 0.0f ? std::fabs(ex * ny - ey * nx) / (eM * nM) : 0.0f;
+    const bool senseOk = parity == 0 || CalParity(ex, ey, nx, ny) == parity;
+    if (r.share >= kCalAltMinShare && sinAng >= 0.94f && senseOk) {   // right direction, short
+        nx *= expectAltPx / nM; ny *= expectAltPx / nM;
+        r.changed = true;
+        return r;
+    }
+    if (parity == 0) return r;                                    // nothing to rebuild from
+    // n = parity * (e turned 90 degrees), so that e x n has the parity's sign.
+    const float ux = -ey / eM, uy = ex / eM;                      // e turned +90: e x u > 0
+    nx = (float)parity * ux * expectAltPx;
+    ny = (float)parity * uy * expectAltPx;
+    r.changed = r.rebuilt = true;
+    return r;
 }
 
 } // namespace raduk::core
