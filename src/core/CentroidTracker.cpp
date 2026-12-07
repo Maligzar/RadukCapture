@@ -674,9 +674,14 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     //    then back. Drift is measured again right after the step and the
     //    mean of before and after is taken out, so a drift that is still
     //    changing slowly is not mistaken for the response.
+    // 2026-12-06, second look: why the last step failed, for the caller's
+    // message, and how long the planet kept moving after it.
+    const char* stepWhy = nullptr;
+    float stepLagSec = 0.0f;
     auto measure = [&](int axis, float fromX, float fromY, clk::time_point tFrom,
                        float& vx, float& vy, float& endX, float& endY,
                        clk::time_point& tEnd) -> bool {
+        stepWhy = nullptr; stepLagSec = 0.0f;
         if (!_CalAlive()) return false;
         // Same direction as the axis already turns, so the motor never
         // reverses: on 2026-11-07 a +10"/s offset on altitude tracking at
@@ -701,9 +706,53 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
         std::this_thread::sleep_for(std::chrono::milliseconds(offMs));
         _DriveAxes(mount, rAz, rAlt);
+        const clk::time_point tBack = clk::now();
         if (!_CalSettle(CAL_SETTLE_MS)) return false;
         if (!_WaitCentroidAvg(CAL_SAMPLES, endX, endY)) return false;
         tEnd = clk::now();
+        // 2026-12-06, second look (GuideLaw.h StepSettle): the planet is
+        // read again until it has stopped arriving. An axis that answers
+        // at once settles on the second sample, as before; the altitude
+        // tube that night kept moving 6-15 px/s after the motor stopped.
+        {
+            StepSettle ss;
+            ss.baseVx = driftVx; ss.baseVy = driftVy;
+            const float stepSpeed = std::sqrt((endX - fromX) * (endX - fromX) + (endY - fromY) * (endY - fromY))
+                                    / ((float)offMs / 1000.0f);
+            // The night's samples, 3.4 s apart, scattered about 1.3 px/s;
+            // 2.3 s apart that is about 2 px/s, so 4 px/s is quiet and the
+            // 6-15 px/s the altitude tube kept moving is not.
+            ss.tolPxS = (std::max)(4.0f, 0.15f * stepSpeed);
+            {
+                // The step's way in the image, drift taken out.
+                const float t0 = secs(tFrom, tEnd);
+                const float sx = endX - fromX - driftVx * t0, sy = endY - fromY - driftVy * t0;
+                const float sm = std::sqrt(sx * sx + sy * sy);
+                if (sm > 5.0f) { ss.stepUx = sx / sm; ss.stepUy = sy / sm; }
+            }
+            ss.Feed(secs(tBack, tEnd), endX, endY);
+            while (!ss.settled) {
+                if (secs(tBack, clk::now()) * 1000.0f > (float)CAL_LAG_MAX_MS) break;
+                if (!_CalSettle(CAL_SETTLE_STEP_MS)) return false;
+                float sx, sy;
+                if (!_WaitCentroidAvg(CAL_SAMPLES, sx, sy)) return false;
+                const clk::time_point ts = clk::now();
+                ss.Feed(secs(tBack, ts), sx, sy);
+                endX = sx; endY = sy; tEnd = ts;   // the response is read from the last sample
+            }
+            if (!ss.settled) {
+                CoreLog("[CAL] %s: the planet was still moving %.0f s after the motor went back to its rate\n",
+                        axis == 0 ? "az" : "alt", secs(tBack, tEnd));
+                stepWhy = axis == 0
+                    ? "the azimuth axis kept moving long after the motor stopped (it lags its motor)"
+                    : "the altitude axis kept moving long after the motor stopped (it lags its motor)";
+                return false;
+            }
+            stepLagSec = ss.lagSec;
+            if (ss.lagSec >= kCalLagMinSec)
+                CoreLog("[CAL] %s: the planet kept moving %.1f s after the motor went back to its rate (lag)\n",
+                        axis == 0 ? "az" : "alt", ss.lagSec);
+        }
         // Drift after the step, from here.
         if (!_CalSettle(CAL_DRIFT_MS)) return false;
         float ax2, ay2;
@@ -728,10 +777,11 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     int parityHere = 0;   // 2026-12-06: this calibration's az x alt sign, if measured
     float ex, ey, e2x, e2y; clk::time_point tE;
     if (!measure(0, b2x, b2y, tB2, ex, ey, e2x, e2y, tE))
-        return finish(false, "azimuth measurement failed or aborted");
+        return finish(false, stepWhy ? stepWhy : "azimuth measurement failed or aborted");
     float nx, ny, n2x, n2y; clk::time_point tN;
     if (!measure(1, e2x, e2y, tE, nx, ny, n2x, n2y, tN))
-        return finish(false, "altitude measurement failed or aborted");
+        return finish(false, stepWhy ? stepWhy : "altitude measurement failed or aborted");
+    const float altLag = stepLagSec >= kCalLagMinSec ? stepLagSec : 0.0f;
 
     // 2026-12-06: an altitude response cut short by slack would make the
     // loop too fierce, or fail outright; given its expected size, or
@@ -747,6 +797,16 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
                         mx * offMs, my * offMs, rep.share * 100.0f, expect * offMs,
                         rep.rebuilt ? "rebuilt from azimuth by the rig's parity as" : "given its full size,",
                         nx * offMs, ny * offMs);
+            else if (rep.share < kCalAltMinShare) {
+                // 2026-12-06, second look: measured after the planet stopped
+                // moving, so the tube really did not follow the motor.
+                char why[220];
+                snprintf(why, sizeof(why),
+                         "the altitude axis did not follow its motor: a %.0f\" move shifted the planet %.0f of %.0f px "
+                         "(altitude rate %.1f\"/s here)", GUIDE_OFFSET_AS * offMs / 1000.0f,
+                         std::sqrt(mx * mx + my * my) * offMs, expect * offMs, rAlt);
+                return finish(false, why);
+            }
             else if (rep.share < kCalAltFullShare)
                 CoreLog("[CAL] alt response was %.0f%% of what was due, and no earlier calibration gives the parity to rebuild it\n",
                         rep.share * 100.0f);
@@ -798,6 +858,7 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     cal.arcsecPerPx = RigConfig::Get().plateScaleArcsecPx;
     cal.when = clk::now();
     cal.altDeg = (float)alt1;
+    cal.altLagSec = altLag;   // 2026-12-06, second look: move-and-wait if non-zero
     {
         std::lock_guard<std::mutex> lk(m_mutex);
         cal.frameW = m_frameW; cal.frameH = m_frameH;          // finding 11
@@ -1026,9 +1087,18 @@ void CentroidTracker::Run() {
             const float errPx = std::sqrt(dxPx*dxPx + dyPx*dyPx);
             if (stage != watchStage) {
                 watchStage = stage; bestErrPx = errPx; overCycles = 0;
+                // 2026-12-06: a move-and-wait still owed from an earlier
+                // lock is not carried into this one.
+                if (stage != AcquisitionStage::Locked)
+                    for (GuideAxisState& a : axSt) { a.owedAs = 0.0f; a.waitLeft = 0.0f; }
             }
             if (errPx < bestErrPx) bestErrPx = errPx;
-            if (errPx > bestErrPx + RUNAWAY_GROWTH_PX) {
+            // 2026-12-06, second look: with an altitude lag the tube arrives
+            // in jumps (tests/alt_lag.cpp: up to about 25" past centre on the
+            // way in), so the watch allows twice the growth; the frame is
+            // still ten times wider than that.
+            const float growth = cal.altLagSec > 0.0f ? 2.0f * RUNAWAY_GROWTH_PX : RUNAWAY_GROWTH_PX;
+            if (errPx > bestErrPx + growth) {
                 if (++overCycles >= RUNAWAY_CYCLES) {
                     char why[200];
                     snprintf(why, sizeof(why),
@@ -1135,6 +1205,9 @@ void CentroidTracker::Run() {
             const bool holding = tNow < reversalUntil;
             GuideLawParams gpAlt = gp;
             if (holding) gpAlt.ki = 0.0f;
+            // 2026-12-06, second look: an altitude tube that lags its motor
+            // is steered move-and-wait (GuideLaw.h lagSec), on a slow axis.
+            gpAlt.lagSec = cal.altLagSec;
             base[0] = m_baseRateAs[0]; base[1] = m_baseRateAs[1];
             GuideAxisState& sa = axSt[0];
             GuideAxisState& sb = axSt[1];

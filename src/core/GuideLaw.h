@@ -69,6 +69,28 @@ struct GuideLawParams {
     float slowKiScale     = 0.25f;
     float slowSustainSec  = 15.0f;  // an error one side this long is a rate, not a swing: full integral
     float slowMinFlipSec  = 4.0f;
+    // 2026-12-06, second look at the same night (tests/alt_lag.cpp): the
+    // tube does not follow the altitude motor at low speed. It lags, then
+    // lets go: at 05:15 a 40" altitude step moved the planet 6 of 196 px
+    // with no reversal; after every calibration that passed the planet
+    // kept moving 2-3 "/s the step's way once the motor had stopped (the
+    // azimuth steps never did); at 05:42 the tube hung about 6 s behind a
+    // 28 "/s move, then coasted 27" at about 23 "/s with the motor
+    // stopped. A continuous law reads the lag as "not enough" and winds
+    // up more motor travel than the error, and the release carries the
+    // planet past centre (the "corrections were making it worse" abandon).
+    // So, when calibration measured a lag (lagSec > 0) on a slow axis:
+    // move-and-wait. The error, times lagGain, is owed as motor travel
+    // and delivered at up to maxCorr; then the correction stops for
+    // lagSec plus lagImageSec (the image's own delay) and the tube is
+    // given time to arrive before the error is read again. The motor is
+    // never asked for more travel than the error it saw.
+    // UNVERIFIED(item 81): a lock held at the meridian with the altitude lag
+    float lagSec        = 0.0f;   // from the calibration; 0 = off (the law before)
+    float lagGain       = 0.8f;   // share of the error owed per move
+    float lagImageSec   = 1.5f;   // added to the wait: the image is this old
+    float lagMaxWaitSec = 10.0f;
+    float lagMinErrAs   = 1.0f;   // smaller errors start no move
 };
 
 struct GuideAxisState {
@@ -77,6 +99,8 @@ struct GuideAxisState {
     float sinceFlip = 1e9f;     // seconds since it last changed sign
     float oneSideSec = 0.0f;    // seconds the error has kept one sign
     float lastErr = 0.0f;
+    float owedAs = 0.0f;        // move-and-wait: motor travel still to deliver (")
+    float waitLeft = 0.0f;      // move-and-wait: seconds before the error is read again
 };
 
 // err: axis arcseconds to the centre (the solve's output; positive asks
@@ -94,6 +118,31 @@ inline float GuideAxisStep(float err, float base, float dt, const GuideLawParams
         return c;
     };
     const bool slow = p.slowShaping && !guard;   // 2026-12-06: the slow axis, shaped
+    if (slow && p.lagSec > 0.0f) {
+        // Move-and-wait (2026-12-06, second look). The integral is left
+        // where it is: the moves are the integral here.
+        float out = 0.0f;
+        if (st.owedAs == 0.0f && st.waitLeft > 0.0f) {
+            st.waitLeft -= dt;
+            if (st.waitLeft < 0.0f) st.waitLeft = 0.0f;
+        } else {
+            if (st.owedAs == 0.0f && (err >= p.lagMinErrAs || err <= -p.lagMinErrAs))
+                st.owedAs = p.lagGain * err;
+            if (st.owedAs != 0.0f) {
+                out = clampf(st.owedAs / dt, p.maxCorr);
+                st.owedAs -= out * dt;
+                if (st.owedAs * out <= 0.0f || std::fabs(st.owedAs) < 1e-3f) {
+                    st.owedAs = 0.0f;
+                    float w = p.lagSec + p.lagImageSec;
+                    st.waitLeft = w > p.lagMaxWaitSec ? p.lagMaxWaitSec : w;
+                }
+            }
+        }
+        st.lastErr = err;
+        const float cmd = base + out;
+        if (cmd != 0.0f) st.lastCmd = cmd;
+        return out;
+    }
     if (slow && err < p.slowDeadbandAs && err > -p.slowDeadbandAs) err = 0.0f;
     if (err != 0.0f && (err > 0.0f) == (st.lastErr > 0.0f) && st.lastErr != 0.0f) st.oneSideSec += dt;
     else st.oneSideSec = 0.0f;
@@ -202,6 +251,11 @@ inline AltRepair RepairAltResponse(float ex, float ey, float& nx, float& ny, flo
         r.changed = true;
         return r;
     }
+    // 2026-12-06, second look: under kCalAltMinShare, measured after the
+    // planet stopped moving (StepSettle), the tube did not follow the
+    // motor at all. A response rebuilt from azimuth would steer an axis
+    // that is not answering; the caller refuses it instead.
+    if (r.share < kCalAltMinShare) return r;
     if (parity == 0) return r;                                    // nothing to rebuild from
     // n = parity * (e turned 90 degrees), so that e x n has the parity's sign.
     const float ux = -ey / eM, uy = ex / eM;                      // e turned +90: e x u > 0
@@ -210,5 +264,51 @@ inline AltRepair RepairAltResponse(float ex, float ey, float& nx, float& ny, flo
     r.changed = r.rebuilt = true;
     return r;
 }
+
+// ── 2026-12-06, second look: a calibration step is measured once the
+//    planet has stopped moving ───────────────────────────────────────
+//
+// The altitude tube lags its motor at low speed (see GuideLawParams
+// lagSec). Calibration read the planet 0.7 s after the step and took the
+// drift just after it as the background drift, so a tube still arriving
+// at 6-15 px/s was subtracted rather than counted: 43-70% of the step in
+// the six calibrations that passed that night, and a -3.9 "/s "drift"
+// folded into the altitude rate. Instead the planet is sampled until its
+// motion is back to the drift before the step (within tolPxS, needQuiet
+// intervals running), and the time that took is the axis's lag. A late
+// tube keeps going the step's way, so motion along the step (stepUx,
+// stepUy) counts from tolPxS; seeing scatters every way, so motion across
+// it counts only from twice that.
+// Feed it samples with t in seconds since the motor went back to its rate.
+struct StepSettle {
+    float baseVx = 0.0f, baseVy = 0.0f;   // drift before the step, px/s
+    float stepUx = 0.0f, stepUy = 0.0f;   // unit vector of the step; 0,0 = any direction
+    float tolPxS = 3.0f;
+    int   needQuiet = 2;
+    bool  settled = false;
+    float lagSec = 0.0f;                  // when the quiet run began
+    bool  have = false;
+    float lt = 0.0f, lx = 0.0f, ly = 0.0f, quietFrom = 0.0f;
+    int   quiet = 0;
+    bool Feed(float t, float x, float y) {
+        if (have && t > lt) {
+            const float vx = (x - lx) / (t - lt) - baseVx, vy = (y - ly) / (t - lt) - baseVy;
+            const float along = vx * stepUx + vy * stepUy;
+            const bool hasDir = stepUx != 0.0f || stepUy != 0.0f;
+            const float mag = std::sqrt(vx * vx + vy * vy);
+            if (hasDir ? (along <= tolPxS && mag <= 2.0f * tolPxS) : mag <= tolPxS) {
+                if (quiet == 0) quietFrom = lt;
+                if (++quiet >= needQuiet && !settled) { settled = true; lagSec = quietFrom; }
+            } else {
+                quiet = 0;
+            }
+        }
+        have = true; lt = t; lx = x; ly = y;
+        return settled;
+    }
+};
+// A lag at least this long switches the guider to move-and-wait on that
+// axis; a step that settles sooner (azimuth: the first sample) is normal.
+inline constexpr float kCalLagMinSec = 2.0f;
 
 } // namespace raduk::core
