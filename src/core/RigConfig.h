@@ -637,6 +637,24 @@ struct RigConfig {
         Keep().Wrote(key, text);
     }
 
+    // 2026-12-06: the sky limits and park, read again from rig.ini, so an
+    // edit made there while the app runs counts at the next self-test
+    // press (they were read once, at start). The app never writes these
+    // in Save, so nothing here can clash with a save.
+    static void RefreshSkyKeys() {
+        const std::string p = IniPath();
+        auto rs = [&](const char* key) {
+            char buf[512] = {};
+            GetPrivateProfileStringA("Rig", key, "", buf, sizeof(buf), p.c_str());
+            return std::string(buf);
+        };
+        RigConfig& c = Get();
+        c.skyHorizon    = rs("SkyHorizon");
+        c.skySlewAltMax = rs("SkySlewAltMax");
+        c.skySlewAz     = rs("SkySlewAz");
+        c.skyParkAltAz  = rs("SkyParkAltAz");
+    }
+
     void Save() const {
         std::string p = IniPath();
         // 2026-12-06: a key edited by hand since it was read is left as the

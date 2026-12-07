@@ -205,11 +205,20 @@ struct LocateGate {
     bool centroidInView = false;
     bool recording      = false;
     bool autofocusBusy  = false;
+    // 2026-12-06: non-empty when the target itself is outside LOCATE's
+    // limits (SkyRun.h WithinLimits, through ForAttendedSearch), with why.
+    // Refused at the button, so a search that could take no point never
+    // starts and the reason is on screen.
+    std::string targetOutside;
 
     bool CanStart(std::string* why = nullptr) const {
         auto no = [&](const char* w) { if (why) *why = w; return false; };
         if (!mountConnected)         return no("no mount");
         if (!haveTarget)             return no("no target: GoTo one first");
+        if (!targetOutside.empty()) {
+            if (why) *why = "the target is outside the limits: it is " + targetOutside;
+            return false;
+        }
         if (slewing)                 return no("the mount is slewing");
         if (runsWaiting)             return no("GOTO + RUNS is waiting for its lock");
         if (lockStage == Lock::Busy) return no("PLANET LOCK is on");
