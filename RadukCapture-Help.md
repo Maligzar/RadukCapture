@@ -344,7 +344,7 @@ emergency stop.
 | `H` | Cycle Channel Mode (All → Red → Green → Blue → All) |
 | `M` | Open Map (Sky Map) |
 | `Ctrl+M` | Show or hide the **pointing-model points** on the sky maps. Hidden by default; a new point shows them for a minute on its own (3.3.150). |
-| `Ctrl+Shift+X` | **Clear the pointing model.** Press twice within 5 seconds. The old points are kept as `data\pointing_model.csv.bak`. GoTos are uncorrected until new ALIGNs, solves or locks teach it again (3.3.150). |
+| `Ctrl+Shift+X` | **Clear the pointing model.** Press twice within 5 seconds. The old points are kept as `data\pointing_model.csv.bak`. GoTos are uncorrected until new ALIGNs, solves or locks teach it again (and, since 2026-12-06, a lock that is held: a point every 3 degrees the target travels while it stays centred) (3.3.150). |
 | `F11` *(in the Sky Map window)* | Fill the display the map is on, with no title bar. `Esc` or `F11` again to come back. See **Putting the Sky Map on its own screen**. |
 | `Ctrl+Shift+Home` | **Bring every window back to the main screen.** Works from anywhere, even with the app in the background. See **The multi-monitor workspace**. |
 | `Ctrl+Shift+End` | **Save the current arrangement** as the layout to open with. |
@@ -2059,6 +2059,7 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
   - **Auto-exposure** starts AE from a quarter of the exposure, the same, and four times it: AE must settle inside its own band within 45 s each time. The camera's exposure, gain and AE are put back afterwards.
   - **Click recentre, ROI, lock in a small box** is the tracking group of the sky run.
 - **The hour** on these caps runs the six failed-on-the-sky tests that are built (about 59 minutes of caps; on the emulator they took about 21 minutes), and lists tracking as not run. Use ONE for tracking, or NIGHT for everything.
+- **Set up first (2026-12-06, not yet sky tested).** A run needs the horizon (`SkyHorizon`), the slew bounds (`SkySlewAltMax`, `SkySlewAz`), the park (`SkyParkAltAz`) and the site, and none has a default. While any is missing or unreadable the window lists, under **SET UP FIRST**, what to do for each, and ◀ and ▶ give way to two buttons. **LIMITS** fills only the empty ones of the three limit keys with a starting point: `SkyHorizon=0:15` (15 degrees all round), `SkySlewAltMax=85` and `SkySlewAz=0..360` (no azimuth limit); it never replaces a value you set. **PARK HERE** reads where the mount points now and saves it as `SkyParkAltAz` (refused if that is outside the slew bounds), so point the tube where it should rest with the hand control first. An edit you make in rig.ini while the app runs is read the next time you press a test button, with no restart. A refusal now also stays in this window with every reason, and the toast says how many things there are to fix.
 - **◀ and ▶** pick a test; **ONE** runs it now and leaves the tube where it is at the end.
 - **1 HOUR** runs every test that fits in 60 minutes, failed features first; what does not fit is listed as "not run" with how long it needed.
 - **NIGHT** loops the tests until the dark window closes, the ones not yet passed tonight first, then parks. It ends early if a whole pass ran nothing to a result.
@@ -3324,7 +3325,7 @@ are drawn rather than made of controls.
 - `mount.jog` **N / S / E / W**: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same. More: Mount Controller (Floating Panel)
 - `mount.stop` **STOP**: halts all movement at once, and ends a LOCATE search. The Space key does the same. More: Mount Controller (Floating Panel)
 - `mount.align` **ALIGN**: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included. More: Mount Controller (Floating Panel)
-- `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. With no `SkyHorizon` set it keeps above 10 degrees (since 2026-12-06; before, it refused every point and stopped at once). More: Mount Controller (Floating Panel)
+- `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. With no `SkyHorizon` set it keeps above 10 degrees (since 2026-12-06; before, it refused every point and stopped at once). If the target itself is outside those limits, LOCATE says so when pressed instead of starting. More: Mount Controller (Floating Panel)
 - `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
 - `mount.motion` **Motion plot**: where the scope actually moved over the last ten seconds, and how fast. CAMERA uses the planet in the image; MOUNT means the planet is out of the frame. More: Motion plot (v1.2.1)
 
@@ -3462,7 +3463,7 @@ are drawn rather than made of controls.
 - `tools.options` **Options**: extra settings for the tool, as shown in the hint above. More: Toolbar (top strip)
 - `tools.run` **RUN**: runs the tool inside the app; its output appears below. More: Toolbar (top strip)
 - `tools.output` **Output**: what the tool printed. More: Toolbar (top strip)
-- `tools.selftest` **SKY SELF-TEST**: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. More: The sky self-test (TOOLS, 3.3.147)
+- `tools.selftest` **SKY SELF-TEST**: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. If the horizon, slew bounds or park are not set, it says what to do, and LIMITS and PARK HERE set them. More: The sky self-test (TOOLS, 3.3.147)
 
 ### REPORT
 

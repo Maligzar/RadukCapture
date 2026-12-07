@@ -61,7 +61,7 @@ inline constexpr Tip kTips[] = {
     {"moon.view", "The Moon map: tonight's Moon, lit by tonight's Sun, with the project's sections over it. Scroll to zoom, drag to pan, Home shows the whole Moon.", "Toolbar (top strip)"},
     {"mount.align", "ALIGN: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included.", "Mount Controller (Floating Panel)"},
     {"mount.jog", "N / S / E / W: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same.", "Mount Controller (Floating Panel)"},
-    {"mount.locate", "LOCATE: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. With no SkyHorizon set it keeps above 10 degrees (since 2026-12-06; before, it refused every point and stopped at once).", "Mount Controller (Floating Panel)"},
+    {"mount.locate", "LOCATE: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. With no SkyHorizon set it keeps above 10 degrees (since 2026-12-06; before, it refused every point and stopped at once). If the target itself is outside those limits, LOCATE says so when pressed instead of starting.", "Mount Controller (Floating Panel)"},
     {"mount.motion", "Motion plot: where the scope actually moved over the last ten seconds, and how fast. CAMERA uses the planet in the image; MOUNT means the planet is out of the frame.", "Motion plot (v1.2.1)"},
     {"mount.park", "PARK: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so.", "Mount Controller (Floating Panel)"},
     {"mount.radec", "RA / Dec: where the mount says it points, read every half second. Dashes mean no mount is connected.", "Mount Controller (Floating Panel)"},
@@ -208,7 +208,7 @@ inline constexpr Tip kTips[] = {
     {"tools.options", "Options: extra settings for the tool, as shown in the hint above.", "Toolbar (top strip)"},
     {"tools.output", "Output: what the tool printed.", "Toolbar (top strip)"},
     {"tools.run", "RUN: runs the tool inside the app; its output appears below.", "Toolbar (top strip)"},
-    {"tools.selftest", "SKY SELF-TEST: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed.", "The sky self-test (TOOLS, 3.3.147)"},
+    {"tools.selftest", "SKY SELF-TEST: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. If the horizon, slew bounds or park are not set, it says what to do, and LIMITS and PARK HERE set them.", "The sky self-test (TOOLS, 3.3.147)"},
     {"tools.tool", "Tool: which tool to run: FITS to SER, the SER drop audit, the Moon light curve and others.", "Toolbar (top strip)"},
 };
 inline const Tip* Find(const char* key) {

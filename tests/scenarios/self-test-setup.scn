@@ -1,0 +1,20 @@
+# 2026-12-06: the sky self-test says what to set up, and LIMITS sets it.
+#
+# The emulator's rig.ini has none of the sky run's limits, as the owner's
+# had on 2026-12-06. The window lists SET UP FIRST with LIMITS in place of
+# the arrows; LIMITS fills the three empty limit keys and logs what it
+# wrote. 1 HOUR then still refuses, for the park (and the alignment),
+# with every reason, and no longer for the horizon or slew bounds.
+
+name    Self-test setup: LIMITS fills the empty limit keys
+timeout 120
+
+expect 30  [SCENARIO] Self-test setup
+wait   3
+press  SKYRUN:SHOW
+wait   2
+press  SKYRUN:LIMITS
+expect 10  [SKYRUN] LIMITS wrote SkyHorizon=0:15, SkySlewAltMax=85, SkySlewAz=0..360
+shot   limits-set
+press  SKYRUN:HOUR
+expect 10  the park position is not set (rig.ini SkyParkAltAz)

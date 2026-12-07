@@ -1608,6 +1608,23 @@ the bench already showed, so the night only has to confirm it. The plan is
     it swings steadily by more than 10", the slack is larger than the
     change handles (60" or more), and the next step is a jump across the
     slack at each reversal.
+80. **LOCATE and the sky self-test, with the limits set up from the app**
+    (195 / 176.5, added 2026-12-06; not yet sky tested). On 2026-12-06
+    every LOCATE stopped 2 ms after it began and the self-test refused,
+    both because `SkyHorizon` was not set. (1) Before Quick Align, open
+    TOOLS, SKY SELF-TEST: with the limits unset it should list SET UP
+    FIRST and show LIMITS and PARK HERE. Press LIMITS; a toast lists what
+    it wrote. With the hand control, point the tube where it should rest
+    (low, out of the way) and press PARK HERE; a toast gives the
+    azimuth:altitude. The SET UP FIRST list should empty and the arrows
+    come back. Check rig.ini has the four keys. (2) GoTo a planet,
+    nudge it out of the frame with the hand control by about half a
+    degree, and press LOCATE. Pass: the `[LOCATE]` lines show several
+    looks (not "every point was refused"), and it finds the planet or
+    ends at its radius. (3) Press 1 HOUR. Pass: it starts or waits for
+    the dark window; if it refuses, the window lists every reason (only
+    "the mount is not aligned" is expected, see the Quick Align report).
+    Send a REPORT either way.
 81. **PLANET LOCK near the meridian with a lagging altitude tube**
     (added 2026-12-06). On the night of 2026-12-05/06 every
     failed lock was where the altitude rate was under 4 "/s (Saturn at 56,
