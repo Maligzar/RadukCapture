@@ -6885,8 +6885,20 @@ static int RunApp(bool useEmulator) {
     // (core/SelfTest.h): "hour", "night" or "one:<test>" from the window or
     // Dash. "all" or a group list is the sky run as before.
     int selfTestSel = 0;
+    // 2026-12-06: what rig.ini's limits say now, for the self-test window's
+    // setup lines and buttons (core/SkyRun.h SetupSteps).
+    auto selfTestSetup = [&]() {
+        const auto& rc = raduk::core::RigConfig::Get();
+        sr::SetupState in;
+        in.siteSet = rc.SiteIsSet();
+        in.horizonText = rc.skyHorizon; in.slewAltMaxText = rc.skySlewAltMax;
+        in.slewAzText = rc.skySlewAz;   in.parkText = rc.skyParkAltAz;
+        return sr::SetupSteps(in);
+    };
     auto startSkyRun = [&](const std::string& arg) {
         namespace st = raduk::core::selftest;
+        // 2026-12-06: a limit edited in rig.ini while the app runs counts now.
+        raduk::core::RigConfig::RefreshSkyKeys();
         std::vector<std::string> groups;
         st::Mode mode = st::Mode::Hour;
         std::string oneId;
@@ -6942,7 +6954,12 @@ static int RunApp(bool useEmulator) {
         } else {
             std::string r;
             for (const auto& x : skyRun.Refusals()) r += (r.empty() ? "" : "; ") + x;
-            notifBar.NotifyWarn(L"Sky run refused: " + std::wstring(r.begin(), r.end()));
+            // 2026-12-06: the toast was the whole list in one line and went
+            // by; the window keeps every reason and says what to do.
+            const size_t n = skyRun.Refusals().size();
+            notifBar.NotifyWarn(L"Sky run not started: " + std::to_wstring(n) + (n == 1 ? L" thing" : L" things") +
+                                L" to fix. The Sky self-test window lists what to do.");
+            skyRunWindow.Show();
         }
     };
     skyRunWindow.SetButtonCallback([&](const std::string& id) {
@@ -6955,6 +6972,54 @@ static int RunApp(bool useEmulator) {
             const std::string t = raduk::core::selftest::Catalog()[(size_t)raduk::app::SelfTestWrap(selfTestSel)].id;
             Log("[SKYRUN] ONE (%s) from the app\n", t.c_str());
             startSkyRun("one:" + t);
+        }
+        // 2026-12-06: the setup buttons. Each writes only what it says,
+        // logs it, and says it on screen; rig.ini keeps the values.
+        if (id == "LIMITS") {
+            raduk::core::RigConfig::RefreshSkyKeys();
+            auto& rc = raduk::core::RigConfig::Get();
+            const std::string ini = raduk::core::RigConfig::PublicIniPath();
+            std::string wrote;
+            auto fill = [&](const char* key, std::string& field, const char* value) {
+                if (!sr::IsBlank(field)) return;   // never replace a limit already set
+                raduk::core::RigConfig::WriteOwn(key, value, ini);
+                field = value;
+                wrote += (wrote.empty() ? "" : ", ") + std::string(key) + "=" + value;
+            };
+            fill("SkyHorizon", rc.skyHorizon, sr::kStarterHorizon);
+            fill("SkySlewAltMax", rc.skySlewAltMax, sr::kStarterSlewAltMax);
+            fill("SkySlewAz", rc.skySlewAz, sr::kStarterSlewAz);
+            if (wrote.empty()) {
+                notifBar.NotifyInfo(L"LIMITS: the horizon and slew bounds are already set; change them in rig.ini");
+            } else {
+                Log("[SKYRUN] LIMITS wrote %s to %s\n", wrote.c_str(), ini.c_str());
+                notifBar.NotifyInfo(L"LIMITS set in rig.ini: " + raduk::core::ToWide(wrote));
+            }
+        }
+        if (id == "PARKHERE") {
+            double alt = 0, az = 0;
+            if (!mount || !mount->IsConnected() || !mount->GetAltAz(alt, az)) {
+                notifBar.NotifyWarn(L"PARK HERE: the mount did not say where it points; connect it and try again");
+                Log("[SKYRUN] PARK HERE: no position from the mount\n");
+            } else {
+                raduk::core::RigConfig::RefreshSkyKeys();
+                char b[32];
+                // Whole degrees; 359.6 rounds to 0, not to 360 (ParsePark refuses 360).
+                const double azR = std::fmod(std::round(raduk::core::NormDeg360(az)), 360.0);
+                std::snprintf(b, sizeof b, "%.0f:%.0f", azR, alt < 0 ? 0.0 : std::round(alt));
+                sr::ParkPosition pp; std::string why;
+                sr::Limits lim; skyLimits(lim);
+                if (!sr::ParsePark(b, pp, why) || (lim.slewSet && !sr::ParkWithinBounds(pp, lim, &why))) {
+                    notifBar.NotifyWarn(L"PARK HERE: not set, " + raduk::core::ToWide(why));
+                    Log("[SKYRUN] PARK HERE refused at %s: %s\n", b, why.c_str());
+                } else {
+                    const std::string ini = raduk::core::RigConfig::PublicIniPath();
+                    raduk::core::RigConfig::WriteOwn("SkyParkAltAz", b, ini);
+                    raduk::core::RigConfig::Get().skyParkAltAz = b;
+                    Log("[SKYRUN] PARK HERE wrote SkyParkAltAz=%s to %s\n", b, ini.c_str());
+                    notifBar.NotifyInfo(L"PARK HERE: the park is now azimuth:altitude " + raduk::core::ToWide(b));
+                }
+            }
         }
         if (id == "HOUR")  { Log("[SKYRUN] HOUR from the app\n"); startSkyRun("hour"); }
         if (id == "NIGHT") { Log("[SKYRUN] NIGHT from the app\n"); startSkyRun("night"); }
@@ -7042,6 +7107,13 @@ static int RunApp(bool useEmulator) {
         G g;
         g.mountConnected = mount && mount->IsConnected();
         g.haveTarget     = lastGoTo.valid;
+        if (g.mountConnected && g.haveTarget) {   // 2026-12-06: the target itself, through LOCATE's own guard
+            double alt0 = 0, az0 = 0;
+            raduk::core::RADecToAltAzNow(lastGoTo.raH, lastGoTo.decDeg, alt0, az0);
+            sr::Limits lim; skyLimits(lim);
+            std::string w;
+            if (!sr::WithinLimits(sr::ForAttendedSearch(lim), alt0, az0, &w)) g.targetOutside = w;
+        }
         g.slewing        = g.mountConnected && g.haveTarget && mount->IsSlewing();   // a serial round-trip: only when it can matter
         g.runsWaiting    = runsBound.armed;
         const auto stg   = tracker.Stage();
@@ -11943,7 +12015,17 @@ static int RunApp(bool useEmulator) {
                 skyRun.Tick(core.Clock().Now());
                 // Phase 156.2c: the app's own SKY RUN window. Here, not in the
                 // telemetry block, which runs only while Dash is connected.
-                skyRunWindow.Update(raduk::app::SelfTestLines(raduk::app::BuildSelfTestView(skyRun, selfTestSel)));   // phase 195.0
+                {   // phase 195.0; 2026-12-06: with what to set up, rig.ini read again once a second while shown
+                    static auto lastSkyKeys = std::chrono::steady_clock::time_point{};
+                    const auto tk = std::chrono::steady_clock::now();
+                    if (skyRunWindow.IsVisible() && tk - lastSkyKeys > std::chrono::seconds(1)) {
+                        lastSkyKeys = tk;
+                        if (!raduk::app::SkyRunActive(skyRun.phase())) raduk::core::RigConfig::RefreshSkyKeys();
+                    }
+                    const sr::SetupView setup = selfTestSetup();
+                    skyRunWindow.Update(raduk::app::SelfTestLines(raduk::app::BuildSelfTestView(
+                        skyRun, selfTestSel, &setup, mount && mount->IsConnected())));
+                }
                 {   // phase 171: how a report's sending went, from its thread
                     std::vector<std::pair<bool, std::wstring>> q;
                     { std::lock_guard<std::mutex> lk(reportNotices.mx); q.swap(reportNotices.q); }

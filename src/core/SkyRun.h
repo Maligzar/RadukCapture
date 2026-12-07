@@ -271,6 +271,79 @@ inline std::vector<std::string> PreFlight(const PreFlightIn& in) {
     return no;
 }
 
+// ── Setup (2026-12-06) ───────────────────────────────────────
+//
+// On 2026-12-06 the sky self-test refused with "the horizon limits are not
+// set (rig.ini SkyHorizon)" and three more like it, and the owner read it
+// as "does not work": the reasons named keys but not what to put in them.
+// SetupSteps turns the limits that are missing or unreadable into what to
+// do, in plain words, with the window's two setup buttons (LIMITS, PARK
+// HERE) and a rig.ini line to copy. Nothing here sets a value: the
+// unattended run still never starts on a limit nobody chose.
+
+// What LIMITS writes, and only into keys that are empty (it never replaces
+// a limit already set). A flat horizon one point long, the altitude
+// ceiling, and no azimuth limit; each is a starting point to edit.
+inline constexpr const char* kStarterHorizon     = "0:15";
+inline constexpr const char* kStarterSlewAltMax  = "85";
+inline constexpr const char* kStarterSlewAz      = "0..360";
+
+struct SetupState {
+    bool siteSet = false;
+    std::string horizonText, slewAltMaxText, slewAzText, parkText;   // rig.ini, as written
+};
+
+struct SetupView {
+    bool horizonOk = false, slewOk = false, parkOk = false, siteOk = false;
+    bool limitsWritable = false;           // LIMITS has an empty key to fill
+    std::vector<std::string> steps;        // what to do, one per thing missing
+    bool Complete() const { return horizonOk && slewOk && parkOk && siteOk; }
+};
+
+inline bool IsBlank(const std::string& s) { return s.find_first_not_of(" \t") == std::string::npos; }
+
+inline SetupView SetupSteps(const SetupState& in) {
+    SetupView v;
+    v.siteOk = in.siteSet;
+    std::string why;
+    Limits l;
+    v.horizonOk = !IsBlank(in.horizonText) && ParseHorizon(in.horizonText, l.horizon, why);
+    if (IsBlank(in.horizonText))
+        v.steps.push_back(std::string("Horizon: not set. LIMITS sets a flat ") + kStarterHorizon + " (15 degrees all round); "
+                          "for your own, put SkyHorizon=azimuth:altitude pairs in rig.ini, e.g. SkyHorizon=0:15,90:25,180:20,270:15.");
+    else if (!v.horizonOk)
+        v.steps.push_back("Horizon: rig.ini SkyHorizon=" + in.horizonText + " could not be read (" + why +
+                          "). Write azimuth:altitude pairs, e.g. SkyHorizon=0:15,90:25,180:20,270:15.");
+    v.slewOk = ParseSlewBounds(in.slewAltMaxText, in.slewAzText, l, why);
+    if (IsBlank(in.slewAltMaxText) && IsBlank(in.slewAzText))
+        v.steps.push_back(std::string("Slew bounds: not set. LIMITS sets SkySlewAltMax=") + kStarterSlewAltMax +
+                          " (no slews above 85 degrees) and SkySlewAz=" + kStarterSlewAz + " (no azimuth limit).");
+    else if (!v.slewOk && (IsBlank(in.slewAltMaxText) || IsBlank(in.slewAzText)))
+        v.steps.push_back(std::string("Slew bounds: only one of SkySlewAltMax and SkySlewAz is set. LIMITS fills the other (") +
+                          (IsBlank(in.slewAltMaxText) ? std::string("SkySlewAltMax=") + kStarterSlewAltMax
+                                                      : std::string("SkySlewAz=") + kStarterSlewAz) + ").");
+    else if (!v.slewOk)
+        v.steps.push_back("Slew bounds: " + why + ". Fix it in rig.ini, e.g. SkySlewAltMax=85 and SkySlewAz=0..360.");
+    v.limitsWritable = IsBlank(in.horizonText) || IsBlank(in.slewAltMaxText) || IsBlank(in.slewAzText);
+    ParkPosition park;
+    v.parkOk = ParsePark(in.parkText, park, why);
+    if (v.parkOk && v.slewOk && !ParkWithinBounds(park, l, &why)) {
+        v.parkOk = false;
+        v.steps.push_back("Park: SkyParkAltAz=" + in.parkText + " is outside the slew bounds (" + why +
+                          "). Point the scope somewhere inside them and press PARK HERE.");
+    } else if (IsBlank(in.parkText))
+        v.steps.push_back("Park: not set. Point the scope where it should rest at the end (low, out of the way) "
+                          "with the hand control, then press PARK HERE. Or set SkyParkAltAz=azimuth:altitude, e.g. 0:5.");
+    else if (!v.parkOk)
+        v.steps.push_back("Park: " + why + ". Press PARK HERE with the scope where it should rest, or write e.g. SkyParkAltAz=0:5.");
+    if (!v.siteOk)
+        v.steps.push_back("Site: not set. Put SiteLatDeg and SiteLonDeg (north and east positive) in rig.ini.");
+    if (!v.steps.empty())
+        v.steps.push_back("rig.ini is beside RadukCapture.exe. An edit made there is read the next time you press a "
+                          "test button; no restart.");
+    return v;
+}
+
 // ── Groups ───────────────────────────────────────────────────
 
 enum class Needs { AnyPlanet, Jupiter, Moon, StarField, BrightTarget };
