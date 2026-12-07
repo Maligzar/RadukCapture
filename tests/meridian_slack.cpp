@@ -103,10 +103,11 @@ int main() {
         float nx = -3.6f, ny = -5.0f;                        // 05:08, 6 px: the calibration failed
         const AltRepair un = RepairAltResponse(4.7f, -62.6f, nx, ny, due, 0);
         Check(!un.changed && nx == -3.6f, "05:08 with no parity known: left, and the calibration fails as before");
+        // 2026-12-06, second look (tests/alt_lag.cpp): under 30% of due,
+        // measured after the planet stopped, the tube did not follow; it
+        // is no longer rebuilt but refused by the caller.
         const AltRepair r = RepairAltResponse(4.7f, -62.6f, nx, ny, due, -1);
-        const float ang = std::acos((nx * -127.6f + ny * 5.0f) / (std::hypot(nx, ny) * std::hypot(-127.6f, 5.0f))) * 57.2958f;
-        std::snprintf(b, sizeof b, "(%.1f, %.1f), %.0f deg from 05:06's", nx, ny, ang);
-        Check(r.rebuilt && ang < 10.0f, "with 05:06's parity: rebuilt from azimuth, where 05:06 found it", b);
+        Check(!r.changed && nx == -3.6f, "with 05:06's parity: not rebuilt (alt_lag: refused instead)");
     }
     {
         float nx = -81.9f, ny = 21.2f;                       // 05:10: 43%, and 30 deg skewed
