@@ -52,6 +52,7 @@
 #include "Timestamp.h"      // phase 161.1
 #include "FocusCalibration.h"   // phase 161.3
 #include "FocusTrim.h"          // 2026-12-06: RUNS trims, never sweeps
+#include "FocusRefine.h"        // phase 198: REFINE, the keeper, the sweep guards
 
 namespace raduk::core {
 
@@ -123,6 +124,20 @@ struct AutofocusParams {
     // small and fixed.
     int   trimStep             = kTrimStepDefault;
     int   trimMaxFromBaseline  = kTrimMaxFromBaseline;
+
+    // Phase 198.1: REFINE, autofocus for a planet that is already in
+    // focus (core/FocusRefine.h). The zone is the critical focus zone in
+    // steps (the app resolves it: calibration, rig.ini FocusZoneSteps, or
+    // the mechanical estimate) and where that figure came from. One
+    // correction moves at most refineCap steps.
+    int         refineZoneSteps = 0;     // 0: the mechanical estimate at f/10
+    std::string refineZoneSource;
+    int         refineCap       = 100;
+    int         refineEach      = 2;     // probes each side, one zone apart
+
+    // Phase 198.2: the in-run keeper (RUNS). The temperature model's slope
+    // for the target (FocusTempModel.h), used only when it is confident.
+    refine::KeeperConfig keeper;
 };
 
 // ── State machine ─────────────────────────────────────────────
@@ -217,6 +232,7 @@ public:
     // ── Setup ─────────────────────────────────────────────────
     void SetFocuser(EAFFocuser* f)       { m_focuser = f; }
     void SetParams(const AutofocusParams& p) { m_baseParams = p; m_params = p; }
+    const AutofocusParams& Params() const { return m_baseParams; }   // phase 198.2: as set
 
     // Callback fires on completion from the scan thread.
     // Do NOT call Win32 UI functions from this callback —
@@ -262,6 +278,48 @@ public:
     }
     bool Trimming() const { return m_runTrim && IsRunning(); }
 
+    // Phase 198.1: REFINE from where the focuser is. Exposure was set for
+    // the focused planet before this (inside the target's range) and is
+    // held while it runs. Completes like a sweep.
+    bool StartRefine(int currentPosition) {
+        m_refineNext = true;
+        const bool ok = Start(currentPosition, false);
+        if (!ok) m_refineNext = false;
+        return ok;
+    }
+    bool Refining() const { return m_runRefine && IsRunning(); }
+
+    // Phase 198.2: RUNS' in-run focus keeper, between runs. `baseline` is
+    // the RUNS baseline's focus position; a new one starts a new sequence
+    // (the keeper's first look then records the picture to keep).
+    bool StartKeep(int currentPosition, int baseline) {
+        m_keepNext = true;
+        m_keepBaselinePosNext = baseline;
+        const bool ok = Start(currentPosition, false);
+        if (!ok) m_keepNext = false;
+        return ok;
+    }
+    // The keeper's last decision, for telemetry (198.3).
+    struct KeepRec {
+        bool ran = false; double tSec = 0; int pos = 0, baselinePos = 0; double tempC = NAN;
+        double predicted = 0, applied = 0, variance = 0;
+        double scoreRatio = NAN, peakRatio = NAN, noise = NAN; int zone = 0;
+        std::string kind, why;
+    };
+    const KeepRec& LastKeep() const { return m_keepRec; }
+    // The last REFINE's per-point figures, for telemetry (198.3); read in
+    // the completion callback, on the routine's thread.
+    struct RefinePointRec {
+        int pos = 0, dir = 0; double score = 0, spread = 0, snr = 0, weight = 0;
+        int frames = 0, dropped = 0; double peak = 0; bool kept = false; std::string why;
+    };
+    struct RefineRec {
+        bool ran = false; int start = 0, end = 0; int zone = 0; std::string zoneSource;
+        double baseScore = 0, basePeak = 0; double fitPos = NAN, fitSigma = NAN;
+        std::string decision, why; std::vector<RefinePointRec> points;
+    };
+    const RefineRec& LastRefine() const { return m_refineRec; }
+
     bool Start(int currentPosition, bool fineOnly = false) {
         if (m_state.load() == AFState::Scanning ||
             m_state.load() == AFState::Moving)
@@ -282,6 +340,10 @@ public:
         m_calibrate = false;
         m_runTrim = m_trimNext;            // 2026-12-06
         m_trimNext = false;
+        m_runRefine = m_refineNext;        // phase 198.1
+        m_refineNext = false;
+        m_runKeep = m_keepNext;            // phase 198.2
+        m_keepNext = false;
         m_stopGen = m_focuser->StopGeneration();   // 161.0b: this run's
         m_aeWindow.store(false);
         m_aeSettled.store(false);
@@ -311,6 +373,8 @@ public:
         // Reap the previous (finished) scan thread before starting a new one
         if (m_thread.joinable()) m_thread.join();
         m_diag = AFDiagnostics{};   // 155.4b: this sweep's figures only, once the last thread is gone
+        m_refineRec = RefineRec{};  // 198.3: likewise, so telemetry never repeats an old run's points
+        m_keepRec = KeepRec{};
         // Phase 161.1: running from this instant, not from whenever the
         // thread gets to say so. In that gap IsRunning() was false with a
         // sweep on its way: a second Start() would have joined a live
@@ -381,7 +445,9 @@ public:
     // the newest frame on the edge metric (FocusMetric.h) up to 30 times a
     // second and submits each here. Only inside a collection window.
     bool WantsFastScores() const { return m_fastNeeded.load() > 0; }
-    void SubmitFastScore(float score, uint64_t frameTimeUs = 0) {
+    // Phase 198.1: peak, the planet's brightest level (0-255) on the
+    // analysis nearest that frame, for REFINE's validity band; -1 unknown.
+    void SubmitFastScore(float score, uint64_t frameTimeUs = 0, int peak = -1) {
         if (m_fastNeeded.load() <= 0) return;
         if (frameTimeUs != 0 && frameTimeUs < m_fastNotBeforeUs.load()) {
             m_staleDropped.fetch_add(1);
@@ -389,6 +455,7 @@ public:
         }
         std::lock_guard<std::mutex> lk(m_fastMutex);
         m_fastScores.push_back(score);
+        if (peak >= 0) m_fastPeaks.push_back(peak);
     }
     bool FineOnly() const { return m_fineOnly; }
     // Phase 161.5b: the target's half-flux diameter IN FOCUS, from the
@@ -441,6 +508,8 @@ private:
         m_notBracketed = false;
         if (m_runCalibration) { RunCalibration(); return; }
         if (m_runTrim) { RunTrim(); return; }
+        if (m_runRefine) { RunRefine(); return; }
+        if (m_runKeep) { RunKeep(); return; }
         if (m_fineOnly) { RunFineOnly(); return; }
 
         // Build list of positions to sample
@@ -491,6 +560,8 @@ private:
         // beyond it, so the sweep is run again centred there, up to
         // MAX_EXTRA_SWEEPS times, before a position is chosen.
         int bestPos = -1;
+        double crossV = NAN;      // 198.4: the HFD^2 cross-check's focus, NaN if none
+        int    spacing = 0;       // 198.4: the last pass's sample spacing
         for (int pass = 0; ; ++pass) {
         m_samples.clear();
         if (pass > 0) {
@@ -634,6 +705,22 @@ private:
             }
             m_samples.push_back({posAt[(size_t)i], ((a > 0 ? a : 0) + (b > 0 ? b : 0)) / k});
         }
+        // Phase 198.4: a point over three times both neighbours and the
+        // sweep's median is a spike, not focus (2026-12-05 23:36: 98%
+        // among 3.5-7% won the fit and moved Saturn 1,299 steps out).
+        if (m_samples.size() >= 3) {
+            std::vector<double> sv;
+            for (const auto& smp : m_samples) sv.push_back(smp.sharpness);
+            const std::vector<bool> keep = refine::DropSpikePoints(sv);
+            std::vector<AFSample> kept;
+            for (size_t k = 0; k < m_samples.size(); ++k) {
+                if (keep[k]) { kept.push_back(m_samples[k]); continue; }
+                Emit("[AF] pos=%d scored %.2f, over 3x both neighbours and the sweep's median: "
+                     "a spike, left out of the fit\n", m_samples[k].position, m_samples[k].sharpness);
+            }
+            m_samples.swap(kept);
+        }
+        if (n > 1) spacing = range / (n - 1);
         if (m_samples.size() < 3) {
             if (!GoOneSided(m_startPosition)) {
                 Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
@@ -710,6 +797,7 @@ private:
             double A = 0, B = 0, C = 0;
             if (qx.size() >= 4 && FitParabola(qx, qy, A, B, C) && A > 0.0) {
                 const double v = x0 - B / (2.0 * A);
+                crossV = v;
                 Emit("[AF] Coarse cross-check: HFD^2 over all %d points puts focus at %.0f; the "
                      "peak-window fit says %d (%+.0f)\n", (int)qx.size(), v, bestPos,
                      bestPos >= 0 ? bestPos - v : 0.0);
@@ -751,6 +839,21 @@ private:
             float bestS = m_samples[0].sharpness;
             for (auto& s : m_samples) {
                 if (s.sharpness > bestS) { bestS = s.sharpness; bestPos = s.position; }
+            }
+        }
+        // Phase 198.4: two opinions that disagree are no result. Before,
+        // the disagreement was logged and the fit moved focus anyway.
+        {
+            std::string why;
+            if (!refine::CoarseAgree(bestPos, crossV, spacing, &why)) {
+                Emit("[AF] Not moving: %s\n", why.c_str());
+                if (!GoOneSided(m_startPosition)) {
+                    Finish(false, m_startPosition, 0.0f, startSharpness, MoveFailure());
+                    return;
+                }
+                Finish(false, m_startPosition, 0.0f, startSharpness,
+                       ("not moving: " + why + " - left at the start").c_str());
+                return;
             }
         }
         // Phase 139.1: from the mirror's focus to the step a final-way
@@ -1432,6 +1535,341 @@ private:
         Finish(true, d.to, sc[ti], sc[(size_t)plan.centre], msg);
     }
 
+    // ── Phase 198.1: REFINE ───────────────────────────────────
+    // Autofocus for a planet that is already in focus (MVP1). Exposure was
+    // set for the focused planet before this, inside the target's range,
+    // and is held while it runs. Steps:
+    //   1. the baseline: score where the focuser is, and the planet's peak;
+    //   2. probes -2z..+2z (z = the critical zone in steps), every one
+    //      reached the final way after a take-up;
+    //   3. the 0 probe must show the picture as found; if it does not, the
+    //      owner's last move came from the other side (the knob's slack
+    //      shifts the mirror), so the probes run again the other way;
+    //   4. a probe whose light left the band does not count;
+    //   5. a weighted Huber fit of 1/score; no move inside half a zone,
+    //      one correction (at most refineCap) outside it;
+    //   6. the new position must score at least the 0 probe, or REFINE
+    //      goes back. A take-up shorter than the slack leaves the low
+    //      probes on one mirror position: the curve is not a peak and the
+    //      fit refuses.
+    // Every step says what it found in [REFINE] lines (the telemetry
+    // importer reads them).
+    double MedianPeak() {
+        std::vector<int> pk;
+        { std::lock_guard<std::mutex> lk(m_fastMutex); pk = m_fastPeaks; }
+        if (pk.empty()) return 0.0;
+        std::vector<double> d(pk.begin(), pk.end());
+        return refine::Median(d);
+    }
+    refine::PointScore ScorePointHere(double* peak, std::vector<float>* raw = nullptr) {
+        int got = 0;
+        std::vector<float> fr;
+        ScoreHere(&got, &fr);
+        if (raw) *raw = fr;
+        if (peak) *peak = MedianPeak();
+        std::vector<double> d(fr.begin(), fr.end());
+        return refine::ScorePoint(d);
+    }
+
+    void RunRefine() {
+        RefineRec rec;
+        rec.ran = true;
+        rec.start = m_startPosition;
+        const int finalDir = m_params.finalDir < 0 ? -1 : 1;
+        refine::Zone z = refine::ResolveZone(10.0, 0, m_params.refineZoneSteps);
+        if (m_params.refineZoneSteps > 0 && !m_params.refineZoneSource.empty()) z.source = m_params.refineZoneSource;
+        rec.zone = z.steps;
+        rec.zoneSource = z.source;
+        const int takeup = (std::max)(Over(), 2 * z.steps);
+        const int cap = (std::max)(z.Half(), m_params.refineCap);
+        Emit("[REFINE] start pos=%d, zone %d steps (%s), probes %d each side one zone apart, reached %s "
+             "after %d steps of take-up, correction capped at %d, %d frames a point, exposure held\n",
+             m_startPosition, z.steps, z.source.c_str(), m_params.refineEach,
+             finalDir > 0 ? "outward" : "inward", takeup, cap, m_params.fineFrames);
+
+        int at = m_startPosition;
+        int rdir = finalDir;      // the way every point is reached in this pass
+        bool loaded = false;      // the slack taken up in rdir
+        auto reach = [&](int to) -> bool {
+            if (to == at && loaded) return true;
+            if (!(loaded && rdir * (to - at) > 0)) {
+                const int via = (std::max)(m_params.minStepBound,
+                                           (std::min)(m_params.maxStepBound, to - rdir * takeup));
+                if (!GoDirect(via)) return false;
+            }
+            if (!GoDirect(to)) return false;
+            at = to; loaded = true;
+            return true;
+        };
+        int foundDir = 0;   // the way that reproduces the start as found (0: not known)
+        // Back to the start the way it was found, so a refusal leaves the
+        // mirror where the owner left it.
+        auto restore = [&]() -> bool {
+            const int want = foundDir != 0 ? foundDir : finalDir;
+            if (want != rdir) { rdir = want; loaded = false; }
+            return reach(m_startPosition);
+        };
+        auto finish = [&](bool ok, int pos, const std::string& decision, const std::string& why,
+                          float finalScore, float startScore) {
+            rec.end = pos;
+            rec.decision = decision;
+            rec.why = why;
+            m_refineRec = rec;
+            Emit("[REFINE] %s: %s\n", decision.c_str(), why.c_str());
+            Finish(ok, pos, finalScore, startScore, ("refine: " + why).c_str());
+        };
+        auto giveUp = [&](const std::string& why) {
+            if (m_abortFlag.load() || MoveFailed()) { finish(false, at, "failed", MoveFailure(), 0.0f, 0.0f); return; }
+            const bool back = restore();
+            finish(false, back ? m_startPosition : at, "refused",
+                   why + (back ? "; back where it began" : std::string("; ") + MoveFailure()), 0.0f, 0.0f);
+        };
+
+        // 1. The baseline, with no move.
+        SetStatus("REFINE: measuring where focus is now");
+        double basePeak = 0.0;
+        const refine::PointScore base = ScorePointHere(&basePeak);
+        rec.baseScore = base.score;
+        rec.basePeak = basePeak;
+        Emit("[REFINE] baseline pos=%d score=%.5f spread=%.5f snr=%.1f peak=%.0f (%d frames used, %d spikes)\n",
+             m_startPosition, base.score, base.spread, base.snr, basePeak, base.used, base.dropped);
+        if (!base.ok) { giveUp("too few frames scored at the start (is the planet in the frame?)"); return; }
+
+        // 2-4. The probes, in one direction; once more the other way when
+        // the start reached this way is not the picture as found (the
+        // owner's last move came from the other side, and the knob's slack
+        // shifts the mirror between the two).
+        std::vector<double> xs, ys, ws;
+        refine::PointScore zero;
+        for (int pass = 0; pass < 2; ++pass) {
+            xs.clear(); ys.clear(); ws.clear(); zero = refine::PointScore{};
+            rec.points.clear();
+            const std::vector<int> probes = refine::RefineProbes(m_startPosition, z.steps, rdir, m_params.refineEach,
+                                                                 m_params.minStepBound, m_params.maxStepBound);
+            for (size_t k = 0; k < probes.size(); ++k) {
+                if (m_abortFlag.load()) { giveUp("aborted"); return; }
+                const int pos = probes[k];
+                char st[64];
+                std::snprintf(st, sizeof st, "REFINE %d/%d  pos=%d", (int)k + 1, (int)probes.size(), pos);
+                SetStatus(st);
+                if (!reach(pos)) { giveUp("a move did not complete"); return; }
+                double pk = 0.0;
+                const refine::PointScore p = ScorePointHere(&pk);
+                RefinePointRec pr;
+                pr.pos = pos; pr.dir = rdir; pr.score = p.score; pr.spread = p.spread; pr.snr = p.snr; pr.weight = p.weight;
+                pr.frames = p.used; pr.dropped = p.dropped; pr.peak = pk;
+                std::string why;
+                bool use = p.ok;
+                if (!p.ok) why = "too few frames";
+                else if (basePeak > 0 && pk > 0 && !refine::PeakInBand(pk, basePeak, &why)) use = false;
+                pr.kept = use;
+                pr.why = use ? "" : why;
+                rec.points.push_back(pr);
+                Emit("[REFINE] probe pos=%d offset=%+d %s score=%.5f spread=%.5f snr=%.1f weight=%.3g peak=%.0f "
+                     "frames=%d spikes=%d %s%s\n", pos, pos - m_startPosition, rdir > 0 ? "outward" : "inward",
+                     p.score, p.spread, p.snr, p.weight, pk, p.used, p.dropped,
+                     use ? "kept" : "left out: ", use ? "" : why.c_str());
+                if (pos == m_startPosition) zero = p;
+                xs.push_back(pos); ys.push_back(p.score); ws.push_back(use ? p.weight : 0.0);
+            }
+            if (!zero.ok) break;
+            std::string why;
+            const bool same = refine::ReproducesBaseline(base, zero, &why);
+            Emit("[REFINE] the start reached %s scores %.5f against %.5f as found: %s\n",
+                 rdir > 0 ? "outward" : "inward", zero.score, base.score,
+                 same ? "the same picture" : "different: the knob's slack moved the mirror between them");
+            if (same) { foundDir = rdir; break; }
+            if (pass == 0) {
+                Emit("[REFINE] probing again from the other side, the way the start was found\n");
+                rdir = -rdir; loaded = false;
+            } else {
+                rdir = -rdir; loaded = false;   // neither way reproduced it: back to the final way's pass
+                Emit("[REFINE] neither direction reproduced the start (the sky may have changed): judging the %s pass\n",
+                     rdir > 0 ? "outward" : "inward");
+                giveUp("neither direction reproduced the picture at the start; the seeing or the light changed while it ran");
+                return;
+            }
+        }
+        const refine::PointScore& ref = zero.ok ? zero : base;   // the reference in the probes' frame
+
+        // 4b. Widen only while it keeps improving: when the best kept probe
+        // is at an end, one more probe a zone beyond it, at most twice, and
+        // never past the correction cap (plus a zone) from the start.
+        for (int ext = 0; ext < 2; ++ext) {
+            int best = -1;
+            for (size_t i = 0; i < xs.size(); ++i)
+                if (ws[i] > 0 && (best < 0 || ys[i] > ys[(size_t)best])) best = (int)i;
+            if (best < 0) break;
+            double lo = xs[0], hi = xs[0];
+            for (double x : xs) { lo = (std::min)(lo, x); hi = (std::max)(hi, x); }
+            int next = 0;
+            if (xs[(size_t)best] == hi) next = (int)hi + z.steps;
+            else if (xs[(size_t)best] == lo) next = (int)lo - z.steps;
+            else break;
+            if (std::abs(next - m_startPosition) > cap + z.steps ||
+                next < m_params.minStepBound || next > m_params.maxStepBound) break;
+            if (m_abortFlag.load()) { giveUp("aborted"); return; }
+            Emit("[REFINE] the best probe is at the end (%.0f): one more at %d\n", xs[(size_t)best], next);
+            if (!reach(next)) { giveUp("a move did not complete"); return; }
+            double pk = 0.0;
+            const refine::PointScore p = ScorePointHere(&pk);
+            std::string why;
+            bool use = p.ok;
+            if (!p.ok) why = "too few frames";
+            else if (basePeak > 0 && pk > 0 && !refine::PeakInBand(pk, basePeak, &why)) use = false;
+            RefinePointRec pr;
+            pr.pos = next; pr.dir = rdir; pr.score = p.score; pr.spread = p.spread; pr.snr = p.snr; pr.weight = p.weight;
+            pr.frames = p.used; pr.dropped = p.dropped; pr.peak = pk; pr.kept = use; pr.why = use ? "" : why;
+            rec.points.push_back(pr);
+            Emit("[REFINE] probe pos=%d offset=%+d %s score=%.5f spread=%.5f snr=%.1f weight=%.3g peak=%.0f "
+                 "frames=%d spikes=%d %s%s\n", next, next - m_startPosition, rdir > 0 ? "outward" : "inward",
+                 p.score, p.spread, p.snr, p.weight, pk, p.used, p.dropped,
+                 use ? "kept" : "left out: ", use ? "" : why.c_str());
+            xs.push_back(next); ys.push_back(p.score); ws.push_back(use ? p.weight : 0.0);
+            if (!use) break;
+        }
+
+        // 5. Fit and decide.
+        const refine::PeakFit fit = refine::FitPeakRobust(xs, ys, ws);
+        if (fit.ok) { rec.fitPos = fit.vertex; rec.fitSigma = fit.sigma; }
+        Emit("[REFINE] fit: %s\n", fit.ok
+             ? (std::string("focus at ") + std::to_string((int)std::lround(fit.vertex)) + " +/- " +
+                std::to_string((int)std::lround(fit.sigma)) + " steps").c_str()
+             : fit.why.c_str());
+        const refine::MoveDecision d = refine::DecideMove(m_startPosition, fit, z, cap,
+                                                          m_params.minStepBound, m_params.maxStepBound);
+        m_state.store(AFState::Moving);
+        if (!d.move) {
+            if (!restore()) { giveUp("the move back did not complete"); return; }
+            finish(fit.ok, m_startPosition, fit.ok ? "kept" : "refused", d.why, (float)ref.score, (float)ref.score);
+            return;
+        }
+
+        // 6. One correction, reached the way the probes were, then check it.
+        if (!reach(d.target)) { giveUp("the correction did not complete"); return; }
+        double pkNow = 0.0;
+        const refine::PointScore now = ScorePointHere(&pkNow);
+        const double tol = 2.0 * std::sqrt(std::pow(ref.spread / std::sqrt((double)(std::max)(1, ref.used)), 2) +
+                                           std::pow(now.spread / std::sqrt((double)(std::max)(1, now.used)), 2));
+        Emit("[REFINE] after the move pos=%d score=%.5f against the start's %.5f (noise %.5f) peak=%.0f\n",
+             d.target, now.score, ref.score, tol, pkNow);
+        if (!now.ok || now.score < ref.score - tol) {
+            const bool back = restore();
+            finish(false, back ? m_startPosition : at, "undone",
+                   d.why + "; but the new position scored worse than the start, so it went back", 0.0f, (float)ref.score);
+            return;
+        }
+        finish(true, d.target, "moved", d.why, (float)now.score, (float)ref.score);
+    }
+
+    // ── Phase 198.2: the in-run keeper ────────────────────────
+    // Between RUNS' runs: look at the picture where the focuser is (no
+    // move), predict the drift from the focuser's temperature, decide with
+    // refine::KeeperDecide, and make at most one micro move or one
+    // micro-REFINE. The first look of a sequence records the picture to
+    // keep. Exposure is held (it is the run's).
+    void RunKeep() {
+        namespace rf = refine;
+        KeepRec rec;
+        rec.ran = true;
+        rec.pos = m_startPosition;
+        rec.baselinePos = m_keepBaselinePosNext;
+        const double tNow = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        rec.tSec = tNow;
+        const float tc = m_focuser->GetTemperature();
+        const double tempC = (std::isfinite(tc) && tc > -100.0f && tc < 100.0f) ? (double)tc : NAN;
+        rec.tempC = tempC;
+        rf::Zone z = rf::ResolveZone(10.0, 0, m_params.refineZoneSteps);
+        if (m_params.refineZoneSteps > 0 && !m_params.refineZoneSource.empty()) z.source = m_params.refineZoneSource;
+        rec.zone = z.steps;
+        auto done = [&](bool ok, int pos, const std::string& kind, const std::string& why) {
+            rec.kind = kind; rec.why = why;
+            rec.predicted = m_keep.x; rec.applied = m_keep.applied; rec.variance = m_keep.P;
+            m_keepRec = rec;
+            Emit("[KEEP] %s: %s\n", kind.c_str(), why.c_str());
+            Finish(ok, pos, 0.0f, 0.0f, ("keeper: " + why).c_str());
+        };
+        SetStatus("Keeping focus: looking");
+        double pk = 0.0;
+        const rf::PointScore here = ScorePointHere(&pk);
+        if (!here.ok) { done(false, m_startPosition, "none", "too few frames scored (is the planet in the frame?): not moving"); return; }
+
+        if (m_keepBaselinePosNext != m_keepBaselinePos || !(m_keepBaseScore > 0)) {
+            m_keepBaselinePos = m_keepBaselinePosNext;
+            m_keepBaseScore = here.score;
+            m_keepBasePeak = pk;
+            rf::KeeperStart(m_keep, tempC, tNow);
+            char b[220];
+            std::snprintf(b, sizeof b, "a new sequence: the picture to keep is score %.5f, peak %.0f at %d%s",
+                          here.score, pk, m_startPosition,
+                          std::isfinite(tempC) ? (", focuser " + std::to_string((int)std::lround(tempC)) + " C").c_str() : "");
+            done(true, m_startPosition, "baseline", b);
+            return;
+        }
+        rf::KeeperPredict(m_keep, m_params.keeper, tempC, tNow);
+        rf::KeeperObs o;
+        o.valid = true;
+        o.scoreRatio = here.score / m_keepBaseScore;
+        o.scoreNoise = here.spread / (std::max)(1e-12, here.score) / std::sqrt((double)(std::max)(1, here.used));
+        o.peakRatio = (m_keepBasePeak > 0 && pk > 0) ? pk / m_keepBasePeak : 1.0;
+        rec.scoreRatio = o.scoreRatio; rec.peakRatio = o.peakRatio; rec.noise = o.scoreNoise;
+        Emit("[KEEP] look pos=%d score=%.5f (%.0f%% of the baseline, noise %.0f%%) peak=%.0f (%.2fx) focuser %s; "
+             "temperature predicts %+.0f steps, %+d applied\n", m_startPosition, here.score, 100.0 * o.scoreRatio,
+             100.0 * o.scoreNoise, pk, o.peakRatio,
+             std::isfinite(tempC) ? (std::to_string((int)std::lround(tempC)) + " C").c_str() : "temperature unknown",
+             m_keep.x, m_keep.applied);
+        const rf::KeeperAction a = rf::KeeperDecide(m_keep, o, z, m_params.keeper);
+        if (a.kind == rf::KeeperKind::None) { done(true, m_startPosition, "none", a.why); return; }
+        if (a.kind == rf::KeeperKind::Stop) { m_keep.stopped = true; m_keep.stopWhy = a.why; done(true, m_startPosition, "stop", a.why); return; }
+        m_state.store(AFState::Moving);
+        if (a.kind == rf::KeeperKind::Micro) {
+            const int to = (std::max)(m_params.minStepBound, (std::min)(m_params.maxStepBound, m_startPosition + a.steps));
+            if (!GoDirect(to)) { done(false, m_startPosition, "failed", MoveFailure()); return; }
+            double pk2 = 0.0;
+            const rf::PointScore after = ScorePointHere(&pk2);
+            const double ratioAfter = after.ok ? after.score / m_keepBaseScore : 0.0;
+            rf::KeeperAfterMove(m_keep, to - m_startPosition, o.scoreRatio, ratioAfter, o.scoreNoise);
+            char b[300];
+            std::snprintf(b, sizeof b, "%s; after it %.0f%% of the baseline%s", a.why.c_str(), 100.0 * ratioAfter,
+                          m_keep.stopped ? (": " + m_keep.stopWhy).c_str() : "");
+            done(true, to, "micro", b);
+            return;
+        }
+        // A micro-REFINE: REFINE's probes, its correction capped by the
+        // keeper's remaining room from the baseline.
+        const int room = (std::max)(0, m_params.keeper.maxFromBaseline - std::abs(m_keep.applied));
+        if (room < z.Half()) {
+            m_keep.stopped = true;
+            m_keep.stopWhy = "no room left inside the keeper's limit for a correction";
+            done(true, m_startPosition, "stop", a.why + "; but " + m_keep.stopWhy);
+            return;
+        }
+        Emit("[KEEP] %s\n", a.why.c_str());
+        // Narrower than the button's REFINE: one zone each side, so between
+        // runs the probes stay within a zone of the run's focus (the
+        // take-up before them is the only larger travel, and it returns).
+        const int savedCap = m_params.refineCap, savedEach = m_params.refineEach;
+        m_params.refineCap = (std::min)(savedCap, room);
+        m_params.refineEach = 1;
+        m_runKeep = false;
+        RunRefine();   // finishes the run itself
+        m_params.refineCap = savedCap;
+        m_params.refineEach = savedEach;
+        const RefineRec& rr = m_refineRec;
+        const int moved = rr.end - rr.start;
+        // REFINE itself undoes a correction that scores worse, so a move it
+        // kept is booked as no worse.
+        rf::KeeperAfterMove(m_keep, moved, o.scoreRatio, o.scoreRatio, o.scoreNoise);
+        if (std::isfinite(rr.fitPos)) {
+            // The refine's fit is a measurement of where best focus is now.
+            const double sig = std::isfinite(rr.fitSigma) ? (std::max)(1.0, rr.fitSigma) : (double)z.steps;
+            rf::KeeperObserve(m_keep, rr.fitPos - m_keepBaselinePos, sig * sig);
+        }
+        rec.kind = "refine"; rec.why = a.why + "; REFINE " + rr.decision + ": " + rr.why;
+        rec.predicted = m_keep.x; rec.applied = m_keep.applied; rec.variance = m_keep.P;
+        m_keepRec = rec;
+    }
+
     // The Moon, or anything else that fills the frame: no disc, so no
     // coarse HFD sweep. The fine pass alone, round the start, wider.
     void RunFineOnly() {
@@ -1737,7 +2175,7 @@ private:
     // Phase 145.5: settle, then the edge metric's percentile here.
     float ScoreHere(int* n, std::vector<float>* all = nullptr) {
         Sleep(m_params.settleMs);
-        { std::lock_guard<std::mutex> lk(m_fastMutex); m_fastScores.clear(); }
+        { std::lock_guard<std::mutex> lk(m_fastMutex); m_fastScores.clear(); m_fastPeaks.clear(); }
         m_fastNotBeforeUs.store(Timestamp::Now());   // 161.1: frames from now on
         m_fastNeeded.store(m_params.fineFrames);
         WaitForFast(m_params.fineFrames, (std::max)(6000, m_params.fineFrames * 250));
@@ -1968,6 +2406,19 @@ private:
     // 2026-12-06: RUNS' trim.
     bool             m_trimNext = false;        // the next Start() is a trim
     bool             m_runTrim = false;         // this run is one
+    bool             m_refineNext = false;      // 198.1: the next Start() is a REFINE
+    bool             m_runRefine = false;       // this run is one
+    RefineRec        m_refineRec;
+    // Phase 198.2: the keeper. Its state lives across the runs of one
+    // sequence (the scan thread is the only writer; a new Start joins the
+    // previous thread first).
+    bool             m_keepNext = false;
+    bool             m_runKeep = false;
+    int              m_keepBaselinePosNext = -1;
+    int              m_keepBaselinePos = -1;     // the sequence the state belongs to
+    double           m_keepBaseScore = 0.0, m_keepBasePeak = 0.0;
+    refine::KeeperState m_keep;
+    KeepRec          m_keepRec;
     int              m_trimBaseline = -1;
     mutable std::mutex m_calMutex;
     FocusCalibration m_cal;
@@ -2009,6 +2460,7 @@ private:
     std::atomic<bool>      m_aeSettled{false};
     mutable std::mutex     m_fastMutex;
     std::vector<float>     m_fastScores;
+    std::vector<int>       m_fastPeaks;     // 198.1, under m_fastMutex
 
     mutable std::mutex     m_statusMutex;
     std::string            m_statusText;

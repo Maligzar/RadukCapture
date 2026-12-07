@@ -84,9 +84,12 @@ int main() {
         const TargetProfile p = fn();
         const auto ar = p.AERail();
         const auto tr = CameraRails::RailsFor(p.targetType);
+        const auto rg = p.Range();   // phase 198.0b
         Check(p.HasBand() && ar.minMs == p.bandFloorMs && ar.maxMs == p.bandCeilMs &&
-              ar.minMs >= tr.minMs && ar.maxMs <= tr.maxMs,
-              p.name + ": band inside its rail", F(p.bandFloorMs, 1) + "-" + F(p.bandCeilMs, 1) + " ms");
+              ar.minMs >= tr.minMs && ar.maxMs <= tr.maxMs &&
+              rg.known && ar.minMs >= rg.expMinMs && ar.maxMs <= rg.expMaxMs &&
+              ar.gainMax <= rg.gainMax,
+              p.name + ": band inside its rail and its target range", F(p.bandFloorMs, 1) + "-" + F(p.bandCeilMs, 1) + " ms");
     }
     {
         const TargetProfile moon = DefaultMoon();
@@ -102,8 +105,23 @@ int main() {
     {
         TargetProfile odd = DefaultSaturn();
         odd.bandFloorMs = 200; odd.bandCeilMs = 400;   // outside the planetary rail
-        const auto ar = odd.AERail(), tr = CameraRails::RailsFor(odd.targetType);
-        Check(ar.minMs == tr.minMs && ar.maxMs == tr.maxMs, "a band outside the rail is ignored, not inverted");
+        const auto ar = odd.AERail();
+        const auto rg = odd.Range();
+        Check(ar.minMs == rg.expMinMs && ar.maxMs == rg.expMaxMs,
+              "a band outside the rail is ignored, not inverted: the target range stands");
+    }
+    {
+        // Phase 198.0b: an old saved band wider than the range (Saturn
+        // 8-25 ms before 198) is held to the range, never widened.
+        TargetProfile old = DefaultSaturn();
+        old.bandFloorMs = 8; old.bandCeilMs = 25;
+        const auto ar = old.AERail();
+        Check(ar.minMs == 8 && ar.maxMs == 20 && ar.gainMax == 450,
+              "an old wider Saturn band is held to its range (8-20 ms, gain to 450)",
+              F(ar.minMs, 1) + "-" + F(ar.maxMs, 1) + " ms, gain " + std::to_string(ar.gainMax));
+        const TargetProfile ur = DefaultUranus();
+        Check(ur.AERail().gainFloor >= 250, "Uranus starts at high gain", std::to_string(ur.AERail().gainFloor));
+        Check(DefaultVenus().AERail().gainFloor == 0, "Venus may sit below HCG", std::to_string(DefaultVenus().AERail().gainFloor));
         TargetProfile inv = DefaultSaturn();
         inv.bandFloorMs = 20; inv.bandCeilMs = 10;
         Check(!inv.HasBand(), "a floor above the ceiling is no band");

@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-36 constants across 19 checklist items.
+39 constants across 21 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -70,6 +70,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `bandFloorMs` | `0.0` | `src/profiles/TargetProfile.h` | the exposure ladder sets each target's floor |
 | `bandCeilMs` | `0.0` | `src/profiles/TargetProfile.h` | the exposure ladder sets each target's ceiling |
+| `#include <string>` |  | `src/profiles/TargetRanges.h` | each target's exposure and gain range suits this rig on a real night |
 
 ## Item 56: A stalled camera recovers in about 1.5 s
 
@@ -138,3 +139,15 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `lagSec` | `0.0f` | `src/core/GuideLaw.h` | a lock held at the meridian with the altitude lag |
+
+## Item 82: AUTO FOCUS REFINE on a focused planet
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <algorithm>` |  | `src/core/FocusRefine.h` | REFINE's probes one zone apart rise and fall on a real planet; the zone figure matches CALIBRATE FOCUS |
+
+## Item 83: The keeper follows focus through a cooling night
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `struct KeeperConfig {` |  | `src/core/FocusRefine.h` | focus on this tube follows the focuser's temperature closely enough for the keeper's prediction to help |

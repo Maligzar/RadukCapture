@@ -1255,6 +1255,28 @@ static int RunApp(bool useEmulator) {
                                  cam.IsOpen() ? cam.Describe().bayer : raduk::core::BayerPattern::None);
         Log("[FOCUS] fine pass scores %s (AutofocusChannel)\n",
             core.AutofocusChannel() == raduk::core::EdgeChannel::Luminance ? "luminance, all four sites" : "the green sites");
+        // Phase 198.1: REFINE's critical focus zone, and which AUTO FOCUS runs.
+        {
+            const double fRatio = rig.Train().FocalRatio(rig.apertureMm);
+            double calZone = 0.0;
+            const std::string cpath = raduk::core::Paths::Root() + "\\focus_calibration.ini";
+            FILE* cf = nullptr;
+            if (fopen_s(&cf, cpath.c_str(), "rb") == 0 && cf) {
+                std::string text;
+                char buf[4096];
+                size_t got = 0;
+                while ((got = fread(buf, 1, sizeof buf, cf)) > 0 && text.size() < (1u << 20)) text.append(buf, got);
+                fclose(cf);
+                calZone = raduk::core::refine::NewestCalibratedZone(text);
+            }
+            const raduk::core::refine::Zone zone = raduk::core::refine::ResolveZone(fRatio, calZone, rig.focusZoneSteps);
+            ap.refineZoneSteps = zone.steps;
+            ap.refineZoneSource = zone.source;
+            core.afCtl.SetRefineMode(rig.autofocusMode != "sweep");
+            Log("[FOCUS] AUTO FOCUS runs %s (AutofocusMode); critical focus zone %d steps at f/%.1f (%.0f um, %s)\n",
+                rig.autofocusMode != "sweep" ? "REFINE, for a planet already in focus" : "the wide sweep",
+                zone.steps, fRatio, zone.fullUm, zone.source.c_str());
+        }
         autofocus.SetParams(ap);
         Log("[FOCUS] every move ends %s (FocuserFinalDirection); fine pass %s (AutofocusFineStage)\n",
             finalDir > 0 ? "outward, rising numbers" : "inward, falling numbers",
@@ -6078,6 +6100,44 @@ static int RunApp(bool useEmulator) {
                 appendFocusLine(swJson);
                 tel::Emit(tel::FocusSweepRow(sw, swJson, tel::SessionId()));   // phase 196.1
             }
+            // Phase 198.3: REFINE's probes and the REFINE / keeper decision,
+            // each with why, keyed to this sweep row.
+            {
+                const auto& rr = autofocus.LastRefine();
+                const auto& kr = autofocus.LastKeep();
+                const long long tMs = (long long)sw.unixSec * 1000;
+                if (rr.ran) {
+                    for (const auto& p : rr.points) {
+                        tel::FocusPointIn fp;
+                        fp.refineId = sw.id; fp.target = sw.at.target;
+                        fp.pos = p.pos; fp.offset = p.pos - rr.start; fp.dir = p.dir;
+                        fp.exposureMs = sw.at.exposureMs; fp.gain = sw.at.gain; fp.peak = p.peak;
+                        fp.score = p.score; fp.spread = p.spread; fp.snr = p.snr; fp.weight = p.weight;
+                        fp.frames = p.frames; fp.spikes = p.dropped; fp.kept = p.kept; fp.why = p.why;
+                        tel::Emit(tel::FocusPointRow(fp, tMs, tel::SessionId()));
+                    }
+                }
+                if (rr.ran || kr.ran) {
+                    tel::FocusDecisionIn fd;
+                    fd.refineId = sw.id; fd.target = sw.at.target;
+                    fd.kind = kr.ran ? "keep" : "refine";
+                    fd.posBefore = result.startPosition; fd.posAfter = result.bestPosition;
+                    fd.zoneSteps = kr.ran ? kr.zone : rr.zone; fd.zoneSource = rr.zoneSource;
+                    fd.fitPos = rr.ran ? rr.fitPos : NAN; fd.fitSigma = rr.ran ? rr.fitSigma : NAN;
+                    fd.focuserTempC = (kr.ran && std::isfinite(kr.tempC)) ? kr.tempC : sw.at.focuserTempC;
+                    fd.cameraTempC = sw.at.sensorTempC;
+                    fd.exposureMs = sw.at.exposureMs; fd.gain = sw.at.gain;
+                    if (kr.ran) {
+                        fd.baselinePos = kr.baselinePos;
+                        fd.predicted = kr.predicted; fd.applied = kr.applied; fd.variance = kr.variance;
+                        fd.scoreRatio = kr.scoreRatio; fd.peakRatio = kr.peakRatio;
+                        fd.decision = kr.kind; fd.why = kr.why;
+                    } else {
+                        fd.decision = rr.decision; fd.why = rr.why;
+                    }
+                    tel::Emit(tel::FocusDecisionRow(fd, tMs, tel::SessionId()));
+                }
+            }
             { std::lock_guard<std::mutex> lk(focusCtx.mx); focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition); }
             Log("[FOCUSHIST] sweep %s written (%s, %d -> %d)\n", sw.id.c_str(),
                 result.success ? "ok" : "failed", result.startPosition, result.bestPosition);
@@ -6193,7 +6253,7 @@ static int RunApp(bool useEmulator) {
         const auto rail = p.AERail();
         if (cfg.expMinMs == rail.minMs && cfg.expMaxMs == rail.maxMs &&
             cfg.expKneeMs == rail.expKneeMs && cfg.gainKnee == rail.gainKnee &&
-            cfg.gainMin == rail.gainFloor) return;
+            cfg.gainMin == rail.gainFloor && cfg.gainMax == rail.gainMax) return;
         cfg.expMinMs  = rail.minMs;
         cfg.expMaxMs  = rail.maxMs;
         cfg.expKneeMs = rail.expKneeMs;
@@ -6201,10 +6261,12 @@ static int RunApp(bool useEmulator) {
         cfg.gainKnee  = rail.gainKnee;
         cfg.gainMax   = rail.gainMax;
         ae.SetConfig(cfg);
+        const auto range = p.Range();   // phase 198.0b
         Log("[AE] ladder now %.3g-%.3g ms, knee %.3g ms, gain %d/%d/%d for "
-            "a '%s' target%s\n", rail.minMs, rail.maxMs, rail.expKneeMs,
+            "a '%s' target%s%s%s\n", rail.minMs, rail.maxMs, rail.expKneeMs,
             rail.gainFloor, rail.gainKnee, rail.gainMax, p.targetType.c_str(),
-            p.HasBand() ? " (the profile's exposure band)" : "");
+            p.HasBand() ? " (the profile's exposure band)" : "",
+            range.known ? "; held to the target's range: " : "", range.known ? range.basis : "");
     };
 
     controls.SetAECallback([&](bool enabled, bool autoApply) {
@@ -8959,7 +9021,41 @@ static int RunApp(bool useEmulator) {
         h.snapshot = [&](raduk::core::RunsSnapshot& r) { runsSnapshot(r); };
         // 2026-12-06: RUNS refocuses by a trim round where the focuser is,
         // held near the baseline (core/FocusTrim.h), never by a sweep.
-        h.focusAround = [&](int centre) { core.afCtl.StartTrim(centre); };
+        // Phase 198.2: in REFINE mode (AutofocusMode=refine, the default)
+        // the in-run keeper instead: a look between runs, a micro move only
+        // when sharpness has dropped with the light unchanged and the
+        // drift is past half a focus zone, at most 100 steps a sequence.
+        h.focusAround = [&](int centre) {
+            if (!core.afCtl.RefineMode()) { core.afCtl.StartTrim(centre); return; }
+            raduk::core::AutofocusParams ap = autofocus.Params();
+            ap.keeper = raduk::core::refine::KeeperConfig{};
+            // The temperature model for this target, used only when confident.
+            namespace ft = raduk::core::focustemp;
+            std::string text;
+            {
+                std::lock_guard<std::mutex> lk(focusFileMx);
+                const std::string path = raduk::core::Paths::Logs() + "\\focus_history.jsonl";
+                if (FILE* hf = fopen(path.c_str(), "rb")) {
+                    char buf[65536]; size_t n;
+                    while ((n = fread(buf, 1, sizeof(buf), hf)) > 0) text.append(buf, n);
+                    fclose(hf);
+                }
+            }
+            const std::string target = profiles.Active() ? profiles.Active()->name : std::string();
+            const ft::Fit tf = ft::FitPoints(ft::KeyOf(target, raduk::core::RigConfig::Get().filterName),
+                                             ft::PointsFromHistory(text));
+            if (tf.ok && tf.confident && std::isfinite(tf.slope)) {
+                ap.keeper.slopeConfident = true;
+                ap.keeper.slopeStepsPerC = tf.slope;
+                const double span = (std::isfinite(tf.tMax) && std::isfinite(tf.tMin)) ? (std::max)(1.0, tf.tMax - tf.tMin) : 5.0;
+                ap.keeper.slopeSigma = std::isfinite(tf.scatter) ? tf.scatter / span : std::fabs(tf.slope) * 0.5;
+            }
+            autofocus.SetParams(ap);
+            Log("[KEEP] temperature model for %s: %s\n", target.c_str(),
+                ap.keeper.slopeConfident ? (std::to_string(tf.slope) + " steps/C, confident").c_str()
+                                         : (tf.ok ? ("not used, " + tf.why).c_str() : ("none, " + tf.why).c_str()));
+            core.afCtl.StartKeep(centre);
+        };
         h.moveFocuser = [&](int pos) {
             if (!focuser.IsOpen() || !focuser.MoveTo(pos))
                 Log("[RUNS] could not move the focuser back to %d: %s\n", pos, focuser.LastRefusal().c_str());

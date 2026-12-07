@@ -1,0 +1,57 @@
+# Phase 198: focus and exposure as one feature
+
+Status: MVP1 in build (2026-12-06). **Not sky tested.** MVP2 is plan only.
+
+## Why
+
+The owner, 2026-12-06: "Right now autofocus does not function because it's not written in a robust way to achieve the 3 part focus (Focuser, Gain, Exposure)." And: "redesign means collapsing AE and Autofocus. MVP1 is for autofocus to refine an already focused object. MVP2 will be to focus a disc which aligns with Locate."
+
+What the 2026-12-05/06 logs showed (`report/20261205_234022`, `report/20261205_224303`):
+
+- At 23:36 RUNS ran the full sweep (3,000 steps each side, 600-step jumps, about 18 critical zones apart). Exposure had been chosen for a focused Saturn, and as the disc spread the planet's peak fell from about 165 to about 50. The scores at the dim end went flat, and one 98% point (four frames, peak 75-78) won the fit. Focus moved 1,299 steps the wrong way while the out/back check (1.7x) and the HFD cross-check (3,354 steps away) both disagreed.
+- Auto-exposure ran on a partly defocused disc before the sweep (7 to 24 ms, Saturn) and again between stages (gain 296 to 478). A 24 ms exposure on Saturn lets seeing blur every frame, which flattens the focus curve before the focuser moves at all.
+- 04:25-04:28, hand focus on Jupiter at fixed exposure and gain: the same position read 41% coming down and 22% going back up. The direction of approach matters. Its size is not established (one hand sequence suggests about 10,000 steps; the 23:36 sweep measured 3,891).
+
+## The math (approved by the owner, 2026-12-06)
+
+1. **Critical focus zone (CFZ) as the move threshold.** Full depth `4.88 lambda N^2` (that is +/-2.44 lambda N^2), lambda 0.55 um, already in `FocusCalibration.h`. For the rig, f/10: 268 um full, +/-134 um. In steps it needs um per step. Resolution order: the newest `critical_zone_steps` in `focus_calibration.ini` (CALIBRATE FOCUS), then rig.ini `FocusZoneSteps`, then the mechanical estimate (5,760 steps a turn, a 0.9 mm thread, a moving primary's ~26x: about 4 um a step, so a full zone of about 65 steps). The source is always logged. **No move when the estimated offset is under half a zone; one capped correction when it is over.**
+2. **A weighted, robust curve fit.** A parabola near focus, weighted by each point's SNR, with Huber reweighting so one wild point cannot carry the fit, and spike frames dropped before a point is scored (median and MAD over the point's frames). The fit's own error bar is reported. A fit with no support on both sides of its vertex, or a vertex outside the probed span, is refused.
+3. **A brightness-invariant sharpness score.** The edge metric (`FocusMetric.h`: gated gradient energy over points times mean squared, which cancels exposure and gain), computed on the best few percent of frames at each position (lucky-imaging style, so a moment of bad seeing does not set a point's score). Because the score does not depend on brightness, exposure can change between measurements without corrupting the comparison. That is what lets AE and focus be one feature.
+4. **In-run micro-adjust as a Kalman filter.** State: the best-focus offset from the RUNS baseline, in steps. Prediction: the temperature model's slope (steps per degree C, Theil-Sen on settled focus vs focuser temperature, `FocusTempModel.h`, fed from telemetry.db nights) times the temperature change, with process noise. Observation: a micro-refine's fitted position, with its error bar. It acts only when the predicted drift (less what was already applied) exceeds half a zone, and only when the histogram says the light is unchanged and the sharpness says focus has actually softened. **The temperature model's confidence is unproven** until telemetry shows how cleanly focus tracks temperature on this rig; until then its slope is used only when FocusTempModel reports confidence, and otherwise the keeper is image-led.
+5. Golden-section or Bayesian search: deferred.
+
+## MVP1: refine a focused planet (one feature)
+
+**198.0, the pure core (`core/FocusRefine.h`).** Emulator- and bench-provable.
+- Exposure for focus: target the disc's peak at 70% of full scale (band 55-85%), clipped fraction under 0.1%, exposure first, capped per target (rig.ini `FocusMaxExposureMs`, default 10 ms), gain only when exposure is at its cap or floor. A few small steps, then held for the whole refine.
+- The validity band: every probe's median peak must stay within 0.75 to 1.33 times the refine's opening peak. Outside it the light changed (cloud, altitude, a defocus too big for these settings) and the point does not count.
+- Robust point score: best-percentile frames, MAD spike rejection, SNR weight.
+- Weighted Huber parabola, the move gate (half-zone threshold, cap, refusal reasons).
+
+**198.1, REFINE (the AF button for a focused planet).** Emulator-provable; the outcome needs sky.
+Exposure for focus, then the baseline (the current position's score), then five probes at -2z, -z, 0, +z, +2z (z = one zone in steps), every one approached the final way after a take-up. The 0 probe must reproduce the baseline within its noise; if it does not, the take-up did not take up the slack, and REFINE goes back and says so instead of fitting. Fit, gate, one correction approached the final way, then verify: the score at the new position must be at least the baseline's within noise, or REFINE returns to the start.
+
+**198.2, the keeper (RUNS' in-run focus).** Replaces the 12-06 trim. Between runs: the histogram band check, the sharpness-drop check against the RUNS baseline (both on the brightness-invariant score), the Kalman prediction. Moves are micro (at most 30 steps each, at most 100 from the baseline per sequence, the scale of the owner's own hand moves on 12-06), in the temperature model's direction only, never a reversal mid-sequence. A move that makes sharpness worse stops the keeper for the sequence and says so. With no confident temperature slope and a real sharpness drop, it runs a micro-REFINE (198.1 with the same caps).
+
+**198.3, telemetry (schema v4).** The owner said yes to new fields (2026-12-06).
+- `focus_point`: refine id, time, target, position, approach direction, exposure, gain, peak, clipped fraction, score, spread, SNR, weight, kept, why dropped.
+- `focus_decision`: time, target, kind (refine or keeper), position before and after, CFZ steps and its source, fit position and error bar, focuser and camera temperature, predicted drift, applied so far, observed score ratio, peak ratio, decision, why.
+These feed back into the temperature model and let a later night judge every move.
+
+**198.4, guards on the old sweep** (kept, as the far-from-focus path until MVP2): spike points dropped, no move when the out/back check or the HFD cross-check disagrees, and auto-exposure inside autofocus capped at `FocusMaxExposureMs`.
+
+## Emulator vs sky
+
+| Piece | Emulator or bench can prove | Needs sky |
+|---|---|---|
+| Exposure for focus | converges into the band, respects the cap, uses gain only at the cap | that the band suits a real planet at the night's gain |
+| Validity band | refuses a dimmed probe | how often real cloud trips it |
+| Robust score and fit | rejects the 12-06 98% point; finds a known focus with noise and spikes | that the edge metric on best frames rises and falls once on a real planet |
+| CFZ in steps | arithmetic, resolution order | the real um per step (run CALIBRATE FOCUS once) |
+| Take-up check | catches a slack larger than the take-up on the emulated EAF | the real slack |
+| Keeper | replays 12-06; moves only past half a zone, never reverses, stops on a bad move | that temperature predicts drift on this tube |
+| Telemetry | rows written and migrated | none |
+
+## MVP2 (plan only): focus a disc from far out
+
+Pairs with LOCATE (thread "Fix LOCATE refusing every move"). LOCATE puts the disc in the frame; the coarse stage then steps several zones at a time on HFD (which cancels exposure), with exposure re-chosen at each point (exposure only, gain fixed, so the noise behaves the same), widening only while HFD keeps shrinking and stopping a side when the disc fades below the band. It hands over to REFINE once HFD is within a few zones of its minimum. The 12-06 broad sweep stays only behind the 198.4 guards until then.

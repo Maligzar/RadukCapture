@@ -1648,3 +1648,37 @@ the bench already showed, so the night only has to confirm it. The plan is
     (it is a hardware question, which the logs cannot answer). Also note,
     for the record, whether the altitude axis feels stiff or uneven by hand
     with the clutch released, if the mount has one.
+82. **AUTO FOCUS REFINE on a focused planet** (198.1, added 2026-12-06,
+    not yet sky tested). Once, before this: Tools > CALIBRATE FOCUS, so
+    the focus zone comes from this tube, not the mechanical estimate.
+    Focus Jupiter or Saturn by hand until it looks right, start PLANET
+    LOCK, then press AUTO FOCUS. Watch for: `[FOCUS] AUTO FOCUS runs
+    REFINE` at launch, then `[REFINE] start`, a `baseline` line, five
+    `probe` lines one zone apart, a `fit` line and one of `kept`,
+    `moved`, `refused` or `undone`. Pass: the probes rise towards the
+    middle and fall at both ends (the fit's sigma is under one zone),
+    the planet never visibly blurs for long, and the end position looks
+    at least as sharp as where you left it. Then turn the focus knob
+    about 150 steps off by hand and press AUTO FOCUS again: Pass is a
+    `moved` that brings it back within one zone. Send a REPORT either
+    way; `focus_point` and `focus_decision` rows in telemetry.db carry
+    every probe and the reason for the decision.
+83. **The keeper follows focus through a cooling night** (198.2, added
+    2026-12-06, not yet sky tested). Set `AutorunRefocusEvery=1` in
+    rig.ini so the keeper looks between every run, and leave a RUNS
+    sequence going for at least two hours while the temperature falls.
+    Watch for `[KEEP] temperature model` at the start (whether the
+    model is confident), then per gap one of `[KEEP] none`, `micro`,
+    `refine` or `stop`. Pass: no micro move larger than 30 steps, never
+    more than 100 from the baseline, no reversal, and the late runs'
+    sharpness within about 10% of the early ones. Note in the REPORT
+    roughly how much you would have moved the focuser by hand.
+84. **Exposure and gain stay in the target's range** (198.0b, added
+    2026-12-06, not yet sky tested). On Saturn, Jupiter and Uranus in
+    turn, select the target and let AE settle. Watch for the AE rail
+    line ending `held to the target's range: <basis>`. Pass: AE never
+    sets an exposure or gain outside that target's row in
+    src/profiles/TargetRanges.h, and the histogram peak sits in AE's
+    band without clipping. If a target needs a value outside its range
+    to look right, send a REPORT with the exposure, gain and histogram
+    peak: that row is what changes.

@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS sky_night (night TEXT PRIMARY KEY, version TEXT, json
 CREATE TABLE IF NOT EXISTS sample (id INTEGER PRIMARY KEY, run_file TEXT, kind TEXT, path TEXT, sha256 TEXT, UNIQUE (run_file, kind, path));
 CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS focus_point (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, pos INTEGER, offset_steps INTEGER, direction INTEGER, exposure_ms REAL, gain REAL, peak REAL, score REAL, spread REAL, snr REAL, weight REAL, frames INTEGER, spikes INTEGER, kept INTEGER, why TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS focus_decision (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, kind TEXT, pos_before INTEGER, pos_after INTEGER, baseline_pos INTEGER, zone_steps INTEGER, zone_source TEXT, fit_pos REAL, fit_sigma REAL, focuser_temp_c REAL, camera_temp_c REAL, predicted REAL, applied REAL, variance REAL, score_ratio REAL, peak_ratio REAL, exposure_ms REAL, gain REAL, decision TEXT, why TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS import_source (path TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, imported_utc_ms INTEGER, rows INTEGER);
 CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
@@ -86,13 +88,15 @@ CREATE INDEX IF NOT EXISTS ix_focus_t ON focus_sweep (target, t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_pointing_t ON pointing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_track_t ON track_sample (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);
+CREATE INDEX IF NOT EXISTS ix_focus_point_ref ON focus_point (refine_id);
 """
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Must equal kMigrations in src/core/Telemetry.h (--check). Only appended to.
 MIGRATIONS = {
     2: "ALTER TABLE eaf_move ADD COLUMN from_pos INTEGER; ALTER TABLE eaf_move ADD COLUMN leg INTEGER; ALTER TABLE eaf_move ADD COLUMN result TEXT; ALTER TABLE lock_event ADD COLUMN target TEXT;",
     3: "CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT); CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);",
+    4: "CREATE TABLE IF NOT EXISTS focus_point (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, pos INTEGER, offset_steps INTEGER, direction INTEGER, exposure_ms REAL, gain REAL, peak REAL, score REAL, spread REAL, snr REAL, weight REAL, frames INTEGER, spikes INTEGER, kept INTEGER, why TEXT, source TEXT); CREATE TABLE IF NOT EXISTS focus_decision (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, kind TEXT, pos_before INTEGER, pos_after INTEGER, baseline_pos INTEGER, zone_steps INTEGER, zone_source TEXT, fit_pos REAL, fit_sigma REAL, focuser_temp_c REAL, camera_temp_c REAL, predicted REAL, applied REAL, variance REAL, score_ratio REAL, peak_ratio REAL, exposure_ms REAL, gain REAL, decision TEXT, why TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_focus_point_ref ON focus_point (refine_id);",
 }
 
 TABLES_WITH_SOURCE = ("session", "run", "drop_ledger", "seeing", "runs_baseline", "focus_sweep",

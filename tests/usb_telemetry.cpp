@@ -312,7 +312,7 @@ int main() {
         Check(std::string(telemetry::kSchemaSql).find("CREATE TABLE IF NOT EXISTS usb_device") != std::string::npos &&
               std::string(telemetry::kSchemaSql).find("CREATE TABLE IF NOT EXISTS usb_event") != std::string::npos,
               "schema has both tables");
-        Check(telemetry::kSchemaVersion == 3, "schema version 3");
+        Check(telemetry::kSchemaVersion >= 3, "schema version 3 or later (the USB tables came in at 3)");
     }
 
 #ifdef _WIN32

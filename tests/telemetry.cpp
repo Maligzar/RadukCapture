@@ -289,6 +289,10 @@ int main() {
         const std::string v2 = MigrationSql(2);
         Check(v2.find("usb_device") != std::string::npos && v2.find("usb_event") != std::string::npos &&
               v2.find("ALTER TABLE eaf_move") == std::string::npos, "version 2: the USB tables only");
+        // 198.3: a 197.0 database (version 3) gets the focus tables and nothing else.
+        const std::string v3 = MigrationSql(3);
+        Check(v3.find("focus_point") != std::string::npos && v3.find("focus_decision") != std::string::npos &&
+              v3.find("usb_device") == std::string::npos, "version 3: the focus tables only");
     }
 
     // 14 ─ frames
@@ -340,6 +344,19 @@ int main() {
         const std::string fs = InsertSql(FocusSweepRow(sw, "{}", 1));
         Check(fs.find("'s1', 1, 'sky', 100000, 'Jupiter'") != std::string::npos && fs.find("160000, 165984, 1, 4.5") != std::string::npos,
               "focus sweep row", fs);
+        {   // 198.3
+            FocusPointIn fp; fp.refineId = "s1"; fp.target = "Saturn"; fp.pos = 166132; fp.offset = 132; fp.dir = 1;
+            fp.exposureMs = 12.5; fp.gain = 300; fp.peak = 190; fp.score = 0.25; fp.spread = 0.01; fp.snr = 25;
+            fp.weight = 1e4; fp.frames = 30; fp.spikes = 1; fp.kept = false; fp.why = "the light changed";
+            const std::string ps2 = InsertSql(FocusPointRow(fp, 100000, 1));
+            Check(ps2.rfind("INSERT INTO focus_point", 0) == 0 && ps2.find("'s1', 'Saturn', 166132, 132, 1, 12.5, 300") != std::string::npos &&
+                  ps2.find("30, 1, 0, 'the light changed'") != std::string::npos, "focus point row", ps2);
+            FocusDecisionIn fd; fd.refineId = "s1"; fd.kind = "keep"; fd.posBefore = 166000; fd.posAfter = 166020;
+            fd.zoneSteps = 66; fd.zoneSource = "mechanics"; fd.decision = "micro"; fd.predicted = 18.5;
+            const std::string ds = InsertSql(FocusDecisionRow(fd, 100000, 1));
+            Check(ds.find("'s1', NULL, 'keep', 166000, 166020, NULL, 66, 'mechanics'") != std::string::npos &&
+                  ds.find("18.5") != std::string::npos && ds.find("'micro', NULL") != std::string::npos, "focus decision row", ds);
+        }
         focushist::Followup fu; fu.sweepId = "s1"; fu.sweepUnix = 100; fu.sweepResult = 165984;
         Check(InsertSql(FocusFollowupRow(fu, "{}")).find("'s1', 100000, 165984") != std::string::npos, "followup: no rests, settled = result");
         fu.rests.push_back({160, 168893, 70.0});
