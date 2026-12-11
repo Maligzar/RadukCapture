@@ -11,6 +11,9 @@
 //       originate time, no time in it, too short.
 //    5. Of several samples, the shortest round trip wins.
 //    6. "Confirmed" is an uncertainty under 0.05 s, whatever the offset.
+//    7. (2026-12-11) What a recording carries from the session's last
+//       check: confirmed, measured, or not checked when there is none,
+//       it failed, or it is too old.
 // ============================================================
 
 #include "net/Sntp.h"
@@ -140,6 +143,35 @@ int main() {
         Sample f; f.why = "timed out";
         Check(!Confirmed(f) && Describe(f) == "clock not checked: timed out", "a failed check says why",
               Describe(f));
+    }
+
+    printf("\n7. A recording's stamp from the last check\n");
+    {
+        const double now = 1765420000.0;   // 2025-12-11, any time will do
+        double off = -999;
+        LastCheck none;
+        Check(StampFor(none, now, kSessionCheckMaxAgeSec, off) == -1 && off == -999,
+              "no check yet: not checked, offset untouched");
+        LastCheck c; c.have = true; c.atUnix = now - 600;
+        c.sample.ok = true; c.sample.offsetSec = -0.0123; c.sample.delaySec = 0.020;
+        int v = StampFor(c, now, kSessionCheckMaxAgeSec, off);
+        Check(v == 1 && std::fabs(off + 12.3) < 1e-9, "a 10 minute old confirmed check: yes, with its offset",
+              F(off, 3));
+        c.sample.delaySec = 0.200; off = -999;
+        v = StampFor(c, now, kSessionCheckMaxAgeSec, off);
+        Check(v == 0 && std::fabs(off + 12.3) < 1e-9, "measured to 100 ms only: no, with its offset", F(off, 3));
+        c.sample.delaySec = 0.020; c.atUnix = now - kSessionCheckMaxAgeSec - 1; off = -999;
+        Check(StampFor(c, now, kSessionCheckMaxAgeSec, off) == -1 && off == -999,
+              "older than 45 minutes: not checked");
+        c.atUnix = now - kSessionCheckMaxAgeSec;
+        Check(StampFor(c, now, kSessionCheckMaxAgeSec, off) == 1, "exactly 45 minutes old still counts");
+        c.atUnix = now + 120; off = -999;
+        Check(StampFor(c, now, kSessionCheckMaxAgeSec, off) == -1, "dated two minutes ahead: not checked");
+        c.atUnix = now - 60; c.sample.ok = false; c.sample.why = "timed out"; off = -999;
+        Check(StampFor(c, now, kSessionCheckMaxAgeSec, off) == -1 && off == -999,
+              "a failed check: not checked");
+        Check(kSessionCheckEverySec < kSessionCheckMaxAgeSec && kSessionCheckRetrySec < kSessionCheckEverySec,
+              "a check is due well before the last one goes stale, and sooner after a failure");
     }
 
     printf("\n%s\n", g_fail == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");

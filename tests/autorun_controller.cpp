@@ -14,6 +14,9 @@
 //    6. 2026-11-24, the RUNS baseline: no sweep before run 1, every
 //       refocus centred on the baseline, a far or failed result sent back
 //       to it, a run waiting for that move, every run logged against it.
+//    7. 2026-12-11: each run gets its own file when the recording's
+//       completion comes after it stopped (frames still going from RAM
+//       to disk), and a completion from before the sequence is not taken.
 // ============================================================
 
 #include "app/AutorunController.h"
@@ -49,6 +52,11 @@ struct Rig {
     std::vector<std::string> sessions;
     std::vector<bool> defers;
     bool tbRunning = false;
+    // 7: the completion comes flushTicks after the recording stops, as it
+    // does when frames are still in RAM, and the next check sees a flush.
+    bool late = false;
+    int flushTicksLeft = 0;
+    std::string pendingPath;
     fs::path dir;
     double now = 1000.0;
 
@@ -59,6 +67,7 @@ struct Rig {
         h.checkInputs = [this](Runner::Inputs& ai) {
             ai.targetSeen = target; ai.altDeg = alt; ai.seeingOpen = seeingOpen;
             ai.prime = prime; ai.diskHasRoom = true;
+            ai.flushing = flushTicksLeft > 0 || (!pendingPath.empty() && !recording);
         };
         h.startFocus = [this] { ++focusStarts; focusing = true; focusTicksLeft = 2; };
         h.abortFocus = [this] { ++focusAborts; focusing = false; };
@@ -66,7 +75,8 @@ struct Rig {
             pressingSeen = c.Pressing();
             if (!recordOk) return false;
             recording = true; recTicksLeft = 3; frames = 0;
-            c.SetLastPath((dir / ("run" + std::to_string(c.runner.Ordinal()) + ".ser")).string());
+            const std::string p = (dir / ("run" + std::to_string(c.runner.Ordinal()) + ".ser")).string();
+            if (late) pendingPath = p; else c.SetLastPath(p);
             return true;
         };
         h.stopRecording = [this] { ++stops; recording = false; };
@@ -84,6 +94,8 @@ struct Rig {
         now += 0.5;
         if (recording) { frames += 50; if (--recTicksLeft <= 0) recording = false; }
         if (focusing && --focusTicksLeft <= 0) focusing = false;
+        if (!pendingPath.empty() && !recording && flushTicksLeft == 0) flushTicksLeft = 4;
+        if (flushTicksLeft > 0 && --flushTicksLeft == 0) { c.SetLastPath(pendingPath); pendingPath.clear(); }
         c.Tick(now, recording, focusing, frames);
     }
     void RunUntilEnd(int maxTicks = 400) {
@@ -232,6 +244,35 @@ int main() {
         Check(r.c.Results().size() == 3, "all three runs done", std::to_string(r.c.Results().size()));
         Check(!r.c.Baseline().set, "the baseline ends with its sequence");
     }
+    printf("\n7. Each run its own file when the completion comes late (2026-12-11)\n");
+    {
+        Rig r; r.late = true;
+        Check(r.c.Start(Cfg(3, 0), r.now, false, 0.8), "a sequence of three runs starts");
+        r.c.SetLastPath((r.dir / "before.ser").string());   // a recording made before the sequence
+        r.RunUntilEnd();
+        for (int i = 0; i < 10; ++i) r.Step();   // the last run's file reaches disk
+        const auto& res = r.c.Results();
+        bool own = res.size() == 3;
+        std::string got;
+        for (size_t i = 0; i < res.size(); ++i) {
+            got += res[i].file.substr(res[i].file.find_last_of("\\/") + 1) + " ";
+            own = own && res[i].file.find("run" + std::to_string(res[i].ordinal) + ".ser") != std::string::npos;
+        }
+        Check(own, "each run is listed with its own file, the last one included", got);
+        Check(got.find("before.ser") == std::string::npos, "a completion from before the sequence is not taken");
+        std::string list;
+        for (auto& e : fs::directory_iterator(r.dir))
+            if (e.path().filename().string().rfind("autorun_", 0) == 0) {
+                std::ifstream in(e.path()); std::stringstream ss; ss << in.rdbuf(); list = ss.str();
+            }
+        int run1 = 0;
+        for (size_t at = 0; (at = list.find("run1.ser", at)) != std::string::npos; ++at) ++run1;
+        Check(run1 == 1 && list.find("run2.ser") != std::string::npos && list.find("run3.ser") != std::string::npos &&
+              list.find("(no file)") == std::string::npos,
+              "the ranked list on disk names three files, each once", list);
+        Check(r.ui.Saw("still being written"), "the end said the last file was still on its way");
+    }
+
     if (g_fail) { printf("autorun_controller: %d FAILED\n", g_fail); return 1; }
     printf("autorun_controller: all passed\n");
     return 0;
