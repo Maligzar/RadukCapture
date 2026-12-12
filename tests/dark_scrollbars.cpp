@@ -13,6 +13,7 @@
 // ============================================================
 
 #include "gui/DarkScrollbars.h"
+#include "gui/PanelScroll.h"
 
 #include <cstdio>
 #include <fstream>
@@ -83,6 +84,40 @@ int main() {
               "every row is the app's: painted, and the control's own skipped");
         Check(s.find("ListView_SetExtendedListViewStyleEx(c, LVS_EX_GRIDLINES, 0)") != std::string::npos,
               "the system grid lines are switched off");
+    }
+
+    // 2026-12-12, REPORT 20261212_052859: the panel's sections above NOTES
+    // gone after scrolling and a layout change. A resize clamps the bar;
+    // the children now follow it.
+    printf("\n5. The control panel's scroll after a resize\n");
+    {
+        using raduk::gui::ScrollPosAfterResize;
+        Check(ScrollPosAfterResize(600, 2400, 1000) == 600, "a position still inside the range is kept");
+        Check(ScrollPosAfterResize(1800, 2400, 1000) == 1401,
+              "a taller panel pulls the position back to the end of the range, as the scroll handler clamps");
+        Check(ScrollPosAfterResize(600, 2400, 2500) == 0,
+              "content that now fits goes back to the top (the bar is hidden then)");
+        Check(ScrollPosAfterResize(-5, 2400, 1000) == 0 && ScrollPosAfterResize(300, 2400, 0) == 0,
+              "nothing below zero, and no page no scroll");
+        const std::string c = Read(Root() + "/src/gui/ControlPanel.cpp");
+        const size_t def = c.find("void ControlPanel::ResyncScroll(");
+        const std::string body = def == std::string::npos ? std::string() : c.substr(def, 1400);
+        Check(body.find("ScrollPosAfterResize(m_scrollY") != std::string::npos &&
+                  body.find("SW_SCROLLCHILDREN") != std::string::npos &&
+                  body.find("m_scrollY = pos") != std::string::npos,
+              "ResyncScroll moves the children by the clamp and remembers the new position");
+        const size_t size = c.find("case WM_SIZE:");
+        const size_t vs = c.find("case WM_VSCROLL:", size);
+        const std::string onSize = (size == std::string::npos || vs == std::string::npos)
+                                       ? std::string() : c.substr(size, vs - size);
+        Check(onSize.find("ResyncScroll(") != std::string::npos &&
+                  onSize.find("SetScrollInfo") == std::string::npos,
+              "a resize sets the range only through ResyncScroll");
+        const size_t snap = c.find("void ControlPanel::SnapToMainWindow(");
+        const std::string snapBody = snap == std::string::npos ? std::string() : c.substr(snap, def - snap);
+        Check(snapBody.find("ResyncScroll(") != std::string::npos &&
+                  snapBody.find("SetScrollInfo") == std::string::npos,
+              "snapping to the main window does too");
     }
 
     printf("\n%s\n", g_fail ? "SOME CHECKS FAILED" : "ALL CHECKS PASSED");

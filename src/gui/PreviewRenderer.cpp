@@ -6,6 +6,7 @@
 //   Auto-applies after 2s confirmation delay.
 // ============================================================
 #include "PreviewRenderer.h"
+#include "../core/DisplayStretch.h"   // BuildStretchLut12, 2026-12-12
 #include "BundledFonts.h"
 #include "Theme.h"
 #include "HistogramDraw.h"
@@ -866,6 +867,24 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
                 }
             }
 
+            // The sharper feed (2026-12-12): a RAW16 frame shown plainly
+            // (no FX, no ghost) is stretched from its top 12 bits rather
+            // than the 8 the debayer kept, so a planet stretched 4 to 8
+            // times does not band. It reads the same superpixel cell the
+            // debayer did, from rawSrc (calibrated when calibration is
+            // on), and m_rgbBuffer is left as it is for the readout, the
+            // snapshot and the ghost. At every 8-bit value the 12-bit
+            // table equals the 8-bit one (core/DisplayStretch.h), so only
+            // the tones between change. Stacks and boosts are 8-bit
+            // buffers and keep the 8-bit table.
+            const bool fine16 = stretchOn && frame->bitDepth == 16 &&
+                                fxSrc == m_rgbBuffer;
+            uint8_t lut12[4096];
+            if (fine16) raduk::core::BuildStretchLut12(m_black, m_white, lut12);
+            const uint16_t* raw16 = fine16 ? reinterpret_cast<const uint16_t*>(rawSrc) : nullptr;
+            const int fW = (int)frame->width, fH = (int)frame->height;
+            int fx = 0, fy = 0;   // this pixel's place, kept without a divide
+
             for (size_t i = 0; i < n; i++) {
                 uint8_t r = fxSrc[i*3+0];
                 uint8_t g = fxSrc[i*3+1];
@@ -875,7 +894,19 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
                 // before night vision collapses them to luminance and
                 // before a single channel is picked out -- otherwise it
                 // would be stretching the output of those, not the image.
-                if (stretchOn) {
+                if (fine16) {
+                    const int cx = fx & ~1, cy = fy & ~1;
+                    if (cx + 1 < fW && cy + 1 < fH) {
+                        const size_t c = (size_t)cy * fW + cx;
+                        r = lut12[raw16[c] >> 4];
+                        g = lut12[(((uint32_t)raw16[c + 1] + raw16[c + fW]) / 2) >> 4];
+                        b = lut12[raw16[c + fW + 1] >> 4];
+                    } else {
+                        // An odd last row or column the debayer left: as before.
+                        r = lut[r]; g = lut[g]; b = lut[b];
+                    }
+                    if (++fx == fW) { fx = 0; ++fy; }
+                } else if (stretchOn) {
                     r = lut[r]; g = lut[g]; b = lut[b];
                 }
                 // Phase 26: Night Vision — Rec.709 luminance → red channel only.
