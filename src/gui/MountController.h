@@ -252,8 +252,7 @@ public:
     // Called by main.cpp doFullStop lambda (Space key)
     void EmergencyStop() {
         if (m_mount && m_mount->IsConnected()) {
-            m_mount->StopSlew(0);
-            m_mount->StopSlew(1);
+            m_mount->StopAll();   // cancels a hand-control GoTo too
         }
         if (m_onEmergencyStop) m_onEmergencyStop();
     }
@@ -1130,8 +1129,7 @@ private:
             switch (id) {
             case ID_BTN_STOP:
                 if (self->m_mount && self->m_mount->IsConnected()) {
-                    self->m_mount->StopSlew(0);
-                    self->m_mount->StopSlew(1);
+                    self->m_mount->StopAll();   // cancels a hand-control GoTo too
                 }
                 if (self->m_onEmergencyStop) self->m_onEmergencyStop();
                 return 0;

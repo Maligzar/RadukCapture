@@ -781,6 +781,9 @@ public:
         if (m_mosaic.Running()) m_mosaic.Abort("stopped by the operator");
     }
     bool MosaicRunning() const { return m_mosaic.Running(); }
+    // 2026-12-12: the emergency stop ends a running survey too. The
+    // survey thread sees the flag on its next step and exits.
+    void AbortSurvey() { if (m_surveyRunning.load()) StopSurvey(); }
 
 private:
     // A monotonic second count. steady_clock, not the wall clock: a
@@ -3803,9 +3806,7 @@ private:
                     // Before the axes, or its next rate undoes them.
                     self->StopSatellite("the stop button");
                     if (self->m_mount && self->m_mount->IsConnected()) {
-                        self->m_mount->CancelGoTo();
-                        self->m_mount->StopSlew(0);
-                        self->m_mount->StopSlew(1);
+                        self->m_mount->StopAll();
                     }
                     self->SetStatus(L"Slew stopped");
                     return 0;

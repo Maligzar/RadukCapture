@@ -193,6 +193,7 @@ $Tests = @(
     @{ Name = "log_archive"; Sources = @() }
     @{ Name = "goto_miss"; Sources = @() }
     @{ Name = "sun_guard"; Sources = @() }
+    @{ Name = "mount_stop_all"; Sources = @() }
     @{ Name = "throughput_test"; Sources = @() }
     @{ Name = "detail_meter"; Sources = @() }
     @{ Name = "retro_ring"; Sources = @() }

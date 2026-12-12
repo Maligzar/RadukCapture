@@ -2132,9 +2132,13 @@ static int RunApp(bool useEmulator) {
 
     // ── Control panel ──────────────────────────────────────────
     ControlPanel controls;
+    // The mount is the MountProxy, always: a mount connected later through
+    // [HW] swaps the proxy's backend, so ESC and the panel's STOP reach it.
+    // A null here (when the mount was not connected at startup) left them
+    // stopping nothing for the rest of the session.
     controls.Create(window.Handle(), &cam,
                     focuser.IsOpen()    ? &focuser : nullptr,
-                    mount && mount->IsConnected() ? mount : nullptr);
+                    mount);
     controls.SnapToMainWindow();
 
     // ── Phase 197.0: USB telemetry ────────────────────────────
@@ -8016,6 +8020,13 @@ static int RunApp(bool useEmulator) {
         tputTest.Stop("emergency stop");  // phase 146.4
         nightPlan.Stop("emergency stop"); // phase 163
         park.Unpark("emergency stop");    // phase 156.2a: cancels a park slew
+        // 2026-12-12: the survey and the mosaic issue their own GoTos from a
+        // sequencer, so stopping the axes alone let the next GoTo start.
+        gotoPanel.AbortSurvey();
+        if (gotoPanel.MosaicRunning()) {
+            gotoPanel.AbortMosaic();
+            Log("[MOSAIC] stopped by the emergency stop\n");
+        }
         skyRun.Abort("emergency stop", core.Clock().Now());   // and the run, without a park
         if (capturer.IsRecording()) {
             capturer.StopRecording(false);  // emergency stop - do not auto-stack
@@ -9059,9 +9070,9 @@ static int RunApp(bool useEmulator) {
     //
     // The same chord does both, so whoever started an eight-minute
     // unattended sequence does not have to find a different key under
-    // pressure. Escape remains the emergency stop for the mount
-    // itself and is untouched: this stops the SEQUENCE, that stops
-    // the motion.
+    // pressure. Escape, the emergency stop, ends the mosaic too (since
+    // 2026-12-12) and stops the motion; this chord ends only the
+    // sequence.
     window.SetMosaicToggleHandler([&]() {
         if (gotoPanel.MosaicRunning()) {
             gotoPanel.AbortMosaic();
@@ -11207,7 +11218,7 @@ static int RunApp(bool useEmulator) {
                     // A stop ends guiding too: otherwise the guider's next
                     // rate command restarts the axes half a second later.
                     if (tracker.Stage() != raduk::core::AcquisitionStage::Off) tracker.Reset();
-                    mount->StopSlew(0); mount->StopSlew(1);
+                    mount->StopAll();   // cancels a hand-control GoTo too
                     Log("[WS] Remote mount_stop\n");
                 }
             } else if (rc.cmd == "jog") {

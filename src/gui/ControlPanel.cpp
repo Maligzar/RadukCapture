@@ -875,7 +875,7 @@ void ControlPanel::SetActiveProfile(int index) {
 void ControlPanel::EmergencyStop() {
     printf("[SAFETY] EMERGENCY STOP\n");
     if (m_mount && m_mount->IsConnected()) {
-        m_mount->StopSlew(0); m_mount->StopSlew(1);
+        m_mount->StopAll();   // cancels a hand-control GoTo too
     }
     if (m_focuser && m_focuser->IsOpen()) m_focuser->Stop();
     m_jogHeld = false; m_activeJogAxis = -1; ReleaseCapture();
@@ -1093,7 +1093,7 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
 
         case ID_BTN_MOUNT_STOP:
             if (m_mount && m_mount->IsConnected()) {
-                m_mount->StopSlew(0); m_mount->StopSlew(1);
+                m_mount->StopAll();   // cancels a hand-control GoTo too
                 m_jogHeld = false; m_activeJogAxis = -1; ReleaseCapture();
             }
             // Also disengage planet lock on emergency stop.

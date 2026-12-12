@@ -1761,6 +1761,20 @@ the bench already showed, so the night only has to confirm it. The plan is
     about 10" (50 px), with no abandon for 20 minutes. If no swing comes,
     that is a pass too: say so. If the lock still gives up, send a REPORT
     within a minute, with the `[GUIDE]` lines from the 5 minutes before.
+
+89. **Every STOP ends a GoTo** (added 2026-12-12, not yet tested on
+    the mount). Daylight is fine with the scope capped, or do it at dusk.
+    Start a long GoTo (at least 90 degrees) and press Space while it
+    slews. Pass: the mount stops within a second or two and the log shows
+    `[SAFETY]` and no further GoTo. Repeat with Esc, with the mount
+    window's STOP, with the panel's mount STOP, and with Dash's STOP
+    (mount_stop). Then, with nothing slewing and tracking on, press Space
+    once: tracking must still be on afterwards (the hand control's
+    tracking display, or the app's tracking readout). Start a survey or a
+    mosaic and press Esc: it must end and not start its next GoTo. If the
+    mount was connected through [HW] after startup, repeat Esc once: it
+    must stop the mount too. Send a REPORT with the `[SAFETY]` lines.
+
 90. **A dragged box holds a planet with PLANET LOCK off** (added
     2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
     ideally above 70 degrees where the mount struggles. FULL, then drag a

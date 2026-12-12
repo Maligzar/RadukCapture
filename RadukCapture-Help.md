@@ -326,8 +326,8 @@ emergency stop.
 
 | Key | Action |
 |-----|--------|
-| `Space` | Emergency stop all mount movement |
-| `Esc` | Emergency stop (works in fullscreen too; `F11` exits fullscreen) |
+| `Space` | Emergency stop all mount movement, a GoTo the hand control is running included |
+| `Esc` | Emergency stop (works in fullscreen too; `F11` exits fullscreen). It also ends a survey or a mosaic |
 | `Arrow keys` | Jog the mount (hold to slew, release to stop) |
 | `?` | Toggle this Help window |
 | `Ctrl+K` | **Command palette.** Type part of what you want ("hist", "night", "snap"), `Up`/`Down` to choose, `Enter` to run. Shows each command's own key. Anything that moves the telescope or focuser asks for `Enter` twice. |
@@ -2134,7 +2134,7 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 - **EAF** makes five GO TOs around where it is (up to 200 steps out and in, across the backlash, and back), each through GO TO's own move with the travel guard and the trust check: each must start within 3 s, arrive within a minute and land within 2 steps. Then one move is replaced while moving (the newest wins), and a GO TO further than the travel guard (`FocuserMaxTravelSteps`) in one command must be refused with nothing moving. It goes back to its start step.
 - **Mount** makes four short slow jogs through the mount panel's own jog (rate 6, about 0.13 degrees a second, 1.5 s each): azimuth both ways, then altitude both ways. Each must move, and the two directions of an axis must be opposite. Then a short jog that stops: the axis must hold still the second after. Then it turns back, one short jog per axis, to within 0.15 degrees of where it started. It never sends a jog that could take it more than 2 degrees from the start, none in azimuth while the cable wrap is over its limit, and stops at once and fails if the mount runs past 2 degrees, keeps moving after a stop, or stops answering. HOME and park are not part of it.
 - **STOP, Esc or Space** halts every motion where it is, and nothing moves again; the results say "where it stopped". So does a jog from the mount panel, a GoTo, or the mount disconnecting. A failed check still puts its device back where that is safe (never a mount that ran away or kept moving).
-- **Results** go to `field-results\<night>\rigcheck-<time>.json` with each check, its readings and where each device was left, plus how the bench's 228 suites sort (rig, sky, fault, emulator, logic). A rig check is never a sky confirmation and writes nothing to `selftest-outbox`. The log has a `[RIGCHECK]` line for each step. On the emulator build it is the dry run against the simulated devices.
+- **Results** go to `field-results\<night>\rigcheck-<time>.json` with each check, its readings and where each device was left, plus how the bench's 229 suites sort (rig, sky, fault, emulator, logic). A rig check is never a sky confirmation and writes nothing to `selftest-outbox`. The log has a `[RIGCHECK]` line for each step. On the emulator build it is the dry run against the simulated devices.
 
 Dash's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
 
