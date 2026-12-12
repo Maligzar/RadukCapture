@@ -293,6 +293,24 @@ The `FULL` toolbar button exists because a crop used to be a one-way door:
 `[ROI]` and a dragged box both narrow the sensor read-out, and until v1.2.3
 nothing widened it again short of restarting the application.
 
+A dragged box is centred on the target inside it, not on the box (since
+2026-12-12): the render loop runs `FastCentroidIn` over the box on the frame
+it was drawn on, before that frame goes back to the ring, and the deferred
+apply uses that centre. With `[FOLLOW]` on, `RoiFollowLink` then moves the
+window with `SetStartPos` on the capture thread, with no stop and no
+reallocation, while PLANET LOCK is locked or off (not while it searches,
+calibrates or centres). With PLANET LOCK off nothing moves the mount, so the
+window takes all of the drift, and `RoiFollower::EdgeMask()` names the sensor
+edge it is running into so the app can ask for a nudge of the mount. While
+PLANET LOCK is locked, `FollowHandoff` decides who centres: the tracker is fed
+the centroid plus `Weight()` times the window's offset, 1 for the mount
+(`center`, the default), 0 for the window alone (`window`), and `auto` moves
+between them above `RoiFollowHighAltDeg` (75) or when the mount has not
+brought the window home for 30 s. The weight only ramps, over 10 s, so
+PLANET LOCK never sees a step. The 480x360 preset (`ID_TB_RES_480`) is looked
+up through `kResPresetIds`, since its id does not follow 640's. Not yet sky
+tested (clear-night item 90).
+
 ---
 
 **Next:** [Recording and SER Format](Recording-and-SER-Format) · [Image Analysis](Image-Analysis) · [Threading Model](Threading-Model)

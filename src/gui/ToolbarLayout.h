@@ -51,7 +51,8 @@ enum ToolbarCmd : int {
     ID_TB_MOON      = 3026,   // Phase 162b: the Moon map, which had no button
     ID_TB_REPORT    = 3027,   // Phase 171: describe a problem; it goes to Claude Code
     ID_TB_TOOLS     = 3028,   // 2026-11-28: the command-line tools, inside the app
-    ID_TB_LAST      = 3028,
+    ID_TB_RES_480   = 3029,   // 2026-12-12: a centre crop tighter than 640
+    ID_TB_LAST      = 3029,
 };
 
 static constexpr int kToolbarButtons = ID_TB_LAST - ID_TB_FIRST + 1;
@@ -117,6 +118,7 @@ static constexpr ToolbarItem kCameraItems[] = {
     { ID_TB_RES_1920, L"1920",  L"1920",  0 },
     { ID_TB_RES_1280, L"1280",  L"1280",  0 },
     { ID_TB_RES_640,  L"640",   L"640",   0 },
+    { ID_TB_RES_480,  L"480",   L"480",   0 },
     { ID_TB_BIT8,     L"8b",    L"8b",    0 },
     { ID_TB_BIT16,    L"16b",   L"16b",   0 },
     { ID_TB_FRAME,    L"FRAME", L"FRAME", 0 },
@@ -126,7 +128,7 @@ static constexpr ToolbarItem kMountItems[] = {
     { ID_TB_CENTROID, L"CENTROID", L"CENTROID",       0 },
     { ID_TB_LOCK,     L"LOCK",     L"LOCK CAL\u2026", 0 },
     { ID_TB_ROI,      L"ROI",      L"ROI",            0 },
-    { ID_TB_FOLLOW,   L"FOLLOW",   L"FOLLOW",         0 },
+    { ID_TB_FOLLOW,   L"FOLLOW",   L"FOLLOW AUTO",    0 },
     { ID_TB_DEROT,    L"DEROT WARN", L"DEROT WARN",   0 },
 };
 

@@ -83,7 +83,13 @@ on 2026-11-07. What has been shown, and how, is in
   the lock
 - **ROI following and surface lock**: the camera's crop window follows the
   planet on the capture thread, and on a Moon or Sun that fills the frame the
-  lock holds a patch of the surface instead of a centroid
+  lock holds a patch of the surface instead of a centroid. A box dragged on
+  the preview becomes the ROI centred on the planet inside it, and with
+  PLANET LOCK off the window takes the drift when the mount cannot keep up,
+  warning before it runs out of sensor. Pressing FOLLOW again picks who
+  centres a locked planet: the mount (the default), AUTO (the window takes
+  over smoothly high in the sky) or WIN (the mount gets no corrections). A
+  480x360 preset gives a tighter centre crop than 640 (not yet sky tested)
 - **GoTo, sky map and plate solving**: Messier and planet catalogue, Meeus
   ephemeris, a Direct2D sky map, ASTAP plate solving with mount sync, a plate
   scale check on every solve, push-to guidance, and a measured pointing map

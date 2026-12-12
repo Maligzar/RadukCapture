@@ -903,6 +903,30 @@ cannot know is how any of it feels.
     where you left it rather than at a default. Positions were saved
     before and state was not; `Placement` had no field for it.
 
+87. **Full-screen windows stay full screen across a save** (2026-12-12,
+    not yet tested on the rig). Put two panels full screen with F11 on
+    two different screens (say the sky map and the share view), leave
+    one ordinary panel windowed, press Ctrl+Shift+End, quit, relaunch.
+    Both should come back filling the same screens, and F11 on each
+    should drop it to its earlier windowed size, not to a framed window
+    the size of the screen. The log should show `[LAYOUT] <role>:
+    restored full screen` for each. A layout saved before this fix has
+    no full-screen information, so save once more after updating.
+    Before this, save only asked whether a window was maximised, and F11
+    is not a maximise, so full screen was never written down.
+
+88. **The panel screens swap round, windows and all** (2026-12-12, not
+    yet tested on the rig). Set `rig.ini` `[Rig] ScreenRotateMinutes=1`
+    to watch it. Each minute everything on the four panel screens should
+    move one screen along: full-screen windows stay full screen, ordinary
+    ones keep their size and place, and nothing on the main screen moves.
+    F11 on a rotated full-screen panel should give its own window on the
+    screen it is on, not jump back to where it started. Then, a turn or
+    two in, press Ctrl+Shift+End, quit and relaunch: every window should
+    come back on the screen you gave it, and the log should say how many
+    turns along the rotation was when it saved. Put the interval back to
+    15 afterwards.
+
 ---
 
 ## What is already verified against hardware
@@ -1738,3 +1762,30 @@ the bench already showed, so the night only has to confirm it. The plan is
     `[DRIFT] sky fix` line every two minutes. Note the first fix's offset
     (Quick Align's own error) and whether the sky figure moves over the
     night. Send a REPORT with the `[DRIFT]` lines.
+90. **A dragged box holds a planet with PLANET LOCK off** (added
+    2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
+    ideally above 70 degrees where the mount struggles. FULL, then drag a
+    box roughly around the planet, deliberately off-centre. Pass: two
+    seconds later the ROI is the box's size with the planet in its middle,
+    and the log says `[ROI] box centred on the target`. Turn `[FOLLOW]` on
+    with PLANET LOCK off: the log says `[FOLLOW] armed` and `following the
+    disc`, and the planet stays in the middle as it drifts, with no frames
+    dropped (watch the dropped count) and nothing sent to the mount. Leave
+    it until a notice names a sensor edge; note how many seconds the
+    planet had left before reaching the frame's edge (the `UNVERIFIED`
+    margin in `RoiFollower.h` is half a frame). Nudge the mount as asked
+    and check the window comes back off the edge. Then run AUTO FOCUS in
+    the box and check it focuses on the planet in it. Send a REPORT with
+    the `[ROI]` and `[FOLLOW]` lines, including `slowest N frames`.
+    The handoff (same night, PLANET LOCK locked on a crop). Press
+    `[FOLLOW]` until it reads `FOLLOW AUTO` (it steps FOLLOW, AUTO, WIN,
+    off), with the planet below 75 degrees, and check the log says
+    nothing is handed over (the owner's mount held Jupiter
+    perfectly at 65 degrees on 2026-12-12). Above 75 degrees, or with
+    `RoiFollowHighAltDeg` set just below tonight's altitude in `rig.ini`,
+    check `[FOLLOW] handing the centring to the window` and a smooth
+    image, then `back to the mount` when a sensor edge is named. Note
+    whether 75 degrees, the 30 s, five minutes and ten-second ramp suit
+    this mount. Press once more for `FOLLOW WIN`: over about ten seconds
+    the mount stops correcting and the planet stays in the middle with no
+    jump. Try `480`: Jupiter's whole disc must fit with room to spare.

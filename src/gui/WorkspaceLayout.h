@@ -125,6 +125,28 @@ struct Placement {
     // existed describes windows that were open when it was saved.
     // Reading one must not close everything.
     bool  visible = true;
+
+    // ── Whether the window was FULL SCREEN ─────────────────
+    //
+    // From the owner, 2026-12-12: "Saving windows has been bugged for
+    // a while. They are not retaining their full screen assignments
+    // after saving."
+    //
+    // Same shape as phase 98: a missing field, not a broken one.
+    // PlaceMode has had Fullscreen since phase 42 and the writer and
+    // parser both know the word, but CaptureCurrent only ever asked
+    // IsZoomed. Every panel's F11 is a borderless SetWindowPos over
+    // the monitor, not a maximise, so a full-screen panel was saved as
+    // an ordinary window the size of its screen -- and came back with
+    // a caption and a frame, no longer full screen, and with its real
+    // windowed size lost because the saved rect WAS the screen.
+    //
+    // fullKnown says this entry has an opinion about full screen at
+    // all. Only a captured layout has one; a generated default and
+    // every file written before this do not, and must leave each
+    // window's own default alone -- the share view fills its screen
+    // on Shift+V unless somebody saved it windowed.
+    bool  fullKnown = false;
 };
 
 class WorkspaceLayout {
@@ -498,6 +520,69 @@ public:
         return it->second.visible ? SavedState::Open : SavedState::Closed;
     }
 
+    // ── The saved full-screen state ───────────────────────────
+    //
+    // Reported, not applied, for the reason StateFor gives: going full
+    // screen is each window's own ToggleFullscreen, which keeps the
+    // windowed placement to come back to. Place() positions the
+    // WINDOWED rectangle on the saved monitor; the caller then asks
+    // the window to fill the screen it is on, which is that one.
+    //
+    // A maximised entry is an answer too -- maximised is not full
+    // screen -- so it reads Windowed. Unknown is only for an entry
+    // with no opinion: absent, generated, or older than this field.
+    enum class FullState { Unknown, Fullscreen, Windowed };
+
+    FullState FullFor(const char* role) const {
+        if (m_active < 0) return FullState::Unknown;
+        auto pit = m_profiles.find(m_active);
+        if (pit == m_profiles.end()) return FullState::Unknown;
+        auto it = pit->second.find(role);
+        if (it == pit->second.end()) return FullState::Unknown;
+        const Placement& p = it->second;
+        if (p.mode == PlaceMode::Fullscreen) return FullState::Fullscreen;
+        if (p.mode == PlaceMode::Maximized || p.fullKnown) return FullState::Windowed;
+        return FullState::Unknown;
+    }
+
+    // Where a full-screen window should sit when it is NOT full screen,
+    // so that putting it there and filling "the screen it is on" fills
+    // the right one.
+    //
+    // Normally that is just the rectangle it had before F11. But the
+    // burn-in rotation moves full-screen windows one screen along every
+    // fifteen minutes without telling them, so a window can be filling
+    // screen 3 while its pre-F11 rectangle is still on screen 2. Saving
+    // that pair as-is would restore it full screen on screen 2 while
+    // the file says screen 3. So a windowed rect that is not on the
+    // screen being filled is re-centred on that screen's work area at
+    // its own size, shrunk only if it would not fit.
+    static RECT WindowedOnMonitor(const RECT& windowed, const RECT& monFull,
+                                  const RECT& monWork) {
+        const LONG w = windowed.right - windowed.left;
+        const LONG h = windowed.bottom - windowed.top;
+        const LONG cx = windowed.left + w / 2;
+        const LONG cy = windowed.top  + h / 2;
+        if (w > 0 && h > 0 &&
+            cx >= monFull.left && cx < monFull.right &&
+            cy >= monFull.top  && cy < monFull.bottom)
+            return windowed;
+        const LONG mw = monWork.right - monWork.left;
+        const LONG mh = monWork.bottom - monWork.top;
+        // A degenerate windowed rect (never shown, never sized) gets a
+        // sensible size rather than zero.
+        LONG tw = w > 0 ? w : mw / 2;
+        LONG th = h > 0 ? h : mh / 2;
+        tw = (std::min)(tw, (std::max)(mw - 80, 1L));
+        th = (std::min)(th, (std::max)(mh - 80, 1L));
+        RECT r;
+        r.left   = monWork.left + (mw - tw) / 2;
+        r.top    = monWork.top  + (mh - th) / 2;
+        r.right  = r.left + tw;
+        r.bottom = r.top  + th;
+        return r;
+    }
+
     // ── Rescue ────────────────────────────────────────────────
     // Everything back onto the primary at a visible size. Bound to a
     // key, because the whole point is that it works when the window you
@@ -611,7 +696,14 @@ public:
     // windows around until it felt right, and that is not something a
     // generated default will ever guess. This records it verbatim --
     // exact coordinates, and the maximised flag where it applies.
-    void CaptureCurrent(const std::vector<std::pair<const char*, HWND>>& windows) {
+    // fullscreenOf answers, for one role, "is this window full screen
+    // (or, for a hidden one that fills on show, will it be)?", and if
+    // so fills in the rectangle it has when it is not. Empty means no
+    // window is full screen -- the behaviour before this existed.
+    using FullscreenQuery = std::function<bool(const char* role, RECT* windowed)>;
+
+    void CaptureCurrent(const std::vector<std::pair<const char*, HWND>>& windows,
+                        const FullscreenQuery& fullscreenOf = {}) {
         if (m_active < 0) m_active = MonitorCount();
         auto& prof = m_profiles[m_active];
         prof.clear();
@@ -621,9 +713,17 @@ public:
             if (!GetWindowRect(hwnd, &r)) continue;
 
             Placement p;
-            p.hasAbs = true;
-            p.abs    = r;
-            if (IsZoomed(hwnd)) p.mode = PlaceMode::Maximized;
+            p.hasAbs    = true;
+            p.abs       = r;
+            p.fullKnown = true;    // a captured entry always has an answer
+
+            // Asked FIRST, before IsZoomed. The main window keeps its
+            // WS_MAXIMIZE bit through F11, so a full-screen main window
+            // also reads zoomed -- and full screen is the truer answer.
+            RECT windowed = r;
+            const bool full = fullscreenOf && fullscreenOf(role, &windowed);
+            if (full)               p.mode = PlaceMode::Fullscreen;
+            else if (IsZoomed(hwnd)) p.mode = PlaceMode::Maximized;
 
             // Phase 98: the field that was missing. This app HIDES its
             // auxiliary windows rather than destroying them -- the note
@@ -649,20 +749,46 @@ public:
                     break;
                 }
             }
+            const MonitorDesc* on = nullptr;
+            for (const auto& m : m_monitors)
+                if (m.id == p.id && m.device == p.device) { on = &m; break; }
             if (p.device.empty() && !m_monitors.empty()) {
                 p.device = m_monitors[0].device;
                 p.id     = m_monitors[0].id;
+                on       = &m_monitors[0];
             }
 
+            // A full-screen window's own rect IS its screen, which is
+            // the right thing to name the monitor by (above) and the
+            // wrong thing to restore: Place would give it a caption and
+            // a frame at monitor size, and F11 would then have no
+            // smaller size to go back to. Save the windowed rect,
+            // moved onto that screen if the rotation has carried the
+            // window away from it.
+            if (full)
+                p.abs = on ? WindowedOnMonitor(windowed, on->full, on->work)
+                           : windowed;
+
             prof[role] = p;
-            char buf[200];
-            snprintf(buf, sizeof(buf), "[LAYOUT] captured %s on %ls at (%ld,%ld) %ldx%ld%s%s",
-                     role, p.device.c_str(), r.left, r.top,
-                     r.right - r.left, r.bottom - r.top,
+            char buf[220];
+            snprintf(buf, sizeof(buf), "[LAYOUT] captured %s on %ls at (%ld,%ld) %ldx%ld%s%s%s",
+                     role, p.device.c_str(), p.abs.left, p.abs.top,
+                     p.abs.right - p.abs.left, p.abs.bottom - p.abs.top,
                      p.visible ? "" : " (closed)",
-                     p.mode == PlaceMode::Maximized ? " maximised" : "");
+                     p.mode == PlaceMode::Maximized ? " maximised" : "",
+                     p.mode == PlaceMode::Fullscreen ? " full screen" : "");
             Say(buf);
         }
+    }
+
+    // Every entry of the active profile, to adjust before saving. Used to
+    // wind the burn-in rotation back, so the file records the screen each
+    // window was given rather than the one the rotation has it on now.
+    void ForEachActive(const std::function<void(const std::string&, Placement&)>& fn) {
+        if (m_active < 0) return;
+        auto pit = m_profiles.find(m_active);
+        if (pit == m_profiles.end()) return;
+        for (auto& [role, p] : pit->second) fn(role, p);
     }
 
     // Write the active profile out so it can be hand-edited.
@@ -729,7 +855,7 @@ public:
         fprintf(f, "# section, stepping down if there is no exact match.\n");
         fprintf(f, "#\n");
         fprintf(f, "#   role = <device> [id=<interface path>] "
-                   "[maximized|fullscreen] [closed] [placement]\n");
+                   "[maximized|fullscreen|windowed] [closed] [placement]\n");
         fprintf(f, "# The id is the monitor's device interface path and is\n");
         fprintf(f, "# what placement actually matches on; the device name\n");
         fprintf(f, "# before it is for reading, and this rig renumbers it.\n");
@@ -741,6 +867,10 @@ public:
         fprintf(f, "# WITHOUT showing it, so opening it later lands it where\n");
         fprintf(f, "# it belongs. No token means open.\n");
         fprintf(f, "#\n");
+        fprintf(f, "# 'fullscreen' means it was filling that screen (F11);\n");
+        fprintf(f, "# the placement is then its size when NOT full screen.\n");
+        fprintf(f, "# 'windowed' means it was not. Neither means no opinion.\n");
+        fprintf(f, "#\n");
         fprintf(f, "# Roles: main skymap goto aichat help motion\n\n");
         for (const auto& [count, prof] : m_profiles) {
             fprintf(f, "[monitors.%d]\n", count);
@@ -751,6 +881,11 @@ public:
                 if (!p.id.empty()) fprintf(f, " id=%ls", p.id.c_str());
                 if (p.mode == PlaceMode::Maximized)  fprintf(f, " maximized");
                 if (p.mode == PlaceMode::Fullscreen) fprintf(f, " fullscreen");
+                // An entry that knows it was NOT full screen says so,
+                // so a windowed share view stays windowed. Absent means
+                // no opinion, which is every older file.
+                if (p.mode == PlaceMode::Normal && p.fullKnown)
+                    fprintf(f, " windowed");
                 // Only the closed case is written. An absent token
                 // means open, so every file predating phase 98 still
                 // means what it meant.
@@ -911,7 +1046,8 @@ private:
         p.device.assign(tok[0].begin(), tok[0].end());
         for (size_t k = 1; k < tok.size(); ++k) {
             if (tok[k] == "maximized")       p.mode = PlaceMode::Maximized;
-            else if (tok[k] == "fullscreen") p.mode = PlaceMode::Fullscreen;
+            else if (tok[k] == "fullscreen") { p.mode = PlaceMode::Fullscreen; p.fullKnown = true; }
+            else if (tok[k] == "windowed")   p.fullKnown = true;
             else if (tok[k] == "closed")     p.visible = false;
             // "open" is accepted but never written, so a file edited
             // by hand can say it either way round.

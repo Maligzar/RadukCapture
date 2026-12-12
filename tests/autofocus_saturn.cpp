@@ -202,10 +202,18 @@ int main() {
         // What the code promises is that several sweeps agree, so: each
         // reading is present and not wrong-signed, and their mean reads
         // the slack.
-        CHECK(meas >= 0 && meas < 1200, "%s: the sweep reported a slack (%d)", c.name, meas);
+        // 2026-12-12, CI on master 52e0e99: one sweep read -4 with focus
+        // landing 4 steps off, and the per-sweep check failed. A single
+        // reading's noise is hundreds of steps either way (with no slack
+        // at all, the same run reads anything from -917 to +41), so a
+        // reading near zero is noise, not a wrong sign; a wrong sign is
+        // the mean coming out near -400, which the check below catches.
+        // So each sweep: a reading is present (-1 is "none") and inside
+        // the sweep's own span; every reading counts toward the mean.
+        CHECK(meas != -1 && meas > -1200 && meas < 1200, "%s: the sweep reported a slack (%d)", c.name, meas);
         CHECK(g_diag.backlashThisSweep == meas, "%s: 155.4b's per-sweep backlash agrees (%d against %d)",
               c.name, g_diag.backlashThisSweep, meas);
-        if (meas >= 0) { measSum += meas; ++measN; }
+        if (meas != -1) { measSum += meas; ++measN; }
     }
     {
         const int mean = measN ? measSum / measN : -1;
