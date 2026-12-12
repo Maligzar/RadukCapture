@@ -220,36 +220,56 @@ rig (2032 mm at f/10 with 2.0 um pixels).
 `tools/feature_table.py` from [docs/PHASE-STATUS.md](docs/PHASE-STATUS.md)
 (the only file that asserts status), the owner's sky confirmations and the
 Help history, so a feature written and tried only in the emulator can never
-read like one shown under a real sky. Nobody edits it by hand. In short, at
-3.3.125:
+read like one shown under a real sky. Nobody edits it by hand. In short,
+after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
 
-- **Confirmed under the sky: none yet.** A feature counts once the owner
-  marks it working in REPORT's checklist after a night; the first such
-  REPORT is still to come.
-- **Seen at the scope, not yet confirmed.** On 2026-11-07, on Saturn: rate
-  guiding (PLANET LOCK held it to 1 to 2 arcseconds) and the area-flux target
-  finder; at the rig, the serialized NexStar command sender and tracking kept
-  across stops. That night also found defects since fixed: a centroid that
-  locked onto a hot pixel, jogging that could lock the hand control, and a
-  crash on closing a FITS recording. On 2026-11-24 PLANET LOCK lost Saturn at
-  its transit; the cause is fixed in phase 175 and is unproven on the sky
-  (checklist item 67).
+- **Confirmed under the sky, in part (3 phases).** Nothing is fully
+  sky-proven yet: every confirmation so far is partial.
+  - *RUNS (182).* On Jupiter on 2026-12-12, about 50 runs of 191 s at
+    640x480 16-bit, 215 fps, about 41,180 frames each, with **0 dropped
+    frames in every run**. PLANET LOCK held a median error of 1.2 to
+    2.5 arcseconds for two and a half hours, and the focus checks between
+    runs kept focus.
+  - *Jupiter's events (144).* Each run in the list is labelled with the
+    Great Red Spot's minutes past the meridian, through a complete transit.
+  - *USB telemetry (197).* It reported on 2026-12-06, but its layout is
+    still messy.
+- **Failed at the scope, being iterated (4 phases).**
+  - *PLANET LOCK through the meridian (175).* The lock degraded and then
+    dropped Jupiter as it neared 69 degrees, after 37 runs. On Saturn at
+    57 degrees it could not center the planet, though it got closer than
+    on 2026-12-06.
+  - *LOCATE and pointing over time (176).* One LOCATE found Saturn while
+    the planet was still off center, and two later attempts failed. A slew
+    away and back missed Saturn.
+  - *REFINE focus (198).* REFINE on Saturn left the owner with worse focus.
+    The log says it refused and went back to its start, because auto
+    exposure changed the light while it ran.
+  - *The sky self-test (195).* It failed on 2026-12-06. Its fix is not yet
+    tried under the sky.
+- **Seen at the scope on 2026-12-11/12, no phase confirmed.**
+  - The readiness check (*Before you start*) flagged an aligned mount, and
+    its Re-check button did nothing.
+  - Plate solving on Procyon was very slow and did not seem to finish.
+- **Earlier nights.** On 2026-11-07, on Saturn, rate guiding and the
+  area-flux target finder worked. That night also found defects since
+  fixed: a hot-pixel centroid lock, jogging that could lock the hand
+  control, and a crash closing a FITS recording.
 - **Measured on the real rig indoors:** the AutoStakkert handoff.
-- **Emulator and bench tests only:** 40 phases, for example FITS output,
+- **Emulator and bench tests only:** 56 phases, among them FITS output,
   ROI following, surface lock, Autorun, the derotation limit, the Moon map,
-  the night plan, click to recentre, push-to, the reliability soak, and the
-  tooltips.
-- **Written, untested:** 35 phases where the code exists but no gate
-  (emulator scenario, bench gate or rig run) is recorded for it in the status
-  file yet, among them PLANET LOCK
-  through the meridian (175), the pointing model and LOCATE (176), the
-  focus safety and fine-pass work (161, 167), auto-exposure (170), RUN DARKS
-  (173), the focus history (174) and REPORT (171).
-- **Unverified figures:** 33 constants in the code (backlash, exposure bands,
-  focus zones, thresholds) are marked UNVERIFIED across 17 items of
+  the night plan, click to recentre, push-to and the reliability soak.
+- **Written, untested:** 31 phases where the code exists but no gate
+  (an emulator scenario, a bench gate, or a rig run) is recorded yet.
+- **Unverified figures:** 43 constants in the code (backlash, exposure bands,
+  focus zones, thresholds) are marked UNVERIFIED across 23 items of
   [docs/CLEAR-NIGHT-CHECKLIST.md](docs/CLEAR-NIGHT-CHECKLIST.md) and listed
   in [docs/UNVERIFIED.md](docs/UNVERIFIED.md). Only a clear night settles
   them.
+
+**Iterating now:** the four phases that failed at the scope (175, 176, 198
+and 195), the readiness check, and plate-solve speed, each to be tried
+again on the next clear night.
 
 **What is next** is in [docs/ROADMAP-Next.md](docs/ROADMAP-Next.md), *Next, in
 order*: the owner's run of this build on the imaging PC (the UI tour and a
@@ -277,26 +297,27 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 
 | Status | Phases |
 |---|---|
-| Partly sky-proven | 2 |
-| Failed on the sky | 3 |
+| Partly sky-proven | 3 |
+| Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 57 |
-| Written, untested | 32 |
+| Emulator-tested | 56 |
+| Written, untested | 31 |
 | Planned | 13 |
 
-**NEW** means changed since the last sky night's build (3.3.182).
+**NEW** means changed since the last sky night's build (3.3.197).
 
 | Phase | Feature | Status | New | Evidence |
 |---|---|---|---|---|
 | 197 | USB telemetry: what is plugged in, where, and whether it causes trouble | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-06 |
-| 182 | RUNS that know when to stop, started from GoTo | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-06 |
+| 182 | RUNS that know when to stop, started from GoTo | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-12 |
+| 144 | Jupiter's events put to work | Partly sky-proven | NEW | written 2; confirmed at the scope 2026-12-12 |
+| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 4; failed at the scope 2026-12-11 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Failed on the sky | NEW | gated 2; failed at the scope 2026-12-06 |
-| 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-06 |
-| 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-06 |
+| 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-11 |
+| 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
 | 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 2 |
-| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Emulator-tested | NEW | gated 4 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested |  | gated 2 |
 | 194 | Focus by ear | Emulator-tested |  | gated 1 |
 | 193 | The apparition ledger | Emulator-tested |  | gated 1 |
@@ -311,7 +332,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested |  | gated 2 |
 | 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested |  | gated 3, written 4 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested |  | gated 1, written 6 |
-| 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested |  | gated 1, written 1 |
+| 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
 | 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested |  | gated 1, written 5 |
 | 163 | A night plan for planets and stars | Emulator-tested |  | gated 1, wired 1 |
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested |  | gated 1, wired 5 |
@@ -371,7 +392,6 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 151 | Airplane mode: no internet, ever | Written, untested |  | written 2 |
 | 149 | Ready for any ZWO camera | Written, untested |  | written 2 |
 | 145 | Autofocus in two stages | Written, untested |  | written 2 |
-| 144 | Jupiter's events put to work | Written, untested | NEW | written 2 |
 | 143 | Records good enough to submit | Written, untested |  | written 1 |
 | 142 | Jupiter impact flashes through DeTeCt | Written, untested |  | written 1 |
 | 141 | Galilean mutual events, the 2026-27 season | Written, untested |  | written 3 |

@@ -4,17 +4,18 @@
 // network and no Python on the rig (core/FeatureConfirm.h).
 #include "FeatureConfirm.h"
 namespace raduk::core::features {
-inline constexpr const char* kLastSkyVersion = "3.3.182";
+inline constexpr const char* kLastSkyVersion = "3.3.197";
 inline constexpr Row kRows[] = {
     {"197", "USB telemetry: what is plugged in, where, and whether it causes trouble", "Partly sky-proven", false},
     {"182", "RUNS that know when to stop, started from GoTo", "Partly sky-proven", false},
+    {"144", "Jupiter's events put to work", "Partly sky-proven", true},
+    {"198", "Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run", "Failed on the sky", true},
     {"195", "The sky self-test: one feature, all in an hour, or all night", "Failed on the sky", true},
     {"176", "GoTo that is still right two hours later (pointing over time)", "Failed on the sky", true},
     {"175", "PLANET LOCK through the meridian (feed-forward sky rates)", "Failed on the sky", true},
     {"77", "AutoStakkert handoff", "Rig-tested", false},
     {"200", "RIG CHECK: the camera, EAF and mount moved and read back, no sky needed", "Emulator-tested", true},
     {"199", "HOME: back to where Quick Align left the mount, the way it came", "Emulator-tested", true},
-    {"198", "Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run", "Emulator-tested", true},
     {"196", "One telemetry database every feature learns from, kept after the recordings are deleted", "Emulator-tested", false},
     {"194", "Focus by ear", "Emulator-tested", false},
     {"193", "The apparition ledger", "Emulator-tested", false},
@@ -29,7 +30,7 @@ inline constexpr Row kRows[] = {
     {"184", "No slew ends at the Sun, or passes it (Sun guard)", "Emulator-tested", false},
     {"183", "Stacking: the live stack finished, QUICK STACK, then multi-point", "Emulator-tested", false},
     {"181", "A tooltip on every control, from the Help", "Emulator-tested", false},
-    {"180", "What is proven, by evidence: the generated feature table, and REPORT confirmations", "Emulator-tested", false},
+    {"180", "What is proven, by evidence: the generated feature table, and REPORT confirmations", "Emulator-tested", true},
     {"178", "One look, and nothing clipped (UI cleanup)", "Emulator-tested", false},
     {"163", "A night plan for planets and stars", "Emulator-tested", false},
     {"162", "The Moon map: by quadrant and section, over many nights", "Emulator-tested", false},
@@ -89,7 +90,6 @@ inline constexpr Row kRows[] = {
     {"151", "Airplane mode: no internet, ever", "Written, untested", false},
     {"149", "Ready for any ZWO camera", "Written, untested", false},
     {"145", "Autofocus in two stages", "Written, untested", false},
-    {"144", "Jupiter's events put to work", "Written, untested", true},
     {"143", "Records good enough to submit", "Written, untested", false},
     {"142", "Jupiter impact flashes through DeTeCt", "Written, untested", false},
     {"141", "Galilean mutual events, the 2026-27 season", "Written, untested", false},
