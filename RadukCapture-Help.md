@@ -1020,6 +1020,17 @@ planet to step toward centre a few seconds apart and to wander a few
 arcseconds once locked; it stays in the frame. Not yet sky tested
 (clear-night item 81).
 
+**When the lock starts to swing** (since 2026-12-12). At Jupiter's meridian
+that night calibration found no lag, the lock held for a minute and a half,
+then the altitude error swung back and forth every 40 seconds or so, growing,
+until the lock gave up. Now, while altitude turns slower than 5 "/s, the lock
+watches for that: once the planet has gone more than 5" off one way, then the
+other way, then back, each within 40 seconds, it steers altitude in moves as
+above, waiting 6 seconds after each, for the rest of that lock (`[GUIDE] alt
+swing caught` in the log). It keeps the rate the planet needed before the
+swing began, so between moves the planet does not slide away. Not yet sky
+tested (clear-night item 88).
+
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
 acknowledge a tracking command but do not answer the mode query right after
@@ -3344,6 +3355,12 @@ frame rate — there is no separate bitrate to set. The **USB Bandwidth**
 slider in the CAMERA section is a different thing: it limits how hard the
 camera pushes the bus, and is what to lower when `LOST` starts climbing.
 
+**A planet in 16-bit** (since 2026-12-12). With a planet profile and 16-bit
+chosen, the button reads `16b!`, and the bar says so when it starts and at
+each recording start: 8-bit can reach up to about twice the frame rate when
+USB is the limit, and halves the file size. The app does not change it for
+you. Not yet sky tested (clear-night item 91).
+
 Both the resolution and bit-depth buttons close the current recording, since
 a SER file cannot change format part-way through. Set the format first.
 
@@ -3352,8 +3369,8 @@ a SER file cannot change format part-way through. Set the format first.
   scale, and `PlateScaleArcsecPx` in `rig.ini` is calculated rather than
   measured. Every successful solve, from any of the solve buttons, logs
   `Plate scale: solved X"/px vs rig.ini Y"/px` with the focal length that
-  implies, and flags anything more than 5% out. Correct it there and the ADC
-  figure corrects with it. Use the full sensor at bin 1 for this.
+  implies, and flags anything more than 5% out. Put the solved figure in
+  `PlateScaleMeasuredArcsecPx` and the ADC figure corrects with it. Use the full sensor at bin 1 for this.
 - **Check the filter first.** The `Filter:` line directly under the ADC
   readout says which band the figure was computed over. If that does not match
   the glass actually on the camera, the number is wrong by as much as 4× —
@@ -3418,7 +3435,7 @@ are drawn rather than made of controls.
 - `tb.res_640` **640**: a 640x480 frame, for high frame rates. Closes a running recording. More: Getting the field back (capture format)
 - `tb.res_480` **480**: a 480x360 centre crop, the tightest, still roomy enough for Jupiter. Closes a running recording. More: Getting the field back (capture format)
 - `tb.bit8` **8b**: 8-bit capture, half the data. The normal choice for planets. More: Getting the field back (capture format)
-- `tb.bit16` **16b**: 16-bit capture, more headroom, twice the data rate. Watch LOST. More: Getting the field back (capture format)
+- `tb.bit16` **16b**: 16-bit capture, more headroom, twice the data rate. Reads 16b! on a planet. More: Getting the field back (capture format)
 - `tb.frame` **FRAME**: a framing shot, a boosted few-second preview to find a faint target. Shift+S. More: Framing shot (`Shift+S`, or the `[FRAME]` button)
 - `tb.centroid` **CENTROID**: acquire the planet: find it, calibrate, centre and lock. Press again to cancel. More: Toolbar (top strip)
 - `tb.lock` **LOCK**: forces the calibration step by hand. More: Toolbar (top strip)

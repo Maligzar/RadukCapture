@@ -54,7 +54,116 @@ static R Sim(GuideLawParams p, float slackAs, float gainInflate, unsigned seed) 
     return { std::sqrt(sum / n), peak };
 }
 
+// 2026-12-12, 04:53-04:56 (Phase 202.1): Jupiter at its meridian. The
+// planet needed a held +1.9 "/s on altitude with the model's rate near 0
+// (falling to -0.5 over four minutes), the calibration measured no lag,
+// and after a jump the altitude error swung every 40 s or so and grew
+// until the abandon. Here the tube trails what the motor's side of the
+// slack does by tubeLagSec (first order), the command is sent in the
+// mount's 0.25 "/s steps, and the tube jumps kickAs at 120 s.
+static R SimLag(GuideLawParams p, float slackAs, float gainInflate, unsigned seed, float tubeLagSec,
+                bool skyReversal, float kickAs) {
+    p.kp = 0.3f;
+    std::mt19937 rng(seed);
+    std::normal_distribution<float> seeing(0.0f, 1.0f);
+    const float held = skyReversal ? 0.0f : 1.85f;
+    GuideAxisState st; st.integ = held;
+    double target = 0, motor = 0, side = -slackAs * 0.5, tube = side;
+    const float dt = 0.5f, seconds = skyReversal ? 1500.0f : 900.0f;
+    const int delay = 4;
+    float hist[16] = {}; int hi = 0; float measured = 0, sum = 0, peak = 0; int n = 0;
+    for (float t = 0; t < seconds; t += dt) {
+        const float rate = skyReversal ? 1.9f - t * (3.8f / seconds) : 0.08f - t * (0.58f / 240.0f);
+        const float corr = GuideAxisStep(measured * gainInflate, rate, dt, p, st);
+        motor += std::round((rate + corr) / 0.25f) * 0.25f * dt;
+        if (motor - side > slackAs * 0.5) side = motor - slackAs * 0.5;
+        if (side - motor > slackAs * 0.5) side = motor + slackAs * 0.5;
+        tube += tubeLagSec > 0.0f ? (side - tube) * dt / tubeLagSec : side - tube;
+        if (kickAs != 0.0f && std::fabs(t - 120.0f) < 0.01f) { tube += kickAs; side += kickAs; motor += kickAs; }
+        target += (rate + held) * dt;
+        hist[hi % 16] = (float)(target - tube) + seeing(rng); ++hi;
+        measured = hi > delay ? hist[(hi - 1 - delay) % 16] : 0.0f;
+        if (t > 60.0f) { sum += measured * measured; ++n; peak = std::fmax(peak, std::fabs(measured)); }
+    }
+    return { std::sqrt(sum / n), peak };
+}
+
+static void TrailingTube() {
+    std::printf("A tube that trails its motor, and a held rate (2026-12-12, Phase 202.1)\n");
+    char b[160];
+    const GuideLawParams now;
+    GuideLawParams before = now; before.swingHalves = 0; before.mwRateGain = 0.0f;
+    // At worst over slack 10-40" and a calibration right or 1.5 times
+    // small. The abandon is 155 px, 31.5" at 0.2035 "/px; once a swing is caught
+    // the runaway watch allows twice the growth, as with a measured lag.
+    for (int sky = 0; sky <= 1; ++sky) {
+        for (float lag : {3.0f, 6.0f}) {
+            float worstOld = 0, worstNew = 0, peakNew = 0;
+            for (float slack : {10.0f, 20.0f, 40.0f})
+                for (float g : {1.0f, 1.5f})
+                    for (unsigned seed = 1; seed <= 2; ++seed) {
+                        const R o = SimLag(before, slack, g, seed, lag, sky, sky ? 0.0f : -8.0f);
+                        const R w = SimLag(now, slack, g, seed, lag, sky, sky ? 0.0f : -8.0f);
+                        worstOld = std::fmax(worstOld, o.rms);
+                        worstNew = std::fmax(worstNew, w.rms); peakNew = std::fmax(peakNew, w.peak);
+                    }
+            std::snprintf(b, sizeof b, "before %.0f\" rms, now %.1f\" rms, peak %.0f\", at worst", worstOld, worstNew, peakNew);
+            std::string what = std::string(sky ? "12-06 sky reversal" : "12-12 held rate") + ", tube " +
+                               std::to_string((int)lag) + " s behind: swings before, held now";
+            Check(worstOld > 30.0f && worstNew < 4.0f && peakNew < 31.5f, what.c_str(), b);
+        }
+    }
+    {
+        // Longer lags: held in the end, but the swing can grow past the
+        // plain abandon before it is caught (the doubled allowance holds it).
+        float worst = 0, peak = 0;
+        for (float slack : {10.0f, 20.0f, 40.0f})
+            for (unsigned seed = 1; seed <= 2; ++seed) {
+                const R w = SimLag(now, slack, 1.0f, seed, 8.0f, false, -8.0f);
+                worst = std::fmax(worst, w.rms); peak = std::fmax(peak, w.peak);
+            }
+        std::snprintf(b, sizeof b, "rms %.1f\", peak %.0f\"", worst, peak);
+        Check(worst < 6.0f && peak < 49.0f, "tube 8 s behind: held, inside the doubled runaway allowance", b);
+    }
+    {
+        // No tube lag: the continuous law did fine and still does.
+        float worst = 0;
+        for (float slack : {10.0f, 20.0f, 40.0f})
+            for (unsigned seed = 1; seed <= 2; ++seed)
+                worst = std::fmax(worst, SimLag(now, slack, 1.0f, seed, 0.0f, false, -8.0f).rms);
+        std::snprintf(b, sizeof b, "rms %.1f\"", worst);
+        Check(worst < 4.0f, "no tube lag, the held rate and a jump: still held", b);
+    }
+    {
+        // Under swingMinAs nothing is caught: exactly the law before.
+        GuideAxisState s1, s2;
+        bool same = true;
+        for (int i = 0; i < 400; ++i) {
+            const float e = 4.5f * std::sin(i * 0.08f);
+            if (GuideAxisStep(e, 0.3f, 0.5f, now, s1) != GuideAxisStep(e, 0.3f, 0.5f, before, s2)) same = false;
+        }
+        Check(same && !s1.swingCaught, "a swing under 5\" each way: never caught, the law before");
+        // Out past 5" one way, the other, and back, each within 40 s: caught,
+        // and the integral goes back to its calm value.
+        GuideAxisState st;
+        for (int i = 0; i < 40; ++i) GuideAxisStep(0.5f, 0.3f, 0.5f, now, st);   // 20 s calm
+        st.integ = 1.9f;
+        for (int i = 0; i < 30; ++i) GuideAxisStep(0.5f, 0.3f, 0.5f, now, st);   // calm with the rate
+        const float calm = st.integ;
+        for (float e : {6.0f, 6.0f, -7.0f, -7.0f}) for (int i = 0; i < 20; ++i) GuideAxisStep(e, 0.3f, 0.5f, now, st);
+        const bool notYet = !st.swingCaught;
+        for (int i = 0; i < 4; ++i) GuideAxisStep(8.0f, 0.3f, 0.5f, now, st);
+        std::snprintf(b, sizeof b, "integral %.2f, calm %.2f", st.integ, calm);
+        Check(notYet && st.swingCaught && std::fabs(st.integ - calm) < 0.2f,
+              "+6, -7, +8 within 40 s each: caught on the third, integral back to calm", b);
+        // A fast axis clears it.
+        GuideAxisStep(1.0f, 40.0f, 0.5f, now, st);
+        Check(!st.swingCaught, "and the axis turning fast clears it");
+    }
+}
+
 int main() {
+    TrailingTube();
     std::printf("PLANET LOCK at the meridian, with the gears' slack (2026-12-06)\n");
     char b[128];
     GuideLawParams old; old.slowShaping = false;
@@ -84,9 +193,14 @@ int main() {
         Check(big.rms < bigOld.rms, "60\" of slack: better than before, though not held (that needs a jump across it)", b);
     }
     {
-        const R a = Sim(now, 20.0f, 2.3f, 1);
-        std::snprintf(b, sizeof b, "rms %.1f\"", a.rms);
-        Check(a.rms > 15.0f, "a response 2.3 times too small (05:10) beats any law: the repair is needed", b);
+        // 2026-12-12 (Phase 202.1): this one the swing watch now catches,
+        // so the repair below is no longer all that stands between it and
+        // an abandon; it is still made, because a right calibration is
+        // what CENTERING steers by.
+        GuideLawParams before = now; before.swingHalves = 0; before.mwRateGain = 0.0f;
+        const R a = Sim(before, 20.0f, 2.3f, 1), c = Sim(now, 20.0f, 2.3f, 1);
+        std::snprintf(b, sizeof b, "before 202.1 rms %.1f\", now %.1f\"", a.rms, c.rms);
+        Check(a.rms > 15.0f && c.rms < 5.0f, "a response 2.3 times too small (05:10): lost before, caught and held now", b);
     }
 
     // The night's calibrations: +10 "/s for 4000 ms, 196.6 px due (0.2035 "/px).

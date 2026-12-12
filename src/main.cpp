@@ -43,6 +43,7 @@
 #include <functional>
 
 #include "Version.h"
+#include "core/BitDepthAdvice.h"
 #include "core/DeviceFactory.h"
 #include "core/RingBuffer.h"
 #include "core/FocusVerdict.h"
@@ -12455,6 +12456,24 @@ static int RunApp(bool useEmulator) {
             // rebuilds the buttons with plain labels, gets its active
             // markers back.
             toolbar.UpdateFormat(roiWidth, roiHeight, roiBits);
+
+            // 2026-12-12, the owner: warn when a planet is set to record in
+            // 16-bit, once when it starts and at each recording start; the
+            // setting is left as it is (BitDepthAdvice.h).
+            {
+                const TargetProfile* ap16 = profiles.Active();
+                const bool warn16 = raduk::core::SixteenBitPlanet(ap16 ? ap16->targetType : std::string(), roiBits);
+                toolbar.SetBitsCaution(warn16);
+                static raduk::core::SixteenBitWatch s_bits16;
+                const auto ev16 = s_bits16.Step(warn16, capturer.IsRecording());
+                if (ev16 != raduk::core::SixteenBitWatch::Event::None) {
+                    const std::string t16 = raduk::core::SixteenBitPlanetText();
+                    const bool atStart = ev16 == raduk::core::SixteenBitWatch::Event::RecordStart;
+                    Log("[FORMAT] %s: %s\n", atStart ? "recording started in 16-bit" : "16-bit on a planet", t16.c_str());
+                    slog.Capture("%s", atStart ? "Recording a planet in 16-bit" : "Planet set to 16-bit");
+                    notifBar.NotifyWarn(raduk::core::ToWide(t16));
+                }
+            }
 
             // Phase 50: Update AI session state every frame
             {

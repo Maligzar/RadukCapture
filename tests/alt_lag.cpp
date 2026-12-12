@@ -67,8 +67,9 @@ struct R { float rms, peak, peakIn; };
 // 69 deg), starting 100" off as a lock does after calibration. The law
 // gets the error two seconds late plus 1" of seeing; kp and the dead band
 // follow CENTERING then LOCKED as the app sets them.
-static R Sim(float lagSec, StickSlip plant, unsigned seed, float startOff = 100.0f) {
+static R Sim(float lagSec, StickSlip plant, unsigned seed, float startOff = 100.0f, bool before202 = false) {
     GuideLawParams p; p.lagSec = lagSec;
+    if (before202) { p.swingHalves = 0; p.mwRateGain = 0.0f; }   // the law before Phase 202.1
     std::mt19937 rng(seed);
     std::normal_distribution<float> seeing(0.0f, 1.0f);
     GuideAxisState st;
@@ -119,12 +120,13 @@ int main() {
         { "stick-slip and 20\" of slack", withSlack, 40.0f, 15.0f, 49.0f },
     };
     for (const Case& k : cases) {
-        float worstOld = 1e9f, worstNew = 0, peakIn = 0;
+        float worstOld = 1e9f, worstNew = 0, peakIn = 0, worstCaught = 0;
         for (unsigned seed = 1; seed <= 3; ++seed) {
-            const R o = Sim(0.0f, k.p, seed), w = Sim(4.0f, k.p, seed);
+            const R o = Sim(0.0f, k.p, seed, 100.0f, true), w = Sim(4.0f, k.p, seed);
             worstOld = std::fmin(worstOld, o.rms);
             worstNew = std::fmax(worstNew, w.rms);
             peakIn = std::fmax(peakIn, w.peakIn);
+            worstCaught = std::fmax(worstCaught, Sim(0.0f, k.p, seed).rms);
         }
         std::snprintf(b, sizeof b, "before: rms %.0f\" at best; move-and-wait: %.1f\" at worst", worstOld, worstNew);
         std::string what = std::string(k.name) + ": the law before swings, move-and-wait holds";
@@ -133,6 +135,10 @@ int main() {
         std::snprintf(b, sizeof b, "peak %.1f\" after the first minute", peakIn);
         what = std::string(k.name) + ": never past the runaway watch's 49\"";
         Check(peakIn < k.peakIn, what.c_str(), b);
+        // Phase 202.1: with no lag measured, the swing watch catches it.
+        std::snprintf(b, sizeof b, "rms %.1f\" at worst", worstCaught);
+        what = std::string(k.name) + ", no lag measured: the swing is caught and held";
+        Check(worstCaught < k.after, what.c_str(), b);
     }
     {
         // The measured lag need not be exact.
@@ -162,11 +168,13 @@ int main() {
         for (int i = 0; i < 60; ++i) {
             const float e = 8.0f * std::sin(i * 0.3f);
             if (GuideAxisStep(e, 40.4f, 0.5f, lag, s1) != GuideAxisStep(e, 40.4f, 0.5f, none, s2)) fastSame = false;
-            GuideLawParams z = none;
-            if (GuideAxisStep(e, 1.2f, 0.5f, z, s3) != GuideAxisStep(e, 1.2f, 0.5f, none, s4)) noneSame = false;
+            // Under the swing watch's 5": nothing caught (Phase 202.1).
+            GuideLawParams z = none; z.swingHalves = 0;
+            const float small = 4.0f * std::sin(i * 0.3f);
+            if (GuideAxisStep(small, 1.2f, 0.5f, z, s3) != GuideAxisStep(small, 1.2f, 0.5f, none, s4)) noneSame = false;
         }
         Check(fastSame, "azimuth at 40 \"/s with a lag set: the law before");
-        Check(noneSame, "a slow axis with no lag measured: the law before (PR 311's)");
+        Check(noneSame, "a slow axis with no lag measured and no swing: the law before (PR 311's)");
     }
     {
         // Move-and-wait never asks for more travel than the error.

@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-51 constants across 25 checklist items.
+53 constants across 27 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -166,6 +166,12 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
+## Item 88: The panel screens swap round, windows and all
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
+
 ## Item 89: Every STOP ends a GoTo
 
 | Constant | Value | File | What verifies it |
@@ -183,3 +189,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | `kStruggleSec` | `30.0` | `src/core/RoiFollower.h` | long enough that a normal walk home is not called struggling |
 | `kRetrySec` | `300.0` | `src/core/RoiFollower.h` | how long the window holds before the mount is tried again |
 | `kEdgeHoldSec` | `120.0` | `src/core/RoiFollower.h` | after an edge, how long the mount keeps it before the window may take it again |
+
+## Item 91: A planet in 16-bit is pointed out
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <string>` |  | `src/core/BitDepthAdvice.h` | the warning seen at the scope before and at a 16-bit planet recording |
