@@ -12,6 +12,7 @@ inline constexpr Row kRows[] = {
     {"176", "GoTo that is still right two hours later (pointing over time)", "Failed on the sky", true},
     {"175", "PLANET LOCK through the meridian (feed-forward sky rates)", "Failed on the sky", true},
     {"77", "AutoStakkert handoff", "Rig-tested", false},
+    {"202", "Keep the planet on the crop through the meridian", "Emulator-tested", true},
     {"201", "Where the scope points from north and level, and drift since Quick Align", "Emulator-tested", true},
     {"200", "RIG CHECK: the camera, EAF and mount moved and read back, no sky needed", "Emulator-tested", true},
     {"199", "HOME: back to where Quick Align left the mount, the way it came", "Emulator-tested", true},
