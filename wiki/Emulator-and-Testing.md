@@ -205,7 +205,8 @@ source so nobody tries it a fourth time.
 ```bat
 build_all.bat          :: both — use this
 build_emulator.bat     :: emulator only
-launch_emulator.bat    :: build if needed, then launch
+launch_emulator.bat    :: build, then launch the emulator
+launch_hardware.bat    :: build, then launch the hardware build
 kill_radukcapture.bat  :: force-terminate a hung instance
 ```
 
@@ -213,6 +214,15 @@ kill_radukcapture.bat  :: force-terminate a hung instance
 > phases** while all development happened in the emulator configuration.
 > Both configurations now build from one script. If you only ever run one of
 > them, you will eventually ship the other one broken.
+
+> **One UI, two exes (2026-12-12).** The owner saw newer panels in the
+> emulator than at the scope. The code had no gap: both builds compile the
+> same panels, and CI (`tools/build_parity_check.py`, table in
+> `docs/Build-Parity.md`) fails if a `RADUK_EMULATOR` region ever draws one.
+> The hardware exe was simply old, because only the emulator's launcher
+> rebuilt before starting. Now both launchers do, and the app says
+> `[OUT OF DATE - rebuild]` in its title bar when it was built from an older
+> commit than its checkout.
 
 ---
 

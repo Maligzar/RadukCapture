@@ -161,6 +161,14 @@ jobs:
           python tools/app_first_check.py --self-test
           python tools/app_first_check.py
 
+      # 2026-12-12: one UI for both builds. No RADUK_EMULATOR region may draw
+      # a panel, every region is in docs/Build-Parity.md, and both launchers
+      # build before they start.
+      - name: Build parity (one UI, two builds)
+        run: |
+          python tools/build_parity_check.py --self-test
+          python tools/build_parity_check.py
+
       - name: Emulator build
         run: |
           cmake -S . -B build_emu -DRADUK_EMULATOR=ON
