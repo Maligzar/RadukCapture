@@ -132,6 +132,8 @@ $Tests = @(
     @{ Name = "moon_photometry";   Sources = @() }
     @{ Name = "target_meter";      Sources = @() }
     @{ Name = "exposure_band";     Sources = @() }
+    @{ Name = "mount_home";        Sources = @() }   # phase 199.0: the turn count and home
+    @{ Name = "home_controller";   Sources = @() }   # phase 199.0: the drive home
     @{ Name = "busy_glow";         Sources = @() }
     @{ Name = "display_stretch";   Sources = @() }
     @{ Name = "af_direction_fit";  Sources = @() }

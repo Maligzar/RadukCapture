@@ -1682,3 +1682,20 @@ the bench already showed, so the night only has to confirm it. The plan is
     band without clipping. If a target needs a value outside its range
     to look right, send a REPORT with the exposure, gain and histogram
     peak: that row is what changes.
+85. **HOME goes back the way it came** (199.0, added 2026-12-12, not
+    yet tested on the mount), and stops where Quick Align started.
+    Daylight is fine with the scope capped and a solar session on, or do
+    it at dusk. Run Quick Align on the hand control with the tube level
+    and pointing north. Watch for `[HOME] counting in the encoder frame`
+    (the motor position answers; `altaz` means it does not) and
+    `[HOME] home recorded where Quick Align left the mount`; if instead
+    you see `became aligned away from the Quick Align position`, note
+    the alt and az it gives (that is what the hand control reads right
+    after Quick Align). Then jog or GoTo about 200 degrees clockwise and
+    press HOME with a hand near the power switch. Pass: it turns about
+    200 degrees back (not 160 the short way), both axes slow to a stop,
+    the button reads AT HOME, and the tube is level and pointing north
+    within a degree or so. Press HOME again mid-move once: it must stop
+    at once. If an axis runs the wrong way, the log says so and it
+    flips once; note it either way. Send a REPORT with the `[HOME]`
+    lines.

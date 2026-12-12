@@ -34,6 +34,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <mutex>
 #include <memory>
 #include <string>
@@ -54,6 +55,7 @@
 #include "core/SerialPortScan.h"
 #include "core/SiteLocator.h"
 #include "core/CordWrap.h"
+#include "core/MountHome.h"       // phase 199.0: where home is, and the turn count since
 #include "core/LocateSearch.h"   // phase 176.5
 #include "core/AltAzPointingModel.h"   // phase 176.2
 #include "core/TrackLearn.h"           // 2026-12-06: learn along a held lock
@@ -132,6 +134,7 @@
 #include "gui/MoonTileMaker.h"    // phase 162e: a captured section's picture
 #include "gui/WicImage.h"
 #include "app/NightPlanController.h"   // phase 163: a night of planets and stars
+#include "app/HomeController.h"       // phase 199.0: HOME, unwinding the way it came
 #include "app/ParkController.h"       // phase 156.2a: park, a slew to SkyParkAltAz
 #include "app/SkyRunController.h"     // phase 156.2a: the unattended sky run
 #include "gui/StatusWindow.h"
@@ -1487,6 +1490,91 @@ static int RunApp(bool useEmulator) {
     // Connecting is when the rig was set up, so treat it as dressed.
     cordWrap.CablesDressed();
 
+    // Phase 199.0: HOME. core/MountHome.h keeps where home is and the
+    // unwrapped turn count since; app/HomeController.h drives back to it.
+    // The count is fed by the position poll, and by the drive itself while
+    // it runs; homeMx guards both. The drive runs on its own thread so its
+    // five-a-second position reads never stall the window.
+    raduk::core::HomeKeeper homeKeeper;
+    std::mutex homeMx;
+    // The poll thread's latest readings: motor counts and the hand control's alt/az.
+    struct HomeFeed {
+        std::mutex mx;
+        unsigned seq = 0;
+        bool eOk = false, zOk = false;
+        double eAz = 0, eAlt = 0, zAlt = 0, zAz = 0;
+    } homeFeed;
+    // One position read in the keeper's frame. Called with homeMx held.
+    auto homeRead = [&](double& az, double& alt) -> bool {
+        if (!mount || !mount->IsConnected()) return false;
+        if (homeKeeper.Frame() == "encoder") return mount->GetAxisPositions(az, alt);
+        return mount->GetAltAz(alt, az);
+    };
+    raduk::app::HomeHooks homeHooks;
+    homeHooks.toGo = [&](double& az, double& alt) {
+        double ra = 0, rl = 0;
+        if (!homeRead(ra, rl) || !homeKeeper.Sample(ra, rl)) return false;
+        az = homeKeeper.AzToHomeDeg();
+        alt = homeKeeper.AltToHomeDeg();
+        return true;
+    };
+    homeHooks.drive = [&](int axis, int dir, double asps) -> bool {
+        if (!mount) return false;
+        if (mount->SupportsVariableRate()) return mount->SlewVariable(axis, dir, asps);
+        if (asps <= 0.0) { mount->StopSlew(axis); return true; }
+        int preset = 1;   // the fastest preset not above the rate asked for
+        for (int p = 9; p >= 1; --p)
+            if (raduk::core::JogRateArcsecPerSec(p) <= asps) { preset = p; break; }
+        return mount->SlewFixed(axis, dir, preset);
+    };
+    homeHooks.stopAxes = [&] { if (mount) mount->StopAxesAndWait(1500); };
+    homeHooks.log = [&](const std::string& line) {
+        Log("%s\n", line.c_str());
+        slog.Mount("%s", line.c_str());
+    };
+    raduk::app::HomeController homeCtl(homeHooks);
+    // Joined here at the latest, before anything it uses is destroyed.
+    struct HomeRunner {
+        std::mutex thMx;
+        std::thread th;
+        std::atomic<bool> run{false};
+        ~HomeRunner() { run = false; if (th.joinable()) th.join(); }
+    } homeRun;
+    auto homeSteadyS = [] {
+        return std::chrono::duration<double>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+    auto homeStartRunner = [&]() {
+        std::lock_guard<std::mutex> tl(homeRun.thMx);
+        homeRun.run = false;
+        if (homeRun.th.joinable()) homeRun.th.join();
+        homeRun.run = true;
+        homeRun.th = std::thread([&]() {
+            while (homeRun.run.load()) {
+                {
+                    std::lock_guard<std::mutex> lk(homeMx);
+                    homeCtl.Tick(std::chrono::duration<double>(   // homeSteadyS's clock, inline:
+                        std::chrono::steady_clock::now().time_since_epoch()).count());   // it is destroyed first
+                    if (!homeCtl.moving()) homeRun.run = false;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            }
+            if (mount && homeKeeper.Frame() == "altaz") mount->DriveAltAzAxes(false);
+        });
+    };
+    // STOP, ESC, a jog, a GoTo: the person has taken over. From any thread
+    // but the drive's own.
+    auto homeAbort = [&](const char* why) {
+        {
+            std::lock_guard<std::mutex> lk(homeMx);
+            if (homeCtl.moving()) homeCtl.Abort(why);
+        }
+        std::lock_guard<std::mutex> tl(homeRun.thMx);
+        homeRun.run = false;
+        if (homeRun.th.joinable() && homeRun.th.get_id() != std::this_thread::get_id())
+            homeRun.th.join();
+    };
+
 #ifdef RADUK_EMULATOR
     // ── Phase 52: close the tracking loop in emulation ─────────
     // The synthetic planet's frame position follows the emulated mount's
@@ -1686,7 +1774,10 @@ static int RunApp(bool useEmulator) {
     // 2026-11-12: every GoTo, from any panel or thread, first takes the
     // mount back from the guider, so the slew never races its rate
     // commands. The GoTo-complete callback starts a new search after.
-    mountProxy.SetBeforeGoTo([&]() { tracker.YieldMount("a GoTo started"); });
+    mountProxy.SetBeforeGoTo([&]() {
+        homeAbort("a GoTo started");   // phase 199.0
+        tracker.YieldMount("a GoTo started");
+    });
     // Phase 184.0: the Sun guard, on every GoTo from every panel and
     // thread (core/SunGuard.h). A solar session, confirmed by the person
     // at the GoTo panel, lifts it until the app closes.
@@ -2845,6 +2936,7 @@ static int RunApp(bool useEmulator) {
         if (!mount) return;
         if (start) {
             if (!mount->IsConnected()) return;
+            homeAbort("a jog");   // phase 199.0: the person has taken over
             mount->SlewFixed(axis, dir, rate);
             suspendTrackerForJog(true);
             slog.Mount("MountCtrl: jog axis=%d dir=%d rate=%d start", axis, dir, rate);
@@ -5003,6 +5095,7 @@ static int RunApp(bool useEmulator) {
         if (tracker.IsRunning()) tracker.Reset();
         core.afCtl.Cancel();
 
+        homeAbort("the mount is disconnecting");   // phase 199.0
         if (mountProxy.IsConnected()) {
             mountProxy.StopSlew(0);
             mountProxy.StopSlew(1);
@@ -6536,6 +6629,290 @@ static int RunApp(bool useEmulator) {
     };
     mountCtrl.SetParkCallback([&] { requestPark("the mount window"); });
 
+    // ── Phase 199.0: HOME and SET HOME ─────────────────────────
+    // The owner's request (2026-12-11): HOME returns the mount to where
+    // Quick Align left it, unwinding the cables the way it came, so the
+    // app and the mount agree on where it points; SET HOME is the fix
+    // when they do not. The count and the drive are declared beside the
+    // cord wrap; this is the app's side: the record on disk, the
+    // alignment watch, the buttons and what they say.
+    const std::string homeFile = raduk::core::Paths::Data() + "\\mount_home.txt";
+    auto homeSave = [&]() {   // homeMx held
+        const std::string rec = homeKeeper.Save();
+        if (rec.empty()) return;
+        std::ofstream f(homeFile, std::ios::binary | std::ios::trunc);
+        if (f) f << rec;
+    };
+    auto homeLoadText = [&]() -> std::string {
+        std::ifstream f(homeFile, std::ios::binary);
+        if (!f) return {};
+        std::stringstream ss; ss << f.rdbuf();
+        return ss.str();
+    };
+    struct HomeWatch {
+        unsigned seen = 0;
+        int  votes = 0;           // readings before the frame was chosen
+        bool frameChosen = false;
+        int  alignedPrev = -1;
+        std::string droppedSaid;
+        double savedUnw = 1e18, savedAt = -1e18;
+        bool dirty = false;
+    } homeWatch;
+    // From the 2 s mount poll, on this thread.
+    auto homePoll = [&]() {
+        HomeFeed s;   // a copy of the readings
+        {
+            std::lock_guard<std::mutex> lk(homeFeed.mx);
+            s.seq = homeFeed.seq; s.eOk = homeFeed.eOk; s.zOk = homeFeed.zOk;
+            s.eAz = homeFeed.eAz; s.eAlt = homeFeed.eAlt; s.zAlt = homeFeed.zAlt; s.zAz = homeFeed.zAz;
+        }
+        if (s.seq == homeWatch.seen) return;
+        // The drive holds the lock while it reads, and feeds the count itself.
+        std::unique_lock<std::mutex> lk(homeMx, std::try_to_lock);
+        if (!lk.owns_lock() || homeCtl.moving()) return;
+        homeWatch.seen = s.seq;
+        // Disconnected is not unaligned: the watch waits, and judges the
+        // alignment again when the mount is back.
+        if (!mount || !mount->IsConnected()) return;
+        const bool aligned = mount->IsAligned();
+        if (!homeWatch.frameChosen) {
+            // Motor counts if the mount gives them; the hand control's
+            // alt/az only after three rounds without.
+            if (s.eOk) homeKeeper.SetFrame("encoder");
+            else if (++homeWatch.votes >= 3) homeKeeper.SetFrame("altaz");
+            else return;
+            homeWatch.frameChosen = true;
+            Log("[HOME] counting in the %s frame%s\n", homeKeeper.Frame().c_str(),
+                homeKeeper.Frame() == "altaz" ? " (no motor counts from this mount; a sync moves this frame)" : "");
+            if (aligned) {
+                std::string why;
+                if (homeKeeper.Restore(homeLoadText(), why))
+                    Log("[HOME] restored the home and turn count saved when the app last ran\n");
+                else
+                    Log("[HOME] nothing restored: %s\n", why.c_str());
+            } else {
+                Log("[HOME] the mount is not aligned, so a saved home is from before and is not used\n");
+            }
+        }
+        const bool enc = homeKeeper.Frame() == "encoder";
+        if (!(enc ? s.eOk : s.zOk)) return;
+        if (!homeKeeper.Sample(enc ? s.eAz : s.zAz, enc ? s.eAlt : s.zAlt)) return;
+        if (!homeKeeper.Dropped().empty() && homeKeeper.Dropped() != homeWatch.droppedSaid) {
+            homeWatch.droppedSaid = homeKeeper.Dropped();
+            Log("[HOME] home dropped: %s\n", homeWatch.droppedSaid.c_str());
+            slog.Mount("Home dropped: %s", homeWatch.droppedSaid.c_str());
+            notifBar.NotifyWarn(L"Home dropped: " + raduk::core::ToWide(homeWatch.droppedSaid) +
+                                L". Run Quick Align, or press SET HOME with the tube level and pointing north.");
+            homeWatch.dirty = true;
+        }
+        // The alignment: lost means the counts' zero may have moved with a
+        // power cycle; gained at the Quick Align position means home.
+        if (homeWatch.alignedPrev == 1 && !aligned && homeKeeper.HasHome())
+            homeKeeper.ClearHome("the mount lost its alignment (power-cycled, or being re-aligned)");
+        if (aligned && !homeKeeper.HasHome() && s.zOk &&
+            raduk::core::mounthome::AtQuickAlignPosition(s.zAlt, s.zAz)) {
+            homeKeeper.SetHome(raduk::core::HomeKeeper::Source::QuickAlign, true, s.zAlt, s.zAz);
+            homeWatch.dirty = true;
+            Log("[HOME] home recorded where Quick Align left the mount (hand control alt %.2f az %.2f)\n",
+                s.zAlt, s.zAz);
+            slog.Mount("Home recorded at the Quick Align position");
+            notifBar.NotifyInfo(L"Home recorded where Quick Align left the mount");
+        } else if (aligned && homeWatch.alignedPrev == 0 && !homeKeeper.HasHome()) {
+            Log("[HOME] the mount became aligned away from the Quick Align position (alt %.1f az %.1f), "
+                "so home was not recorded\n", s.zAlt, s.zAz);
+            notifBar.NotifyWarn(L"Aligned, but not where Quick Align starts, so home was not recorded. "
+                                L"Put the tube level and pointing north and press SET HOME.");
+        }
+        homeWatch.alignedPrev = aligned ? 1 : 0;
+        // Saved when home changes, and as the count moves (at most every 10 s).
+        const double now = homeSteadyS();
+        if (homeWatch.dirty ||
+            (std::fabs(homeKeeper.UnwrappedAz() - homeWatch.savedUnw) > 1.0 && now - homeWatch.savedAt > 10.0)) {
+            homeSave();
+            homeWatch.dirty = false;
+            homeWatch.savedUnw = homeKeeper.UnwrappedAz();
+            homeWatch.savedAt = now;
+        }
+    };
+
+    auto requestHome = [&](const char* from) {
+        Log("[HOME] requested from %s\n", from);
+        bool moving = false;
+        { std::lock_guard<std::mutex> lk(homeMx); moving = homeCtl.moving(); }
+        if (moving) {   // pressed again: stop
+            homeAbort("HOME pressed again");
+            notifBar.NotifyInfo(L"HOME stopped");
+            return;
+        }
+        if (!mount || !mount->IsConnected()) { notifBar.NotifyWarn(L"Home refused: the mount is not connected"); return; }
+        bool has = false, doubt = false, zHome = false;
+        double azToGo = 0, homeZAlt = 0, homeZAz = 0;
+        std::string doubtWhy;
+        {
+            std::lock_guard<std::mutex> lk(homeMx);
+            has = homeKeeper.HasHome();
+            doubt = homeKeeper.Doubtful();
+            doubtWhy = homeKeeper.Doubt();
+            azToGo = homeKeeper.AzToHomeDeg();
+            zHome = homeKeeper.HomeZ(homeZAlt, homeZAz);
+        }
+        if (!has) {
+            notifBar.NotifyWarn(L"Home is not set. Run Quick Align on the hand control with the tube level and "
+                                L"pointing north (the app records it), or put it there and press SET HOME.");
+            return;
+        }
+        // The Sun: the turn home can sweep any bearing at the altitudes between
+        // here and home, so in daylight it is refused unless a solar session is on.
+        bool sunCheck = !solarSession.load();
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) sunCheck = false;
+#endif
+        if (sunCheck) {
+            if (!raduk::core::RigConfig::Get().SiteIsSet()) {
+                notifBar.NotifyWarn(L"Home refused: with no site set the app cannot tell whether the Sun is up");
+                return;
+            }
+            double sRa = 0, sDec = 0, sAlt = 0, sAz = 0;
+            raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), sRa, sDec);
+            raduk::core::RADecToAltAzNow(sRa, sDec, sAlt, sAz);
+            double curAlt = 90.0;
+            { std::lock_guard<std::mutex> lk(homeFeed.mx); if (homeFeed.zOk) curAlt = homeFeed.zAlt; }
+            const raduk::core::SunGuardConfig sg;
+            if (raduk::core::mounthome::SunRisk(sAlt > sg.sunUpAltDeg, sAlt, curAlt, zHome ? homeZAlt : 0.0,
+                                                sg.keepOutDeg)) {
+                Log("[HOME] refused: the Sun is up at alt %.1f and the turn home could pass it\n", sAlt);
+                notifBar.NotifyWarn(L"Home refused: the Sun is up and the turn home could sweep the tube past it. "
+                                    L"Cap the scope and start a solar session at the GoTo panel, or wait for sunset.");
+                return;
+            }
+        }
+        if (doubt) {
+            wchar_t msg[700];
+            swprintf(msg, 700,
+                L"The turn count may be a whole turn out: %hs.\n\n"
+                L"HOME will turn the mount %.0f degrees in azimuth, back the way the count says it came. "
+                L"Watch the cables and press STOP if they tighten.\n\nGo home?",
+                doubtWhy.c_str(), std::fabs(azToGo));
+            if (MessageBoxW(window.Handle(), msg, L"HOME", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
+                Log("[HOME] cancelled at the turn-count question\n");
+                return;
+            }
+            { std::lock_guard<std::mutex> lk(homeMx); homeKeeper.ConfirmCount(); }
+            Log("[HOME] the turn count was accepted at the question\n");
+        }
+        // What would fight the drive, or follow a target away from home.
+        gotoPanel.StopSatellite("home");
+        locate.Abort("home");
+        autorun.Abort("home");
+        moonMap.Stop("home");
+        nightPlan.Stop("home");
+        park.Unpark("home");
+        tracker.Reset();
+        controls.SetSkyMapLocked(false);
+        controls.SetPlanetLockState(false);
+        if (mount->IsSlewing()) mount->CancelGoTo();
+        // The hand control's tracking would send its own rates to the motors.
+        if (!mount->SetTrackingMode(IMount::OFF)) {
+            notifBar.NotifyWarn(L"Home refused: the mount did not turn tracking off");
+            Log("[HOME] refused: tracking off was refused\n");
+            return;
+        }
+        bool started = false, nowMoving = false;
+        std::string why;
+        {
+            std::lock_guard<std::mutex> lk(homeMx);
+            if (homeKeeper.Frame() == "altaz") mount->DriveAltAzAxes(true);
+            started = homeCtl.Start(homeSteadyS(), why);
+            nowMoving = homeCtl.moving();
+            // No runner to switch the app's axis drive off again when nothing moves.
+            if (!nowMoving && homeKeeper.Frame() == "altaz") mount->DriveAltAzAxes(false);
+        }
+        if (!started) {
+            notifBar.NotifyWarn(L"Home refused: " + raduk::core::ToWide(why));
+            return;
+        }
+        if (nowMoving) {
+            homeStartRunner();
+            wchar_t m[160];
+            swprintf(m, 160, L"HOME: unwinding %.0f degrees of azimuth the way it came", std::fabs(azToGo));
+            notifBar.NotifyInfo(m);
+        }
+    };
+    mountCtrl.SetHomeCallback([&] { requestHome("the mount window"); });
+
+    mountCtrl.SetSetHomeCallback([&] {
+        if (!mount || !mount->IsConnected()) { notifBar.NotifyWarn(L"SET HOME: the mount is not connected"); return; }
+        {
+            std::lock_guard<std::mutex> lk(homeMx);
+            if (homeCtl.moving()) { notifBar.NotifyWarn(L"SET HOME: HOME is moving the mount"); return; }
+            if (!homeKeeper.HasSample()) { notifBar.NotifyWarn(L"SET HOME: no position read from the mount yet"); return; }
+        }
+        if (MessageBoxW(window.Handle(),
+                L"Make where the mount points now its home?\n\n"
+                L"Do this with the tube level and pointing north and the cables slack: "
+                L"HOME will come back to exactly here, unwinding to this point.",
+                L"SET HOME", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return;
+        bool zOk = false; double zAlt = 0, zAz = 0;
+        { std::lock_guard<std::mutex> lk(homeFeed.mx); zOk = homeFeed.zOk; zAlt = homeFeed.zAlt; zAz = homeFeed.zAz; }
+        {
+            std::lock_guard<std::mutex> lk(homeMx);
+            double ra = 0, rl = 0;   // a fresh reading, not the poll's
+            if (homeRead(ra, rl)) homeKeeper.Sample(ra, rl);
+            homeKeeper.SetHome(raduk::core::HomeKeeper::Source::SetByHand, zOk, zAlt, zAz);
+            homeSave();
+            homeWatch.droppedSaid.clear();
+        }
+        Log("[HOME] set by hand (hand control alt %.2f az %.2f)\n", zAlt, zAz);
+        slog.Mount("Home set by hand");
+        notifBar.NotifyInfo(L"Home set here");
+    });
+
+    // The button's state, and what an ending says. From the half-second tick.
+    auto homeUi = [&]() {
+        using HS = raduk::app::HomeController::State;
+        static HS last = HS::Idle;
+        std::unique_lock<std::mutex> lk(homeMx, std::try_to_lock);
+        if (!lk.owns_lock()) { mountCtrl.SetHomeLabel(L"HOMING..."); return; }
+        const HS st = homeCtl.state();
+        const bool has = homeKeeper.HasHome();
+        const bool atHomeNow = has && std::fabs(homeKeeper.AzToHomeDeg()) < 0.1 && std::fabs(homeKeeper.AltToHomeDeg()) < 0.1;
+        const wchar_t* label = st == HS::Moving ? L"HOMING..."
+                             : !has ? L"HOME (unset)"
+                             : homeKeeper.Doubtful() ? L"HOME ?"
+                             : atHomeNow ? L"AT HOME"
+                             : st == HS::Failed ? L"HOME FAILED" : L"HOME";
+        mountCtrl.SetHomeLabel(label);
+        if (st != last) {
+            if (st == HS::Failed)
+                notifBar.NotifyWarn(L"Home failed: " + raduk::core::ToWide(homeCtl.reason()));
+            if (st == HS::AtHome) {
+                // The counts say home; the hand control may disagree (a sync since,
+                // a slipped clutch, a knock). Only an eye can say which is right.
+                double hzAlt = 0, hzAz = 0, zAlt = 0, zAz = 0;
+                bool zOk = false;
+                { std::lock_guard<std::mutex> fl(homeFeed.mx); zOk = homeFeed.zOk; zAlt = homeFeed.zAlt; zAz = homeFeed.zAz; }
+                if (homeKeeper.Frame() == "encoder" && homeKeeper.HomeZ(hzAlt, hzAz) && zOk) {
+                    const double d = std::hypot(raduk::core::mounthome::ShortTurn(hzAlt, zAlt),
+                                                raduk::core::mounthome::ShortTurn(hzAz, zAz));
+                    Log("[HOME] the hand control reads alt %.2f az %.2f at home (%.2f when home was set; %.2f deg apart)\n",
+                        zAlt, zAz, hzAlt, d);
+                    if (d > 2.0) {
+                        wchar_t m[300];
+                        swprintf(m, 300, L"At home by the motor counts, but the hand control's position is %.1f "
+                                         L"degrees from when home was set (a sync, a slipped clutch or a knock). If the "
+                                         L"tube is not level and pointing north, put it there and press SET HOME.", d);
+                        notifBar.NotifyWarn(m);
+                    } else {
+                        notifBar.NotifyInfo(L"At home. If the tube is not level and pointing north, put it there and press SET HOME.");
+                    }
+                } else {
+                    notifBar.NotifyInfo(L"At home. If the tube is not level and pointing north, put it there and press SET HOME.");
+                }
+            }
+            last = st;
+        }
+    };
+
     // Phase 156.2a: the unattended sky run (docs/Phase156-Design-Run.md).
     // The rules are core/SkyRun.h, the steps app/SkyRunController.h; these
     // hooks are the app's own paths for each step, nothing new: the GoTo
@@ -7093,6 +7470,7 @@ static int RunApp(bool useEmulator) {
     // user pressing STOP.
     auto doEmergencyStop = [&]() {
         raduk::gui::audio::Play(raduk::core::tone::Cue::Fault);   // 132.8
+        homeAbort("emergency stop");   // phase 199.0: before anything else, so no rate follows the stop
         // First, and it waits: anything below that stops the axes would
         // otherwise be undone by this thread's next rate.
         gotoPanel.StopSatellite("emergency stop");
@@ -12154,6 +12532,7 @@ static int RunApp(bool useEmulator) {
                         notifBar.NotifyInfo(L"Parked: tracking off");
                     lastPark = ps;
                 }
+                homeUi();   // phase 199.0: HOME's own button
                 if (park.parked() && mount && mount->IsConnected()) {
                     double pAlt = 0, pAz = 0;
                     if (mount->GetAltAz(pAlt, pAz)) park.WatchPosition(pAlt, pAz);
@@ -12292,15 +12671,26 @@ static int RunApp(bool useEmulator) {
                         altPending.store(true);
                         std::thread([&]() {
                             double alt = 0, az = 0;
-                            if (mount && mount->IsConnected() && mount->GetAltAz(alt, az)) {
+                            const bool zOk = mount && mount->IsConnected() && mount->GetAltAz(alt, az);
+                            if (zOk) {
                                 cachedAlt.store((float)alt);
                                 cachedAz.store((float)az);
+                            }
+                            // Phase 199.0: the motor counts HOME keeps, in the same round.
+                            double eAz = 0, eAlt = 0;
+                            const bool eOk = mount && mount->IsConnected() && mount->GetAxisPositions(eAz, eAlt);
+                            {
+                                std::lock_guard<std::mutex> lk(homeFeed.mx);
+                                homeFeed.seq++;
+                                homeFeed.zOk = zOk; homeFeed.zAlt = alt; homeFeed.zAz = az;
+                                homeFeed.eOk = eOk; homeFeed.eAz = eAz; homeFeed.eAlt = eAlt;
                             }
                             altPending.store(false);
                         }).detach();
                     }
                     float alt = cachedAlt.load();
                     float az  = cachedAz.load();
+                    homePoll();   // phase 199.0: feed the count, watch the alignment
                     // Phase 75: mount source for the motion plot. This is
                     // the 500ms poll (2s while capturing), so it is the
                     // coarse fallback - MotionMonitor ignores it whenever
@@ -13171,6 +13561,8 @@ static int RunApp(bool useEmulator) {
     Log("\nShutting down...\n");
     usbMonitor.Stop();   // phase 197.0: joins its thread; nothing reads it after this
     gotoPanel.StopSatellite("closing");
+    homeAbort("the app is closing");   // phase 199.0: stops the axes before the mount closes
+    { std::lock_guard<std::mutex> lk(homeMx); homeSave(); }
     slog.System("Shutdown");
 
     // ── Session summary ────────────────────────────────────────
