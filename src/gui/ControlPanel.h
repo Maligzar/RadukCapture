@@ -49,6 +49,7 @@ public:
     // Call when the main window moves or resizes to keep docked position.
     void OnMainWindowMoved();
     void SnapToMainWindow();  // public — called from main.cpp after Create()
+    void ResyncScroll(int totalH, int pageH);  // set the scroll range; the children follow any clamp
 
     // Dock/undock toggle — kept for API compat; panel is always docked as WS_CHILD.
     HWND PanelHwnd()  const { return m_panelHwnd; }
