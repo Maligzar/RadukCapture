@@ -96,4 +96,4 @@ the meridian window while 202.1 is unproven.
 
 ## Sky test
 
-Clear-night item 88 (202.1) and item 90 (FOLLOW without the lock).
+Clear-night item 92 (202.1) and item 90 (FOLLOW without the lock).

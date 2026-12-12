@@ -1029,7 +1029,7 @@ other way, then back, each within 40 seconds, it steers altitude in moves as
 above, waiting 6 seconds after each, for the rest of that lock (`[GUIDE] alt
 swing caught` in the log). It keeps the rate the planet needed before the
 swing began, so between moves the planet does not slide away. Not yet sky
-tested (clear-night item 88).
+tested (clear-night item 92).
 
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
