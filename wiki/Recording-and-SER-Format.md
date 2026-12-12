@@ -226,6 +226,13 @@ one of them.
 
 Watch `LOST` in the status bar when you double the data rate.
 
+**A planet set to 16-bit is warned about** (since 2026-12-12). With a planet
+profile active and 16-bit chosen, by the profile, the `16b` button or a
+restart, the button reads `16b!`, the bar says so once, and it says so again
+each time a recording starts (`[FORMAT] recording started in 16-bit` in the
+log). Nothing is switched for you: press `8b` if you want it. Moon, star and
+DSO profiles are not warned about; the DSO profile is 16-bit by design.
+
 **Not the same as USB bandwidth.** That is a separate 40–100% slider in the
 CAMERA panel section controlling how hard the camera pushes the bus, not
 how much data each frame holds. Lower it if frames drop.
