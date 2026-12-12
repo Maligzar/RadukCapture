@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-54 constants across 28 checklist items.
+55 constants across 29 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -201,3 +201,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `namespace raduk::core {` |  | `src/core/RelockPolicy.h` | the lock taken again by itself after a hand-back at the scope |
+
+## Item 96: AUTO FOCUS at each planet's standard exposure
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <algorithm>` |  | `src/profiles/FocusPreset.h` | each planet's focus preset gives a disc bright enough to focus on and short of clipping |
