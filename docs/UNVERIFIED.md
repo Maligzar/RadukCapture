@@ -166,7 +166,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
-## Item 88: The swing watch at the meridian
+## Item 88: The panel screens swap round, windows and all
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|

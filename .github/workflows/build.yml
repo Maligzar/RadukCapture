@@ -26,7 +26,10 @@ jobs:
     # 90, not 60: by 3.3.38 the suite (144 tests, autofocus_saturn alone
     # about 18 minutes) took 52-58 minutes, and a slower runner on #186
     # passed all 144 and was then cancelled at 60:00 in the file checks.
-    timeout-minutes: 90
+    # 120, not 90: by 2026-12-12 (229 suites) four runs at once took
+    # 80-86 minutes, and master's ad141c2 passed every bench test and
+    # was cancelled at 90:00 in the UI tour.
+    timeout-minutes: 120
     steps:
       # Full history: PATCH is counted from master's first-parent commits
       # (src/Version.h, CMakeLists.txt). A depth-1 clone would build as

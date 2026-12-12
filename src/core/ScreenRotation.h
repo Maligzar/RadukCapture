@@ -1,6 +1,6 @@
 #pragma once
 // ============================================================
-// ScreenRotation.h -- full-screen windows move round their screens
+// ScreenRotation.h -- the panel screens swap round, windows and all
 // ============================================================
 //
 // The owner, 2026-11-22: "To prevent screen burn the 4 display monitors
@@ -9,18 +9,31 @@
 // its outline on a panel; moving each one to the next screen in turn
 // spreads the wear across all of them.
 //
-// What takes part:
-//   - every window that fills a screen (its whole area or its work
-//     area, or maximised there), except those the caller excludes: the
-//     main window with the live preview, which presents through the
-//     adapter of its own screen and is not moved;
-//   - the screens holding such windows, and only those. A screen with
-//     ordinary panels and no full-screen window is never covered by a
-//     window rotated onto it.
-// Screens are taken left to right (then top to bottom), and every
-// full-screen window on screen i moves to screen i+1, the last to the
-// first. A window keeps how it filled its screen: whole area, work area
-// or maximised.
+// The owner, 2026-12-12, refining it: "I want the 4 "panel" monitors
+// to swap. Not the main screen: full screen or windowed they should
+// return to their previous condition."
+//
+// So the rotation now moves SCREENS, not just full-screen windows:
+//   - the main screen -- the one holding the main window with the live
+//     preview, which the caller marks `excluded` -- takes no part, and
+//     nothing on it moves (the second sky map lives there);
+//   - every other screen is a panel screen. Taken left to right (then
+//     top to bottom), everything on panel screen i moves to panel
+//     screen i+1, the last to the first -- full screen, maximised or an
+//     ordinary window alike, hidden ones too, so a panel closed now
+//     opens on the same screen as its neighbours later;
+//   - a window keeps its condition: one filling its screen fills the
+//     new one the same way, and an ordinary window keeps its size and
+//     its place within the work area, nudged in only if the new screen
+//     is smaller. N turns bring every window back where it started.
+//
+// Before this only full-screen windows moved, and only among the
+// screens holding one, so ordinary panels never moved and a screen of
+// them was never part of the swap.
+//
+// `stay` marks a window that is never moved but, unlike `excluded`,
+// does not make its screen the main one (minimised windows, and hidden
+// maximised ones, which cannot be moved without being shown).
 //
 // Pure: the caller enumerates monitors and windows and applies the moves.
 // ============================================================
@@ -44,7 +57,8 @@ struct Win {
     Rect rect;
     bool zoomed = false;      // maximised
     bool visible = true;
-    bool excluded = false;    // never moved (the main window)
+    bool excluded = false;    // never moved, and its screen is the main one
+    bool stay = false;        // never moved (minimised, hidden and maximised)
 };
 
 enum class Fill { None, Full, Work, Maximized };
@@ -71,39 +85,96 @@ inline Fill FillOf(const Win& w, const Screen& s, long slack = 10) {
 struct Move {
     intptr_t id = 0;
     int from = -1, to = -1;   // indexes into the screens given
-    Fill fill = Fill::None;
+    Fill fill = Fill::None;   // None: an ordinary window
     Rect target;              // where it goes (for Maximized: the new screen's work area)
 };
 
-// The moves for one turn. Fewer than two screens with a full-screen
-// window: nothing to do.
-inline std::vector<Move> PlanRotation(const std::vector<Screen>& screens, const std::vector<Win>& wins) {
-    struct Found { size_t win; int screen; Fill fill; };
-    std::vector<Found> found;
-    for (size_t i = 0; i < wins.size(); ++i) {
-        const Win& w = wins[i];
-        if (!w.visible || w.excluded) continue;
-        for (int s = 0; s < (int)screens.size(); ++s) {
-            const Fill f = FillOf(w, screens[s]);
-            if (f != Fill::None) { found.push_back({i, s, f}); break; }
+inline bool Contains(const Rect& r, long x, long y) {
+    return x >= r.l && x < r.r && y >= r.t && y < r.b;
+}
+
+// The screen whose area holds the centre of a rect, or -1.
+inline int ScreenOf(const std::vector<Screen>& screens, const Rect& r) {
+    const long cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2;
+    for (int s = 0; s < (int)screens.size(); ++s)
+        if (Contains(screens[s].full, cx, cy)) return s;
+    return -1;
+}
+
+// An ordinary window moved from one work area to another: same size and
+// the same offset from the work area's corner, pulled in to fit, shrunk
+// only if the new work area is smaller than the window.
+inline Rect TranslateRect(const Rect& r, const Rect& fromWork, const Rect& toWork) {
+    long w = r.r - r.l, h = r.b - r.t;
+    const long tw = toWork.r - toWork.l, th = toWork.b - toWork.t;
+    if (w > tw) w = tw;
+    if (h > th) h = th;
+    long l = toWork.l + (r.l - fromWork.l);
+    long t = toWork.t + (r.t - fromWork.t);
+    if (l + w > toWork.r) l = toWork.r - w;
+    if (t + h > toWork.b) t = toWork.b - h;
+    if (l < toWork.l) l = toWork.l;
+    if (t < toWork.t) t = toWork.t;
+    return {l, t, l + w, t + h};
+}
+
+// The panel screens, in turn order: every screen but the main one(s),
+// left to right, then top to bottom. The main screen is the one an
+// excluded window sits on; with none excluded, the primary.
+inline std::vector<int> PanelRing(const std::vector<Screen>& screens, const std::vector<Win>& wins) {
+    std::vector<int> mains;
+    for (const Win& w : wins)
+        if (w.excluded) {
+            const int s = ScreenOf(screens, w.rect);
+            if (s >= 0 && std::find(mains.begin(), mains.end(), s) == mains.end()) mains.push_back(s);
         }
-    }
-    // The screens that take part, left to right, then top to bottom.
+    if (mains.empty())
+        for (int s = 0; s < (int)screens.size(); ++s)
+            if (screens[s].primary) mains.push_back(s);
     std::vector<int> ring;
-    for (const auto& f : found)
-        if (std::find(ring.begin(), ring.end(), f.screen) == ring.end()) ring.push_back(f.screen);
-    if (ring.size() < 2) return {};
+    for (int s = 0; s < (int)screens.size(); ++s)
+        if (std::find(mains.begin(), mains.end(), s) == mains.end()) ring.push_back(s);
     std::sort(ring.begin(), ring.end(), [&](int a, int b) {
         const Rect& ra = screens[a].full; const Rect& rb = screens[b].full;
         return ra.l != rb.l ? ra.l < rb.l : ra.t < rb.t;
     });
+    return ring;
+}
+
+// Where a screen's contents are after `turns` turns (negative: before).
+// A screen not in the ring stays put. Used backwards by the layout save,
+// which records where the windows live, not where the rotation has them.
+inline int ScreenAfter(const std::vector<int>& ring, int screen, int turns) {
+    const auto it = std::find(ring.begin(), ring.end(), screen);
+    if (it == ring.end() || ring.empty()) return screen;
+    const int n = (int)ring.size();
+    const int at = (int)(it - ring.begin());
+    return ring[(((at + turns) % n) + n) % n];
+}
+
+// The moves for one turn. Fewer than two panel screens: nothing to do.
+inline std::vector<Move> PlanRotation(const std::vector<Screen>& screens, const std::vector<Win>& wins) {
+    const std::vector<int> ring = PanelRing(screens, wins);
+    if (ring.size() < 2) return {};
     std::vector<Move> out;
-    for (const auto& f : found) {
-        const size_t at = (size_t)(std::find(ring.begin(), ring.end(), f.screen) - ring.begin());
-        const int to = ring[(at + 1) % ring.size()];
+    for (const Win& w : wins) {
+        if (w.excluded || w.stay) continue;
+        // How it fills a screen, if it does; otherwise where its centre is.
+        int from = -1;
+        Fill fill = Fill::None;
+        for (int s = 0; s < (int)screens.size(); ++s) {
+            const Fill f = FillOf(w, screens[s]);
+            if (f != Fill::None) { from = s; fill = f; break; }
+        }
+        if (from < 0) from = ScreenOf(screens, w.rect);
+        if (from < 0) continue;                 // on no screen: leave it
+        const int to = ScreenAfter(ring, from, 1);
+        if (to == from) continue;               // the main screen
         Move m;
-        m.id = wins[f.win].id; m.from = f.screen; m.to = to; m.fill = f.fill;
-        m.target = f.fill == Fill::Full ? screens[to].full : screens[to].work;
+        m.id = w.id; m.from = from; m.to = to; m.fill = fill;
+        m.target = fill == Fill::Full ? screens[to].full
+                 : fill == Fill::None ? TranslateRect(w.rect, screens[from].work, screens[to].work)
+                 : screens[to].work;
         out.push_back(m);
     }
     return out;

@@ -259,6 +259,11 @@ public:
 
     bool IsFullscreen() const { return m_fullscreen; }
 
+    // The rectangle to come back to from full screen, for the saved
+    // layout: a full-screen window's own rect is just its monitor.
+    RECT WindowedRect() const { return m_fullscreen ? m_windowedRect : CurrentRect(); }
+    RECT CurrentRect() const { RECT r = {}; if (m_hwnd) GetWindowRect(m_hwnd, &r); return r; }
+
     // Fill the display this window is CURRENTLY on, not the primary and
     // not "the second one". The rig has five attached, the map is a
     // window you drag to whichever one you want it on, and the only
@@ -270,6 +275,7 @@ public:
         if (!m_fullscreen) {
             m_savedPlacement.length = sizeof(WINDOWPLACEMENT);
             GetWindowPlacement(m_hwnd, &m_savedPlacement);
+            GetWindowRect(m_hwnd, &m_windowedRect);   // what a saved layout restores
 
             MONITORINFO mi = { sizeof(mi) };
             if (!GetMonitorInfo(MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST), &mi))
@@ -1842,6 +1848,7 @@ private:
     HWND   m_hwnd  = nullptr;
     bool            m_fullscreen = false;
     WINDOWPLACEMENT m_savedPlacement = {};
+    RECT            m_windowedRect = {};   // screen rect before going full screen
     bool   m_followMount = false;
     int    m_w     = 600;
     int    m_h     = 600;

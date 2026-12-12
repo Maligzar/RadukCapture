@@ -3202,6 +3202,77 @@ static int RunApp(bool useEmulator) {
         { "skyrun",      [&](bool v){ v ? skyRunWindow.Show()   : skyRunWindow.Hide(); } },
         { "weather",     [&](bool v){ v ? weatherWindow.Show()  : weatherWindow.Hide(); } },
     };
+
+    // ── The saved full-screen state ───────────────────────────
+    //
+    // The owner, 2026-12-12: "Saving windows has been bugged for a
+    // while. They are not retaining their full screen assignments
+    // after saving."
+    //
+    // Every window here goes full screen with its own F11, a borderless
+    // SetWindowPos over its monitor rather than a maximise, and the
+    // layout capture only ever asked IsZoomed. So a full-screen window
+    // was saved as a plain window the size of its screen, and came back
+    // with a caption and a frame -- and with no smaller size for F11 to
+    // return to, because the saved rect was the screen.
+    //
+    // Each entry says whether the window is filling its screen now,
+    // whether a save should record it as full screen, the rectangle it
+    // has when it is not, and how to set it. The audience screens
+    // (share, objectpanel) fill on Show() by themselves, so for a closed
+    // one "full screen" is what it will do when opened, and setting it
+    // takes no focus and shows no hint.
+    struct FullscreenOps {
+        HWND                      hwnd = nullptr;
+        std::function<bool()>     isFull;
+        std::function<bool()>     saveAsFull;
+        std::function<RECT()>     windowed;
+        std::function<void(bool)> set;
+    };
+    auto plainFull = [](auto& w) {
+        return FullscreenOps{
+            w.Handle(),
+            [&w]() { return w.IsFullscreen(); },
+            [&w]() { return w.IsFullscreen(); },
+            [&w]() { return w.WindowedRect(); },
+            // A hidden window cannot go full screen without being shown:
+            // ToggleFullscreen sets WS_VISIBLE in the style. It opens
+            // windowed, at the saved size, and F11 fills it from there.
+            [&w](bool on) {
+                if (IsWindowVisible(w.Handle()) && w.IsFullscreen() != on)
+                    w.ToggleFullscreen();
+            } };
+    };
+    auto audienceFull = [](auto& w) {
+        return FullscreenOps{
+            w.Handle(),
+            [&w]() { return w.IsFullscreen(); },
+            [&w]() { return w.IsVisible() ? w.IsFullscreen() : w.WantsFullscreen(); },
+            [&w]() { return w.WindowedRect(); },
+            [&w](bool on) { w.SetFullscreen(on); } };
+    };
+    const std::vector<std::pair<const char*, FullscreenOps>> kFullscreen = {
+        { "main",        plainFull(window)         },
+        { "skymap",      plainFull(skyMap)         },
+        { "skymap2",     plainFull(skyMap2)        },
+        { "histogram",   plainFull(histWindow)     },
+        { "sharpness",   plainFull(sharpWindow)    },
+        { "temperature", plainFull(tempWindow)     },
+        { "status",      plainFull(statusWindow)   },
+        { "adcalign",    plainFull(adcAlignWindow) },
+        { "share",       audienceFull(shareView)   },
+        { "objectpanel", audienceFull(objectPanel) },
+    };
+    const raduk::gui::WorkspaceLayout::FullscreenQuery fullscreenOf =
+        [&](const char* role, RECT* windowed) -> bool {
+            for (const auto& [r, ops] : kFullscreen) {
+                if (strcmp(r, role) != 0) continue;
+                if (!ops.saveAsFull()) return false;
+                if (windowed) *windowed = ops.windowed();
+                return true;
+            }
+            return false;
+        };
     //
     // A named lambda because it has to run twice. The first pass has to
     // precede Place for the maximise ordering; but startup carries on
@@ -3233,8 +3304,41 @@ static int RunApp(bool useEmulator) {
     };
     s_restoredAnyPanel = applySavedPanelState("startup");
 
+    // Full screen is applied AROUND Place, not by it. A window the file
+    // has a full-screen opinion about is first put back in a frame --
+    // the share view, for one, has just filled whichever screen it was
+    // created on -- so Place moves an ordinary window to its saved
+    // windowed rectangle on its saved screen. Then each window asked
+    // for full screen fills the screen it is now on, which is that one,
+    // and keeps the windowed rectangle for F11 to come back to.
+    //
+    // Only where the file has an opinion: an older layout, or a role it
+    // does not mention, leaves every window's own default exactly as it
+    // was before this existed.
+    using FullState = raduk::gui::WorkspaceLayout::FullState;
+    for (const auto& [role, ops] : kFullscreen)
+        if (workspace.FullFor(role) != FullState::Unknown && ops.isFull())
+            ops.set(false);
+
     for (const auto& [role, hwnd] : kPlacedWindows)
         workspace.Place(role, hwnd);
+
+    bool s_restoredAnyFull = false;
+    for (const auto& [role, ops] : kFullscreen) {
+        const FullState fs = workspace.FullFor(role);
+        if (fs == FullState::Unknown) continue;
+        const bool full = (fs == FullState::Fullscreen);
+        ops.set(full);
+        if (!full) continue;
+        if (ops.isFull()) {
+            s_restoredAnyFull = true;
+            Log("[LAYOUT] %s: restored full screen\n", role);
+        } else if (ops.saveAsFull()) {
+            Log("[LAYOUT] %s: saved full screen, closed - fills its screen when opened\n", role);
+        } else {
+            Log("[LAYOUT] %s: saved full screen, closed - opens windowed at its saved place\n", role);
+        }
+    }
 
     // Phase 134.1: the operator panels that dock. The audience screens
     // (share, objectpanel) and the topmost tools stay out, by the owner's
@@ -3260,7 +3364,7 @@ static int RunApp(bool useEmulator) {
     // several in a row leaves whichever came last holding focus. After
     // Place, not before: placing a window can raise it too. The
     // control window is where the keyboard belongs.
-    if (s_restoredAnyPanel) SetForegroundWindow(window.Handle());
+    if (s_restoredAnyPanel || s_restoredAnyFull) SetForegroundWindow(window.Handle());
 
     if (!workspaceHadConfig && workspace.Save(kWorkspacePath))
         Log("[LAYOUT] wrote a starting %s\n", kWorkspacePath.c_str());
@@ -3299,6 +3403,35 @@ static int RunApp(bool useEmulator) {
     for (HWND h : ourWindows())
         SendMessageW(h, WM_CHANGEUISTATE, MAKEWPARAM(UIS_SET, UISF_HIDEFOCUS), 0);
 
+    // Turns since the windows were last put where the layout says (at
+    // startup and on a display change). The layout save winds this many
+    // turns back, so it records where each window LIVES -- the screen
+    // it was given -- rather than wherever the rotation has it this
+    // quarter hour. Without that, saving at the wrong moment shuffled
+    // the owner's screen assignments one or more places along.
+    int rotationTurns = 0;
+    auto rotationScreens = [&]() {
+        namespace rt = raduk::core::rotation;
+        std::vector<rt::Screen> screens;
+        for (const auto& m : workspace.Monitors()) {
+            rt::Screen sc;
+            sc.full = {m.full.left, m.full.top, m.full.right, m.full.bottom};
+            sc.work = {m.work.left, m.work.top, m.work.right, m.work.bottom};
+            sc.primary = m.primary;
+            screens.push_back(sc);
+        }
+        return screens;
+    };
+    auto mainWindowAsWin = [&]() {
+        raduk::core::rotation::Win w;
+        RECT r{};
+        GetWindowRect(window.Handle(), &r);
+        w.id = (intptr_t)window.Handle();
+        w.rect = {r.left, r.top, r.right, r.bottom};
+        w.zoomed = IsZoomed(window.Handle()) != 0;
+        w.excluded = true;
+        return w;
+    };
     // Ctrl+Shift+End records the arrangement as it stands. Drag the
     // windows where you want them, press it once, and that is what the
     // app opens with from then on. A generated default will never guess
@@ -3310,7 +3443,42 @@ static int RunApp(bool useEmulator) {
         // back now.
         const std::string groupFullRole = raduk::gui::panel_dock::GroupFullRole();
         raduk::gui::panel_dock::ExitGroupFull();
-        workspace.CaptureCurrent(kPlacedWindows);
+        workspace.CaptureCurrent(kPlacedWindows, fullscreenOf);
+
+        // Wind the burn-in rotation back before writing. The windows are
+        // rotationTurns screens along from where they live; what goes in
+        // the file is where they live, so the next start puts each one on
+        // the screen it was given, and the rotation carries on from there.
+        // Only the panel screens: the main screen never rotates.
+        if (rotationTurns != 0) {
+            namespace rt = raduk::core::rotation;
+            const auto screens = rotationScreens();
+            const auto ring = rt::PanelRing(screens, { mainWindowAsWin() });
+            const auto& mons = workspace.Monitors();
+            int wound = 0;
+            workspace.ForEachActive([&](const std::string& role,
+                                        raduk::gui::Placement& p) {
+                if (role == "main") return;
+                int cur = -1;
+                for (int i = 0; i < (int)mons.size(); ++i)
+                    if (mons[i].device == p.device && mons[i].id == p.id) { cur = i; break; }
+                if (cur < 0 || cur >= (int)screens.size()) return;
+                const int home = rt::ScreenAfter(ring, cur, -rotationTurns);
+                if (home == cur) return;
+                if (p.hasAbs) {
+                    const rt::Rect r = rt::TranslateRect(
+                        { p.abs.left, p.abs.top, p.abs.right, p.abs.bottom },
+                        screens[cur].work, screens[home].work);
+                    p.abs = { r.l, r.t, r.r, r.b };
+                }
+                p.device = mons[home].device;
+                p.id     = mons[home].id;
+                ++wound;
+            });
+            Log("[LAYOUT] the rotation is %d turn(s) along: %d window(s) saved on "
+                "their own screens, not where the rotation has them now\n",
+                rotationTurns, wound);
+        }
         const bool wrote = workspace.Save(kWorkspacePath);
 
         // 134.5: the dock and the group that was fullscreen, then that group
@@ -3562,34 +3730,58 @@ static int RunApp(bool useEmulator) {
     };
     auto rotateScreens = [&]() {
         namespace rt = raduk::core::rotation;
-        std::vector<rt::Screen> screens;
-        for (const auto& m : workspace.Monitors()) {
-            rt::Screen sc;
-            sc.full = {m.full.left, m.full.top, m.full.right, m.full.bottom};
-            sc.work = {m.work.left, m.work.top, m.work.right, m.work.bottom};
-            sc.primary = m.primary;
-            screens.push_back(sc);
-        }
+        const std::vector<rt::Screen> screens = rotationScreens();
         std::vector<rt::Win> wins;
         for (HWND h : ourWindows()) {
+            if (h == window.Handle()) { wins.push_back(mainWindowAsWin()); continue; }
             RECT r{};
             if (!GetWindowRect(h, &r)) continue;
             rt::Win w;
             w.id = (intptr_t)h;
             w.rect = {r.left, r.top, r.right, r.bottom};
             w.zoomed = IsZoomed(h) != 0;
-            w.visible = IsWindowVisible(h) && !IsIconic(h);
-            w.excluded = (h == window.Handle());
+            w.visible = IsWindowVisible(h) != 0;
+            // Hidden panels move with their screen, so one closed now
+            // opens beside its neighbours. Not a minimised one, and not
+            // a hidden maximised one: moving those means showing them.
+            w.stay = IsIconic(h) || (!w.visible && w.zoomed);
             wins.push_back(w);
         }
         const auto moves = rt::PlanRotation(screens, wins);
         if (moves.empty()) return;
         // Moving a maximised window means restoring and maximising it
-        // again, which activates it: give the focus back afterwards.
+        // again, which activates it, and a panel's own F11 takes the
+        // keyboard: give the focus back afterwards.
         const HWND fg = GetForegroundWindow();
+        const HWND focus = GetFocus();
+        int full = 0, plain = 0;
         for (const auto& mv : moves) {
             const HWND h = (HWND)mv.id;
             const int tw = (int)(mv.target.r - mv.target.l), th = (int)(mv.target.b - mv.target.t);
+
+            // A window in its own full screen goes the long way round:
+            // out of full screen, its WINDOWED rect moved to the new
+            // screen, then full screen again there. Moving the
+            // borderless rect alone left it believing it belonged on the
+            // old screen, so F11 sent it back there -- its condition was
+            // not kept. This way F11 gives its own window on the screen
+            // it is on.
+            const FullscreenOps* ops = nullptr;
+            for (const auto& [role, o] : kFullscreen)
+                if (o.hwnd == h) { ops = &o; break; }
+            if (ops && IsWindowVisible(h) && ops->isFull()) {
+                ops->set(false);
+                RECT wr{};
+                GetWindowRect(h, &wr);
+                const rt::Rect moved = rt::TranslateRect({wr.left, wr.top, wr.right, wr.bottom},
+                                                         screens[mv.from].work, screens[mv.to].work);
+                SetWindowPos(h, nullptr, (int)moved.l, (int)moved.t,
+                             (int)(moved.r - moved.l), (int)(moved.b - moved.t),
+                             SWP_NOZORDER | SWP_NOACTIVATE);
+                ops->set(true);
+                ++full;
+                continue;
+            }
             if (mv.fill == rt::Fill::Maximized) {
                 ShowWindow(h, SW_SHOWNOACTIVATE);   // restored, so it can move
                 SetWindowPos(h, nullptr, (int)mv.target.l, (int)mv.target.t, tw, th,
@@ -3599,9 +3791,13 @@ static int RunApp(bool useEmulator) {
                 SetWindowPos(h, nullptr, (int)mv.target.l, (int)mv.target.t, tw, th,
                              SWP_NOZORDER | SWP_NOACTIVATE);
             }
+            if (mv.fill == rt::Fill::None) ++plain; else ++full;
         }
         if (fg && IsWindow(fg)) SetForegroundWindow(fg);
-        Log("[SCREENS] burn-in rotation: %d full-screen window(s) moved one screen along\n", (int)moves.size());
+        if (focus && IsWindow(focus)) SetFocus(focus);
+        ++rotationTurns;
+        Log("[SCREENS] burn-in rotation: panel screens moved one along "
+            "(%d full-screen, %d ordinary window(s); turn %d)\n", full, plain, rotationTurns);
     };
     if (screenRotation.Enabled())
         Log("[SCREENS] full-screen windows rotate every %d min (rig.ini ScreenRotateMinutes; 0 = off)\n",
@@ -3623,9 +3819,26 @@ static int RunApp(bool useEmulator) {
         // The layout puts every window back where it is saved: the
         // burn-in rotation starts its period again from here.
         screenRotation.Restart(steadySec());
+        rotationTurns = 0;    // Place below puts every window home
+
+        // A full-screen window's saved rectangle is its WINDOWED one
+        // now, so placing it while it fills a screen would shrink it to
+        // that size and leave it borderless. Take it out of full screen,
+        // place it, and fill the screen it lands on -- its saved one.
+        std::vector<const FullscreenOps*> refill;
+        for (const auto& [role, ops] : kFullscreen) {
+            if (!ops.hwnd || !IsWindowVisible(ops.hwnd) || !ops.isFull()) continue;
+            ops.set(false);
+            refill.push_back(&ops);
+        }
 
         for (const auto& [role, hwnd] : kPlacedWindows)
             workspace.Place(role, hwnd);
+
+        for (const FullscreenOps* ops : refill) ops->set(true);
+        if (!refill.empty())
+            Log("[LAYOUT] display change: %d full-screen window(s) re-filled\n",
+                (int)refill.size());
 
         // Anything still unreachable goes home. Place() already clamps
         // to a live screen, so this should find nothing -- but "should"
