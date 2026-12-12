@@ -304,6 +304,184 @@ private:
     double m_said[4] = {-1.0, -1.0, -1.0, -1.0};
 };
 
+// 2026-12-12, the owner, on who centres the planet once FOLLOW holds it:
+// "it should be a warm handoff. So if the box is better for viewing we
+// use that. The default is always the center."
+//
+// PLANET LOCK is fed the target plus Weight() times the window's offset.
+// At 1 it sees the true error on the sensor and the mount walks the
+// window home (Center, today's behaviour and the default). At 0 it sees
+// the target where the window holds it, in the middle, so the mount
+// makes no corrections and the window takes all of the drift (Window).
+// The weight never jumps: it moves by at most 1/kRampSec a second, so
+// what PLANET LOCK sees changes gradually and the mount eases in or out.
+//
+// Auto starts with the mount. It hands to the window when the planet is
+// high (alt-az mounts struggle near the zenith; above 75 degrees unless
+// the rig says otherwise) or when the mount has
+// not brought the window home for kStruggleSec. It hands back when the
+// window nears a sensor edge, when the planet drops below the high band,
+// or after kRetrySec, to try the mount again, because the centre is the
+// default. Every number here is a guess until a night with the mount
+// struggling high in the sky shows what it should be.
+enum class FollowHandoffMode { Center = 0, Auto = 1, Window = 2 };
+
+inline FollowHandoffMode ParseFollowHandoff(const char* s) {
+    if (!s) return FollowHandoffMode::Center;
+    const char c = (char)(*s | 0x20);
+    if (c == 'a') return FollowHandoffMode::Auto;
+    if (c == 'w') return FollowHandoffMode::Window;
+    return FollowHandoffMode::Center;
+}
+inline const char* FollowHandoffName(FollowHandoffMode m) {
+    return m == FollowHandoffMode::Auto ? "auto"
+         : m == FollowHandoffMode::Window ? "window" : "center";
+}
+
+class FollowHandoff {
+public:
+    // UNVERIFIED(item 90): slow enough that the mount eases in without a jump in the image
+    static constexpr double kRampSec     = 10.0;
+    // The owner's rig held Jupiter "perfectly" at 65 degrees (2026-12-12),
+    // so the default band starts above that. RigConfig can move it.
+    // UNVERIFIED(item 90): where this alt-az mount starts to struggle to hold a planet
+    static constexpr double kDefaultHighAltDeg = 75.0;
+    // UNVERIFIED(item 90): far enough below the high band that the handoff does not flicker
+    static constexpr double kAltHysteresisDeg  = 5.0;
+    // UNVERIFIED(item 90): long enough that a normal walk home is not called struggling
+    static constexpr double kStruggleSec = 30.0;
+    // UNVERIFIED(item 90): how long the window holds before the mount is tried again
+    static constexpr double kRetrySec    = 300.0;
+    // UNVERIFIED(item 90): after an edge, how long the mount keeps it before the window may take it again
+    static constexpr double kEdgeHoldSec = 120.0;
+
+    enum Event { kNone = 0, kToWindow = 1, kToMount = 2 };
+    enum Why { kWhyNone = 0, kWhyHigh, kWhyStruggle, kWhyEdge, kWhyLower, kWhyRetry, kWhyMode };
+
+    struct In {
+        double nowSec    = 0.0;
+        bool   armed     = false;  // FOLLOW is moving the window
+        bool   locked    = false;  // PLANET LOCK is LOCKED
+        int    edgeMask  = 0;      // RoiFollower::EdgeMask()
+        float  offsetPx  = 0.f;    // how far the window is from home
+        int    frameW    = 0;      // the window's width
+        double altDeg    = -1.0;   // the mount's altitude, or <= 0 unknown
+    };
+
+    void SetMode(FollowHandoffMode m) { m_mode = m; }
+    FollowHandoffMode Mode() const { return m_mode; }
+    // Where Auto hands to the window; it hands back kAltHysteresisDeg lower.
+    // Out-of-range values keep the default.
+    void SetHighAltitude(double deg) {
+        m_highAlt = (deg >= 20.0 && deg <= 89.0) ? deg : kDefaultHighAltDeg;
+    }
+    double HighAltitude() const { return m_highAlt; }
+
+    // Advance one render tick. Returns kToWindow or kToMount when the
+    // target changes; Weight() then ramps towards it.
+    int Step(const In& in) {
+        const double dt = m_lastSec < 0.0 ? 0.0 : std::max(0.0, in.nowSec - m_lastSec);
+        m_lastSec = in.nowSec;
+        int ev = kNone;
+        bool wantWindow = m_window;
+
+        if (!in.armed) {
+            // No window to hand to: the mount has it, at once, because the
+            // offset is zero and so is what changing the weight would move.
+            if (m_window) ev = kToMount;
+            m_window = false; m_weight = 1.0f; m_why = kWhyNone;
+            m_struggleRef = 0.f; m_struggleSince = in.nowSec;
+            return ev;
+        }
+
+        if (m_mode == FollowHandoffMode::Center) {
+            wantWindow = false;
+            if (m_window) m_why = kWhyMode;
+        } else if (m_mode == FollowHandoffMode::Window) {
+            wantWindow = true;
+            if (!m_window) m_why = kWhyMode;
+        } else if (!in.locked) {
+            // PLANET LOCK is not centring anything, so there is nothing to
+            // hand over; the window holds the planet either way.
+            wantWindow = false;
+        } else if (m_window) {
+            const bool high = in.altDeg > 0.0 && in.altDeg >= m_highAlt - kAltHysteresisDeg;
+            if (in.edgeMask) {
+                wantWindow = false; m_why = kWhyEdge; m_holdUntil = in.nowSec + kEdgeHoldSec;
+            } else if (m_why == kWhyHigh && in.altDeg > 0.0 && !high) {
+                wantWindow = false; m_why = kWhyLower;
+            } else if (m_why != kWhyHigh && in.nowSec - m_since >= kRetrySec) {
+                wantWindow = false; m_why = kWhyRetry;
+            }
+        } else if (in.nowSec >= m_holdUntil && m_weight >= 1.0f) {
+            if (in.altDeg > 0.0 && in.altDeg >= m_highAlt) {
+                wantWindow = true; m_why = kWhyHigh;
+            } else if (Struggling(in)) {
+                wantWindow = true; m_why = kWhyStruggle;
+            }
+        }
+        if (!wantWindow && m_window) { m_struggleRef = 0.f; m_struggleSince = in.nowSec; }
+
+        if (wantWindow != m_window) {
+            m_window = wantWindow;
+            m_since = in.nowSec;
+            ev = m_window ? kToWindow : kToMount;
+        }
+        const float target = m_window ? 0.0f : 1.0f;
+        const float stepW = (float)(dt / kRampSec);
+        if (m_weight < target) m_weight = std::min(target, m_weight + stepW);
+        else if (m_weight > target) m_weight = std::max(target, m_weight - stepW);
+        return ev;
+    }
+
+    float Weight() const { return m_weight; }
+    bool  WindowHolds() const { return m_window; }
+    Why   LastWhy() const { return m_why; }
+    void  Reset() {
+        m_window = false; m_weight = 1.0f; m_lastSec = -1.0; m_since = 0.0;
+        m_holdUntil = 0.0; m_why = kWhyNone; m_struggleRef = 0.f; m_struggleSince = 0.0;
+    }
+
+    static const char* WhyWords(Why w) {
+        switch (w) {
+            case kWhyHigh:     return "the planet is high in the sky";
+            case kWhyStruggle: return "the mount is not bringing it back to the middle";
+            case kWhyEdge:     return "the window is near the sensor's edge";
+            case kWhyLower:    return "the planet is lower in the sky";
+            case kWhyRetry:    return "trying the mount again";
+            case kWhyMode:     return "the FOLLOW setting changed";
+            default:           return "";
+        }
+    }
+
+private:
+    // The window has stayed away from home, without getting closer, for
+    // kStruggleSec. Closer means a tenth nearer than the last best.
+    bool Struggling(const In& in) {
+        const float far = (float)std::max(32, in.frameW / 10);
+        if (in.offsetPx < far) {
+            m_struggleRef = 0.f; m_struggleSince = in.nowSec;
+            return false;
+        }
+        if (m_struggleRef <= 0.f || in.offsetPx < 0.9f * m_struggleRef) {
+            m_struggleRef = in.offsetPx; m_struggleSince = in.nowSec;
+            return false;
+        }
+        return in.nowSec - m_struggleSince >= kStruggleSec;
+    }
+
+    FollowHandoffMode m_mode = FollowHandoffMode::Center;
+    double m_highAlt = kDefaultHighAltDeg;
+    bool   m_window = false;
+    float  m_weight = 1.0f;
+    double m_lastSec = -1.0;
+    double m_since = 0.0;
+    double m_holdUntil = 0.0;
+    Why    m_why = kWhyNone;
+    float  m_struggleRef = 0.f;
+    double m_struggleSince = 0.0;
+};
+
 // The follower between its two threads. OnFrame runs on the capture
 // thread; everything else on the render loop. Disarmed, OnFrame is one
 // relaxed load, so the path nobody asked for costs nothing.

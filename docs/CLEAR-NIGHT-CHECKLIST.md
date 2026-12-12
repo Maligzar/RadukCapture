@@ -1739,3 +1739,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     and check the window comes back off the edge. Then run AUTO FOCUS in
     the box and check it focuses on the planet in it. Send a REPORT with
     the `[ROI]` and `[FOLLOW]` lines, including `slowest N frames`.
+    The handoff (same night, PLANET LOCK locked on a crop). Press
+    `[FOLLOW]` until it reads `FOLLOW AUTO` (it steps FOLLOW, AUTO, WIN,
+    off), with the planet below 75 degrees, and check the log says
+    nothing is handed over (the owner's mount held Jupiter
+    perfectly at 65 degrees on 2026-12-12). Above 75 degrees, or with
+    `RoiFollowHighAltDeg` set just below tonight's altitude in `rig.ini`,
+    check `[FOLLOW] handing the centring to the window` and a smooth
+    image, then `back to the mount` when a sensor edge is named. Note
+    whether 75 degrees, the 30 s, five minutes and ten-second ramp suit
+    this mount. Press once more for `FOLLOW WIN`: over about ten seconds
+    the mount stops correcting and the planet stays in the middle with no
+    jump. Try `480`: Jupiter's whole disc must fit with room to spare.

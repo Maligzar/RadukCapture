@@ -1192,6 +1192,7 @@ static int RunApp(bool useEmulator) {
     // applied (frame pixels), and which sensor edges have been said.
     struct { bool valid = false; float x = 0.f, y = 0.f; } boxCentre;
     raduk::core::RoiEdgeWatch followEdge;
+    raduk::core::FollowHandoff followHandoff;   // 2026-12-12: the warm handoff
     raduk::core::RoiFollowLink::Mode followMode =
         raduk::core::RoiFollowLink::Mode::Unknown;   // Phase 109: what was last logged
     int roiStartX = ((cam.MaxWidth()  - roiWidth)  / 2 / 8) * 8;
@@ -9430,17 +9431,45 @@ static int RunApp(bool useEmulator) {
                                 L"but no browser opened it");
         }
     });
-    toolbar.SetFollowOn(raduk::core::RigConfig::Get().roiFollow);
-    toolbar.SetFollowCallback([&]() {
+    // 2026-12-12: FOLLOW now steps through who centres the planet while
+    // PLANET LOCK is locked: off, FOLLOW (the mount, the default), AUTO
+    // (the window takes over high in the sky, a warm handoff), WIN (the
+    // mount gets no corrections), and off again.
+    {
         auto& rig = raduk::core::RigConfig::Get();
-        rig.roiFollow = !rig.roiFollow;
+        followHandoff.SetMode(raduk::core::ParseFollowHandoff(rig.roiFollowHandoff.c_str()));
+        followHandoff.SetHighAltitude(rig.roiFollowHighAltDeg);
+        if (!rig.roiFollow) followHandoff.SetMode(raduk::core::FollowHandoffMode::Center);
+        toolbar.SetFollowOn(rig.roiFollow, (int)followHandoff.Mode());
+    }
+    toolbar.SetFollowCallback([&]() {
+        using HM = raduk::core::FollowHandoffMode;
+        auto& rig = raduk::core::RigConfig::Get();
+        const HM was = followHandoff.Mode();
+        HM next = HM::Center;
+        if (!rig.roiFollow)            { rig.roiFollow = true;  next = HM::Center; }
+        else if (was == HM::Center)    next = HM::Auto;
+        else if (was == HM::Auto)      next = HM::Window;
+        else                           { rig.roiFollow = false; next = HM::Center; }
+        rig.roiFollowHandoff = raduk::core::FollowHandoffName(next);
         rig.SaveRoiFollow();
+        followHandoff.SetMode(next);
         followGaveUp = false;
         if (!roiFollow.Armed()) roiFollow.Reset();
-        toolbar.SetFollowOn(rig.roiFollow);
-        notifBar.NotifyInfo(rig.roiFollow
-            ? L"ROI following on - on a crop it holds the planet, with PLANET LOCK off or locked"
-            : L"ROI following off");
+        toolbar.SetFollowOn(rig.roiFollow, (int)next);
+        Log("[FOLLOW] %s, centring: %s\n", rig.roiFollow ? "on" : "off",
+            raduk::core::FollowHandoffName(next));
+        if (!rig.roiFollow)
+            notifBar.NotifyInfo(L"ROI following off");
+        else if (next == HM::Center)
+            notifBar.NotifyInfo(L"ROI following on - on a crop it holds the planet, "
+                                L"and PLANET LOCK centres it with the mount");
+        else if (next == HM::Auto)
+            notifBar.NotifyInfo(L"ROI following AUTO - high in the sky, or when the mount "
+                                L"cannot centre it, the window takes over smoothly");
+        else
+            notifBar.NotifyInfo(L"ROI following WIN - the window holds the planet and "
+                                L"PLANET LOCK stops correcting the mount");
     });
     toolbar.SetDerotStop(raduk::core::RigConfig::Get().derotationStop);
     toolbar.SetDerotCallback([&]() {
@@ -12010,14 +12039,56 @@ static int RunApp(bool useEmulator) {
                 const int edge = followEdge.Step(roiFollow.EdgeMask(),
                     std::chrono::duration<double>(
                         std::chrono::steady_clock::now().time_since_epoch()).count());
+                // Locked, and not window-only, PLANET LOCK brings it back
+                // itself (AUTO hands the centring back to the mount below).
+                const bool mountBrings = stg == raduk::core::AcquisitionStage::Locked &&
+                    followHandoff.Mode() != raduk::core::FollowHandoffMode::Window;
                 if (edge) {
                     const char* where = raduk::core::RoiEdgeWatch::Words(edge);
-                    Log("[FOLLOW] near the sensor's %s edge at (%d,%d) - nudge the mount\n",
-                        where, roiFollow.OriginX(), roiFollow.OriginY());
-                    slog.Mount("ROI following: near the sensor's %s edge, nudge the mount", where);
-                    notifBar.NotifyWarn(L"The target is near the sensor's " +
-                                        raduk::core::ToWide(where) +
-                                        L" edge - nudge the mount to bring it back to the middle");
+                    Log("[FOLLOW] near the sensor's %s edge at (%d,%d) - %s\n",
+                        where, roiFollow.OriginX(), roiFollow.OriginY(),
+                        mountBrings ? "PLANET LOCK centres it" : "nudge the mount");
+                    slog.Mount("ROI following: near the sensor's %s edge, %s", where,
+                               mountBrings ? "PLANET LOCK centres it" : "nudge the mount");
+                    if (mountBrings)
+                        notifBar.NotifyInfo(L"The target is near the sensor's " +
+                                            raduk::core::ToWide(where) +
+                                            L" edge - PLANET LOCK is bringing it back to the middle");
+                    else
+                        notifBar.NotifyWarn(L"The target is near the sensor's " +
+                                            raduk::core::ToWide(where) +
+                                            L" edge - nudge the mount to bring it back to the middle");
+                }
+            }
+            // 2026-12-12: the warm handoff. Weight() scales the window's
+            // offset in what PLANET LOCK is fed below, and only ramps.
+            {
+                raduk::core::FollowHandoff::In hin;
+                hin.nowSec   = std::chrono::duration<double>(
+                    std::chrono::steady_clock::now().time_since_epoch()).count();
+                hin.armed    = roiFollow.Armed();
+                hin.locked   = stg == raduk::core::AcquisitionStage::Locked;
+                hin.edgeMask = roiFollow.EdgeMask();
+                hin.offsetPx = (float)std::hypot((double)roiFollow.OffsetX(),
+                                                 (double)roiFollow.OffsetY());
+                hin.frameW   = roiWidth;
+                hin.altDeg   = preview.MountAltitude();
+                const int ev = followHandoff.Step(hin);
+                if (ev && hin.armed && hin.locked) {
+                    const char* why = raduk::core::FollowHandoff::WhyWords(followHandoff.LastWhy());
+                    if (ev == raduk::core::FollowHandoff::kToWindow) {
+                        Log("[FOLLOW] handing the centring to the window: %s (alt %.1f)\n",
+                            why, hin.altDeg);
+                        slog.Mount("ROI following: the window takes over the centring, %s", why);
+                        notifBar.NotifyInfo(L"The window now holds the planet and the mount "
+                                            L"eases off - " + raduk::core::ToWide(why));
+                    } else {
+                        Log("[FOLLOW] handing the centring back to the mount: %s (alt %.1f)\n",
+                            why, hin.altDeg);
+                        slog.Mount("ROI following: the mount takes the centring back, %s", why);
+                        notifBar.NotifyInfo(L"PLANET LOCK is centring the planet with the mount "
+                                            L"again - " + raduk::core::ToWide(why));
+                    }
                 }
             }
             if (roiFollow.GaveUp() && !followGaveUp) {
@@ -12087,8 +12158,10 @@ static int RunApp(bool useEmulator) {
                     // Plus the window's offset, so the tracker sees the
                     // true error on the sensor and the mount keeps
                     // walking the window back towards home.
-                    tracker.SubmitCentroid(lastAnalysis.centroidX + roiFollow.OffsetX(),
-                                           lastAnalysis.centroidY + roiFollow.OffsetY(),
+                    // 2026-12-12: times the handoff's weight, 1 unless
+                    // AUTO or WIN has eased the mount off.
+                    tracker.SubmitCentroid(lastAnalysis.centroidX + followHandoff.Weight() * roiFollow.OffsetX(),
+                                           lastAnalysis.centroidY + followHandoff.Weight() * roiFollow.OffsetY(),
                                            lastAnalysis.width,
                                            lastAnalysis.height);
                 else
