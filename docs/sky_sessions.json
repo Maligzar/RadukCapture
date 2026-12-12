@@ -2,5 +2,6 @@
   {"date": "2026-11-07", "version": "", "note": "first field night, Saturn"},
   {"date": "2026-11-21", "version": "", "note": "Saturn; build not recorded. Source: docs/Phase172-Plan-Gamepad-And-Night-Findings.md (findings of 2026-11-21); added 2026-12-10"},
   {"date": "2026-11-24", "version": "3.3.86", "note": "Saturn and Jupiter; 3.3.86 read from REPORT 20261124_032510 (corrected 2026-12-10: it was inferred from git)"},
-  {"date": "2026-12-05", "version": "3.3.182", "note": "night of 2026-12-05/06: Saturn, Uranus, Jupiter, Mars, Venus; builds 3.3.166, 3.3.176 and 3.3.182, read from the 26 REPORT branches report/20261205_182641 to report/20261206_055233; added 2026-12-10"}
+  {"date": "2026-12-05", "version": "3.3.182", "note": "night of 2026-12-05/06: Saturn, Uranus, Jupiter, Mars, Venus; builds 3.3.166, 3.3.176 and 3.3.182, read from the 26 REPORT branches report/20261205_182641 to report/20261206_055233; added 2026-12-10"},
+  {"date": "2026-12-11", "version": "3.3.197", "note": "night of 2026-12-11/12: Mars, Saturn, Procyon, Jupiter (a full Red Spot transit); builds 3.3.192 and 3.3.197, read from the 10 REPORT branches report/20261211_174944 to report/20261212_050221; added 2026-12-12"}
 ]

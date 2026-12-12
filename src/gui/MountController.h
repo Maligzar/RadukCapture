@@ -72,6 +72,16 @@ public:
     // owner's (main.cpp), as for PARK.
     void SetHomeCallback(std::function<void()> cb)    { m_onHome = std::move(cb); }
     void SetSetHomeCallback(std::function<void()> cb) { m_onSetHome = std::move(cb); }
+    // Phase 201: the two pointing lines under TRK, rewritten only when they
+    // change; warn draws the drift line in amber.
+    void SetPointingLines(const std::wstring& point, const std::wstring& drift, bool warn) {
+        if (m_lblPoint && point != m_pointText) { m_pointText = point; SetWindowTextW(m_lblPoint, point.c_str()); }
+        if (m_lblDrift && (drift != m_driftText || warn != m_driftWarn)) {
+            m_driftText = drift; m_driftWarn = warn;
+            SetWindowTextW(m_lblDrift, drift.c_str());
+            InvalidateRect(m_lblDrift, nullptr, TRUE);
+        }
+    }
     // HOME's state on its own button (HOME, HOMING..., AT HOME, HOME ?,
     // HOME (unset)), rewritten only when it changes.
     void SetHomeLabel(const std::wstring& text) {
@@ -293,6 +303,7 @@ private:
         ID_LBL_RA, ID_LBL_DEC, ID_LBL_TRK,
         ID_BTN_LOCATE,
         ID_BTN_HOME, ID_BTN_SET_HOME,   // phase 199.0
+        ID_LBL_POINT, ID_LBL_DRIFT,     // phase 201
         // Align popup
         ID_ALIGN_LIST   = 200,
         ID_ALIGN_OK     = 201,
@@ -716,6 +727,11 @@ private:
         m_lblRA  = MakeLbl(L"RA  --h --m --s",  x, y, w,    kLineH, ID_LBL_RA);  y += kLineH;
         m_lblDec = MakeLbl(L"Dec --\u00B0 --' --\"", x, y, w, kLineH, ID_LBL_DEC); y += kLineH;
         m_lblTrk = MakeLbl(L"TRK: OFF",           x, y, w,   kLineH, ID_LBL_TRK); y += kLineH + 2;   // full width: "TRK: APP (lock)"
+        // Phase 201: where it points from north and level, and how far that
+        // has drifted (the owner's REPORT of 2026-12-05/06). Main.cpp writes
+        // both lines from core/PointingDrift.h.
+        m_lblPoint = MakeLbl(L"ALT --\u00B0  AZ --\u00B0", x, y, w, kLineH, ID_LBL_POINT); y += kLineH;
+        m_lblDrift = MakeLbl(L"Drift: no home yet", x, y, w, kLineH, ID_LBL_DRIFT); y += kLineH + 2;
 
         // ── What the pointing costs ───────────────────────────
         //
@@ -1156,6 +1172,9 @@ private:
             SetBkMode(hdc, OPAQUE);
             SetBkColor(hdc,   Theme::NV(Theme::Rgb::DEEP));
             SetTextColor(hdc, Theme::NV(Theme::Rgb::TEXT));   // 132.3d: readouts, not signal
+            // Phase 201: drift past its warning line is a caution, in amber.
+            if (self && (HWND)lParam == self->m_lblDrift && self->m_driftWarn)
+                SetTextColor(hdc, Theme::NV(Theme::Rgb::AMBER));
             HBRUSH hBg = Theme::Brush(Theme::Rgb::DEEP);
             return (LRESULT)hBg;
         }
@@ -1264,6 +1283,8 @@ private:
         m_tips.Add(m_lblRA, "mount.radec");
         m_tips.Add(m_lblDec, "mount.radec");
         m_tips.Add(m_lblTrk, "mount.trk");
+        m_tips.Add(m_lblPoint, "mount.point");   // phase 201
+        m_tips.Add(m_lblDrift, "mount.drift");
         m_tips.Add(m_canvasSky, "mount.sky");
         m_tips.Add(m_lblSky, "mount.sky_advice");
         m_tips.Add(m_btnRate9, "mount.rate9");
@@ -1314,6 +1335,10 @@ private:
     HWND m_canvasSky  = nullptr;
     raduk::core::SkyQuality m_sky;
     HWND m_lblTrk   = nullptr;
+    HWND m_lblPoint = nullptr;   // phase 201
+    HWND m_lblDrift = nullptr;
+    std::wstring m_pointText, m_driftText;
+    bool m_driftWarn = false;
     HWND m_btnN     = nullptr;
     HWND m_btnS     = nullptr;
     HWND m_btnE     = nullptr;
