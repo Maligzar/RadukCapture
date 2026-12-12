@@ -302,7 +302,7 @@ reallocation, while PLANET LOCK is locked or off (not while it searches,
 calibrates or centres). With PLANET LOCK off nothing moves the mount, so the
 window takes all of the drift, and `RoiFollower::EdgeMask()` names the sensor
 edge it is running into so the app can ask for a nudge of the mount. Not yet
-sky tested (clear-night item 89).
+sky tested (clear-night item 90).
 
 ---
 

@@ -166,7 +166,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
-## Item 89: A dragged box holds a planet with PLANET LOCK off
+## Item 90: A dragged box holds a planet with PLANET LOCK off
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|

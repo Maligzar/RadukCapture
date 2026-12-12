@@ -1724,7 +1724,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     a jog on a second run: the mount must stop at once and not move
     again. Send a REPORT with the `[RIGCHECK]` lines and
     `field-results\<night>\rigcheck-<time>.json`.
-89. **A dragged box holds a planet with PLANET LOCK off** (added
+90. **A dragged box holds a planet with PLANET LOCK off** (added
     2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
     ideally above 70 degrees where the mount struggles. FULL, then drag a
     box roughly around the planet, deliberately off-centre. Pass: two

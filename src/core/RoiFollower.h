@@ -131,7 +131,7 @@ public:
         m_jumpPx   = (float)(std::max)(frameW, frameH) * 0.5f;
         // Warn with half a frame of travel left: at the 5 to 50 px/s a
         // struggling mount drifts at 0.2"/px, several seconds to minutes.
-        // UNVERIFIED(item 89): enough warning to nudge the mount before the window reaches the edge
+        // UNVERIFIED(item 90): enough warning to nudge the mount before the window reaches the edge
         m_edgeMarginX = (std::max)(64, frameW / 2);
         m_edgeMarginY = (std::max)(64, frameH / 2);
     }
