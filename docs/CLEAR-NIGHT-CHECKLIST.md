@@ -1753,7 +1753,21 @@ the bench already showed, so the night only has to confirm it. The plan is
     a jog on a second run: the mount must stop at once and not move
     again. Send a REPORT with the `[RIGCHECK]` lines and
     `field-results\<night>\rigcheck-<time>.json`.
-88. **The swing watch at the meridian** (202.1, added 2026-12-12, not yet
+93. **ALT / AZ and Drift in the mount window** (201, added 2026-12-12,
+    not yet tested on the mount). After Quick Align, before any slew, the
+    ALT / AZ line reads about `ALT 0.0°  AZ 0.0°  (HC)`. Slew to the first
+    target: watch for two `[DRIFT] ... motor counts follow the hand control
+    at ...` lines. Pass: both ratios between 0.99 and 1.01 in size (the sign
+    may be either), and `(HC)` gone from the line. A ratio far from 1 means
+    a turn is not 2^24 counts: note the figure (item 85 needs it too). With
+    no sync made, Drift's HC figure stays at 0.0 or 0.1 all night. Once,
+    sync the hand control on a star a degree or so off: HC should jump to
+    about that size and turn amber with a notice. Lock a planet from the
+    GoTo panel and keep it locked for twenty minutes: the log gets a
+    `[DRIFT] sky fix` line every two minutes. Note the first fix's offset
+    (Quick Align's own error) and whether the sky figure moves over the
+    night. Send a REPORT with the `[DRIFT]` lines.
+92. **The swing watch at the meridian** (202.1, added 2026-12-12, not yet
     tested at the scope). Lock on a planet within 30 minutes of its
     meridian, above 60 deg if you can. If the log shows `[GUIDE] alt swing
     caught`, note the time and the held rate it gives; the altitude error
@@ -1775,6 +1789,17 @@ the bench already showed, so the night only has to confirm it. The plan is
     mount was connected through [HW] after startup, repeat Esc once: it
     must stop the mount too. Send a REPORT with the `[SAFETY]` lines.
 
+95. **Locking again after a hand-back** (202.2, added 2026-12-12, not yet
+    tested at the scope). Only if a lock gives up by itself during the
+    night (`Guiding abandoned` in the log): about 20 seconds later, with no
+    run recording, the log should show `[RELOCK] try 1 of 2`, then a
+    calibration and LOCKED. A runs sequence should wait through it and go
+    on. Pass: locked again within 2 minutes of the abandon and no run
+    recorded during the calibration. Within a few minutes of a planet's
+    meridian the log should instead show `[RELOCK] waiting: the planet's
+    altitude rate is ...` and the try should come only once that rate is
+    past 5 "/s. Do not cause an abandon on purpose. Send a REPORT if it
+    does not lock again.
 90. **A dragged box holds a planet with PLANET LOCK off** (added
     2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
     ideally above 70 degrees where the mount struggles. FULL, then drag a
@@ -1811,8 +1836,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     Press `8b`: the button reads `8b` lit and `16b` without the mark, and the
     next recording says nothing. Note the frame rate in each format at your
     usual crop, so the warning's "up to about twice" can be checked.
+94. **The control panel after scrolling and a layout change** (added
+    2026-12-12, not yet tested at the scope; REPORT 20261212_052859).
+    Indoors is fine. Scroll the right-hand control panel most of the way
+    down, then change the window's size, load a saved layout or move the
+    live view to its own window and back. Pass: every section is still
+    there, and scrolling back to the top shows the panel's first section.
+    Send a REPORT with screenshots if a section goes missing again.
 
-92. **AUTO FOCUS at each planet's standard exposure** (added 2026-12-12,
+96. **AUTO FOCUS at each planet's standard exposure** (added 2026-12-12,
     not yet sky tested). On a
     planet already roughly in focus, with tracking locked and AE on AUTO,
     press AUTO FOCUS. Watch for `[AF] exposure set to the target's
@@ -1826,7 +1858,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     too dim; change it with `FocusPresets` in rig.ini if so. Do it on
     every planet you image over the next few nights, and send a REPORT
     after each with the `[AF]` and `[REFINE]` lines.
-93. **AUTO FOCUS on a star** (added 2026-12-12, not yet sky tested;
+97. **AUTO FOCUS on a star** (added 2026-12-12, not yet sky tested;
     needs item 87's pull request first). Load the Star profile, GoTo a
     bright star (magnitude 1 to 2, such as Vega or Capella) and centre
     it, roughly in focus. Press AUTO FOCUS. Watch for
