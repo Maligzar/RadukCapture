@@ -557,7 +557,7 @@ are set through the profile editor, which accepts up to 60 s.
 
 Every slider has a box beside it. Type a value and press Enter; Escape restores the current value, and a value out of range clamps and shows the clamp.
 
-AE holds during a recording. **AUTO FOCUS** turns AE to AUTO and opens this section, waits up to 20 seconds for AE to settle, holds it for the sweep, and leaves it on afterwards. All these settings are written to the record beside each capture.
+AE holds during a recording. **AUTO FOCUS** turns AE to AUTO and opens this section, waits up to 20 seconds for AE to settle, holds it for the sweep, and leaves it on afterwards. While it is still on, the autofocus result ends `AE still AUTO: check exposure and gain before recording`, because AE goes on changing them until a recording starts. All these settings are written to the record beside each capture.
 
 ### USB TELEMETRY
 Under CAMERA (phase 197, 3.3.172). Plug something in or pull it, and within
@@ -1802,6 +1802,7 @@ Autofocus now checks its own work and says plainly when it did not help:
 | `AF done: pos=… +24.0%` | Worked. Sharpness improved by that much. |
 | `focus not bracketed — scan wider or recentre` | The sharpest point was at the edge of the sweep, so true focus is probably outside it. Focus roughly by hand, then re-run. |
 | `Focus got worse (… → …) — reverted to start` | The fit landed somewhere worse, so it put the focuser back. Usually too little contrast to work with: centre the target, or wait for steadier air. |
+| `…  \|  AE still AUTO: check exposure and gain before recording` | Autofocus turned AE to AUTO and it is still on, so exposure and gain may still change before you record. Set them as you want them, or turn AE off. A brighter image also reads as sharper on the live gauge. |
 
 Three faults were fixed in v1.2.0, and together they mean **results from
 before that version were not meaningful**:

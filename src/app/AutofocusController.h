@@ -16,6 +16,11 @@
 //    - Aborting, and the quiet cancel the emergency paths use.
 //    - The completion messages, the panel's and the session log's,
 //      delivered on the frame loop's thread (phase 161.1).
+//    - 2026-12-12: a warning with them when AE is still in AUTO after a
+//      run that turned it on. Autofocus does not put exposure back (the
+//      owner's choice), so AE goes on changing exposure and gain until a
+//      recording holds it; on 2026-12-11 a Saturn run after a REFINE was
+//      likely recorded at settings AE had moved.
 //
 //  The panel and the session log are reached through hooks (as
 //  ProfileApplyHooks does), the log through IUiSink, and time through
@@ -122,6 +127,7 @@ public:
         if (m_hooks.showAutoExposure) m_hooks.showAutoExposure();
         m_ae.SetEnabled(true);
         m_ae.SetAuto(true);
+        m_aeTurnedOn = true;   // 2026-12-12: the completion warns if it is still on
         if (m_hooks.running) m_hooks.running(true);
         Status("AE AUTO on: settling exposure before focus");
         Line("[AF] AE AUTO on; waiting for it to settle before the sweep\n");
@@ -223,6 +229,7 @@ public:
     // The user's abort: the panel says so.
     void Abort() {
         m_waitingForAE = false;
+        m_aeTurnedOn = false;
         if (!m_af.IsRunning()) m_calibrate = false;   // aborted while still waiting for AE
         m_af.Abort();
         if (m_hooks.running) m_hooks.running(false);
@@ -232,6 +239,7 @@ public:
     // The emergency paths' stop: no message of its own.
     void Cancel() {
         m_waitingForAE = false;
+        m_aeTurnedOn = false;
         m_af.Abort();
     }
 
@@ -367,9 +375,22 @@ public:
     }
 
 private:
+    // 2026-12-12: what is said with the result when this run turned AE on
+    // and it is still in AUTO. Empty otherwise. Asked once per run.
+    std::string AeStillAuto() {
+        const bool warn = m_aeTurnedOn && m_ae.IsAuto();
+        m_aeTurnedOn = false;
+        return warn ? kAeStillAuto : std::string();
+    }
+
     template <class Result>
     void Complete(const Result& r) {
         if (m_hooks.running) m_hooks.running(false);
+        const std::string ae = AeStillAuto();
+        if (!ae.empty()) {
+            Line("[AF] " + ae + "\n");
+            Session("AutoFocus: " + ae);
+        }
         if (m_calibrate) {
             // Phase 161.3: a calibration's own ending. The hook writes the
             // figures and the status line; a run that measured nothing is
@@ -394,7 +415,7 @@ private:
             if (r.errorSteps >= 0.0f) std::snprintf(pm, sizeof(pm), " \xC2\xB1%.0f", (double)r.errorSteps);   // " ±N"
             std::snprintf(b, sizeof(b), "AF done: pos=%d%s  sharp=%.1f%%  +%.1f%%%s%s",
                           r.bestPosition, pm, r.bestSharpness, r.improvement, sep, r.message.c_str());
-            Status(b);
+            Status(ae.empty() ? std::string(b) : std::string(b) + kAeStillAutoShort);
             std::snprintf(b, sizeof(b), "AutoFocus: pos=%d%s  sharp=%.1f%%  +%.1f%%%s%s",
                           r.bestPosition, pm, r.bestSharpness, r.improvement, sep, r.message.c_str());
             Session(b);
@@ -404,7 +425,7 @@ private:
             if (m_hooks.succeeded) m_hooks.succeeded();
             if (m_hooks.outcome) m_hooks.outcome(true, r.bestPosition);
         } else {
-            Status(r.message);
+            Status(ae.empty() ? r.message : r.message + kAeStillAutoShort);
             Session("AutoFocus failed: " + r.message);
             Line("[AF] Failed: " + r.message + "\n");
             if (m_hooks.failed) m_hooks.failed();
@@ -416,8 +437,14 @@ private:
     // A sweep that never started still ends, for whoever waits on it.
     void NotStarted() {
         m_centreNext = -1;
+        m_aeTurnedOn = false;
         if (m_hooks.outcome) m_hooks.outcome(false, -1);
     }
+
+    static constexpr const char* kAeStillAuto =
+        "AE is still in AUTO, so exposure and gain may still change: check them, or turn AE off, before recording";
+    static constexpr const char* kAeStillAutoShort =
+        "  |  AE still AUTO: check exposure and gain before recording";
 
     void Status(const std::string& s)  { if (m_hooks.status) m_hooks.status(s); }
     void Session(const std::string& s) { if (m_hooks.session) m_hooks.session(s); }
@@ -435,6 +462,7 @@ private:
     double                 m_confirmUntil = -1e18;
     int                    m_centreNext = -1;     // 2026-11-24: RUNS baseline centre, one sweep
     bool                   m_calibrate = false;
+    bool                   m_aeTurnedOn = false;  // 2026-12-12: Start() set AE to AUTO for this run
     bool                   m_refine = false;      // phase 198.1: Tick starts a REFINE   // phase 161.3: what Tick starts is a calibration
     std::mutex             m_resultMx;            // phase 161.1
     std::function<void()>  m_result;
