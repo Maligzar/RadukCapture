@@ -166,12 +166,6 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
-## Item 88: The panel screens swap round, windows and all
-
-| Constant | Value | File | What verifies it |
-|---|---|---|---|
-| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
-
 ## Item 89: Every STOP ends a GoTo
 
 | Constant | Value | File | What verifies it |
@@ -195,3 +189,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `#include <string>` |  | `src/core/BitDepthAdvice.h` | the warning seen at the scope before and at a 16-bit planet recording |
+
+## Item 92: The swing watch at the meridian
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
