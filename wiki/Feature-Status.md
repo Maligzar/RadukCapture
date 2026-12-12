@@ -45,7 +45,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested |  | gated 1, wired 5 |
 | 157 | Reliability qualification | Emulator-tested |  | gated 2, written 5 |
 | 154 | The hand-written network code | Emulator-tested |  | gated 1 |
-| 146 | The real camera's throughput, measured indoors | Emulator-tested |  | gated 1, written 1 |
+| 146 | The real camera's throughput, measured indoors | Emulator-tested | NEW | gated 1, written 1 |
 | 132 | The instrument UI | Emulator-tested |  | gated 1, written 16 |
 | 114 | Seeing-aware runs | Emulator-tested |  | gated 1 |
 | 113 | Autorun | Emulator-tested |  | gated 1 |
