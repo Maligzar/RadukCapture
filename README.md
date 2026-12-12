@@ -53,7 +53,9 @@ on 2026-11-07. What has been shown, and how, is in
   3840x2160 sensor down to 640x480, 8 or 16 bit, through one reconfigure path
   so an ROI crop is always recoverable
 - **Target profiles** that apply gain, exposure, resolution, bit depth, focus
-  position and capture limit when a target is chosen
+  position and capture limit when a target is chosen. A planet set to record in
+  16-bit is pointed out (`16b!`, and a notice at each recording start) and
+  left as it is
 - **Autorun sequences** that repeat check, focus, record and gap, hold for the
   seeing, stop at the derotation limit, and rank their runs
 - **Derotation limit** computed from tonight's apparent diameter and the

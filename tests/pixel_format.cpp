@@ -7,9 +7,12 @@
 //    3. Every built-in profile carries a format whose name round-trips,
 //       and the DSO profile is still 16-bit.
 //    4. Bit depth and Bayer from the format.
+//    5. 2026-12-12: a planet set to 16-bit is warned about (BitDepthAdvice.h),
+//       once when it starts and at each recording start; nothing else is.
 // ============================================================
 
 #include "profiles/TargetProfile.h"
+#include "core/BitDepthAdvice.h"
 
 #include <cstdio>
 #include <string>
@@ -64,5 +67,34 @@ int main() {
           !IsBayerRaw(ImageType::Y8), "raw Bayer from the format");
 
     printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
+
+    printf("A planet set to record in 16-bit (2026-12-12)\n");
+    Check(SixteenBitPlanet("planet", 16), "a planet in 16-bit is warned about");
+    Check(!SixteenBitPlanet("planet", 8), "a planet in 8-bit is not");
+    bool othersQuiet = true;
+    for (const char* t : { "moon", "dso", "star", "" }) othersQuiet = othersQuiet && !SixteenBitPlanet(t, 16);
+    Check(othersQuiet, "Moon, DSO, stars and no profile in 16-bit are not");
+    Check(SixteenBitPlanet(P::DefaultVenus().targetType, 16) && !SixteenBitPlanet(P::DefaultDSO().targetType, BitDepthOf(P::DefaultDSO().imgType)),
+          "Venus at 16-bit warns; the stock DSO profile (16-bit) does not");
+    const std::string txt = SixteenBitPlanetText();
+    Check(txt.find("8-bit") != std::string::npos && txt.find("nothing was changed") != std::string::npos,
+          "the text names 8-bit and says nothing was changed");
+    {
+        using E = SixteenBitWatch::Event;
+        SixteenBitWatch w;
+        Check(w.Step(false, false) == E::None, "8-bit, idle: nothing");
+        Check(w.Step(true, false) == E::Entered, "switched to 16-bit: said once");
+        Check(w.Step(true, false) == E::None, "still 16-bit: not said again");
+        Check(w.Step(true, true) == E::RecordStart, "a recording starts in 16-bit: said again");
+        Check(w.Step(true, true) == E::None, "the same recording: not repeated");
+        Check(w.Step(true, false) == E::None, "the recording ends: nothing");
+        Check(w.Step(true, true) == E::RecordStart, "the next recording: said again");
+        Check(w.Step(false, true) == E::None, "8-bit while recording: nothing");
+        Check(w.Step(false, false) == E::None && w.Step(true, false) == E::Entered,
+              "back to 16-bit later: said once more");
+        SixteenBitWatch r;
+        Check(r.Step(true, true) == E::RecordStart, "first look already recording in 16-bit: the record warning");
+    }
+
     return g_fail ? 1 : 0;
 }

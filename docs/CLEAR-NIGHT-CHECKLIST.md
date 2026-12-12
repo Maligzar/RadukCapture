@@ -1788,3 +1788,12 @@ the bench already showed, so the night only has to confirm it. The plan is
     this mount. Press once more for `FOLLOW WIN`: over about ten seconds
     the mount stops correcting and the planet stays in the middle with no
     jump. Try `480`: Jupiter's whole disc must fit with room to spare.
+91. **A planet in 16-bit is pointed out** (added 2026-12-12, not yet
+    tested at the scope; the owner's request after every recording that
+    night went to disk as 16-bit). Choose a planet profile and press `16b`.
+    Pass: the button reads `16b!` and the bar says once that the planet is
+    set to 16-bit, with nothing changed. Start a short recording: the bar
+    says it again and the log has `[FORMAT] recording started in 16-bit`.
+    Press `8b`: the button reads `8b` lit and `16b` without the mark, and the
+    next recording says nothing. Note the frame rate in each format at your
+    usual crop, so the warning's "up to about twice" can be checked.
