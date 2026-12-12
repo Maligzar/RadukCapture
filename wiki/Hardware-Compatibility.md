@@ -32,6 +32,17 @@ page draws that line plainly, so nobody finds it by accident.
 | Player One cameras | Planned | Phase 160 |
 | Other brands (ToupTek, SVBONY, DirectShow webcams, DSLRs) | Not supported | |
 
+### The owner's imaging train
+
+NexStar 8SE (8" SCT, 2032 mm nominal at f/10), then a **Celestron T-Adapter
+for 8" SCT (part #93644)** in place of the stock visual back, then the
+ASI678MC, focused by the ZWO EAF. The T-adapter puts the camera at a
+different distance from the rear cell than the stock part did. An SCT reaches
+focus by moving its primary mirror, so the working focal length shifts a
+little with it. The size of that shift on this rig has not been measured: a
+plate solve on a star field is the way to measure it (see
+[Configuration Reference](Configuration-Reference#the-imaging-train-phase-1490)).
+
 ## Focusers
 
 | Hardware | Status | Notes |
