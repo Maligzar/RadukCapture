@@ -108,7 +108,7 @@ struct GuideLawParams {
     // axis is fast again or the lock ends. The integral is put back to
     // what it held the last time the axis was calm (the swing's own
     // integral is the swing's), so the held rate survives.
-    // UNVERIFIED(item 88): a meridian swing caught and calmed by move-and-wait
+    // UNVERIFIED(item 92): a meridian swing caught and calmed by move-and-wait
     int   swingHalves     = 2;      // 0 = never (the law before)
     float swingMinAs      = 5.0f;
     float swingMaxHalfSec = 40.0f;

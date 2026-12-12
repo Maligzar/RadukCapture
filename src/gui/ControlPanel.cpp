@@ -8,6 +8,7 @@
 #include "ButtonIcons.h"
 #include "ToolbarLayout.h"
 #include "ControlPanel.h"
+#include "gui/PanelScroll.h"
 #include "core/TrackingConfirm.h"
 #include "core/TempText.h"
 #include "../core/ExposureScale.h"
@@ -93,15 +94,7 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
             if (self->m_contentBottom < 1) break;
             int panelH = HIWORD(lParam);
             if (panelH < 1) break;
-            int totalH = self->m_contentBottom + 8;
-            SCROLLINFO si = {};
-            si.cbSize = sizeof(si);
-            si.fMask  = SIF_RANGE | SIF_PAGE;
-            si.nMin   = 0;
-            si.nMax   = totalH;
-            si.nPage  = (UINT)panelH;
-            SetScrollInfo(hwnd, SB_VERT, &si, TRUE);
-            ShowScrollBar(hwnd, SB_VERT, totalH > panelH);
+            self->ResyncScroll(self->m_contentBottom + 8, panelH);   // 2026-12-12: children follow the clamp
             InvalidateRect(hwnd, nullptr, FALSE);
             break;
         }
@@ -815,15 +808,31 @@ void ControlPanel::SnapToMainWindow() {
         SWP_NOZORDER | SWP_NOACTIVATE);
 
     // Refresh scroll range now that panel height may have changed
-    int totalH = m_contentBottom + 8;
+    if (m_contentBottom > 0) ResyncScroll(m_contentBottom + 8, mainH);
+}
+
+// 2026-12-12 (REPORT 20261212_052859): a new range or page lets Windows
+// clamp the bar's position, but the children are moved only by the scroll
+// handlers. Set the range, then move the children to wherever the
+// position now is, so the panel and its bar agree. See PanelScroll.h.
+void ControlPanel::ResyncScroll(int totalH, int pageH) {
+    if (!m_panelHwnd || pageH < 1) return;
     SCROLLINFO si = {};
     si.cbSize = sizeof(si);
-    si.fMask  = SIF_RANGE | SIF_PAGE;
+    si.fMask  = SIF_RANGE | SIF_PAGE | SIF_POS;
     si.nMin   = 0;
     si.nMax   = totalH;
-    si.nPage  = mainH;
+    si.nPage  = (UINT)pageH;
+    si.nPos   = ScrollPosAfterResize(m_scrollY, totalH, pageH);
     SetScrollInfo(m_panelHwnd, SB_VERT, &si, TRUE);
-    ShowScrollBar(m_panelHwnd, SB_VERT, totalH > mainH);
+    ShowScrollBar(m_panelHwnd, SB_VERT, totalH > pageH);
+    const int pos = si.nPos;
+    if (pos != m_scrollY) {
+        const int delta = m_scrollY - pos;
+        m_scrollY = pos;
+        ScrollWindowEx(m_panelHwnd, 0, delta, nullptr, nullptr, nullptr, nullptr,
+                       SW_SCROLLCHILDREN | SW_INVALIDATE | SW_ERASE);
+    }
 }
 
 void ControlPanel::OnMainWindowMoved() { SnapToMainWindow(); }
