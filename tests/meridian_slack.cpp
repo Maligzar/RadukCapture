@@ -12,6 +12,7 @@
 // law swinging as the night did and the new one holding. And the night's
 // own calibration numbers through RepairAltResponse.
 #include "core/GuideLaw.h"
+#include "core/RelockPolicy.h"
 
 #include <cmath>
 #include <cstdio>
@@ -162,8 +163,65 @@ static void TrailingTube() {
     }
 }
 
+// Phase 202.2: after the abandon (04:56:41), lock again by itself.
+static void Relock() {
+    std::printf("Locking again after a hand-back (2026-12-12, Phase 202.2)\n");
+    RelockState r;
+    RelockInputs in; in.searching = true; in.planetSeen = true;
+    in.now = 100.0;
+    Check(r.Decide(in) == RelockStep::Idle, "nothing abandoned: idle");
+    r.OnAbandon(100.0);
+    in.now = 110.0;
+    Check(r.Decide(in) == RelockStep::Wait, "10 s after the abandon: waits for the hand control to settle");
+    in.now = 125.0; in.recording = true;
+    Check(r.Decide(in) == RelockStep::Wait, "a run recording: waits (a calibration moves the mount)");
+    in.recording = false; in.slewing = true;
+    Check(r.Decide(in) == RelockStep::Wait, "a GoTo moving: waits");
+    Check(GoToInFlight(120.0, 0.0, 125.0), "a GoTo started 5 s ago and not arrived counts as moving");
+    Check(!GoToInFlight(120.0, 124.0, 125.0), "a GoTo that has arrived does not");
+    Check(!GoToInFlight(120.0, 0.0, 120.0 + kGoToMaxSec), "a GoTo that never reports arrival stops counting after kGoToMaxSec");
+    in.slewing = false; in.planetSeen = false;
+    Check(r.Decide(in) == RelockStep::Wait, "the planet not seen: waits");
+    in.planetSeen = true;
+    Check(r.Decide(in) == RelockStep::Go && r.tries == 1, "then goes, once (try 1)");
+    Check(r.Decide(in) == RelockStep::Idle, "and does not go twice for one abandon");
+    // Lost again 5 minutes later: one more try.
+    r.OnAbandon(425.0); in.now = 450.0;
+    Check(r.Decide(in) == RelockStep::Go && r.tries == 2, "lost again 5 minutes later: try 2");
+    // A third abandon inside 20 minutes: given up, once.
+    r.OnAbandon(700.0); in.now = 730.0;
+    Check(r.Decide(in) == RelockStep::GiveUp, "a third loss inside 20 minutes: left to PLANET LOCK");
+    Check(r.Decide(in) == RelockStep::Idle, "said once");
+    // After the window, it tries again.
+    r.OnAbandon(1400.0); in.now = 1425.0;
+    Check(r.Decide(in) == RelockStep::Go && r.tries == 1, "21 minutes on: the count starts again");
+    // STOP, PLANET LOCK or a GoTo's own lock takes it out of SEARCHING: the wait ends.
+    r.OnAbandon(2000.0); in.now = 2005.0; in.searching = false;
+    Check(r.Decide(in) == RelockStep::Idle && !r.pending, "the tracker taken out of SEARCHING: no try");
+
+    // 2026-12-12, 05:07: Jupiter's altitude rate was -1.14 "/s at the meridian and calibration failed
+    // in the gears' slack. A relock waits for the altitude axis to speed up, and the wait costs no try.
+    Check(kRelockMinAltRateAs == (double)GuideLawParams{}.reverseGuardMinBase,
+          "the altitude wait uses the guide law's own slow-axis line");
+    RelockState s;
+    RelockInputs si; si.searching = true; si.planetSeen = true; si.altRateAs = 1.14;
+    s.OnAbandon(3000.0); si.now = 3025.0;
+    Check(s.Decide(si) == RelockStep::SlowAlt && s.tries == 0, "1.14 \"/s at the meridian: says it waits, no try");
+    si.now = 3600.0;
+    Check(s.Decide(si) == RelockStep::Wait && s.pending, "still slow ten minutes on: waits quietly");
+    si.altRateAs = 5.2; si.now = 4800.0;
+    Check(s.Decide(si) == RelockStep::Go && s.tries == 1, "the axis past 5 \"/s: goes (try 1)");
+    si.altRateAs = kRelockRateUnknown; s.OnAbandon(5000.0); si.now = 5025.0;
+    Check(s.Decide(si) == RelockStep::Go, "no sky model or mount position: no altitude wait, as before");
+    si.altRateAs = 0.5; s.OnAbandon(6000.0); si.now = 6010.0;
+    Check(s.Decide(si) == RelockStep::Wait, "the settle wait comes first");
+    si.now = 6025.0;
+    Check(s.Decide(si) == RelockStep::SlowAlt, "then the altitude wait is said, once per abandon");
+}
+
 int main() {
     TrailingTube();
+    Relock();
     std::printf("PLANET LOCK at the meridian, with the gears' slack (2026-12-06)\n");
     char b[128];
     GuideLawParams old; old.slowShaping = false;

@@ -7,6 +7,9 @@
 //       at full range.
 //    3. A faint target is amplified at most 8 times.
 //    4. No target: nothing is changed.
+//    5. The 12-bit table for RAW16 (2026-12-12) agrees with the 8-bit
+//       one at every 8-bit value, and between them shows the tones the
+//       8-bit one bands into a single step.
 // ============================================================
 
 #include "core/DisplayStretch.h"
@@ -55,6 +58,35 @@ int main() {
     printf("\n4. No target\n");
     Check(!AutoStretchFor(false, 8.0f, 80.0f).apply, "no target: the stretch is left alone");
     Check(!AutoStretchFor(true, 50.0f, 40.0f).apply, "a highlight under the sky: left alone");
+
+    printf("\n5. The 12-bit table for RAW16\n");
+    {
+        bool same = true;
+        int firstOff = -1;
+        const int pts[][2] = {{0, 255}, {8, 40}, {12, 46}, {0, 32}, {100, 101}, {30, 30}};
+        for (const auto& pt : pts) {
+            uint8_t lut[4096];
+            BuildStretchLut12(pt[0], pt[1], lut);
+            const int span = pt[1] > pt[0] ? pt[1] - pt[0] : 1;
+            for (int v = 0; v < 256; v++) {
+                int o = (v - pt[0]) * 255 / span;
+                o = o < 0 ? 0 : (o > 255 ? 255 : o);
+                if (lut[v * 16] != o) { same = false; if (firstOff < 0) firstOff = v; }
+            }
+        }
+        Check(same, "it matches the 8-bit table at every 8-bit value",
+              firstOff < 0 ? "" : "first off at " + std::to_string(firstOff));
+
+        // Stretched 8 times (black 8, white 40): one 8-bit step covers
+        // about 8 output levels, all of which the 12-bit table can show.
+        uint8_t lut[4096];
+        BuildStretchLut12(8, 40, lut);
+        int levels = 0, last = -1;
+        for (int v = 20 * 16; v < 21 * 16; v++)
+            if (lut[v] != last) { levels++; last = lut[v]; }
+        Check(levels >= 6, "inside one 8-bit step it shows the tones between",
+              std::to_string(levels) + " levels where 8 bits shows 1");
+    }
 
     printf("\n%s\n", g_fail == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
     return g_fail == 0 ? 0 : 1;
