@@ -1020,6 +1020,17 @@ planet to step toward centre a few seconds apart and to wander a few
 arcseconds once locked; it stays in the frame. Not yet sky tested
 (clear-night item 81).
 
+**When the lock starts to swing** (since 2026-12-12). At Jupiter's meridian
+that night calibration found no lag, the lock held for a minute and a half,
+then the altitude error swung back and forth every 40 seconds or so, growing,
+until the lock gave up. Now, while altitude turns slower than 5 "/s, the lock
+watches for that: once the planet has gone more than 5" off one way, then the
+other way, then back, each within 40 seconds, it steers altitude in moves as
+above, waiting 6 seconds after each, for the rest of that lock (`[GUIDE] alt
+swing caught` in the log). It keeps the rate the planet needed before the
+swing began, so between moves the planet does not slide away. Not yet sky
+tested (clear-night item 88).
+
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
 acknowledge a tracking command but do not answer the mode query right after
