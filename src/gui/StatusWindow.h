@@ -166,11 +166,18 @@ public:
         if (IsVisible()) InvalidateRect(m_hwnd, nullptr, FALSE);
     }
 
+    bool IsFullscreen() const { return m_fullscreen; }
+    // The rectangle to come back to from full screen, for the saved
+    // layout: a full-screen window's own rect is just its monitor.
+    RECT WindowedRect() const { return m_fullscreen ? m_windowedRect : CurrentRect(); }
+    RECT CurrentRect() const { RECT r = {}; if (m_hwnd) GetWindowRect(m_hwnd, &r); return r; }
+
     void ToggleFullscreen() {
         if (!m_hwnd) return;
         if (!m_fullscreen) {
             m_savedPlacement.length = sizeof(WINDOWPLACEMENT);
             GetWindowPlacement(m_hwnd, &m_savedPlacement);
+            GetWindowRect(m_hwnd, &m_windowedRect);   // what a saved layout restores
             MONITORINFO mi = { sizeof(mi) };
             if (!GetMonitorInfo(MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST), &mi))
                 return;
@@ -716,6 +723,7 @@ private:
     Data            m_data;
     bool            m_fullscreen = false;
     WINDOWPLACEMENT m_savedPlacement = {};
+    RECT            m_windowedRect = {};   // screen rect before going full screen
 
     // Written by the scanner thread, read by Draw() on the UI thread.
     std::vector<DriveInfo> m_drives;

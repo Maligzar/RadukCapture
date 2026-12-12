@@ -187,12 +187,33 @@ public:
     // which on a paused or disconnected camera would be the whole time.
     void Redraw() { if (m_rt && m_hwnd && IsWindowVisible(m_hwnd)) Draw(); }
 
+    // The rectangle to come back to from full screen, for the saved
+    // layout: a full-screen window's own rect is just its monitor.
+    RECT WindowedRect() const { return m_full ? m_windowedRect : CurrentRect(); }
+    RECT CurrentRect() const { RECT r = {}; if (m_hwnd) GetWindowRect(m_hwnd, &r); return r; }
+
+    // Whether it fills its screen when shown. Survives hiding, so a
+    // closed view still has an answer for the saved layout.
+    bool WantsFullscreen() const { return m_wantFull; }
+
+    // Set from a saved layout. Unlike ToggleFullscreen this takes no
+    // focus and shows no hint: it runs at startup and on a display
+    // change, when nobody pressed anything. A hidden view only
+    // remembers the choice; it fills its screen when next shown.
+    void SetFullscreen(bool on) {
+        m_wantFull = on;
+        if (!IsVisible()) return;
+        on ? FillMonitor() : RestoreWindowed();
+        Redraw();
+    }
+
     // Borderless over the whole monitor the window is currently on.
     // Called on Show(), and by F11.
     void FillMonitor() {
         if (!m_hwnd || m_full) return;
         m_savedPlacement.length = sizeof(WINDOWPLACEMENT);
         GetWindowPlacement(m_hwnd, &m_savedPlacement);
+        GetWindowRect(m_hwnd, &m_windowedRect);   // what a saved layout restores
 
         MONITORINFO mi = { sizeof(mi) };
         if (!GetMonitorInfo(MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST), &mi))
@@ -887,6 +908,7 @@ private:
 
     Caption          m_cap;
     WINDOWPLACEMENT  m_savedPlacement = { sizeof(WINDOWPLACEMENT) };
+    RECT            m_windowedRect = {};   // screen rect before going full screen
     std::chrono::steady_clock::time_point m_lastPresent{};
     // The hint never paints at full strength: it is a reminder laid
     // over someone else's picture, not a label.

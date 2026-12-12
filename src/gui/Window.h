@@ -198,6 +198,8 @@ public:
     float DpiScale() const { return m_dpiScale; }
     bool IsOpen()                         const { return m_hwnd != nullptr; }
     bool IsFullscreen()                   const { return m_fullscreen; }
+    // The rectangle to come back to from F11, for the saved layout.
+    RECT WindowedRect() const { RECT r = {}; if (m_fullscreen) return m_windowedRect; if (m_hwnd) GetWindowRect(m_hwnd, &r); return r; }
 
     // Fullscreen: stretches main window to cover the monitor.
     // Panel window is unaffected — stays wherever it is.
@@ -265,6 +267,7 @@ private:
     bool                    m_fullscreen   = false;
     bool                    m_arrowJogHeld[2][2] = {}; // [axis][dir] keyboard jogs in progress
     WINDOWPLACEMENT         m_savedPlacement{};
+    RECT                    m_windowedRect{};   // screen rect before F11
 
     ID2D1Factory*           m_d2dFactory   = nullptr;
     ID2D1HwndRenderTarget*  m_renderTarget = nullptr;
