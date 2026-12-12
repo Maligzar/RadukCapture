@@ -1091,13 +1091,22 @@ void CentroidTracker::Run() {
                 // lock is not carried into this one.
                 if (stage != AcquisitionStage::Locked)
                     for (GuideAxisState& a : axSt) { a.owedAs = 0.0f; a.waitLeft = 0.0f; }
+                // Phase 202.1: a new acquisition starts its swing watch afresh.
+                if (stage == AcquisitionStage::Off || stage == AcquisitionStage::Searching)
+                    for (GuideAxisState& a : axSt) {
+                        a.swingCaught = false; a.swingCount = 0; a.swingSign = 0;
+                        a.calmSec = 0.0f; a.haveCalm = false; a.avgSeeded = false;
+                    }
             }
             if (errPx < bestErrPx) bestErrPx = errPx;
             // 2026-12-06, second look: with an altitude lag the tube arrives
             // in jumps (tests/alt_lag.cpp: up to about 25" past centre on the
             // way in), so the watch allows twice the growth; the frame is
             // still ten times wider than that.
-            const float growth = cal.altLagSec > 0.0f ? 2.0f * RUNAWAY_GROWTH_PX : RUNAWAY_GROWTH_PX;
+            // Phase 202.1: the same once a swing was caught and the
+            // altitude axis moves and waits.
+            const float growth = (cal.altLagSec > 0.0f || axSt[1].swingCaught) ? 2.0f * RUNAWAY_GROWTH_PX
+                                                                                : RUNAWAY_GROWTH_PX;
             if (errPx > bestErrPx + growth) {
                 if (++overCycles >= RUNAWAY_CYCLES) {
                     char why[200];
@@ -1212,18 +1221,29 @@ void CentroidTracker::Run() {
             GuideAxisState& sa = axSt[0];
             GuideAxisState& sb = axSt[1];
             sa.integ = m_integAs[0]; sb.integ = m_integAs[1];
+            const bool caughtBefore[2] = { sa.swingCaught, sb.swingCaught };
             corr[0] = GuideAxisStep(aAz,  base[0], dtc, gp, sa);
             corr[1] = GuideAxisStep(aAlt, base[1], dtc, gpAlt, sb);
             m_integAs[0] = sa.integ; m_integAs[1] = sb.integ;
+            for (int ax = 0; ax < 2; ++ax) {
+                const GuideAxisState& a = axSt[ax];
+                if (a.swingCaught && !caughtBefore[ax])
+                    CoreLog("[GUIDE] %s swing caught (out past %.0f\" each way): move and wait %.0f s from here, "
+                            "on a held rate of %+.2f \"/s\n", ax == 0 ? "az" : "alt", gp.swingMinAs,
+                            gp.slowLagSec, a.integ);
+            }
             // Phase 172 finding 4: a calm lock moves its integral into the
             // base rate, so the base follows the target across the sky and
             // the integral keeps its headroom. The command is unchanged.
             const bool locked = (stage == AcquisitionStage::Locked);
             for (int ax = 0; ax < 2; ++ax) {
                 const float was = m_baseRateAs[ax], moved = m_integAs[ax];
-                if (FoldIntegralIntoBase(errAs, locked, dtc, m_baseRateAs[ax], m_integAs[ax], m_rateFold[ax]))
+                if (FoldIntegralIntoBase(errAs, locked, dtc, m_baseRateAs[ax], m_integAs[ax], m_rateFold[ax])) {
+                    // Phase 202.1: the swing watch's saved integrals move with it.
+                    axSt[ax].calmInteg -= moved; axSt[ax].avgInteg -= moved;
                     CoreLog("[GUIDE] %s base rate follows the lock: %.2f -> %.2f \"/s (the integral's %+.2f)\n",
                             ax == 0 ? "az" : "alt", was, m_baseRateAs[ax], moved);
+                }
                 // Phase 175.0: what folded is learned on top of the model.
                 if (ff) m_ffOffset[ax] = m_baseRateAs[ax] - (float)(ax == 0 ? pAz : pAlt);
             }

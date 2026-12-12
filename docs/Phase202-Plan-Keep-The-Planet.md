@@ -1,7 +1,7 @@
 # Phase 202: keep the planet on the crop through the meridian
 
-Status: 202.0 `GATED (bench)` 2026-12-12. **Not sky tested.** 202.1 and
-202.2 are plan only.
+Status: 202.0 and 202.1 `GATED (bench)` 2026-12-12. **Not sky tested.**
+202.2 is plan only.
 
 ## Why
 
@@ -56,22 +56,54 @@ warning, and a simulated half hour of tonight's 1 px/s drift after a
 hand-back: held within 49 px of centre until the edge, warned at 26.4
 minutes with the planet still in frame.
 
-## 202.1: the guider at the meridian (plan)
+## 202.1: the guider at the meridian (built)
 
-The night's numbers say the altitude loop, not the mount, failed: the
-hand control alone held where the guider swung. Candidates, to be
-settled on tonight's telemetry and the simulator in
-`tests/meridian_slack.cpp` before any change:
+The log, every 6 s from 04:52:45: the altitude command was the model's rate
+(0.08 falling to -0.5 "/s) plus a correction of +1.8 to +1.95 "/s, almost
+all integral: the planet needed a held rate of about 1.9 "/s. The error sat
+within 3" until 04:54:07 (+4.5"), then went -6.5, +6.8, -7.1, +8.0, -10.0,
++15.0, each half swing about 20 s, and the net command crossed zero each
+time. The calibration had measured no lag, so the continuous law ran.
 
-- While the altitude rate is slow (the existing `reverseGuardMinBase`
-  window), keep the altitude command one-signed and let a stop, not a
-  reversal, correct the other way; allow the single reversal the sky
-  itself needs only after a sustained one-sided error.
-- Or, inside that window, hand altitude back to the hand control's own
-  tracking and let free following (202.0) take the residual, recentring
-  with a short move only when the window nears the edge.
-- Either way: detect a growing swing (error sign changes with rising
-  peaks) and calm the loop before the runaway check fires.
+The bench (`tests/meridian_slack.cpp`, `SimLag`): the slack of before, the
+mount's 0.25 "/s steps, the image 2 s late, a tube that trails the motor's
+side of the slack by 3 to 8 s, the held 1.85 "/s and an 8" jump at 120 s.
+With the tube 3 s or more behind, the continuous law swings and grows as
+the night did (54 to 83" rms at worst); with no tube lag it holds (2.6").
+Turning the gains down made it worse (the integral then drives the swing).
+Move-and-wait holds every case, but only once it rides on the held rate:
+before, its command left the integral out, and the planet slid 1.85 "/s
+between moves (14 to 25" rms).
+
+So, `core/GuideLaw.h`:
+
+- **The swing watch.** On a slow axis with no lag measured, the raw error
+  going out past `swingMinAs` (5") one way, then the other, then back, each
+  within `swingMaxHalfSec` (40 s), catches a swing. From then the axis moves
+  and waits for `slowLagSec` (6 s) until it turns fast again or a new
+  acquisition starts. Tonight's would have been caught at 04:55:04, at 7".
+- **The held rate.** On catching, the integral goes back to what it held
+  the last time the axis sat inside the dead band for 10 s (or its 60 s
+  average when there was no such time): the swing's own integral is the
+  swing's. Move-and-wait's command now includes the integral, and each move
+  adds `mwRateGain` (0.03) of the error it starts on, per second of its
+  wait, to it, only for errors under 20" (centring and jumps teach no rate)
+  and not while the integral is held for the axis's reversal.
+- **The runaway watch** allows twice the growth once a swing is caught, as
+  with a measured lag (`CentroidTracker.cpp`), and the fold of the integral
+  into the base rate moves the watch's saved integrals with it.
+
+Bench, at worst over slack 10 to 40" and a calibration right or 1.5 times
+small: tube 3 s behind, 2.5" rms (11" peak); 6 s, 3.1" (25"); 8 s, 4.3"
+(44", inside the doubled allowance of 49"). The 12-06 sky reversal: 1.9 and
+2.6". No tube lag: 1.8". `tests/alt_lag.cpp`'s stick-slip tube with no lag
+measured: caught and held, 9 to 20" rms where the law before was 8 to 48".
+Swings under 5" never trigger it, and then the law is exactly as before.
+
+What it cannot do: a tube that trails by much more than 8 s, or a swing
+that jumps straight past the abandon (tonight's last jump was 29" in 4 s),
+can still end a lock before the watch acts. 202.0 then keeps the planet on
+the crop and 202.2 is the way back.
 
 ## 202.2: lock again after a hand-back (plan)
 
