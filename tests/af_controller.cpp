@@ -39,6 +39,8 @@ struct FakeRoutine {
     // Phase 198.1.
     int refineStarts = 0;
     bool StartRefine(int pos) { ++refineStarts; lastPos = pos; running = true; return true; }
+    // 2026-12-12: RUNS' trim, for the AE warning cases.
+    bool StartTrim(int pos, int) { lastPos = pos; running = true; return true; }
     raduk::core::FocusCalibration Calibration() const { return cal; }
     // Phase 161: AE between the stages.
     bool wants = false; int settledCalls = 0;
@@ -190,6 +192,50 @@ int main() {
               "failure: said everywhere, and Autorun told");
     }
 
+    // 2026-12-12: autofocus turns AE to AUTO and leaves it there (the
+    // owner's choice), so the result says so while it is still on.
+    {
+        Rig r; r.ae.settled = true;
+        r.c.Start(); r.c.Tick(false, false, true);
+        r.af.running = false;
+        r.c.OnComplete(Result{true, 168000, 82.5f, 12.25f, ""}); r.c.Deliver();
+        Check(r.LastStatus().find("AF done: pos=168000  sharp=82.5%  +12.2%") == 0 &&
+              r.LastStatus().find("AE still AUTO") != std::string::npos,
+              "AE left in AUTO: the panel's result warns", r.LastStatus());
+        Check(r.ui.Saw("[AF] AE is still in AUTO") && !r.sessions.empty() &&
+              r.sessions.back().find("AutoFocus: pos=168000") == 0 &&
+              r.sessions.size() >= 2 && r.sessions[r.sessions.size() - 2].find("AE is still in AUTO") != std::string::npos,
+              "and the log and the session log say it too");
+        Check(r.ae.autoMode && r.ae.enabled, "autofocus itself still changes nothing about AE");
+        // A second result without a new Start (nothing turned AE on): no warning.
+        r.c.OnComplete(Result{true, 168000, 82.5f, 12.25f, ""}); r.c.Deliver();
+        Check(r.LastStatus().find("AE still AUTO") == std::string::npos, "only the run that turned AE on warns");
+    }
+    {
+        Rig r; r.ae.settled = true;
+        r.c.Start(); r.c.Tick(false, false, true);
+        r.ae.autoMode = false;               // the owner turned AE off during the sweep
+        r.af.running = false;
+        r.c.OnComplete(Result{true, 168000, 82.5f, 12.25f, ""}); r.c.Deliver();
+        Check(r.LastStatus() == "AF done: pos=168000  sharp=82.5%  +12.2%" && !r.ui.Saw("AE is still in AUTO"),
+              "AE off by the end: no warning", r.LastStatus());
+    }
+    {
+        Rig r; r.ae.settled = true;
+        r.c.Start(); r.c.Tick(false, false, true);
+        r.af.running = false;
+        r.c.OnComplete(Result{false, 0, 0, 0, "Focus got worse"}); r.c.Deliver();
+        Check(r.LastStatus().find("Focus got worse") == 0 && r.LastStatus().find("AE still AUTO") != std::string::npos,
+              "a failed run warns too: AE was turned on all the same", r.LastStatus());
+    }
+    {
+        Rig r; r.ae.settled = true; r.ae.autoMode = true;   // AE already in AUTO, set by the owner
+        r.c.StartTrim(12345);                                 // RUNS' trim: AE untouched
+        r.af.running = false;
+        r.c.OnComplete(Result{true, 12345, 80, 1, ""}); r.c.Deliver();
+        Check(r.LastStatus().find("AE still AUTO") == std::string::npos, "a trim, which never touched AE, does not warn");
+    }
+
     // Phase 161.3: CALIBRATE FOCUS goes in the way autofocus does (AE
     // first), starts the calibration and not a sweep, and ends through
     // its own hook.
@@ -246,7 +292,7 @@ int main() {
         Check(r.statuses.size() == before && r.failed == 0,
               "a completion runs no hook on the routine's thread");
         Check(r.c.Busy(), "and autofocus still reads as busy: Autorun has not been told yet");
-        Check(r.c.Deliver() && r.failed == 1 && r.LastStatus() == "Focus got worse",
+        Check(r.c.Deliver() && r.failed == 1 && r.LastStatus().find("Focus got worse") == 0,
               "Deliver() runs them: the panel, and Autorun told", r.LastStatus());
         Check(!r.c.Busy(), "and only then is it idle");
         Check(!r.c.Deliver(), "a second Deliver() has nothing to do");

@@ -1737,3 +1737,31 @@ the bench already showed, so the night only has to confirm it. The plan is
     mosaic and press Esc: it must end and not start its next GoTo. If the
     mount was connected through [HW] after startup, repeat Esc once: it
     must stop the mount too. Send a REPORT with the `[SAFETY]` lines.
+
+90. **A dragged box holds a planet with PLANET LOCK off** (added
+    2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
+    ideally above 70 degrees where the mount struggles. FULL, then drag a
+    box roughly around the planet, deliberately off-centre. Pass: two
+    seconds later the ROI is the box's size with the planet in its middle,
+    and the log says `[ROI] box centred on the target`. Turn `[FOLLOW]` on
+    with PLANET LOCK off: the log says `[FOLLOW] armed` and `following the
+    disc`, and the planet stays in the middle as it drifts, with no frames
+    dropped (watch the dropped count) and nothing sent to the mount. Leave
+    it until a notice names a sensor edge; note how many seconds the
+    planet had left before reaching the frame's edge (the `UNVERIFIED`
+    margin in `RoiFollower.h` is half a frame). Nudge the mount as asked
+    and check the window comes back off the edge. Then run AUTO FOCUS in
+    the box and check it focuses on the planet in it. Send a REPORT with
+    the `[ROI]` and `[FOLLOW]` lines, including `slowest N frames`.
+    The handoff (same night, PLANET LOCK locked on a crop). Press
+    `[FOLLOW]` until it reads `FOLLOW AUTO` (it steps FOLLOW, AUTO, WIN,
+    off), with the planet below 75 degrees, and check the log says
+    nothing is handed over (the owner's mount held Jupiter
+    perfectly at 65 degrees on 2026-12-12). Above 75 degrees, or with
+    `RoiFollowHighAltDeg` set just below tonight's altitude in `rig.ini`,
+    check `[FOLLOW] handing the centring to the window` and a smooth
+    image, then `back to the mount` when a sensor edge is named. Note
+    whether 75 degrees, the 30 s, five minutes and ten-second ramp suit
+    this mount. Press once more for `FOLLOW WIN`: over about ten seconds
+    the mount stops correcting and the planet stays in the middle with no
+    jump. Try `480`: Jupiter's whole disc must fit with room to spare.
