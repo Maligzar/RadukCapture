@@ -1707,9 +1707,26 @@ the bench already showed, so the night only has to confirm it. The plan is
     one `move` row per jog and GoTo with its cause, the HOME move's
     `to_az` equal to `home_az` within a few hundredths, and no row
     where nothing moved.
+86. **RIG CHECK moves the real gear** (200.0, added 2026-12-12, not yet
+    run on the gear). No sky needed: indoors or in daylight with the
+    scope capped, the camera, EAF and mount connected, the mount on its
+    tripod with room to turn a couple of degrees each way and nothing
+    near the tube. TOOLS > SKY SELF-TEST, press ARM, then RIG CHECK, with
+    a hand near the mount's power switch. Pass: the camera check runs
+    without moving anything (watch the exposure and box change on the
+    preview, then a 10 s recording); the EAF steps out and back a few
+    hundred steps, one move is replaced mid-way, and a GO TO past the
+    travel guard is refused with nothing moving; the mount makes four
+    short slow jogs (about 0.2 degrees each, azimuth both ways then
+    altitude both ways), one more that stops and holds, then turns back.
+    Each check reads passed, the EAF is back at its start step and the
+    mount within 0.15 degrees of where it started. Press STOP once during
+    a jog on a second run: the mount must stop at once and not move
+    again. Send a REPORT with the `[RIGCHECK]` lines and
+    `field-results\<night>\rigcheck-<time>.json`.
 
 87. **AUTO FOCUS at each planet's standard exposure** (added 2026-12-12,
-    not yet sky tested; item 86 is in another open pull request). On a
+    not yet sky tested). On a
     planet already roughly in focus, with tracking locked and AE on AUTO,
     press AUTO FOCUS. Watch for `[AF] exposure set to the target's
     standard for focusing:` with the exposure and gain from the Help's

@@ -160,6 +160,12 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | `kQuickAlignTolDeg` | `3.0` | `src/core/MountHome.h` | that the hand control reads alt 0 az 0 at the Quick Align start position |
 | `bool NexStarMount::GetAxisPositions(double& azDeg, double& altDeg) {` |  | `src/core/NexStarMount.cpp` | MC_GET_POSITION answers on this hand control, and a full turn is 2^24 counts |
 
+## Item 86: RIG CHECK moves the real gear
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
+
 ## Item 87: AUTO FOCUS at each planet's standard exposure
 
 | Constant | Value | File | What verifies it |

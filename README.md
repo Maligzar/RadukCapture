@@ -280,7 +280,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 2 |
 | Failed on the sky | 3 |
 | Rig-tested | 1 |
-| Emulator-tested | 56 |
+| Emulator-tested | 57 |
 | Written, untested | 32 |
 | Planned | 13 |
 
@@ -294,6 +294,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-06 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-06 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
 | 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 2 |
 | 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Emulator-tested | NEW | gated 4 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested |  | gated 2 |
