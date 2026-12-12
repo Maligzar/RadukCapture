@@ -13,6 +13,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 using namespace raduk::core;
@@ -218,6 +219,193 @@ int main() {
         refused.Arm(1600, 840, 640, 480, 3840, 2160);
         refused.OnFrame(fr.data(), 640, 480, 8);
         Check(refused.OffsetX() == 0, "a move the SDK refuses is not counted");
+    }
+
+    // ── A drawn box (2026-12-12) ───────────────────────────────
+    {
+        // Two discs: the box decides which one, and its centre is the
+        // disc's, not the box's.
+        auto f = Disc(640, 480, 150.0f, 120.0f, 20.0f, 8, 240);
+        const auto g = Disc(640, 480, 470.0f, 330.0f, 25.0f, 8, 180);
+        for (size_t i = 0; i < f.size(); ++i) f[i] = (std::max)(f[i], g[i]);
+        float x = 0, y = 0;
+        Check(FastCentroidIn(f.data(), 640, 480, 8, 2, 380, 250, 200, 160, x, y) &&
+              fabs(x - 470) < 2.0f && fabs(y - 330) < 2.0f,
+              "a box finds the disc inside it, not the brightest in the frame");
+        Check(FastCentroidIn(f.data(), 640, 480, 8, 2, 100, 60, 160, 160, x, y) &&
+              fabs(x - 150) < 2.0f && fabs(y - 120) < 2.0f,
+              "and the other box the other disc");
+        Check(FastCentroidIn(f.data(), 640, 480, 8, 2, 380, 250, 400, 400, x, y) &&
+              fabs(x - 470) < 2.0f, "a box past the frame's edge is clipped");
+        Check(!FastCentroidIn(f.data(), 640, 480, 8, 2, 250, 0, 120, 100, x, y),
+              "an empty box gives no centre, so the box's own centre is used");
+        Check(!FastCentroidIn(f.data(), 640, 480, 8, 2, 700, 500, 50, 50, x, y),
+              "a box off the frame gives none");
+        const auto d16 = Disc(640, 480, 300.0f, 200.0f, 30.0f, 16, 200);
+        Check(FastCentroidIn(d16.data(), 640, 480, 16, 2, 251, 151, 100, 100, x, y) &&
+              fabs(x - 300) < 2.0f && fabs(y - 200) < 2.0f,
+              "RAW16, from an odd corner");
+    }
+
+    // ── Following with nobody re-centring ──────────────────────
+    {
+        // PLANET LOCK off: nothing walks the window home. A mount that
+        // cannot keep up near the zenith, as a steady drift, is held by
+        // the window alone until the sensor runs out.
+        Sim s;
+        RoiFollower f;
+        f.Arm(s.shownX, s.shownY, s.w, s.h, s.sensorW, s.sensorH);
+        bool held = true, warned = false, warnedEarly = false;
+        for (int i = 0; i < 1500; ++i) {
+            s.Step(-1.0, 0.2);
+            held = held && s.InFrame();
+            const auto m = f.Update(s.Cx(), s.Cy(), true);
+            if (m.move) s.Command(m.x, m.y);
+            if ((f.EdgeMask() & kEdgeLeft) && !warned) {
+                warned = true;
+                warnedEarly = f.OriginX() >= 64;   // travel still left
+            }
+        }
+        Check(held, "a target drifting 1500 px left is held with no mount help");
+        Check(warned && warnedEarly, "the left edge is warned of with room still left");
+        Check(!(f.EdgeMask() & (kEdgeRight | kEdgeTop)),
+              "and no edge it is not heading for");
+    }
+    {
+        // Past the sensor: the window is pinned and the target walks out.
+        Sim s;
+        s.shownX = 160;
+        RoiFollower f;
+        f.Arm(s.shownX, s.shownY, s.w, s.h, s.sensorW, s.sensorH);
+        s.tx = s.shownX + 320; s.ty = s.shownY + 240;
+        for (int i = 0; i < 400; ++i) {
+            s.Step(-1.0, 0.0);
+            const auto m = f.Update(s.Cx(), s.Cy(), true);
+            if (m.move) s.Command(m.x, m.y);
+        }
+        Check(f.OriginX() == 0, "the window stops at the sensor's edge");
+        Check((f.EdgeMask() & kEdgeLeft) != 0, "and says it is pinned there");
+    }
+    {
+        // A full-width crop cannot move across at all.
+        RoiFollower f;
+        f.Arm(0, 800, 3840, 480, 3840, 2160);
+        Check(f.Armed(), "a full-width strip still follows up and down");
+        f.Update(1920, 240, true);
+        f.Update(1600, 240, true);
+        Check((f.EdgeMask() & kEdgeLeft) != 0, "and says a sideways drift needs the mount");
+        f.Update(1920, 240, true);
+        Check(f.EdgeMask() == 0, "which clears when the target comes back");
+        f.Disarm();
+        Check(f.EdgeMask() == 0, "disarmed, no edge");
+    }
+    {
+        RoiEdgeWatch w;
+        Check(w.Step(kEdgeLeft, 0.0) == kEdgeLeft, "an edge is said the first time");
+        Check(w.Step(kEdgeLeft, 1.0) == 0, "not again a second later");
+        Check(w.Step(kEdgeLeft | kEdgeTop, 2.0) == kEdgeTop, "a new edge is said at once");
+        Check(w.Step(kEdgeLeft, 61.0) == kEdgeLeft, "and an old one after a minute");
+        Check(std::string(RoiEdgeWatch::Words(kEdgeTop | kEdgeLeft)) == "top-left",
+              "in words");
+    }
+    {
+        // Disarmed, the link adds no offset: the render loop has taken
+        // the window's position as the origin, and a stale offset sent
+        // PLANET LOCK the wrong error.
+        RoiFollowLink link;
+        link.SetMover([](int, int) { return true; });
+        const auto fr = Disc(640, 480, 500.0f, 240.0f, 30.0f, 8, 200);
+        link.Arm(1600, 840, 640, 480, 3840, 2160);
+        link.OnFrame(fr.data(), 640, 480, 8);
+        const int moved = link.OriginX();
+        Check(link.OffsetX() != 0, "armed, the offset is the move");
+        link.Disarm();
+        Check(link.OffsetX() == 0 && link.OffsetY() == 0, "disarmed, no offset");
+        Check(link.OriginX() == moved, "but the window is still where it went");
+        Check(link.EdgeMask() == 0, "and no edge is claimed");
+    }
+
+    {
+        // The warm handoff (2026-12-12): who centres the planet. The
+        // weight is what PLANET LOCK multiplies the window's offset by.
+        using H = FollowHandoff;
+        H::In in; in.armed = true; in.locked = true; in.frameW = 640; in.altDeg = 50.0;
+
+        H c;   // Center, the default: the mount always has it
+        for (int i = 0; i <= 600; ++i) { in.nowSec = i; in.offsetPx = 300.f; c.Step(in); }
+        Check(c.Weight() == 1.0f && !c.WindowHolds(), "center never hands over");
+
+        H w; w.SetMode(FollowHandoffMode::Window);
+        in.offsetPx = 0.f; in.nowSec = 0.0;
+        Check(w.Step(in) == H::kToWindow, "window-only hands to the window");
+        float prev = 1.0f, biggest = 0.f;
+        for (int i = 1; i <= 40; ++i) {   // 4 s at 10 Hz
+            in.nowSec = i * 0.1; w.Step(in);
+            biggest = (std::max)(biggest, prev - w.Weight()); prev = w.Weight();
+        }
+        Check(w.Weight() > 0.5f && w.Weight() < 0.7f, "warmly: 4 s in, still part way");
+        Check(biggest <= 0.011f, "no step bigger than a tenth of a second's share");
+        for (int i = 41; i <= 120; ++i) { in.nowSec = i * 0.1; w.Step(in); }
+        Check(w.Weight() == 0.0f, "after the ramp the mount gets no corrections");
+        in.edgeMask = kEdgeLeft; in.nowSec = 13.0; w.Step(in);
+        Check(w.WindowHolds(), "window-only keeps the window even at an edge");
+        in.edgeMask = 0;
+
+        // Auto, high in the sky.
+        H a; a.SetMode(FollowHandoffMode::Auto);
+        in.altDeg = 50.0; in.offsetPx = 0.f;
+        for (int i = 0; i <= 100; ++i) { in.nowSec = i; a.Step(in); }
+        Check(!a.WindowHolds() && a.Weight() == 1.0f, "auto starts with the mount, the centre");
+        in.altDeg = 65.0; in.nowSec = 101.0;
+        Check(a.Step(in) == H::kNone, "65 degrees, where the owner's mount tracked perfectly, stays with the mount");
+        in.altDeg = 76.0; in.nowSec = 102.0;
+        Check(a.Step(in) == H::kToWindow && a.LastWhy() == H::kWhyHigh, "above 75: the window takes it");
+        for (int i = 103; i <= 120; ++i) { in.nowSec = i; a.Step(in); }
+        Check(a.Weight() == 0.0f, "and the mount eases off");
+        in.altDeg = 72.0; in.nowSec = 121.0; a.Step(in);
+        Check(a.WindowHolds(), "a little lower is not enough to hand back");
+        in.edgeMask = kEdgeRight; in.nowSec = 122.0;
+        Check(a.Step(in) == H::kToMount && a.LastWhy() == H::kWhyEdge, "an edge hands back to the mount");
+        in.edgeMask = 0; in.altDeg = 78.0;
+        for (int i = 123; i <= 200; ++i) { in.nowSec = i; a.Step(in); }
+        Check(!a.WindowHolds(), "and the mount keeps it for a while, high or not");
+        for (int i = 201; i <= 260; ++i) { in.nowSec = i; a.Step(in); }
+        Check(a.WindowHolds(), "then the window may take it again");
+        in.altDeg = 69.0; in.nowSec = 261.0;
+        Check(a.Step(in) == H::kToMount && a.LastWhy() == H::kWhyLower, "lower in the sky: back to the centre");
+        H b; b.SetMode(FollowHandoffMode::Auto); b.SetHighAltitude(60.0);
+        in.altDeg = 62.0; in.nowSec = 0.0;
+        Check(b.Step(in) == H::kToWindow, "the band can be moved");
+        b.SetHighAltitude(5.0);
+        Check(b.HighAltitude() == H::kDefaultHighAltDeg, "but not to nonsense");
+
+        // Auto, a mount that cannot bring the window home.
+        H s; s.SetMode(FollowHandoffMode::Auto);
+        in.altDeg = -1.0;   // altitude unknown
+        int got = 0;
+        for (int i = 0; i <= 29; ++i) { in.nowSec = i; in.offsetPx = 200.f; got |= s.Step(in); }
+        Check(!got, "29 s away from home is not struggling yet");
+        in.nowSec = 30.0; got = s.Step(in);
+        Check(got == H::kToWindow && s.LastWhy() == H::kWhyStruggle, "30 s without getting closer is");
+        H g; g.SetMode(FollowHandoffMode::Auto); got = 0;
+        for (int i = 0; i <= 60; ++i) {   // walking home, a tenth closer every 10 s
+            in.nowSec = i; in.offsetPx = 400.f * std::pow(0.88f, (float)(i / 10)); got |= g.Step(in);
+        }
+        Check(!got, "a mount walking it home keeps it");
+        for (int i = 31; i <= 330; ++i) { in.nowSec = i; s.Step(in); }
+        Check(!s.WindowHolds() && s.LastWhy() == H::kWhyRetry, "after five minutes the centre is tried again");
+
+        // PLANET LOCK off or FOLLOW disarmed: nothing to hand over.
+        H o; o.SetMode(FollowHandoffMode::Auto);
+        in.locked = false; in.altDeg = 80.0;
+        for (int i = 0; i <= 50; ++i) { in.nowSec = i; o.Step(in); }
+        Check(!o.WindowHolds(), "with PLANET LOCK off auto leaves it alone");
+        w.Step(H::In{20.0, false});
+        Check(w.Weight() == 1.0f && !w.WindowHolds(), "disarmed, at once back to the centre");
+        Check(ParseFollowHandoff("auto") == FollowHandoffMode::Auto &&
+              ParseFollowHandoff("Window") == FollowHandoffMode::Window &&
+              ParseFollowHandoff("") == FollowHandoffMode::Center &&
+              ParseFollowHandoff("x") == FollowHandoffMode::Center, "the setting reads back, center by default");
     }
 
     if (g_fail == 0) printf("PASS\n"); else printf("FAIL: %d\n", g_fail);
