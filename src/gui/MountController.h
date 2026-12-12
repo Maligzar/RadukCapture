@@ -67,6 +67,19 @@ public:
         m_onEmergencyStop = cb;
     }
     void SetParkCallback(std::function<void()> cb) { m_onPark = std::move(cb); }
+    // Phase 199.0: HOME drives back to where Quick Align left the mount,
+    // unwinding; SET HOME makes where it is now home. The work is the
+    // owner's (main.cpp), as for PARK.
+    void SetHomeCallback(std::function<void()> cb)    { m_onHome = std::move(cb); }
+    void SetSetHomeCallback(std::function<void()> cb) { m_onSetHome = std::move(cb); }
+    // HOME's state on its own button (HOME, HOMING..., AT HOME, HOME ?,
+    // HOME (unset)), rewritten only when it changes.
+    void SetHomeLabel(const std::wstring& text) {
+        if (!m_btnHome || text == m_homeLabel) return;
+        m_homeLabel = text;
+        SetWindowTextW(m_btnHome, text.c_str());
+        InvalidateRect(m_btnHome, nullptr, FALSE);
+    }
     // Phase 176.4: the alignment star nearest a position (J2000) that is
     // above minAltDeg now, for "ALIGN on a bright star near it" advice.
     // altOf(raH, decDeg) returns that star's altitude now.
@@ -280,6 +293,7 @@ private:
         ID_BTN_PARK,
         ID_LBL_RA, ID_LBL_DEC, ID_LBL_TRK,
         ID_BTN_LOCATE,
+        ID_BTN_HOME, ID_BTN_SET_HOME,   // phase 199.0
         // Align popup
         ID_ALIGN_LIST   = 200,
         ID_ALIGN_OK     = 201,
@@ -772,6 +786,14 @@ private:
         SetWindowTheme(m_btnPark, L"", L"");
         y += 28;
 
+        // Phase 199.0: HOME and SET HOME, a row of their own under PARK.
+        // HOME takes two thirds: it is the one pressed at the end of a night.
+        m_btnHome = MakeBtn(L"HOME (unset)", x, y, 2 * thirdW + 4, 24, ID_BTN_HOME);
+        SetWindowTheme(m_btnHome, L"", L"");
+        m_btnSetHome = MakeBtn(L"SET HOME", x + 2 * (thirdW + 4), y, w - 2 * (thirdW + 4), 24, ID_BTN_SET_HOME);
+        SetWindowTheme(m_btnSetHome, L"", L"");
+        y += 28;
+
         // Motion plot. Owner-drawn STATIC: at FINE rate a short press
         // moves the scope a few arcseconds, and without this there was no
         // way to tell a command that did nothing from one that did
@@ -1125,6 +1147,8 @@ private:
             // Dash command and the sky run all park the same way.
             case ID_BTN_PARK: if (self->m_onPark) self->m_onPark(); return 0;
             case ID_BTN_LOCATE: if (self->m_onLocate) self->m_onLocate(); return 0;
+            case ID_BTN_HOME:     if (self->m_onHome) self->m_onHome(); return 0;          // phase 199.0
+            case ID_BTN_SET_HOME: if (self->m_onSetHome) self->m_onSetHome(); return 0;
             }
             return 0;
         }
@@ -1256,6 +1280,8 @@ private:
         m_tips.Add(m_btnAlign, "mount.align");
         m_tips.Add(m_btnLocate, "mount.locate");
         m_tips.Add(m_btnPark, "mount.park");
+        m_tips.Add(m_btnHome, "mount.home");
+        m_tips.Add(m_btnSetHome, "mount.set_home");
         m_tips.Add(m_canvasMotion, "mount.motion");
     }
     HWND MakeBtn(const wchar_t* label, int x, int y, int w, int h, int id) {
@@ -1302,10 +1328,15 @@ private:
     HWND m_btnAlign = nullptr;
     HWND m_btnPark  = nullptr;
     std::wstring m_parkLabel = L"PARK";
+    HWND m_btnHome    = nullptr;   // phase 199.0
+    HWND m_btnSetHome = nullptr;
+    std::wstring m_homeLabel = L"HOME (unset)";
 
     std::function<void(int, int, bool, int)>                 m_onJog;
     std::function<void()>                                    m_onEmergencyStop;
     std::function<void()>                                    m_onPark;
+    std::function<void()>                                    m_onHome;      // phase 199.0
+    std::function<void()>                                    m_onSetHome;
     std::function<void()>                                    m_onLocate;
     std::function<void(const std::string&)>                  m_onHelp;    // phase 181
     Tooltips                                                 m_tips;      // phase 181

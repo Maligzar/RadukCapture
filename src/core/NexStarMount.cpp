@@ -355,6 +355,29 @@ bool NexStarMount::GetAltAz(double& altDegrees, double& azDegrees) {
     return true;
 }
 
+// Phase 199.0: the motor controllers' position counts, for HOME.
+//
+// AUX passthrough MC_GET_POSITION (0x01) to the azimuth (16) and altitude
+// (17) controllers: P 1 <dev> 1 0 0 0 3, answered with three bytes, the
+// 24-bit count big-endian, then '#'. A full turn is 2^24 counts. These are
+// the motors' own counts: an ALIGN or a sync changes what the hand control
+// CALLS a position, never the count, so a home kept in counts survives
+// both. Read-only; nothing here moves the mount.
+// UNVERIFIED(item 85): MC_GET_POSITION answers on this hand control, and a full turn is 2^24 counts
+bool NexStarMount::GetAxisPositions(double& azDeg, double& altDeg) {
+    unsigned char r[3] = {};
+    const char qAz[8]  = { 'P', 1, 16, 1, 0, 0, 0, 3 };
+    if (!SendCommandFixed(qAz, 8, r, 3)) return false;
+    const double az = ((r[0] << 16) | (r[1] << 8) | r[2]) / 16777216.0 * 360.0;
+    const char qAlt[8] = { 'P', 1, 17, 1, 0, 0, 0, 3 };
+    if (!SendCommandFixed(qAlt, 8, r, 3)) return false;
+    double alt = ((r[0] << 16) | (r[1] << 8) | r[2]) / 16777216.0 * 360.0;
+    if (alt > 180.0) alt -= 360.0;
+    azDeg = az;
+    altDeg = alt;
+    return true;
+}
+
 // ── GoTo ───────────────────────────────────────────────────────
 
 bool NexStarMount::GoToRADec(double raHours, double decDegrees) {
