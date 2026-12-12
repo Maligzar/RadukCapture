@@ -40,7 +40,7 @@
 //   FocusPresets=Jupiter:5:300,Saturn:12:350
 // (name:milliseconds:gain, comma separated). An override is still held
 // inside the target's range, and the log says when it was.
-// UNVERIFIED(item 92): each planet's focus preset gives a disc bright enough to focus on and short of clipping
+// UNVERIFIED(item 96): each planet's focus preset gives a disc bright enough to focus on and short of clipping
 // ============================================================
 
 #include <algorithm>
@@ -88,7 +88,7 @@ inline FocusPreset BuiltInFocusPreset(const std::string& name) {
     if (n == "uranus")  return P(15.0, 400, "10-20 ms with high gain (Sky at Night): the middle of it");
     if (n == "neptune") return P(20.0, 450, "10-20 ms with high gain (Sky at Night): the top of it, the dimmest planet");
     if (n == "moon")    return P(2.0,  100, "brilliant extended surface: short frames, low gain");
-    // UNVERIFIED(item 93): a magnitude 1-2 star at the Star preset gives an unclipped core that autofocus can measure
+    // UNVERIFIED(item 97): a magnitude 1-2 star at the Star preset gives an unclipped core that autofocus can measure
     if (n == "star")    return P(1.0,  150, "the Star profile's own setting: a magnitude 1-2 star's core at 20-40% of full scale at f/10, estimated, not measured");
     return FocusPreset{};
 }

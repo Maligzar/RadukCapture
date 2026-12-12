@@ -105,9 +105,29 @@ void PreviewStreamer::Submit(PreviewImage&& img) {
         std::lock_guard<std::mutex> lk(m_mutex);
         if (m_have) m_replaced.fetch_add(1);
         m_pending = std::move(img);
+        m_pendingIsRaw = false;
         m_have = true;
     }
     m_cv.notify_one();
+}
+
+bool PreviewStreamer::SubmitRaw(const uint8_t* data, int w, int h, int bitDepth, bool bayer) {
+    if (!data || w < 2 || h < 2 || (bitDepth != 8 && bitDepth != 16)) return false;
+    const size_t bytes = (size_t)w * (size_t)h * (bitDepth == 16 ? 2u : 1u);
+    // The copy is made outside the lock, so the thread is never held up
+    // by it; only the swap is inside.
+    std::vector<uint8_t> copy(data, data + bytes);
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        if (m_have) m_replaced.fetch_add(1);
+        m_raw.swap(copy);
+        m_rawW = w; m_rawH = h; m_rawDepth = bitDepth; m_rawBayer = bayer;
+        m_pending = PreviewImage{};
+        m_pendingIsRaw = true;
+        m_have = true;
+    }
+    m_cv.notify_one();
+    return true;   // `copy` now holds the replaced frame, freed here, outside the lock
 }
 
 void PreviewStreamer::Run() {
@@ -116,13 +136,24 @@ void PreviewStreamer::Run() {
     const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     for (;;) {
         PreviewImage img;
+        std::vector<uint8_t> raw;
+        int rw = 0, rh = 0, rd = 8;
+        bool rbayer = false, isRaw = false;
         {
             std::unique_lock<std::mutex> lk(m_mutex);
             m_cv.wait(lk, [&] { return m_stop || m_have; });
             if (m_stop) break;
-            img = std::move(m_pending);
+            isRaw = m_pendingIsRaw;
+            if (isRaw) {
+                raw.swap(m_raw);
+                rw = m_rawW; rh = m_rawH; rd = m_rawDepth; rbayer = m_rawBayer;
+            } else {
+                img = std::move(m_pending);
+            }
+            m_pendingIsRaw = false;
             m_have = false;
         }
+        if (isRaw && !DecimateFrame(raw.data(), rw, rh, rd, rbayer, img)) continue;
         std::vector<uint8_t> jpeg = EncodeJpeg(img);
         if (jpeg.empty()) continue;
         m_encoded.fetch_add(1);
