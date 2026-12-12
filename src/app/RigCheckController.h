@@ -632,16 +632,16 @@ private:
             BeginEafReturn(now);
             return;
         }
-        const int far = m_eafGuard + m_env.eafPastGuard;
-        int target = m_guardFrom + far;
-        if (m_eafMax > 0 && target > m_eafMax) target = m_guardFrom - far;
+        const int pastBy = m_eafGuard + m_env.eafPastGuard;
+        int target = m_guardFrom + pastBy;
+        if (m_eafMax > 0 && target > m_eafMax) target = m_guardFrom - pastBy;
         if (target < 0) {
             Check("guard", rc::Status::NotAvailable, "the focuser's range is too short to aim past the guard inside it");
             BeginEafReturn(now);
             return;
         }
         m_guardTarget = target;
-        m_stepText = "EAF: a GO TO " + std::to_string(far) + " steps away, past the guard of " + std::to_string(m_eafGuard) +
+        m_stepText = "EAF: a GO TO " + std::to_string(pastBy) + " steps away, past the guard of " + std::to_string(m_eafGuard) +
                      ", which must be refused";
         Go(E_GuardHold, now);
         if (m_h.moveFocuser && m_h.moveFocuser(target, m_guardWhy)) {
