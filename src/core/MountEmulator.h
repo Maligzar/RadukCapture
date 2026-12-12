@@ -118,6 +118,16 @@ public:
         return true;
     }
 
+    // Phase 199.0: in NexStar mode the encoders are the motor counts HOME
+    // keeps; otherwise there are none and HOME falls back to GetAltAz.
+    bool GetAxisPositions(double& azDeg, double& altDeg) override {
+        if (!m_connected || !m_nexstar) return false;
+        std::lock_guard<std::mutex> lk(m_mutex);
+        if (!m_nsValid) return false;
+        azDeg = m_nsAz; altDeg = m_nsAlt;
+        return true;
+    }
+
     bool GetAltAz(double& altDegrees, double& azDegrees) override {
         if (!m_connected) return false;
         // Phase 133.1: in NexStar mode the encoders ARE the state, so

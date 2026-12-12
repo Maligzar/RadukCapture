@@ -37,6 +37,14 @@ public:
     virtual bool GetRADec(double& raHours, double& decDegrees) = 0;
     virtual bool GetAltAz(double& altDegrees, double& azDegrees) = 0;
 
+    // Phase 199.0: the motor controllers' own position counts, in degrees
+    // (azimuth 0..360, altitude folded to -180..180). Not alt/az: an
+    // ALIGN or a sync changes what the hand control calls a position,
+    // never these, which is what HOME needs to find its way back. Their
+    // zero is wherever the motors were at power-on. False when the
+    // backend cannot read them; HOME then falls back to GetAltAz.
+    virtual bool GetAxisPositions(double& /*azDeg*/, double& /*altDeg*/) { return false; }
+
     // ── GoTo ───────────────────────────────────────────────────
     virtual bool GoToRADec(double raHours, double decDegrees) = 0;
     virtual bool IsSlewing() = 0;

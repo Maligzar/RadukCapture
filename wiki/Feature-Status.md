@@ -10,7 +10,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 2 |
 | Failed on the sky | 3 |
 | Rig-tested | 1 |
-| Emulator-tested | 55 |
+| Emulator-tested | 56 |
 | Written, untested | 32 |
 | Planned | 13 |
 
@@ -24,6 +24,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-06 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-06 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 2 |
 | 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Emulator-tested | NEW | gated 4 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested |  | gated 2 |
 | 194 | Focus by ear | Emulator-tested |  | gated 1 |

@@ -114,6 +114,10 @@ public:
         IMount* b = Backend();
         return b ? b->GetAltAz(altDegrees, azDegrees) : false;
     }
+    bool GetAxisPositions(double& azDeg, double& altDeg) override {   // phase 199.0
+        IMount* b = Backend();
+        return b ? b->GetAxisPositions(azDeg, altDeg) : false;
+    }
 
     // Called before every GoTo is sent, from whichever thread sends it.
     // The centroid tracker hangs off this (2026-11-12): while it guides

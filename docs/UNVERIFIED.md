@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-39 constants across 21 checklist items.
+42 constants across 22 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -151,3 +151,11 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `struct KeeperConfig {` |  | `src/core/FocusRefine.h` | focus on this tube follows the focuser's temperature closely enough for the keeper's prediction to help |
+
+## Item 85: HOME goes back the way it came
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kTolDeg` | `0.02` | `src/app/HomeController.h` | arrival tolerance, rates and the stall and wrong-way limits, on the real mount |
+| `kQuickAlignTolDeg` | `3.0` | `src/core/MountHome.h` | that the hand control reads alt 0 az 0 at the Quick Align start position |
+| `bool NexStarMount::GetAxisPositions(double& azDeg, double& altDeg) {` |  | `src/core/NexStarMount.cpp` | MC_GET_POSITION answers on this hand control, and a full turn is 2^24 counts |

@@ -113,6 +113,7 @@ public:
     // ── Position readout (returns cached value — never blocks) ──
     bool GetRADec(double& raHours, double& decDegrees) override;
     bool GetAltAz(double& altDegrees, double& azDegrees) override;
+    bool GetAxisPositions(double& azDeg, double& altDeg) override;   // phase 199.0
 
     // ── GoTo ───────────────────────────────────────────────────
     bool GoToRADec(double raHours, double decDegrees) override;

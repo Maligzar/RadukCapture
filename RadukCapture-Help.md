@@ -1043,6 +1043,37 @@ on; `T` now asks for on whenever the mode is not known.
   The button shows the state (3.3.45): **PARKING...** while it slews,
   **PARKED** once tracking is off, **PARK FAILED** (with the reason in a
   notice), or **PARK (unset)** when `SkyParkAltAz` is not set.
+- **HOME** and **SET HOME** (under PARK, phase 199.0, not yet tested on the
+  mount) — HOME turns the mount back to where Quick Align left it (tube level,
+  pointing north), so the app and the mount agree on where it points. It
+  goes back **the way it came**: the app counts every turn in azimuth, so
+  after the mount has turned 200 degrees one way, HOME turns 200 degrees back,
+  never the 160-degree short way, and the cables unwind. It counts with the
+  motor controllers' own position (which a sync or ALIGN does not move), or
+  with the hand control's alt/az if the mount gives no motor position. Home
+  is recorded by itself when the mount becomes aligned at the Quick Align
+  position; if it is aligned anywhere else, a notice asks you to set it.
+  **SET HOME** makes where the mount points now its home (asks first): use it
+  when the tube is level and pointing north but HOME stopped somewhere else.
+  The home and the turn count are saved (`mount_home.txt` in the data folder)
+  and come back after a restart if the mount is still aligned; losing the
+  alignment (a power cycle) drops the home. HOME drives both axes together,
+  fast when far and slowing to stop within 0.02 degrees, with tracking off,
+  and stops on STOP, ESC, a jog, a GoTo, or HOME pressed again. It gives up
+  and says why if an axis does not move, moves the wrong way twice, or the
+  position cannot be read. It refuses with the Sun up unless a solar session
+  is on, and asks first when the turn count may be a whole turn out (the
+  button reads **HOME ?**). The button reads **HOMING...**, **AT HOME**,
+  **HOME FAILED**, or **HOME (unset)**. At home, a notice says if the hand
+  control's position no longer matches the one recorded with home.
+  Every move after that is written down (phase 199.1): each jog, GoTo,
+  HOME, planet-lock drive or hand-control slew is one row in telemetry.db's
+  `mount_move` table, with where it started and ended in HOME's turn count,
+  what caused it (blank for the hand control), how far home was, and the
+  hand control's own reading, so the way back is on record even if the app
+  closes. Tracking's slow creep is a row every half degree. HOME setting,
+  dropping, starting and ending are rows too. The log gets a `[HOME]` line
+  for each. Writing never holds up a move or STOP.
 - **RA / Dec readout** — Live coordinates updated every 500ms.
 - **Motion plot** (bottom) — see below.
 
@@ -3328,6 +3359,8 @@ are drawn rather than made of controls.
 - `mount.align` **ALIGN**: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included. More: Mount Controller (Floating Panel)
 - `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. With no `SkyHorizon` set it keeps above 10 degrees (since 2026-12-06; before, it refused every point and stopped at once). If the target itself is outside those limits, LOCATE says so when pressed instead of starting. More: Mount Controller (Floating Panel)
 - `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
+- `mount.home` **HOME**: turns the mount back to where Quick Align left it, unwinding the cables the way it came. Press again to stop. More: Mount Controller (Floating Panel)
+- `mount.set_home` **SET HOME**: makes where the mount points now its home, for when the tube is level and pointing north but HOME stopped elsewhere. More: Mount Controller (Floating Panel)
 - `mount.motion` **Motion plot**: where the scope actually moved over the last ten seconds, and how fast. CAMERA uses the planet in the image; MOUNT means the planet is out of the frame. More: Motion plot (v1.2.1)
 
 ### RAIL AND TOOLBAR
