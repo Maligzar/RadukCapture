@@ -1797,3 +1797,10 @@ the bench already showed, so the night only has to confirm it. The plan is
     Press `8b`: the button reads `8b` lit and `16b` without the mark, and the
     next recording says nothing. Note the frame rate in each format at your
     usual crop, so the warning's "up to about twice" can be checked.
+94. **The control panel after scrolling and a layout change** (added
+    2026-12-12, not yet tested at the scope; REPORT 20261212_052859).
+    Indoors is fine. Scroll the right-hand control panel most of the way
+    down, then change the window's size, load a saved layout or move the
+    live view to its own window and back. Pass: every section is still
+    there, and scrolling back to the top shows the panel's first section.
+    Send a REPORT with screenshots if a section goes missing again.
