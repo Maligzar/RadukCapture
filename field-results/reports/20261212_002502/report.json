@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261212_002502","night":"20261211","app":"3.3.197","stage":"alpha","emulator":false,
+"description":"Plate solving taking a very long time and doe not seem to be working",
+"state":{
+ "target":"Procyon",
+ "profile":"Procyon",
+ "camera":"open",
+ "exposure":"21.54 ms, gain 251",
+ "frame":"3840x2160 8-bit",
+ "capture":"38.3 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"145496",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"OFF",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"9"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md"]
+}

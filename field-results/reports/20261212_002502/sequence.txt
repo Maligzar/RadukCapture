@@ -1,0 +1,151 @@
+00:05:37.931 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+00:05:37.933 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+00:05:37.933 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+00:05:37.933 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 66 steps at f/10.0 (269 um, mechanical estimate)
+00:05:37.933 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+00:05:37.933 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+00:05:37.933 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+00:05:38.137 [NexStarMount] Watchdog started (timeout=8000ms)
+00:05:38.146 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+00:05:38.489 [ALIGN] The mount was already aligned when the app started - an alignment from before; if the mount or tube moved since, power-cycle it and run Quick Align
+00:05:39.307 [READY] 6 ok, 0 warn, 0 fail, 1 unknown, 5 to check by hand
+00:05:39.350 [GUIDE] base rates: from the sky model (LockFeedForward=1)
+00:05:39.895 [SEEING] planet: too few frames (need 128)
+00:06:46.377 [CaptureThread] Stopped — 2993 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+00:16:31.798 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+00:16:31.838 [CaptureThread] Stopped — 25705 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+00:16:32.102 [ACQ] Centroid lost — resetting to Off
+00:16:50.413 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+00:16:50.432 [CaptureThread] Stopped — 3953 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+00:16:50.698 [ACQ] Centroid lost — resetting to Off
+00:17:19.923 [CaptureThread] Stopped — 6330 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+00:18:36.121 [SEEING] planet: seeing 4.91" (r0 2.3 cm, jitter 1.43" rms)
+00:18:41.131 [SEEING] planet: seeing 10.65" (r0 1.0 cm, jitter 2.73" rms)
+00:18:46.132 [SEEING] planet: seeing 12.01" (r0 0.9 cm, jitter 3.02" rms)
+00:18:47.715 [EAFFocuser] hand step +5000: at 150155, from 150155 -> 155155
+00:18:51.170 [SEEING] planet: seeing 13.82" (r0 0.8 cm, jitter 3.40" rms)
+00:18:56.182 [SEEING] planet: seeing 18.75" (r0 0.6 cm, jitter 4.38" rms)
+00:19:01.190 [SEEING] planet: seeing 18.75" (r0 0.6 cm, jitter 4.38" rms)
+00:19:04.173 [SEEING] planet: too few frames (need 128)
+00:19:13.289 [EAFFocuser] hand step +5000: at 155155, from 155155 -> 160155
+00:19:26.413 [EAFFocuser] hand step +5000: at 160155, from 160155 -> 165155
+00:19:48.027 [SEEING] planet: seeing 54.94" (r0 0.2 cm, jitter 10.72" rms)
+00:19:53.071 [SEEING] planet: seeing 52.13" (r0 0.2 cm, jitter 10.26" rms)
+00:19:56.090 [EAFFocuser] hand step +5000: at 165155, from 165155 -> 170155
+00:19:58.084 [SEEING] planet: seeing 88.86" (r0 0.1 cm, jitter 16.01" rms)
+00:19:59.462 [EAFFocuser] stopped at 166790
+00:20:00.755 [EAFFocuser] hand step -5000: at 166796, from 166796 -> 161796
+00:20:03.132 [SEEING] planet: seeing 122.50" (r0 0.1 cm, jitter 20.92" rms)
+00:20:08.149 [SEEING] planet: seeing 161.14" (r0 0.1 cm, jitter 26.29" rms)
+00:20:11.999 [EAFFocuser] hand step -5000: at 161796, from 161796 -> 156796
+00:20:13.150 [SEEING] planet: seeing 139.38" (r0 0.1 cm, jitter 23.29" rms)
+00:20:18.183 [SEEING] planet: seeing 155.57" (r0 0.1 cm, jitter 25.53" rms)
+00:20:23.207 [SEEING] planet: seeing 181.24" (r0 0.1 cm, jitter 28.99" rms)
+00:20:24.048 [EAFFocuser] hand step -5000: at 156796, from 156796 -> 151796
+00:20:28.233 [SEEING] planet: seeing 188.60" (r0 0.1 cm, jitter 29.97" rms)
+00:20:33.254 [SEEING] planet: seeing 185.49" (r0 0.1 cm, jitter 29.56" rms)
+00:20:35.746 [EAFFocuser] hand step -5000: at 151796, from 151796 -> 146796
+00:20:38.265 [SEEING] planet: seeing 188.75" (r0 0.1 cm, jitter 29.99" rms)
+00:20:43.289 [SEEING] planet: seeing 169.16" (r0 0.1 cm, jitter 27.37" rms)
+00:20:48.139 [EAFFocuser] hand step -100: at 146796, from 146796 -> 146696
+00:20:48.346 [SEEING] planet: seeing 168.96" (r0 0.1 cm, jitter 27.35" rms)
+00:20:48.951 [EAFFocuser] hand step -100: at 146696, from 146696 -> 146596
+00:20:49.795 [EAFFocuser] hand step -100: at 146596, from 146596 -> 146496
+00:20:51.193 [EAFFocuser] hand step -100: at 146496, from 146496 -> 146396
+00:20:51.897 [EAFFocuser] hand step -100: at 146396, from 146396 -> 146296
+00:20:52.505 [EAFFocuser] hand step -100: at 146296, from 146296 -> 146196
+00:20:53.381 [SEEING] planet: seeing 167.96" (r0 0.1 cm, jitter 27.21" rms)
+00:20:53.675 [EAFFocuser] hand step -100: at 146196, from 146196 -> 146096
+00:20:54.365 [EAFFocuser] hand step -100: at 146096, from 146096 -> 145996
+00:20:55.047 [EAFFocuser] hand step -100: at 145996, from 145996 -> 145896
+00:20:55.670 [EAFFocuser] hand step -100: at 145896, from 145896 -> 145796
+00:20:56.289 [EAFFocuser] hand step -100: at 145796, from 145796 -> 145696
+00:20:57.714 [EAFFocuser] hand step -100: at 145696, from 145696 -> 145596
+00:20:58.391 [SEEING] planet: seeing 165.42" (r0 0.1 cm, jitter 26.87" rms)
+00:20:59.075 [EAFFocuser] hand step -100: at 145596, from 145596 -> 145496
+00:21:03.399 [SEEING] planet: seeing 151.08" (r0 0.1 cm, jitter 24.91" rms)
+00:21:08.404 [SEEING] planet: seeing 140.93" (r0 0.1 cm, jitter 23.51" rms)
+00:21:13.444 [SEEING] planet: seeing 130.93" (r0 0.1 cm, jitter 22.11" rms)
+00:21:18.477 [SEEING] planet: seeing 123.37" (r0 0.1 cm, jitter 21.04" rms)
+00:21:23.494 [SEEING] planet: seeing 104.79" (r0 0.1 cm, jitter 18.37" rms)
+00:21:28.512 [SEEING] planet: seeing 85.37" (r0 0.1 cm, jitter 15.48" rms)
+00:21:33.540 [SEEING] planet: seeing 72.58" (r0 0.2 cm, jitter 13.52" rms)
+00:21:38.574 [SEEING] planet: seeing 61.57" (r0 0.2 cm, jitter 11.79" rms)
+00:21:43.611 [SEEING] planet: seeing 146.41" (r0 0.1 cm, jitter 24.27" rms)
+00:21:48.663 [SEEING] planet: seeing 147.56" (r0 0.1 cm, jitter 24.43" rms)
+00:21:53.668 [SEEING] planet: seeing 141.77" (r0 0.1 cm, jitter 23.63" rms)
+00:21:58.672 [SEEING] planet: seeing 128.66" (r0 0.1 cm, jitter 21.79" rms)
+00:22:00.761 [GUIDE] the frame changed (3840x2160): holding the rates and re-referencing
+00:22:01.347 [GUIDE] base rates from the sky model: az 15.66 alt 10.43 "/s at az 123.4 alt 46.7 (calibration had az 16.16 alt 12.03)
+00:22:01.348 [GUIDE] CENTERING err 196.8" (-910, 334 px)  axis err az 270.2 alt -50.3"  rates az 15.66+30.00 alt 10.43-9.43 "/s
+00:22:03.439 [GUIDE] CENTERING err 168.6" (-760, 335 px)  axis err az 232.0 alt -32.0"  rates az 15.67+30.00 alt 10.43-9.43 "/s
+00:22:03.704 [SEEING] planet: seeing 111.29" (r0 0.1 cm, jitter 19.31" rms)
+00:22:05.528 [GUIDE] CENTERING err 129.8" (-537, 347 px)  axis err az 176.4 alt -2.8"  rates az 15.67+30.00 alt 10.42-2.17 "/s
+00:22:07.679 [GUIDE] CENTERING err 96.4" (-309, 360 px)  axis err az 119.8 alt 26.9"  rates az 15.68+30.00 alt 10.42+14.64 "/s
+00:22:08.733 [SEEING] planet: seeing 127.21" (r0 0.1 cm, jitter 21.59" rms)
+00:22:09.769 [GUIDE] CENTERING err 49.9" (-134, 206 px)  axis err az 57.6 alt 20.7"  rates az 15.69+30.00 alt 10.42+14.19 "/s
+00:22:11.858 [GUIDE] CENTERING err 10.0" (-5, 49 px)  axis err az 6.8 alt 8.2"  rates az 15.70+7.32 alt 10.41+9.19 "/s
+00:22:13.772 [SEEING] planet: seeing 164.01" (r0 0.1 cm, jitter 26.68" rms)
+00:22:13.949 [GUIDE] CENTERING err 4.6" (14, -18 px)  axis err az -5.7 alt -1.4"  rates az 15.70+0.67 alt 10.41+4.59 "/s
+00:22:16.039 [GUIDE] CENTERING err 8.4" (6, -41 px)  axis err az -6.2 alt -6.6"  rates az 15.71-0.28 alt 10.41+1.49 "/s
+00:22:18.128 [GUIDE] CENTERING err 8.7" (-1, -43 px)  axis err az -4.5 alt -7.8"  rates az 15.71-0.07 alt 10.41+0.05 "/s
+00:22:18.788 [SEEING] planet: seeing 175.81" (r0 0.1 cm, jitter 28.27" rms)
+00:22:20.219 [GUIDE] CENTERING err 4.7" (2, -23 px)  axis err az -3.2 alt -3.8"  rates az 15.71+0.22 alt 10.41+1.49 "/s
+00:22:22.309 [GUIDE] CENTERING err 2.7" (-6, -12 px)  axis err az 0.3 alt -2.8"  rates az 15.72+1.90 alt 10.41+1.73 "/s
+00:22:23.800 [SEEING] planet: seeing 170.71" (r0 0.1 cm, jitter 27.58" rms)
+00:22:24.398 [GUIDE] LOCKED err 1.9" (-2, -9 px)  axis err az -0.4 alt -1.9"  rates az 15.72+1.58 alt 10.41+2.39 "/s
+00:22:26.499 [GUIDE] LOCKED err 2.1" (5, -9 px)  axis err az -2.4 alt -0.9"  rates az 15.72+0.86 alt 10.41+2.52 "/s
+00:22:28.598 [GUIDE] LOCKED err 1.1" (1, -5 px)  axis err az -0.9 alt -0.8"  rates az 15.73+1.16 alt 10.40+2.45 "/s
+00:22:28.800 [SEEING] planet: seeing 159.44" (r0 0.1 cm, jitter 26.06" rms)
+00:22:30.729 [GUIDE] LOCKED err 1.6" (1, -8 px)  axis err az -1.0 alt -1.3"  rates az 15.73+0.94 alt 10.40+2.25 "/s
+00:22:32.829 [GUIDE] LOCKED err 2.7" (-9, -10 px)  axis err az 1.2 alt -2.9"  rates az 15.73+1.63 alt 10.40+1.53 "/s
+00:22:33.831 [SEEING] planet: seeing 154.17" (r0 0.1 cm, jitter 25.34" rms)
+00:22:34.929 [GUIDE] LOCKED err 0.8" (-1, -4 px)  axis err az -0.3 alt -0.7"  rates az 15.74+1.25 alt 10.40+1.94 "/s
+00:22:37.029 [GUIDE] LOCKED err 1.3" (-1, -6 px)  axis err az -0.6 alt -1.2"  rates az 15.74+1.04 alt 10.40+1.70 "/s
+00:22:38.860 [SEEING] planet: seeing 156.81" (r0 0.1 cm, jitter 25.70" rms)
+00:22:39.130 [GUIDE] LOCKED err 0.3" (1, -1 px)  axis err az 0.0 alt 0.0"  rates az 15.74+1.06 alt 10.40+2.01 "/s
+00:22:41.230 [GUIDE] LOCKED err 1.2" (-5, 2 px)  axis err az 1.6 alt -0.2"  rates az 15.75+1.68 alt 10.40+1.91 "/s
+00:22:43.329 [GUIDE] LOCKED err 1.0" (-1, 5 px)  axis err az 0.9 alt 0.7"  rates az 15.75+1.49 alt 10.40+2.20 "/s
+00:22:43.878 [SEEING] planet: seeing 159.51" (r0 0.1 cm, jitter 26.07" rms)
+00:22:45.430 [GUIDE] LOCKED err 3.4" (-1, 17 px)  axis err az 2.2 alt 2.8"  rates az 15.76+2.09 alt 10.40+3.07 "/s
+00:22:47.529 [GUIDE] LOCKED err 0.5" (-0, 2 px)  axis err az 0.0 alt 0.0"  rates az 15.76+1.53 alt 10.39+2.36 "/s
+00:22:48.915 [SEEING] planet: seeing 169.04" (r0 0.1 cm, jitter 27.36" rms)
+00:22:49.689 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 15.76+1.52 alt 10.39+2.37 "/s
+00:22:51.790 [GUIDE] LOCKED err 2.2" (-6, -9 px)  axis err az 0.4 alt -2.3"  rates az 15.77+1.56 alt 10.39+1.50 "/s
+00:22:53.889 [GUIDE] LOCKED err 2.1" (-5, -9 px)  axis err az 0.4 alt -2.2"  rates az 15.77+1.63 alt 10.39+1.24 "/s
+00:22:53.971 [SEEING] planet: seeing 182.67" (r0 0.1 cm, jitter 29.18" rms)
+00:22:55.990 [GUIDE] LOCKED err 1.5" (1, -7 px)  axis err az -1.0 alt -1.2"  rates az 15.77+1.15 alt 10.39+1.38 "/s
+00:22:56.292 [ALIGN] One-point align on Procyon (RA=7.6553h Dec=5.2250)
+00:22:56.830 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+00:22:56.831 [GUIDE] hand control tracking restored (ALT-AZ): acquisition reset
+00:22:57.296 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+00:22:57.296 [ALIGN] sync=ok tracking=ALT-AZ sent, confirming
+00:22:57.395 [SEEING] planet: too few frames (need 128)
+00:23:07.446 [SEEING] planet: seeing 1.78" (r0 6.2 cm, jitter 0.62" rms); shake at 0.6 Hz, 0.33" rms, left out
+00:23:12.512 [SEEING] planet: seeing 1.93" (r0 5.8 cm, jitter 0.66" rms)
+00:23:17.548 [SEEING] planet: seeing 2.59" (r0 4.3 cm, jitter 0.84" rms)
+00:23:22.569 [SEEING] planet: seeing 2.36" (r0 4.7 cm, jitter 0.78" rms)
+00:23:27.602 [SEEING] planet: seeing 3.39" (r0 3.3 cm, jitter 1.05" rms)
+00:23:32.614 [SEEING] planet: seeing 3.03" (r0 3.7 cm, jitter 0.96" rms)
+00:23:37.631 [SEEING] planet: seeing 3.31" (r0 3.4 cm, jitter 1.03" rms)
+00:23:42.665 [SEEING] planet: seeing 3.50" (r0 3.2 cm, jitter 1.08" rms)
+00:23:47.698 [SEEING] planet: seeing 4.55" (r0 2.4 cm, jitter 1.34" rms)
+00:23:52.751 [SEEING] planet: seeing 5.04" (r0 2.2 cm, jitter 1.46" rms)
+00:23:57.782 [SEEING] planet: seeing 5.31" (r0 2.1 cm, jitter 1.53" rms)
+00:23:59.996 [GUIDE] after the hand-back the mount held (4" in a minute)
+00:24:02.807 [SEEING] planet: seeing 6.22" (r0 1.8 cm, jitter 1.75" rms)
+00:24:07.843 [SEEING] planet: seeing 5.57" (r0 2.0 cm, jitter 1.59" rms)
+00:24:12.856 [SEEING] planet: seeing 5.31" (r0 2.1 cm, jitter 1.53" rms)
+00:24:17.887 [SEEING] planet: seeing 5.81" (r0 1.9 cm, jitter 1.65" rms)
+00:24:22.907 [SEEING] planet: seeing 6.06" (r0 1.8 cm, jitter 1.71" rms)
+00:24:27.949 [SEEING] planet: seeing 7.16" (r0 1.6 cm, jitter 1.96" rms)
+00:24:32.976 [SEEING] planet: seeing 13.33" (r0 0.8 cm, jitter 3.29" rms)
+00:24:37.883 [REPORT] opened from the REPORT button
+00:24:37.890 [REPORT] window shown at 640,220 (640x640)
+00:24:37.987 [SEEING] planet: seeing 18.20" (r0 0.6 cm, jitter 4.27" rms)
+00:24:42.999 [SEEING] planet: seeing 25.58" (r0 0.4 cm, jitter 5.67" rms)
+00:24:48.000 [SEEING] planet: seeing 30.11" (r0 0.4 cm, jitter 6.50" rms)
+00:24:53.037 [SEEING] planet: seeing 31.19" (r0 0.4 cm, jitter 6.69" rms)
+00:24:58.052 [SEEING] planet: seeing 28.66" (r0 0.4 cm, jitter 6.23" rms)
+00:25:03.066 [REPORT] 20261212_002502: saved to D:\RadukCapture\reports\20261212_002502 (0 feature mark(s)); pushing to GitHub as report/20261212_002502
+00:25:03.073 [SEEING] planet: seeing 23.58" (r0 0.5 cm, jitter 5.30" rms)
