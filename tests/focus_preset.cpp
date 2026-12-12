@@ -2,7 +2,8 @@
 //  2026-12-12: the exposure autofocus focuses at (profiles/FocusPreset.h)
 //
 //    1. All seven viewable planets and the Moon have a preset, each inside
-//       its target range; a star or a deep-sky object has none.
+//       its target range; the Star profile has one too (2026-12-12);
+//       a deep-sky object has none.
 //    2. rig.ini FocusPresets overrides one body, case-insensitive, and a
 //       figure outside the range is held to it, with a note.
 //    3. A malformed entry is ignored with a note; the built-in stands.
@@ -34,7 +35,21 @@ int main() {
               p.gain >= r.gainMin && p.gain <= r.gainMax,
               std::string(b) + ": a preset inside its range, with its basis", d);
     }
-    Check(!FocusPresetFor("Vega", "star", "").known, "a star has no planet preset");
+    {
+        const FocusPreset v = FocusPresetFor("Vega", "star", "");
+        Check(v.known && v.exposureMs == 1.0 && v.gain == 150, "any star profile takes the Star preset");
+        const FocusPreset vo = FocusPresetFor("Vega", "star", "Star:3:200");
+        Check(vo.known && vo.exposureMs == 3.0 && vo.gain == 200, "and the Star override");
+        const FocusPreset vn = FocusPresetFor("Vega", "star", "Star:3:200,Vega:2:100");
+        Check(vn.known && vn.exposureMs == 2.0 && vn.gain == 100, "its own name's override wins");
+    }
+    {
+        const FocusPreset st = FocusPresetFor("Star", "star", "");
+        Check(st.known && st.exposureMs == 1.0 && st.gain == 150 && st.note.empty(),
+              "the Star profile: its own 1 ms at gain 150, inside the star range");
+        const FocusPreset so = FocusPresetFor("Star", "star", "Star:4:250");
+        Check(so.known && so.exposureMs == 4.0 && so.gain == 250, "FocusPresets=Star:4:250 overrides it");
+    }
     Check(!FocusPresetFor("M13", "dso", "").known, "a deep-sky object has none");
 
     FocusPreset j = FocusPresetFor("Jupiter", "planet", "Saturn:15:400, jupiter : 6 : 320");

@@ -11879,6 +11879,12 @@ static int RunApp(bool useEmulator) {
         // Phase 145.2: during autofocus's fine pass, score the newest raw
         // frame on the edge metric, up to 30 times a second, over a region
         // whose size is fixed for the run. Phase 153.0: in AppCore.
+        // 2026-12-12: on a star profile it scores the star's half-flux
+        // diameter instead; the feed takes this once per run.
+        {
+            const TargetProfile* afp = profiles.Active();
+            core.SetAutofocusStarTarget(afp && afp->targetType == "star");
+        }
         core.FeedAutofocusFrame(frame, lastAnalysis);
         // Phase 161.1: a finished sweep's messages, on this thread.
         core.afCtl.Deliver();

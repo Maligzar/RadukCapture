@@ -1781,9 +1781,17 @@ modes because they looked worse, that was why, and it is fixed.
 AUTO FOCUS sets the target's standard exposure and gain before the first
 measurement and holds it for the whole run, so the brightness cannot
 change part way through. Auto-exposure changes nothing while focus runs,
-and goes back to how it was afterwards. A star, a deep-sky object or a
-target with no standard figure still settles auto-exposure first, as
-before. Not yet sky tested (clear-night item 96).
+and goes back to how it was afterwards. A deep-sky object or a target
+with no standard figure still settles auto-exposure first, as before.
+Not yet sky tested (clear-night item 96).
+
+**On a star.** Load the Star profile and centre a bright star,
+magnitude 1 to 2. AUTO FOCUS sets 1 ms at gain 150, which keeps the
+star's core from clipping, and the final fine pass measures how small the
+star is (its half-flux diameter) instead of how sharp a planet's edge is,
+since a star has no edge. A fainter star needs a longer exposure through
+`FocusPresets=Star:ms:gain`. For a deep-sky object, focus on a bright
+star near it first. Not yet sky tested (clear-night item 97).
 
 | Target | Exposure | Gain | Where it comes from |
 |---|---|---|---|
@@ -1795,6 +1803,7 @@ before. Not yet sky tested (clear-night item 96).
 | Uranus | 15 ms | 400 | 10-20 ms with high gain (Sky at Night) |
 | Neptune | 20 ms | 450 | 10-20 ms with high gain (Sky at Night), the dimmest |
 | Moon | 2 ms | 100 | brilliant extended surface |
+| Star | 1 ms | 150 | the Star profile's own setting: a magnitude 1-2 star's core at 20-40% of full scale; estimated, not measured |
 
 Change any of them in rig.ini with `FocusPresets`, for example
 `FocusPresets=Jupiter:6:320,Saturn:14:350` (name, milliseconds, gain).
@@ -3550,7 +3559,7 @@ are drawn rather than made of controls.
 - `panel.focus_stop` **STOP**: stops the focuser. More: FOCUSER
 - `panel.focus_target` **MOVE TO**: a focuser position to go to. Press GO TO to send it. More: FOCUSER
 - `panel.focus_goto` **GO TO**: moves the focuser to the position typed beside it. More: FOCUSER
-- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet or the Moon it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. More: Autofocus Routine
+- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet, the Moon or a star it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. More: Autofocus Routine
 - `panel.mount_ctrl` **MOUNT CTRL**: opens the floating MOUNT CONTROL window. More: TELESCOPE
 - `panel.cables` **CABLES OK**: press after dressing the cables; the cord-wrap count starts again from here. More: Cord wrap
 - `panel.rig_setup` **SETUP**: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter. More: TELESCOPE

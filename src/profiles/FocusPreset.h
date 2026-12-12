@@ -16,7 +16,16 @@
 //
 // So for a named body autofocus now sets this exposure and gain, turns
 // auto-exposure's hands off, and focuses at it. A target with no preset
-// here (a star, a deep-sky object, an unnamed planet) settles AE as before.
+// here (a deep-sky object, an unnamed planet) settles AE as before.
+//
+// 2026-12-12, star focus (the owner chose it after the planets): the Star
+// profile has a preset too, its own 1 ms at gain 150, which puts a
+// magnitude 1-2 star's core at about 20-40% of full scale on this f/10
+// rig, the profile's histogram aim, so the core never clips while HFD is
+// measured. That figure is an estimate from photon counts, not a
+// measurement; it is marked so. A fainter star wants FocusPresets=Star:..
+// and a brighter one may clip. The fine pass on a star scores its
+// half-flux diameter, not the edge metric (app/AutofocusFeed.h).
 //
 // Each preset sits inside the target's automation range (TargetRanges.h),
 // which is where the sources are: BAA Winchester Weekend 2025 (Jupiter,
@@ -79,6 +88,8 @@ inline FocusPreset BuiltInFocusPreset(const std::string& name) {
     if (n == "uranus")  return P(15.0, 400, "10-20 ms with high gain (Sky at Night): the middle of it");
     if (n == "neptune") return P(20.0, 450, "10-20 ms with high gain (Sky at Night): the top of it, the dimmest planet");
     if (n == "moon")    return P(2.0,  100, "brilliant extended surface: short frames, low gain");
+    // UNVERIFIED(item 97): a magnitude 1-2 star at the Star preset gives an unclipped core that autofocus can measure
+    if (n == "star")    return P(1.0,  150, "the Star profile's own setting: a magnitude 1-2 star's core at 20-40% of full scale at f/10, estimated, not measured");
     return FocusPreset{};
 }
 
@@ -119,8 +130,14 @@ inline bool PresetOverride(const std::string& text, const std::string& name,
 inline FocusPreset FocusPresetFor(const std::string& name, const std::string& targetType,
                                   const std::string& overrides) {
     FocusPreset p = BuiltInFocusPreset(name);
+    // 2026-12-12: any star profile, whatever its name, takes the Star
+    // preset and the Star override unless it has its own.
+    if (!p.known && targetType == "star") p = BuiltInFocusPreset("star");
     double ms = 0.0; int g = 0; std::string problem;
-    if (PresetOverride(overrides, name, ms, g, problem)) {
+    bool over = PresetOverride(overrides, name, ms, g, problem);
+    if (!over && problem.empty() && targetType == "star" && detail::Lower(name) != "star")
+        over = PresetOverride(overrides, "Star", ms, g, problem);
+    if (over) {
         p.known = true; p.exposureMs = ms; p.gain = g;
         p.basis = "FocusPresets in rig.ini";
     } else if (!problem.empty()) {
