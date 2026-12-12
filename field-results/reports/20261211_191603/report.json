@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261211_191603","night":"20261211","app":"3.3.192","stage":"alpha","emulator":false,
+"description":"Resulted in a worse focus",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"20.00 ms, gain 338",
+ "frame":"640x480 8-bit",
+ "capture":"49.8 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"auto",
+ "focuser":"154024",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"9"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","autorun_20261211_183203.txt","autorun_20261211_191132.txt"]
+}
