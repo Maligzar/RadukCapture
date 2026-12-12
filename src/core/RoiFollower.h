@@ -458,8 +458,8 @@ private:
     // The window has stayed away from home, without getting closer, for
     // kStruggleSec. Closer means a tenth nearer than the last best.
     bool Struggling(const In& in) {
-        const float far = (float)std::max(32, in.frameW / 10);
-        if (in.offsetPx < far) {
+        const float farPx = (float)std::max(32, in.frameW / 10);
+        if (in.offsetPx < farPx) {
             m_struggleRef = 0.f; m_struggleSince = in.nowSec;
             return false;
         }
