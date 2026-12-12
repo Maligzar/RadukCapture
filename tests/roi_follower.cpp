@@ -220,6 +220,73 @@ int main() {
         Check(refused.OffsetX() == 0, "a move the SDK refuses is not counted");
     }
 
+    // ── Phase 202.0: following without the lock ───────────────
+    {
+        // enabled, gaveUp, camOpen, cropped, locked, measuring, slewing
+        Check(FollowWanted(true, false, true, true, true,  false, false) == FollowUse::WithMount,
+              "LOCKED on a crop: with the mount, as before");
+        Check(FollowWanted(true, false, true, true, false, false, false) == FollowUse::Free,
+              "nothing guiding (SEARCHING, OFF, a hand-back): free");
+        Check(FollowWanted(true, false, true, true, false, true,  false) == FollowUse::None,
+              "CALIBRATING or CENTERING: never");
+        Check(FollowWanted(true, false, true, true, false, false, true) == FollowUse::None,
+              "mid-GoTo: never free");
+        Check(FollowWanted(false, false, true, true, true, false, false) == FollowUse::None &&
+              FollowWanted(true, true, true, true, true, false, false) == FollowUse::None &&
+              FollowWanted(true, false, false, true, true, false, false) == FollowUse::None &&
+              FollowWanted(true, false, true, false, true, false, false) == FollowUse::None,
+              "off, given up, no camera or a full frame: never");
+        Check(GoToInFlight(100.0, 0.0, 150.0) && !GoToInFlight(100.0, 160.0, 170.0) &&
+              !GoToInFlight(0.0, 0.0, 10.0) && !GoToInFlight(100.0, 0.0, 100.0 + kGoToMaxSec),
+              "a GoTo is in flight from start to arrival, and five minutes at most");
+        Check(FollowEdgeRoomPx(1600, 840, 640, 480, 3840, 2160) == 840,
+              "room to the edge: the nearer side of either axis");
+        Check(FollowEdgeRoomPx(3200, 840, 640, 480, 3840, 2160) == 0 &&
+              FollowEdgeRoomPx(0, 840, 640, 480, 3840, 2160) == 0,
+              "against either edge: none");
+        Check(FollowEdgeRoomPx(1600, 0, 640, 2160, 3840, 2160) == 1600,
+              "an axis the crop already spans is left out");
+        Check(FollowEdgeRoomPx(0, 0, 3840, 2160, 3840, 2160) == 0, "a full frame has no room");
+        FollowEdgeWatch w;
+        const bool first = w.Update(50), again = w.Update(40), mid = w.Update(120), back = w.Update(170),
+                   next = w.Update(60);
+        Check(first && !again && !mid && !back && next,
+              "the edge warning: once on the way in, again only after the room came back");
+    }
+    {
+        // 2026-12-12 after 04:56: the lock handed back at the meridian and
+        // the hand control's tracking let Jupiter walk about 1 px/s (298 px
+        // in five minutes). Free following holds it on the crop; when the
+        // window runs out of room the warning comes before the planet
+        // leaves the frame.
+        Sim s;
+        RoiFollower f;
+        f.Arm(s.shownX, s.shownY, s.w, s.h, s.sensorW, s.sensorH);
+        FollowEdgeWatch w;
+        bool heldBeforeEdge = true, warned = false, warnedInFrame = false;
+        double worst = 0;
+        int warnFrame = -1, lostFrame = -1;
+        const int fps = 200;
+        for (int i = 0; i < fps * 60 * 30; ++i) {   // half an hour
+            s.Step(1.0 / fps, 0.25 / fps);
+            const int room = FollowEdgeRoomPx(f.OriginX(), f.OriginY(), s.w, s.h, s.sensorW, s.sensorH);
+            if (w.Update(room) && !warned) { warned = true; warnFrame = i; warnedInFrame = s.InFrame(); }
+            if (!s.InFrame() && lostFrame < 0) lostFrame = i;
+            if (!warned) {
+                heldBeforeEdge = heldBeforeEdge && s.InFrame();
+                worst = (std::max)(worst, (double)std::hypot(s.Cx() - 320.0f, s.Cy() - 240.0f));
+            }
+            const auto m = f.Update(s.Cx(), s.Cy(), s.InFrame());
+            if (m.move) s.Command(m.x, m.y);
+        }
+        printf("        free: worst %.0f px off centre until the edge; warned at %.1f min, out of frame at %.1f min\n",
+               worst, warnFrame / (double)fps / 60.0, lostFrame < 0 ? -1.0 : lostFrame / (double)fps / 60.0);
+        Check(heldBeforeEdge && worst < 80.0, "free following holds a 1 px/s drift near centre until the edge");
+        Check(warned && warnedInFrame && warnFrame > fps * 60 * 20,
+              "the warning comes after more than 20 minutes, with the planet still in frame");
+        Check(lostFrame < 0 || lostFrame > warnFrame, "and before the planet leaves the frame");
+    }
+
     if (g_fail == 0) printf("PASS\n"); else printf("FAIL: %d\n", g_fail);
     return g_fail == 0 ? 0 : 1;
 }

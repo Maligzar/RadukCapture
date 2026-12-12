@@ -185,7 +185,7 @@ inline constexpr Tip kTips[] = {
     {"tb.dash", "DASH: opens the browser dashboard, already signed in.", "The browser dashboard (remote monitoring)"},
     {"tb.derot", "DEROT: what happens at the derotation window, the time before rotation blurs detail: WARN warns, STOP ends the recording.", "Toolbar (top strip)"},
     {"tb.exit", "EXIT: closes the app safely; asks first if a recording is running.", "Toolbar (top strip)"},
-    {"tb.follow", "FOLLOW: moves the crop on the sensor to hold a locked target, while the mount slowly brings it back.", "Toolbar (top strip)"},
+    {"tb.follow", "FOLLOW: moves the crop on the sensor to hold the target, locked or not; when locked the mount slowly brings it back.", "Toolbar (top strip)"},
     {"tb.frame", "FRAME: a framing shot, a boosted few-second preview to find a faint target. Shift+S.", "Framing shot (`Shift+S`, or the `[FRAME]` button)"},
     {"tb.ghost", "GHOST: the ghost display effect, a short stack of recent frames on the preview.", "Toolbar (top strip)"},
     {"tb.goto", "GOTO: opens the GoTo panel, to pick a target and slew to it. Key G.", "GoTo Panel (`G` key)"},

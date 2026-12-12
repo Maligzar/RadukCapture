@@ -202,6 +202,76 @@ private:
 // The follower between its two threads. OnFrame runs on the capture
 // thread; everything else on the render loop. Disarmed, OnFrame is one
 // relaxed load, so the path nobody asked for costs nothing.
+// ── Phase 202.0: following without the lock ───────────────────
+//
+// 2026-12-12, 04:56 at the scope: PLANET LOCK gave up at Jupiter's
+// meridian crossing (69.5 deg) and handed tracking back to the hand
+// control. The mount then held the planet to a slow drift, but following
+// ran only while LOCKED, so nothing kept it on the crop and the planet
+// walked 298 px off its spot over the next five minutes of recording.
+//
+// Following needs no mount. The window can hold the planet whenever a
+// disc is on the crop, so it now follows in two ways:
+//   WithMount  LOCKED, as phase 107: the tracker is fed the centroid plus
+//              the window's offset and walks the window back to home.
+//   Free       nothing is guiding (SEARCHING, OFF, or after a hand-back):
+//              the window alone holds the planet, and room on the sensor
+//              is what limits it.
+// Never while CALIBRATING or CENTERING: those measure how the image moves
+// when the mount moves, and a moving window would corrupt that. Never free
+// during a GoTo either: the window would chase a streak to the sensor's
+// edge and be left there when the mount arrives.
+enum class FollowUse : int { None, WithMount, Free };
+
+inline const char* FollowUseName(FollowUse u) {
+    switch (u) { case FollowUse::WithMount: return "with the mount"; case FollowUse::Free: return "free"; default: return "off"; }
+}
+
+inline FollowUse FollowWanted(bool enabled, bool gaveUp, bool camOpen, bool cropped,
+                              bool locked, bool mountMeasuring, bool slewing) {
+    if (!enabled || gaveUp || !camOpen || !cropped) return FollowUse::None;
+    if (locked) return FollowUse::WithMount;
+    if (mountMeasuring || slewing) return FollowUse::None;
+    return FollowUse::Free;
+}
+
+// A GoTo in flight, from its start to its arrival. A GoTo that is
+// cancelled may never report arrival, so it counts for kGoToMaxSec at most.
+inline constexpr double kGoToMaxSec = 300.0;
+inline bool GoToInFlight(double startedSec, double arrivedSec, double nowSec) {
+    if (!(startedSec > 0.0) || arrivedSec >= startedSec) return false;
+    return nowSec - startedSec < kGoToMaxSec;
+}
+
+// The window's room to the nearest sensor edge, in pixels. When free
+// following runs out of room the planet leaves the crop with it; the
+// caller warns once, below kFollowEdgeWarnPx, so the mount can bring it
+// back (LOCK, or the hand control).
+inline constexpr int kFollowEdgeWarnPx  = 64;
+inline constexpr int kFollowEdgeClearPx = 160;   // and warns again only after this much room
+inline int FollowEdgeRoomPx(int originX, int originY, int frameW, int frameH,
+                            int sensorW, int sensorH) {
+    // An axis the crop already spans has no room to lose, so it is left
+    // out; a crop that spans both has none at all.
+    const int maxX = (std::max)(sensorW - frameW, 0), maxY = (std::max)(sensorH - frameH, 0);
+    if (maxX == 0 && maxY == 0) return 0;
+    int r = 1 << 30;
+    if (maxX > 0) r = (std::min)(r, (std::min)(originX, maxX - originX));
+    if (maxY > 0) r = (std::min)(r, (std::min)(originY, maxY - originY));
+    return (std::max)(r, 0);
+}
+
+// Whether to warn now: once on the way in, again only after the room has
+// come back past kFollowEdgeClearPx.
+struct FollowEdgeWatch {
+    bool warned = false;
+    bool Update(int roomPx) {
+        if (!warned && roomPx < kFollowEdgeWarnPx) { warned = true; return true; }
+        if (warned && roomPx > kFollowEdgeClearPx) warned = false;
+        return false;
+    }
+};
+
 class RoiFollowLink {
 public:
     static constexpr int kStride = 4;

@@ -1724,3 +1724,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     a jog on a second run: the mount must stop at once and not move
     again. Send a REPORT with the `[RIGCHECK]` lines and
     `field-results\<night>\rigcheck-<time>.json`.
+88. **FOLLOW without the lock** (202.0, added 2026-12-12, not yet tested at
+    the scope). Turn `[FOLLOW]` on, with a 640x480 crop on a planet. Before
+    pressing LOCK: the log gets `[FOLLOW] free: nothing is guiding` and the
+    planet stays near the crop's centre as the mount drifts. Press LOCK:
+    the window holds still through CALIBRATING and CENTERING, then
+    `[FOLLOW] with the mount`. If the lock hands back (as at the meridian
+    on 2026-12-12), `[FOLLOW] free` comes back at once and recording stays
+    centred. Pass: no recording starts more than 60 px from centre while
+    free. If the window reaches the edge, the bar warns once and the log
+    has `[FOLLOW] free: N px from the sensor's edge`. Send a REPORT with the
+    `[FOLLOW]` lines.

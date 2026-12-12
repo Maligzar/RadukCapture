@@ -1190,6 +1190,9 @@ static int RunApp(bool useEmulator) {
     bool followGaveUp = false;   // Phase 107: until the button is pressed again
     raduk::core::RoiFollowLink::Mode followMode =
         raduk::core::RoiFollowLink::Mode::Unknown;   // Phase 109: what was last logged
+    raduk::core::FollowUse followUse = raduk::core::FollowUse::None;   // Phase 202.0: what was last logged
+    raduk::core::FollowEdgeWatch followEdge;                           // Phase 202.0: the edge warning, once
+    std::atomic<double> followGoToStart{0.0}, followGoToArrive{0.0};    // Phase 202.0: no free following mid-GoTo
     int roiStartX = ((cam.MaxWidth()  - roiWidth)  / 2 / 8) * 8;
     int roiStartY = ((cam.MaxHeight() - roiHeight) / 2 / 2) * 2;
     // Phase 88: last session's values, falling back to the old
@@ -2592,6 +2595,7 @@ static int RunApp(bool useEmulator) {
         }
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
+        followGoToStart = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.0
         recordPointing("goto", name, ra, dec);
         // Phase 176.4: a target far from every model point is where the
         // model extrapolates. Say so, and name a bright star near it.
@@ -2657,6 +2661,7 @@ static int RunApp(bool useEmulator) {
         Log("[GOTO] Slew to '%s' complete — starting acquisition in 3s\n",
             target.c_str());
         if (lastGoTo.valid) recordPointing("arrive", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);   // 176.0
+        followGoToArrive = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.0
         { std::lock_guard<std::mutex> lk(gotoMissMx); gotoMiss.GoToComplete(target, gotoMissNow()); }
         slog.Mount("GoTo complete: %s — acquisition armed", target.c_str());
 
@@ -11913,14 +11918,30 @@ static int RunApp(bool useEmulator) {
                         lastAnalysis.sharpnessPct, lastAnalysis.highlightDN);
         }
 
-        // Phase 107: following runs only while LOCKED, on a crop.
-        // Calibration measures how the image moves, so a moving window
-        // would corrupt it, and a full-sensor frame has nowhere to go.
+        // Phase 107: following runs on a crop (a full-sensor frame has
+        // nowhere to go). Phase 202.0: not only while LOCKED. With
+        // nothing guiding (SEARCHING, OFF, after a hand-back) the window
+        // holds the planet alone. Never while CALIBRATING or CENTERING:
+        // they measure how the image moves, and a moving window would
+        // corrupt that.
         {
-            const bool want = raduk::core::RigConfig::Get().roiFollow &&
-                              !followGaveUp && cam.IsOpen() &&
-                              tracker.Stage() == raduk::core::AcquisitionStage::Locked &&
-                              (roiWidth < cam.MaxWidth() || roiHeight < cam.MaxHeight());
+            const auto stg = tracker.Stage();
+            const auto use = raduk::core::FollowWanted(
+                raduk::core::RigConfig::Get().roiFollow, followGaveUp, cam.IsOpen(),
+                roiWidth < cam.MaxWidth() || roiHeight < cam.MaxHeight(),
+                stg == raduk::core::AcquisitionStage::Locked,
+                stg == raduk::core::AcquisitionStage::Calibrating ||
+                    stg == raduk::core::AcquisitionStage::Centering,
+                raduk::core::GoToInFlight(followGoToStart.load(), followGoToArrive.load(),
+                    std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count()));
+            const bool want = use != raduk::core::FollowUse::None;
+            if (want && use != followUse) {
+                if (use == raduk::core::FollowUse::Free)
+                    Log("[FOLLOW] free: nothing is guiding, the window holds the planet alone\n");
+                else
+                    Log("[FOLLOW] with the mount: the lock walks the window back\n");
+            }
+            followUse = use;
             if (roiFollow.Armed()) {
                 roiStartX = roiFollow.OriginX();
                 roiStartY = roiFollow.OriginY();
@@ -11948,6 +11969,20 @@ static int RunApp(bool useEmulator) {
                     notifBar.NotifyInfo(L"Following the surface - the target fills the frame");
                 } else if (mode == raduk::core::RoiFollowLink::Mode::Disc) {
                     Log("[FOLLOW] following the disc\n");
+                }
+            }
+            // Phase 202.0: free following ends at the sensor's edge. Say
+            // so once on the way in, so the mount can bring it back.
+            if (roiFollow.Armed() && use == raduk::core::FollowUse::Free) {
+                const int room = raduk::core::FollowEdgeRoomPx(
+                    roiFollow.OriginX(), roiFollow.OriginY(), roiWidth, roiHeight,
+                    cam.MaxWidth(), cam.MaxHeight());
+                if (followEdge.Update(room)) {
+                    Log("[FOLLOW] free: %d px from the sensor's edge at (%d,%d); the mount has to bring the planet back\n",
+                        room, roiFollow.OriginX(), roiFollow.OriginY());
+                    slog.Mount("ROI following is at the sensor's edge (%d px); nothing is guiding", room);
+                    notifBar.NotifyWarn(L"ROI following has reached the sensor's edge - "
+                                        L"LOCK or the hand control has to bring the planet back");
                 }
             }
             if (roiFollow.GaveUp() && !followGaveUp) {
