@@ -96,6 +96,8 @@
 #include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
+#include "core/RelockPolicy.h"
+#include "core/SkyRates.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
 #include "core/DashboardLaunch.h" // [DASH]: open the dashboard with its token
 #include "core/Scenario.h"        // Phase 125: --scenario, the app tests itself
@@ -136,6 +138,7 @@
 #include "gui/WicImage.h"
 #include "app/NightPlanController.h"   // phase 163: a night of planets and stars
 #include "app/HomeController.h"       // phase 199.0: HOME, unwinding the way it came
+#include "core/PointingDrift.h"        // phase 201: where it points, and drift since Quick Align
 #include "app/ParkController.h"       // phase 156.2a: park, a slew to SkyParkAltAz
 #include "app/SkyRunController.h"     // phase 156.2a: the unattended sky run
 #include "gui/StatusWindow.h"
@@ -1197,6 +1200,8 @@ static int RunApp(bool useEmulator) {
     raduk::core::FollowHandoff followHandoff;   // 2026-12-12: the warm handoff
     raduk::core::RoiFollowLink::Mode followMode =
         raduk::core::RoiFollowLink::Mode::Unknown;   // Phase 109: what was last logged
+    raduk::core::RelockState relock;                                     // Phase 202.2: lock again after a hand-back
+    std::atomic<double> relockGoToStart{0.0}, relockGoToArrive{0.0};     // Phase 202.2: no relock mid-GoTo
     int roiStartX = ((cam.MaxWidth()  - roiWidth)  / 2 / 8) * 8;
     int roiStartY = ((cam.MaxHeight() - roiHeight) / 2 / 2) * 2;
     // Phase 88: last session's values, falling back to the old
@@ -1510,6 +1515,9 @@ static int RunApp(bool useEmulator) {
     // telemetry.db's mount_move table (the owner: "log each step after
     // alignment so we know exactly where to return"). Under homeMx.
     raduk::core::MoveLog homeMoves;
+    // Phase 201: where it points from north and level, and how far that has
+    // drifted, against the hand control and against the sky. Under homeMx.
+    raduk::core::PointingDrift pointDrift;
     // Called with homeMx held after every reading the count takes; set
     // once the logging is wired, below the mount window's callbacks.
     std::function<void()> homeAfterSample;
@@ -1997,9 +2005,9 @@ static int RunApp(bool useEmulator) {
     };
     auto valNextWrite = std::chrono::steady_clock::now() + std::chrono::minutes(5);
 
-    // B3: the dashboard's preview picture. Encoded and sent on its own
-    // thread; the render loop only decimates, twice a second, and only
-    // while a client has asked for it.
+    // B3: the dashboard's preview picture. Decimated, encoded and sent on
+    // its own thread; the render loop only copies the frame, twice a
+    // second, and only while a client has asked for it.
     raduk::net::PreviewStreamer previewStreamer;
     previewStreamer.Start([&wsServer](const std::vector<uint8_t>& jpeg) {
         wsServer.BroadcastPreview(jpeg);
@@ -2603,6 +2611,7 @@ static int RunApp(bool useEmulator) {
         }
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
+        relockGoToStart = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.2
         recordPointing("goto", name, ra, dec);
         // Phase 176.4: a target far from every model point is where the
         // model extrapolates. Say so, and name a bright star near it.
@@ -2668,6 +2677,7 @@ static int RunApp(bool useEmulator) {
         Log("[GOTO] Slew to '%s' complete — starting acquisition in 3s\n",
             target.c_str());
         if (lastGoTo.valid) recordPointing("arrive", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);   // 176.0
+        relockGoToArrive = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.2
         { std::lock_guard<std::mutex> lk(gotoMissMx); gotoMiss.GoToComplete(target, gotoMissNow()); }
         slog.Mount("GoTo complete: %s — acquisition armed", target.c_str());
 
@@ -6867,8 +6877,11 @@ static int RunApp(bool useEmulator) {
             "calibration discarded, back to SEARCHING\n", msg.c_str());
         slog.Mount("Guiding abandoned: %s - tracking handed back, calibration discarded",
                    msg.c_str());
-        notifBar.NotifyWarn(L"Guiding stopped: the planet was moving away. "
-                            L"Tracking handed back to the mount - press PLANET LOCK to recalibrate.");
+        // Phase 202.2: the lock is tried again by itself (RelockPolicy.h).
+        relock.OnAbandon(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
+        if (relock.tries < raduk::core::kRelockMaxTries)
+            notifBar.NotifyWarn(L"Guiding stopped: the planet was moving away. Tracking handed back to the mount; "
+                                L"the lock tries again once the planet is steady and no run is recording.");
     });
 
     // Phase 6.6: auto-solve callback — fires from worker thread after Stage 3 lock
@@ -7047,6 +7060,7 @@ static int RunApp(bool useEmulator) {
             else return;
             homeWatch.frameChosen = true;
             homeMoves.Reset();
+            pointDrift.Reset();   // phase 201: the counts' ratios belong to this frame
             Log("[HOME] counting in the %s frame%s\n", homeKeeper.Frame().c_str(),
                 homeKeeper.Frame() == "altaz" ? " (no motor counts from this mount; a sync moves this frame)" : "");
             if (aligned) {
@@ -7091,6 +7105,29 @@ static int RunApp(bool useEmulator) {
                                 L"Put the tube level and pointing north and press SET HOME.");
         }
         homeWatch.alignedPrev = aligned ? 1 : 0;
+        // Phase 201: the same round's readings, for where it points and drift.
+        {
+            raduk::core::PointingDrift::Sample ps;
+            ps.countsOk = enc;
+            ps.countAz = homeKeeper.UnwrappedAz(); ps.countAlt = homeKeeper.LastAlt();
+            ps.hcOk = s.zOk; ps.hcAlt = s.zAlt; ps.hcAz = s.zAz;
+            if (homeKeeper.HasHome()) {
+                ps.homeSet = true;
+                ps.homeAz = homeKeeper.UnwrappedAz() + homeKeeper.AzToHomeDeg();
+                ps.homeAlt = homeKeeper.HomeAlt();
+                ps.homeHcOk = homeKeeper.HomeZ(ps.homeHcAlt, ps.homeHcAz);
+            }
+            const bool edge = pointDrift.Update(ps);
+            const std::string note = pointDrift.TakeRatioNote();
+            if (!note.empty()) Log("[DRIFT] %s\n", note.c_str());
+            if (edge) {
+                Log("[DRIFT] %s\n", pointDrift.Warning().c_str());
+                slog.Mount("Drift: %s", pointDrift.Warning().c_str());
+                notifBar.NotifyWarn(L"The hand control and the motor counts disagree about where the scope points. "
+                                    L"If you did not sync it, the hand control may have lost its alignment: "
+                                    L"check the target, then HOME or re-align.");
+            }
+        }
         // Saved when home changes, and as the count moves (at most every 10 s).
         const double now = homeSteadyS();
         if (homeWatch.dirty ||
@@ -7253,6 +7290,12 @@ static int RunApp(bool useEmulator) {
                              : atHomeNow ? L"AT HOME"
                              : st == HS::Failed ? L"HOME FAILED" : L"HOME";
         mountCtrl.SetHomeLabel(label);
+        // Phase 201: the pointing lines, in the mount window and the panel's drift row.
+        {
+            const std::wstring dl = pointDrift.DriftLine();
+            mountCtrl.SetPointingLines(pointDrift.PositionLine(), dl, pointDrift.Warned());
+            controls.SetMountDrift(dl.rfind(L"Drift: ", 0) == 0 ? dl.substr(7) : dl, pointDrift.Warned());
+        }
         if (st != last) {
             if (last == HS::Moving)
                 homeRow("home_end", std::string(raduk::app::HomeController::Name(st)) +
@@ -11853,12 +11896,11 @@ static int RunApp(bool useEmulator) {
             std::chrono::steady_clock::now() - lastPreview >= kPreviewInterval) {
             lastPreview = std::chrono::steady_clock::now();
             if (wsServer.PreviewSubscriberCount() > 0) {
-                raduk::net::PreviewImage pimg;
+                // The sharper feed (2026-12-12): one copy here; the
+                // streamer's own thread decimates, encodes and sends.
                 const bool bayer = raduk::core::IsBayerRaw(frame->imgType);
-                if (raduk::net::DecimateFrame(frame->data, (int)frame->width,
-                                              (int)frame->height, frame->bitDepth,
-                                              bayer, pimg))
-                    previewStreamer.Submit(std::move(pimg));
+                previewStreamer.SubmitRaw(frame->data, (int)frame->width,
+                                          (int)frame->height, frame->bitDepth, bayer);
             }
         }
 
@@ -13002,6 +13044,37 @@ static int RunApp(bool useEmulator) {
                     }
                 }
             }
+            // Phase 201: the same held, centred lock is a sky fix for the
+            // drift readout: where the target really is, against where the
+            // counts say the scope points. Every two minutes while it holds.
+            {
+                static double lastSkyFixS = -1e18;
+                const bool held = lastGoTo.valid && tracker.GuideErrArcsec() < 5.0f &&
+                                  tracker.Stage() == raduk::core::AcquisitionStage::Locked;
+                const double nowS = homeSteadyS();
+                if (held && nowS - lastSkyFixS >= 120.0) {
+                    lastSkyFixS = nowS;
+                    double ra = lastGoTo.raH, dec = lastGoTo.decDeg, ta = 0, tz = 0;
+                    gotoPanel.LookupNow(lastGoTo.name, ra, dec);   // the target's position now
+                    altAzTrueNow(ra, dec, ta, tz);
+                    std::unique_lock<std::mutex> lk(homeMx, std::try_to_lock);
+                    if (lk.owns_lock()) {
+                        const bool edge = pointDrift.AddSkyFix(ta, tz, nowS, lastGoTo.name);
+                        if (pointDrift.HasSkyFix())
+                            Log("[DRIFT] sky fix on %s at alt %.2f az %.2f: %.2f deg from where the %s it points, "
+                                "%.2f deg of change in %.0f min since the first fix after home\n",
+                                lastGoTo.name.c_str(), ta, tz, pointDrift.SkyOffsetDeg(),
+                                pointDrift.FromCounts() ? "motor counts say" : "hand control says",
+                                pointDrift.SkyChangeDeg(), pointDrift.SkyMinutesSpanned());
+                        if (edge) {
+                            Log("[DRIFT] %s\n", pointDrift.Warning().c_str());
+                            slog.Mount("Drift: %s", pointDrift.Warning().c_str());
+                            notifBar.NotifyWarn(L"The pointing has drifted on the sky since the first lock after home, "
+                                                L"and the mount did not see it move: check the clutches and the tripod.");
+                        }
+                    }
+                }
+            }
             if (archiveMover.Running()) {   // phase 183.7
                 archiveMover.SetBusy(capturer.IsRecording() || capturer.Flushing() || capturer.BufferPending() > 0);
                 archiveMover.SetFastRoot(controls.GetOutputDir());
@@ -13339,6 +13412,54 @@ static int RunApp(bool useEmulator) {
             // Centroid tracker — dispatch callbacks on main thread
             if (tracker.Stage() != raduk::core::AcquisitionStage::Off)
                 tracker.Tick();
+            // Phase 202.2: after an abandon, lock again by itself.
+            {
+                raduk::core::RelockInputs ri;
+                ri.now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                ri.searching  = tracker.Stage() == raduk::core::AcquisitionStage::Searching;
+                ri.planetSeen = tracker.LastCentroidValid();
+                ri.recording  = capturer.IsRecording();
+                ri.slewing    = raduk::core::GoToInFlight(relockGoToStart.load(), relockGoToArrive.load(), ri.now);
+                // The planet's altitude rate, read at most every 5 s and only while a relock waits.
+                static double relockAltAt = -1e9, relockAltRate = raduk::core::kRelockRateUnknown;
+                if (relock.pending && ri.searching && ri.now - relockAltAt >= 5.0) {
+                    relockAltAt = ri.now;
+                    relockAltRate = raduk::core::kRelockRateUnknown;
+                    double ma = 0.0, mz = 0.0, pa = 0.0, pz = 0.0;
+                    if (raduk::core::RigConfig::Get().SiteIsSet() && mount && mount->IsConnected() &&
+                        mount->GetAltAz(ma, mz) &&
+                        raduk::core::AxisRatesAt(ma, mz, raduk::core::RigConfig::Get().siteLatDeg, pa, pz))
+                        relockAltRate = std::fabs(pa);
+                }
+                ri.altRateAs = relockAltRate;
+                const raduk::core::RelockStep step = relock.Decide(ri);
+                if (step == raduk::core::RelockStep::Go) {
+                    std::string why;
+                    if (tracker.PromoteToAutoAcquire(why)) {
+                        Log("[RELOCK] try %d of %d after the hand-back: calibrating and locking again\n",
+                            relock.tries, raduk::core::kRelockMaxTries);
+                        slog.Mount("Locking again after the hand-back (try %d of %d)", relock.tries,
+                                   raduk::core::kRelockMaxTries);
+                        notifBar.NotifyInfo(L"Locking again after the hand-back");
+                    } else {
+                        Log("[RELOCK] could not lock again: %s\n", why.c_str());
+                        slog.Mount("Could not lock again after the hand-back: %s", why.c_str());
+                    }
+                } else if (step == raduk::core::RelockStep::SlowAlt) {
+                    Log("[RELOCK] waiting: the planet's altitude rate is %.2f \"/s, under %.1f, so a calibration "
+                        "would fail in the gears' slack; the hand control tracks meanwhile\n",
+                        ri.altRateAs, raduk::core::kRelockMinAltRateAs);
+                    slog.Mount("Locking again waits for the altitude axis to speed up (%.2f \"/s now)", ri.altRateAs);
+                    notifBar.NotifyInfo(L"Locking again once the planet is past the meridian "
+                                        L"(the altitude axis is too slow to calibrate now)");
+                } else if (step == raduk::core::RelockStep::GiveUp) {
+                    Log("[RELOCK] the lock was lost %d times in %.0f minutes: left to PLANET LOCK\n",
+                        raduk::core::kRelockMaxTries + 1, raduk::core::kRelockWindowSec / 60.0);
+                    slog.Mount("Lock lost again: not retried, press PLANET LOCK when ready");
+                    notifBar.NotifyWarn(L"The lock was lost again soon after - press PLANET LOCK when ready "
+                                        L"(the hand control is tracking)");
+                }
+            }
                 stepWide();   // phase 157.0c: back to the profile's frame when it ends
 
             // Camera — always update (never blocks)
