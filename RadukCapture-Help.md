@@ -777,7 +777,20 @@ rather pair a different two.
 
 Drag the windows wherever you want them and press **`Ctrl+Shift+End`**.
 That records exactly where everything is — to the pixel, including which
-windows are maximised — and the app opens that way from then on.
+windows are maximised and which are full screen (F11) — and the app
+opens that way from then on. A full-screen window comes back full screen
+on the same screen, and F11 still takes it back to its earlier size.
+(Not yet tested on the rig. A layout saved before this has no record of
+full screen: press `Ctrl+Shift+End` once more after updating.)
+
+**The screen-burn rotation does not change what is saved.** Every 15
+minutes the four panel screens swap round, one screen along, with
+everything on them: full-screen and ordinary windows alike, each keeping
+its size and whether it is full screen. The main screen never moves.
+Saving in the middle of that records the screen each window was given,
+not the one it happens to be on, so a restart puts everything back on
+its own screen. `rig.ini` `[Rig] ScreenRotateMinutes` sets the interval
+(0 turns it off).
 
 This is the intended way to set the layout up. A generated default
 spreads the windows one per screen because it has nothing better to go

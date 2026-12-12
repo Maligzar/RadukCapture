@@ -915,6 +915,18 @@ cannot know is how any of it feels.
     Before this, save only asked whether a window was maximised, and F11
     is not a maximise, so full screen was never written down.
 
+88. **The panel screens swap round, windows and all** (2026-12-12, not
+    yet tested on the rig). Set `rig.ini` `[Rig] ScreenRotateMinutes=1`
+    to watch it. Each minute everything on the four panel screens should
+    move one screen along: full-screen windows stay full screen, ordinary
+    ones keep their size and place, and nothing on the main screen moves.
+    F11 on a rotated full-screen panel should give its own window on the
+    screen it is on, not jump back to where it started. Then, a turn or
+    two in, press Ctrl+Shift+End, quit and relaunch: every window should
+    come back on the screen you gave it, and the log should say how many
+    turns along the rotation was when it saved. Put the interval back to
+    15 afterwards.
+
 ---
 
 ## What is already verified against hardware

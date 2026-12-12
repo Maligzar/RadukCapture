@@ -781,6 +781,16 @@ public:
         }
     }
 
+    // Every entry of the active profile, to adjust before saving. Used to
+    // wind the burn-in rotation back, so the file records the screen each
+    // window was given rather than the one the rotation has it on now.
+    void ForEachActive(const std::function<void(const std::string&, Placement&)>& fn) {
+        if (m_active < 0) return;
+        auto pit = m_profiles.find(m_active);
+        if (pit == m_profiles.end()) return;
+        for (auto& [role, p] : pit->second) fn(role, p);
+    }
+
     // Write the active profile out so it can be hand-edited.
     // What a save actually left on disk.
     //
