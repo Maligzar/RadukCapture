@@ -126,6 +126,16 @@ public:
             m_onROIChange(m_pendingROIW, m_pendingROIH, m_pendingROIX, m_pendingROIY);
     }
 
+    // 2026-12-12: the box waiting for FireDeferredROIApply, in frame
+    // pixels, so the main loop can centre it on the target inside while
+    // it still holds the frame the box was drawn on.
+    bool PendingBox(int& x, int& y, int& w, int& h) const {
+        if (!m_roiAutoApplyPending || m_pendingROIW <= 0) return false;
+        x = m_pendingROIX; y = m_pendingROIY;
+        w = m_pendingROIW; h = m_pendingROIH;
+        return true;
+    }
+
     // State setters — kept so main.cpp compile doesn't break;
     // actual button visuals are now in ToolbarStrip::UpdateStates().
     void SetGoToPanelVisible(bool v) { m_goToPanelVisible = v; }

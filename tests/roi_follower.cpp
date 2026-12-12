@@ -13,6 +13,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 using namespace raduk::core;
@@ -218,6 +219,110 @@ int main() {
         refused.Arm(1600, 840, 640, 480, 3840, 2160);
         refused.OnFrame(fr.data(), 640, 480, 8);
         Check(refused.OffsetX() == 0, "a move the SDK refuses is not counted");
+    }
+
+    // ── A drawn box (2026-12-12) ───────────────────────────────
+    {
+        // Two discs: the box decides which one, and its centre is the
+        // disc's, not the box's.
+        auto f = Disc(640, 480, 150.0f, 120.0f, 20.0f, 8, 240);
+        const auto g = Disc(640, 480, 470.0f, 330.0f, 25.0f, 8, 180);
+        for (size_t i = 0; i < f.size(); ++i) f[i] = (std::max)(f[i], g[i]);
+        float x = 0, y = 0;
+        Check(FastCentroidIn(f.data(), 640, 480, 8, 2, 380, 250, 200, 160, x, y) &&
+              fabs(x - 470) < 2.0f && fabs(y - 330) < 2.0f,
+              "a box finds the disc inside it, not the brightest in the frame");
+        Check(FastCentroidIn(f.data(), 640, 480, 8, 2, 100, 60, 160, 160, x, y) &&
+              fabs(x - 150) < 2.0f && fabs(y - 120) < 2.0f,
+              "and the other box the other disc");
+        Check(FastCentroidIn(f.data(), 640, 480, 8, 2, 380, 250, 400, 400, x, y) &&
+              fabs(x - 470) < 2.0f, "a box past the frame's edge is clipped");
+        Check(!FastCentroidIn(f.data(), 640, 480, 8, 2, 250, 0, 120, 100, x, y),
+              "an empty box gives no centre, so the box's own centre is used");
+        Check(!FastCentroidIn(f.data(), 640, 480, 8, 2, 700, 500, 50, 50, x, y),
+              "a box off the frame gives none");
+        const auto d16 = Disc(640, 480, 300.0f, 200.0f, 30.0f, 16, 200);
+        Check(FastCentroidIn(d16.data(), 640, 480, 16, 2, 251, 151, 100, 100, x, y) &&
+              fabs(x - 300) < 2.0f && fabs(y - 200) < 2.0f,
+              "RAW16, from an odd corner");
+    }
+
+    // ── Following with nobody re-centring ──────────────────────
+    {
+        // PLANET LOCK off: nothing walks the window home. A mount that
+        // cannot keep up near the zenith, as a steady drift, is held by
+        // the window alone until the sensor runs out.
+        Sim s;
+        RoiFollower f;
+        f.Arm(s.shownX, s.shownY, s.w, s.h, s.sensorW, s.sensorH);
+        bool held = true, warned = false, warnedEarly = false;
+        for (int i = 0; i < 1500; ++i) {
+            s.Step(-1.0, 0.2);
+            held = held && s.InFrame();
+            const auto m = f.Update(s.Cx(), s.Cy(), true);
+            if (m.move) s.Command(m.x, m.y);
+            if ((f.EdgeMask() & kEdgeLeft) && !warned) {
+                warned = true;
+                warnedEarly = f.OriginX() >= 64;   // travel still left
+            }
+        }
+        Check(held, "a target drifting 1500 px left is held with no mount help");
+        Check(warned && warnedEarly, "the left edge is warned of with room still left");
+        Check(!(f.EdgeMask() & (kEdgeRight | kEdgeTop)),
+              "and no edge it is not heading for");
+    }
+    {
+        // Past the sensor: the window is pinned and the target walks out.
+        Sim s;
+        s.shownX = 160;
+        RoiFollower f;
+        f.Arm(s.shownX, s.shownY, s.w, s.h, s.sensorW, s.sensorH);
+        s.tx = s.shownX + 320; s.ty = s.shownY + 240;
+        for (int i = 0; i < 400; ++i) {
+            s.Step(-1.0, 0.0);
+            const auto m = f.Update(s.Cx(), s.Cy(), true);
+            if (m.move) s.Command(m.x, m.y);
+        }
+        Check(f.OriginX() == 0, "the window stops at the sensor's edge");
+        Check((f.EdgeMask() & kEdgeLeft) != 0, "and says it is pinned there");
+    }
+    {
+        // A full-width crop cannot move across at all.
+        RoiFollower f;
+        f.Arm(0, 800, 3840, 480, 3840, 2160);
+        Check(f.Armed(), "a full-width strip still follows up and down");
+        f.Update(1920, 240, true);
+        f.Update(1600, 240, true);
+        Check((f.EdgeMask() & kEdgeLeft) != 0, "and says a sideways drift needs the mount");
+        f.Update(1920, 240, true);
+        Check(f.EdgeMask() == 0, "which clears when the target comes back");
+        f.Disarm();
+        Check(f.EdgeMask() == 0, "disarmed, no edge");
+    }
+    {
+        RoiEdgeWatch w;
+        Check(w.Step(kEdgeLeft, 0.0) == kEdgeLeft, "an edge is said the first time");
+        Check(w.Step(kEdgeLeft, 1.0) == 0, "not again a second later");
+        Check(w.Step(kEdgeLeft | kEdgeTop, 2.0) == kEdgeTop, "a new edge is said at once");
+        Check(w.Step(kEdgeLeft, 61.0) == kEdgeLeft, "and an old one after a minute");
+        Check(std::string(RoiEdgeWatch::Words(kEdgeTop | kEdgeLeft)) == "top-left",
+              "in words");
+    }
+    {
+        // Disarmed, the link adds no offset: the render loop has taken
+        // the window's position as the origin, and a stale offset sent
+        // PLANET LOCK the wrong error.
+        RoiFollowLink link;
+        link.SetMover([](int, int) { return true; });
+        const auto fr = Disc(640, 480, 500.0f, 240.0f, 30.0f, 8, 200);
+        link.Arm(1600, 840, 640, 480, 3840, 2160);
+        link.OnFrame(fr.data(), 640, 480, 8);
+        const int moved = link.OriginX();
+        Check(link.OffsetX() != 0, "armed, the offset is the move");
+        link.Disarm();
+        Check(link.OffsetX() == 0 && link.OffsetY() == 0, "disarmed, no offset");
+        Check(link.OriginX() == moved, "but the window is still where it went");
+        Check(link.EdgeMask() == 0, "and no edge is claimed");
     }
 
     if (g_fail == 0) printf("PASS\n"); else printf("FAIL: %d\n", g_fail);

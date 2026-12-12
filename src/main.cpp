@@ -1188,6 +1188,10 @@ static int RunApp(bool useEmulator) {
     // first) placed the new crop at the wrong sensor position.
     // The ASI SDK centres a ROI when no start position is set; seed to match.
     bool followGaveUp = false;   // Phase 107: until the button is pressed again
+    // 2026-12-12: where the target sits inside a box waiting to be
+    // applied (frame pixels), and which sensor edges have been said.
+    struct { bool valid = false; float x = 0.f, y = 0.f; } boxCentre;
+    raduk::core::RoiEdgeWatch followEdge;
     raduk::core::RoiFollowLink::Mode followMode =
         raduk::core::RoiFollowLink::Mode::Unknown;   // Phase 109: what was last logged
     int roiStartX = ((cam.MaxWidth()  - roiWidth)  / 2 / 8) * 8;
@@ -4942,10 +4946,27 @@ static int RunApp(bool useEmulator) {
 
     // startX/startY arrive ROI-RELATIVE (PreviewRenderer computes them
     // within the currently displayed frame) -- convert to sensor-absolute.
+    // 2026-12-12, the owner: "When I draw a box around a centoid, that
+    // should become the ROI and area of focus." The box is centred on
+    // the target inside it, measured by the render loop on the frame the
+    // box was drawn on (boxCentre), so the new ROI holds the target in
+    // its middle however roughly the box was drawn, and the analyser and
+    // AUTO FOCUS, which measure the whole frame, measure that target.
+    // A box with nothing bright in it keeps its own centre.
     preview.SetROIChangeCallback([&](int newW, int newH, int startX, int startY) {
-        applyFormat(newW, newH, roiBits,
-                    roiStartX + startX + newW / 2,
-                    roiStartY + startY + newH / 2, "dragged box");
+        int cx = roiStartX + startX + newW / 2;
+        int cy = roiStartY + startY + newH / 2;
+        const char* why = "dragged box";
+        if (boxCentre.valid && (newW < cam.MaxWidth() || newH < cam.MaxHeight())) {
+            cx = roiStartX + (int)std::lround(boxCentre.x);
+            cy = roiStartY + (int)std::lround(boxCentre.y);
+            why = "dragged box, centred on the target";
+            Log("[ROI] box centred on the target at sensor (%d,%d), not the box's centre (%d,%d)\n",
+                cx, cy, roiStartX + startX + newW / 2, roiStartY + startY + newH / 2);
+        }
+        boxCentre.valid = false;
+        followEdge.Reset();
+        applyFormat(newW, newH, roiBits, cx, cy, why);
     });
 
     // ── Phase 85: fill in the profile hooks ───────────────────
@@ -9418,7 +9439,7 @@ static int RunApp(bool useEmulator) {
         if (!roiFollow.Armed()) roiFollow.Reset();
         toolbar.SetFollowOn(rig.roiFollow);
         notifBar.NotifyInfo(rig.roiFollow
-            ? L"ROI following on - it runs once the planet is locked on a crop"
+            ? L"ROI following on - on a crop it holds the planet, with PLANET LOCK off or locked"
             : L"ROI following off");
     });
     toolbar.SetDerotStop(raduk::core::RigConfig::Get().derotationStop);
@@ -11913,13 +11934,40 @@ static int RunApp(bool useEmulator) {
                         lastAnalysis.sharpnessPct, lastAnalysis.highlightDN);
         }
 
-        // Phase 107: following runs only while LOCKED, on a crop.
-        // Calibration measures how the image moves, so a moving window
-        // would corrupt it, and a full-sensor frame has nowhere to go.
+        // Phase 107: following runs on a crop, while LOCKED or, since
+        // 2026-12-12, with PLANET LOCK off. Never while PLANET LOCK is
+        // searching, calibrating or centring: calibration measures how
+        // the image moves, so a moving window would corrupt it, and a
+        // full-sensor frame has nowhere to go.
+        //
+        // With PLANET LOCK off nothing re-centres the mount: the window
+        // takes all of the drift, which is what the owner asked for when
+        // the mount struggles to hold a target high in the sky ("Instead
+        // of centering, we adjust the center"). Only a disc, because a
+        // surface patch could be the Moon map's next tile arriving, and
+        // not under a routine that moves the mount itself.
         {
+            const auto stg = tracker.Stage();
+            const bool offStage = stg == raduk::core::AcquisitionStage::Off;
+            // HOME's drive holds homeMx across serial reads, so the render
+            // loop only tries it, and keeps the last answer when busy.
+            static bool s_homeMoving = false;
+            if (offStage) {
+                std::unique_lock<std::mutex> lk(homeMx, std::try_to_lock);
+                if (lk.owns_lock()) s_homeMoving = homeCtl.moving();
+            }
+            const bool homeMoving = s_homeMoving;
+            const bool offOk = offStage && !homeMoving &&
+                               !moonMap.runner.Running() &&
+                               !raduk::app::SkyRunActive(skyRun.phase()) &&
+                               !(roiFollow.Armed() &&
+                                 roiFollow.CurrentMode() == raduk::core::RoiFollowLink::Mode::Surface) &&
+                               (roiFollow.Armed() ||
+                                (lastAnalysis.valid && lastAnalysis.centroidValid &&
+                                 !lastAnalysis.surfaceTracked));
             const bool want = raduk::core::RigConfig::Get().roiFollow &&
                               !followGaveUp && cam.IsOpen() &&
-                              tracker.Stage() == raduk::core::AcquisitionStage::Locked &&
+                              (stg == raduk::core::AcquisitionStage::Locked || offOk) &&
                               (roiWidth < cam.MaxWidth() || roiHeight < cam.MaxHeight());
             if (roiFollow.Armed()) {
                 roiStartX = roiFollow.OriginX();
@@ -11931,7 +11979,12 @@ static int RunApp(bool useEmulator) {
                 Log("[FOLLOW] armed at (%d,%d) on %dx%d\n",
                     roiStartX, roiStartY, roiWidth, roiHeight);
             } else if (!want && roiFollow.Armed()) {
+                // The window stays where it went and becomes the origin,
+                // so the offset PLANET LOCK was given drops to zero: a
+                // step in what it sees, which must not read as a runaway.
+                const bool hadOffset = roiFollow.OffsetX() != 0 || roiFollow.OffsetY() != 0;
                 roiFollow.Disarm();
+                if (hadOffset && tracker.IsRunning()) tracker.NotifyFrameChanged();
                 const auto s = roiFollow.Snapshot();
                 Log("[FOLLOW] stopped: %d moves, %d landed, slowest %d frames\n",
                     s.Moves(), s.Landed(), s.MaxLandingFrames());
@@ -11948,6 +12001,23 @@ static int RunApp(bool useEmulator) {
                     notifBar.NotifyInfo(L"Following the surface - the target fills the frame");
                 } else if (mode == raduk::core::RoiFollowLink::Mode::Disc) {
                     Log("[FOLLOW] following the disc\n");
+                }
+            }
+            // 2026-12-12: the window is running out of sensor. Only the
+            // mount can bring the target back from there, so say which
+            // edge before the target is lost, once a minute at most.
+            {
+                const int edge = followEdge.Step(roiFollow.EdgeMask(),
+                    std::chrono::duration<double>(
+                        std::chrono::steady_clock::now().time_since_epoch()).count());
+                if (edge) {
+                    const char* where = raduk::core::RoiEdgeWatch::Words(edge);
+                    Log("[FOLLOW] near the sensor's %s edge at (%d,%d) - nudge the mount\n",
+                        where, roiFollow.OriginX(), roiFollow.OriginY());
+                    slog.Mount("ROI following: near the sensor's %s edge, nudge the mount", where);
+                    notifBar.NotifyWarn(L"The target is near the sensor's " +
+                                        raduk::core::ToWide(where) +
+                                        L" edge - nudge the mount to bring it back to the middle");
                 }
             }
             if (roiFollow.GaveUp() && !followGaveUp) {
@@ -12366,6 +12436,20 @@ static int RunApp(bool useEmulator) {
         }
         preview.EndFrame();
         const auto tAfterEnd = PClock::now();
+        // 2026-12-12: a dragged box applies below, after the frame is
+        // back in the ring, so the target inside it is found now, on the
+        // frame it was drawn on.
+        {
+            int bx = 0, by = 0, bw = 0, bh = 0;
+            if (frame && frame->data && preview.PendingBox(bx, by, bw, bh) &&
+                (int)frame->width == roiWidth && (int)frame->height == roiHeight) {
+                float tx = 0.f, ty = 0.f;
+                boxCentre.valid = raduk::core::FastCentroidIn(
+                    frame->data, (int)frame->width, (int)frame->height,
+                    frame->bitDepth, 2, bx, by, bw, bh, tx, ty);
+                boxCentre.x = tx; boxCentre.y = ty;
+            }
+        }
         ring.ReleaseRead(frame);
 
         if (kPerfLog) {

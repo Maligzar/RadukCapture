@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-43 constants across 23 checklist items.
+44 constants across 24 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -165,3 +165,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
+
+## Item 89: A dragged box holds a planet with PLANET LOCK off
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `m_edgeMarginX` | `(std::max)(64, frameW / 2)` | `src/core/RoiFollower.h` | enough warning to nudge the mount before the window reaches the edge |

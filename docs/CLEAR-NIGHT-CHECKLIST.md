@@ -1724,3 +1724,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     a jog on a second run: the mount must stop at once and not move
     again. Send a REPORT with the `[RIGCHECK]` lines and
     `field-results\<night>\rigcheck-<time>.json`.
+89. **A dragged box holds a planet with PLANET LOCK off** (added
+    2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
+    ideally above 70 degrees where the mount struggles. FULL, then drag a
+    box roughly around the planet, deliberately off-centre. Pass: two
+    seconds later the ROI is the box's size with the planet in its middle,
+    and the log says `[ROI] box centred on the target`. Turn `[FOLLOW]` on
+    with PLANET LOCK off: the log says `[FOLLOW] armed` and `following the
+    disc`, and the planet stays in the middle as it drifts, with no frames
+    dropped (watch the dropped count) and nothing sent to the mount. Leave
+    it until a notice names a sensor edge; note how many seconds the
+    planet had left before reaching the frame's edge (the `UNVERIFIED`
+    margin in `RoiFollower.h` is half a frame). Nudge the mount as asked
+    and check the window comes back off the edge. Then run AUTO FOCUS in
+    the box and check it focuses on the planet in it. Send a REPORT with
+    the `[ROI]` and `[FOLLOW]` lines, including `slowest N frames`.

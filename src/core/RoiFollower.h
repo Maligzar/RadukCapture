@@ -24,6 +24,13 @@
 // Phase 109: the follower only needs to know where the target is, so
 // RoiFollowLink can answer from a disc's centroid or from SurfaceLock.
 // It looks once when armed and stays with that for the lock.
+//
+// 2026-12-12, the owner: "When I draw a box around a centroid, that
+// should become the ROI and area of focus ... Instead of centering, we
+// adjust the center." So a dragged box is centred on the bright thing
+// inside it (FastCentroidIn), following also runs with PLANET LOCK off,
+// and EdgeMask() says which sensor edge the window is running into, so
+// the app can ask for a nudge of the mount before the target is lost.
 // ============================================================
 
 #include <algorithm>
@@ -43,18 +50,28 @@ namespace raduk::core {
 // over the pixels above half the peak. An even stride reads one Bayer
 // colour throughout, and RAW16 is left-aligned, so its high byte alone
 // is the same scale as RAW8.
-inline bool FastCentroid(const uint8_t* data, int width, int height,
-                         int bitDepth, int stride,
-                         float& outX, float& outY) {
+//
+// FastCentroidIn looks only inside a rectangle of the frame, which is
+// clipped to the frame and started on an even pixel so the stride still
+// reads one Bayer colour. The answer is in frame coordinates.
+inline bool FastCentroidIn(const uint8_t* data, int width, int height,
+                           int bitDepth, int stride,
+                           int rx, int ry, int rw, int rh,
+                           float& outX, float& outY) {
     if (!data || width <= 0 || height <= 0 || stride < 1) return false;
+    const int x0 = ((std::max)(0, rx) / 2) * 2;
+    const int y0 = ((std::max)(0, ry) / 2) * 2;
+    const int x1 = (std::min)(width,  rx + rw);
+    const int y1 = (std::min)(height, ry + rh);
+    if (x1 <= x0 || y1 <= y0) return false;
     const int bytes = (bitDepth == 16) ? 2 : 1;
     const int high  = bytes - 1;
     const size_t rowBytes = (size_t)width * bytes;
 
     int peak = 0;
-    for (int y = 0; y < height; y += stride) {
+    for (int y = y0; y < y1; y += stride) {
         const uint8_t* row = data + (size_t)y * rowBytes + high;
-        for (int x = 0; x < width; x += stride) {
+        for (int x = x0; x < x1; x += stride) {
             const int v = row[(size_t)x * bytes];
             if (v > peak) peak = v;
         }
@@ -65,9 +82,9 @@ inline bool FastCentroid(const uint8_t* data, int width, int height,
     const int floorV = peak / 2;
     double sum = 0.0, sumX = 0.0, sumY = 0.0;
     int count = 0;
-    for (int y = 0; y < height; y += stride) {
+    for (int y = y0; y < y1; y += stride) {
         const uint8_t* row = data + (size_t)y * rowBytes + high;
-        for (int x = 0; x < width; x += stride) {
+        for (int x = x0; x < x1; x += stride) {
             const int v = row[(size_t)x * bytes];
             if (v <= floorV) continue;
             const double w = v - floorV;
@@ -79,6 +96,16 @@ inline bool FastCentroid(const uint8_t* data, int width, int height,
     outY = (float)(sumY / sum);
     return true;
 }
+
+inline bool FastCentroid(const uint8_t* data, int width, int height,
+                         int bitDepth, int stride,
+                         float& outX, float& outY) {
+    return FastCentroidIn(data, width, height, bitDepth, stride,
+                          0, 0, width, height, outX, outY);
+}
+
+// Sensor edges, as bits, for EdgeMask() and RoiEdgeWatch.
+enum RoiEdge : int { kEdgeLeft = 1, kEdgeRight = 2, kEdgeTop = 4, kEdgeBottom = 8 };
 
 class RoiFollower {
 public:
@@ -102,6 +129,11 @@ public:
         m_maxY = ((std::max)(0, sensorH - frameH) / kStepY) * kStepY;
         m_deadband = (float)(std::max)(12, (std::min)(frameW, frameH) / 10);
         m_jumpPx   = (float)(std::max)(frameW, frameH) * 0.5f;
+        // Warn with half a frame of travel left: at the 5 to 50 px/s a
+        // struggling mount drifts at 0.2"/px, several seconds to minutes.
+        // UNVERIFIED(item 89): enough warning to nudge the mount before the window reaches the edge
+        m_edgeMarginX = (std::max)(64, frameW / 2);
+        m_edgeMarginY = (std::max)(64, frameH / 2);
     }
 
     void Disarm() { m_armed = false; m_waiting = false; }
@@ -141,13 +173,29 @@ public:
         m_lastX = cx; m_lastY = cy; m_haveLast = true;
 
         const float ex = cx - m_w * 0.5f, ey = cy - m_h * 0.5f;
-        if (std::fabs(ex) <= m_deadband && std::fabs(ey) <= m_deadband)
+        if (std::fabs(ex) <= m_deadband && std::fabs(ey) <= m_deadband) {
+            m_pinned = 0;
             return none;
+        }
 
-        const int nx = (std::clamp)(m_x + Quantise(ex, kStepX), 0, m_maxX);
-        const int ny = (std::clamp)(m_y + Quantise(ey, kStepY), 0, m_maxY);
+        const int wantX = m_x + Quantise(ex, kStepX);
+        const int wantY = m_y + Quantise(ey, kStepY);
+        const int nx = (std::clamp)(wantX, 0, m_maxX);
+        const int ny = (std::clamp)(wantY, 0, m_maxY);
+        // Where the window wanted to go and the sensor would not let it.
+        m_pinned = 0;
+        if (std::fabs(ex) > m_deadband) {
+            if (wantX < 0)      m_pinned |= kEdgeLeft;
+            if (wantX > m_maxX) m_pinned |= kEdgeRight;
+        }
+        if (std::fabs(ey) > m_deadband) {
+            if (wantY < 0)      m_pinned |= kEdgeTop;
+            if (wantY > m_maxY) m_pinned |= kEdgeBottom;
+        }
         if (nx == m_x && ny == m_y) return none;    // against the edge
 
+        if (nx != m_x) m_driftX = nx < m_x ? -1 : 1;
+        if (ny != m_y) m_driftY = ny < m_y ? -1 : 1;
         m_prevX = m_x; m_prevY = m_y;
         m_beforeX = cx; m_beforeY = cy;
         m_expectX = cx - (float)(nx - m_x);
@@ -181,6 +229,25 @@ public:
     int  MaxLandingFrames() const { return m_maxLanding; }
     float DeadbandPx() const { return m_deadband; }
 
+    // Which sensor edges the window is running into: the target is past
+    // the deadband and the window can go no further that way, or the
+    // window has moved that way and has less than the margin left. A
+    // full-width frame has no room across, so only the first applies.
+    // Zero when disarmed.
+    int EdgeMask() const {
+        if (!m_armed) return 0;
+        int m = m_pinned;
+        if (m_maxX > 0) {
+            if (m_driftX < 0 && m_x < m_edgeMarginX)          m |= kEdgeLeft;
+            if (m_driftX > 0 && m_maxX - m_x < m_edgeMarginX) m |= kEdgeRight;
+        }
+        if (m_maxY > 0) {
+            if (m_driftY < 0 && m_y < m_edgeMarginY)          m |= kEdgeTop;
+            if (m_driftY > 0 && m_maxY - m_y < m_edgeMarginY) m |= kEdgeBottom;
+        }
+        return m;
+    }
+
 private:
     static float Dist(float ax, float ay, float bx, float by) {
         return std::hypot(ax - bx, ay - by);
@@ -197,6 +264,44 @@ private:
     float m_lastX = 0, m_lastY = 0, m_jumpX = 0, m_jumpY = 0;
     int   m_waited = 0, m_jumpFrames = 0, m_unconfirmed = 0;
     int   m_moves = 0, m_landed = 0, m_lastLanding = 0, m_maxLanding = 0;
+    int   m_edgeMarginX = 0, m_edgeMarginY = 0, m_pinned = 0;
+    int   m_driftX = 0, m_driftY = 0;
+};
+
+// When to say that the window is near an edge: an edge the first time it
+// appears, and again only after kRepeatSec if it is still there, so a
+// window sitting on the margin does not say it on every frame.
+class RoiEdgeWatch {
+public:
+    static constexpr double kRepeatSec = 60.0;
+
+    // The edges to announce now, out of `mask`.
+    int Step(int mask, double nowSec) {
+        int say = 0;
+        for (int i = 0; i < 4; ++i) {
+            const int bit = 1 << i;
+            if (!(mask & bit)) continue;
+            if (m_said[i] < 0.0 || nowSec - m_said[i] >= kRepeatSec) {
+                say |= bit;
+                m_said[i] = nowSec;
+            }
+        }
+        return say;
+    }
+    void Reset() { for (double& t : m_said) t = -1.0; }
+
+    // "left", "top and right": the frame's edges as the preview shows them.
+    static const char* Words(int mask) {
+        static const char* const kNames[16] = {
+            "", "left", "right", "left and right",
+            "top", "top-left", "top-right", "top, left and right",
+            "bottom", "bottom-left", "bottom-right", "bottom, left and right",
+            "top and bottom", "top, bottom and left", "top, bottom and right", "every"};
+        return kNames[mask & 15];
+    }
+
+private:
+    double m_said[4] = {-1.0, -1.0, -1.0, -1.0};
 };
 
 // The follower between its two threads. OnFrame runs on the capture
@@ -269,6 +374,7 @@ public:
     int  OriginX() const { return m_orgX.load(std::memory_order_relaxed); }
     int  OriginY() const { return m_orgY.load(std::memory_order_relaxed); }
     bool GaveUp()  const { return m_gaveUp.load(std::memory_order_relaxed); }
+    int  EdgeMask() const { return m_edge.load(std::memory_order_relaxed); }
     Mode CurrentMode() const { return (Mode)m_mode.load(std::memory_order_relaxed); }
 
     RoiFollower Snapshot() {
@@ -289,8 +395,12 @@ private:
     void Publish() {
         m_armed.store(m_f.Armed(), std::memory_order_relaxed);
         m_gaveUp.store(m_f.GaveUp(), std::memory_order_relaxed);
-        m_offX.store(m_f.OffsetX(), std::memory_order_relaxed);
-        m_offY.store(m_f.OffsetY(), std::memory_order_relaxed);
+        // Disarmed, the window stays where it went and the render loop
+        // takes that as the new origin, so there is no offset left to
+        // add: a stale one sent PLANET LOCK the wrong error.
+        m_offX.store(m_f.Armed() ? m_f.OffsetX() : 0, std::memory_order_relaxed);
+        m_offY.store(m_f.Armed() ? m_f.OffsetY() : 0, std::memory_order_relaxed);
+        m_edge.store(m_f.EdgeMask(), std::memory_order_relaxed);
         m_orgX.store(m_f.OriginX(), std::memory_order_relaxed);
         m_orgY.store(m_f.OriginY(), std::memory_order_relaxed);
     }
@@ -301,7 +411,7 @@ private:
     std::function<bool(int, int)> m_mover;
     std::atomic<int>  m_mode{0};
     std::atomic<bool> m_armed{false}, m_gaveUp{false};
-    std::atomic<int>  m_offX{0}, m_offY{0}, m_orgX{0}, m_orgY{0};
+    std::atomic<int>  m_offX{0}, m_offY{0}, m_orgX{0}, m_orgY{0}, m_edge{0};
 };
 
 } // namespace raduk::core
