@@ -1,0 +1,41 @@
+# RadukCapture sequence - best run first
+# Ended: stopped by the operator
+# Scores are sharpness with the signal taken out, as a percentage
+# of the best run. They compare runs of this sequence only.
+ 1  run 30  100%    41180 frames  E:\Captures_E\Jupiter\2026-12-12-1138_8-Jupiter_20261212_043713_Light_640x480_16bit_0001.ser  [Red Spot 21 min past the meridian]
+ 2  run 31   99%    41171 frames  S:\Captures\Jup\2026-12-12-1142_3-Jupiter_20261212_044042_Light_640x480_16bit_0001.ser  [Red Spot 24 min past the meridian]
+ 3  run 29   94%    41180 frames  E:\Captures_E\Jupiter\2026-12-12-1135_3-Jupiter_20261212_043345_Light_640x480_16bit_0001.ser  [Red Spot 17 min past the meridian]
+ 4  run 34   94%    41174 frames  S:\Captures\Jup\2026-12-12-1152_6-Jupiter_20261212_045103_Light_640x480_16bit_0001.ser  [Red Spot 35 min past the meridian]
+ 5  run 33   94%    41169 frames  S:\Captures\Jup\2026-12-12-1149_2-Jupiter_20261212_044736_Light_640x480_16bit_0001.ser  [Red Spot 31 min past the meridian]
+ 6  run  3   93%    41188 frames  E:\Captures_E\Jupiter\2026-12-12-1005_4-Jupiter_20261212_030352_Light_640x480_16bit_0001.ser
+ 7  run  1   93%    41179 frames  E:\Captures_E\Jupiter\2026-12-12-0958_5-Jupiter_20261212_025658_Light_640x480_16bit_0001.ser
+ 8  run  4   93%    41188 frames  E:\Captures_E\Jupiter\2026-12-12-1008_9-Jupiter_20261212_030722_Light_640x480_16bit_0001.ser
+ 9  run 32   93%    41177 frames  S:\Captures\Jup\2026-12-12-1145_7-Jupiter_20261212_044409_Light_640x480_16bit_0001.ser  [Red Spot 28 min past the meridian]
+10  run  2   93%    41189 frames  E:\Captures_E\Jupiter\2026-12-12-1002_0-Jupiter_20261212_030025_Light_640x480_16bit_0001.ser
+11  run  5   93%    41187 frames  E:\Captures_E\Jupiter\2026-12-12-1012_4-Jupiter_20261212_031049_Light_640x480_16bit_0001.ser
+12  run 28   93%    41169 frames  E:\Captures_E\Jupiter\2026-12-12-1131_9-Jupiter_20261212_043018_Light_640x480_16bit_0001.ser  [Red Spot 14 min past the meridian]
+13  run  6   93%    41181 frames  E:\Captures_E\Jupiter\2026-12-12-1015_8-Jupiter_20261212_031416_Light_640x480_16bit_0001.ser
+14  run  7   92%    41185 frames  E:\Captures_E\Jupiter\2026-12-12-1019_3-Jupiter_20261212_031745_Light_640x480_16bit_0001.ser
+15  run  8   92%    41187 frames  E:\Captures_E\Jupiter\2026-12-12-1022_8-Jupiter_20261212_032112_Light_640x480_16bit_0001.ser
+16  run  9   92%    41178 frames  E:\Captures_E\Jupiter\2026-12-12-1026_2-Jupiter_20261212_032439_Light_640x480_16bit_0001.ser
+17  run 20   91%    41184 frames  E:\Captures_E\Jupiter\2026-12-12-1104_2-Jupiter_20261212_040241_Light_640x480_16bit_0001.ser  [Red Spot 14 min before the meridian]
+18  run 35   91%    41159 frames  S:\Captures\Jup\2026-12-12-1156_1-Jupiter_20261212_045430_Light_640x480_16bit_0001.ser  [Red Spot 38 min past the meridian]
+19  run 12   91%    41186 frames  E:\Captures_E\Jupiter\2026-12-12-1036_6-Jupiter_20261212_033501_Light_640x480_16bit_0001.ser  [Red Spot 41 min before the meridian]
+20  run 11   91%    41186 frames  E:\Captures_E\Jupiter\2026-12-12-1033_1-Jupiter_20261212_033134_Light_640x480_16bit_0001.ser  [Red Spot 45 min before the meridian]
+21  run 10   91%    41186 frames  E:\Captures_E\Jupiter\2026-12-12-1029_7-Jupiter_20261212_032807_Light_640x480_16bit_0001.ser  [Red Spot 48 min before the meridian]
+22  run 27   91%    41182 frames  E:\Captures_E\Jupiter\2026-12-12-1128_4-Jupiter_20261212_042651_Light_640x480_16bit_0001.ser  [Red Spot 10 min past the meridian]
+23  run 18   91%    41184 frames  E:\Captures_E\Jupiter\2026-12-12-1057_3-Jupiter_20261212_035544_Light_640x480_16bit_0001.ser  [Red Spot 21 min before the meridian]
+24  run 19   91%    41184 frames  E:\Captures_E\Jupiter\2026-12-12-1100_8-Jupiter_20261212_035914_Light_640x480_16bit_0001.ser  [Red Spot 17 min before the meridian]
+25  run 36   90%    41170 frames  S:\Captures\Jup\2026-12-12-1159_5-Jupiter_20261212_045758_Light_640x480_16bit_0001.ser  [Red Spot 42 min past the meridian]
+26  run 13   90%    41185 frames  E:\Captures_E\Jupiter\2026-12-12-1040_0-Jupiter_20261212_033828_Light_640x480_16bit_0001.ser  [Red Spot 38 min before the meridian]
+27  run 16   90%    41178 frames  E:\Captures_E\Jupiter\2026-12-12-1050_4-Jupiter_20261212_034850_Light_640x480_16bit_0001.ser  [Red Spot 28 min before the meridian]
+28  run 15   90%    41185 frames  E:\Captures_E\Jupiter\2026-12-12-1046_9-Jupiter_20261212_034523_Light_640x480_16bit_0001.ser  [Red Spot 31 min before the meridian]
+29  run 14   90%    41185 frames  E:\Captures_E\Jupiter\2026-12-12-1043_5-Jupiter_20261212_034155_Light_640x480_16bit_0001.ser  [Red Spot 35 min before the meridian]
+30  run 21   90%    41182 frames  E:\Captures_E\Jupiter\2026-12-12-1107_7-Jupiter_20261212_040608_Light_640x480_16bit_0001.ser  [Red Spot 10 min before the meridian]
+31  run 17   89%    41172 frames  E:\Captures_E\Jupiter\2026-12-12-1053_8-Jupiter_20261212_035217_Light_640x480_16bit_0001.ser  [Red Spot 24 min before the meridian]
+32  run 26   89%    41154 frames  E:\Captures_E\Jupiter\2026-12-12-1125_0-Jupiter_20261212_042324_Light_640x480_16bit_0001.ser  [Red Spot 7 min past the meridian]
+33  run 24   89%    41182 frames  E:\Captures_E\Jupiter\2026-12-12-1118_1-Jupiter_20261212_041630_Light_640x480_16bit_0001.ser  [Red Spot on the meridian]
+34  run 22   89%    41183 frames  E:\Captures_E\Jupiter\2026-12-12-1111_1-Jupiter_20261212_040935_Light_640x480_16bit_0001.ser  [Red Spot 7 min before the meridian]
+35  run 25   89%    41182 frames  E:\Captures_E\Jupiter\2026-12-12-1121_5-Jupiter_20261212_041957_Light_640x480_16bit_0001.ser  [Red Spot 4 min past the meridian]
+36  run 23   89%    41180 frames  E:\Captures_E\Jupiter\2026-12-12-1114_6-Jupiter_20261212_041303_Light_640x480_16bit_0001.ser  [Red Spot 3 min before the meridian]
+37  run 37   74%     6429 frames  S:\Captures\Jup\2026-12-12-1201_6-Jupiter_20261212_050125_Light_640x480_16bit_0001.ser  [Red Spot 45 min past the meridian]

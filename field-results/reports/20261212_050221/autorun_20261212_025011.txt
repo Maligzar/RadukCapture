@@ -1,0 +1,7 @@
+# RadukCapture sequence - best run first
+# Ended: stopped by the operator
+# Scores are sharpness with the signal taken out, as a percentage
+# of the best run. They compare runs of this sequence only.
+ 1  run  1  100%    41191 frames  S:\Captures\Jup\2026-12-12-0941_6-Jupiter_20261212_023959_Light_640x480_16bit_0001.ser
+ 2  run  3  100%    41190 frames  S:\Captures\Jup\2026-12-12-0948_5-Jupiter_20261212_024656_Light_640x480_16bit_0001.ser
+ 3  run  2  100%    41188 frames  S:\Captures\Jup\2026-12-12-0945_0-Jupiter_20261212_024329_Light_640x480_16bit_0001.ser
