@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-44 constants across 24 checklist items.
+45 constants across 25 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
