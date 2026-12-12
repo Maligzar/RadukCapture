@@ -136,6 +136,7 @@
 #include "gui/WicImage.h"
 #include "app/NightPlanController.h"   // phase 163: a night of planets and stars
 #include "app/HomeController.h"       // phase 199.0: HOME, unwinding the way it came
+#include "core/PointingDrift.h"        // phase 201: where it points, and drift since Quick Align
 #include "app/ParkController.h"       // phase 156.2a: park, a slew to SkyParkAltAz
 #include "app/SkyRunController.h"     // phase 156.2a: the unattended sky run
 #include "gui/StatusWindow.h"
@@ -1509,6 +1510,9 @@ static int RunApp(bool useEmulator) {
     // telemetry.db's mount_move table (the owner: "log each step after
     // alignment so we know exactly where to return"). Under homeMx.
     raduk::core::MoveLog homeMoves;
+    // Phase 201: where it points from north and level, and how far that has
+    // drifted, against the hand control and against the sky. Under homeMx.
+    raduk::core::PointingDrift pointDrift;
     // Called with homeMx held after every reading the count takes; set
     // once the logging is wired, below the mount window's callbacks.
     std::function<void()> homeAfterSample;
@@ -7018,6 +7022,7 @@ static int RunApp(bool useEmulator) {
             else return;
             homeWatch.frameChosen = true;
             homeMoves.Reset();
+            pointDrift.Reset();   // phase 201: the counts' ratios belong to this frame
             Log("[HOME] counting in the %s frame%s\n", homeKeeper.Frame().c_str(),
                 homeKeeper.Frame() == "altaz" ? " (no motor counts from this mount; a sync moves this frame)" : "");
             if (aligned) {
@@ -7062,6 +7067,29 @@ static int RunApp(bool useEmulator) {
                                 L"Put the tube level and pointing north and press SET HOME.");
         }
         homeWatch.alignedPrev = aligned ? 1 : 0;
+        // Phase 201: the same round's readings, for where it points and drift.
+        {
+            raduk::core::PointingDrift::Sample ps;
+            ps.countsOk = enc;
+            ps.countAz = homeKeeper.UnwrappedAz(); ps.countAlt = homeKeeper.LastAlt();
+            ps.hcOk = s.zOk; ps.hcAlt = s.zAlt; ps.hcAz = s.zAz;
+            if (homeKeeper.HasHome()) {
+                ps.homeSet = true;
+                ps.homeAz = homeKeeper.UnwrappedAz() + homeKeeper.AzToHomeDeg();
+                ps.homeAlt = homeKeeper.HomeAlt();
+                ps.homeHcOk = homeKeeper.HomeZ(ps.homeHcAlt, ps.homeHcAz);
+            }
+            const bool edge = pointDrift.Update(ps);
+            const std::string note = pointDrift.TakeRatioNote();
+            if (!note.empty()) Log("[DRIFT] %s\n", note.c_str());
+            if (edge) {
+                Log("[DRIFT] %s\n", pointDrift.Warning().c_str());
+                slog.Mount("Drift: %s", pointDrift.Warning().c_str());
+                notifBar.NotifyWarn(L"The hand control and the motor counts disagree about where the scope points. "
+                                    L"If you did not sync it, the hand control may have lost its alignment: "
+                                    L"check the target, then HOME or re-align.");
+            }
+        }
         // Saved when home changes, and as the count moves (at most every 10 s).
         const double now = homeSteadyS();
         if (homeWatch.dirty ||
@@ -7224,6 +7252,12 @@ static int RunApp(bool useEmulator) {
                              : atHomeNow ? L"AT HOME"
                              : st == HS::Failed ? L"HOME FAILED" : L"HOME";
         mountCtrl.SetHomeLabel(label);
+        // Phase 201: the pointing lines, in the mount window and the panel's drift row.
+        {
+            const std::wstring dl = pointDrift.DriftLine();
+            mountCtrl.SetPointingLines(pointDrift.PositionLine(), dl, pointDrift.Warned());
+            controls.SetMountDrift(dl.rfind(L"Drift: ", 0) == 0 ? dl.substr(7) : dl, pointDrift.Warned());
+        }
         if (st != last) {
             if (last == HS::Moving)
                 homeRow("home_end", std::string(raduk::app::HomeController::Name(st)) +
@@ -12964,6 +12998,37 @@ static int RunApp(bool useEmulator) {
                         trackLearn.Took(ta, tz, nowS);
                         Log("[POINT] model: along the lock on %s, a point at alt %.1f az %.1f (%d from locks held tonight)\n",
                             lastGoTo.name.c_str(), ta, tz, trackLearn.Count());
+                    }
+                }
+            }
+            // Phase 201: the same held, centred lock is a sky fix for the
+            // drift readout: where the target really is, against where the
+            // counts say the scope points. Every two minutes while it holds.
+            {
+                static double lastSkyFixS = -1e18;
+                const bool held = lastGoTo.valid && tracker.GuideErrArcsec() < 5.0f &&
+                                  tracker.Stage() == raduk::core::AcquisitionStage::Locked;
+                const double nowS = homeSteadyS();
+                if (held && nowS - lastSkyFixS >= 120.0) {
+                    lastSkyFixS = nowS;
+                    double ra = lastGoTo.raH, dec = lastGoTo.decDeg, ta = 0, tz = 0;
+                    gotoPanel.LookupNow(lastGoTo.name, ra, dec);   // the target's position now
+                    altAzTrueNow(ra, dec, ta, tz);
+                    std::unique_lock<std::mutex> lk(homeMx, std::try_to_lock);
+                    if (lk.owns_lock()) {
+                        const bool edge = pointDrift.AddSkyFix(ta, tz, nowS, lastGoTo.name);
+                        if (pointDrift.HasSkyFix())
+                            Log("[DRIFT] sky fix on %s at alt %.2f az %.2f: %.2f deg from where the %s it points, "
+                                "%.2f deg of change in %.0f min since the first fix after home\n",
+                                lastGoTo.name.c_str(), ta, tz, pointDrift.SkyOffsetDeg(),
+                                pointDrift.FromCounts() ? "motor counts say" : "hand control says",
+                                pointDrift.SkyChangeDeg(), pointDrift.SkyMinutesSpanned());
+                        if (edge) {
+                            Log("[DRIFT] %s\n", pointDrift.Warning().c_str());
+                            slog.Mount("Drift: %s", pointDrift.Warning().c_str());
+                            notifBar.NotifyWarn(L"The pointing has drifted on the sky since the first lock after home, "
+                                                L"and the mount did not see it move: check the clutches and the tripod.");
+                        }
                     }
                 }
             }
