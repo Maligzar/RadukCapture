@@ -16,11 +16,12 @@
 //  amplifies more than 8 times, so a faint target does not become a
 //  field of noise.
 //
-//  Pure: tests/display_stretch.cpp gates it.
+//  Pure: tests/display_stretch.cpp gates it, BuildStretchLut12 too.
 // ============================================================
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace raduk::core {
 
@@ -45,6 +46,25 @@ inline StretchPoints AutoStretchFor(bool targetFound, float skyDN, float highlig
     if (s.white < s.black + 4) s.white = (std::min)(255, s.black + 4);
     s.apply = true;
     return s;
+}
+
+// The same stretch as the preview's 256-entry table (phase 37), on the
+// top 12 bits of a RAW16 sample instead of the top 8. Added 2026-12-12:
+// a dim planet stretched 4 to 8 times from 8-bit values shows 8-bit
+// steps as visible bands; 16 times finer input steps remove them. At
+// every multiple of 256 it gives exactly what the 8-bit table gives, so
+// nothing changes for RAW8, and nothing changes in brightness.
+//
+// black and white are the 0-255 points the 8-bit stretch uses;
+// white > black is the caller's (SetStretch's) promise, and a span of 0
+// is treated as 1 as the 8-bit table does. Index the table with v >> 4.
+inline void BuildStretchLut12(int black, int white, uint8_t lut[4096]) {
+    const int lo   = black * 16;
+    const int span = ((white > black) ? (white - black) : 1) * 16;
+    for (int v = 0; v < 4096; v++) {
+        const int o = (v - lo) * 255 / span;
+        lut[v] = (uint8_t)(o < 0 ? 0 : (o > 255 ? 255 : o));
+    }
 }
 
 }  // namespace raduk::core
