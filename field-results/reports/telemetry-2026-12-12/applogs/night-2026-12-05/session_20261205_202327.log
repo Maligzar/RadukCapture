@@ -1,0 +1,671 @@
+# ============================================================
+# RadukCapture Session Log
+# Started: 2026-12-05 20:23:27
+# Machine: STARMACHINE
+# Telescope: Celestron 8SE  Camera: ZWO ASI678MC
+# ============================================================
+
+[20:23:27] [SYSTEM      ] Started -- HARDWARE
+[20:23:27] [CAMERA      ] Opened: ZWO ASI678MC
+[20:23:27] [CAMERA      ] Identity: ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+[20:23:27] [FOCUSER     ] Identity: EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+[20:23:28] [SYSTEM      ] Mount: RC direct via COM4
+[20:23:28] [MOUNT       ] Identity: Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+[20:23:43] [SYSTEM      ] Not ready: 6 ok, 0 warn, 2 fail, 0 unknown, 4 to check by hand
+[20:23:48] [SYSTEM      ] Ready
+[20:23:53] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:23:58] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:24:03] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:24:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:24:13] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:24:18] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 9%
+[20:24:23] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:24:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:24:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:24:39] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:24:44] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:24:49] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:24:54] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 9%
+[20:24:59] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:25:04] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:25:10] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:25:15] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:25:20] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:25:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:25:30] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:25:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:25:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:25:46] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:25:51] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:25:56] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 9%
+[20:26:01] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:26:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:26:09] [MOUNT       ] SkyMap GoTo: Saturn
+[20:26:09] [PROFILE     ] Auto: Saturn → Saturn
+[20:26:09] [PROFILE     ] Applied: Saturn
+[20:26:10] [SYSTEM      ] Format: 640x480 16-bit (profile)
+[20:26:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:26:17] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:26:22] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:26:27] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:26:32] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:26:37] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:26:42] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:26:48] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 10%
+[20:26:52] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:26:53] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:26:55] [MOUNT       ] Auto-acquisition: Searching
+[20:26:55] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 44)
+[20:26:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:27:00] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 5.6 DN, noise 2.5 DN, peak px 41)
+[20:27:03] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:27:05] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 36)
+[20:27:06] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[20:27:07] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:27:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:27:09] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:27:10] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 43)
+[20:27:10] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:27:11] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[20:27:12] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:27:13] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:27:14] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[20:27:15] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 43)
+[20:27:15] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:27:17] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:27:18] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:27:18] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:27:19] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:27:20] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 38)
+[20:27:20] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:27:21] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[20:27:22] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:27:23] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:27:24] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[20:27:25] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 41)
+[20:27:25] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:27:26] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:27:27] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:27:28] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 10%
+[20:27:29] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:27:30] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 33)
+[20:27:30] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:27:31] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[20:27:32] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:27:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:27:34] [MOUNT       ] Jog rate 7x (from mount controller)
+[20:27:34] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=7 start
+[20:27:35] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 43)
+[20:27:36] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:27:36] [MOUNT       ] Jog rate 8x (from mount controller)
+[20:27:37] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=8 start
+[20:27:38] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:27:38] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:27:39] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:27:39] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:27:40] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 32)
+[20:27:40] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:27:41] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:27:44] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:27:45] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 40)
+[20:27:49] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:27:50] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 29)
+[20:27:50] [MOUNT       ] SkyMap GoTo: Saturn
+[20:27:50] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:27:54] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:27:58] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:27:59] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:28:00] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=8 start
+[20:28:01] [MOUNT       ] Auto-acquisition: Searching
+[20:28:01] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:28:01] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 36)
+[20:28:02] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:28:03] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:28:04] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=8 start
+[20:28:05] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:28:05] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:28:06] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 31)
+[20:28:06] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:28:08] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:28:10] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:28:11] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 36)
+[20:28:15] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:28:16] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 43)
+[20:28:20] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:28:21] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 43)
+[20:28:25] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:28:26] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 34)
+[20:28:30] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:28:31] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 43)
+[20:28:31] [MOUNT       ] SkyMap GoTo: Saturn
+[20:28:31] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:28:36] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:28:37] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[20:28:38] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:28:41] [MOUNT       ] Auto-acquisition: Searching
+[20:28:41] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 48)
+[20:28:41] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:28:42] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:28:43] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:28:44] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=8 start
+[20:28:46] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 46)
+[20:28:46] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:28:46] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:28:47] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:28:49] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:28:50] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=8 start
+[20:28:51] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 46)
+[20:28:51] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:28:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:28:52] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:28:54] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:28:55] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=8 start
+[20:28:56] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 47)
+[20:28:56] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:28:57] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:28:57] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=8 start
+[20:28:58] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:28:59] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:29:01] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:01] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 44)
+[20:29:01] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:29:02] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:29:03] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:29:04] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=8 start
+[20:29:05] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:06] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:29:06] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 56)
+[20:29:07] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:29:08] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:09] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=8 start
+[20:29:11] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:29:11] [MOUNT       ] Search: nothing found, best SNR 5.1 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 55)
+[20:29:11] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=8 start
+[20:29:13] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:29:13] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:14] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:29:16] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:29:16] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:29:16] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 44)
+[20:29:18] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:18] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:29:19] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=8 start
+[20:29:20] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:29:21] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=8 start
+[20:29:21] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 55)
+[20:29:23] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:23] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:29:24] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:29:26] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:26] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 49)
+[20:29:27] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:29:29] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:29:29] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:30] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:29:31] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:29:31] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 48)
+[20:29:32] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:29:33] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:29:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:29:36] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 57)
+[20:29:39] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:29:41] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 43)
+[20:29:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:29:46] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 12.1 DN, noise 8.4 DN, peak px 195)
+[20:29:47] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:29:49] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:29:51] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 8.2 DN, noise 4.9 DN, peak px 95)
+[20:29:55] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:29:56] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:29:56] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 8.5 DN, noise 5.1 DN, peak px 122)
+[20:29:57] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:29:58] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=8 start
+[20:30:00] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:30:00] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=8 start
+[20:30:00] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 48%
+[20:30:01] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 8.3 DN, noise 5.2 DN, peak px 124)
+[20:30:02] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:30:02] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:30:04] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:30:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:30:06] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 8.2 DN, noise 5.1 DN, peak px 101)
+[20:30:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 51%
+[20:30:11] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 8.2 DN, noise 5.2 DN, peak px 102)
+[20:30:13] [MOUNT       ] SkyMap GoTo: Saturn
+[20:30:13] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:30:16] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 51%
+[20:30:21] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:30:22] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=8 start
+[20:30:23] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:30:23] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:30:25] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=8 start
+[20:30:26] [MOUNT       ] Auto-acquisition: Searching
+[20:30:26] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 8.3 DN, noise 5.1 DN, peak px 111)
+[20:30:26] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:30:26] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 49%
+[20:30:28] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=8 start
+[20:30:29] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:30:31] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=8 start
+[20:30:31] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 8.4 DN, noise 5.2 DN, peak px 100)
+[20:30:32] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 50%
+[20:30:32] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:30:36] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 8.4 DN, noise 5.2 DN, peak px 102)
+[20:30:37] [MOUNT       ] SkyMap GoTo: Saturn
+[20:30:37] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:30:37] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 49%
+[20:30:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[20:30:45] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:30:48] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 51%
+[20:30:48] [MOUNT       ] Auto-acquisition: Searching
+[20:30:48] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 8.6 DN, noise 5.2 DN, peak px 108)
+[20:30:53] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:30:53] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 8.3 DN, noise 5.2 DN, peak px 98)
+[20:30:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:30:58] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 8.3 DN, noise 5.2 DN, peak px 122)
+[20:31:03] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 50%
+[20:31:03] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 8.4 DN, noise 5.1 DN, peak px 122)
+[20:31:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 51%
+[20:31:08] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 8.3 DN, noise 5.2 DN, peak px 104)
+[20:31:13] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 51%
+[20:31:13] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 8.4 DN, noise 5.2 DN, peak px 100)
+[20:31:18] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 8.3 DN, noise 5.2 DN, peak px 100)
+[20:31:18] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 50%
+[20:31:23] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 8.4 DN, noise 5.1 DN, peak px 93)
+[20:31:24] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 49%
+[20:31:24] [MOUNT       ] Arrow jog axis=1 dir=0 3600.0 arcsec/s (preset 8) start
+[20:31:24] [MOUNT       ] Arrow jog axis=1 dir=0 3600.0 arcsec/s (preset 8) start
+[20:31:25] [MOUNT       ] Arrow jog axis=1 dir=0 3600.0 arcsec/s (preset 8) start
+[20:31:26] [MOUNT       ] Arrow jog axis=1 dir=0 3600.0 arcsec/s (preset 8) start
+[20:31:27] [MOUNT       ] Arrow jog axis=1 dir=1 3600.0 arcsec/s (preset 8) start
+[20:31:28] [MOUNT       ] Arrow jog axis=1 dir=0 3600.0 arcsec/s (preset 8) start
+[20:31:28] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 8.6 DN, noise 5.1 DN, peak px 124)
+[20:31:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 51%
+[20:31:33] [MOUNT       ] Arrow jog axis=1 dir=0 3600.0 arcsec/s (preset 8) start
+[20:31:33] [MOUNT       ] Search: nothing found, best SNR 5.1 of 10 needed (sky 8.4 DN, noise 5.2 DN, peak px 124)
+[20:31:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 50%
+[20:31:34] [MOUNT       ] Arrow jog axis=1 dir=1 3600.0 arcsec/s (preset 8) start
+[20:31:36] [MOUNT       ] Jog rate 9x (from mount controller)
+[20:31:38] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:31:38] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 8.3 DN, noise 5.2 DN, peak px 109)
+[20:31:39] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:31:39] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 50%
+[20:31:41] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:31:42] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:31:43] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 8.4 DN, noise 5.1 DN, peak px 124)
+[20:31:44] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:31:45] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 48%
+[20:31:45] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:31:47] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:31:48] [MOUNT       ] Search: nothing found, best SNR 5.1 of 10 needed (sky 8.3 DN, noise 5.1 DN, peak px 109)
+[20:31:49] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:31:50] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 48%
+[20:31:50] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:31:50] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:31:52] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:31:53] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:31:53] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 8.5 DN, noise 5.1 DN, peak px 100)
+[20:31:55] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:31:55] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 50%
+[20:31:56] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:31:58] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:31:58] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 8.3 DN, noise 5.2 DN, peak px 101)
+[20:32:01] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 48%
+[20:32:03] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 8.5 DN, noise 5.2 DN, peak px 103)
+[20:32:05] [MOUNT       ] SkyMap GoTo: Saturn
+[20:32:05] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:32:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:32:11] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:32:15] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:32:16] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:17] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 48%
+[20:32:18] [MOUNT       ] Auto-acquisition: Searching
+[20:32:18] [MOUNT       ] Search: nothing found, best SNR 5.2 of 10 needed (sky 8.4 DN, noise 5.2 DN, peak px 96)
+[20:32:19] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:21] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:22] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 49%
+[20:32:22] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:23] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 8.3 DN, noise 5.2 DN, peak px 94)
+[20:32:24] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:26] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:26] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:32:27] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:32:27] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:32:28] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 8.3 DN, noise 5.1 DN, peak px 116)
+[20:32:29] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:31] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:32:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 52%
+[20:32:33] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:32:33] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 8.5 DN, noise 5.1 DN, peak px 109)
+[20:32:35] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:32:36] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:38] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:38] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:32:38] [MOUNT       ] Search: nothing found, best SNR 4.9 of 10 needed (sky 8.5 DN, noise 5.2 DN, peak px 96)
+[20:32:41] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:32:42] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:32:43] [SYSTEM      ] Seeing: 8.5/10  Sharpness: 54%
+[20:32:43] [MOUNT       ] Search: nothing found, best SNR 8.7 of 10 needed (sky 9.4 DN, noise 6.0 DN, peak px 119)
+[20:32:48] [MOUNT       ] Search: nothing found, best SNR 8.4 of 10 needed (sky 9.1 DN, noise 5.7 DN, peak px 105)
+[20:32:48] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 68%
+[20:32:52] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:32:53] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 8.2 DN, noise 5.2 DN, peak px 100)
+[20:32:53] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:54] [SYSTEM      ] Seeing: 7.8/10  Sharpness: 50%
+[20:32:54] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:55] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:32:58] [MOUNT       ] Jog rate 7x (from mount controller)
+[20:32:58] [MOUNT       ] Search: target at (452, 1885) of 3840x2160, SNR 14 (sky 9.1 DN, noise 5.7 DN, peak px 103)
+[20:32:59] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 61%
+[20:32:59] [MOUNT       ] Arrow jog axis=0 dir=0 962.6 arcsec/s (preset 7) start
+[20:33:00] [MOUNT       ] Arrow jog axis=0 dir=0 962.6 arcsec/s (preset 7) start
+[20:33:00] [MOUNT       ] Arrow jog axis=0 dir=0 962.6 arcsec/s (preset 7) start
+[20:33:01] [MOUNT       ] Arrow jog axis=0 dir=0 962.6 arcsec/s (preset 7) start
+[20:33:01] [MOUNT       ] Arrow jog axis=0 dir=0 962.6 arcsec/s (preset 7) start
+[20:33:02] [MOUNT       ] Arrow jog axis=0 dir=0 962.6 arcsec/s (preset 7) start
+[20:33:03] [MOUNT       ] Search: nothing found, best SNR 8.7 of 10 needed (sky 9.0 DN, noise 6.1 DN, peak px 123)
+[20:33:04] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[20:33:08] [MOUNT       ] Search: target at (727, 1353) of 3840x2160, SNR 10 (sky 8.8 DN, noise 5.9 DN, peak px 123)
+[20:33:09] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 68%
+[20:33:13] [MOUNT       ] Search: target at (278, 1071) of 3840x2160, SNR 11 (sky 9.1 DN, noise 5.7 DN, peak px 98)
+[20:33:15] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[20:33:16] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:33:17] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:18] [MOUNT       ] Search: nothing found, best SNR 9.3 of 10 needed (sky 8.7 DN, noise 5.8 DN, peak px 124)
+[20:33:20] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 70%
+[20:33:20] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=7 start
+[20:33:20] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:33:23] [MOUNT       ] Search: target at (3588, 1883) of 3840x2160, SNR 10 (sky 9.1 DN, noise 6.1 DN, peak px 122)
+[20:33:25] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 70%
+[20:33:28] [MOUNT       ] Search: target at (3263, 1864) of 3840x2160, SNR 11 (sky 9.6 DN, noise 6.1 DN, peak px 109)
+[20:33:29] [MOUNT       ] Jog rate 5x (from mount controller)
+[20:33:30] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 66%
+[20:33:32] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[20:33:32] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:33] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[20:33:33] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:33] [MOUNT       ] Search: nothing found, best SNR 8.1 of 10 needed (sky 9.2 DN, noise 5.9 DN, peak px 99)
+[20:33:34] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[20:33:34] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:35] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 71%
+[20:33:36] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:36] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:37] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:37] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:38] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:39] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:39] [MOUNT       ] Search: nothing found, best SNR 9.1 of 10 needed (sky 9.1 DN, noise 6.1 DN, peak px 98)
+[20:33:39] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:40] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:41] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:41] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 65%
+[20:33:41] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:41] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:44] [MOUNT       ] Search: nothing found, best SNR 8.1 of 10 needed (sky 9.2 DN, noise 6.4 DN, peak px 97)
+[20:33:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 51%
+[20:33:49] [MOUNT       ] Search: nothing found, best SNR 10.0 of 10 needed (sky 9.0 DN, noise 6.6 DN, peak px 107)
+[20:33:52] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 57%
+[20:33:54] [MOUNT       ] Search: target at (3366, 1707) of 3840x2160, SNR 40 (sky 9.0 DN, noise 5.8 DN, peak px 103)
+[20:33:56] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:56] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:57] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:57] [SYSTEM      ] Seeing: 8.5/10  Sharpness: 66%
+[20:33:57] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:57] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:57] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:58] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:58] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:33:59] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:33:59] [MOUNT       ] Search: target at (3321, 1233) of 3840x2160, SNR 53 (sky 9.3 DN, noise 5.8 DN, peak px 105)
+[20:33:59] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:02] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:04] [MOUNT       ] Search: target at (3259, 1333) of 3840x2160, SNR 495 (sky 8.5 DN, noise 5.2 DN, peak px 148)
+[20:34:05] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[20:34:06] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:34:07] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:07] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:07] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:07] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:08] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:08] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:08] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:09] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:09] [MOUNT       ] Search: target at (3186, 1334) of 3840x2160, SNR 399 (sky 8.5 DN, noise 5.2 DN, peak px 131)
+[20:34:09] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:10] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:10] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:14] [MOUNT       ] Search: target at (3108, 1346) of 3840x2160, SNR 421 (sky 9.1 DN, noise 5.3 DN, peak px 135)
+[20:34:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:18] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:18] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:19] [MOUNT       ] Search: target at (2996, 1531) of 3840x2160, SNR 160 (sky 10.4 DN, noise 5.5 DN, peak px 103)
+[20:34:19] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:19] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:20] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:20] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:20] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:21] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:21] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:21] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:24] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:24] [MOUNT       ] Search: target at (2916, 1201) of 3840x2160, SNR 172 (sky 8.7 DN, noise 5.5 DN, peak px 105)
+[20:34:24] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:25] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:25] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:25] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:26] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:29] [MOUNT       ] Search: target at (2702, 1184) of 3840x2160, SNR 150 (sky 12.0 DN, noise 5.5 DN, peak px 101)
+[20:34:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:34] [MOUNT       ] Search: target at (2715, 1535) of 3840x2160, SNR 257 (sky 8.8 DN, noise 5.3 DN, peak px 102)
+[20:34:39] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:39] [MOUNT       ] Search: target at (2637, 1832) of 3840x2160, SNR 307 (sky 8.6 DN, noise 5.3 DN, peak px 112)
+[20:34:40] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:40] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:40] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:40] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:41] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:42] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:42] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:43] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:43] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:34:44] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:34:44] [MOUNT       ] Search: target at (2410, 833) of 3840x2160, SNR 1049 (sky 8.6 DN, noise 5.2 DN, peak px 255)
+[20:34:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:49] [MOUNT       ] Search: target at (2381, 1194) of 3840x2160, SNR 737 (sky 8.7 DN, noise 5.2 DN, peak px 211)
+[20:34:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:34:50] [MOUNT       ] Acquisition: Cancelled
+[20:34:51] [MOUNT       ] Acquisition refused: mount is not tracking - align it on the hand control first (Align > Quick Align needs no stars)
+[20:34:55] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:00] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:03] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:03] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:03] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:04] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:05] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:05] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:05] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:06] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:06] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:06] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:07] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:10] [MOUNT       ] Acquisition refused: mount is not tracking - align it on the hand control first (Align > Quick Align needs no stars)
+[20:35:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:14] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:15] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:15] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:16] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:17] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:18] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:19] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:19] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:21] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[20:35:21] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:22] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:22] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:23] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:35:23] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:35:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:29] [MOUNT       ] Align: Saturn sync=ok tracking=refused
+[20:35:29] [MOUNT       ] Pointing model: 1 points, 2 terms, rms 0.0'
+[20:35:31] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:39] [MOUNT       ] Acquisition refused: mount is not tracking - align it on the hand control first (Align > Quick Align needs no stars)
+[20:35:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[20:35:46] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 49%
+[20:35:51] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:35:57] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:36:02] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 47%
+[20:36:07] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:36:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 49%
+[20:36:18] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:36:23] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 49%
+[20:36:28] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:36:31] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[20:36:32] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:36:33] [MOUNT       ] Jog rate 9x (from mount controller)
+[20:36:33] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:36:34] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:36:39] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 48%
+[20:36:41] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:36:41] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:36:42] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:36:44] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 48%
+[20:36:45] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:36:49] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:36:54] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:37:00] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 50%
+[20:37:05] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:37:09] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:10] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 50%
+[20:37:13] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:37:16] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 50%
+[20:37:18] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:21] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:37:21] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:37:24] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:37:26] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:37:26] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 47%
+[20:37:27] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:30] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:37:31] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:31] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:37:33] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:37:34] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:36] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:37:37] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:37:37] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:40] [MOUNT       ] Jog rate 5x (from mount controller)
+[20:37:41] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[20:37:41] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[20:37:42] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:37:43] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:43] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:37:43] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:44] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:37:47] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:47] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 49%
+[20:37:48] [MOUNT       ] Jog rate 7x (from mount controller)
+[20:37:49] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:37:49] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:49] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:37:50] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:50] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:37:50] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:51] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:37:51] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:52] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:37:52] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:53] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 48%
+[20:37:53] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:37:54] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:54] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:37:55] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:56] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[20:37:57] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:37:58] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 49%
+[20:37:58] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=7 start
+[20:37:59] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:38:01] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=7 start
+[20:38:02] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:38:03] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[20:38:03] [MOUNT       ] Jog rate 9x (from mount controller)
+[20:38:04] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:38:08] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 49%
+[20:38:10] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:38:11] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:38:11] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:38:14] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:38:18] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:38:18] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:38:19] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 49%
+[20:38:24] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:38:30] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:38:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:38:40] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[20:38:46] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:38:51] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:38:53] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:38:53] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:38:56] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:38:57] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:38:57] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:38:58] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:38:58] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:39:01] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:39:01] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 51%
+[20:39:01] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:39:04] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:39:04] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:39:07] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 50%
+[20:39:07] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:39:08] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:39:08] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[20:39:08] [MOUNT       ] MountCtrl: jog stop axis=1
+[20:39:12] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 48%
+[20:39:17] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:39:22] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 47%
+[20:39:28] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:39:33] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 48%
+[20:39:38] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[20:39:43] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:39:49] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[20:39:54] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:39:59] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[20:40:04] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:40:10] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[20:40:15] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:40:20] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 49%
+[20:40:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:40:31] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 51%
+[20:40:36] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:40:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 51%
+[20:40:46] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:40:52] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:40:57] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 50%
+[20:41:02] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:41:07] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 50%
+[20:41:13] [SYSTEM      ] Shutdown
+
+# ============================================================
+# SESSION SUMMARY  2026-12-05 20:41:13
+# ============================================================
+#   Target profile  : Saturn
+#   Capture runs    : 0
+#   Frames recorded : 0
+#   Frames dropped  : 0  (0.0%)
+#   Recording time  : 0.0 min
+#   Data written    : 0.00 GB
+#   Avg seeing score: 42.5 / 10
+#   EAF position    : 183878  (16.0 C)
+#   Mount final pos : RA 13h 11m 49s  Dec +55� 48' 22"
+# ============================================================
+[20:41:13] [SYSTEM      ] Done
+
+[20:41:13] Session ended

@@ -1,0 +1,75 @@
+# RadukCapture observation record - one capture, one file
+# Format: key = value, one per line. A key that is absent was not
+# known when the capture ran; it is never written as 0. Unknown keys
+# are ignored by readers, so fields can be added without breaking them.
+# FITS: target=OBJECT start_utc=DATE-OBS exposure_ms/1000=EXPTIME
+#       gain=GAIN focuser_pos=FOCUSPOS focuser_temp_c=FOCTEMP
+#       ra_hours*15=RA dec_deg=DEC bin=XBINNING/YBINNING
+#       colour=BAYERPAT site_lat_deg=SITELAT site_lon_deg=SITELONG
+#       air_temp_c=AMBTEMP humidity_pct=HUMIDITY pressure_hpa=PRESSURE
+#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK
+#       jupiter_disc=JUPDISC
+#
+format = raduk-observation 1
+app_version = 3.3.197
+file = 2026-12-12-1228_1-Venus__20261212_052759_Light_640x480_16bit_0001.ser
+target = Venus
+profile = Venus
+frame_type = Light
+start_utc = 2026-12-12T12:27:59Z
+end_utc = 2026-12-12T12:28:13Z
+duration_s = 13.94
+frames = 3000
+frames_dropped = 0
+width = 640
+height = 480
+bit_depth = 16
+bin = 1
+roi_x = 1600
+roi_y = 840
+colour = RGGB
+pixel_um = 2.000
+exposure_ms = 0.795
+gain = 104
+wb_red = 50
+wb_blue = 50
+usb_bandwidth = 80
+high_speed = 1
+ae_mode = off
+focuser_pos = 142366
+focuser_temp_c = 11.0
+ra_hours = 14.272828
+dec_deg = -10.90650
+alt_deg = 18.797
+az_deg = 118.103
+target_x_px = 327.4
+target_y_px = 242.9
+alt_start_deg = 18.79
+alt_end_deg = 18.79
+alt_min_deg = 18.79
+alt_max_deg = 18.79
+az_end_deg = 118.10
+airmass_mean = 3.079
+airmass_max = 3.080
+site_lat_deg = [redacted]
+site_lon_deg = [redacted]
+wx_source = internal
+wx_age_min = 1.9
+cloud_pct = 17
+air_temp_c = 8.7
+humidity_pct = 46
+wind_ms = 1.7
+gust_ms = 1.7
+dew_point_c = -2.3
+pressure_hpa = 949.9
+filter = UV/IR cut
+clock_confirmed = 1
+clock_offset_ms = -27.3
+camera = ZWO ASI678MC
+dropped_sdk = 0
+skipped_by_choice = 0
+timestamp_gaps = 0
+frames_unexplained = 0
+median_interval_ms = 4.642
+effective_fps = 215.33
+rate_limit = transfer

@@ -1,0 +1,80 @@
+# RadukCapture observation record - one capture, one file
+# Format: key = value, one per line. A key that is absent was not
+# known when the capture ran; it is never written as 0. Unknown keys
+# are ignored by readers, so fields can be added without breaking them.
+# FITS: target=OBJECT start_utc=DATE-OBS exposure_ms/1000=EXPTIME
+#       gain=GAIN focuser_pos=FOCUSPOS focuser_temp_c=FOCTEMP
+#       ra_hours*15=RA dec_deg=DEC bin=XBINNING/YBINNING
+#       colour=BAYERPAT site_lat_deg=SITELAT site_lon_deg=SITELONG
+#       air_temp_c=AMBTEMP humidity_pct=HUMIDITY pressure_hpa=PRESSURE
+#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK
+#       jupiter_disc=JUPDISC
+#
+format = raduk-observation 1
+app_version = 3.3.197
+file = 2026-12-12-1118_1-Jupiter_20261212_041630_Light_640x480_16bit_0001.ser
+target = Jupiter
+profile = Jupiter
+frame_type = Light
+start_utc = 2026-12-12T11:16:30Z
+end_utc = 2026-12-12T11:19:41Z
+duration_s = 191.26
+frames = 41182
+frames_dropped = 0
+width = 640
+height = 480
+bit_depth = 16
+bin = 1
+roi_x = 1600
+roi_y = 840
+colour = RGGB
+pixel_um = 2.000
+exposure_ms = 3.305
+gain = 264
+wb_red = 73
+wb_blue = 74
+usb_bandwidth = 92
+high_speed = 1
+ae_mode = off
+focuser_pos = 152689
+focuser_temp_c = 9.0
+ra_hours = 9.814504
+dec_deg = 12.84453
+alt_deg = 67.210
+az_deg = 155.801
+target_x_px = 313.0
+target_y_px = 249.1
+alt_start_deg = 67.20
+alt_end_deg = 67.53
+alt_min_deg = 67.20
+alt_max_deg = 67.53
+az_end_deg = 157.61
+airmass_mean = 1.083
+airmass_max = 1.084
+site_lat_deg = [redacted]
+site_lon_deg = [redacted]
+wx_source = internal
+wx_age_min = 0.5
+cloud_pct = 22
+air_temp_c = 9.2
+humidity_pct = 48
+wind_ms = 1.2
+gust_ms = 1.1
+dew_point_c = -1.2
+pressure_hpa = 949.0
+filter = UV/IR cut
+cm_sys1_deg = 340.95
+cm_sys2_deg = 103.17
+cm_sys3_deg = 82.83
+clock_confirmed = 1
+clock_offset_ms = -17.9
+detect = queued
+jupiter_disc = Red Spot on the meridian
+camera = ZWO ASI678MC
+dropped_sdk = 0
+skipped_by_choice = 0
+timestamp_gaps = 3
+frames_unexplained = 0
+median_interval_ms = 4.641
+effective_fps = 215.33
+rate_limit = transfer

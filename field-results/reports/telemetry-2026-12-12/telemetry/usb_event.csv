@@ -1,0 +1,5 @@
+id,session_id,t_utc_ms,kind,instance,role,name,detail,source,utc
+5,1797036264286,1797036356925,advice,,,,The camera shares a controller with the E: drive: move one of them to a port on a different controller (a PCIe USB card gives the camera its own).,app,2026-12-12T00:45:56.925Z
+6,1797036382554,1797036425705,advice,,,,The camera shares a controller with the E: drive: move one of them to a port on a different controller (a PCIe USB card gives the camera its own).,app,2026-12-12T00:47:05.705Z
+7,1797036446307,1797036449609,advice,,,,The camera shares a controller with the E: drive: move one of them to a port on a different controller (a PCIe USB card gives the camera its own).,app,2026-12-12T00:47:29.609Z
+8,1797059137384,1797059140181,advice,,,,The camera shares a controller with the E: drive: move one of them to a port on a different controller (a PCIe USB card gives the camera its own).,app,2026-12-12T07:05:40.181Z

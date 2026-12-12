@@ -1,0 +1,9 @@
+{
+ "format": "raduk-night-bundle",
+ "version": 1,
+ "kind": "telemetry",
+ "night": "20261211",
+ "stamp": "telemetry-2026-12-12",
+ "emulator": false,
+ "collected_utc": "2026-12-12T12:36:08Z"
+}

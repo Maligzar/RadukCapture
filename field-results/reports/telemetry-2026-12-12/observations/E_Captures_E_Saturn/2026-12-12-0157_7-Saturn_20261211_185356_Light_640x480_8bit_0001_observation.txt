@@ -1,0 +1,73 @@
+# RadukCapture observation record - one capture, one file
+# Format: key = value, one per line. A key that is absent was not
+# known when the capture ran; it is never written as 0. Unknown keys
+# are ignored by readers, so fields can be added without breaking them.
+# FITS: target=OBJECT start_utc=DATE-OBS exposure_ms/1000=EXPTIME
+#       gain=GAIN focuser_pos=FOCUSPOS focuser_temp_c=FOCTEMP
+#       ra_hours*15=RA dec_deg=DEC bin=XBINNING/YBINNING
+#       colour=BAYERPAT site_lat_deg=SITELAT site_lon_deg=SITELONG
+#       air_temp_c=AMBTEMP humidity_pct=HUMIDITY pressure_hpa=PRESSURE
+#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK
+#       jupiter_disc=JUPDISC
+#
+format = raduk-observation 1
+app_version = 3.3.192
+file = 2026-12-12-0157_7-Saturn_20261211_185356_Light_640x480_8bit_0001.ser
+target = Saturn
+profile = Saturn
+frame_type = Light
+start_utc = 2026-12-12T01:53:56Z
+end_utc = 2026-12-12T02:01:31Z
+duration_s = 455.09
+frames = 97991
+frames_dropped = 0
+width = 640
+height = 480
+bit_depth = 8
+bin = 1
+roi_x = 1600
+roi_y = 840
+colour = RGGB
+pixel_um = 2.000
+exposure_ms = 4.351
+gain = 312
+wb_red = 57
+wb_blue = 57
+usb_bandwidth = 92
+high_speed = 1
+ae_mode = off
+focuser_pos = 153994
+focuser_temp_c = 17.0
+ra_hours = 0.476939
+dec_deg = 0.42566
+alt_deg = 55.349
+az_deg = 161.640
+target_x_px = 316.7
+target_y_px = 237.7
+alt_start_deg = 55.34
+alt_end_deg = 55.79
+alt_min_deg = 55.34
+alt_max_deg = 55.79
+az_end_deg = 164.83
+airmass_mean = 1.212
+airmass_max = 1.215
+site_lat_deg = [redacted]
+site_lon_deg = [redacted]
+wx_source = internal
+wx_age_min = 6.4
+cloud_pct = 0
+air_temp_c = 13.6
+humidity_pct = 33
+wind_ms = 2.2
+gust_ms = 2.8
+dew_point_c = -2.4
+pressure_hpa = 949.0
+filter = UV/IR cut
+camera = ZWO ASI678MC
+dropped_sdk = 0
+skipped_by_choice = 0
+timestamp_gaps = 0
+frames_unexplained = 0
+median_interval_ms = 4.644
+effective_fps = 215.33
+rate_limit = exposure

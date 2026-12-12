@@ -1,0 +1,834 @@
+# ============================================================
+# RadukCapture Session Log
+# Started: 2026-12-06 02:04:28
+# Machine: STARMACHINE
+# Telescope: Celestron 8SE  Camera: ZWO ASI678MC
+# ============================================================
+
+[02:04:28] [SYSTEM      ] Started -- HARDWARE
+[02:04:29] [CAMERA      ] Opened: ZWO ASI678MC
+[02:04:29] [CAMERA      ] Identity: ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+[02:04:29] [FOCUSER     ] Identity: EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+[02:04:29] [SYSTEM      ] Mount: RC direct via COM4
+[02:04:29] [MOUNT       ] Identity: Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+[02:04:30] [SYSTEM      ] Ready
+[02:04:36] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 46%
+[02:04:40] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[02:04:40] [MOUNT       ] Search: target at (1307, 1308) of 3840x2160, SNR 3730 (sky 0.6 DN, noise 0.6 DN, peak px 122)
+[02:04:41] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 44%
+[02:04:46] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 45%
+[02:04:51] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 43%
+[02:04:57] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 43%
+[02:05:02] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 45%
+[02:05:04] [SYSTEM      ] Reticle: on
+[02:05:05] [SYSTEM      ] Reticle: on
+[02:05:07] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 45%
+[02:05:13] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 45%
+[02:05:16] [MOUNT       ] Calibration OK: app-driven: axes 87 deg apart; a 10"/s offset moved the planet 7.2"/s in az (expect 7.6) and 9.6"/s in alt (expect 10.0); tracking az 10.7 alt 12.2"/s; axis signs +1 +1
+[02:05:18] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 45%
+[02:05:23] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 45%
+[02:05:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 47%
+[02:05:34] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[02:05:39] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 48%
+[02:05:41] [MOUNT       ] Acquisition: Planet centred
+[02:05:41] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[02:05:44] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 45%
+[02:05:48] [SYSTEM      ] Format: 640x480 8-bit (resolution button)
+[02:05:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[02:05:55] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 43%
+[02:06:00] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 45%
+[02:06:05] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 43%
+[02:06:10] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 46%
+[02:06:15] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 45%
+[02:06:20] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 45%
+[02:06:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[02:06:30] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 43%
+[02:06:36] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 44%
+[02:06:41] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 45%
+[02:06:46] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 46%
+[02:06:51] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 44%
+[02:06:56] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 44%
+[02:07:01] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 45%
+[02:07:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 38%
+[02:07:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 42%
+[02:07:17] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 69%
+[02:07:22] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[02:07:27] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 70%
+[02:07:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 67%
+[02:07:37] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 72%
+[02:07:42] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 67%
+[02:07:47] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 67%
+[02:07:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:07:58] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:08:03] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 69%
+[02:08:08] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 69%
+[02:08:13] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 67%
+[02:08:18] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 68%
+[02:08:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 72%
+[02:08:28] [SYSTEM      ] Seeing: 6.4/10  Sharpness: 39%
+[02:08:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 45%
+[02:08:39] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 45%
+[02:08:44] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 46%
+[02:08:49] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 47%
+[02:08:54] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 42%
+[02:08:59] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 46%
+[02:09:04] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 46%
+[02:09:09] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 43%
+[02:09:15] [SYSTEM      ] Seeing: 8.6/10  Sharpness: 51%
+[02:09:20] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 57%
+[02:09:25] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 58%
+[02:09:30] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 56%
+[02:09:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 59%
+[02:09:35] [CAPTURE     ] Autorun: 10 runs of 195 s
+[02:09:36] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_020936_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:09:36] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:09:36] [CAPTURE     ] Autorun: run 1 of 10
+[02:12:51] [CAPTURE     ] Frames: ZWO ASI678MC: 41935 frames at 215.3 fps (nominal 215.3, median 4.64 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:12:51] [CAPTURE     ] Recording stopped: 41935 frames  0 drops  12285.6 MB  194.8s
+[02:12:51] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:12:51] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 49%
+[02:12:56] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 47%
+[02:13:01] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 46%
+[02:13:06] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_021306_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:13:06] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:13:06] [CAPTURE     ] Autorun: run 2 of 10
+[02:16:21] [CAPTURE     ] Frames: ZWO ASI678MC: 41942 frames at 215.3 fps (nominal 215.3, median 4.64 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:16:21] [CAPTURE     ] Recording stopped: 41942 frames  0 drops  12287.7 MB  194.8s
+[02:16:21] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:16:22] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 48%
+[02:16:27] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 52%
+[02:16:32] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 51%
+[02:16:37] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_021637_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:16:37] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:16:37] [CAPTURE     ] Autorun: run 3 of 10
+[02:19:52] [CAPTURE     ] Frames: ZWO ASI678MC: 41941 frames at 215.3 fps (nominal 215.0, median 4.65 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:19:52] [CAPTURE     ] Recording stopped: 41941 frames  0 drops  12287.4 MB  194.8s
+[02:19:52] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:19:52] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 65%
+[02:19:57] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[02:20:03] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[02:20:08] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 59%
+[02:20:13] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[02:20:18] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[02:20:23] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[02:20:28] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 62%
+[02:20:33] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 60%
+[02:20:39] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[02:20:44] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 61%
+[02:20:49] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[02:20:54] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 61%
+[02:20:59] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 66%
+[02:21:04] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[02:21:09] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 59%
+[02:21:15] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[02:21:20] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[02:21:25] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[02:21:30] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 61%
+[02:21:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[02:21:40] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[02:21:45] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[02:21:51] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[02:21:56] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[02:22:01] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[02:22:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 66%
+[02:22:11] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 64%
+[02:22:16] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 65%
+[02:22:21] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[02:22:27] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[02:22:32] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 67%
+[02:22:37] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[02:22:42] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 65%
+[02:22:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[02:22:52] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 64%
+[02:22:57] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 64%
+[02:23:03] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 69%
+[02:23:08] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 67%
+[02:23:08] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_022308_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:23:08] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:23:08] [CAPTURE     ] Autorun: run 4 of 10
+[02:23:08] [CAPTURE     ] Autorun: focus put off for Io shadow transit; Europa shadow transit; Ganymede shadow transit; Callisto shadow transit
+[02:26:23] [CAPTURE     ] Frames: ZWO ASI678MC: 41941 frames at 215.3 fps (nominal 215.1, median 4.65 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:26:23] [CAPTURE     ] Recording stopped: 41941 frames  0 drops  12287.4 MB  194.8s
+[02:26:23] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:26:23] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 64%
+[02:26:29] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[02:26:34] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[02:26:39] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 67%
+[02:26:44] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[02:26:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 65%
+[02:26:54] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[02:26:59] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 61%
+[02:27:05] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 66%
+[02:27:10] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[02:27:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[02:27:20] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[02:27:25] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[02:27:30] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[02:27:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[02:27:41] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[02:27:46] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 60%
+[02:27:51] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[02:27:56] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[02:28:01] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 66%
+[02:28:06] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 62%
+[02:28:11] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[02:28:17] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 62%
+[02:28:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[02:28:27] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 60%
+[02:28:32] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 63%
+[02:28:37] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 59%
+[02:28:42] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[02:28:47] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 63%
+[02:28:52] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[02:28:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 62%
+[02:29:03] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 62%
+[02:29:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 64%
+[02:29:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 61%
+[02:29:18] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 61%
+[02:29:23] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 59%
+[02:29:28] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 62%
+[02:29:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 62%
+[02:29:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 61%
+[02:29:39] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_022939_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:29:39] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:29:39] [CAPTURE     ] Autorun: run 5 of 10
+[02:32:54] [CAPTURE     ] Frames: ZWO ASI678MC: 41940 frames at 215.3 fps (nominal 214.7, median 4.66 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:32:54] [CAPTURE     ] Recording stopped: 41940 frames  0 drops  12287.1 MB  194.8s
+[02:32:54] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:32:55] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[02:33:00] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 69%
+[02:33:05] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[02:33:10] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[02:33:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[02:33:20] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 65%
+[02:33:25] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 64%
+[02:33:30] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[02:33:36] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 68%
+[02:33:41] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 69%
+[02:33:46] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 68%
+[02:33:51] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 66%
+[02:33:56] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 67%
+[02:34:01] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 67%
+[02:34:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 72%
+[02:34:12] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 67%
+[02:34:17] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 65%
+[02:34:22] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 69%
+[02:34:27] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 68%
+[02:34:32] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 68%
+[02:34:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 69%
+[02:34:43] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 69%
+[02:34:48] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 69%
+[02:34:53] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 69%
+[02:34:58] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[02:35:03] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 65%
+[02:35:08] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 68%
+[02:35:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 71%
+[02:35:19] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 68%
+[02:35:24] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 68%
+[02:35:29] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:35:34] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 68%
+[02:35:39] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 69%
+[02:35:44] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 69%
+[02:35:49] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:35:55] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 70%
+[02:36:00] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 76%
+[02:36:05] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 69%
+[02:36:10] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_023610_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:36:10] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:36:10] [CAPTURE     ] Autorun: run 6 of 10
+[02:39:25] [CAPTURE     ] Frames: ZWO ASI678MC: 41927 frames at 215.3 fps (nominal 214.7, median 4.66 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:39:25] [CAPTURE     ] Recording stopped: 41927 frames  0 drops  12283.3 MB  194.7s
+[02:39:25] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:39:25] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 66%
+[02:39:30] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 71%
+[02:39:35] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 70%
+[02:39:41] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 67%
+[02:39:46] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 68%
+[02:39:51] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 70%
+[02:39:56] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:40:01] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 69%
+[02:40:06] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 67%
+[02:40:12] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[02:40:17] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 67%
+[02:40:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 71%
+[02:40:27] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 65%
+[02:40:32] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 64%
+[02:40:37] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 70%
+[02:40:42] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 68%
+[02:40:48] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:40:53] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 68%
+[02:40:58] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 75%
+[02:41:03] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 71%
+[02:41:08] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 68%
+[02:41:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 68%
+[02:41:18] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:41:23] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 71%
+[02:41:29] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 71%
+[02:41:34] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 73%
+[02:41:39] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 67%
+[02:41:44] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 71%
+[02:41:49] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 69%
+[02:41:54] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 69%
+[02:42:00] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 68%
+[02:42:05] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:42:10] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 69%
+[02:42:15] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 66%
+[02:42:20] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 69%
+[02:42:25] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[02:42:30] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 69%
+[02:42:36] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 70%
+[02:42:41] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_024241_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:42:41] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:42:41] [CAPTURE     ] Autorun: run 7 of 10
+[02:45:56] [CAPTURE     ] Frames: ZWO ASI678MC: 41925 frames at 215.3 fps (nominal 215.0, median 4.65 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:45:56] [CAPTURE     ] Recording stopped: 41925 frames  0 drops  12282.7 MB  194.7s
+[02:45:56] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:45:56] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 71%
+[02:46:01] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 68%
+[02:46:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 71%
+[02:46:11] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 69%
+[02:46:16] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 72%
+[02:46:21] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 64%
+[02:46:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:46:31] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[02:46:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 71%
+[02:46:42] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 69%
+[02:46:47] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[02:46:52] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[02:46:57] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 70%
+[02:47:02] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 70%
+[02:47:08] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 67%
+[02:47:13] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 68%
+[02:47:18] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 72%
+[02:47:23] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 65%
+[02:47:28] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 69%
+[02:47:33] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 70%
+[02:47:38] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 67%
+[02:47:44] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 68%
+[02:47:49] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 69%
+[02:47:54] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 72%
+[02:47:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:48:04] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 72%
+[02:48:09] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 67%
+[02:48:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 72%
+[02:48:20] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:48:25] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 67%
+[02:48:30] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 67%
+[02:48:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 71%
+[02:48:40] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 68%
+[02:48:45] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:48:50] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 67%
+[02:48:56] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 70%
+[02:49:01] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 67%
+[02:49:06] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 69%
+[02:49:11] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_024911_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:49:11] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:49:11] [CAPTURE     ] Autorun: run 8 of 10
+[02:52:26] [CAPTURE     ] Frames: ZWO ASI678MC: 41936 frames at 215.3 fps (nominal 215.0, median 4.65 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:52:26] [CAPTURE     ] Recording stopped: 41936 frames  0 drops  12285.9 MB  194.8s
+[02:52:26] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:52:26] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 69%
+[02:52:31] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 68%
+[02:52:37] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 68%
+[02:52:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 72%
+[02:52:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:52:52] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 71%
+[02:52:57] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 69%
+[02:53:02] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 70%
+[02:53:07] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 71%
+[02:53:12] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 69%
+[02:53:18] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 68%
+[02:53:23] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 71%
+[02:53:28] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 67%
+[02:53:33] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 74%
+[02:53:38] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 69%
+[02:53:43] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 73%
+[02:53:48] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 72%
+[02:53:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:53:59] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 68%
+[02:54:04] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 67%
+[02:54:09] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 69%
+[02:54:14] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 69%
+[02:54:19] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 68%
+[02:54:25] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 71%
+[02:54:30] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 70%
+[02:54:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 69%
+[02:54:40] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:54:45] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 70%
+[02:54:50] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[02:54:55] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:55:00] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 70%
+[02:55:06] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 70%
+[02:55:11] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 70%
+[02:55:16] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 73%
+[02:55:21] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 71%
+[02:55:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 71%
+[02:55:31] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[02:55:36] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 69%
+[02:55:42] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 71%
+[02:55:47] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 79%
+[02:55:52] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 41%
+[02:55:57] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 29%
+[02:55:58] [FOCUSER     ] AutoFocus: starting from pos=174459
+[02:56:02] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 29%
+[02:56:07] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 30%
+[02:56:12] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 29%
+[02:56:18] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 29%
+[02:56:23] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 30%
+[02:56:28] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 29%
+[02:56:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 30%
+[02:56:39] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 30%
+[02:56:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 30%
+[02:56:50] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 29%
+[02:56:55] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 29%
+[02:57:00] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 30%
+[02:57:05] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 28%
+[02:57:10] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 29%
+[02:57:16] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 29%
+[02:57:21] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 30%
+[02:57:26] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 31%
+[02:57:31] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 31%
+[02:57:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 31%
+[02:57:42] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 28%
+[02:57:47] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 30%
+[02:57:53] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 31%
+[02:57:58] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 29%
+[02:58:03] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 31%
+[02:58:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 31%
+[02:58:14] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 30%
+[02:58:19] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 30%
+[02:58:24] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 29%
+[02:58:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 31%
+[02:58:35] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 30%
+[02:58:40] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 30%
+[02:58:45] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 29%
+[02:58:50] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 27%
+[02:58:55] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 39%
+[02:59:00] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 43%
+[02:59:06] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 35%
+[02:59:11] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 31%
+[02:59:16] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 24%
+[02:59:20] [MOUNT       ] Acquisition: Centroid lost — reset
+[02:59:21] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 20%
+[02:59:26] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 21%
+[02:59:32] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 15%
+[02:59:37] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 13%
+[02:59:42] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 12%
+[02:59:47] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 7%
+[02:59:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[02:59:57] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 8%
+[03:00:03] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 10%
+[03:00:08] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[03:00:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[03:00:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[03:00:23] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 9%
+[03:00:28] [SYSTEM      ] Seeing: 8.3/10  Sharpness: 4%
+[03:00:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:00:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 6%
+[03:00:42] [CAPTURE     ] Autorun ended: 8 of 10 runs: the focus sweep did not finish
+[03:00:42] [FOCUSER     ] AutoFocus failed: Aborted by user
+[03:00:44] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 1%
+[03:00:49] [SYSTEM      ] Seeing: 7.5/10  Sharpness: 10%
+[03:00:54] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 8%
+[03:00:59] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 6%
+[03:01:04] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 6%
+[03:01:09] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 6%
+[03:01:15] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 5%
+[03:01:20] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 4%
+[03:01:25] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:01:30] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:01:35] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:01:40] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 4%
+[03:01:45] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 4%
+[03:01:50] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:01:56] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:02:01] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:02:06] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:02:11] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:02:16] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:02:21] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:02:26] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:02:31] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:02:37] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:02:42] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:02:47] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 4%
+[03:02:52] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:02:57] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:03:02] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:03:07] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:03:12] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 4%
+[03:03:18] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:03:23] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[03:03:28] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:03:33] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:03:38] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 4%
+[03:03:43] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 4%
+[03:03:48] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 4%
+[03:03:53] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[03:03:58] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:04:04] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:04:09] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:04:14] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:04:19] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:04:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:04:29] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:04:31] [SEEING      ] forecast 7Timer seeing 5 of 8 | measured median 117.5, best 900.5 over 173495 samples, target Jupiter
+[03:04:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:04:39] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:04:45] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 4%
+[03:04:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:04:55] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 4%
+[03:05:00] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:05:05] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:05:10] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:05:15] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:05:20] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:05:26] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:05:31] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:05:36] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[03:05:41] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 4%
+[03:05:46] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:05:51] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:05:56] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 4%
+[03:06:01] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:06:07] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[03:06:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:06:17] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:06:22] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:06:27] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 4%
+[03:06:32] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:06:37] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:06:42] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:06:48] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:06:53] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:06:58] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:07:03] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:07:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:07:13] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[03:07:18] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:07:23] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:07:29] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:07:34] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:07:39] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:07:44] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:07:49] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[03:07:54] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:07:59] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:08:04] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:08:10] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 4%
+[03:08:15] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:08:20] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:08:25] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:08:30] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:08:35] [SYSTEM      ] Seeing: 8.6/10  Sharpness: 4%
+[03:08:40] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:08:45] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:08:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:08:56] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 4%
+[03:09:01] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:09:06] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:09:11] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:09:16] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:09:21] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 4%
+[03:09:26] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:09:31] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:09:37] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 4%
+[03:09:42] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:09:47] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:09:52] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 4%
+[03:09:57] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 4%
+[03:10:02] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 4%
+[03:10:07] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:10:12] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:10:18] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:10:23] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[03:10:28] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:10:33] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:10:38] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 4%
+[03:10:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:10:48] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[03:10:53] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 4%
+[03:10:58] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[03:11:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:11:09] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[03:11:14] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 4%
+[03:11:19] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[03:11:24] [SYSTEM      ] Format: 3840x2160 8-bit (resolution button)
+[03:11:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 4%
+[03:11:29] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 3%
+[03:11:34] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[03:11:35] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 3%
+[03:11:35] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:11:36] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[03:11:37] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:11:38] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[03:11:38] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:11:39] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[03:11:40] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 3%
+[03:11:40] [MOUNT       ] MountCtrl: jog stop axis=1
+[03:11:41] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[03:11:42] [MOUNT       ] MountCtrl: jog stop axis=1
+[03:11:43] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[03:11:43] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:11:44] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[03:11:44] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:11:45] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 3%
+[03:11:50] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 3%
+[03:11:55] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 3%
+[03:12:00] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 3%
+[03:12:06] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 3%
+[03:12:08] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:12:09] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:12:11] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 3%
+[03:12:16] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 3%
+[03:12:17] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:17] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:17] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:21] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 3%
+[03:12:24] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:12:26] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 3%
+[03:12:31] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 3%
+[03:12:34] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:12:35] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:12:36] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:12:37] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 3%
+[03:12:42] [SYSTEM      ] Seeing: 8.6/10  Sharpness: 3%
+[03:12:43] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:46] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:47] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 3%
+[03:12:47] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:52] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 3%
+[03:12:56] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:57] [SYSTEM      ] Seeing: 8.6/10  Sharpness: 3%
+[03:12:58] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:58] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:12:59] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:00] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:00] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:03] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 3%
+[03:13:03] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:04] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:05] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:07] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:08] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 3%
+[03:13:08] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:09] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:10] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:10] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:12] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:13] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 3%
+[03:13:14] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:15] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:16] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:16] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:18] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:18] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 3%
+[03:13:18] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:19] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:20] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:21] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:21] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:22] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:23] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:23] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 3%
+[03:13:24] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:25] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:25] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:26] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:27] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:28] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:13:29] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 3%
+[03:13:29] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:30] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:31] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:32] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:33] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:33] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:34] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 3%
+[03:13:34] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:35] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:36] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:13:39] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 3%
+[03:13:44] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 3%
+[03:13:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 3%
+[03:13:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 3%
+[03:14:00] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 3%
+[03:14:02] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:14:03] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:14:04] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[03:14:05] [SYSTEM      ] Seeing: 1.7/10  Sharpness: 7%
+[03:14:05] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:14:06] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:14:06] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:14:07] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:14:08] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[03:14:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:21] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:22] [MOUNT       ] Jog rate 7x (from mount controller)
+[03:14:25] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[03:14:25] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:14:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:27] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=7 start
+[03:14:27] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:14:28] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=7 start
+[03:14:28] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:14:29] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[03:14:29] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:14:30] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[03:14:30] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:14:30] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=7 start
+[03:14:30] [MOUNT       ] MountCtrl: jog stop axis=0
+[03:14:31] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:31] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=7 start
+[03:14:31] [MOUNT       ] MountCtrl: jog stop axis=1
+[03:14:32] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=7 start
+[03:14:33] [MOUNT       ] MountCtrl: jog stop axis=1
+[03:14:33] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=7 start
+[03:14:33] [MOUNT       ] MountCtrl: jog stop axis=1
+[03:14:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:37] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[03:14:37] [MOUNT       ] Search: target at (1655, 1477) of 3840x2160, SNR 5020 (sky 17.6 DN, noise 0.7 DN, peak px 227)
+[03:14:42] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:47] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:51] [MOUNT       ] Calibration OK: quick: response kept from 69 min ago (same frame, same axis directions); tracking az 16.8 alt 10.8"/s re-measured
+[03:14:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:14:57] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:04] [MOUNT       ] Acquisition: Planet centred
+[03:15:04] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[03:15:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:40] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:45] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:49] [MOUNT       ] Search: target at (1845, 1158) of 3840x2160, SNR 3317 (sky 18.0 DN, noise 1.0 DN, peak px 216)
+[03:15:49] [MOUNT       ] Guiding abandoned: the planet kept moving away from centre (130 px, best was 4 px) - corrections were making it worse - tracking handed back, calibration discarded
+[03:15:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:15:54] [MOUNT       ] Search: target at (1889, 1183) of 3840x2160, SNR 2635 (sky 34.2 DN, noise 1.1 DN, peak px 226)
+[03:15:56] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 96%
+[03:15:59] [MOUNT       ] Search: target at (1950, 1207) of 3840x2160, SNR 1585 (sky 38.2 DN, noise 1.3 DN, peak px 196)
+[03:16:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:04] [MOUNT       ] Search: target at (2096, 1092) of 3840x2160, SNR 2145 (sky 39.0 DN, noise 1.4 DN, peak px 247)
+[03:16:06] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 93%
+[03:16:09] [MOUNT       ] Search: target at (2091, 1126) of 3840x2160, SNR 2432 (sky 37.4 DN, noise 1.4 DN, peak px 252)
+[03:16:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:14] [MOUNT       ] Search: target at (2093, 1157) of 3840x2160, SNR 2405 (sky 14.8 DN, noise 1.4 DN, peak px 253)
+[03:16:17] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 97%
+[03:16:19] [MOUNT       ] Search: target at (2102, 1120) of 3840x2160, SNR 2201 (sky 56.2 DN, noise 1.4 DN, peak px 255)
+[03:16:22] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:24] [MOUNT       ] Search: target at (2179, 1089) of 3840x2160, SNR 2317 (sky 29.0 DN, noise 1.4 DN, peak px 255)
+[03:16:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:29] [MOUNT       ] Search: target at (2111, 1130) of 3840x2160, SNR 2348 (sky 31.9 DN, noise 1.3 DN, peak px 255)
+[03:16:32] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:34] [MOUNT       ] Search: target at (2191, 1132) of 3840x2160, SNR 2197 (sky 57.7 DN, noise 1.3 DN, peak px 255)
+[03:16:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:39] [MOUNT       ] Search: target at (2361, 1110) of 3840x2160, SNR 2852 (sky 18.6 DN, noise 1.3 DN, peak px 255)
+[03:16:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:44] [MOUNT       ] Search: target at (2361, 1151) of 3840x2160, SNR 3285 (sky 28.0 DN, noise 1.2 DN, peak px 255)
+[03:16:48] [SYSTEM      ] Seeing: 2.0/10  Sharpness: 11%
+[03:16:49] [MOUNT       ] Search: target at (2404, 1210) of 3840x2160, SNR 7193 (sky 2.9 DN, noise 0.8 DN, peak px 255)
+[03:16:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:54] [MOUNT       ] Search: target at (2459, 1229) of 3840x2160, SNR 8471 (sky 1.2 DN, noise 0.7 DN, peak px 255)
+[03:16:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:16:59] [MOUNT       ] Search: target at (2501, 1244) of 3840x2160, SNR 8434 (sky 1.0 DN, noise 0.7 DN, peak px 255)
+[03:17:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:04] [MOUNT       ] Search: target at (2540, 1265) of 3840x2160, SNR 2801 (sky 0.7 DN, noise 0.7 DN, peak px 116)
+[03:17:09] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:09] [MOUNT       ] Search: target at (2580, 1283) of 3840x2160, SNR 2927 (sky 0.7 DN, noise 0.7 DN, peak px 113)
+[03:17:13] [MOUNT       ] Acquisition: Cancelled
+[03:17:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:15] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[03:17:15] [MOUNT       ] Search: target at (2627, 1310) of 3840x2160, SNR 2906 (sky 1.4 DN, noise 0.7 DN, peak px 115)
+[03:17:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:25] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:30] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:51] [MOUNT       ] Calibration OK: app-driven: axes 49 deg apart; a 10"/s offset moved the planet 6.5"/s in az (expect 5.8) and 8.2"/s in alt (expect 10.0); tracking az 17.1 alt 10.7"/s; axis signs +1 +1
+[03:17:51] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:17:56] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:02] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:06] [MOUNT       ] Acquisition: Planet centred
+[03:18:06] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[03:18:07] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:12] [SYSTEM      ] Format: 640x480 8-bit (resolution button)
+[03:18:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[03:18:54] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[03:18:59] [SYSTEM      ] Seeing: 7.4/10  Sharpness: 41%
+[03:19:04] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 50%
+[03:19:09] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 52%
+[03:19:14] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 66%
+[03:19:20] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 43%
+[03:19:25] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 42%
+[03:19:30] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 43%
+[03:19:30] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_031930_Light_640x480_8bit_0001.ser  640x480  8-bit
+[03:19:30] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[03:22:45] [CAPTURE     ] Frames: ZWO ASI678MC: 41936 frames at 215.3 fps (nominal 214.8, median 4.66 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[03:22:45] [CAPTURE     ] Recording stopped: 41936 frames  0 drops  12285.9 MB  194.8s
+[03:22:45] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[03:22:45] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 42%
+[03:22:50] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 43%
+[03:22:53] [CAPTURE     ] Autorun: 10 runs of 195 s
+[03:22:54] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_032254_Light_640x480_8bit_0001.ser  640x480  8-bit
+[03:22:54] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[03:22:54] [CAPTURE     ] Autorun: run 1 of 10
+[03:26:08] [CAPTURE     ] Frames: ZWO ASI678MC: 41922 frames at 215.3 fps (nominal 214.7, median 4.66 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[03:26:08] [CAPTURE     ] Recording stopped: 41922 frames  0 drops  12281.8 MB  194.7s
+[03:26:08] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[03:26:09] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 41%
+[03:26:14] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 42%
+[03:26:19] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 44%
+[03:26:24] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_032624_Light_640x480_8bit_0001.ser  640x480  8-bit
+[03:26:24] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[03:26:24] [CAPTURE     ] Autorun: run 2 of 10
+[03:29:39] [CAPTURE     ] Frames: ZWO ASI678MC: 41933 frames at 215.3 fps (nominal 215.2, median 4.65 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[03:29:39] [CAPTURE     ] Recording stopped: 41933 frames  0 drops  12285.1 MB  194.8s
+[03:29:39] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[03:29:39] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 44%
+[03:29:44] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 43%
+[03:29:49] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 44%
+[03:29:55] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_032954_Light_640x480_8bit_0001.ser  640x480  8-bit
+[03:29:55] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[03:29:55] [CAPTURE     ] Autorun: run 3 of 10
+[03:32:02] [CAPTURE     ] Frames: ZWO ASI678MC: 27463 frames at 215.3 fps (nominal 215.3, median 4.64 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[03:32:02] [CAPTURE     ] Recording stopped: 27463 frames  0 drops  8045.8 MB  127.5s
+[03:32:02] [SYSTEM      ] Format: 3840x2160 8-bit (resolution button)
+[03:32:09] [CAPTURE     ] Recording started: E:\Captures_E\Jupiter_20261206_033202_Light_3840x2160_8bit_0001.ser  3840x2160  8-bit
+[03:32:09] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[03:32:09] [CAPTURE     ] Autorun ended: 2 of 10 runs: a recording was stopped from outside
+[03:32:09] [CAPTURE     ] Frames: ZWO ASI678MC: 10 frames at 43.6 fps (nominal 43.8, median 22.82 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[03:32:09] [CAPTURE     ] Recording stopped: 10 frames  0 drops  79.1 MB  0.2s
+[03:32:09] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 43%
+[03:32:14] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 43%
+[03:32:15] [SYSTEM      ] Shutdown
+
+# ============================================================
+# SESSION SUMMARY  2026-12-06 03:32:15
+# ============================================================
+#   Target profile  : Jupiter
+#   Capture runs    : 12
+#   Frames recorded : 461288
+#   Frames dropped  : 0  (0.0%)
+#   Recording time  : 35.7 min
+#   Data written    : 141.79 GB
+#   Avg seeing score: 50.6 / 10
+#   EAF position    : 173521  (10.0 C)
+#   Mount final pos : RA 09h 50m 41s  Dec +12� 27' 48"
+# ============================================================
+[03:32:16] [SYSTEM      ] Done
+
+[03:32:18] Session ended

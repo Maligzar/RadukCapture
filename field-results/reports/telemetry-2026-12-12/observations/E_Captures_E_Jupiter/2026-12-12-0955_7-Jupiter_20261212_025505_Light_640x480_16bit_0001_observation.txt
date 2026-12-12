@@ -1,0 +1,79 @@
+# RadukCapture observation record - one capture, one file
+# Format: key = value, one per line. A key that is absent was not
+# known when the capture ran; it is never written as 0. Unknown keys
+# are ignored by readers, so fields can be added without breaking them.
+# FITS: target=OBJECT start_utc=DATE-OBS exposure_ms/1000=EXPTIME
+#       gain=GAIN focuser_pos=FOCUSPOS focuser_temp_c=FOCTEMP
+#       ra_hours*15=RA dec_deg=DEC bin=XBINNING/YBINNING
+#       colour=BAYERPAT site_lat_deg=SITELAT site_lon_deg=SITELONG
+#       air_temp_c=AMBTEMP humidity_pct=HUMIDITY pressure_hpa=PRESSURE
+#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK
+#       jupiter_disc=JUPDISC
+#
+format = raduk-observation 1
+app_version = 3.3.197
+file = 2026-12-12-0955_7-Jupiter_20261212_025505_Light_640x480_16bit_0001.ser
+target = Jupiter
+profile = Jupiter
+frame_type = Light
+start_utc = 2026-12-12T09:55:05Z
+end_utc = 2026-12-12T09:56:26Z
+duration_s = 81.20
+frames = 17485
+frames_dropped = 0
+width = 640
+height = 480
+bit_depth = 16
+bin = 1
+roi_x = 1600
+roi_y = 840
+colour = RGGB
+pixel_um = 2.000
+exposure_ms = 3.305
+gain = 237
+wb_red = 73
+wb_blue = 74
+usb_bandwidth = 92
+high_speed = 1
+ae_mode = off
+focuser_pos = 152679
+focuser_temp_c = 10.0
+ra_hours = 9.870538
+dec_deg = 12.59044
+alt_deg = 54.899
+az_deg = 120.159
+target_x_px = 324.8
+target_y_px = 249.4
+alt_start_deg = 54.89
+alt_end_deg = 55.13
+alt_min_deg = 54.89
+alt_max_deg = 55.13
+az_end_deg = 120.53
+airmass_mean = 1.220
+airmass_max = 1.222
+site_lat_deg = [redacted]
+site_lon_deg = [redacted]
+wx_source = internal
+wx_age_min = 9.2
+cloud_pct = 0
+air_temp_c = 10.7
+humidity_pct = 44
+wind_ms = 0.9
+gust_ms = 1.0
+dew_point_c = -1.1
+pressure_hpa = 949.9
+filter = UV/IR cut
+cm_sys1_deg = 290.75
+cm_sys2_deg = 53.41
+cm_sys3_deg = 33.06
+clock_confirmed = 0
+clock_offset_ms = -21.0
+detect = queued
+camera = ZWO ASI678MC
+dropped_sdk = 0
+skipped_by_choice = 0
+timestamp_gaps = 0
+frames_unexplained = 0
+median_interval_ms = 4.644
+effective_fps = 215.33
+rate_limit = transfer

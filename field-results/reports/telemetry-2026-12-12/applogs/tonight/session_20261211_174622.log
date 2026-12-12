@@ -1,0 +1,34 @@
+# ============================================================
+# RadukCapture Session Log
+# Started: 2026-12-11 17:46:22
+# Machine: STARMACHINE
+# Telescope: Celestron 8SE  Camera: ZWO ASI678MC
+# ============================================================
+
+[17:46:22] [SYSTEM      ] Started -- HARDWARE
+[17:46:22] [CAMERA      ] Opened: ZWO ASI678MC
+[17:46:22] [CAMERA      ] Identity: ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+[17:46:23] [FOCUSER     ] Identity: EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+[17:46:23] [SYSTEM      ] Mount: RC direct via COM4
+[17:46:23] [MOUNT       ] Identity: Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+[17:46:37] [FOCUSER     ] Position not trusted (at startup): the focuser reports 184425 but was last at 168125: accept its number or put 168125 back before any automatic move
+[17:46:37] [SYSTEM      ] Not ready: 6 ok, 0 warn, 2 fail, 0 unknown, 4 to check by hand
+[17:47:05] [SYSTEM      ] Ready
+[17:47:09] [SYSTEM      ] Shutdown
+
+# ============================================================
+# SESSION SUMMARY  2026-12-11 17:47:09
+# ============================================================
+#   Target profile  : Jupiter
+#   Capture runs    : 0
+#   Frames recorded : 0
+#   Frames dropped  : 0  (0.0%)
+#   Recording time  : 0.0 min
+#   Data written    : 0.00 GB
+#   Avg seeing score: 0.7 / 10
+#   EAF position    : 184425  (18.0 C)
+#   Mount final pos : RA 10h 40m 25s  Dec +55� 48' 17"
+# ============================================================
+[17:47:10] [SYSTEM      ] Done
+
+[17:47:23] Session ended

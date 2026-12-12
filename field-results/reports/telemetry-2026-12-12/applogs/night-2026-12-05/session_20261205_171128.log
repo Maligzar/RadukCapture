@@ -1,0 +1,174 @@
+# ============================================================
+# RadukCapture Session Log
+# Started: 2026-12-05 17:11:28
+# Machine: STARMACHINE
+# Telescope: Celestron 8SE  Camera: ZWO ASI678MC
+# ============================================================
+
+[17:11:28] [SYSTEM      ] Started -- HARDWARE
+[17:11:29] [CAMERA      ] Opened: ZWO ASI678MC
+[17:11:29] [CAMERA      ] Identity: ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+[17:11:29] [FOCUSER     ] Identity: EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+[17:11:29] [SYSTEM      ] Mount: RC direct via COM4
+[17:11:29] [MOUNT       ] Identity: Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+[17:11:31] [FOCUSER     ] Position not trusted (at startup): the focuser reports 168034 but was last at 167997: accept its number or put 167997 back before any automatic move
+[17:11:31] [SYSTEM      ] Ready
+[17:11:37] [SYSTEM      ] Seeing: 5.1/10  Sharpness: 0%
+[17:11:42] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[17:11:45] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[17:11:47] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[17:11:52] [MOUNT       ] MountCtrl: jog stop axis=1
+[17:11:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[17:11:58] [SYSTEM      ] Seeing: 5.7/10  Sharpness: 0%
+[17:12:03] [SYSTEM      ] Seeing: 6.9/10  Sharpness: 0%
+[17:12:09] [SYSTEM      ] Seeing: 7.5/10  Sharpness: 0%
+[17:12:14] [SYSTEM      ] Seeing: 6.9/10  Sharpness: 0%
+[17:12:14] [MOUNT       ] SkyMap GoTo: Saturn
+[17:12:14] [PROFILE     ] Auto: Saturn → Saturn
+[17:12:14] [PROFILE     ] Applied: Saturn
+[17:12:15] [SYSTEM      ] Format: 640x480 16-bit (profile)
+[17:12:20] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 19%
+[17:12:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 23%
+[17:12:30] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 26%
+[17:12:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 29%
+[17:12:40] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 29%
+[17:12:43] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[17:12:45] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 29%
+[17:12:46] [MOUNT       ] Auto-acquisition: Searching
+[17:12:46] [MOUNT       ] Acquisition: the target fills the frame - guiding on the surface
+[17:12:46] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 18.9 DN, noise 3.2 DN, peak px 49)
+[17:12:50] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 29%
+[17:12:52] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 18.9 DN, noise 3.5 DN, peak px 46)
+[17:12:56] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 29%
+[17:12:57] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 18.9 DN, noise 3.1 DN, peak px 51)
+[17:13:01] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 29%
+[17:13:02] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 18.8 DN, noise 3.4 DN, peak px 46)
+[17:13:06] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 29%
+[17:13:07] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 18.8 DN, noise 3.4 DN, peak px 53)
+[17:13:11] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 28%
+[17:13:13] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 18.8 DN, noise 3.4 DN, peak px 48)
+[17:13:16] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 28%
+[17:13:18] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 18.8 DN, noise 3.3 DN, peak px 47)
+[17:13:21] [SAFETY      ] EMERGENCY STOP
+[17:13:21] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 28%
+[17:13:23] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[17:13:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 29%
+[17:13:32] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 27%
+[17:13:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 23%
+[17:13:42] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 19%
+[17:13:42] [MOUNT       ] MountCtrl: jog stop axis=0
+[17:13:45] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[17:13:45] [MOUNT       ] MountCtrl: jog stop axis=0
+[17:13:47] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 18%
+[17:13:52] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 19%
+[17:13:57] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 18%
+[17:14:00] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[17:14:02] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 17%
+[17:14:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 17%
+[17:14:12] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[17:14:13] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 17%
+[17:14:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 17%
+[17:14:23] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 16%
+[17:14:28] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 17%
+[17:14:33] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 17%
+[17:14:38] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 16%
+[17:14:44] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 16%
+[17:14:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 16%
+[17:14:54] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 16%
+[17:14:59] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 17%
+[17:15:04] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 16%
+[17:15:09] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 16%
+[17:15:14] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 16%
+[17:15:20] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 16%
+[17:15:25] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 16%
+[17:15:30] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 16%
+[17:15:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 16%
+[17:15:37] [SAFETY      ] EMERGENCY STOP
+[17:15:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 16%
+[17:15:45] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 15%
+[17:15:50] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 16%
+[17:15:55] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 16%
+[17:16:00] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 16%
+[17:16:06] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 15%
+[17:16:11] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 16%
+[17:16:16] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 15%
+[17:16:21] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 15%
+[17:16:26] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 15%
+[17:16:31] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 15%
+[17:16:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 15%
+[17:16:41] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 15%
+[17:16:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 15%
+[17:16:52] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 15%
+[17:16:57] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 15%
+[17:17:02] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 15%
+[17:17:07] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 15%
+[17:17:12] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 15%
+[17:17:17] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 15%
+[17:17:22] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 14%
+[17:17:28] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 14%
+[17:17:33] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 14%
+[17:17:38] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 14%
+[17:17:43] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 14%
+[17:17:48] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 14%
+[17:17:53] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 14%
+[17:17:58] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 14%
+[17:18:03] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 14%
+[17:18:09] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 14%
+[17:18:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 14%
+[17:18:19] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 14%
+[17:18:24] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 14%
+[17:18:29] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 14%
+[17:18:34] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 14%
+[17:18:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 14%
+[17:18:45] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 14%
+[17:18:50] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 13%
+[17:18:55] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 14%
+[17:19:00] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 14%
+[17:19:05] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 13%
+[17:19:10] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 13%
+[17:19:15] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 13%
+[17:19:20] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 13%
+[17:19:26] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 13%
+[17:19:31] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 13%
+[17:19:36] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 13%
+[17:19:41] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 13%
+[17:19:46] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 13%
+[17:19:51] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 13%
+[17:19:56] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 13%
+[17:20:01] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 13%
+[17:20:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 13%
+[17:20:12] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 13%
+[17:20:17] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 13%
+[17:20:22] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 12%
+[17:20:27] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 12%
+[17:20:32] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 13%
+[17:20:37] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 12%
+[17:20:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 13%
+[17:20:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 12%
+[17:20:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 13%
+[17:20:58] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 12%
+[17:21:03] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 12%
+[17:21:08] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 12%
+[17:21:13] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 12%
+[17:21:18] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 12%
+[17:21:23] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 12%
+[17:21:29] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 12%
+[17:21:34] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 12%
+[17:21:34] [SYSTEM      ] Shutdown
+
+# ============================================================
+# SESSION SUMMARY  2026-12-05 17:21:34
+# ============================================================
+#   Target profile  : Saturn
+#   Capture runs    : 0
+#   Frames recorded : 0
+#   Frames dropped  : 0  (0.0%)
+#   Recording time  : 0.0 min
+#   Data written    : 0.00 GB
+#   Avg seeing score: 15.2 / 10
+#   EAF position    : 168034  (19.0 C)
+#   Mount final pos : RA 21h 35m 04s  Dec +87� 41' 21"
+# ============================================================
+[17:21:35] [SYSTEM      ] Done
+
+[17:21:35] Session ended

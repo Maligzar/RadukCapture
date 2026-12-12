@@ -1,0 +1,204 @@
+# ============================================================
+# RadukCapture Session Log
+# Started: 2026-12-06 01:44:33
+# Machine: STARMACHINE
+# Telescope: Celestron 8SE  Camera: ZWO ASI678MC
+# ============================================================
+
+[01:44:33] [SYSTEM      ] Started -- HARDWARE
+[01:44:33] [CAMERA      ] Opened: ZWO ASI678MC
+[01:44:33] [CAMERA      ] Identity: ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+[01:44:33] [FOCUSER     ] Identity: EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+[01:44:34] [SYSTEM      ] Mount: RC direct via COM4
+[01:44:34] [MOUNT       ] Identity: Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+[01:44:35] [SYSTEM      ] Ready
+[01:44:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 36%
+[01:44:41] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[01:44:41] [MOUNT       ] Search: target at (2178, 1161) of 3840x2160, SNR 4846 (sky 1.3 DN, noise 0.5 DN, peak px 138)
+[01:44:45] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 37%
+[01:44:51] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 35%
+[01:44:56] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 37%
+[01:45:01] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 35%
+[01:45:06] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 34%
+[01:45:10] [SYSTEM      ] Reticle: on
+[01:45:10] [SYSTEM      ] Reticle: on
+[01:45:12] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 35%
+[01:45:17] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 34%
+[01:45:18] [MOUNT       ] Calibration OK: app-driven: axes 88 deg apart; a 10"/s offset moved the planet 7.2"/s in az (expect 8.0) and 10.2"/s in alt (expect 10.0); tracking az 9.7 alt 12.2"/s; axis signs +1 +1
+[01:45:22] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 33%
+[01:45:27] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 32%
+[01:45:33] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 35%
+[01:45:35] [MOUNT       ] Acquisition: Planet centred
+[01:45:35] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[01:45:38] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 35%
+[01:45:41] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[01:45:43] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 35%
+[01:45:48] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 33%
+[01:45:54] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 18%
+[01:45:59] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 44%
+[01:46:04] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[01:46:09] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 43%
+[01:46:14] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 46%
+[01:46:19] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 46%
+[01:46:24] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 32%
+[01:46:29] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 35%
+[01:46:35] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 34%
+[01:46:40] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 33%
+[01:46:45] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 35%
+[01:46:50] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 33%
+[01:46:55] [CAPTURE     ] Autorun: 10 runs of 17 s
+[01:46:55] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 34%
+[01:46:56] [CAPTURE     ] Recording started: D:\RadukCapture\captures\Capture_20261206_014656_Light_640x480_16bit_0001.ser  640x480  16-bit
+[01:46:56] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[01:46:56] [CAPTURE     ] Autorun: run 1 of 10
+[01:47:13] [CAPTURE     ] Frames: ZWO ASI678MC: 1000 frames at 57.9 fps (nominal 57.9, median 17.26 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[01:47:13] [CAPTURE     ] Recording stopped: 1000 frames  0 drops  585.9 MB  17.3s
+[01:47:13] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[01:47:13] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 34%
+[01:47:19] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 34%
+[01:47:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 36%
+[01:47:26] [CAPTURE     ] Autorun ended: 1 of 10 runs: stopped by the operator
+[01:47:29] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 34%
+[01:47:34] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 33%
+[01:47:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 34%
+[01:47:44] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 34%
+[01:47:50] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 34%
+[01:47:55] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 35%
+[01:47:56] [PROFILE     ] Saved: Jupiter (gain=215 exp=17.20ms focus=177361)
+[01:48:00] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 35%
+[01:48:05] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 35%
+[01:48:10] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 35%
+[01:48:15] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 35%
+[01:48:20] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 37%
+[01:48:25] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 37%
+[01:48:31] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 37%
+[01:48:36] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 36%
+[01:48:41] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 35%
+[01:48:46] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 37%
+[01:48:51] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 35%
+[01:48:56] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 35%
+[01:49:01] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 37%
+[01:49:06] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 36%
+[01:49:12] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 38%
+[01:49:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 38%
+[01:49:22] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 37%
+[01:49:27] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 37%
+[01:49:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 12%
+[01:49:37] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 83%
+[01:49:42] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 84%
+[01:49:47] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:49:52] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 44%
+[01:49:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 52%
+[01:50:03] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 52%
+[01:50:08] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 51%
+[01:50:13] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 53%
+[01:50:18] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 54%
+[01:50:20] [SYSTEM      ] Format: 640x480 8-bit (bit depth button)
+[01:50:23] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 52%
+[01:50:28] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 53%
+[01:50:33] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 52%
+[01:50:38] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 52%
+[01:50:44] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 50%
+[01:50:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 58%
+[01:50:54] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 69%
+[01:50:59] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 70%
+[01:51:04] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 74%
+[01:51:09] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 71%
+[01:51:14] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 73%
+[01:51:16] [CAPTURE     ] Autorun: 10 runs of 195 s
+[01:51:17] [CAPTURE     ] Recording started: S:\Captures\Jupiter_20261206_015117_Light_640x480_8bit_0001.ser  640x480  8-bit
+[01:51:17] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[01:51:17] [CAPTURE     ] Autorun: run 1 of 10
+[01:54:32] [CAPTURE     ] Frames: ZWO ASI678MC: 41944 frames at 215.3 fps (nominal 215.4, median 4.64 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[01:54:33] [CAPTURE     ] Recording stopped: 41944 frames  0 drops  12288.3 MB  194.8s
+[01:54:33] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[01:54:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:54:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:54:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:54:48] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:54:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:54:58] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:19] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:39] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:55:55] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:00] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:05] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:25] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:30] [CAPTURE     ] Autorun ended: 1 of 10 runs: stopped with RECORD
+[01:56:30] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:56:51] [CAPTURE     ] Autorun: 10 runs of 195 s
+[01:56:51] [CAPTURE     ] Recording started: S:\Captures\Jupiter_20261206_015651_Light_640x480_8bit_0001.ser  640x480  8-bit
+[01:56:51] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[01:56:51] [CAPTURE     ] Autorun: run 1 of 10
+[02:00:06] [CAPTURE     ] Frames: ZWO ASI678MC: 41940 frames at 215.3 fps (nominal 215.3, median 4.64 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:00:06] [CAPTURE     ] Recording stopped: 41940 frames  0 drops  12287.1 MB  194.8s
+[02:00:06] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:00:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[02:00:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[02:00:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[02:00:22] [CAPTURE     ] Recording started: S:\Captures\Jupiter_20261206_020022_Light_640x480_8bit_0001.ser  640x480  8-bit
+[02:00:22] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:00:22] [CAPTURE     ] Autorun: run 2 of 10
+[02:03:05] [MOUNT       ] Search: target at (538, 212) of 640x480, SNR 1634 (sky 2.6 DN, noise 1.3 DN, peak px 131)
+[02:03:05] [MOUNT       ] Guiding abandoned: the planet kept moving away from centre (250 px, best was 0 px) - corrections were making it worse - tracking handed back, calibration discarded
+[02:03:10] [MOUNT       ] Search: target at (554, 218) of 640x480, SNR 1689 (sky 2.6 DN, noise 1.3 DN, peak px 127)
+[02:03:15] [MOUNT       ] Search: target at (532, 240) of 640x480, SNR 1481 (sky 2.6 DN, noise 1.5 DN, peak px 123)
+[02:03:20] [MOUNT       ] Search: target at (506, 258) of 640x480, SNR 1182 (sky 2.6 DN, noise 1.8 DN, peak px 124)
+[02:03:25] [MOUNT       ] Search: target at (462, 277) of 640x480, SNR 1089 (sky 2.6 DN, noise 2.0 DN, peak px 126)
+[02:03:30] [MOUNT       ] Search: target at (392, 288) of 640x480, SNR 1175 (sky 2.6 DN, noise 1.9 DN, peak px 123)
+[02:03:35] [MOUNT       ] Search: target at (339, 299) of 640x480, SNR 1081 (sky 2.6 DN, noise 2.0 DN, peak px 129)
+[02:03:37] [CAPTURE     ] Frames: ZWO ASI678MC: 41930 frames at 215.3 fps (nominal 215.4, median 4.64 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:03:37] [CAPTURE     ] Recording stopped: 41930 frames  0 drops  12284.2 MB  194.7s
+[02:03:37] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:03:37] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 43%
+[02:03:40] [MOUNT       ] Search: target at (277, 311) of 640x480, SNR 1140 (sky 2.6 DN, noise 1.9 DN, peak px 130)
+[02:03:42] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 44%
+[02:03:45] [MOUNT       ] Search: target at (217, 335) of 640x480, SNR 1408 (sky 2.7 DN, noise 1.6 DN, peak px 122)
+[02:03:47] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 44%
+[02:03:50] [MOUNT       ] Search: target at (150, 354) of 640x480, SNR 1796 (sky 2.8 DN, noise 1.2 DN, peak px 124)
+[02:03:53] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 45%
+[02:03:55] [MOUNT       ] Search: target at (98, 371) of 640x480, SNR 2221 (sky 2.6 DN, noise 1.0 DN, peak px 127)
+[02:03:57] [SYSTEM      ] Format: 3840x2160 8-bit (resolution button)
+[02:03:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[02:04:00] [MOUNT       ] Search: target at (1666, 1219) of 3840x2160, SNR 3503 (sky 2.5 DN, noise 0.6 DN, peak px 124)
+[02:04:03] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 44%
+[02:04:11] [CAPTURE     ] Recording started: S:\Captures\Jupiter_20261206_020405_Light_3840x2160_8bit_0001.ser  3840x2160  8-bit
+[02:04:11] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[02:04:11] [CAPTURE     ] Autorun: run 3 of 10
+[02:04:11] [MOUNT       ] Search: target at (1617, 1237) of 3840x2160, SNR 3564 (sky 2.5 DN, noise 0.6 DN, peak px 132)
+[02:04:16] [MOUNT       ] Search: target at (1510, 1255) of 3840x2160, SNR 3545 (sky 2.5 DN, noise 0.6 DN, peak px 128)
+[02:04:17] [CAPTURE     ] Frames: ZWO ASI678MC: 290 frames at 43.9 fps (nominal 44.0, median 22.75 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[02:04:18] [CAPTURE     ] Recording stopped: 290 frames  0 drops  2293.9 MB  6.6s
+[02:04:18] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[02:04:18] [SYSTEM      ] Shutdown
+
+# ============================================================
+# SESSION SUMMARY  2026-12-06 02:04:18
+# ============================================================
+#   Target profile  : Jupiter
+#   Capture runs    : 4
+#   Frames recorded : 126814
+#   Frames dropped  : 0  (0.0%)
+#   Recording time  : 10.0 min
+#   Data written    : 39.26 GB
+#   Avg seeing score: 70.5 / 10
+#   EAF position    : 177361  (10.0 C)
+#   Mount final pos : RA 09h 53m 25s  Dec +13� 08' 58"
+# ============================================================
+[02:04:19] [SYSTEM      ] Done
+
+[02:04:21] Session ended

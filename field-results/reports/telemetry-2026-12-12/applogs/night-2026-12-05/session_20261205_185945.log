@@ -1,0 +1,1227 @@
+# ============================================================
+# RadukCapture Session Log
+# Started: 2026-12-05 18:59:45
+# Machine: STARMACHINE
+# Telescope: Celestron 8SE  Camera: ZWO ASI678MC
+# ============================================================
+
+[18:59:45] [SYSTEM      ] Started -- HARDWARE
+[18:59:45] [CAMERA      ] Opened: ZWO ASI678MC
+[18:59:45] [CAMERA      ] Identity: ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+[18:59:45] [FOCUSER     ] Identity: EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+[18:59:45] [SYSTEM      ] Mount: RC direct via COM4
+[18:59:45] [MOUNT       ] Identity: Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+[18:59:47] [SYSTEM      ] Ready
+[18:59:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[18:59:57] [MOUNT       ] SkyMap GoTo: Saturn
+[18:59:57] [PROFILE     ] Auto: Saturn → Saturn
+[18:59:57] [PROFILE     ] Applied: Saturn
+[18:59:58] [SYSTEM      ] Format: 640x480 16-bit (profile)
+[18:59:58] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[19:00:03] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[19:00:08] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[19:00:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[19:00:18] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[19:00:23] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[19:00:29] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[19:00:32] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[19:00:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[19:00:34] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[19:00:35] [MOUNT       ] Auto-acquisition: Searching
+[19:00:35] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 13.8 DN, noise 1.6 DN, peak px 52)
+[19:00:38] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[19:00:39] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:39] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 5%
+[19:00:40] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 13.8 DN, noise 1.6 DN, peak px 52)
+[19:00:41] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[19:00:42] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:43] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[19:00:43] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:44] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[19:00:45] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 5%
+[19:00:45] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:45] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 13.8 DN, noise 1.6 DN, peak px 46)
+[19:00:46] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[19:00:47] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:47] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[19:00:48] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:49] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[19:00:49] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 13%
+[19:00:50] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[19:00:50] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:50] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 13.7 DN, noise 1.6 DN, peak px 59)
+[19:00:51] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[19:00:52] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:52] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[19:00:52] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:00:55] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 9%
+[19:00:55] [MOUNT       ] Search: target at (894, 348) of 3840x2160, SNR 56 (sky 14.8 DN, noise 1.8 DN, peak px 51)
+[19:01:00] [MOUNT       ] Search: target at (898, 708) of 3840x2160, SNR 47 (sky 14.8 DN, noise 1.8 DN, peak px 47)
+[19:01:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 9%
+[19:01:05] [MOUNT       ] Search: target at (950, 1094) of 3840x2160, SNR 33 (sky 14.1 DN, noise 1.9 DN, peak px 47)
+[19:01:06] [SYSTEM      ] Seeing: 8.6/10  Sharpness: 6%
+[19:01:11] [MOUNT       ] Search: target at (899, 1398) of 3840x2160, SNR 29 (sky 14.2 DN, noise 1.9 DN, peak px 47)
+[19:01:11] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 6%
+[19:01:16] [MOUNT       ] Search: target at (878, 1404) of 3840x2160, SNR 31 (sky 14.1 DN, noise 1.9 DN, peak px 49)
+[19:01:16] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 6%
+[19:01:21] [MOUNT       ] Search: target at (870, 1394) of 3840x2160, SNR 143 (sky 15.9 DN, noise 2.0 DN, peak px 51)
+[19:01:22] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 12%
+[19:01:26] [MOUNT       ] Search: target at (918, 1406) of 3840x2160, SNR 149 (sky 15.1 DN, noise 2.0 DN, peak px 58)
+[19:01:27] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 12%
+[19:01:31] [MOUNT       ] Search: target at (950, 1410) of 3840x2160, SNR 164 (sky 14.5 DN, noise 2.0 DN, peak px 51)
+[19:01:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 9%
+[19:01:36] [MOUNT       ] Search: target at (986, 1506) of 3840x2160, SNR 94 (sky 14.9 DN, noise 2.1 DN, peak px 48)
+[19:01:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 9%
+[19:01:41] [MOUNT       ] Search: target at (1003, 1571) of 3840x2160, SNR 111 (sky 14.2 DN, noise 2.2 DN, peak px 60)
+[19:01:43] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[19:01:44] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:01:48] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 9%
+[19:01:54] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 7%
+[19:01:59] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 7%
+[19:02:05] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 7%
+[19:02:10] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 8%
+[19:02:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 8%
+[19:02:20] [MOUNT       ] Calibration OK: app-driven: axes 68 deg apart; a 10"/s offset moved the planet 3.6"/s in az (expect 5.9) and 11.9"/s in alt (expect 10.0); tracking az 24.3 alt 4.9"/s; axis signs +1 +1
+[19:02:21] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 8%
+[19:02:26] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 7%
+[19:02:32] [SYSTEM      ] Seeing: 8.4/10  Sharpness: 7%
+[19:02:32] [SYSTEM      ] Reticle: on
+[19:02:37] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 8%
+[19:02:42] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 6%
+[19:02:48] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 7%
+[19:02:53] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 8%
+[19:02:58] [MOUNT       ] Guiding abandoned: the planet kept moving away from centre (296 px, best was 43 px) - corrections were making it worse - tracking handed back, calibration discarded
+[19:02:58] [MOUNT       ] Search: target at (2234, 1076) of 3840x2160, SNR 81 (sky 14.2 DN, noise 2.1 DN, peak px 52)
+[19:02:58] [SYSTEM      ] Seeing: 8.4/10  Sharpness: 7%
+[19:03:03] [MOUNT       ] Search: target at (2401, 993) of 3840x2160, SNR 72 (sky 16.4 DN, noise 2.2 DN, peak px 58)
+[19:03:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 9%
+[19:03:08] [MOUNT       ] Search: target at (2501, 1129) of 3840x2160, SNR 79 (sky 15.3 DN, noise 2.1 DN, peak px 53)
+[19:03:09] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 8%
+[19:03:13] [MOUNT       ] Search: target at (2587, 1168) of 3840x2160, SNR 82 (sky 14.8 DN, noise 2.1 DN, peak px 58)
+[19:03:15] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 7%
+[19:03:18] [MOUNT       ] Search: target at (2868, 1095) of 3840x2160, SNR 93 (sky 14.3 DN, noise 2.1 DN, peak px 50)
+[19:03:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 7%
+[19:03:23] [MOUNT       ] Search: target at (2934, 1022) of 3840x2160, SNR 78 (sky 14.7 DN, noise 2.1 DN, peak px 53)
+[19:03:25] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 7%
+[19:03:28] [MOUNT       ] Search: target at (3137, 1023) of 3840x2160, SNR 78 (sky 14.9 DN, noise 2.1 DN, peak px 59)
+[19:03:31] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 7%
+[19:03:33] [MOUNT       ] Search: target at (3194, 1015) of 3840x2160, SNR 87 (sky 14.5 DN, noise 2.1 DN, peak px 50)
+[19:03:36] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 7%
+[19:03:38] [MOUNT       ] Search: target at (3232, 1049) of 3840x2160, SNR 81 (sky 15.0 DN, noise 2.1 DN, peak px 58)
+[19:03:42] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 7%
+[19:03:43] [MOUNT       ] Search: target at (3333, 1140) of 3840x2160, SNR 99 (sky 15.0 DN, noise 2.1 DN, peak px 49)
+[19:03:47] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 23%
+[19:03:48] [MOUNT       ] Search: target at (3458, 1141) of 3840x2160, SNR 132 (sky 14.7 DN, noise 1.9 DN, peak px 56)
+[19:03:52] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 33%
+[19:03:53] [MOUNT       ] Search: target at (3601, 1116) of 3840x2160, SNR 248 (sky 15.9 DN, noise 1.8 DN, peak px 54)
+[19:03:57] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[19:03:57] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:03:58] [SYSTEM      ] Seeing: 2.2/10  Sharpness: 6%
+[19:03:58] [MOUNT       ] Search: nothing found, best SNR 5.4 of 10 needed (sky 13.8 DN, noise 1.6 DN, peak px 51)
+[19:03:58] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[19:03:58] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:03:59] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[19:03:59] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:04:01] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[19:04:01] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:02] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[19:04:02] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:03] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[19:04:03] [SYSTEM      ] Seeing: 2.2/10  Sharpness: 5%
+[19:04:03] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:03] [MOUNT       ] Search: target at (3633, 1353) of 3840x2160, SNR 156 (sky 19.1 DN, noise 1.8 DN, peak px 55)
+[19:04:03] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[19:04:04] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:05] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[19:04:05] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:06] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[19:04:06] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:08] [MOUNT       ] Jog rate 5x (from mount controller)
+[19:04:08] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 29%
+[19:04:08] [MOUNT       ] Search: target at (1248, 1845) of 3840x2160, SNR 256 (sky 16.1 DN, noise 1.8 DN, peak px 52)
+[19:04:09] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:04:09] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:10] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:04:10] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:12] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:04:12] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:12] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:04:13] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:04:13] [MOUNT       ] Search: target at (1493, 2034) of 3840x2160, SNR 311 (sky 14.4 DN, noise 1.7 DN, peak px 51)
+[19:04:14] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 45%
+[19:04:14] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:04:14] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:04:15] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:04:15] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:04:16] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:04:16] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:04:17] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:04:17] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:04:17] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:04:18] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:04:18] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:04:18] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:04:18] [MOUNT       ] Search: target at (1648, 1490) of 3840x2160, SNR 249 (sky 18.1 DN, noise 1.8 DN, peak px 61)
+[19:04:19] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:04:19] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:04:19] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 28%
+[19:04:23] [MOUNT       ] Search: target at (1775, 1331) of 3840x2160, SNR 275 (sky 15.4 DN, noise 1.8 DN, peak px 55)
+[19:04:25] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 29%
+[19:04:28] [MOUNT       ] Search: target at (1884, 1315) of 3840x2160, SNR 257 (sky 16.2 DN, noise 1.8 DN, peak px 60)
+[19:04:30] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 29%
+[19:04:33] [MOUNT       ] Search: target at (2023, 1280) of 3840x2160, SNR 283 (sky 17.2 DN, noise 1.8 DN, peak px 55)
+[19:04:35] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 29%
+[19:04:38] [MOUNT       ] Search: target at (2232, 1218) of 3840x2160, SNR 232 (sky 19.0 DN, noise 1.8 DN, peak px 58)
+[19:04:41] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 30%
+[19:04:43] [MOUNT       ] Search: target at (2426, 1167) of 3840x2160, SNR 285 (sky 15.6 DN, noise 1.8 DN, peak px 62)
+[19:04:46] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 29%
+[19:04:48] [MOUNT       ] Search: target at (2496, 1190) of 3840x2160, SNR 278 (sky 15.2 DN, noise 1.8 DN, peak px 55)
+[19:04:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 34%
+[19:04:54] [MOUNT       ] Search: target at (2523, 1316) of 3840x2160, SNR 325 (sky 18.0 DN, noise 1.8 DN, peak px 60)
+[19:04:57] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 42%
+[19:04:59] [MOUNT       ] Search: target at (2721, 1292) of 3840x2160, SNR 343 (sky 16.2 DN, noise 1.8 DN, peak px 61)
+[19:05:03] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 47%
+[19:05:04] [MOUNT       ] Search: target at (2849, 1221) of 3840x2160, SNR 391 (sky 14.8 DN, noise 1.8 DN, peak px 62)
+[19:05:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 51%
+[19:05:09] [MOUNT       ] Search: target at (2871, 1250) of 3840x2160, SNR 439 (sky 15.3 DN, noise 1.8 DN, peak px 68)
+[19:05:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[19:05:14] [MOUNT       ] Search: target at (2970, 1325) of 3840x2160, SNR 1264 (sky 14.7 DN, noise 1.7 DN, peak px 123)
+[19:05:19] [MOUNT       ] Search: target at (3161, 1304) of 3840x2160, SNR 3468 (sky 13.9 DN, noise 1.7 DN, peak px 255)
+[19:05:19] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 41%
+[19:05:24] [MOUNT       ] Search: target at (3295, 1297) of 3840x2160, SNR 3446 (sky 13.9 DN, noise 1.7 DN, peak px 255)
+[19:05:24] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 37%
+[19:05:29] [MOUNT       ] Search: target at (3428, 1303) of 3840x2160, SNR 3297 (sky 13.8 DN, noise 1.6 DN, peak px 255)
+[19:05:30] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 43%
+[19:05:30] [MOUNT       ] Jog rate 5x (from mount controller)
+[19:05:31] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:05:31] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:33] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[19:05:33] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:34] [MOUNT       ] Search: target at (3557, 1307) of 3840x2160, SNR 3271 (sky 13.8 DN, noise 1.7 DN, peak px 255)
+[19:05:34] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:05:34] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:05:35] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:05:35] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 39%
+[19:05:35] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:05:36] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:05:36] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:05:37] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:05:38] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:05:38] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:05:38] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:05:39] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:05:39] [MOUNT       ] Search: target at (3680, 1416) of 3840x2160, SNR 3308 (sky 14.0 DN, noise 1.6 DN, peak px 255)
+[19:05:40] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 39%
+[19:05:41] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:05:42] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[19:05:42] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:43] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:05:44] [MOUNT       ] Search: target at (2742, 1678) of 3840x2160, SNR 3281 (sky 14.0 DN, noise 1.6 DN, peak px 255)
+[19:05:44] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:45] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:05:46] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:46] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 39%
+[19:05:47] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[19:05:47] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:48] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:05:48] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:48] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:05:49] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:49] [MOUNT       ] Search: target at (2764, 1112) of 3840x2160, SNR 3331 (sky 13.9 DN, noise 1.6 DN, peak px 255)
+[19:05:50] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:05:50] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:05:51] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 42%
+[19:05:54] [MOUNT       ] Search: target at (2794, 872) of 3840x2160, SNR 3319 (sky 13.8 DN, noise 1.6 DN, peak px 255)
+[19:05:56] [MOUNT       ] Acquisition: Cancelled
+[19:05:57] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 40%
+[19:05:57] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:06:02] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 38%
+[19:06:07] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 39%
+[19:06:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 41%
+[19:06:18] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 39%
+[19:06:24] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 38%
+[19:06:29] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 40%
+[19:06:34] [MOUNT       ] Calibration OK: app-driven: axes 89 deg apart; a 10"/s offset moved the planet 6.2"/s in az (expect 5.8) and 8.0"/s in alt (expect 10.0); tracking az 24.6 alt 4.4"/s; axis signs +1 +1
+[19:06:34] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 40%
+[19:06:40] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 39%
+[19:06:45] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 37%
+[19:06:48] [MOUNT       ] Acquisition: Planet centred
+[19:06:50] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 41%
+[19:06:56] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 37%
+[19:07:00] [MOUNT       ] Acquisition: Planet centred
+[19:07:00] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[19:07:01] [MOUNT       ] Pointing model: 1 points, 2 terms, rms 0.0'
+[19:07:01] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 39%
+[19:07:04] [MOUNT       ] Align: Saturn sync=refused tracking=refused
+[19:07:07] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 37%
+[19:07:12] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 41%
+[19:07:18] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 39%
+[19:07:23] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 39%
+[19:07:28] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 34%
+[19:07:31] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[19:07:33] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 40%
+[19:07:38] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 39%
+[19:07:44] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 38%
+[19:07:45] [MOUNT       ] Arrow jog axis=1 dir=1 240.7 arcsec/s (preset 5) start
+[19:07:46] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:07:47] [MOUNT       ] Mount moving after tracking was handed back (42")
+[19:07:47] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:07:48] [MOUNT       ] Arrow jog axis=0 dir=1 240.7 arcsec/s (preset 5) start
+[19:07:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 43%
+[19:07:49] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:07:49] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:07:50] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:07:53] [MOUNT       ] Arrow jog axis=1 dir=0 240.7 arcsec/s (preset 5) start
+[19:07:54] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 42%
+[19:07:56] [MOUNT       ] Arrow jog axis=1 dir=0 240.7 arcsec/s (preset 5) start
+[19:07:58] [MOUNT       ] Arrow jog axis=0 dir=1 240.7 arcsec/s (preset 5) start
+[19:07:59] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:07:59] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 42%
+[19:08:02] [MOUNT       ] Arrow jog axis=1 dir=0 240.7 arcsec/s (preset 5) start
+[19:08:03] [MOUNT       ] Arrow jog axis=0 dir=1 240.7 arcsec/s (preset 5) start
+[19:08:03] [MOUNT       ] Arrow jog axis=1 dir=1 240.7 arcsec/s (preset 5) start
+[19:08:04] [MOUNT       ] Arrow jog axis=1 dir=1 240.7 arcsec/s (preset 5) start
+[19:08:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 41%
+[19:08:04] [MOUNT       ] Arrow jog axis=1 dir=1 240.7 arcsec/s (preset 5) start
+[19:08:05] [MOUNT       ] Arrow jog axis=1 dir=0 240.7 arcsec/s (preset 5) start
+[19:08:05] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:08:06] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:08:07] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:08:08] [MOUNT       ] Arrow jog axis=0 dir=1 240.7 arcsec/s (preset 5) start
+[19:08:08] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:08:09] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 42%
+[19:08:14] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 41%
+[19:08:19] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 41%
+[19:08:25] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 43%
+[19:08:30] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 42%
+[19:08:32] [MOUNT       ] Sky run: [SKYRUN] refused: the horizon limits are not set (rig.ini SkyHorizon); the slew bounds are not set (rig.ini SkySlewAltMax and SkySlewAz); the park position is not set (rig.ini SkyParkAltAz); the mount is not aligned
+[19:08:35] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 39%
+[19:08:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 42%
+[19:08:45] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 44%
+[19:08:50] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 42%
+[19:08:55] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 43%
+[19:09:01] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 40%
+[19:09:06] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 38%
+[19:09:11] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 40%
+[19:09:16] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 39%
+[19:09:21] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 41%
+[19:09:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 41%
+[19:09:32] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 37%
+[19:09:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 34%
+[19:09:42] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 30%
+[19:09:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 26%
+[19:09:48] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[19:09:52] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 40%
+[19:09:53] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:09:53] [MOUNT       ] Search: target at (2015, 1338) of 3840x2160, SNR 2033 (sky 5.9 DN, noise 2.3 DN, peak px 229)
+[19:09:58] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 41%
+[19:10:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 42%
+[19:10:07] [MOUNT       ] Calibration OK: quick: response kept from 3 min ago (same frame, same axis directions); tracking az 24.6 alt 4.8"/s re-measured
+[19:10:08] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 39%
+[19:10:14] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 36%
+[19:10:19] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 40%
+[19:10:22] [MOUNT       ] Acquisition: Planet centred
+[19:10:22] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[19:10:23] [MOUNT       ] Pointing model: 1 points, 2 terms, rms 0.0'
+[19:10:24] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[19:10:26] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[19:10:29] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 41%
+[19:10:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 42%
+[19:10:40] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 42%
+[19:10:45] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 40%
+[19:10:47] [CAPTURE     ] Recording started: D:\RadukCapture\captures\Saturn_20261205_191046_Light_640x480_16bit_0001.ser  640x480  16-bit
+[19:10:47] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[19:18:17] [CAPTURE     ] Frames: ZWO ASI678MC: 37890 frames at 84.1 fps (nominal 84.1, median 11.89 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[19:18:17] [CAPTURE     ] Recording stopped: 37890 frames  0 drops  22201.2 MB  450.3s
+[19:18:17] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[19:18:17] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[19:18:23] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 40%
+[19:18:28] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 40%
+[19:18:31] [CAPTURE     ] Recording started: E:\Captures_E\Saturn_20261205_191831_Light_640x480_16bit_0001.ser  640x480  16-bit
+[19:18:31] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[19:19:08] [SYSTEM      ] Reticle: on
+[19:26:01] [CAPTURE     ] Frames: ZWO ASI678MC: 37889 frames at 84.1 fps (nominal 84.1, median 11.89 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[19:26:01] [CAPTURE     ] Recording stopped: 37889 frames  0 drops  22200.6 MB  450.3s
+[19:26:01] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[19:26:02] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 38%
+[19:26:02] [CAPTURE     ] Recording started: E:\Captures_E\Saturn_20261205_192602_Light_640x480_16bit_0001.ser  640x480  16-bit
+[19:26:02] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[19:29:26] [SYSTEM      ] Stacking E:\Captures_E\2026-12-06-0222_2-Saturn_20261205_191831_Light_640x480_16bit_0001.ser
+[19:33:33] [CAPTURE     ] Frames: ZWO ASI678MC: 37898 frames at 84.1 fps (nominal 84.2, median 11.88 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[19:33:33] [CAPTURE     ] Recording stopped: 37898 frames  0 drops  22205.9 MB  450.5s
+[19:33:33] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[19:33:33] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 38%
+[19:33:38] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 40%
+[19:33:43] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 38%
+[19:33:48] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 39%
+[19:33:54] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 37%
+[19:33:59] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 40%
+[19:34:04] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 38%
+[19:34:09] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 42%
+[19:34:14] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 37%
+[19:34:19] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 32%
+[19:34:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 79%
+[19:34:30] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 73%
+[19:34:35] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 73%
+[19:34:40] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 60%
+[19:34:45] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 61%
+[19:34:50] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 61%
+[19:34:55] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 30%
+[19:35:00] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 56%
+[19:35:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[19:35:11] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 60%
+[19:35:16] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 60%
+[19:35:21] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 65%
+[19:35:26] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:35:31] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 59%
+[19:35:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[19:35:37] [MOUNT       ] Search: target at (169, 312) of 640x480, SNR 879 (sky 6.7 DN, noise 4.4 DN, peak px 198)
+[19:35:37] [MOUNT       ] Guiding abandoned: the planet kept moving away from centre (169 px, best was 0 px) - corrections were making it worse - tracking handed back, calibration discarded
+[19:35:42] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[19:35:42] [MOUNT       ] Search: target at (195, 297) of 640x480, SNR 841 (sky 6.8 DN, noise 4.5 DN, peak px 194)
+[19:35:47] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:35:47] [MOUNT       ] Search: target at (207, 295) of 640x480, SNR 867 (sky 6.7 DN, noise 4.3 DN, peak px 191)
+[19:35:52] [MOUNT       ] Search: target at (219, 301) of 640x480, SNR 881 (sky 6.7 DN, noise 4.2 DN, peak px 197)
+[19:35:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 66%
+[19:35:55] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[19:35:57] [MOUNT       ] Search: target at (1822, 1155) of 3840x2160, SNR 1115 (sky 6.8 DN, noise 3.4 DN, peak px 193)
+[19:35:57] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:36:02] [MOUNT       ] Search: target at (1827, 1164) of 3840x2160, SNR 1135 (sky 6.8 DN, noise 3.4 DN, peak px 203)
+[19:36:03] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[19:36:07] [MOUNT       ] Search: target at (1837, 1175) of 3840x2160, SNR 1138 (sky 6.8 DN, noise 3.4 DN, peak px 205)
+[19:36:08] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[19:36:12] [MOUNT       ] Align: Saturn sync=ok tracking=alt-az
+[19:36:12] [MOUNT       ] Pointing model: 2 points, 4 terms, rms 0.0'
+[19:36:14] [SYSTEM      ] Format: 3152x1300 16-bit (dragged box)
+[19:36:14] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[19:36:16] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[19:36:19] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[19:36:21] [MOUNT       ] Align: Saturn sync=ok tracking=alt-az
+[19:36:21] [MOUNT       ] Pointing model: 2 points, 4 terms, rms 0.0'
+[19:36:25] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:36:31] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:36:36] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 64%
+[19:36:42] [CAPTURE     ] Night plan: 1 visits, 0 skipped
+[19:36:42] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[19:36:47] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 60%
+[19:36:51] [CAPTURE     ] Night plan: Saturn now runs until 20:02 (20 min)
+[19:36:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 65%
+[19:36:58] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 61%
+[19:37:04] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[19:37:06] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[19:37:09] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[19:37:09] [SYSTEM      ] Seeing: 2.3/10  Sharpness: 9%
+[19:37:14] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:37:14] [MOUNT       ] Search: target at (1938, 1223) of 3840x2160, SNR 1129 (sky 6.7 DN, noise 3.4 DN, peak px 205)
+[19:37:14] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[19:37:20] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[19:37:25] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:37:30] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[19:37:36] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 61%
+[19:37:41] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:37:46] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[19:37:51] [MOUNT       ] Calibration OK: app-driven: axes 81 deg apart; a 10"/s offset moved the planet 5.5"/s in az (expect 5.5) and 5.9"/s in alt (expect 10.0); tracking az 26.6 alt 2.0"/s; axis signs +1 +1
+[19:37:52] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[19:37:57] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[19:38:02] [MOUNT       ] Acquisition: Planet centred
+[19:38:02] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[19:38:02] [MOUNT       ] Pointing model: 2 points, 4 terms, rms 0.0'
+[19:38:02] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 59%
+[19:38:07] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[19:38:08] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 63%
+[19:38:13] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[19:38:18] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 60%
+[19:38:23] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[19:38:25] [MOUNT       ] Search: target at (158, 277) of 640x480, SNR 872 (sky 6.7 DN, noise 4.3 DN, peak px 191)
+[19:38:25] [MOUNT       ] Guiding abandoned: the planet kept moving away from centre (163 px, best was 21 px) - corrections were making it worse - tracking handed back, calibration discarded
+[19:38:28] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[19:38:30] [MOUNT       ] Search: target at (181, 273) of 640x480, SNR 849 (sky 6.7 DN, noise 4.4 DN, peak px 198)
+[19:38:34] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:38:35] [MOUNT       ] Search: target at (197, 266) of 640x480, SNR 849 (sky 6.8 DN, noise 4.5 DN, peak px 200)
+[19:38:39] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:38:40] [MOUNT       ] Search: target at (214, 272) of 640x480, SNR 833 (sky 6.7 DN, noise 4.6 DN, peak px 208)
+[19:38:41] [CAPTURE     ] Autorun: 10 runs of 450 s
+[19:38:41] [CAPTURE     ] Recording started: E:\Captures_E\Saturn_20261205_193841_Light_640x480_16bit_0001.ser  640x480  16-bit
+[19:38:41] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[19:38:41] [CAPTURE     ] Autorun: run 1 of 10
+[19:38:45] [MOUNT       ] Search: target at (225, 274) of 640x480, SNR 899 (sky 6.7 DN, noise 4.2 DN, peak px 201)
+[19:38:50] [MOUNT       ] Search: target at (234, 278) of 640x480, SNR 862 (sky 6.8 DN, noise 4.4 DN, peak px 196)
+[19:38:55] [MOUNT       ] Search: target at (244, 282) of 640x480, SNR 863 (sky 6.7 DN, noise 4.4 DN, peak px 199)
+[19:39:00] [MOUNT       ] Search: target at (247, 300) of 640x480, SNR 856 (sky 6.6 DN, noise 4.4 DN, peak px 212)
+[19:39:05] [MOUNT       ] Search: target at (257, 308) of 640x480, SNR 814 (sky 6.6 DN, noise 4.7 DN, peak px 198)
+[19:39:10] [MOUNT       ] Search: target at (266, 322) of 640x480, SNR 792 (sky 6.6 DN, noise 4.7 DN, peak px 203)
+[19:39:15] [MOUNT       ] Search: target at (278, 328) of 640x480, SNR 846 (sky 6.6 DN, noise 4.5 DN, peak px 195)
+[19:39:20] [MOUNT       ] Search: target at (285, 349) of 640x480, SNR 834 (sky 6.7 DN, noise 4.6 DN, peak px 201)
+[19:39:24] [CAPTURE     ] Frames: ZWO ASI678MC: 8428 frames at 195.4 fps (nominal 195.5, median 5.12 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[19:39:24] [CAPTURE     ] Recording stopped: 8428 frames  0 drops  4938.3 MB  43.1s
+[19:39:24] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[19:39:24] [CAPTURE     ] Autorun ended: 0 of 10 runs: stopped by the operator
+[19:39:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 65%
+[19:39:25] [MOUNT       ] Search: target at (294, 369) of 640x480, SNR 865 (sky 6.6 DN, noise 4.4 DN, peak px 200)
+[19:39:29] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 59%
+[19:39:30] [MOUNT       ] Search: target at (300, 382) of 640x480, SNR 906 (sky 6.6 DN, noise 4.2 DN, peak px 192)
+[19:39:31] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[19:39:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[19:39:35] [MOUNT       ] Acquisition: Cancelled
+[19:39:38] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:39:38] [MOUNT       ] Search: target at (1911, 1260) of 3840x2160, SNR 1141 (sky 6.7 DN, noise 3.4 DN, peak px 206)
+[19:39:40] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:39:43] [MOUNT       ] Calibration failed: the mount did not report its position
+[19:39:43] [MOUNT       ] Search: target at (1919, 1279) of 3840x2160, SNR 1132 (sky 6.7 DN, noise 3.4 DN, peak px 202)
+[19:39:45] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 61%
+[19:39:48] [MOUNT       ] Search: target at (1920, 1295) of 3840x2160, SNR 1125 (sky 6.8 DN, noise 3.4 DN, peak px 202)
+[19:39:51] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[19:39:53] [MOUNT       ] Search: target at (1927, 1302) of 3840x2160, SNR 1135 (sky 6.7 DN, noise 3.4 DN, peak px 202)
+[19:39:56] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 62%
+[19:39:58] [MOUNT       ] Search: target at (1928, 1294) of 3840x2160, SNR 1129 (sky 6.7 DN, noise 3.4 DN, peak px 207)
+[19:40:01] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 60%
+[19:40:03] [MOUNT       ] Search: target at (1937, 1296) of 3840x2160, SNR 1118 (sky 6.8 DN, noise 3.4 DN, peak px 199)
+[19:40:07] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 65%
+[19:40:08] [MOUNT       ] Search: target at (1944, 1283) of 3840x2160, SNR 1128 (sky 6.8 DN, noise 3.4 DN, peak px 196)
+[19:40:12] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[19:40:13] [MOUNT       ] Search: target at (1950, 1283) of 3840x2160, SNR 1137 (sky 6.7 DN, noise 3.4 DN, peak px 203)
+[19:40:17] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 61%
+[19:40:18] [MOUNT       ] Search: target at (1953, 1273) of 3840x2160, SNR 1125 (sky 6.7 DN, noise 3.4 DN, peak px 201)
+[19:40:23] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 65%
+[19:40:23] [MOUNT       ] Search: target at (1960, 1265) of 3840x2160, SNR 1118 (sky 6.7 DN, noise 3.4 DN, peak px 201)
+[19:40:28] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[19:40:28] [MOUNT       ] Search: target at (1964, 1252) of 3840x2160, SNR 1118 (sky 6.8 DN, noise 3.4 DN, peak px 201)
+[19:40:30] [MOUNT       ] Acquisition: Cancelled
+[19:40:32] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:40:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 62%
+[19:40:39] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[19:40:44] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 62%
+[19:40:50] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:40:55] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[19:41:00] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[19:41:06] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:41:09] [MOUNT       ] Calibration OK: app-driven: axes 89 deg apart; a 10"/s offset moved the planet 6.0"/s in az (expect 5.5) and 6.6"/s in alt (expect 10.0); tracking az 26.9 alt 1.8"/s; axis signs +1 +1
+[19:41:11] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:41:16] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[19:41:21] [MOUNT       ] Acquisition: Planet centred
+[19:41:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 65%
+[19:41:27] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[19:41:32] [MOUNT       ] Search: target at (2078, 1094) of 3840x2160, SNR 1148 (sky 6.9 DN, noise 3.4 DN, peak px 203)
+[19:41:32] [MOUNT       ] Guiding abandoned: the planet kept moving away from centre (151 px, best was 6 px) - corrections were making it worse - tracking handed back, calibration discarded
+[19:41:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 66%
+[19:41:37] [MOUNT       ] Search: target at (2120, 1107) of 3840x2160, SNR 1136 (sky 7.0 DN, noise 3.4 DN, peak px 200)
+[19:41:38] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 58%
+[19:41:42] [MOUNT       ] Search: target at (2168, 1119) of 3840x2160, SNR 1120 (sky 6.8 DN, noise 3.4 DN, peak px 203)
+[19:41:43] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:41:47] [MOUNT       ] Search: target at (2210, 1123) of 3840x2160, SNR 1138 (sky 6.8 DN, noise 3.4 DN, peak px 201)
+[19:41:49] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:41:52] [MOUNT       ] Search: target at (2256, 1128) of 3840x2160, SNR 1129 (sky 6.8 DN, noise 3.4 DN, peak px 198)
+[19:41:54] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:41:57] [MOUNT       ] Search: target at (2301, 1131) of 3840x2160, SNR 1128 (sky 6.8 DN, noise 3.4 DN, peak px 213)
+[19:41:59] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[19:42:02] [MOUNT       ] Search: target at (2342, 1136) of 3840x2160, SNR 1130 (sky 6.8 DN, noise 3.4 DN, peak px 200)
+[19:42:05] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[19:42:07] [MOUNT       ] Search: target at (2385, 1149) of 3840x2160, SNR 1138 (sky 6.9 DN, noise 3.4 DN, peak px 200)
+[19:42:10] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 61%
+[19:42:12] [MOUNT       ] Search: target at (2427, 1157) of 3840x2160, SNR 1134 (sky 6.8 DN, noise 3.4 DN, peak px 210)
+[19:42:15] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 59%
+[19:42:17] [MOUNT       ] Search: target at (2468, 1157) of 3840x2160, SNR 1157 (sky 6.7 DN, noise 3.4 DN, peak px 211)
+[19:42:21] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[19:42:22] [MOUNT       ] Search: target at (2508, 1160) of 3840x2160, SNR 1128 (sky 6.7 DN, noise 3.4 DN, peak px 201)
+[19:42:27] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 61%
+[19:42:27] [MOUNT       ] Search: target at (2553, 1155) of 3840x2160, SNR 1129 (sky 6.7 DN, noise 3.4 DN, peak px 204)
+[19:42:32] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[19:42:32] [MOUNT       ] Search: target at (2590, 1166) of 3840x2160, SNR 1141 (sky 6.8 DN, noise 3.4 DN, peak px 202)
+[19:42:37] [MOUNT       ] Search: target at (2631, 1171) of 3840x2160, SNR 1139 (sky 6.7 DN, noise 3.4 DN, peak px 197)
+[19:42:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 66%
+[19:42:42] [MOUNT       ] Jog rate 5x (from mount controller)
+[19:42:42] [MOUNT       ] Search: target at (2667, 1189) of 3840x2160, SNR 1149 (sky 6.7 DN, noise 3.4 DN, peak px 207)
+[19:42:43] [MOUNT       ] Acquisition: Cancelled
+[19:42:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 66%
+[19:42:45] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:42:45] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:42:46] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[19:42:46] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:42:48] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:42:48] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:42:49] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[19:42:49] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:42:50] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:42:51] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:42:51] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:42:52] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:42:52] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:42:53] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:42:54] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:42:54] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 67%
+[19:43:00] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[19:43:04] [MOUNT       ] Align: Saturn sync=ok tracking=alt-az
+[19:43:04] [MOUNT       ] Pointing model: 3 points, 4 terms, rms 9.7'
+[19:43:05] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 64%
+[19:43:10] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 65%
+[19:43:15] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:43:15] [MOUNT       ] Search: target at (1968, 1099) of 3840x2160, SNR 1118 (sky 6.9 DN, noise 3.4 DN, peak px 192)
+[19:43:16] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 61%
+[19:43:21] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[19:43:27] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:43:32] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 65%
+[19:43:37] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[19:43:43] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:43:48] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 61%
+[19:43:52] [MOUNT       ] Calibration OK: app-driven: axes 76 deg apart; a 10"/s offset moved the planet 5.4"/s in az (expect 5.5) and 5.2"/s in alt (expect 10.0); tracking az 26.9 alt 1.6"/s; axis signs +1 +1
+[19:43:53] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:43:59] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:44:02] [MOUNT       ] Acquisition: Planet centred
+[19:44:03] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[19:44:03] [MOUNT       ] Pointing model: 3 points, 4 terms, rms 0.7'
+[19:44:04] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:44:09] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[19:44:10] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 61%
+[19:44:15] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[19:44:20] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[19:44:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[19:44:26] [MOUNT       ] Search: target at (157, 277) of 640x480, SNR 932 (sky 6.8 DN, noise 4.1 DN, peak px 200)
+[19:44:26] [MOUNT       ] Guiding abandoned: the planet kept moving away from centre (161 px, best was 7 px) - corrections were making it worse - tracking handed back, calibration discarded
+[19:44:30] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[19:44:31] [MOUNT       ] Search: target at (177, 286) of 640x480, SNR 869 (sky 6.8 DN, noise 4.4 DN, peak px 191)
+[19:44:35] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:44:36] [MOUNT       ] Search: target at (197, 281) of 640x480, SNR 838 (sky 6.8 DN, noise 4.5 DN, peak px 196)
+[19:44:41] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:44:41] [MOUNT       ] Search: target at (212, 283) of 640x480, SNR 825 (sky 6.7 DN, noise 4.5 DN, peak px 192)
+[19:44:46] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 66%
+[19:44:46] [MOUNT       ] Search: target at (224, 282) of 640x480, SNR 869 (sky 6.6 DN, noise 4.3 DN, peak px 197)
+[19:44:51] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 67%
+[19:44:51] [MOUNT       ] Search: target at (227, 294) of 640x480, SNR 847 (sky 6.8 DN, noise 4.4 DN, peak px 194)
+[19:44:56] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 67%
+[19:44:56] [MOUNT       ] Search: target at (240, 293) of 640x480, SNR 866 (sky 6.8 DN, noise 4.3 DN, peak px 201)
+[19:45:01] [MOUNT       ] Search: target at (248, 301) of 640x480, SNR 834 (sky 6.6 DN, noise 4.5 DN, peak px 200)
+[19:45:01] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[19:45:06] [MOUNT       ] Search: target at (256, 314) of 640x480, SNR 880 (sky 6.6 DN, noise 4.3 DN, peak px 194)
+[19:45:06] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 61%
+[19:45:08] [MOUNT       ] Jog rate 5x (from mount controller)
+[19:45:10] [MOUNT       ] Arrow jog axis=1 dir=0 240.7 arcsec/s (preset 5) start
+[19:45:10] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:45:11] [MOUNT       ] Search: target at (211, 281) of 640x480, SNR 848 (sky 6.7 DN, noise 4.4 DN, peak px 195)
+[19:45:11] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 67%
+[19:45:12] [MOUNT       ] Arrow jog axis=0 dir=1 240.7 arcsec/s (preset 5) start
+[19:45:13] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:45:13] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:45:14] [MOUNT       ] Arrow jog axis=0 dir=0 240.7 arcsec/s (preset 5) start
+[19:45:16] [MOUNT       ] Search: target at (194, 224) of 640x480, SNR 772 (sky 6.7 DN, noise 4.6 DN, peak px 184)
+[19:45:17] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 65%
+[19:45:17] [MOUNT       ] Arrow jog axis=1 dir=1 240.7 arcsec/s (preset 5) start
+[19:45:18] [MOUNT       ] Mount moving after tracking was handed back (42")
+[19:45:21] [MOUNT       ] Search: target at (222, 227) of 640x480, SNR 821 (sky 6.7 DN, noise 4.4 DN, peak px 185)
+[19:45:22] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 66%
+[19:45:24] [MOUNT       ] Arrow jog axis=1 dir=1 240.7 arcsec/s (preset 5) start
+[19:45:25] [MOUNT       ] Arrow jog axis=1 dir=1 240.7 arcsec/s (preset 5) start
+[19:45:26] [MOUNT       ] Search: target at (256, 231) of 640x480, SNR 842 (sky 6.6 DN, noise 4.5 DN, peak px 199)
+[19:45:27] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 61%
+[19:45:31] [MOUNT       ] Search: target at (287, 237) of 640x480, SNR 822 (sky 6.6 DN, noise 4.5 DN, peak px 193)
+[19:45:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 68%
+[19:45:36] [MOUNT       ] Align: Saturn sync=ok tracking=alt-az
+[19:45:36] [MOUNT       ] Pointing model: 3 points, 4 terms, rms 9.3'
+[19:45:38] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:45:43] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[19:45:48] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 69%
+[19:45:53] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[19:45:58] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 60%
+[19:46:03] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 61%
+[19:46:08] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 61%
+[19:46:14] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:46:19] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 58%
+[19:46:19] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[19:46:24] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:46:30] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[19:46:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 66%
+[19:46:40] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:46:46] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[19:46:51] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 60%
+[19:46:54] [MOUNT       ] Cord wrap reset (was +174 deg)
+[19:46:57] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 62%
+[19:47:02] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:47:07] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 62%
+[19:47:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 66%
+[19:47:18] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[19:47:21] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:47:21] [MOUNT       ] Search: target at (2385, 1030) of 3840x2160, SNR 1138 (sky 6.8 DN, noise 3.4 DN, peak px 198)
+[19:47:23] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 66%
+[19:47:29] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[19:47:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[19:47:39] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 65%
+[19:47:45] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 65%
+[19:47:50] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 59%
+[19:47:55] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[19:47:58] [MOUNT       ] Calibration OK: app-driven: axes 87 deg apart; a 10"/s offset moved the planet 6.2"/s in az (expect 5.5) and 5.0"/s in alt (expect 10.0); tracking az 27.2 alt 1.1"/s; axis signs +1 +1
+[19:48:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[19:48:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:48:11] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[19:48:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[19:48:22] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 64%
+[19:48:25] [MOUNT       ] Guiding abandoned: the planet kept moving away from centre (142 px, best was 6 px) - corrections were making it worse - tracking handed back, calibration discarded
+[19:48:25] [MOUNT       ] Search: target at (2063, 1096) of 3840x2160, SNR 1115 (sky 7.0 DN, noise 3.4 DN, peak px 193)
+[19:48:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[19:48:30] [MOUNT       ] Search: target at (2089, 1099) of 3840x2160, SNR 1123 (sky 7.0 DN, noise 3.4 DN, peak px 192)
+[19:48:33] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 67%
+[19:48:35] [MOUNT       ] Search: target at (2116, 1100) of 3840x2160, SNR 1140 (sky 6.9 DN, noise 3.4 DN, peak px 199)
+[19:48:38] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[19:48:40] [MOUNT       ] Search: target at (2146, 1110) of 3840x2160, SNR 1148 (sky 6.9 DN, noise 3.3 DN, peak px 195)
+[19:48:43] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[19:48:45] [MOUNT       ] Search: target at (2172, 1120) of 3840x2160, SNR 1138 (sky 6.9 DN, noise 3.4 DN, peak px 198)
+[19:48:49] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:48:50] [MOUNT       ] Search: target at (2198, 1115) of 3840x2160, SNR 1128 (sky 6.8 DN, noise 3.4 DN, peak px 199)
+[19:48:54] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[19:48:55] [MOUNT       ] Search: target at (2224, 1119) of 3840x2160, SNR 1159 (sky 6.8 DN, noise 3.4 DN, peak px 205)
+[19:48:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 69%
+[19:49:00] [MOUNT       ] Search: target at (2254, 1122) of 3840x2160, SNR 1145 (sky 6.9 DN, noise 3.4 DN, peak px 203)
+[19:49:05] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:49:05] [MOUNT       ] Search: target at (2275, 1110) of 3840x2160, SNR 1126 (sky 6.9 DN, noise 3.4 DN, peak px 204)
+[19:49:10] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 62%
+[19:49:11] [MOUNT       ] Search: target at (2305, 1102) of 3840x2160, SNR 1134 (sky 6.8 DN, noise 3.4 DN, peak px 196)
+[19:49:13] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:49:13] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:49:14] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[19:49:15] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:49:16] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[19:49:16] [MOUNT       ] Search: target at (2336, 1027) of 3840x2160, SNR 1127 (sky 6.8 DN, noise 3.4 DN, peak px 198)
+[19:49:16] [MOUNT       ] Mount moving after tracking was handed back (34")
+[19:49:16] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:49:16] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:49:18] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:49:18] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:49:21] [MOUNT       ] Search: target at (2154, 1138) of 3840x2160, SNR 1114 (sky 6.9 DN, noise 3.4 DN, peak px 200)
+[19:49:21] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:49:25] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:49:25] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:49:26] [MOUNT       ] Search: target at (1967, 1158) of 3840x2160, SNR 1134 (sky 6.7 DN, noise 3.4 DN, peak px 202)
+[19:49:26] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[19:49:31] [MOUNT       ] Search: target at (1884, 1168) of 3840x2160, SNR 1116 (sky 6.7 DN, noise 3.4 DN, peak px 194)
+[19:49:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[19:49:32] [MOUNT       ] Jog rate 5x (from mount controller)
+[19:49:33] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[19:49:33] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:49:34] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:49:35] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:49:36] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:49:36] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:49:36] [MOUNT       ] Search: target at (1867, 1134) of 3840x2160, SNR 1112 (sky 6.8 DN, noise 3.4 DN, peak px 202)
+[19:49:37] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[19:49:41] [MOUNT       ] Search: target at (1864, 1052) of 3840x2160, SNR 1111 (sky 6.9 DN, noise 3.4 DN, peak px 195)
+[19:49:43] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[19:49:46] [MOUNT       ] Search: target at (1862, 1044) of 3840x2160, SNR 1104 (sky 6.9 DN, noise 3.4 DN, peak px 189)
+[19:49:47] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[19:49:48] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 65%
+[19:49:51] [MOUNT       ] Search: target at (265, 215) of 640x480, SNR 886 (sky 6.6 DN, noise 4.3 DN, peak px 195)
+[19:49:53] [CAPTURE     ] Autorun: 10 runs of 450 s
+[19:49:54] [CAPTURE     ] Recording started: E:\Captures_E\Saturn_20261205_194953_Light_640x480_16bit_0001.ser  640x480  16-bit
+[19:49:54] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[19:49:54] [CAPTURE     ] Autorun: run 1 of 10
+[19:49:56] [MOUNT       ] Search: target at (266, 225) of 640x480, SNR 815 (sky 6.7 DN, noise 4.6 DN, peak px 196)
+[19:50:01] [MOUNT       ] Search: target at (272, 230) of 640x480, SNR 813 (sky 6.7 DN, noise 4.7 DN, peak px 199)
+[19:50:06] [MOUNT       ] Search: target at (276, 237) of 640x480, SNR 782 (sky 6.6 DN, noise 4.8 DN, peak px 197)
+[19:50:11] [MOUNT       ] Search: target at (274, 235) of 640x480, SNR 835 (sky 6.6 DN, noise 4.5 DN, peak px 199)
+[19:50:16] [MOUNT       ] Search: target at (277, 242) of 640x480, SNR 787 (sky 6.6 DN, noise 4.7 DN, peak px 201)
+[19:50:21] [MOUNT       ] Search: target at (277, 244) of 640x480, SNR 861 (sky 6.6 DN, noise 4.4 DN, peak px 208)
+[19:50:26] [MOUNT       ] Search: target at (282, 249) of 640x480, SNR 814 (sky 6.7 DN, noise 4.6 DN, peak px 201)
+[19:50:31] [MOUNT       ] Search: target at (283, 250) of 640x480, SNR 841 (sky 6.7 DN, noise 4.4 DN, peak px 199)
+[19:50:36] [MOUNT       ] Search: target at (284, 259) of 640x480, SNR 812 (sky 6.6 DN, noise 4.7 DN, peak px 195)
+[19:50:41] [MOUNT       ] Search: target at (283, 248) of 640x480, SNR 824 (sky 6.6 DN, noise 4.6 DN, peak px 198)
+[19:50:46] [MOUNT       ] Search: target at (283, 245) of 640x480, SNR 871 (sky 6.6 DN, noise 4.3 DN, peak px 197)
+[19:50:51] [MOUNT       ] Search: target at (283, 248) of 640x480, SNR 859 (sky 6.6 DN, noise 4.4 DN, peak px 205)
+[19:50:56] [MOUNT       ] Search: target at (288, 253) of 640x480, SNR 806 (sky 6.6 DN, noise 4.7 DN, peak px 199)
+[19:51:01] [MOUNT       ] Search: target at (286, 256) of 640x480, SNR 857 (sky 6.7 DN, noise 4.4 DN, peak px 199)
+[19:51:06] [MOUNT       ] Search: target at (288, 266) of 640x480, SNR 847 (sky 6.6 DN, noise 4.5 DN, peak px 193)
+[19:51:11] [MOUNT       ] Search: target at (286, 278) of 640x480, SNR 816 (sky 6.7 DN, noise 4.6 DN, peak px 189)
+[19:51:16] [MOUNT       ] Search: target at (287, 286) of 640x480, SNR 852 (sky 6.7 DN, noise 4.4 DN, peak px 205)
+[19:51:21] [MOUNT       ] Search: target at (287, 278) of 640x480, SNR 803 (sky 6.6 DN, noise 4.7 DN, peak px 203)
+[19:51:26] [MOUNT       ] Search: target at (285, 279) of 640x480, SNR 815 (sky 6.6 DN, noise 4.6 DN, peak px 192)
+[19:51:31] [MOUNT       ] Search: target at (287, 266) of 640x480, SNR 797 (sky 6.6 DN, noise 4.8 DN, peak px 201)
+[19:51:36] [MOUNT       ] Search: target at (289, 264) of 640x480, SNR 835 (sky 6.6 DN, noise 4.6 DN, peak px 212)
+[19:51:41] [MOUNT       ] Search: target at (288, 251) of 640x480, SNR 860 (sky 6.6 DN, noise 4.4 DN, peak px 203)
+[19:51:46] [MOUNT       ] Search: target at (285, 269) of 640x480, SNR 826 (sky 6.6 DN, noise 4.6 DN, peak px 193)
+[19:51:51] [MOUNT       ] Search: target at (291, 276) of 640x480, SNR 822 (sky 6.6 DN, noise 4.6 DN, peak px 195)
+[19:51:56] [MOUNT       ] Search: target at (290, 277) of 640x480, SNR 877 (sky 6.6 DN, noise 4.4 DN, peak px 195)
+[19:52:01] [MOUNT       ] Search: target at (291, 281) of 640x480, SNR 832 (sky 6.6 DN, noise 4.5 DN, peak px 197)
+[19:52:06] [MOUNT       ] Search: target at (291, 288) of 640x480, SNR 793 (sky 6.6 DN, noise 4.8 DN, peak px 202)
+[19:52:11] [MOUNT       ] Search: target at (293, 282) of 640x480, SNR 854 (sky 6.7 DN, noise 4.4 DN, peak px 197)
+[19:52:16] [MOUNT       ] Search: target at (293, 287) of 640x480, SNR 823 (sky 6.6 DN, noise 4.5 DN, peak px 192)
+[19:52:21] [MOUNT       ] Search: target at (299, 292) of 640x480, SNR 825 (sky 6.7 DN, noise 4.6 DN, peak px 202)
+[19:52:26] [MOUNT       ] Search: target at (296, 301) of 640x480, SNR 822 (sky 6.6 DN, noise 4.7 DN, peak px 192)
+[19:52:31] [MOUNT       ] Search: target at (299, 298) of 640x480, SNR 839 (sky 6.7 DN, noise 4.5 DN, peak px 224)
+[19:52:36] [MOUNT       ] Search: target at (301, 290) of 640x480, SNR 829 (sky 6.6 DN, noise 4.6 DN, peak px 203)
+[19:52:41] [MOUNT       ] Search: target at (299, 297) of 640x480, SNR 863 (sky 6.5 DN, noise 4.3 DN, peak px 198)
+[19:52:46] [MOUNT       ] Search: target at (303, 315) of 640x480, SNR 821 (sky 6.7 DN, noise 4.5 DN, peak px 189)
+[19:52:51] [MOUNT       ] Search: target at (306, 331) of 640x480, SNR 798 (sky 6.7 DN, noise 4.8 DN, peak px 200)
+[19:52:56] [MOUNT       ] Search: target at (308, 340) of 640x480, SNR 807 (sky 6.7 DN, noise 4.7 DN, peak px 193)
+[19:53:01] [MOUNT       ] Search: target at (310, 347) of 640x480, SNR 835 (sky 6.6 DN, noise 4.6 DN, peak px 207)
+[19:53:06] [MOUNT       ] Search: target at (308, 348) of 640x480, SNR 832 (sky 6.5 DN, noise 4.5 DN, peak px 193)
+[19:53:11] [MOUNT       ] Search: target at (314, 358) of 640x480, SNR 852 (sky 6.7 DN, noise 4.4 DN, peak px 205)
+[19:53:16] [MOUNT       ] Search: target at (317, 364) of 640x480, SNR 801 (sky 6.6 DN, noise 4.5 DN, peak px 187)
+[19:53:21] [MOUNT       ] Search: target at (314, 385) of 640x480, SNR 781 (sky 6.5 DN, noise 4.7 DN, peak px 199)
+[19:53:22] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[19:53:22] [CAPTURE     ] Autorun ended: 0 of 10 runs: stopped with RECORD
+[19:53:22] [CAPTURE     ] Frames: ZWO ASI678MC: 40648 frames at 195.4 fps (nominal 195.5, median 5.12 ms, exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[19:53:22] [CAPTURE     ] Recording stopped: 40648 frames  0 drops  23817.2 MB  208.0s
+[19:53:22] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 66%
+[19:53:26] [MOUNT       ] Search: target at (311, 385) of 640x480, SNR 884 (sky 6.6 DN, noise 4.2 DN, peak px 197)
+[19:53:27] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[19:53:31] [MOUNT       ] Search: target at (315, 376) of 640x480, SNR 857 (sky 6.6 DN, noise 4.4 DN, peak px 195)
+[19:53:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[19:53:36] [MOUNT       ] Search: target at (315, 379) of 640x480, SNR 894 (sky 6.5 DN, noise 4.3 DN, peak px 196)
+[19:53:37] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 63%
+[19:53:41] [MOUNT       ] Search: target at (312, 382) of 640x480, SNR 891 (sky 6.5 DN, noise 4.3 DN, peak px 189)
+[19:53:42] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 62%
+[19:53:45] [MOUNT       ] Jog rate 5x (from mount controller)
+[19:53:46] [MOUNT       ] Search: target at (312, 386) of 640x480, SNR 839 (sky 6.6 DN, noise 4.5 DN, peak px 199)
+[19:53:47] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:53:47] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:53:47] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 59%
+[19:53:48] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:53:48] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:53:49] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:53:49] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:53:49] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:53:50] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:53:51] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[19:53:51] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:53:51] [MOUNT       ] Search: target at (219, 300) of 640x480, SNR 799 (sky 6.6 DN, noise 4.7 DN, peak px 193)
+[19:53:52] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:53:52] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:53:52] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:53:56] [MOUNT       ] Search: target at (203, 242) of 640x480, SNR 916 (sky 6.6 DN, noise 4.1 DN, peak px 202)
+[19:53:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[19:54:01] [MOUNT       ] Search: target at (198, 242) of 640x480, SNR 857 (sky 6.6 DN, noise 4.4 DN, peak px 200)
+[19:54:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[19:54:06] [MOUNT       ] Search: target at (198, 237) of 640x480, SNR 849 (sky 6.6 DN, noise 4.5 DN, peak px 200)
+[19:54:08] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 65%
+[19:54:11] [MOUNT       ] Search: target at (199, 242) of 640x480, SNR 861 (sky 6.6 DN, noise 4.4 DN, peak px 187)
+[19:54:13] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 62%
+[19:54:16] [MOUNT       ] Search: target at (202, 247) of 640x480, SNR 834 (sky 6.7 DN, noise 4.5 DN, peak px 196)
+[19:54:18] [MOUNT       ] Sky run: [SKYRUN] refused: the horizon limits are not set (rig.ini SkyHorizon); the slew bounds are not set (rig.ini SkySlewAltMax and SkySlewAz); the park position is not set (rig.ini SkyParkAltAz); the mount is not aligned
+[19:54:18] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:54:21] [MOUNT       ] Search: target at (198, 245) of 640x480, SNR 834 (sky 6.6 DN, noise 4.5 DN, peak px 202)
+[19:54:23] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:54:26] [MOUNT       ] Search: target at (202, 244) of 640x480, SNR 830 (sky 6.6 DN, noise 4.6 DN, peak px 193)
+[19:54:28] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 65%
+[19:54:31] [MOUNT       ] Search: target at (203, 258) of 640x480, SNR 836 (sky 6.7 DN, noise 4.4 DN, peak px 185)
+[19:54:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:54:37] [MOUNT       ] Search: target at (198, 255) of 640x480, SNR 872 (sky 6.7 DN, noise 4.4 DN, peak px 201)
+[19:54:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 68%
+[19:54:42] [MOUNT       ] Search: target at (201, 260) of 640x480, SNR 825 (sky 6.6 DN, noise 4.5 DN, peak px 198)
+[19:54:44] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 66%
+[19:54:47] [MOUNT       ] Search: target at (201, 266) of 640x480, SNR 881 (sky 6.6 DN, noise 4.3 DN, peak px 190)
+[19:54:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[19:54:52] [MOUNT       ] Search: target at (196, 280) of 640x480, SNR 843 (sky 6.6 DN, noise 4.4 DN, peak px 202)
+[19:54:54] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[19:54:57] [MOUNT       ] Search: target at (198, 285) of 640x480, SNR 859 (sky 6.6 DN, noise 4.4 DN, peak px 193)
+[19:54:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 65%
+[19:55:02] [MOUNT       ] Search: target at (194, 281) of 640x480, SNR 846 (sky 6.6 DN, noise 4.5 DN, peak px 197)
+[19:55:04] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[19:55:07] [MOUNT       ] Search: target at (198, 282) of 640x480, SNR 910 (sky 6.6 DN, noise 4.2 DN, peak px 197)
+[19:55:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[19:55:12] [MOUNT       ] Search: target at (199, 281) of 640x480, SNR 854 (sky 6.6 DN, noise 4.4 DN, peak px 199)
+[19:55:15] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[19:55:17] [MOUNT       ] Search: target at (197, 280) of 640x480, SNR 867 (sky 6.6 DN, noise 4.4 DN, peak px 208)
+[19:55:20] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 64%
+[19:55:22] [MOUNT       ] Search: target at (192, 269) of 640x480, SNR 864 (sky 6.7 DN, noise 4.4 DN, peak px 193)
+[19:55:25] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 65%
+[19:55:27] [MOUNT       ] Search: target at (201, 276) of 640x480, SNR 832 (sky 6.7 DN, noise 4.6 DN, peak px 206)
+[19:55:30] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[19:55:32] [MOUNT       ] Search: target at (194, 283) of 640x480, SNR 860 (sky 6.6 DN, noise 4.5 DN, peak px 198)
+[19:55:33] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:55:34] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:55:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[19:55:37] [MOUNT       ] Search: target at (193, 218) of 640x480, SNR 876 (sky 6.6 DN, noise 4.3 DN, peak px 203)
+[19:55:38] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:55:39] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:55:39] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:55:39] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:55:40] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:55:40] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:55:40] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 64%
+[19:55:40] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:55:41] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:55:42] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:55:42] [MOUNT       ] Search: target at (216, 208) of 640x480, SNR 874 (sky 6.7 DN, noise 4.3 DN, peak px 199)
+[19:55:42] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:55:42] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:55:42] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:55:46] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 68%
+[19:55:47] [MOUNT       ] Search: target at (256, 215) of 640x480, SNR 775 (sky 6.6 DN, noise 4.7 DN, peak px 196)
+[19:55:47] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:55:47] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:55:48] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:55:48] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:55:51] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[19:55:52] [MOUNT       ] Search: target at (322, 202) of 640x480, SNR 881 (sky 6.5 DN, noise 4.3 DN, peak px 195)
+[19:55:56] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 63%
+[19:55:57] [MOUNT       ] Align: Saturn sync=ok tracking=alt-az
+[19:55:57] [MOUNT       ] Pointing model: 4 points, 4 terms, rms 8.2'
+[19:56:01] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:56:06] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 64%
+[19:56:12] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 63%
+[19:56:13] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[19:56:17] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 61%
+[19:56:22] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[19:56:28] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 67%
+[19:56:33] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 66%
+[19:56:35] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[19:56:35] [MOUNT       ] Search: target at (2029, 1085) of 3840x2160, SNR 1124 (sky 6.9 DN, noise 3.4 DN, peak px 194)
+[19:56:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 65%
+[19:56:44] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 65%
+[19:56:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 66%
+[19:56:55] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 65%
+[19:57:00] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 66%
+[19:57:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 68%
+[19:57:11] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[19:57:12] [MOUNT       ] Search: target at (2088, 1034) of 3840x2160, SNR 1156 (sky 6.8 DN, noise 3.4 DN, peak px 204)
+[19:57:13] [MOUNT       ] Calibration failed: an offset barely moved the planet (az 103.7 px, alt 7.4 px)
+[19:57:16] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 60%
+[19:57:17] [MOUNT       ] Search: target at (2092, 1030) of 3840x2160, SNR 1153 (sky 6.9 DN, noise 3.4 DN, peak px 200)
+[19:57:22] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 61%
+[19:57:22] [MOUNT       ] Search: target at (2097, 1033) of 3840x2160, SNR 1126 (sky 6.9 DN, noise 3.4 DN, peak px 203)
+[19:57:27] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 65%
+[19:57:27] [MOUNT       ] Search: target at (2105, 1043) of 3840x2160, SNR 1128 (sky 6.9 DN, noise 3.4 DN, peak px 201)
+[19:57:32] [MOUNT       ] Search: target at (2116, 1048) of 3840x2160, SNR 1139 (sky 6.9 DN, noise 3.4 DN, peak px 198)
+[19:57:33] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 66%
+[19:57:35] [SYSTEM      ] Format: 1280x960 16-bit (resolution button)
+[19:57:37] [MOUNT       ] Search: target at (838, 455) of 1280x960, SNR 1103 (sky 6.7 DN, noise 3.5 DN, peak px 211)
+[19:57:38] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[19:57:42] [MOUNT       ] Search: target at (845, 456) of 1280x960, SNR 1085 (sky 6.7 DN, noise 3.6 DN, peak px 203)
+[19:57:43] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:57:43] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:57:43] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[19:57:44] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:57:44] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:57:45] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[19:57:45] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:57:46] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:57:47] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:57:47] [MOUNT       ] Mount moving after tracking was handed back (153")
+[19:57:47] [MOUNT       ] Search: target at (957, 457) of 1280x960, SNR 1071 (sky 6.6 DN, noise 3.6 DN, peak px 209)
+[19:57:48] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:57:48] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[19:57:49] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:57:49] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[19:57:50] [MOUNT       ] MountCtrl: jog stop axis=1
+[19:57:52] [MOUNT       ] Search: target at (689, 524) of 1280x960, SNR 1051 (sky 6.6 DN, noise 3.7 DN, peak px 198)
+[19:57:54] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 65%
+[19:57:57] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[19:57:57] [MOUNT       ] Search: target at (652, 533) of 1280x960, SNR 1102 (sky 6.5 DN, noise 3.5 DN, peak px 202)
+[19:57:57] [MOUNT       ] MountCtrl: jog stop axis=0
+[19:57:59] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[19:58:03] [MOUNT       ] Align: Saturn sync=ok tracking=alt-az
+[19:58:03] [MOUNT       ] Pointing model: 4 points, 4 terms, rms 8.3'
+[19:58:04] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 66%
+[19:58:09] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 70%
+[19:58:14] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 72%
+[19:58:19] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 70%
+[19:58:25] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[19:58:31] [CAPTURE     ] Recording started: E:\Captures_E\Saturn_20261205_195829_Light_1280x960_16bit_0001.ser  1280x960  16-bit
+[19:58:31] [SYSTEM      ] USB capture mode — CAPTURE — EAF:10s  Mount:2s
+[19:59:47] [SEEING      ] forecast 7Timer seeing 5 of 8 | measured median 36.0, best 2629.8 over 149716 samples, target Saturn
+[20:01:57] [SYSTEM      ] USB polling restored — IDLE — EAF:0.5s  Mount:0.5s
+[20:01:57] [CAPTURE     ] Frames: ZWO ASI678MC: 23448 frames at 114.0 fps (nominal 114.0, median 8.77 ms, transfer-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; timestamp gaps 0 implying 0 missing, 0 unexplained
+[20:01:57] [CAPTURE     ] Recording stopped: 23448 frames  0 drops  54956.2 MB  205.7s
+[20:01:57] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 60%
+[20:02:02] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[20:02:04] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[20:02:08] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 66%
+[20:02:09] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[20:02:09] [MOUNT       ] Search: target at (1799, 1337) of 3840x2160, SNR 1129 (sky 6.8 DN, noise 3.4 DN, peak px 203)
+[20:02:13] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 66%
+[20:02:18] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[20:02:23] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 67%
+[20:02:29] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 65%
+[20:02:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 63%
+[20:02:39] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[20:02:45] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 62%
+[20:02:47] [MOUNT       ] Search: target at (1754, 1295) of 3840x2160, SNR 1146 (sky 6.8 DN, noise 3.4 DN, peak px 195)
+[20:02:47] [MOUNT       ] Calibration failed: the two axes moved the planet only 33 deg apart (they should be near 90)
+[20:02:50] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 75%
+[20:02:52] [MOUNT       ] Search: target at (1748, 1295) of 3840x2160, SNR 1094 (sky 6.8 DN, noise 3.4 DN, peak px 190)
+[20:02:55] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 68%
+[20:02:57] [MOUNT       ] Search: target at (1747, 1300) of 3840x2160, SNR 1095 (sky 6.8 DN, noise 3.4 DN, peak px 198)
+[20:03:00] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 64%
+[20:03:02] [MOUNT       ] Search: target at (1732, 1307) of 3840x2160, SNR 1112 (sky 6.7 DN, noise 3.5 DN, peak px 198)
+[20:03:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[20:03:07] [MOUNT       ] Search: target at (1727, 1324) of 3840x2160, SNR 1146 (sky 6.9 DN, noise 3.4 DN, peak px 204)
+[20:03:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 67%
+[20:03:12] [MOUNT       ] Search: target at (1718, 1328) of 3840x2160, SNR 1136 (sky 6.7 DN, noise 3.4 DN, peak px 198)
+[20:03:17] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 66%
+[20:03:17] [MOUNT       ] Search: target at (1713, 1337) of 3840x2160, SNR 1160 (sky 6.9 DN, noise 3.3 DN, peak px 200)
+[20:03:21] [MOUNT       ] SkyMap GoTo: Uranus
+[20:03:21] [PROFILE     ] Auto: Uranus → Uranus
+[20:03:21] [PROFILE     ] Applied: Uranus
+[20:03:22] [SYSTEM      ] Format: 640x480 8-bit (profile)
+[20:03:22] [MOUNT       ] Uranus is 0.1' across and the frame is 13.0' x 7.3': it fits in one.
+[20:03:22] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:03:22] [SYSTEM      ] Seeing: 1.7/10  Sharpness: 5%
+[20:03:25] [MOUNT       ] Mount moving after tracking was handed back (31567")
+[20:03:27] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 5%
+[20:03:33] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 5%
+[20:03:38] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 5%
+[20:03:43] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 5%
+[20:03:47] [MOUNT       ] GoTo complete: Uranus — acquisition armed
+[20:03:48] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 5%
+[20:03:50] [MOUNT       ] Auto-acquisition: Searching
+[20:03:50] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 34)
+[20:03:53] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[20:03:55] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 1.7 DN, noise 1.6 DN, peak px 47)
+[20:03:58] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 5%
+[20:04:00] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 39)
+[20:04:03] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 5%
+[20:04:05] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 1.7 DN, noise 1.6 DN, peak px 57)
+[20:04:09] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 4%
+[20:04:10] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 59)
+[20:04:14] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 5%
+[20:04:15] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 47)
+[20:04:19] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 5%
+[20:04:20] [MOUNT       ] Search: nothing found, best SNR 5.2 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 58)
+[20:04:24] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 5%
+[20:04:25] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 1.6 DN, noise 1.6 DN, peak px 55)
+[20:04:29] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 5%
+[20:04:30] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 39)
+[20:04:34] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 5%
+[20:04:35] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 1.7 DN, noise 1.6 DN, peak px 39)
+[20:04:39] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 4%
+[20:04:40] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 42)
+[20:04:45] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 5%
+[20:04:45] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 44)
+[20:04:50] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 4%
+[20:04:50] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 45)
+[20:04:55] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 5%
+[20:04:55] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 39)
+[20:04:59] [MOUNT       ] SkyMap GoTo: Saturn
+[20:04:59] [PROFILE     ] Auto: Saturn → Saturn
+[20:04:59] [PROFILE     ] Applied: Saturn
+[20:05:00] [SYSTEM      ] Format: 640x480 16-bit (profile)
+[20:05:00] [MOUNT       ] Saturn is 0.7' across and the frame is 13.0' x 7.3': it fits in one.
+[20:05:00] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:05:01] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:05:06] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:05:11] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:05:16] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:05:21] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:05:21] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:05:24] [MOUNT       ] Auto-acquisition: Searching
+[20:05:24] [MOUNT       ] Search: nothing found, best SNR 5.1 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 36)
+[20:05:26] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:05:29] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 33)
+[20:05:31] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:05:34] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 33)
+[20:05:37] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:05:39] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 44)
+[20:05:42] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:05:44] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 44)
+[20:05:47] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:05:49] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 37)
+[20:05:52] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:05:54] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 30)
+[20:05:57] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:05:59] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 45)
+[20:06:03] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:06:04] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 43)
+[20:06:08] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:06:09] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 31)
+[20:06:13] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:06:14] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 48)
+[20:06:18] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:06:19] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 44)
+[20:06:23] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:06:23] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[20:06:24] [MOUNT       ] Search: nothing found, best SNR 5.1 of 10 needed (sky 5.7 DN, noise 2.2 DN, peak px 39)
+[20:06:25] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:06:26] [MOUNT       ] Jog rate 9x (from mount controller)
+[20:06:27] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[20:06:28] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:06:29] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 37)
+[20:06:30] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:06:31] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:06:33] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:06:34] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 45)
+[20:06:38] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:06:39] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 34)
+[20:06:44] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:06:44] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 36)
+[20:06:49] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:06:49] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 36)
+[20:06:54] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:06:54] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 41)
+[20:06:59] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 43)
+[20:06:59] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:07:00] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:07:01] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:07:04] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 34)
+[20:07:04] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:07:06] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:07:09] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 37)
+[20:07:09] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:07:14] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 37)
+[20:07:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:07:19] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 43)
+[20:07:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:07:24] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 43)
+[20:07:25] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:07:29] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 34)
+[20:07:30] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 10%
+[20:07:34] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.5 DN, noise 2.2 DN, peak px 36)
+[20:07:35] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 10%
+[20:07:39] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.5 DN, noise 2.5 DN, peak px 31)
+[20:07:40] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:07:44] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 37)
+[20:07:45] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:07:49] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 43)
+[20:07:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 11%
+[20:07:54] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 37)
+[20:07:56] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:07:59] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 34)
+[20:08:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 11%
+[20:08:04] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 32)
+[20:08:06] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:08:09] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.6 DN, noise 2.6 DN, peak px 45)
+[20:08:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 11%
+[20:08:14] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 36)
+[20:08:16] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:08:19] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 43)
+[20:08:21] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:08:24] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 36)
+[20:08:26] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:08:29] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 38)
+[20:08:32] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 10%
+[20:08:34] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 36)
+[20:08:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:08:39] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.5 DN, noise 2.5 DN, peak px 33)
+[20:08:42] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:08:44] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 43)
+[20:08:47] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:08:49] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 45)
+[20:08:52] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:08:54] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 35)
+[20:08:57] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:08:59] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 46)
+[20:09:03] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:09:03] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:09:04] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.5 DN, noise 2.5 DN, peak px 39)
+[20:09:04] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:09:08] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:09:09] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 35)
+[20:09:13] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:09:14] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 45)
+[20:09:18] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:09:19] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 44)
+[20:09:23] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:09:24] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 43)
+[20:09:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 11%
+[20:09:29] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 34)
+[20:09:33] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:09:34] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.5 DN, noise 2.2 DN, peak px 35)
+[20:09:39] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:09:39] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.5 DN, noise 2.5 DN, peak px 36)
+[20:09:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:09:44] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.5 DN, noise 2.2 DN, peak px 39)
+[20:09:49] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:09:49] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 37)
+[20:09:54] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:09:54] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 36)
+[20:09:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 11%
+[20:09:59] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 36)
+[20:10:04] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:10:04] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 44)
+[20:10:09] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:10:09] [MOUNT       ] Search: nothing found, best SNR 3.1 of 10 needed (sky 5.5 DN, noise 2.4 DN, peak px 43)
+[20:10:14] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 37)
+[20:10:15] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:10:19] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 44)
+[20:10:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 11%
+[20:10:24] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 39)
+[20:10:25] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:10:30] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 36)
+[20:10:30] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:10:35] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 34)
+[20:10:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:10:40] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 44)
+[20:10:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:10:45] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 33)
+[20:10:45] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:10:50] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.5 DN, noise 2.3 DN, peak px 45)
+[20:10:51] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:10:55] [MOUNT       ] Search: nothing found, best SNR 4.9 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 44)
+[20:10:56] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:11:00] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 44)
+[20:11:01] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:11:05] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 30)
+[20:11:06] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:11:10] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.7 DN, noise 2.5 DN, peak px 39)
+[20:11:11] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:11:15] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 35)
+[20:11:16] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:11:20] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 35)
+[20:11:21] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 10%
+[20:11:25] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 42)
+[20:11:26] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:11:30] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 31)
+[20:11:32] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:11:35] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 34)
+[20:11:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:11:40] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 34)
+[20:11:42] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:11:45] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 34)
+[20:11:47] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 10%
+[20:11:50] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 43)
+[20:11:52] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:11:55] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 32)
+[20:11:57] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:12:00] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 44)
+[20:12:02] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:12:05] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 36)
+[20:12:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:12:10] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 37)
+[20:12:13] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:12:15] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 44)
+[20:12:18] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:12:20] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 35)
+[20:12:23] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:12:25] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 43)
+[20:12:28] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:12:30] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 38)
+[20:12:33] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:12:35] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 40)
+[20:12:38] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:12:40] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 45)
+[20:12:44] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:12:45] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 36)
+[20:12:49] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:12:50] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 43)
+[20:12:54] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:12:55] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 33)
+[20:12:59] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:13:00] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 34)
+[20:13:04] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:13:05] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 44)
+[20:13:09] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:13:10] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 36)
+[20:13:14] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:13:15] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 5.6 DN, noise 2.4 DN, peak px 33)
+[20:13:20] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:13:20] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 34)
+[20:13:25] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:13:25] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 34)
+[20:13:30] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:13:30] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 41)
+[20:13:35] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 5.6 DN, noise 2.2 DN, peak px 34)
+[20:13:35] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:13:37] [SYSTEM      ] Shutdown
+
+# ============================================================
+# SESSION SUMMARY  2026-12-05 20:13:37
+# ============================================================
+#   Target profile  : Saturn
+#   Capture runs    : 6
+#   Frames recorded : 186201
+#   Frames dropped  : 0  (0.0%)
+#   Recording time  : 30.1 min
+#   Data written    : 157.62 GB
+#   Avg seeing score: 43.1 / 10
+#   EAF position    : 182330  (16.0 C)
+#   Mount final pos : RA 13h 10m 46s  Dec +56� 52' 24"
+# ============================================================
+[20:13:38] [SYSTEM      ] Done
+
+[20:13:38] Session ended

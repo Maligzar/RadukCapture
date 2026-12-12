@@ -1,0 +1,1795 @@
+# ============================================================
+# RadukCapture Session Log
+# Started: 2026-12-06 00:16:18
+# Machine: STARMACHINE
+# Telescope: Celestron 8SE  Camera: ZWO ASI678MC
+# ============================================================
+
+[00:16:18] [SYSTEM      ] Started -- HARDWARE
+[00:16:19] [CAMERA      ] Opened: ZWO ASI678MC
+[00:16:19] [CAMERA      ] Identity: ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+[00:16:19] [FOCUSER     ] Identity: EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+[00:16:19] [SYSTEM      ] Mount: RC direct via COM4
+[00:16:19] [MOUNT       ] Identity: Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+[00:16:20] [SYSTEM      ] Ready
+[00:16:26] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 1%
+[00:16:31] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 1%
+[00:16:36] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 1%
+[00:16:38] [MOUNT       ] SkyMap GoTo: Uranus
+[00:16:38] [PROFILE     ] Auto: Uranus → Uranus
+[00:16:38] [PROFILE     ] Applied: Uranus
+[00:16:39] [SYSTEM      ] Format: 640x480 8-bit (profile)
+[00:16:42] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 5%
+[00:16:47] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 5%
+[00:16:52] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[00:16:57] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 4%
+[00:17:02] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 4%
+[00:17:04] [SYSTEM      ] Format: 3840x2160 8-bit (resolution button)
+[00:17:07] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 5%
+[00:17:13] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 5%
+[00:17:18] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 5%
+[00:17:23] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 5%
+[00:17:24] [MOUNT       ] GoTo complete: Uranus — acquisition armed
+[00:17:27] [MOUNT       ] Auto-acquisition: Searching
+[00:17:27] [MOUNT       ] Search: nothing found, best SNR 5.8 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 55)
+[00:17:28] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 5%
+[00:17:32] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 63)
+[00:17:33] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 5%
+[00:17:37] [MOUNT       ] Search: nothing found, best SNR 5.2 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 54)
+[00:17:38] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 5%
+[00:17:42] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 65)
+[00:17:43] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 5%
+[00:17:47] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 64)
+[00:17:48] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 5%
+[00:17:52] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 78)
+[00:17:54] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 5%
+[00:17:57] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 82)
+[00:17:59] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 5%
+[00:18:02] [MOUNT       ] Search: nothing found, best SNR 5.6 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 67)
+[00:18:04] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 5%
+[00:18:07] [MOUNT       ] Search: nothing found, best SNR 5.1 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 55)
+[00:18:09] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 5%
+[00:18:12] [MOUNT       ] Search: nothing found, best SNR 6.6 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 59)
+[00:18:14] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 5%
+[00:18:17] [MOUNT       ] Search: nothing found, best SNR 6.0 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 61)
+[00:18:19] [SYSTEM      ] Format: 3840x2160 8-bit (LOCATE full)
+[00:18:19] [MOUNT       ] [LOCATE] not found (radius limit); could not return to the start
+[00:18:19] [SYSTEM      ] Format: 3840x2160 8-bit (LOCATE ended)
+[00:18:20] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 4%
+[00:18:25] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 5%
+[00:18:31] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 4%
+[00:18:36] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 5%
+[00:18:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 5%
+[00:18:47] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[00:18:52] [SYSTEM      ] Seeing: 8.4/10  Sharpness: 5%
+[00:18:57] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 4%
+[00:19:02] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 4%
+[00:19:07] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 4%
+[00:19:12] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 5%
+[00:19:18] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 5%
+[00:19:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 5%
+[00:19:26] [MOUNT       ] Sky run: [SKYRUN] refused: the horizon limits are not set (rig.ini SkyHorizon); the slew bounds are not set (rig.ini SkySlewAltMax and SkySlewAz); the park position is not set (rig.ini SkyParkAltAz); the mount is not aligned
+[00:19:28] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[00:19:34] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 5%
+[00:19:39] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[00:19:45] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 5%
+[00:19:50] [SYSTEM      ] Seeing: 8.6/10  Sharpness: 4%
+[00:19:55] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[00:20:01] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 5%
+[00:20:06] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 5%
+[00:20:07] [MOUNT       ] SkyMap GoTo: Jupiter
+[00:20:07] [PROFILE     ] Auto: Jupiter → Jupiter
+[00:20:07] [PROFILE     ] Applied: Jupiter
+[00:20:07] [SYSTEM      ] Format: 640x480 16-bit (profile)
+[00:20:12] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:20:17] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:20:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:20:27] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:20:32] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:20:37] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:20:42] [MOUNT       ] GoTo complete: Jupiter — acquisition armed
+[00:20:43] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:20:45] [MOUNT       ] Auto-acquisition: Searching
+[00:20:45] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:20:48] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:20:50] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:20:53] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:20:55] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:20:58] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:21:00] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:21:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:21:05] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:21:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:21:10] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:21:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:21:15] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:21:18] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:21:20] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:21:24] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:21:25] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:21:29] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:21:30] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:21:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:21:35] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:21:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:21:40] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:21:44] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:21:45] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:21:49] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:21:50] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:21:54] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:21:55] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:22:00] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:22:00] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:22:05] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:22:05] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:22:10] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:22:10] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:22:15] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:22:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:22:20] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:22:20] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:22:25] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:22:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:22:30] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:22:30] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:22:35] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:22:35] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:22:40] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:22:41] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:22:45] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:22:46] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:22:50] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:22:51] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:22:55] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:22:56] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:23:00] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:23:01] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:23:05] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:23:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:23:10] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:23:11] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:23:15] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:23:16] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:23:20] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:23:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:23:25] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:23:27] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:23:30] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:23:32] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:23:35] [MOUNT       ] Search: nothing found, best SNR 2.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:23:37] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:23:40] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:23:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:23:45] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:23:47] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:23:50] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:23:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:23:55] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:23:57] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:24:00] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:24:03] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:24:05] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:24:08] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:24:10] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:24:13] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:24:15] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:24:18] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:24:20] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:24:23] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:24:25] [MOUNT       ] Search: nothing found, best SNR 3.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:24:28] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:24:30] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:24:33] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:24:35] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:24:38] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:24:40] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:24:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:24:45] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:24:49] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:24:50] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:24:54] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:24:55] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:24:59] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:25:00] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:25:04] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:25:05] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:25:09] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:25:10] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:25:14] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:25:15] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:25:19] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:25:20] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:25:24] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:25:25] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:25:30] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:25:30] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:25:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:25:35] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:25:40] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:25:40] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:25:45] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:25:45] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:25:50] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:25:50] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:25:55] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:25:55] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:26:00] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:26:00] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:26:05] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:26:05] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:26:10] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:26:10] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:26:15] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:26:16] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:26:20] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:26:21] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:26:25] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:26:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:26:30] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:26:31] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:26:35] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 3)
+[00:26:36] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:26:40] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:26:41] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:26:45] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:26:46] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:26:50] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:26:52] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:26:55] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:26:57] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:27:00] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:27:02] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:27:05] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:27:07] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:27:10] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:27:12] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:27:15] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:27:17] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:27:20] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 5)
+[00:27:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:27:25] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:27:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:27:30] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 5)
+[00:27:33] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:27:35] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:27:38] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:27:40] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:27:43] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:27:46] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:27:48] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:27:51] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:27:53] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:27:56] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:27:58] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:28:01] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:28:03] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:28:06] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:28:08] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:28:11] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:28:14] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:28:16] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:28:19] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:28:21] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:28:24] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:28:26] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:28:29] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:28:31] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:28:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:28:36] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:28:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:28:41] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:28:44] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:28:46] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:28:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:28:51] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:28:55] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:28:56] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:29:00] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:29:01] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:29:05] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:29:06] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:29:10] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:29:11] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 5)
+[00:29:15] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:29:16] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:29:20] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:29:21] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:29:25] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:29:26] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:29:30] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:29:31] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:29:36] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:29:36] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:29:41] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:29:41] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:29:46] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:29:46] [MOUNT       ] Search: nothing found, best SNR 3.0 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:29:51] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:29:51] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:29:56] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:29:56] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:30:01] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:30:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:30:06] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:30:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:30:11] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:30:11] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:30:16] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:30:16] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:30:21] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:30:22] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:30:26] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:30:27] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:30:31] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:30:32] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:30:36] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:30:37] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:30:41] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:30:42] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:30:46] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:30:47] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:30:51] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:30:52] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:30:56] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:30:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:31:01] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:31:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:31:06] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:31:08] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:31:11] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:31:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:31:16] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:31:18] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:31:21] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:31:23] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:31:26] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:31:28] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:31:31] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:31:34] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:31:36] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:31:39] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:31:41] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:31:44] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:31:46] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:31:49] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:31:51] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:31:54] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:31:56] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:31:59] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:32:01] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:32:04] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:32:06] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:32:10] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:32:11] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:32:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:32:16] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:32:20] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:32:21] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:32:25] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:32:26] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:32:30] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:32:31] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:32:35] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:32:36] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:32:40] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:32:41] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:32:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:32:46] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:32:51] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:32:51] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:32:56] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:32:56] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:33:01] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:33:01] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:33:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:33:06] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:33:11] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:33:11] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:33:16] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:33:16] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:33:21] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:33:22] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:33:26] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:33:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:33:31] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:33:32] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:33:36] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:33:37] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:33:41] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:33:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:33:46] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:33:47] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:33:51] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:33:52] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:33:56] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:33:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:34:01] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:34:03] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:34:06] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:34:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:34:11] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:34:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:34:16] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:34:18] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:34:21] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:34:23] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:34:26] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:34:28] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:34:31] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:34:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:34:36] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:34:39] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:34:41] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:34:44] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:34:46] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:34:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:34:51] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:34:54] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:34:56] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:34:59] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:35:01] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 5)
+[00:35:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:35:06] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:35:10] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:35:11] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 5)
+[00:35:15] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:35:16] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:35:20] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:35:21] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:35:25] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:35:26] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:35:30] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:35:31] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:35:35] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:35:36] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:35:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:35:42] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:35:45] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:35:47] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:35:51] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:35:52] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 7)
+[00:35:56] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:35:57] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:36:01] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:36:02] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:36:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:36:07] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:36:11] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:36:12] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:36:16] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:36:17] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:36:21] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:36:22] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:36:27] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:36:27] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:36:32] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:36:32] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:36:37] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:36:37] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:36:42] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:36:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:36:47] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:36:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:36:52] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:36:52] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:36:57] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:36:57] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:37:02] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:37:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:37:07] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:37:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:37:12] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:37:13] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:37:17] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:37:18] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:37:22] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:37:23] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:37:27] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:37:28] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:37:32] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:37:33] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:37:37] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:37:39] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:37:42] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:37:44] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:37:47] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:37:49] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:37:52] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:37:54] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:37:57] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:37:59] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:38:02] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:38:04] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:38:07] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:38:09] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:38:12] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:38:15] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:38:17] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:38:20] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:38:22] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:38:25] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:38:27] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:38:30] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:38:32] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:38:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:38:37] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:38:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:38:42] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:38:46] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:38:47] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:38:51] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:38:52] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:38:56] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:38:57] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:39:01] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:39:02] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:39:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:39:07] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:39:11] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:39:12] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:39:16] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:39:17] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:39:22] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:39:22] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:39:27] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:39:27] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:39:32] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:39:32] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:39:37] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:39:37] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:39:42] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:39:42] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:39:47] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:39:47] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:39:52] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:39:52] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:39:57] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:39:58] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:40:02] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:40:03] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:40:07] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:40:08] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:40:12] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:40:13] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:40:17] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:40:18] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:40:22] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:40:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:40:27] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:40:29] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:40:32] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:40:34] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:40:37] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:40:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:40:42] [MOUNT       ] Search: nothing found, best SNR 5.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:40:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:40:47] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:40:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:40:52] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:40:54] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:40:57] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:40:59] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:41:02] [MOUNT       ] Search: nothing found, best SNR 3.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:41:05] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:41:07] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:41:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:41:12] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:41:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:41:17] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:41:20] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:41:22] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:41:25] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:41:27] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:41:30] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:41:32] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:41:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:41:37] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:41:41] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:41:42] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:41:46] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:41:47] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:41:51] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:41:52] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:41:56] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:41:57] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:42:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:42:02] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:42:06] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:42:07] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:42:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:42:12] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:42:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:42:17] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:42:22] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:42:22] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:42:27] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:42:27] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:42:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:42:32] [MOUNT       ] Search: nothing found, best SNR 4.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 3)
+[00:42:37] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:42:38] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:42:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:42:43] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:42:47] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:42:48] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:42:53] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:42:53] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:42:58] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:42:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:43:03] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:43:03] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:43:08] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:43:08] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:43:13] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:43:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:43:18] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:43:18] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:43:23] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:43:23] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:43:28] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:43:29] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:43:33] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:43:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:43:38] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:43:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:43:43] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:43:44] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:43:48] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:43:49] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:43:53] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:43:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:43:58] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:43:59] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:44:03] [MOUNT       ] Search: nothing found, best SNR 4.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:44:05] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:44:08] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:44:10] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:44:13] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:44:15] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:44:18] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 3)
+[00:44:20] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:44:23] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:44:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:44:28] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:44:30] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:44:33] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:44:35] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:44:38] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:44:41] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:44:43] [MOUNT       ] Search: nothing found, best SNR 4.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:44:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:44:48] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:44:51] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:44:53] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:44:56] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:44:58] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:45:01] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:45:03] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:45:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:45:08] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:45:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:45:13] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:45:17] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:45:18] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:45:22] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:45:23] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:45:27] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:45:28] [MOUNT       ] Search: nothing found, best SNR 5.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:45:32] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:45:33] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:45:37] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:45:38] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:45:42] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:45:43] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:45:47] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:45:48] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:45:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:45:53] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:45:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:45:58] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:46:03] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:46:03] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:46:08] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:46:08] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:46:13] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:46:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:46:18] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:46:18] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:46:23] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:46:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:46:28] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:46:29] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:46:33] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:46:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:46:38] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:46:39] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:46:43] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:46:44] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:46:48] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:46:49] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:46:53] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:46:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:46:58] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:46:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:47:03] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:47:05] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:47:08] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:47:10] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:47:13] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:47:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:47:18] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:47:20] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:47:23] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:47:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:47:28] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:47:30] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:47:33] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:47:35] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:47:38] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:47:41] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:47:43] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:47:46] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:47:48] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:47:51] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:47:53] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:47:56] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:47:58] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:48:01] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:48:03] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:48:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:48:08] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:48:11] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:48:13] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:48:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:48:18] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:48:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:48:23] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:48:27] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:48:28] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:48:32] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:48:33] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:48:37] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:48:38] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:48:42] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:48:43] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:48:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:48:48] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:48:53] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:48:53] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:48:58] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:48:58] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:03] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:49:03] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:08] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:49:08] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:49:13] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:18] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:49:18] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:23] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:49:23] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:28] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:29] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:49:33] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:49:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:49:38] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:49:39] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:49:43] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:44] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:49:48] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:49] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:49:53] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:49:54] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:49:58] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:49:59] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:50:03] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:50:05] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:50:09] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 3)
+[00:50:10] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:50:14] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:50:15] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:50:19] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:50:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:50:24] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:50:25] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:50:29] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:50:30] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:50:34] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:50:35] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:50:39] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:50:41] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:50:44] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:50:46] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:50:49] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:50:51] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:50:54] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:50:56] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:50:59] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 3)
+[00:51:01] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:51:04] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:51:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:51:09] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:51:11] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:51:14] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:51:17] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:51:19] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:51:22] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:51:24] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 5)
+[00:51:27] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:51:29] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:51:32] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:51:34] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:51:37] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 0%
+[00:51:39] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:51:42] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:51:44] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:51:48] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:51:49] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:51:53] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:51:54] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:51:58] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:51:59] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:52:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:52:04] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:52:08] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 0%
+[00:52:09] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:52:13] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:52:14] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:52:18] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:52:19] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:52:24] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:52:24] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 3)
+[00:52:29] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:52:29] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:52:34] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:52:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:52:39] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:52:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:52:44] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:52:44] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:52:49] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:52:49] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:52:54] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:52:55] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:52:59] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:53:00] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:53:04] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:53:05] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:53:09] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:53:10] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:53:14] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:53:15] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:53:19] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:53:20] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:53:24] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:53:25] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:53:29] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:53:31] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:53:34] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:53:36] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:53:39] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:53:41] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:53:44] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:53:46] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:53:49] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:53:51] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:53:54] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:53:56] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:53:59] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:54:01] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:54:04] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:54:07] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:54:09] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:54:12] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:54:14] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:54:17] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:54:19] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:54:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:54:24] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:54:27] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:54:29] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:54:32] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:54:34] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:54:37] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:54:39] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:54:43] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:54:44] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:54:48] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:54:49] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:54:53] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:54:54] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:54:58] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:54:59] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:55:03] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 0%
+[00:55:04] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:55:08] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:55:09] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:55:14] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:55:14] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:55:19] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:55:19] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:55:24] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:55:24] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:55:29] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:55:29] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:55:34] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:55:34] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:55:39] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:55:39] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:55:44] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:55:44] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:55:49] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:55:49] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:55:54] [MOUNT       ] Search: nothing found, best SNR 3.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:55:55] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:55:59] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:56:00] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:56:04] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:56:05] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:56:09] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:56:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:56:14] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:56:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:56:19] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:56:20] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:56:24] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:56:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:56:29] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:56:31] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:56:34] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:56:36] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[00:56:39] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:56:41] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:56:44] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:56:46] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:56:49] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:56:51] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:56:54] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:56:56] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:56:59] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:57:01] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 0%
+[00:57:04] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:57:07] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:57:09] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:57:12] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:57:14] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:57:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:57:19] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:57:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:57:24] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:57:27] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[00:57:29] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:57:32] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:57:34] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:57:38] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:57:39] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:57:43] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:57:44] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:57:48] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:57:49] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:57:53] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:57:54] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:57:58] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:57:59] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:58:03] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:58:04] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:58:08] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:58:09] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:58:14] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:58:14] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:58:19] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:58:19] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:58:24] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:58:25] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:58:29] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:58:30] [MOUNT       ] Search: nothing found, best SNR 5.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:58:34] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:58:35] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:58:39] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:58:40] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[00:58:45] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:58:45] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:58:50] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:58:50] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:58:55] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 6)
+[00:58:55] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:59:00] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:59:00] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:59:05] [MOUNT       ] Search: nothing found, best SNR 5.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:59:05] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[00:59:10] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:59:10] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[00:59:15] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:59:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[00:59:20] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:59:20] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:59:25] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:59:26] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:59:30] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:59:31] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[00:59:35] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:59:36] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:59:40] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:59:41] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[00:59:45] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[00:59:46] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[00:59:50] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 4)
+[00:59:51] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[00:59:55] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[00:59:56] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:00:00] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:00:02] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:00:05] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:00:07] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[01:00:10] [MOUNT       ] Search: nothing found, best SNR 5.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:00:12] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[01:00:15] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:00:17] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:00:20] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:00:22] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[01:00:25] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:00:27] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[01:00:30] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:00:32] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[01:00:35] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:00:38] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[01:00:40] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:00:43] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[01:00:45] [MOUNT       ] Search: nothing found, best SNR 3.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:00:48] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[01:00:50] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:00:53] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 0%
+[01:00:55] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:00:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[01:01:00] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:01:03] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[01:01:05] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:01:09] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[01:01:10] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:01:14] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[01:01:15] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:01:19] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[01:01:20] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.5 DN, peak px 5)
+[01:01:24] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:01:25] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:01:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[01:01:30] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:01:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[01:01:35] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:01:39] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[01:01:40] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:01:45] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:01:45] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:01:50] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:01:50] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:01:55] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[01:01:55] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:00] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[01:02:00] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:02:05] [MOUNT       ] Search: nothing found, best SNR 5.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:02:05] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 0%
+[01:02:10] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:10] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[01:02:15] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:02:15] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[01:02:20] [MOUNT       ] Search: nothing found, best SNR 3.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:21] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[01:02:25] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:02:26] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[01:02:30] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:31] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[01:02:35] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:36] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[01:02:40] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:41] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:02:45] [MOUNT       ] Search: nothing found, best SNR 3.1 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:46] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 0%
+[01:02:50] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:51] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[01:02:55] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:02:57] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[01:03:00] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:03:02] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 0%
+[01:03:05] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:03:07] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[01:03:10] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:03:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 0%
+[01:03:15] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 4)
+[01:03:17] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 0%
+[01:03:20] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 5)
+[01:03:21] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[01:03:22] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[01:03:25] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 8)
+[01:03:26] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[01:03:26] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:03:27] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 0%
+[01:03:28] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[01:03:28] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:03:29] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[01:03:30] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:03:30] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:03:31] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[01:03:31] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:03:32] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[01:03:33] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 0%
+[01:03:33] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:03:34] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[01:03:35] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:03:35] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 6)
+[01:03:36] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[01:03:37] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:03:38] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[01:03:38] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:03:38] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:03:39] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[01:03:40] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:03:40] [MOUNT       ] Search: nothing found, best SNR 4.9 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 8)
+[01:03:43] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 0%
+[01:03:45] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 0.2 DN, noise 0.4 DN, peak px 7)
+[01:03:48] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 3%
+[01:03:50] [MOUNT       ] Search: nothing found, best SNR 5.8 of 10 needed (sky 2.6 DN, noise 2.6 DN, peak px 160)
+[01:03:54] [SYSTEM      ] Seeing: 8.6/10  Sharpness: 6%
+[01:03:55] [MOUNT       ] Search: nothing found, best SNR 5.8 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 79)
+[01:03:59] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 6%
+[01:04:00] [MOUNT       ] Search: nothing found, best SNR 5.4 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 80)
+[01:04:04] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 6%
+[01:04:05] [MOUNT       ] Search: nothing found, best SNR 5.5 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 106)
+[01:04:09] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[01:04:10] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 7%
+[01:04:10] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:04:10] [MOUNT       ] Search: nothing found, best SNR 5.2 of 10 needed (sky 1.8 DN, noise 1.8 DN, peak px 83)
+[01:04:11] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[01:04:12] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:04:13] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[01:04:14] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:04:15] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[01:04:15] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 6%
+[01:04:15] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:04:15] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 90)
+[01:04:16] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[01:04:16] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:04:20] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 6%
+[01:04:20] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[01:04:20] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 1.8 DN, noise 1.8 DN, peak px 73)
+[01:04:21] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:04:22] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=9 start
+[01:04:23] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:04:24] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=9 start
+[01:04:25] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:04:25] [MOUNT       ] Search: nothing found, best SNR 5.3 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 86)
+[01:04:25] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 6%
+[01:04:26] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=9 start
+[01:04:27] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:04:28] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[01:04:29] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:04:30] [MOUNT       ] Search: nothing found, best SNR 5.4 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 67)
+[01:04:31] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 6%
+[01:04:36] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 78)
+[01:04:36] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 6%
+[01:04:41] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 70)
+[01:04:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 7%
+[01:04:46] [MOUNT       ] Search: nothing found, best SNR 5.6 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 85)
+[01:04:47] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 6%
+[01:04:51] [MOUNT       ] Search: nothing found, best SNR 4.9 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 102)
+[01:04:52] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 6%
+[01:04:56] [MOUNT       ] Search: nothing found, best SNR 5.4 of 10 needed (sky 1.8 DN, noise 1.8 DN, peak px 84)
+[01:04:57] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 6%
+[01:05:01] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 1.8 DN, noise 1.8 DN, peak px 83)
+[01:05:03] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 6%
+[01:05:06] [MOUNT       ] Search: nothing found, best SNR 5.5 of 10 needed (sky 1.8 DN, noise 1.8 DN, peak px 77)
+[01:05:08] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 6%
+[01:05:11] [MOUNT       ] Search: nothing found, best SNR 6.2 of 10 needed (sky 1.7 DN, noise 1.8 DN, peak px 79)
+[01:05:13] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 46%
+[01:05:16] [MOUNT       ] Search: target at (2003, 224) of 3840x2160, SNR 32 (sky 4.3 DN, noise 5.3 DN, peak px 100)
+[01:05:19] [SYSTEM      ] Seeing: 5.2/10  Sharpness: 22%
+[01:05:21] [MOUNT       ] Search: target at (1383, 84) of 3840x2160, SNR 34 (sky 5.1 DN, noise 5.1 DN, peak px 77)
+[01:05:24] [SYSTEM      ] Seeing: 8.3/10  Sharpness: 42%
+[01:05:26] [MOUNT       ] Search: target at (1881, 82) of 3840x2160, SNR 39 (sky 4.0 DN, noise 4.7 DN, peak px 73)
+[01:05:29] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 34%
+[01:05:31] [MOUNT       ] Search: target at (2111, 57) of 3840x2160, SNR 38 (sky 3.3 DN, noise 4.2 DN, peak px 78)
+[01:05:32] [MOUNT       ] Jog rate 7x (from mount controller)
+[01:05:34] [SYSTEM      ] Seeing: 6.5/10  Sharpness: 25%
+[01:05:35] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=7 start
+[01:05:35] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:05:36] [MOUNT       ] Search: target at (157, 1609) of 3840x2160, SNR 75 (sky 3.6 DN, noise 2.5 DN, peak px 74)
+[01:05:38] [MOUNT       ] Jog rate 5x (from mount controller)
+[01:05:40] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 46%
+[01:05:40] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:05:40] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:05:41] [MOUNT       ] Search: target at (173, 1538) of 3840x2160, SNR 80 (sky 4.2 DN, noise 2.5 DN, peak px 90)
+[01:05:41] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:05:41] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:05:45] [SYSTEM      ] Seeing: 7.4/10  Sharpness: 35%
+[01:05:46] [MOUNT       ] Search: target at (640, 160) of 3840x2160, SNR 78 (sky 2.7 DN, noise 2.6 DN, peak px 107)
+[01:05:50] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 51%
+[01:05:51] [MOUNT       ] Search: target at (243, 70) of 3840x2160, SNR 77 (sky 2.7 DN, noise 2.6 DN, peak px 73)
+[01:05:54] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:05:54] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:05:54] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:05:55] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:05:55] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:05:55] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:05:55] [SYSTEM      ] Seeing: 5.6/10  Sharpness: 33%
+[01:05:56] [MOUNT       ] Search: target at (613, 713) of 3840x2160, SNR 85 (sky 2.4 DN, noise 2.6 DN, peak px 87)
+[01:05:56] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[01:05:57] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:05:58] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:05:58] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:05:59] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:05:59] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:05:59] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:00] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:00] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:00] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:01] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:01] [SYSTEM      ] Seeing: 4.7/10  Sharpness: 28%
+[01:06:01] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:01] [MOUNT       ] Search: target at (777, 563) of 3840x2160, SNR 133 (sky 3.1 DN, noise 2.6 DN, peak px 83)
+[01:06:01] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:02] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:02] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:02] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:03] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:03] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:03] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:04] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:04] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:04] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:05] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:05] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:05] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:05] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:06] [MOUNT       ] Search: target at (1054, 852) of 3840x2160, SNR 79 (sky 9.9 DN, noise 3.2 DN, peak px 108)
+[01:06:06] [SYSTEM      ] Seeing: 5.8/10  Sharpness: 29%
+[01:06:08] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:08] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:11] [MOUNT       ] Search: target at (1008, 871) of 3840x2160, SNR 150 (sky 8.0 DN, noise 3.0 DN, peak px 82)
+[01:06:11] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 13%
+[01:06:16] [MOUNT       ] Search: target at (978, 1095) of 3840x2160, SNR 205 (sky 9.0 DN, noise 2.7 DN, peak px 88)
+[01:06:17] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 18%
+[01:06:17] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:17] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:18] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[01:06:18] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:21] [MOUNT       ] Search: target at (1017, 1282) of 3840x2160, SNR 388 (sky 4.7 DN, noise 2.5 DN, peak px 104)
+[01:06:22] [SYSTEM      ] Seeing: 8.1/10  Sharpness: 34%
+[01:06:26] [MOUNT       ] Search: target at (1041, 1483) of 3840x2160, SNR 399 (sky 11.4 DN, noise 2.5 DN, peak px 99)
+[01:06:27] [SYSTEM      ] Seeing: 8.2/10  Sharpness: 35%
+[01:06:28] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:06:28] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:30] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:30] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:31] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:31] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:31] [MOUNT       ] Search: target at (1008, 1675) of 3840x2160, SNR 383 (sky 5.2 DN, noise 2.3 DN, peak px 106)
+[01:06:31] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:32] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:32] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:32] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:33] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 48%
+[01:06:33] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:33] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:34] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:35] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:35] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:35] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:36] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=5 start
+[01:06:36] [MOUNT       ] Search: target at (1612, 1739) of 3840x2160, SNR 381 (sky 10.4 DN, noise 2.3 DN, peak px 106)
+[01:06:36] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:38] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[01:06:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:06:38] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:38] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[01:06:39] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:39] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[01:06:40] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:41] [MOUNT       ] Search: target at (1954, 1874) of 3840x2160, SNR 463 (sky 5.6 DN, noise 2.2 DN, peak px 92)
+[01:06:41] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:42] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:42] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:42] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:43] [SYSTEM      ] Seeing: 8.3/10  Sharpness: 81%
+[01:06:43] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[01:06:44] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:44] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[01:06:45] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:46] [MOUNT       ] MountCtrl: jog axis=0 dir=0 rate=5 start
+[01:06:46] [MOUNT       ] MountCtrl: jog stop axis=0
+[01:06:46] [MOUNT       ] Search: target at (2733, 1290) of 3840x2160, SNR 382 (sky 11.6 DN, noise 2.4 DN, peak px 95)
+[01:06:48] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 35%
+[01:06:51] [MOUNT       ] Search: target at (3051, 1145) of 3840x2160, SNR 295 (sky 16.1 DN, noise 2.5 DN, peak px 94)
+[01:06:52] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[01:06:54] [SYSTEM      ] Seeing: 6.1/10  Sharpness: 32%
+[01:06:56] [MOUNT       ] Search: target at (3363, 1071) of 3840x2160, SNR 316 (sky 12.0 DN, noise 2.3 DN, peak px 100)
+[01:06:57] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:57] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:58] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:58] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:06:59] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 53%
+[01:06:59] [MOUNT       ] MountCtrl: jog axis=1 dir=1 rate=5 start
+[01:06:59] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:01] [MOUNT       ] Search: target at (3681, 971) of 3840x2160, SNR 511 (sky 8.5 DN, noise 2.0 DN, peak px 95)
+[01:07:02] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:07:02] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:03] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:07:03] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:07:04] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:07:05] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:05] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:07:06] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:06] [MOUNT       ] Search: target at (3345, 971) of 3840x2160, SNR 364 (sky 10.8 DN, noise 2.4 DN, peak px 90)
+[01:07:06] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:07:07] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:09] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 34%
+[01:07:10] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:07:11] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:11] [MOUNT       ] Search: target at (2445, 1038) of 3840x2160, SNR 356 (sky 13.4 DN, noise 2.5 DN, peak px 101)
+[01:07:11] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:07:11] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:12] [MOUNT       ] MountCtrl: jog axis=1 dir=0 rate=5 start
+[01:07:12] [MOUNT       ] MountCtrl: jog stop axis=1
+[01:07:15] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 52%
+[01:07:16] [MOUNT       ] Search: target at (2098, 1028) of 3840x2160, SNR 357 (sky 14.5 DN, noise 2.4 DN, peak px 111)
+[01:07:17] [MOUNT       ] Align: Jupiter sync=ok tracking=alt-az
+[01:07:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 46%
+[01:07:23] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[01:07:23] [MOUNT       ] Search: target at (2103, 1045) of 3840x2160, SNR 348 (sky 14.9 DN, noise 2.5 DN, peak px 116)
+[01:07:25] [MOUNT       ] Calibration failed: the mount did not report its position
+[01:07:26] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 52%
+[01:07:28] [MOUNT       ] Search: target at (2097, 1065) of 3840x2160, SNR 331 (sky 11.8 DN, noise 2.4 DN, peak px 99)
+[01:07:31] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 54%
+[01:07:32] [MOUNT       ] Acquisition: Cancelled
+[01:07:35] [MOUNT       ] Acquisition: auto (search -> calibrate -> centre -> lock)
+[01:07:35] [MOUNT       ] Search: target at (2081, 1096) of 3840x2160, SNR 323 (sky 20.4 DN, noise 2.5 DN, peak px 105)
+[01:07:36] [SYSTEM      ] Seeing: 7.3/10  Sharpness: 45%
+[01:07:41] [SYSTEM      ] Seeing: 8.2/10  Sharpness: 49%
+[01:07:47] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 52%
+[01:07:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:07:57] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:12] [MOUNT       ] Calibration OK: app-driven: axes 78 deg apart; a 10"/s offset moved the planet 8.9"/s in az (expect 8.8) and 9.5"/s in alt (expect 10.0); tracking az 8.9 alt 12.7"/s; axis signs +1 +1
+[01:08:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:23] [MOUNT       ] Acquisition: Planet centred
+[01:08:23] [MOUNT       ] Acquisition: Locked (auto) - guiding active
+[01:08:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:26] [SYSTEM      ] Reticle: on
+[01:08:28] [SYSTEM      ] Reticle: on
+[01:08:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:40] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:45] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:08:56] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:22] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:09:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:05] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:21] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:31] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:37] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:42] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:47] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:10:58] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:19] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:30] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:40] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:45] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:11:55] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:16] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:21] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:31] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:42] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:47] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:12:57] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:02] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:07] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:48] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:13:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:09] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:25] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:30] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:51] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:14:56] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:02] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:07] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:22] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:15:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:09] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:21] [SEEING      ] forecast 7Timer seeing 5 of 8 | measured median 150.6, best 5519.1 over 12250 samples, target Jupiter
+[01:16:25] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:30] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:51] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:16:57] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:02] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:07] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:17:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:05] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:25] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:31] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:18:57] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:02] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:07] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:39] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:19:55] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:00] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:05] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:10] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:21] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:26] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:31] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:37] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:42] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:47] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:20:58] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:09] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:14] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:19] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:25] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:30] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:46] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:51] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:21:56] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:02] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:07] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:18] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:23] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:34] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:39] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:22:55] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:00] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:16] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:21] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:32] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:37] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:43] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:48] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:53] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:23:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:04] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:09] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:15] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:20] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:25] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:31] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:36] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:47] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:24:57] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:03] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:08] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:19] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:24] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:29] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:35] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:40] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:45] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:50] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:25:56] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:01] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:06] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:12] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:17] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:22] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:28] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:33] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:44] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:49] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:50] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[01:26:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:26:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:27:04] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 65%
+[01:27:10] [SYSTEM      ] Seeing: 8.3/10  Sharpness: 61%
+[01:27:15] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 59%
+[01:27:20] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 58%
+[01:27:25] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 57%
+[01:27:30] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 55%
+[01:27:35] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 57%
+[01:27:40] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 53%
+[01:27:46] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 52%
+[01:27:51] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 86%
+[01:27:56] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 86%
+[01:28:01] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 87%
+[01:28:06] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 74%
+[01:28:11] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 70%
+[01:28:16] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 67%
+[01:28:22] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 70%
+[01:28:27] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 72%
+[01:28:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 69%
+[01:28:37] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 69%
+[01:28:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 71%
+[01:28:47] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 67%
+[01:28:52] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 67%
+[01:28:58] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 69%
+[01:29:03] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[01:29:08] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 70%
+[01:29:13] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 70%
+[01:29:18] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 66%
+[01:29:23] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 66%
+[01:29:29] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 64%
+[01:29:34] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 64%
+[01:29:39] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 65%
+[01:29:44] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 63%
+[01:29:49] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 66%
+[01:29:54] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 67%
+[01:29:59] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 67%
+[01:30:04] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 62%
+[01:30:10] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 63%
+[01:30:15] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 66%
+[01:30:20] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 62%
+[01:30:25] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 65%
+[01:30:30] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 64%
+[01:30:35] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 61%
+[01:30:40] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 59%
+[01:30:46] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[01:30:51] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 61%
+[01:30:56] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 64%
+[01:31:01] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 63%
+[01:31:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 62%
+[01:31:11] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 61%
+[01:31:16] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 62%
+[01:31:22] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 61%
+[01:31:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 100%
+[01:31:32] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 96%
+[01:31:37] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 40%
+[01:31:42] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 53%
+[01:31:47] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 55%
+[01:31:52] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 52%
+[01:31:58] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 53%
+[01:32:03] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 51%
+[01:32:08] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 51%
+[01:32:13] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 49%
+[01:32:18] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 51%
+[01:32:23] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 46%
+[01:32:29] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 45%
+[01:32:34] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 42%
+[01:32:37] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[01:32:39] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 32%
+[01:32:44] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 29%
+[01:32:49] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 28%
+[01:32:54] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 29%
+[01:33:00] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 27%
+[01:33:05] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 28%
+[01:33:10] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 25%
+[01:33:16] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 24%
+[01:33:21] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 23%
+[01:33:26] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 23%
+[01:33:31] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 23%
+[01:33:36] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 23%
+[01:33:42] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 27%
+[01:33:47] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 26%
+[01:33:52] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 28%
+[01:33:57] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 38%
+[01:34:03] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 40%
+[01:34:08] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 39%
+[01:34:13] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 43%
+[01:34:17] [SYSTEM      ] Format: 640x480 16-bit (resolution button)
+[01:34:19] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 44%
+[01:34:24] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 42%
+[01:34:29] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[01:34:34] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 42%
+[01:34:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[01:34:45] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 42%
+[01:34:50] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 42%
+[01:34:55] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 40%
+[01:35:00] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 41%
+[01:35:05] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 40%
+[01:35:11] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 41%
+[01:35:16] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 42%
+[01:35:21] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 55%
+[01:35:26] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 40%
+[01:35:31] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 39%
+[01:35:36] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 37%
+[01:35:41] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 39%
+[01:35:47] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 39%
+[01:35:52] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 38%
+[01:35:57] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 37%
+[01:36:02] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 38%
+[01:36:07] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 38%
+[01:36:12] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 37%
+[01:36:18] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 38%
+[01:36:23] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 38%
+[01:36:28] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 38%
+[01:36:33] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 35%
+[01:36:38] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 38%
+[01:36:43] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 40%
+[01:36:48] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[01:36:54] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 40%
+[01:36:59] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 40%
+[01:37:04] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 40%
+[01:37:09] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 42%
+[01:37:14] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 43%
+[01:37:19] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 44%
+[01:37:24] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 44%
+[01:37:30] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[01:37:35] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 45%
+[01:37:40] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 45%
+[01:37:45] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 46%
+[01:37:50] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 45%
+[01:37:55] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 46%
+[01:38:00] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[01:38:06] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[01:38:11] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 46%
+[01:38:16] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 46%
+[01:38:21] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 43%
+[01:38:26] [SYSTEM      ] Seeing: 8.8/10  Sharpness: 42%
+[01:38:31] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 46%
+[01:38:37] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 45%
+[01:38:42] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 46%
+[01:38:47] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 44%
+[01:38:52] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[01:38:57] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 44%
+[01:39:02] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 43%
+[01:39:07] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 46%
+[01:39:13] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 46%
+[01:39:18] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 43%
+[01:39:23] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 44%
+[01:39:28] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 45%
+[01:39:33] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 42%
+[01:39:38] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 44%
+[01:39:43] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 45%
+[01:39:49] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 47%
+[01:39:54] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 45%
+[01:39:59] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 44%
+[01:40:04] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 44%
+[01:40:09] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 46%
+[01:40:14] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 43%
+[01:40:19] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 45%
+[01:40:25] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 46%
+[01:40:30] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 44%
+[01:40:35] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 46%
+[01:40:40] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 46%
+[01:40:45] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 42%
+[01:40:50] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 43%
+[01:40:55] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 46%
+[01:41:01] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 44%
+[01:41:06] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 47%
+[01:41:11] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 44%
+[01:41:16] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 43%
+[01:41:21] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 43%
+[01:41:26] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 43%
+[01:41:31] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 43%
+[01:41:37] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 42%
+[01:41:42] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[01:41:47] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 42%
+[01:41:52] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 41%
+[01:41:57] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 41%
+[01:42:02] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 42%
+[01:42:07] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 42%
+[01:42:13] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 42%
+[01:42:18] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 42%
+[01:42:23] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 42%
+[01:42:28] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 40%
+[01:42:33] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 42%
+[01:42:38] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 41%
+[01:42:44] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 40%
+[01:42:49] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 41%
+[01:42:54] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 38%
+[01:42:59] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[01:43:04] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[01:43:09] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 38%
+[01:43:14] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 39%
+[01:43:20] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 41%
+[01:43:25] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 39%
+[01:43:30] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 40%
+[01:43:35] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 39%
+[01:43:40] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 38%
+[01:43:45] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 37%
+[01:43:50] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 39%
+[01:43:55] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 37%
+[01:44:01] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 37%
+[01:44:04] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[01:44:06] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 37%
+[01:44:11] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 39%
+[01:44:11] [SYSTEM      ] Shutdown
+
+# ============================================================
+# SESSION SUMMARY  2026-12-06 01:44:11
+# ============================================================
+#   Target profile  : Jupiter
+#   Capture runs    : 0
+#   Frames recorded : 0
+#   Frames dropped  : 0  (0.0%)
+#   Recording time  : 0.0 min
+#   Data written    : 0.00 GB
+#   Avg seeing score: 32.7 / 10
+#   EAF position    : 178374  (10.0 C)
+#   Mount final pos : RA 09h 54m 06s  Dec +13� 14' 41"
+# ============================================================
+[01:44:12] [SYSTEM      ] Done
+
+[01:44:12] Session ended

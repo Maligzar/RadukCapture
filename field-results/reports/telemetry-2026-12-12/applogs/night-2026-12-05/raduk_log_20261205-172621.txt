@@ -1,0 +1,5 @@
+17:26:21.068 [STARTUP] Hardware build
+17:26:21.068 [CHECK] Scanning for hardware...
+17:26:21.073 [CHECK]   Camera: OK (1)
+17:26:21.200 [CHECK]   EAF:    OK (1)
+17:26:21.642 [CHECK]   Mount:  NOT FOUND (probed: COM4)

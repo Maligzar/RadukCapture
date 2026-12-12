@@ -1,0 +1,249 @@
+20:22:02.274 [STARTUP] Hardware build
+20:22:02.274 [CHECK] Scanning for hardware...
+20:22:02.279 [CHECK]   Camera: OK (1)
+20:22:02.407 [CHECK]   EAF:    OK (1)
+20:22:02.531 [CHECK]   Mount:  OK (COM4 responded)
+==============================================
+  RADUKCAPTURE v3.3.166 alpha  (built Dec  5 2026 15:59:51) 
+==============================================
+
+20:22:02.532 [SessionLog] Opened: D:\RadukCapture\logs\session_20261205_202202.log
+20:22:02.532 [TELEMETRY] D:\RadukCapture\telemetry\telemetry.db, session 1796527322532
+20:22:02.610 [INIT] 13 profiles loaded
+20:22:02.617 [INIT] Site: [redacted] (mount)
+20:22:02.987 [INIT] Camera: ZWO ASI678MC
+20:22:02.988 [INIT] Identity (C): ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+20:22:02.988 [INIT] Imaging train: ZWO ASI678MC, 3840x2160, 2.00 um, colour; 2032 mm x 1.00; 0.203"/px (derived from the camera and focal length); field 0.217 x 0.122 deg
+20:22:03.027 [FORMAT] startup -> 640x480 16-bit (requested 640x480 16-bit, restored from last session)
+20:22:03.054 [CAMERA] startup -> gain=307 exp=6.17ms gamma=81 wb=52/55 usb=92 (restored)
+20:22:03.072 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+20:22:03.072 [INIT] EAF OK pos=182330
+20:22:03.074 [INIT] Identity (F): EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+20:22:03.074 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+20:22:03.074 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+20:22:03.074 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+20:22:03.074 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+20:22:03.074 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+20:22:03.074 [ASCOMMount] Enumerating ASCOM telescope drivers from registry...
+20:22:03.074 [ASCOMMount]   Found driver: ASCOM.ASIMount.Telescope
+20:22:03.074 [ASCOMMount]   Found driver: ASCOM.CPWI.Telescope
+20:22:03.075 [ASCOMMount]   Found driver: ASCOM.DeviceHub.Telescope
+20:22:03.075 [ASCOMMount]   Found driver: ASCOM.JustAHub.Telescope
+20:22:03.075 [ASCOMMount]   Found driver: ASCOM.JustAHub64.Telescope
+20:22:03.075 [ASCOMMount]   Found driver: ASCOM.OmniSim.Telescope
+20:22:03.076 [ASCOMMount]   Found driver: ASCOM.Simulator.Telescope
+20:22:03.076 [ASCOMMount]   Found driver: ScopeSim.Telescope
+20:22:03.077 [ASCOMMount] ProgID not resolved: ASCOM.CPWI.Telescope
+20:22:03.077 [ASCOMMount] ProgID not resolved: CPWI.Telescope
+20:22:03.077 [ASCOMMount] ProgID not resolved: Celestron.Telescope
+20:22:03.078 [ASCOMMount] Skipping blacklisted driver: ASCOM.ASIMount.Telescope
+20:22:03.078 [ASCOMMount] Skipping blacklisted driver: ASCOM.DeviceHub.Telescope
+20:22:03.078 [ASCOMMount] Skipping blacklisted driver: ASCOM.JustAHub.Telescope
+20:22:03.078 [ASCOMMount] Skipping blacklisted driver: ASCOM.JustAHub64.Telescope
+20:22:03.079 [ASCOMMount] Skipping blacklisted driver: ASCOM.OmniSim.Telescope
+20:22:03.079 [ASCOMMount] Skipping blacklisted driver: ASCOM.Simulator.Telescope
+20:22:03.079 [ASCOMMount] Skipping blacklisted driver: ScopeSim.Telescope
+20:22:03.079 [ASCOMMount] No ASCOM mount found. Required steps:
+  1. Install ASCOM Platform (ascom-standards.org)
+  2. Install/reinstall CPWI
+  3. Launch CPWI and connect to mount
+  4. Start RadukCapture
+  Falling back to NexStar direct serial...
+20:22:03.147 [NexStarMount] Connected on COM4 — HC version 1.22
+20:22:03.150 [NexStarMount] Mount reports NOT aligned - pushing site and clock
+20:22:03.161 [NexStarMount] Site read from mount: [redacted]
+20:22:03.161 [NexStarMount] Mount site agrees with rig.ini (0.0 km)
+20:22:03.295 [NexStarMount] Site -> 33�51'36" N, 112�05'24" W : accepted
+20:22:03.369 [NexStarMount] Clock -> 2026-12-05 20:22:03 UTC-7 dst=0 : accepted
+20:22:03.370 [INIT] Mount: NexStar direct (COM4) — RC in control
+20:22:03.370 [NexStarMount] Poll thread started
+20:22:03.370 [NexStarMount] Motion sender started
+20:22:03.370 [NexStarMount] Watchdog started (timeout=8000ms)
+20:22:03.378 [INIT] Identity (M): Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+20:22:03.379 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+20:22:03.379 [CordWrap] Reset - was +0 deg (0 discontinuities ignored)
+20:22:03.379 [RingBuffer] Allocated 64 slots x 614400 bytes = 37.5 MB
+20:22:03.379 [CaptureThread] Started (exposure=8.00ms, core=-1)
+20:22:03.380 [CaptureThread] Capture loop running — 640x480 RAW16 (614400 bytes/frame)
+20:22:03.380 [INIT] Capture thread started
+20:22:03.380 [INIT] USB traffic manager ready
+20:22:03.380 [FrameAnalyzer] Started
+20:22:03.381 [INIT] Frame analyzer started
+20:22:03.381 [INIT] Centroid tracker ready
+20:22:03.383 [INIT] WebSocket server on 0.0.0.0:8765 (home network: WsLan / RADUK_WS_LAN) - private-network clients need no token (WsLanOpen)
+20:22:03.383 [WX] Weather source: internal
+20:22:03.390 [INIT] Capture manager ready
+20:22:03.551 [SKYWX] open-meteo: ok
+20:22:03.594 [CAMERA] control 0: 0 to 600, default 200, writable
+20:22:03.594 [CAMERA] control 1: 32 to 2000000000, default 10000, writable
+20:22:03.595 [CAMERA] control 2: NOT LISTED by this camera
+20:22:03.595 [CAMERA] control 3: 1 to 99, default 62, writable
+20:22:03.595 [CAMERA] control 4: 1 to 99, default 99, writable
+20:22:03.595 [CAMERA] control 5: 40 to 100, default 50, writable
+20:22:03.694 [PointingModel] Loaded 0 historical entries from D:\RadukCapture\data\pointing_model.csv
+20:22:03.694 [ALIGN] Mount reports NOT aligned - showing Quick Align helper
+20:22:04.078 [SKYWX] 7timer: ok
+20:22:04.279 [SKYWX] nws: ok
+20:22:11.570 [NexStarMount] *** WATCHDOG FIRED — heartbeat lost for 8199ms ***
+20:22:11.570 [NexStarMount] App may have frozen or crashed — stopping mount
+20:22:11.570 [NexStarMount] *** EMERGENCY STOP ***
+20:22:11.571 [NexStarMount] Emergency stop sent on both axes
+20:22:57.403 [RigConfig] Saved D:\RadukCapture\build\Release\rig.ini
+20:22:57.574 [LAYOUT] 5 monitor(s) detected
+20:22:57.574 [LAYOUT]   \\.\DISPLAY5  1920x1080 at (0,0)  [primary]
+20:22:57.575 [LAYOUT]       driven by NVIDIA GeForce RTX 2060
+20:22:57.575 [LAYOUT]   \\.\DISPLAY2  1920x1080 at (25,1080)
+20:22:57.575 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:22:57.575 [LAYOUT]   \\.\DISPLAY4  1920x1080 at (1945,1080)
+20:22:57.575 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:22:57.576 [LAYOUT]   \\.\DISPLAY1  1920x1080 at (-11,2160)
+20:22:57.576 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:22:57.576 [LAYOUT]   \\.\DISPLAY3  1920x1080 at (1909,2160)
+20:22:57.577 [LAYOUT]       driven by NVIDIA Quadro P1000
+20:22:57.587 [LAYOUT] loaded 1 profile(s) from workspace.ini
+20:22:57.587 [LAYOUT] using [monitors.5]
+20:22:57.588 [POINT] model: the mount was not aligned at start - previous points dropped
+20:22:57.596 [INIT] GoTo panel ready (G key to toggle)
+20:22:57.610 [INIT] Mount controller ready (always on top)
+20:22:57.693 [INIT] Help window ready
+20:22:57.693 [AIContextBuilder] Help.md loaded (362516 bytes)
+20:22:58.451 [AIContextBuilder] 112 document(s) loaded (1403125 bytes)
+20:22:58.487 [AIContextBuilder] 6 session log(s) loaded
+20:22:58.493 [ObjectKnowledgeDB] Ready: D:\RadukCapture\data\object_knowledge.db
+20:22:58.505 [INIT] AI chat panel ready
+20:22:58.540 [INIT] Histogram window ready
+20:22:58.572 [INIT] Sharpness window ready
+20:22:58.602 [INIT] Temperature window ready
+20:22:58.714 [INIT] Status window ready
+20:22:58.721 [LAYOUT] skymap: restored open (startup)
+20:22:58.721 [LAYOUT] skymap2: restored closed (startup)
+20:22:58.721 [LAYOUT] goto: restored closed (startup)
+20:22:58.721 [LAYOUT] mount: restored open (startup)
+20:22:58.722 [LAYOUT] help: restored closed (startup)
+20:22:58.722 [LAYOUT] aichat: restored closed (startup)
+20:22:58.725 [LAYOUT] histogram: restored open (startup)
+20:22:58.728 [LAYOUT] sharpness: restored open (startup)
+20:22:58.732 [LAYOUT] temperature: restored open (startup)
+20:22:58.735 [LAYOUT] status: restored open (startup)
+20:22:58.736 [LAYOUT] adcalign: restored closed (startup)
+20:22:58.760 [LAYOUT] share: restored open (startup)
+20:22:58.792 [LAYOUT] objectpanel: restored open (startup)
+20:22:58.792 [LAYOUT] moonmap: restored closed (startup)
+20:22:58.792 [LAYOUT] skyrun: restored closed (startup)
+20:22:58.793 [LAYOUT] weather: restored closed (startup)
+20:22:58.793 [LAYOUT] panel state (startup): 8 open, 8 closed, 0 with no saved state
+20:22:58.793 [LAYOUT] main -> \\.\DISPLAY5 (-8,-8) 1936x1096 maximised
+20:22:58.795 [LAYOUT] skymap -> \\.\DISPLAY4 (1945,1080) 1920x1080
+20:22:58.796 [LAYOUT] skymap2 -> \\.\DISPLAY5 (140,232) 835x580 (was closed; positioned, not shown)
+20:22:58.814 [LAYOUT] goto -> \\.\DISPLAY5 (716,184) 487x711 (was closed; positioned, not shown)
+20:22:58.816 [LAYOUT] mount -> \\.\DISPLAY5 (1359,610) 286x434
+20:22:58.886 [LAYOUT] help -> \\.\DISPLAY5 (643,97) 745x900 (was closed; positioned, not shown)
+20:22:58.889 [LAYOUT] aichat -> \\.\DISPLAY5 (1115,545) 777x364 (was closed; positioned, not shown)
+20:22:58.891 [LAYOUT] histogram -> \\.\DISPLAY2 (69,1098) 695x564
+20:22:58.893 [LAYOUT] sharpness -> \\.\DISPLAY2 (69,1662) 697x366
+20:22:58.895 [LAYOUT] temperature -> \\.\DISPLAY2 (770,1664) 1106x370
+20:22:58.896 [LAYOUT] status -> \\.\DISPLAY2 (764,1098) 1112x566
+20:22:58.897 [LAYOUT] adcalign -> \\.\DISPLAY5 (360,360) 980x560 (was closed; positioned, not shown)
+20:22:58.898 [LAYOUT] share -> \\.\DISPLAY1 (-11,2160) 1920x1080
+20:22:58.899 [LAYOUT] objectpanel -> \\.\DISPLAY3 (1909,2160) 1920x1080
+20:22:58.900 [LAYOUT] moonmap -> \\.\DISPLAY5 (260,120) 880x980 (was closed; positioned, not shown)
+20:22:58.901 [LAYOUT] skyrun -> \\.\DISPLAY5 (360,260) 560x520 (was closed; positioned, not shown)
+20:22:58.902 [LAYOUT] weather -> \\.\DISPLAY5 (400,300) 420x420 (was closed; positioned, not shown)
+20:22:58.911 [THEME] Dark scrollbars: on
+20:22:58.953 [KNOWLEDGE] object_knowledge.db open - 14521 objects reachable
+20:22:58.954 [INIT] Notification bar ready
+20:22:58.954 [LAYOUT] preview presents through NVIDIA GeForce RTX 2060
+20:22:58.955 [SCREENS] full-screen windows rotate every 15 min (rig.ini ScreenRotateMinutes; 0 = off)
+20:22:58.956 [READY] 6 ok, 0 warn, 2 fail, 0 unknown, 4 to check by hand
+20:22:58.956 [READY]   Alignment  FAIL  mount reports NOT aligned - hand control, Align > Quick Align (needs no stars)
+20:22:58.956 [READY]   Tracking   FAIL  off - acquisition and guiding cannot work; the planet drifts out of the lock window in under a second
+20:23:05.273 [INIT] RC in control (NexStar direct)
+20:23:05.329 [STACK] AutoStakkert found
+20:23:05.329 [INIT] Auto-exposure assistant ready
+20:23:05.329 [GUIDE] base rates: from the sky model (LockFeedForward=1)
+20:23:05.342 [CAL] Loaded master dark (32 frames averaged)
+20:23:05.342 [CAL] dark=APPLIED-with-warning - taken at a different gain flat=none  (format 640x480 16-bit)
+20:23:05.348 [LAYOUT] goto: startup default skipped, the layout file has a saved state for it
+20:23:05.348 [LAYOUT] help: startup default skipped, the layout file has a saved state for it
+20:23:05.349 [LAYOUT] aichat: startup default skipped, the layout file has a saved state for it
+20:23:05.418 [DOCK] Restored from dock.ini: 0 panel(s) in the dock; a group in fullscreen
+20:23:05.418 [DOCK] 13 panels snap to each other
+20:23:05.419 [INIT] Player window ready
+20:23:05.479 [MOONMAP] albedo map: 4096 x 2048 from D:\RadukCapture\data\moon_wac_4k.png
+20:23:05.505 [MOONMAP] gazetteer: 9087 named places from D:\RadukCapture\data\moon_gazetteer.csv
+20:23:05.567 [MOONMAP] project 'Moon 2026-11-18 l': 0 of 332 sections (NE 0/83, NW 0/83, SW 0/83, SE 0/83)
+20:23:05.629 [LAYOUT] skymap: restored open (final)
+20:23:05.629 [LAYOUT] skymap2: restored closed (final)
+20:23:05.629 [LAYOUT] goto: restored closed (final)
+20:23:05.629 [LAYOUT] mount: restored open (final)
+20:23:05.630 [LAYOUT] help: restored closed (final)
+20:23:05.630 [LAYOUT] aichat: restored closed (final)
+20:23:05.632 [LAYOUT] histogram: restored open (final)
+20:23:05.634 [LAYOUT] sharpness: restored open (final)
+20:23:05.636 [LAYOUT] temperature: restored open (final)
+20:23:05.639 [LAYOUT] status: restored open (final)
+20:23:05.639 [LAYOUT] adcalign: restored closed (final)
+20:23:05.641 [LAYOUT] share: restored open (final)
+20:23:05.642 [LAYOUT] objectpanel: restored open (final)
+20:23:05.643 [LAYOUT] moonmap: restored closed (final)
+20:23:05.643 [LAYOUT] skyrun: restored closed (final)
+20:23:05.644 [LAYOUT] weather: restored closed (final)
+20:23:05.644 [LAYOUT] panel state (final): 8 open, 8 closed, 0 with no saved state
+
+--- RADUKCAPTURE v0.9 READY  [Phase 4 Complete] ---
+  M7:  USB traffic manager active (EAF 10s / Mount 2s during capture)
+  M9:  Frame analyzer active (histogram + sharpness)
+  M12: WebSocket server on :8765 (APEX dashboard)
+  P4:  Remote commands: start/stop_capture, load_profile, move_eaf, goto_target
+  P4:  Session summary written to log at shutdown
+
+20:23:05.647 [PAD] XInput available
+20:23:05.693 [SATMAP] 373 satellites and rocket bodies from D:\RadukCapture\satellites_omm.json
+20:23:05.693 [SATMAP] 12 up, 6 sunlit against a dark sky
+20:23:05.694 [SEEING] planet: too few frames (need 128)
+20:23:05.721 [NexStarMount] Watchdog: heartbeat restored — watchdog reset
+20:23:06.168 [WX] ADC now uses live air (internal): 955.8 hPa at the site (1018.4 at sea level), 9.6 C
+20:23:06.171 [OBJECT] Saturn -> Saturn
+20:23:06.182 [SHARP] pct=9.96  seeing=10.0/10  raw=99.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:06.674 [SHARP] pct=9.60  seeing=9.6/10  raw=96.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:07.186 [SHARP] pct=9.53  seeing=9.3/10  raw=95.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:07.718 [SHARP] pct=9.85  seeing=10.0/10  raw=98.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:08.208 [SHARP] pct=9.71  seeing=9.5/10  raw=97.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:08.714 [SHARP] pct=9.67  seeing=9.8/10  raw=96.7  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:09.219 [SHARP] pct=9.35  seeing=9.2/10  raw=93.5  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:09.727 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:23:09.731 [SHARP] pct=10.00  seeing=9.8/10  raw=100.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:10.173 [NEO] 48 close approaches within 0.05 au from 7 days ago to 30 ahead; tables for 20 of the nearest 20.
+20:23:10.241 [SHARP] pct=9.96  seeing=9.9/10  raw=99.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:10.752 [SHARP] pct=9.82  seeing=9.6/10  raw=98.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:11.260 [SHARP] pct=9.56  seeing=9.4/10  raw=95.6  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:11.766 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:23:11.770 [SHARP] pct=9.64  seeing=9.7/10  raw=96.4  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:12.286 [SHARP] pct=9.52  seeing=9.3/10  raw=95.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:12.803 [SHARP] pct=10.11  seeing=10.0/10  raw=101.1  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:13.318 [SHARP] pct=9.80  seeing=9.7/10  raw=98.0  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:13.838 [ADC] alt=0.0  0.00 arcsec  band 400-700nm (UV/IR cut)
+20:23:13.842 [SHARP] pct=9.82  seeing=9.8/10  raw=98.2  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:14.353 [SHARP] pct=9.88  seeing=9.7/10  raw=98.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:14.861 [SHARP] pct=9.68  seeing=9.6/10  raw=96.8  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:15.385 [SHARP] pct=9.23  seeing=9.2/10  raw=92.3  darkest-decile-gradient=430.8 (diagnostic, not subtracted)
+20:23:15.459 [RigConfig] Saved D:\RadukCapture\build\Release\rig.ini
+20:23:15.459 [SESSION] Saved (exit): 640x480 16-bit gain=307 exp=6.17ms gamma=81 wb=52/55 usb=92
+
+Shutting down...
+20:23:15.530 [NIGHT] to hand tonight to Claude: python tools\sky_handoff.py "D:\RadukCapture\field-results\20261205" --night 20261205 --log "D:\RadukCapture\raduk_log.txt" --logs "D:\RadukCapture\logs" --captures "D:\RadukCapture\captures" --rig "D:\RadukCapture\build\Release\rig.ini"
+20:23:15.531 [CentroidTracker] Reset -> OFF
+20:23:15.544 [FrameAnalyzer] Stopped
+20:23:15.575 [CaptureThread] Stopped — 11570 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+20:23:15.576 [NexStarMount] StopSlew axis=0
+20:23:15.576 [NexStarMount] SlewFixed axis=0 dir=0 rate=0
+20:23:15.576 [NexStarMount] StopSlew axis=1
+20:23:15.577 [NexStarMount] SlewFixed axis=1 dir=0 rate=0
+20:23:15.577 [NexStarMount] Disconnect: nothing moving, tracking left as it is
+20:23:15.591 [NexStarMount] Watchdog stopped
+20:23:15.638 [NexStarMount] Poll thread stopped
+20:23:15.638 [NexStarMount] Motion sender stopped
+20:23:15.689 [NexStarMount] Disconnected from COM4
+20:23:15.692 [EAFFocuser] Closed: id=0
+20:23:15.701 [TELEMETRY] session closed: 7 rows committed, 0 spooled, 0 replayed, 0 bad, 0 dropped
+Goodbye.

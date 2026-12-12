@@ -1,0 +1,15 @@
+# RadukCapture sequence - best run first
+# Ended: a recording was stopped from outside
+# Scores are sharpness with the signal taken out, as a percentage
+# of the best run. They compare runs of this sequence only.
+ 1  run  3  100%    41174 frames  S:\Captures\Jup\2026-12-12-0908_9-Jupiter_20261212_020719_Light_640x480_16bit_0001.ser
+ 2  run  2   98%    41194 frames  S:\Captures\Jup\2026-12-12-0905_4-Jupiter_20261212_020352_Light_640x480_16bit_0001.ser
+ 3  run  1   97%    41192 frames  S:\Captures\Jup\2026-12-12-0902_0-Jupiter_20261212_020024_Light_640x480_16bit_0001.ser
+ 4  run  4   91%    41190 frames  S:\Captures\Jup\2026-12-12-0912_4-Jupiter_20261212_021048_Light_640x480_16bit_0001.ser
+ 5  run  5   86%    41192 frames  S:\Captures\Jup\2026-12-12-0915_8-Jupiter_20261212_021416_Light_640x480_16bit_0001.ser
+ 6  run  9   86%    41191 frames  S:\Captures\Jup\2026-12-12-0929_7-Jupiter_20261212_022807_Light_640x480_16bit_0001.ser
+ 7  run  6   86%    41192 frames  S:\Captures\Jup\2026-12-12-0919_3-Jupiter_20261212_021743_Light_640x480_16bit_0001.ser
+ 8  run 10   85%    41191 frames  S:\Captures\Jup\2026-12-12-0933_2-Jupiter_20261212_023136_Light_640x480_16bit_0001.ser
+ 9  run  8   85%    41181 frames  S:\Captures\Jup\2026-12-12-0926_2-Jupiter_20261212_022440_Light_640x480_16bit_0001.ser
+10  run  7   85%    41186 frames  S:\Captures\Jup\2026-12-12-0922_8-Jupiter_20261212_022112_Light_640x480_16bit_0001.ser
+11  run 11   83%        6 frames  S:\Captures\Jup\2026-12-12-0936_5-Jupiter_20261212_023503_Light_640x480_16bit_0001.ser

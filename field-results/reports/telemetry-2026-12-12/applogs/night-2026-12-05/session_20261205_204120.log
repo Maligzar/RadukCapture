@@ -1,0 +1,231 @@
+# ============================================================
+# RadukCapture Session Log
+# Started: 2026-12-05 20:41:20
+# Machine: STARMACHINE
+# Telescope: Celestron 8SE  Camera: ZWO ASI678MC
+# ============================================================
+
+[20:41:20] [SYSTEM      ] Started -- HARDWARE
+[20:41:20] [CAMERA      ] Opened: ZWO ASI678MC
+[20:41:20] [CAMERA      ] Identity: ZWO ASI678MC; firmware not reported; SDK 1.41.0.0; serial 0e11850c26020900
+[20:41:20] [FOCUSER     ] Identity: EAF; firmware 3.8.1; SDK 1.7.7.0; serial 00001051db30537c
+[20:41:20] [SYSTEM      ] Mount: RC direct via COM4
+[20:41:20] [MOUNT       ] Identity: Celestron NexStar hand control; firmware 1.22; SDK not reported; serial not reported
+[20:41:22] [SYSTEM      ] Ready
+[20:41:27] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 49%
+[20:41:32] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 49%
+[20:41:38] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 50%
+[20:41:40] [MOUNT       ] SkyMap GoTo: Saturn
+[20:41:40] [PROFILE     ] Auto: Saturn → Saturn
+[20:41:40] [PROFILE     ] Applied: Saturn
+[20:41:40] [SYSTEM      ] Format: 640x480 16-bit (profile)
+[20:41:43] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:41:48] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:41:53] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:41:58] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:42:04] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:42:09] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:42:14] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:42:19] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:42:24] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:42:24] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:42:27] [SYSTEM      ] Format: 3840x2160 16-bit (resolution button)
+[20:42:27] [MOUNT       ] Auto-acquisition: Searching
+[20:42:27] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 47)
+[20:42:29] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:42:32] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 46)
+[20:42:34] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:42:37] [MOUNT       ] Search: nothing found, best SNR 6.0 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 48)
+[20:42:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:42:42] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 44)
+[20:42:45] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:42:47] [MOUNT       ] Search: nothing found, best SNR 5.0 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 45)
+[20:42:50] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:42:52] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 55)
+[20:42:55] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:42:57] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.8 DN, noise 2.3 DN, peak px 56)
+[20:43:00] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:43:01] [MOUNT       ] SkyMap GoTo: Saturn
+[20:43:01] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:43:05] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:43:08] [MOUNT       ] GoTo complete: Saturn — acquisition armed
+[20:43:10] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 11%
+[20:43:11] [MOUNT       ] Auto-acquisition: Searching
+[20:43:11] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 42)
+[20:43:16] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:43:16] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 46)
+[20:43:21] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:43:21] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 45)
+[20:43:26] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:43:26] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 43)
+[20:43:31] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:43:31] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 49)
+[20:43:36] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 45)
+[20:43:36] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:43:41] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 46)
+[20:43:41] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:43:46] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 47)
+[20:43:46] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 10%
+[20:43:51] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 55)
+[20:43:52] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:43:56] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 56)
+[20:43:57] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:44:01] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 46)
+[20:44:02] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:44:06] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 45)
+[20:44:07] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:44:11] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 56)
+[20:44:12] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:44:16] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 48)
+[20:44:18] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 10%
+[20:44:21] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:21] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 47)
+[20:44:23] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:44:23] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:26] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:26] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 43)
+[20:44:28] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 10%
+[20:44:30] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:31] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 46)
+[20:44:32] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:44:33] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 10%
+[20:44:34] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:35] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:36] [MOUNT       ] Search: nothing found, best SNR 4.7 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 47)
+[20:44:38] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:38] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 10%
+[20:44:40] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:41] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:44:41] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 41)
+[20:44:43] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:44:43] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:44:45] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:44:46] [MOUNT       ] Search: nothing found, best SNR 5.4 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 44)
+[20:44:49] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:44:52] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 44)
+[20:44:54] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:44:57] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 56)
+[20:44:59] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 11%
+[20:45:02] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 5.8 DN, noise 2.3 DN, peak px 46)
+[20:45:04] [MOUNT       ] Sky run: [SKYRUN] refused: the horizon limits are not set (rig.ini SkyHorizon); the slew bounds are not set (rig.ini SkySlewAltMax and SkySlewAz); the park position is not set (rig.ini SkyParkAltAz); the mount is not aligned
+[20:45:04] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:45:07] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 46)
+[20:45:09] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 10%
+[20:45:12] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 55)
+[20:45:14] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 10%
+[20:45:17] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 48)
+[20:45:19] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:45:20] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:45:21] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:45:22] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 47)
+[20:45:25] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 10%
+[20:45:25] [MOUNT       ] Jog rate 9x (from mount controller)
+[20:45:26] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:45:27] [MOUNT       ] Search: nothing found, best SNR 4.8 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 45)
+[20:45:28] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:45:30] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 10%
+[20:45:30] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:45:32] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 47)
+[20:45:32] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:45:35] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:45:37] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 44)
+[20:45:40] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:45:42] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 5.7 DN, noise 2.3 DN, peak px 47)
+[20:45:45] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 10%
+[20:45:46] [MOUNT       ] SkyMap GoTo: Uranus
+[20:45:46] [PROFILE     ] Auto: Uranus → Uranus
+[20:45:46] [PROFILE     ] Applied: Uranus
+[20:45:47] [SYSTEM      ] Format: 640x480 8-bit (profile)
+[20:45:47] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 5.6 DN, noise 2.3 DN, peak px 48)
+[20:45:47] [MOUNT       ] Acquisition: Centroid lost — reset
+[20:45:51] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 5%
+[20:45:56] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 5%
+[20:46:01] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[20:46:06] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 5%
+[20:46:12] [SYSTEM      ] Seeing: 9.7/10  Sharpness: 5%
+[20:46:15] [MOUNT       ] GoTo complete: Uranus — acquisition armed
+[20:46:17] [SYSTEM      ] Seeing: 9.2/10  Sharpness: 5%
+[20:46:18] [MOUNT       ] Auto-acquisition: Searching
+[20:46:18] [MOUNT       ] Search: nothing found, best SNR 3.8 of 10 needed (sky 1.6 DN, noise 1.6 DN, peak px 46)
+[20:46:22] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 5%
+[20:46:23] [MOUNT       ] Jog rate 9x (from mount controller)
+[20:46:23] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 1.6 DN, noise 1.6 DN, peak px 42)
+[20:46:24] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:46:25] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:46:27] [SYSTEM      ] Seeing: 10.0/10  Sharpness: 5%
+[20:46:27] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:46:28] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 52)
+[20:46:32] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 5%
+[20:46:33] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 47)
+[20:46:33] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:46:35] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:46:37] [SYSTEM      ] Seeing: 9.1/10  Sharpness: 4%
+[20:46:37] [MOUNT       ] Arrow jog axis=1 dir=1 10800.0 arcsec/s (preset 9) start
+[20:46:38] [MOUNT       ] Search: nothing found, best SNR 4.5 of 10 needed (sky 1.6 DN, noise 1.6 DN, peak px 37)
+[20:46:39] [MOUNT       ] Arrow jog axis=0 dir=0 10800.0 arcsec/s (preset 9) start
+[20:46:41] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:46:42] [MOUNT       ] Arrow jog axis=1 dir=0 10800.0 arcsec/s (preset 9) start
+[20:46:42] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 4%
+[20:46:43] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 56)
+[20:46:43] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:46:45] [MOUNT       ] Arrow jog axis=0 dir=1 10800.0 arcsec/s (preset 9) start
+[20:46:47] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[20:46:48] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 44)
+[20:46:52] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 4%
+[20:46:53] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 46)
+[20:46:58] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 5%
+[20:46:58] [MOUNT       ] Search: nothing found, best SNR 3.7 of 10 needed (sky 1.7 DN, noise 1.5 DN, peak px 59)
+[20:47:03] [SYSTEM      ] Seeing: 8.7/10  Sharpness: 4%
+[20:47:03] [MOUNT       ] Search: nothing found, best SNR 3.6 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 43)
+[20:47:08] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 4%
+[20:47:08] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 45)
+[20:47:13] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 5%
+[20:47:13] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 42)
+[20:47:18] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[20:47:18] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 47)
+[20:47:23] [SYSTEM      ] Seeing: 9.4/10  Sharpness: 4%
+[20:47:23] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 1.6 DN, noise 1.6 DN, peak px 38)
+[20:47:28] [SYSTEM      ] Seeing: 9.6/10  Sharpness: 5%
+[20:47:28] [MOUNT       ] Search: nothing found, best SNR 3.9 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 49)
+[20:47:33] [MOUNT       ] Search: nothing found, best SNR 4.3 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 49)
+[20:47:34] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[20:47:38] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 57)
+[20:47:39] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 4%
+[20:47:43] [MOUNT       ] Search: nothing found, best SNR 4.6 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 57)
+[20:47:44] [SYSTEM      ] Seeing: 9.8/10  Sharpness: 5%
+[20:47:48] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 57)
+[20:47:49] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 5%
+[20:47:53] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 46)
+[20:47:54] [SYSTEM      ] Seeing: 9.5/10  Sharpness: 5%
+[20:47:58] [MOUNT       ] Search: nothing found, best SNR 3.5 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 45)
+[20:47:59] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 5%
+[20:48:04] [MOUNT       ] Search: nothing found, best SNR 4.2 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 42)
+[20:48:04] [SYSTEM      ] Seeing: 8.9/10  Sharpness: 4%
+[20:48:09] [MOUNT       ] Search: nothing found, best SNR 4.4 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 38)
+[20:48:09] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 5%
+[20:48:14] [MOUNT       ] Search: nothing found, best SNR 3.4 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 40)
+[20:48:15] [SYSTEM      ] Seeing: 9.3/10  Sharpness: 4%
+[20:48:19] [MOUNT       ] Search: nothing found, best SNR 4.1 of 10 needed (sky 1.6 DN, noise 1.6 DN, peak px 40)
+[20:48:20] [SYSTEM      ] Seeing: 9.9/10  Sharpness: 5%
+[20:48:22] [MOUNT       ] MountCtrl: jog axis=0 dir=1 rate=9 start
+[20:48:24] [MOUNT       ] Search: nothing found, best SNR 4.0 of 10 needed (sky 1.6 DN, noise 1.5 DN, peak px 48)
+[20:48:25] [SYSTEM      ] Seeing: 9.0/10  Sharpness: 4%
+[20:48:25] [MOUNT       ] MountCtrl: jog stop axis=0
+[20:48:26] [SYSTEM      ] Shutdown
+
+# ============================================================
+# SESSION SUMMARY  2026-12-05 20:48:26
+# ============================================================
+#   Target profile  : Uranus
+#   Capture runs    : 0
+#   Frames recorded : 0
+#   Frames dropped  : 0  (0.0%)
+#   Recording time  : 0.0 min
+#   Data written    : 0.00 GB
+#   Avg seeing score: 9.7 / 10
+#   EAF position    : 183878  (15.0 C)
+#   Mount final pos : RA 04h 04m 28s  Dec +30� 47' 16"
+# ============================================================
+[20:48:27] [SYSTEM      ] Done
+
+[20:48:27] Session ended

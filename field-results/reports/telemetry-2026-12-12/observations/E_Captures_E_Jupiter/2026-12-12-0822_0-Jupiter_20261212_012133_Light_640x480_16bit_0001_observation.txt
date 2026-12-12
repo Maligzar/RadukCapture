@@ -1,0 +1,79 @@
+# RadukCapture observation record - one capture, one file
+# Format: key = value, one per line. A key that is absent was not
+# known when the capture ran; it is never written as 0. Unknown keys
+# are ignored by readers, so fields can be added without breaking them.
+# FITS: target=OBJECT start_utc=DATE-OBS exposure_ms/1000=EXPTIME
+#       gain=GAIN focuser_pos=FOCUSPOS focuser_temp_c=FOCTEMP
+#       ra_hours*15=RA dec_deg=DEC bin=XBINNING/YBINNING
+#       colour=BAYERPAT site_lat_deg=SITELAT site_lon_deg=SITELONG
+#       air_temp_c=AMBTEMP humidity_pct=HUMIDITY pressure_hpa=PRESSURE
+#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK
+#       jupiter_disc=JUPDISC
+#
+format = raduk-observation 1
+app_version = 3.3.197
+file = 2026-12-12-0822_0-Jupiter_20261212_012133_Light_640x480_16bit_0001.ser
+target = Jupiter
+profile = Jupiter
+frame_type = Light
+start_utc = 2026-12-12T08:21:33Z
+end_utc = 2026-12-12T08:22:27Z
+duration_s = 54.27
+frames = 11685
+frames_dropped = 0
+width = 640
+height = 480
+bit_depth = 16
+bin = 1
+roi_x = 1600
+roi_y = 840
+colour = RGGB
+pixel_um = 2.000
+exposure_ms = 4.574
+gain = 261
+wb_red = 73
+wb_blue = 74
+usb_bandwidth = 92
+high_speed = 1
+ae_mode = off
+focuser_pos = 152049
+focuser_temp_c = 12.0
+ra_hours = 9.908901
+dec_deg = 13.22764
+alt_deg = 36.484
+az_deg = 99.001
+target_x_px = 327.5
+target_y_px = 247.6
+alt_start_deg = 36.47
+alt_end_deg = 36.61
+alt_min_deg = 36.47
+alt_max_deg = 36.61
+az_end_deg = 99.13
+airmass_mean = 1.677
+airmass_max = 1.679
+site_lat_deg = [redacted]
+site_lon_deg = [redacted]
+wx_source = internal
+wx_age_min = 5.8
+cloud_pct = 0
+air_temp_c = 10.9
+humidity_pct = 44
+wind_ms = 1.4
+gust_ms = 1.5
+dew_point_c = -0.9
+pressure_hpa = 949.3
+filter = UV/IR cut
+cm_sys1_deg = 233.59
+cm_sys2_deg = 356.74
+cm_sys3_deg = 336.37
+clock_confirmed = 1
+clock_offset_ms = -24.5
+detect = queued
+camera = ZWO ASI678MC
+dropped_sdk = 0
+skipped_by_choice = 0
+timestamp_gaps = 0
+frames_unexplained = 0
+median_interval_ms = 4.643
+effective_fps = 215.33
+rate_limit = exposure
