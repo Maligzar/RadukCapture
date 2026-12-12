@@ -110,4 +110,4 @@ not on the bench.
 
 ## Sky test
 
-Clear-night items 88 (202.1), 89 (202.2) and 90 (FOLLOW without the lock).
+Clear-night items 92 (202.1), 89 (202.2) and 90 (FOLLOW without the lock).
