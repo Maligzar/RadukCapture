@@ -179,7 +179,7 @@ inline constexpr Tip kTips[] = {
     {"status.profile", "Profile: the target profile in use.", "Profiles"},
     {"status.temps", "CAM / FOC: the camera sensor's temperature, and the focuser's.", "STATUS"},
     {"tb.ai", "AI: shows or hides the AI assistant.", "Advice from the AI (`W`)"},
-    {"tb.bit16", "16b: 16-bit capture, more headroom, twice the data rate. Watch LOST.", "Getting the field back (capture format)"},
+    {"tb.bit16", "16b: 16-bit capture, more headroom, twice the data rate. Reads 16b! on a planet.", "Getting the field back (capture format)"},
     {"tb.bit8", "8b: 8-bit capture, half the data. The normal choice for planets.", "Getting the field back (capture format)"},
     {"tb.centroid", "CENTROID: acquire the planet: find it, calibrate, centre and lock. Press again to cancel.", "Toolbar (top strip)"},
     {"tb.clip", "CLIP: flashes saturated pixels red on the preview. Key C.", "Clipping Warning (`C` key)"},

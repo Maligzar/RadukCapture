@@ -53,7 +53,9 @@ on 2026-11-07. What has been shown, and how, is in
   3840x2160 sensor down to 640x480, 8 or 16 bit, through one reconfigure path
   so an ROI crop is always recoverable
 - **Target profiles** that apply gain, exposure, resolution, bit depth, focus
-  position and capture limit when a target is chosen
+  position and capture limit when a target is chosen. A planet set to record in
+  16-bit is pointed out (`16b!`, and a notice at each recording start) and
+  left as it is
 - **Autorun sequences** that repeat check, focus, record and gap, hold for the
   seeing, stop at the derotation limit, and rank their runs
 - **Derotation limit** computed from tonight's apparent diameter and the
@@ -213,12 +215,18 @@ on 2026-11-07. What has been shown, and how, is in
 | ZWO EFW filter wheel | Planned (phase 149) |
 | ZWO EAF | Supported through the ZWO EAF SDK |
 | Celestron NexStar 8SE, StarSense hand control | Direct serial protocol, or ASCOM (CPWI preferred) |
+| Celestron T-Adapter for 8" SCT (part #93644) | In the owner's imaging train, in place of the stock visual back. It changes where the camera sits, so the true focal length can differ slightly from the nominal 2032 mm; a plate solve measures it |
 | Other ASCOM telescopes | Through the ASCOM path; tested against the ASCOM telescope simulator |
 | ASTAP | Plate solving and mount sync |
 | Ollama | Optional local assistant |
 
 The design calculates a plate scale of 0.203 arcseconds per pixel for this
-rig (2032 mm at f/10 with 2.0 um pixels).
+rig (2032 mm at f/10 with 2.0 um pixels). That is nominal: an SCT focuses by
+moving its primary mirror, so the T-adapter and the camera's position change
+the working focal length a little. Until a plate solve measures it
+(`PlateScaleMeasuredArcsecPx`), every arcsecond figure in the app rests on
+the 2032 mm figure. PLANET LOCK's corrections do not: its calibration
+measures how the image moves in pixels.
 
 ## Status
 
