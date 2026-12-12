@@ -557,7 +557,7 @@ are set through the profile editor, which accepts up to 60 s.
 
 Every slider has a box beside it. Type a value and press Enter; Escape restores the current value, and a value out of range clamps and shows the clamp.
 
-AE holds during a recording. **AUTO FOCUS** turns AE to AUTO and opens this section, waits up to 20 seconds for AE to settle, holds it for the sweep, and leaves it on afterwards. All these settings are written to the record beside each capture.
+AE holds during a recording. **AUTO FOCUS** on a planet or the Moon first sets that target's standard exposure and gain (below, under Autofocus Routine), keeps AE's hands off for the whole run, and afterwards puts AE back the way it was. On any other target it turns AE to AUTO, waits up to 20 seconds for it to settle, holds it for the sweep, and leaves it on afterwards. All these settings are written to the record beside each capture.
 
 ### USB TELEMETRY
 Under CAMERA (phase 197, 3.3.172). Plug something in or pull it, and within
@@ -1701,6 +1701,31 @@ modes because they looked worse, that was why, and it is fixed.
 ---
 
 ## Autofocus Routine
+
+**Exposure first, then focus.** On the seven planets and the Moon,
+AUTO FOCUS sets the target's standard exposure and gain before the first
+measurement and holds it for the whole run, so the brightness cannot
+change part way through. Auto-exposure changes nothing while focus runs,
+and goes back to how it was afterwards. A star, a deep-sky object or a
+target with no standard figure still settles auto-exposure first, as
+before. Not yet sky tested (clear-night item 87).
+
+| Target | Exposure | Gain | Where it comes from |
+|---|---|---|---|
+| Mercury | 2 ms | 150 | bright and low in twilight |
+| Venus | 1 ms | 100 | brilliant: about a millisecond at low gain |
+| Mars | 4 ms | 300 | small and bright near opposition; scaled from Jupiter |
+| Jupiter | 5 ms | 300 | 10 ms at f/20 (BAA 2025) is about 5 ms on this f/10 rig |
+| Saturn | 12 ms | 350 | dimmer than Jupiter, so longer (Sky at Night); scaled, not measured |
+| Uranus | 15 ms | 400 | 10-20 ms with high gain (Sky at Night) |
+| Neptune | 20 ms | 450 | 10-20 ms with high gain (Sky at Night), the dimmest |
+| Moon | 2 ms | 100 | brilliant extended surface |
+
+Change any of them in rig.ini with `FocusPresets`, for example
+`FocusPresets=Jupiter:6:320,Saturn:14:350` (name, milliseconds, gain).
+Each figure is still held inside the target's exposure and gain range.
+`AutofocusExposure=auto` goes back to settling auto-exposure first on
+every target.
 
 1. Press `A` or click `★ AUTO FOCUS`.
 2. The focuser sweeps 11 positions across ±3000 steps, averaging **8
@@ -3425,7 +3450,7 @@ are drawn rather than made of controls.
 - `panel.focus_stop` **STOP**: stops the focuser. More: FOCUSER
 - `panel.focus_target` **MOVE TO**: a focuser position to go to. Press GO TO to send it. More: FOCUSER
 - `panel.focus_goto` **GO TO**: moves the focuser to the position typed beside it. More: FOCUSER
-- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus sweep. It turns AE to AUTO, waits for it to settle, sweeps and moves to best focus. Press again to stop. More: Autofocus Routine
+- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet or the Moon it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. More: Autofocus Routine
 - `panel.mount_ctrl` **MOUNT CTRL**: opens the floating MOUNT CONTROL window. More: TELESCOPE
 - `panel.cables` **CABLES OK**: press after dressing the cables; the cord-wrap count starts again from here. More: Cord wrap
 - `panel.rig_setup` **SETUP**: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter. More: TELESCOPE

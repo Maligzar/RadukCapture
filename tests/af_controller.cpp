@@ -51,6 +51,7 @@ struct FakeAe {
     void SetAuto(bool a) { autoMode = a; }
     bool Settled() const { return settled; }
     bool IsAuto() const { return autoMode; }
+    bool IsEnabled() const { return enabled; }
 };
 struct FakeFocuser : raduk::core::IFocuser {
     bool open = true; int pos = 12345;
@@ -345,6 +346,57 @@ int main() {
               "REFINE starts from the focuser's position once AE settles, no sweep");
         Check(r.LastStatus().find("Refining focus") == 0 && !r.sessions.empty() &&
               r.sessions.back() == "AutoFocus REFINE: from pos=183600", "REFINE says so", r.LastStatus());
+    }
+    {
+        // 2026-12-12: the target's standard exposure first, AE's hands off,
+        // then REFINE a moment later; AE back as it was when focus ends.
+        Rig r; r.f.pos = 154024;
+        r.ae.enabled = true; r.ae.autoMode = false;   // the owner had AE on advisory
+        int presets = 0; std::vector<int> aeShown;
+        AutofocusHooks h = r.c.Hooks();
+        h.focusExposure = [&](std::string& said) { ++presets; said = "Saturn 12 ms, gain 350 (test)"; return true; };
+        h.showAeState = [&](int st) { aeShown.push_back(st); };
+        r.c.SetHooks(h);
+        r.c.SetRefineMode(true);
+        r.c.Start();
+        Check(presets == 1 && r.c.WaitingForAE() && !r.ae.autoMode && r.shown == 0,
+              "preset: exposure set, AE not turned to AUTO, the AE panel not opened for it");
+        Check(r.ui.Saw("exposure set to the target's standard for focusing: Saturn 12 ms"), "and the log says what was set");
+        r.clk.Advance(0.5);
+        Check(!r.c.Tick(false, false, true), "not before frames at the new exposure have come in");
+        r.clk.Advance(0.6);
+        Check(r.c.Tick(false, false, true) && r.af.refineStarts == 1 && r.af.lastPos == 154024,
+              "then REFINE starts, without waiting for AE to settle");
+        Check(r.ui.Saw("standard exposure in place after"), "the start line names the preset, not AE");
+        r.af.wants = true;
+        r.c.ExposureTicked(false);
+        Check(r.af.settledCalls == 1 && !r.ae.autoMode, "between stages: no AE change, the exposure stays put");
+        r.af.running = false;
+        r.c.OnComplete(Result{true, 154090, 80.0f, 5.0f, ""});
+        r.c.Deliver();
+        Check(r.ae.enabled && !r.ae.autoMode && !aeShown.empty() && aeShown.back() == 1,
+              "when focus ends AE is back to advisory, as before the press");
+    }
+    {
+        // No preset for the target (a star): AE settles as before, and says why.
+        Rig r;
+        AutofocusHooks h = r.c.Hooks();
+        h.focusExposure = [&](std::string& said) { said = "Vega has no standard exposure"; return false; };
+        r.c.SetHooks(h);
+        r.c.Start();
+        Check(r.ae.autoMode && r.shown == 1 && r.ui.Saw("no standard exposure: Vega has no standard exposure"),
+              "no preset: AE to AUTO as before, and the log says why");
+    }
+    {
+        // An abort during a preset run hands AE back too (it was AUTO).
+        Rig r; r.ae.enabled = true; r.ae.autoMode = true;
+        AutofocusHooks h = r.c.Hooks();
+        h.focusExposure = [&](std::string& said) { said = "Jupiter 5 ms, gain 300"; return true; };
+        r.c.SetHooks(h);
+        r.c.Start();
+        Check(!r.ae.autoMode, "preset run: AE off AUTO while it runs");
+        r.c.Abort();
+        Check(r.ae.autoMode && r.ui.Saw("AE back to auto"), "abort: AE back to AUTO, as before the press");
     }
     if (g_fail) { printf("af_controller: %d FAILED\n", g_fail); return 1; }
     printf("af_controller: all passed\n");
