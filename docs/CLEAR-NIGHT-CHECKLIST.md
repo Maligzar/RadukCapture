@@ -100,7 +100,10 @@ than 2×. Put the measured value in `rig.ini` either way.
 
 Derived from 2032 mm focal length and 2.0 µm pixels. The real figure
 depends on where the camera actually sits in the light path, and feeds
-the ADC figure, the drift readout and the overlay scales.
+the ADC figure, the drift readout and the overlay scales. The owner's train
+has a Celestron T-Adapter for 8" SCT (part #93644) in place of the stock
+visual back (noted 2026-12-12), so the true figure may differ slightly from
+the calculated one.
 
 **The app now reports this itself.** A solve knows the true field width, so
 it knows the true scale. Every successful solve logs the comparison, on all
@@ -110,7 +113,7 @@ did, so this instruction could not have worked from the `[GOTO]` button):
 ```
 [GOTO] Plate scale: solved 0.2061"/px vs rig.ini 0.2030"/px (1.53% out), focal length 2002 mm
 [GOTO] Plate scale: solved 0.2480"/px vs rig.ini 0.2030"/px (22.17% out), focal length 1663 mm
-       <- set PlateScaleArcsecPx to the solved value
+       <- set PlateScaleMeasuredArcsecPx to the solved value
 ```
 
 **Before the night: install ASTAP's D80 database** (added 2026-11-11). The
@@ -127,7 +130,9 @@ star. See `research_notes/Data-Sources-2026-11-11.md`, finding 2.
    moves with focus, so the number belongs to that position, and the log
    line does not carry it.
 3. Solve three different fields (`[GOTO]` → solve) and read the line each time.
-4. If they agree, put the figure in `PlateScaleArcsecPx`, restart, and solve
+4. If they agree, put the figure in `PlateScaleMeasuredArcsecPx` (not
+   `PlateScaleArcsecPx`, which is no longer read back once the measured key
+   is in rig.ini), restart, and solve
    once more: it should read close to 0%. If they disagree, do not change
    anything; a scale that moves between fields is a finding in itself.
 
@@ -1791,3 +1796,12 @@ the bench already showed, so the night only has to confirm it. The plan is
     this mount. Press once more for `FOLLOW WIN`: over about ten seconds
     the mount stops correcting and the planet stays in the middle with no
     jump. Try `480`: Jupiter's whole disc must fit with room to spare.
+91. **A planet in 16-bit is pointed out** (added 2026-12-12, not yet
+    tested at the scope; the owner's request after every recording that
+    night went to disk as 16-bit). Choose a planet profile and press `16b`.
+    Pass: the button reads `16b!` and the bar says once that the planet is
+    set to 16-bit, with nothing changed. Start a short recording: the bar
+    says it again and the log has `[FORMAT] recording started in 16-bit`.
+    Press `8b`: the button reads `8b` lit and `16b` without the mark, and the
+    next recording says nothing. Note the frame rate in each format at your
+    usual crop, so the warning's "up to about twice" can be checked.

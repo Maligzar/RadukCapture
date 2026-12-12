@@ -267,7 +267,16 @@ public:
             Toggle(kResPresetIds[i], kResPresets[i].label, active);
         }
         Toggle(ID_TB_BIT8,  L"8b",  bits == 8);
-        Toggle(ID_TB_BIT16, L"16b", bits == 16);
+        Toggle(ID_TB_BIT16, m_bitsCaution ? L"16b!" : L"16b", bits == 16);
+    }
+    // 2026-12-12, the owner: a planet set to record in 16-bit reads
+    // "16b!" (BitDepthAdvice.h). Kept here so every UpdateFormat caller
+    // keeps it without a new argument.
+    void SetBitsCaution(bool on) {
+        if (on == m_bitsCaution) return;
+        m_bitsCaution = on;
+        if (!m_hwnd) return;
+        Toggle(ID_TB_BIT16, on ? L"16b!" : L"16b", StateOf(ID_TB_BIT16) == State::Active);
     }
 
     // Phase 46: which devices are live. Separate from UpdateStates for
@@ -620,6 +629,7 @@ private:
     std::function<void()> m_onExit;
     std::function<void(int,int)> m_onRes;
     std::function<void(int)>     m_onBits;
+    bool                         m_bitsCaution = false;
     std::function<void()>        m_onFrame;
 };
 

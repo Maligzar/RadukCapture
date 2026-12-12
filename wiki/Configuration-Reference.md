@@ -175,6 +175,14 @@ camera that last connected is remembered (`CameraName`, `CameraWidth`,
 `CameraHeight`, `CameraPixelUm`, `CameraColor`), so the full-sensor size and
 the names in files follow it. `TelescopeName` names the telescope.
 
+`FocalLengthMm` is the telescope's nominal figure (2032 mm for an 8" SCT). The
+spacing behind the scope changes the real one: on the owner's rig a Celestron
+T-Adapter for 8" SCT (part #93644) replaces the stock visual back. Leave
+`FocalLengthMm` at 2032 and put a solved figure in
+`PlateScaleMeasuredArcsecPx`, because the solve measures the whole train as it
+stands, and because an SCT's focal length also moves with focus. Typing a
+guessed focal length gains nothing over the nominal one.
+
 ### The three values that bias results and cannot be detected
 
 Since Phase 77 these report themselves rather than sitting silent:
