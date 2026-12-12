@@ -7574,7 +7574,7 @@ static int RunApp(bool useEmulator) {
         park.Unpark("emergency stop");    // phase 156.2a: cancels a park slew
         // 2026-12-12: the survey and the mosaic issue their own GoTos from a
         // sequencer, so stopping the axes alone let the next GoTo start.
-        gotoPanel.StopSurvey();
+        gotoPanel.AbortSurvey();
         if (gotoPanel.MosaicRunning()) {
             gotoPanel.AbortMosaic();
             Log("[MOSAIC] stopped by the emergency stop\n");

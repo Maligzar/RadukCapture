@@ -781,6 +781,9 @@ public:
         if (m_mosaic.Running()) m_mosaic.Abort("stopped by the operator");
     }
     bool MosaicRunning() const { return m_mosaic.Running(); }
+    // 2026-12-12: the emergency stop ends a running survey too. The
+    // survey thread sees the flag on its next step and exits.
+    void AbortSurvey() { if (m_surveyRunning.load()) StopSurvey(); }
 
 private:
     // A monotonic second count. steady_clock, not the wall clock: a
