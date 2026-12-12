@@ -350,6 +350,7 @@ emergency stop.
 | `Ctrl+Shift+End` | **Save the current arrangement** as the layout to open with. |
 | `Shift+H` | Close or reopen the **histogram window**. Open at startup. |
 | `Shift+Q` | Close or reopen the **sharpness window**. Open at startup. |
+| `Shift+T` | Close or reopen the **Focus and temperature window**: focus position, temperatures, humidity and cloud through the night, and focus against temperature. Open at startup. |
 | `Shift+D` | Close or reopen the **status window** — capture health and free space on every drive. |
 | `Ctrl+Shift+D` | **Run tonight's darks.** The first press shows which dark sets tonight's lights need; cap the scope and press again within a minute to record them. See *RUN DARKS* in the history. |
 | `Ctrl+Shift+T` | **Throughput test.** Cap the camera and stop any recording. The first press says what it will run: the full sensor at 8 bits three times, a smaller frame, and the full sensor at 16 bits, 60 s each at 0.1 ms with high-speed on and USB at its ceiling. Press again within a minute to run it. Each run becomes a row in `data\qualification_throughput.md`, in the shape of QUALIFICATION.md's frame-rate table, and the camera is put back as it was. ESC stops it. |
@@ -1227,7 +1228,9 @@ Jupiter, R reaches furthest and B stops soonest.
 range in use is printed bottom-left of the panel and the current
 readings bottom-right. The vertical range never shrinks below 2°C, so
 a steady night reads as a flat line rather than being magnified into
-apparent swings.
+apparent swings. A device that is closed, or the EAF while its
+knob is turned by hand, leaves a gap rather than a line at 0°C. The
+whole night is in the **Focus and temperature window** (`Shift+T`).
 
 Both panels hide themselves if the window is too narrow to hold them
 without covering the target.
@@ -1451,6 +1454,53 @@ deliberately, to stop a mis-click starting a slew while imaging. That
 was a fair worry when it opened over the imaging controls; it now sits
 on a screen of its own, well away from anything you touch during a
 capture. Press `G` if you would rather have it shut.
+
+### The Focus and temperature window (`Shift+T`, 174.4)
+
+What focus follows, through the night. As the tube cools, focus walks;
+this window shows it walk, beside the temperatures that drive it and the
+air that explains the rest. It keeps a point every 10 seconds for 12
+hours, whether it is showing or not.
+
+**The header** is the part to read from across the room. First line: the
+focuser's temperature, the area's air (with where it came from and how
+old it is), **tube-air** (how far the tube is from the air), the dew
+point and how far below the air it is, humidity and cloud. It turns
+amber when the weather says dew risk is elevated. Second line: the focus
+position, the focuser's **trend** over the last hour, and **since
+autofocus**: how far the temperature has moved since the last run and how
+many steps the temperature model puts on that. Until the model has
+enough behind it (see **Focus against temperature**) that figure says
+"model not trusted yet".
+
+**Left, three lanes on one time axis:**
+
+- **FOCUS**: the focuser's position. Each autofocus run is a line marked
+  **AF** (dashed, **AF?**, if it failed), each keeper move **K**.
+- **TEMP**: the focuser (the bright line), the area's air, its dew point
+  (dashed), the camera sensor (dim: it warms itself, so it is no
+  thermometer), and a plugged-in temperature when there is one (dotted).
+- **RH** and cloud (dashed), 0 to 100%.
+
+**Right, focus against the focuser's temperature**, for the target and
+filter in use: every autofocus point, each night shifted onto the latest
+night's offset so they share one line (an SCT's focuser count moves
+between nights). Tonight's points are filled. The line is solid once the
+model is trusted, dashed before. The cross marks where focus is now, when
+tonight has a line. Under it, the model says its slope or why it has none.
+The chart is hidden when the window is narrower than 760 pixels.
+
+Reading it:
+
+- A tube still well above the air, or a fast trend, means the tube is
+  still settling: a focus set now will walk.
+- Humidity and cloud are context, not inputs. Dew on the corrector and
+  thin cloud both soften the image and can look like focus drift.
+- The EAF reads whole degrees, so the temperature line steps and the
+  trend is coarse. A closed device, or the EAF while its knob is turned
+  by hand, is a gap, never 0.
+
+`F11` fills the screen it is on, `Esc` closes it.
 
 ### The ADC alignment window (`Shift+A`, v1.2.6)
 

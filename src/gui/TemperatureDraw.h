@@ -26,11 +26,12 @@
 #include <windows.h>
 #include <d2d1.h>
 #include <dwrite.h>
+#include <cmath>
 #include <cwchar>
 
 namespace raduk::gui::temperature {
 
-struct Sample { float camC; float focC; };
+struct Sample { float camC; float focC; };   // NaN: no reading
 
 struct Brushes {
     ID2D1SolidColorBrush* cam  = nullptr;   // camera trace
@@ -60,19 +61,29 @@ inline void Draw(ID2D1RenderTarget* rt, IDWriteTextFormat* font,
         return;
     }
 
+    // 2026-12-12: a closed device is NaN (it plotted as 0 C), and so is
+    // the EAF's -273 while its motor is turned by hand. Neither counts
+    // toward the range, and the line breaks across them.
     float tMin = 999.0f, tMax = -999.0f;
     for (int i = 0; i < count; i++) {
         const Sample& s = samples[i];
-        if (s.camC < tMin) tMin = s.camC;
-        if (s.focC < tMin) tMin = s.focC;
-        if (s.camC > tMax) tMax = s.camC;
-        if (s.focC > tMax) tMax = s.focC;
+        for (float t : { s.camC, s.focC }) {
+            if (!std::isfinite(t)) continue;
+            if (t < tMin) tMin = t;
+            if (t > tMax) tMax = t;
+        }
+    }
+    if (tMax < tMin) {
+        if (font && br.dim)
+            rt->DrawText(L"TEMP  no reading", 16, font,
+                         D2D1::RectF(x, y, x + w, y + h), br.dim);
+        return;
     }
     float tRange = tMax - tMin;
     // Floor the span. Without it, a still night is magnified into
     // apparent chaos -- the sensors quantise to a tenth of a degree and
     // an auto-range would stretch that across the whole chart.
-    if (tRange < 2.0f) { tMin -= 1.0f; tRange = 2.0f; }
+    if (tRange < 2.0f) { tMin -= (2.0f - tRange) * 0.5f; tRange = 2.0f; }
 
     auto toY = [&](float t) -> float {
         return chartTop + chartH - 1.0f - ((t - tMin) / tRange) * (chartH - 2.0f);
@@ -91,6 +102,7 @@ inline void Draw(ID2D1RenderTarget* rt, IDWriteTextFormat* font,
         for (int i = 1; i < count; i++) {
             const float t0 = tr.isFoc ? samples[i-1].focC : samples[i-1].camC;
             const float t1 = tr.isFoc ? samples[i].focC   : samples[i].camC;
+            if (!std::isfinite(t0) || !std::isfinite(t1)) continue;
             rt->DrawLine(D2D1::Point2F(toX(i - 1), toY(t0)),
                          D2D1::Point2F(toX(i),     toY(t1)), tr.brush, traceWidth);
         }

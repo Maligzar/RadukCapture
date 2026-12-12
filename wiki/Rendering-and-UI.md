@@ -359,6 +359,7 @@ change — without it, 38 fps `SetWindowTextW` calls made the buttons flash.
 | Rig setup | `RigSetupDialog.h` | Observer bearing, keep-out wedge, wrap limit, filter picker — drawn as a plan so stored numbers can be checked against the actual garden |
 | Site | `SiteDialog.h` | Manual site entry |
 | Align helper | `AlignHelperDialog.h` | ["Point north" in terms of your landmarks](Mount-Control#align-helper) |
+| Focus and temperature | `TemperatureWindow.h` | `Shift+T`: focus position, temperatures, humidity and cloud on one night-long axis, and focus against temperature with the model's line. See [Autofocus](Autofocus#the-focus-and-temperature-window-shiftt) |
 
 ### Notification bar
 

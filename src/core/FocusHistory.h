@@ -45,6 +45,15 @@ struct Conditions {
     double seeing = NAN;          // the app's 0-10 figure
     double sharpnessPct = NAN;    // the live readout just before the sweep
     std::string rig;              // "hardware" | "emulator" (2026-12-12: both builds write one file)
+    // Phase 174.4: the air around the scope from the weather source, so a
+    // sweep's temperature is paired with the area's, and how settled the
+    // tube was (how far from the air, and the focuser's trend over the
+    // last hour). Context: the model fits focus to the focuser's reading.
+    double areaAirC = NAN, areaDewPointC = NAN, areaHumidityPct = NAN, areaCloudPct = NAN;
+    std::string weatherSource;    // "internal" | "leoben"; empty when no fresh reading
+    double weatherAgeS = NAN;
+    double tubeMinusAirC = NAN;   // focuser less area air
+    double focuserRateCPerH = NAN;
 };
 
 struct Sweep {
@@ -125,7 +134,12 @@ inline std::string ConditionsJson(const Conditions& c) {
            ",\"focuser_temp_c\":" + Num(c.focuserTempC) + ",\"sensor_temp_c\":" + Num(c.sensorTempC) +
            ",\"alt_deg\":" + Num(c.altDeg) + ",\"seeing\":" + Num(c.seeing) +
            ",\"sharpness_pct\":" + Num(c.sharpnessPct) +
-           (c.rig.empty() ? std::string() : ",\"rig\":" + Str(c.rig)) + "}";
+           (c.rig.empty() ? std::string() : ",\"rig\":" + Str(c.rig)) +
+           ",\"area_air_c\":" + Num(c.areaAirC) + ",\"area_dew_point_c\":" + Num(c.areaDewPointC) +
+           ",\"area_humidity_pct\":" + Num(c.areaHumidityPct) + ",\"area_cloud_pct\":" + Num(c.areaCloudPct) +
+           ",\"weather_source\":" + Str(c.weatherSource) + ",\"weather_age_s\":" + Num(c.weatherAgeS) +
+           ",\"tube_minus_air_c\":" + Num(c.tubeMinusAirC) +
+           ",\"focuser_rate_c_per_h\":" + Num(c.focuserRateCPerH, 2) + "}";
 }
 
 inline std::string SweepJson(const Sweep& s) {

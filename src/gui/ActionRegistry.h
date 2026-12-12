@@ -68,7 +68,7 @@ inline const std::vector<Action>& All() {
         {"skymap2",     "Second sky map",           "chart map control screen",             "Shift+M",      'M', true,  false, 0, false},
         {"histogram",   "Histogram window",         "levels exposure clipping",             "Shift+H",      'H', true,  false, 0, false},
         {"sharpness",   "Sharpness window",         "seeing quality focus graph",           "Shift+Q",      'Q', true,  false, 0, false},
-        {"temperature", "Temperature window",       "sensor focuser heat dew",              "Shift+T",      'T', true,  false, 0, false},
+        {"temperature", "Focus and temperature window", "sensor focuser heat dew humidity cloud air drift", "Shift+T",      'T', true,  false, 0, false},
         {"status",      "Status window",            "sky altitude airmass weather",         "Shift+D",      'D', true,  false, 0, false},
         {"weather",     "Weather window",           "cloud wind dew seeing forecast refresh", "Shift+W", 'W', true, false, 0, false},
         {"report",      "Report a problem or a test result", "troubleshoot bug issue feedback send help confirm test", "Ctrl+Shift+R", 'R', true, true, 0, false},
