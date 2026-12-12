@@ -13,6 +13,13 @@ on:
 permissions:
   contents: read
 
+# 2026-12-12: a new push to a pull request cancels that PR's run still in
+# progress, so an outdated two-hour run never holds a runner. Runs on
+# master are never cancelled: each one is the record for its commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   windows:
     runs-on: windows-latest
