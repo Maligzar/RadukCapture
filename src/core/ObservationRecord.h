@@ -138,8 +138,10 @@ struct ObservationRecord {
     // Phase 143: what a measurer needs. The filter fitted (rig.ini); the
     // central meridian longitudes at the middle of the run, for Jupiter
     // (Systems I, II and III, phase 137; Saturn not yet); and whether the
-    // PC clock was checked against a time server for this run (1 yes and
-    // within 0.05 s, 0 checked and not, -1 not checked) with the offset.
+    // PC clock was checked against a time server for this run (1 the offset
+    // measured to within 0.05 s, 0 measured less well, -1 not checked) with
+    // the offset. 2026-12-11: from the session's clock check for every run,
+    // not only a mutual event's (net/Sntp.h StampFor).
     std::string filter;
     double      cmSysIDeg   = kObsUnknown;
     double      cmSysIIDeg  = kObsUnknown;
@@ -403,10 +405,13 @@ inline std::string SubmissionSheetHeader() {
     return "# RadukCapture submission sheet - one line per capture, tab separated\n"
            "# Times are UTC at the middle of the run. CM: Jupiter central meridian\n"
            "# longitudes (System I, II, III), blank for other targets. clock: yes =\n"
-           "# checked against a time server within 0.05 s, no = checked and not,\n"
-           "# blank = not checked. PVOL2's own form was not checked against this list.\n"
+           "# the PC clock's offset from UTC was measured to within 0.05 s, no =\n"
+           "# measured less well, blank = not checked. clock_offset_s is that offset,\n"
+           "# UTC minus the PC clock (add it to a time here to get UTC). mid_utc is\n"
+           "# to the second; the SER's own frame stamps are finer. PVOL2's own form\n"
+           "# was not checked against this list.\n"
            "file\ttarget\tmid_utc\tduration_s\tframes\tcm1\tcm2\tcm3\ttelescope\tcamera\t"
-           "filter\tsite_lat\tsite_lon\tclock\n";
+           "filter\tsite_lat\tsite_lon\tclock\tclock_offset_s\n";
 }
 inline std::string SubmissionSheetLine(const ObservationRecord& r, const char* telescope,
                                        const char* camera) {
@@ -422,6 +427,9 @@ inline std::string SubmissionSheetLine(const ObservationRecord& r, const char* t
     o += std::string(telescope) + "\t" + camera + "\t" + obs_detail::Clean(r.filter) + "\t";
     o += num(r.siteLatDeg, 4) + "\t" + num(r.siteLonDeg, 4) + "\t";
     o += r.clockConfirmed == 1 ? "yes" : r.clockConfirmed == 0 ? "no" : "";
+    // 2026-12-11: the offset itself. "yes" says it was measured well, not
+    // that it was small, so without it the sheet could not be corrected.
+    o += "\t" + (r.clockConfirmed >= 0 && ObsKnown(r.clockOffsetMs) ? num(r.clockOffsetMs / 1000.0, 3) : std::string());
     return o + "\n";
 }
 

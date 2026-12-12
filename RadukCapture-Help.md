@@ -1881,10 +1881,10 @@ If the full-sensor RAW8 rate is above what the disk can write (this PC's disk me
 - **The observation record** (`_observation.txt`) and **the FITS header** also carry:
   - the filter (`filter`, `FILTER`, from `FilterName`);
   - Jupiter's central meridians at mid-run (`cm_sys1_deg` to `cm_sys3_deg`, `CMSYS1` to `CMSYS3`);
-  - whether the PC clock was checked (`clock_confirmed`, `clock_offset_ms`, `CLOCKOK`, `CLOCKOFF`), which only a mutual-event recording does;
+  - whether the PC clock was checked (`clock_confirmed`, `clock_offset_ms`, `CLOCKOK`, `CLOCKOFF`), from the check the app makes at start and every 30 minutes (a mutual event checks just before it too);
   - what was on the disc as the run started (`jupiter_disc`, `JUPDISC`).
 - **`detect_jupiter_<date>.txt`** in the capture folder lists each Jupiter Light run, with its start and length, for DeTeCt's impact-flash search. Run DeTeCt over the folder yourself. The log keeps the night's Jupiter minutes: empty hours count toward the impact statistics too.
-- **`submission_<date>.txt`** gets one line per Light run with what a measurer or an archive asks for: the file, target, mid-run UTC, length, frames, meridians, telescope, camera, filter, site and clock.
+- **`submission_<date>.txt`** gets one line per Light run with what a measurer or an archive asks for: the file, target, mid-run UTC, length, frames, meridians, telescope, camera, filter, site and clock. The clock comes from the check the app makes against `TimeServer` at start and every 30 minutes: `yes` means the offset was measured to within 0.05 s, `clock_offset_s` is that offset (UTC minus the PC clock), and a blank means no check under 45 minutes old.
 
 ---
 

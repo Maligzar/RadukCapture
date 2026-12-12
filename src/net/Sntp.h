@@ -124,6 +124,35 @@ inline bool Confirmed(const Sample& s) {
     return s.ok && s.UncertaintySec() < kConfirmedUncertaintySec;
 }
 
+// 2026-12-11: the clock check for every recording, not only a mutual
+// event's. The app checks the clock when it starts and every
+// kSessionCheckEverySec after; a recording carries the latest result
+// while it is no older than kSessionCheckMaxAgeSec. A recording with no
+// check that young, or whose check failed, says the clock was not
+// checked (-1, a blank on the submission sheet), which is the truth.
+inline constexpr double kSessionCheckEverySec  = 30.0 * 60.0;
+inline constexpr double kSessionCheckMaxAgeSec = 45.0 * 60.0;
+inline constexpr double kSessionCheckRetrySec  = 5.0 * 60.0;   // after a failed check
+
+struct LastCheck {
+    bool   have = false;    // a check has finished
+    Sample sample;
+    double atUnix = 0;      // the PC clock when it finished
+};
+
+// What a recording starting at nowUnix says about its clock: 1 confirmed
+// (the offset known to within kConfirmedUncertaintySec), 0 measured but
+// not that well, -1 not checked (no check, a failed one, or one older
+// than maxAgeSec or dated in the future). offsetMs is set when the
+// answer is 0 or 1, and left alone otherwise.
+inline int StampFor(const LastCheck& c, double nowUnix, double maxAgeSec, double& offsetMs) {
+    if (!c.have || !c.sample.ok) return -1;
+    const double age = nowUnix - c.atUnix;
+    if (age < -1.0 || age > maxAgeSec) return -1;   // a second of slack for a clock step
+    offsetMs = c.sample.offsetSec * 1000.0;
+    return Confirmed(c.sample) ? 1 : 0;
+}
+
 // "PC clock 0.231 s behind UTC (+/- 0.012 s, stratum 2)"
 inline std::string Describe(const Sample& s) {
     if (!s.ok) return "clock not checked: " + s.why;
