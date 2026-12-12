@@ -43,6 +43,7 @@
 #include <functional>
 
 #include "Version.h"
+#include "core/BitDepthAdvice.h"
 #include "core/DeviceFactory.h"
 #include "core/RingBuffer.h"
 #include "core/FocusVerdict.h"
@@ -1189,6 +1190,11 @@ static int RunApp(bool useEmulator) {
     // first) placed the new crop at the wrong sensor position.
     // The ASI SDK centres a ROI when no start position is set; seed to match.
     bool followGaveUp = false;   // Phase 107: until the button is pressed again
+    // 2026-12-12: where the target sits inside a box waiting to be
+    // applied (frame pixels), and which sensor edges have been said.
+    struct { bool valid = false; float x = 0.f, y = 0.f; } boxCentre;
+    raduk::core::RoiEdgeWatch followEdge;
+    raduk::core::FollowHandoff followHandoff;   // 2026-12-12: the warm handoff
     raduk::core::RoiFollowLink::Mode followMode =
         raduk::core::RoiFollowLink::Mode::Unknown;   // Phase 109: what was last logged
     int roiStartX = ((cam.MaxWidth()  - roiWidth)  / 2 / 8) * 8;
@@ -2127,9 +2133,13 @@ static int RunApp(bool useEmulator) {
 
     // ── Control panel ──────────────────────────────────────────
     ControlPanel controls;
+    // The mount is the MountProxy, always: a mount connected later through
+    // [HW] swaps the proxy's backend, so ESC and the panel's STOP reach it.
+    // A null here (when the mount was not connected at startup) left them
+    // stopping nothing for the rest of the session.
     controls.Create(window.Handle(), &cam,
                     focuser.IsOpen()    ? &focuser : nullptr,
-                    mount && mount->IsConnected() ? mount : nullptr);
+                    mount);
     controls.SnapToMainWindow();
 
     // ── Phase 197.0: USB telemetry ────────────────────────────
@@ -3193,6 +3203,77 @@ static int RunApp(bool useEmulator) {
         { "skyrun",      [&](bool v){ v ? skyRunWindow.Show()   : skyRunWindow.Hide(); } },
         { "weather",     [&](bool v){ v ? weatherWindow.Show()  : weatherWindow.Hide(); } },
     };
+
+    // ── The saved full-screen state ───────────────────────────
+    //
+    // The owner, 2026-12-12: "Saving windows has been bugged for a
+    // while. They are not retaining their full screen assignments
+    // after saving."
+    //
+    // Every window here goes full screen with its own F11, a borderless
+    // SetWindowPos over its monitor rather than a maximise, and the
+    // layout capture only ever asked IsZoomed. So a full-screen window
+    // was saved as a plain window the size of its screen, and came back
+    // with a caption and a frame -- and with no smaller size for F11 to
+    // return to, because the saved rect was the screen.
+    //
+    // Each entry says whether the window is filling its screen now,
+    // whether a save should record it as full screen, the rectangle it
+    // has when it is not, and how to set it. The audience screens
+    // (share, objectpanel) fill on Show() by themselves, so for a closed
+    // one "full screen" is what it will do when opened, and setting it
+    // takes no focus and shows no hint.
+    struct FullscreenOps {
+        HWND                      hwnd = nullptr;
+        std::function<bool()>     isFull;
+        std::function<bool()>     saveAsFull;
+        std::function<RECT()>     windowed;
+        std::function<void(bool)> set;
+    };
+    auto plainFull = [](auto& w) {
+        return FullscreenOps{
+            w.Handle(),
+            [&w]() { return w.IsFullscreen(); },
+            [&w]() { return w.IsFullscreen(); },
+            [&w]() { return w.WindowedRect(); },
+            // A hidden window cannot go full screen without being shown:
+            // ToggleFullscreen sets WS_VISIBLE in the style. It opens
+            // windowed, at the saved size, and F11 fills it from there.
+            [&w](bool on) {
+                if (IsWindowVisible(w.Handle()) && w.IsFullscreen() != on)
+                    w.ToggleFullscreen();
+            } };
+    };
+    auto audienceFull = [](auto& w) {
+        return FullscreenOps{
+            w.Handle(),
+            [&w]() { return w.IsFullscreen(); },
+            [&w]() { return w.IsVisible() ? w.IsFullscreen() : w.WantsFullscreen(); },
+            [&w]() { return w.WindowedRect(); },
+            [&w](bool on) { w.SetFullscreen(on); } };
+    };
+    const std::vector<std::pair<const char*, FullscreenOps>> kFullscreen = {
+        { "main",        plainFull(window)         },
+        { "skymap",      plainFull(skyMap)         },
+        { "skymap2",     plainFull(skyMap2)        },
+        { "histogram",   plainFull(histWindow)     },
+        { "sharpness",   plainFull(sharpWindow)    },
+        { "temperature", plainFull(tempWindow)     },
+        { "status",      plainFull(statusWindow)   },
+        { "adcalign",    plainFull(adcAlignWindow) },
+        { "share",       audienceFull(shareView)   },
+        { "objectpanel", audienceFull(objectPanel) },
+    };
+    const raduk::gui::WorkspaceLayout::FullscreenQuery fullscreenOf =
+        [&](const char* role, RECT* windowed) -> bool {
+            for (const auto& [r, ops] : kFullscreen) {
+                if (strcmp(r, role) != 0) continue;
+                if (!ops.saveAsFull()) return false;
+                if (windowed) *windowed = ops.windowed();
+                return true;
+            }
+            return false;
+        };
     //
     // A named lambda because it has to run twice. The first pass has to
     // precede Place for the maximise ordering; but startup carries on
@@ -3224,8 +3305,41 @@ static int RunApp(bool useEmulator) {
     };
     s_restoredAnyPanel = applySavedPanelState("startup");
 
+    // Full screen is applied AROUND Place, not by it. A window the file
+    // has a full-screen opinion about is first put back in a frame --
+    // the share view, for one, has just filled whichever screen it was
+    // created on -- so Place moves an ordinary window to its saved
+    // windowed rectangle on its saved screen. Then each window asked
+    // for full screen fills the screen it is now on, which is that one,
+    // and keeps the windowed rectangle for F11 to come back to.
+    //
+    // Only where the file has an opinion: an older layout, or a role it
+    // does not mention, leaves every window's own default exactly as it
+    // was before this existed.
+    using FullState = raduk::gui::WorkspaceLayout::FullState;
+    for (const auto& [role, ops] : kFullscreen)
+        if (workspace.FullFor(role) != FullState::Unknown && ops.isFull())
+            ops.set(false);
+
     for (const auto& [role, hwnd] : kPlacedWindows)
         workspace.Place(role, hwnd);
+
+    bool s_restoredAnyFull = false;
+    for (const auto& [role, ops] : kFullscreen) {
+        const FullState fs = workspace.FullFor(role);
+        if (fs == FullState::Unknown) continue;
+        const bool full = (fs == FullState::Fullscreen);
+        ops.set(full);
+        if (!full) continue;
+        if (ops.isFull()) {
+            s_restoredAnyFull = true;
+            Log("[LAYOUT] %s: restored full screen\n", role);
+        } else if (ops.saveAsFull()) {
+            Log("[LAYOUT] %s: saved full screen, closed - fills its screen when opened\n", role);
+        } else {
+            Log("[LAYOUT] %s: saved full screen, closed - opens windowed at its saved place\n", role);
+        }
+    }
 
     // Phase 134.1: the operator panels that dock. The audience screens
     // (share, objectpanel) and the topmost tools stay out, by the owner's
@@ -3251,7 +3365,7 @@ static int RunApp(bool useEmulator) {
     // several in a row leaves whichever came last holding focus. After
     // Place, not before: placing a window can raise it too. The
     // control window is where the keyboard belongs.
-    if (s_restoredAnyPanel) SetForegroundWindow(window.Handle());
+    if (s_restoredAnyPanel || s_restoredAnyFull) SetForegroundWindow(window.Handle());
 
     if (!workspaceHadConfig && workspace.Save(kWorkspacePath))
         Log("[LAYOUT] wrote a starting %s\n", kWorkspacePath.c_str());
@@ -3290,6 +3404,35 @@ static int RunApp(bool useEmulator) {
     for (HWND h : ourWindows())
         SendMessageW(h, WM_CHANGEUISTATE, MAKEWPARAM(UIS_SET, UISF_HIDEFOCUS), 0);
 
+    // Turns since the windows were last put where the layout says (at
+    // startup and on a display change). The layout save winds this many
+    // turns back, so it records where each window LIVES -- the screen
+    // it was given -- rather than wherever the rotation has it this
+    // quarter hour. Without that, saving at the wrong moment shuffled
+    // the owner's screen assignments one or more places along.
+    int rotationTurns = 0;
+    auto rotationScreens = [&]() {
+        namespace rt = raduk::core::rotation;
+        std::vector<rt::Screen> screens;
+        for (const auto& m : workspace.Monitors()) {
+            rt::Screen sc;
+            sc.full = {m.full.left, m.full.top, m.full.right, m.full.bottom};
+            sc.work = {m.work.left, m.work.top, m.work.right, m.work.bottom};
+            sc.primary = m.primary;
+            screens.push_back(sc);
+        }
+        return screens;
+    };
+    auto mainWindowAsWin = [&]() {
+        raduk::core::rotation::Win w;
+        RECT r{};
+        GetWindowRect(window.Handle(), &r);
+        w.id = (intptr_t)window.Handle();
+        w.rect = {r.left, r.top, r.right, r.bottom};
+        w.zoomed = IsZoomed(window.Handle()) != 0;
+        w.excluded = true;
+        return w;
+    };
     // Ctrl+Shift+End records the arrangement as it stands. Drag the
     // windows where you want them, press it once, and that is what the
     // app opens with from then on. A generated default will never guess
@@ -3301,7 +3444,42 @@ static int RunApp(bool useEmulator) {
         // back now.
         const std::string groupFullRole = raduk::gui::panel_dock::GroupFullRole();
         raduk::gui::panel_dock::ExitGroupFull();
-        workspace.CaptureCurrent(kPlacedWindows);
+        workspace.CaptureCurrent(kPlacedWindows, fullscreenOf);
+
+        // Wind the burn-in rotation back before writing. The windows are
+        // rotationTurns screens along from where they live; what goes in
+        // the file is where they live, so the next start puts each one on
+        // the screen it was given, and the rotation carries on from there.
+        // Only the panel screens: the main screen never rotates.
+        if (rotationTurns != 0) {
+            namespace rt = raduk::core::rotation;
+            const auto screens = rotationScreens();
+            const auto ring = rt::PanelRing(screens, { mainWindowAsWin() });
+            const auto& mons = workspace.Monitors();
+            int wound = 0;
+            workspace.ForEachActive([&](const std::string& role,
+                                        raduk::gui::Placement& p) {
+                if (role == "main") return;
+                int cur = -1;
+                for (int i = 0; i < (int)mons.size(); ++i)
+                    if (mons[i].device == p.device && mons[i].id == p.id) { cur = i; break; }
+                if (cur < 0 || cur >= (int)screens.size()) return;
+                const int home = rt::ScreenAfter(ring, cur, -rotationTurns);
+                if (home == cur) return;
+                if (p.hasAbs) {
+                    const rt::Rect r = rt::TranslateRect(
+                        { p.abs.left, p.abs.top, p.abs.right, p.abs.bottom },
+                        screens[cur].work, screens[home].work);
+                    p.abs = { r.l, r.t, r.r, r.b };
+                }
+                p.device = mons[home].device;
+                p.id     = mons[home].id;
+                ++wound;
+            });
+            Log("[LAYOUT] the rotation is %d turn(s) along: %d window(s) saved on "
+                "their own screens, not where the rotation has them now\n",
+                rotationTurns, wound);
+        }
         const bool wrote = workspace.Save(kWorkspacePath);
 
         // 134.5: the dock and the group that was fullscreen, then that group
@@ -3553,34 +3731,58 @@ static int RunApp(bool useEmulator) {
     };
     auto rotateScreens = [&]() {
         namespace rt = raduk::core::rotation;
-        std::vector<rt::Screen> screens;
-        for (const auto& m : workspace.Monitors()) {
-            rt::Screen sc;
-            sc.full = {m.full.left, m.full.top, m.full.right, m.full.bottom};
-            sc.work = {m.work.left, m.work.top, m.work.right, m.work.bottom};
-            sc.primary = m.primary;
-            screens.push_back(sc);
-        }
+        const std::vector<rt::Screen> screens = rotationScreens();
         std::vector<rt::Win> wins;
         for (HWND h : ourWindows()) {
+            if (h == window.Handle()) { wins.push_back(mainWindowAsWin()); continue; }
             RECT r{};
             if (!GetWindowRect(h, &r)) continue;
             rt::Win w;
             w.id = (intptr_t)h;
             w.rect = {r.left, r.top, r.right, r.bottom};
             w.zoomed = IsZoomed(h) != 0;
-            w.visible = IsWindowVisible(h) && !IsIconic(h);
-            w.excluded = (h == window.Handle());
+            w.visible = IsWindowVisible(h) != 0;
+            // Hidden panels move with their screen, so one closed now
+            // opens beside its neighbours. Not a minimised one, and not
+            // a hidden maximised one: moving those means showing them.
+            w.stay = IsIconic(h) || (!w.visible && w.zoomed);
             wins.push_back(w);
         }
         const auto moves = rt::PlanRotation(screens, wins);
         if (moves.empty()) return;
         // Moving a maximised window means restoring and maximising it
-        // again, which activates it: give the focus back afterwards.
+        // again, which activates it, and a panel's own F11 takes the
+        // keyboard: give the focus back afterwards.
         const HWND fg = GetForegroundWindow();
+        const HWND focus = GetFocus();
+        int full = 0, plain = 0;
         for (const auto& mv : moves) {
             const HWND h = (HWND)mv.id;
             const int tw = (int)(mv.target.r - mv.target.l), th = (int)(mv.target.b - mv.target.t);
+
+            // A window in its own full screen goes the long way round:
+            // out of full screen, its WINDOWED rect moved to the new
+            // screen, then full screen again there. Moving the
+            // borderless rect alone left it believing it belonged on the
+            // old screen, so F11 sent it back there -- its condition was
+            // not kept. This way F11 gives its own window on the screen
+            // it is on.
+            const FullscreenOps* ops = nullptr;
+            for (const auto& [role, o] : kFullscreen)
+                if (o.hwnd == h) { ops = &o; break; }
+            if (ops && IsWindowVisible(h) && ops->isFull()) {
+                ops->set(false);
+                RECT wr{};
+                GetWindowRect(h, &wr);
+                const rt::Rect moved = rt::TranslateRect({wr.left, wr.top, wr.right, wr.bottom},
+                                                         screens[mv.from].work, screens[mv.to].work);
+                SetWindowPos(h, nullptr, (int)moved.l, (int)moved.t,
+                             (int)(moved.r - moved.l), (int)(moved.b - moved.t),
+                             SWP_NOZORDER | SWP_NOACTIVATE);
+                ops->set(true);
+                ++full;
+                continue;
+            }
             if (mv.fill == rt::Fill::Maximized) {
                 ShowWindow(h, SW_SHOWNOACTIVATE);   // restored, so it can move
                 SetWindowPos(h, nullptr, (int)mv.target.l, (int)mv.target.t, tw, th,
@@ -3590,9 +3792,13 @@ static int RunApp(bool useEmulator) {
                 SetWindowPos(h, nullptr, (int)mv.target.l, (int)mv.target.t, tw, th,
                              SWP_NOZORDER | SWP_NOACTIVATE);
             }
+            if (mv.fill == rt::Fill::None) ++plain; else ++full;
         }
         if (fg && IsWindow(fg)) SetForegroundWindow(fg);
-        Log("[SCREENS] burn-in rotation: %d full-screen window(s) moved one screen along\n", (int)moves.size());
+        if (focus && IsWindow(focus)) SetFocus(focus);
+        ++rotationTurns;
+        Log("[SCREENS] burn-in rotation: panel screens moved one along "
+            "(%d full-screen, %d ordinary window(s); turn %d)\n", full, plain, rotationTurns);
     };
     if (screenRotation.Enabled())
         Log("[SCREENS] full-screen windows rotate every %d min (rig.ini ScreenRotateMinutes; 0 = off)\n",
@@ -3614,9 +3820,26 @@ static int RunApp(bool useEmulator) {
         // The layout puts every window back where it is saved: the
         // burn-in rotation starts its period again from here.
         screenRotation.Restart(steadySec());
+        rotationTurns = 0;    // Place below puts every window home
+
+        // A full-screen window's saved rectangle is its WINDOWED one
+        // now, so placing it while it fills a screen would shrink it to
+        // that size and leave it borderless. Take it out of full screen,
+        // place it, and fill the screen it lands on -- its saved one.
+        std::vector<const FullscreenOps*> refill;
+        for (const auto& [role, ops] : kFullscreen) {
+            if (!ops.hwnd || !IsWindowVisible(ops.hwnd) || !ops.isFull()) continue;
+            ops.set(false);
+            refill.push_back(&ops);
+        }
 
         for (const auto& [role, hwnd] : kPlacedWindows)
             workspace.Place(role, hwnd);
+
+        for (const FullscreenOps* ops : refill) ops->set(true);
+        if (!refill.empty())
+            Log("[LAYOUT] display change: %d full-screen window(s) re-filled\n",
+                (int)refill.size());
 
         // Anything still unreachable goes home. Place() already clamps
         // to a live screen, so this should find nothing -- but "should"
@@ -4943,10 +5166,27 @@ static int RunApp(bool useEmulator) {
 
     // startX/startY arrive ROI-RELATIVE (PreviewRenderer computes them
     // within the currently displayed frame) -- convert to sensor-absolute.
+    // 2026-12-12, the owner: "When I draw a box around a centoid, that
+    // should become the ROI and area of focus." The box is centred on
+    // the target inside it, measured by the render loop on the frame the
+    // box was drawn on (boxCentre), so the new ROI holds the target in
+    // its middle however roughly the box was drawn, and the analyser and
+    // AUTO FOCUS, which measure the whole frame, measure that target.
+    // A box with nothing bright in it keeps its own centre.
     preview.SetROIChangeCallback([&](int newW, int newH, int startX, int startY) {
-        applyFormat(newW, newH, roiBits,
-                    roiStartX + startX + newW / 2,
-                    roiStartY + startY + newH / 2, "dragged box");
+        int cx = roiStartX + startX + newW / 2;
+        int cy = roiStartY + startY + newH / 2;
+        const char* why = "dragged box";
+        if (boxCentre.valid && (newW < cam.MaxWidth() || newH < cam.MaxHeight())) {
+            cx = roiStartX + (int)std::lround(boxCentre.x);
+            cy = roiStartY + (int)std::lround(boxCentre.y);
+            why = "dragged box, centred on the target";
+            Log("[ROI] box centred on the target at sensor (%d,%d), not the box's centre (%d,%d)\n",
+                cx, cy, roiStartX + startX + newW / 2, roiStartY + startY + newH / 2);
+        }
+        boxCentre.valid = false;
+        followEdge.Reset();
+        applyFormat(newW, newH, roiBits, cx, cy, why);
     });
 
     // ── Phase 85: fill in the profile hooks ───────────────────
@@ -7809,6 +8049,13 @@ static int RunApp(bool useEmulator) {
         tputTest.Stop("emergency stop");  // phase 146.4
         nightPlan.Stop("emergency stop"); // phase 163
         park.Unpark("emergency stop");    // phase 156.2a: cancels a park slew
+        // 2026-12-12: the survey and the mosaic issue their own GoTos from a
+        // sequencer, so stopping the axes alone let the next GoTo start.
+        gotoPanel.AbortSurvey();
+        if (gotoPanel.MosaicRunning()) {
+            gotoPanel.AbortMosaic();
+            Log("[MOSAIC] stopped by the emergency stop\n");
+        }
         skyRun.Abort("emergency stop", core.Clock().Now());   // and the run, without a park
         if (capturer.IsRecording()) {
             capturer.StopRecording(false);  // emergency stop - do not auto-stack
@@ -8852,9 +9099,9 @@ static int RunApp(bool useEmulator) {
     //
     // The same chord does both, so whoever started an eight-minute
     // unattended sequence does not have to find a different key under
-    // pressure. Escape remains the emergency stop for the mount
-    // itself and is untouched: this stops the SEQUENCE, that stops
-    // the motion.
+    // pressure. Escape, the emergency stop, ends the mosaic too (since
+    // 2026-12-12) and stops the motion; this chord ends only the
+    // sequence.
     window.SetMosaicToggleHandler([&]() {
         if (gotoPanel.MosaicRunning()) {
             gotoPanel.AbortMosaic();
@@ -9438,17 +9685,45 @@ static int RunApp(bool useEmulator) {
                                 L"but no browser opened it");
         }
     });
-    toolbar.SetFollowOn(raduk::core::RigConfig::Get().roiFollow);
-    toolbar.SetFollowCallback([&]() {
+    // 2026-12-12: FOLLOW now steps through who centres the planet while
+    // PLANET LOCK is locked: off, FOLLOW (the mount, the default), AUTO
+    // (the window takes over high in the sky, a warm handoff), WIN (the
+    // mount gets no corrections), and off again.
+    {
         auto& rig = raduk::core::RigConfig::Get();
-        rig.roiFollow = !rig.roiFollow;
+        followHandoff.SetMode(raduk::core::ParseFollowHandoff(rig.roiFollowHandoff.c_str()));
+        followHandoff.SetHighAltitude(rig.roiFollowHighAltDeg);
+        if (!rig.roiFollow) followHandoff.SetMode(raduk::core::FollowHandoffMode::Center);
+        toolbar.SetFollowOn(rig.roiFollow, (int)followHandoff.Mode());
+    }
+    toolbar.SetFollowCallback([&]() {
+        using HM = raduk::core::FollowHandoffMode;
+        auto& rig = raduk::core::RigConfig::Get();
+        const HM was = followHandoff.Mode();
+        HM next = HM::Center;
+        if (!rig.roiFollow)            { rig.roiFollow = true;  next = HM::Center; }
+        else if (was == HM::Center)    next = HM::Auto;
+        else if (was == HM::Auto)      next = HM::Window;
+        else                           { rig.roiFollow = false; next = HM::Center; }
+        rig.roiFollowHandoff = raduk::core::FollowHandoffName(next);
         rig.SaveRoiFollow();
+        followHandoff.SetMode(next);
         followGaveUp = false;
         if (!roiFollow.Armed()) roiFollow.Reset();
-        toolbar.SetFollowOn(rig.roiFollow);
-        notifBar.NotifyInfo(rig.roiFollow
-            ? L"ROI following on - it runs once the planet is locked on a crop"
-            : L"ROI following off");
+        toolbar.SetFollowOn(rig.roiFollow, (int)next);
+        Log("[FOLLOW] %s, centring: %s\n", rig.roiFollow ? "on" : "off",
+            raduk::core::FollowHandoffName(next));
+        if (!rig.roiFollow)
+            notifBar.NotifyInfo(L"ROI following off");
+        else if (next == HM::Center)
+            notifBar.NotifyInfo(L"ROI following on - on a crop it holds the planet, "
+                                L"and PLANET LOCK centres it with the mount");
+        else if (next == HM::Auto)
+            notifBar.NotifyInfo(L"ROI following AUTO - high in the sky, or when the mount "
+                                L"cannot centre it, the window takes over smoothly");
+        else
+            notifBar.NotifyInfo(L"ROI following WIN - the window holds the planet and "
+                                L"PLANET LOCK stops correcting the mount");
     });
     toolbar.SetDerotStop(raduk::core::RigConfig::Get().derotationStop);
     toolbar.SetDerotCallback([&]() {
@@ -10972,7 +11247,7 @@ static int RunApp(bool useEmulator) {
                     // A stop ends guiding too: otherwise the guider's next
                     // rate command restarts the axes half a second later.
                     if (tracker.Stage() != raduk::core::AcquisitionStage::Off) tracker.Reset();
-                    mount->StopSlew(0); mount->StopSlew(1);
+                    mount->StopAll();   // cancels a hand-control GoTo too
                     Log("[WS] Remote mount_stop\n");
                 }
             } else if (rc.cmd == "jog") {
@@ -11942,13 +12217,40 @@ static int RunApp(bool useEmulator) {
                         lastAnalysis.sharpnessPct, lastAnalysis.highlightDN);
         }
 
-        // Phase 107: following runs only while LOCKED, on a crop.
-        // Calibration measures how the image moves, so a moving window
-        // would corrupt it, and a full-sensor frame has nowhere to go.
+        // Phase 107: following runs on a crop, while LOCKED or, since
+        // 2026-12-12, with PLANET LOCK off. Never while PLANET LOCK is
+        // searching, calibrating or centring: calibration measures how
+        // the image moves, so a moving window would corrupt it, and a
+        // full-sensor frame has nowhere to go.
+        //
+        // With PLANET LOCK off nothing re-centres the mount: the window
+        // takes all of the drift, which is what the owner asked for when
+        // the mount struggles to hold a target high in the sky ("Instead
+        // of centering, we adjust the center"). Only a disc, because a
+        // surface patch could be the Moon map's next tile arriving, and
+        // not under a routine that moves the mount itself.
         {
+            const auto stg = tracker.Stage();
+            const bool offStage = stg == raduk::core::AcquisitionStage::Off;
+            // HOME's drive holds homeMx across serial reads, so the render
+            // loop only tries it, and keeps the last answer when busy.
+            static bool s_homeMoving = false;
+            if (offStage) {
+                std::unique_lock<std::mutex> lk(homeMx, std::try_to_lock);
+                if (lk.owns_lock()) s_homeMoving = homeCtl.moving();
+            }
+            const bool homeMoving = s_homeMoving;
+            const bool offOk = offStage && !homeMoving &&
+                               !moonMap.runner.Running() &&
+                               !raduk::app::SkyRunActive(skyRun.phase()) &&
+                               !(roiFollow.Armed() &&
+                                 roiFollow.CurrentMode() == raduk::core::RoiFollowLink::Mode::Surface) &&
+                               (roiFollow.Armed() ||
+                                (lastAnalysis.valid && lastAnalysis.centroidValid &&
+                                 !lastAnalysis.surfaceTracked));
             const bool want = raduk::core::RigConfig::Get().roiFollow &&
                               !followGaveUp && cam.IsOpen() &&
-                              tracker.Stage() == raduk::core::AcquisitionStage::Locked &&
+                              (stg == raduk::core::AcquisitionStage::Locked || offOk) &&
                               (roiWidth < cam.MaxWidth() || roiHeight < cam.MaxHeight());
             if (roiFollow.Armed()) {
                 roiStartX = roiFollow.OriginX();
@@ -11960,7 +12262,12 @@ static int RunApp(bool useEmulator) {
                 Log("[FOLLOW] armed at (%d,%d) on %dx%d\n",
                     roiStartX, roiStartY, roiWidth, roiHeight);
             } else if (!want && roiFollow.Armed()) {
+                // The window stays where it went and becomes the origin,
+                // so the offset PLANET LOCK was given drops to zero: a
+                // step in what it sees, which must not read as a runaway.
+                const bool hadOffset = roiFollow.OffsetX() != 0 || roiFollow.OffsetY() != 0;
                 roiFollow.Disarm();
+                if (hadOffset && tracker.IsRunning()) tracker.NotifyFrameChanged();
                 const auto s = roiFollow.Snapshot();
                 Log("[FOLLOW] stopped: %d moves, %d landed, slowest %d frames\n",
                     s.Moves(), s.Landed(), s.MaxLandingFrames());
@@ -11977,6 +12284,65 @@ static int RunApp(bool useEmulator) {
                     notifBar.NotifyInfo(L"Following the surface - the target fills the frame");
                 } else if (mode == raduk::core::RoiFollowLink::Mode::Disc) {
                     Log("[FOLLOW] following the disc\n");
+                }
+            }
+            // 2026-12-12: the window is running out of sensor. Only the
+            // mount can bring the target back from there, so say which
+            // edge before the target is lost, once a minute at most.
+            {
+                const int edge = followEdge.Step(roiFollow.EdgeMask(),
+                    std::chrono::duration<double>(
+                        std::chrono::steady_clock::now().time_since_epoch()).count());
+                // Locked, and not window-only, PLANET LOCK brings it back
+                // itself (AUTO hands the centring back to the mount below).
+                const bool mountBrings = stg == raduk::core::AcquisitionStage::Locked &&
+                    followHandoff.Mode() != raduk::core::FollowHandoffMode::Window;
+                if (edge) {
+                    const char* where = raduk::core::RoiEdgeWatch::Words(edge);
+                    Log("[FOLLOW] near the sensor's %s edge at (%d,%d) - %s\n",
+                        where, roiFollow.OriginX(), roiFollow.OriginY(),
+                        mountBrings ? "PLANET LOCK centres it" : "nudge the mount");
+                    slog.Mount("ROI following: near the sensor's %s edge, %s", where,
+                               mountBrings ? "PLANET LOCK centres it" : "nudge the mount");
+                    if (mountBrings)
+                        notifBar.NotifyInfo(L"The target is near the sensor's " +
+                                            raduk::core::ToWide(where) +
+                                            L" edge - PLANET LOCK is bringing it back to the middle");
+                    else
+                        notifBar.NotifyWarn(L"The target is near the sensor's " +
+                                            raduk::core::ToWide(where) +
+                                            L" edge - nudge the mount to bring it back to the middle");
+                }
+            }
+            // 2026-12-12: the warm handoff. Weight() scales the window's
+            // offset in what PLANET LOCK is fed below, and only ramps.
+            {
+                raduk::core::FollowHandoff::In hin;
+                hin.nowSec   = std::chrono::duration<double>(
+                    std::chrono::steady_clock::now().time_since_epoch()).count();
+                hin.armed    = roiFollow.Armed();
+                hin.locked   = stg == raduk::core::AcquisitionStage::Locked;
+                hin.edgeMask = roiFollow.EdgeMask();
+                hin.offsetPx = (float)std::hypot((double)roiFollow.OffsetX(),
+                                                 (double)roiFollow.OffsetY());
+                hin.frameW   = roiWidth;
+                hin.altDeg   = preview.MountAltitude();
+                const int ev = followHandoff.Step(hin);
+                if (ev && hin.armed && hin.locked) {
+                    const char* why = raduk::core::FollowHandoff::WhyWords(followHandoff.LastWhy());
+                    if (ev == raduk::core::FollowHandoff::kToWindow) {
+                        Log("[FOLLOW] handing the centring to the window: %s (alt %.1f)\n",
+                            why, hin.altDeg);
+                        slog.Mount("ROI following: the window takes over the centring, %s", why);
+                        notifBar.NotifyInfo(L"The window now holds the planet and the mount "
+                                            L"eases off - " + raduk::core::ToWide(why));
+                    } else {
+                        Log("[FOLLOW] handing the centring back to the mount: %s (alt %.1f)\n",
+                            why, hin.altDeg);
+                        slog.Mount("ROI following: the mount takes the centring back, %s", why);
+                        notifBar.NotifyInfo(L"PLANET LOCK is centring the planet with the mount "
+                                            L"again - " + raduk::core::ToWide(why));
+                    }
                 }
             }
             if (roiFollow.GaveUp() && !followGaveUp) {
@@ -12046,8 +12412,10 @@ static int RunApp(bool useEmulator) {
                     // Plus the window's offset, so the tracker sees the
                     // true error on the sensor and the mount keeps
                     // walking the window back towards home.
-                    tracker.SubmitCentroid(lastAnalysis.centroidX + roiFollow.OffsetX(),
-                                           lastAnalysis.centroidY + roiFollow.OffsetY(),
+                    // 2026-12-12: times the handoff's weight, 1 unless
+                    // AUTO or WIN has eased the mount off.
+                    tracker.SubmitCentroid(lastAnalysis.centroidX + followHandoff.Weight() * roiFollow.OffsetX(),
+                                           lastAnalysis.centroidY + followHandoff.Weight() * roiFollow.OffsetY(),
                                            lastAnalysis.width,
                                            lastAnalysis.height);
                 else
@@ -12117,6 +12485,24 @@ static int RunApp(bool useEmulator) {
             // rebuilds the buttons with plain labels, gets its active
             // markers back.
             toolbar.UpdateFormat(roiWidth, roiHeight, roiBits);
+
+            // 2026-12-12, the owner: warn when a planet is set to record in
+            // 16-bit, once when it starts and at each recording start; the
+            // setting is left as it is (BitDepthAdvice.h).
+            {
+                const TargetProfile* ap16 = profiles.Active();
+                const bool warn16 = raduk::core::SixteenBitPlanet(ap16 ? ap16->targetType : std::string(), roiBits);
+                toolbar.SetBitsCaution(warn16);
+                static raduk::core::SixteenBitWatch s_bits16;
+                const auto ev16 = s_bits16.Step(warn16, capturer.IsRecording());
+                if (ev16 != raduk::core::SixteenBitWatch::Event::None) {
+                    const std::string t16 = raduk::core::SixteenBitPlanetText();
+                    const bool atStart = ev16 == raduk::core::SixteenBitWatch::Event::RecordStart;
+                    Log("[FORMAT] %s: %s\n", atStart ? "recording started in 16-bit" : "16-bit on a planet", t16.c_str());
+                    slog.Capture("%s", atStart ? "Recording a planet in 16-bit" : "Planet set to 16-bit");
+                    notifBar.NotifyWarn(raduk::core::ToWide(t16));
+                }
+            }
 
             // Phase 50: Update AI session state every frame
             {
@@ -12395,6 +12781,20 @@ static int RunApp(bool useEmulator) {
         }
         preview.EndFrame();
         const auto tAfterEnd = PClock::now();
+        // 2026-12-12: a dragged box applies below, after the frame is
+        // back in the ring, so the target inside it is found now, on the
+        // frame it was drawn on.
+        {
+            int bx = 0, by = 0, bw = 0, bh = 0;
+            if (frame && frame->data && preview.PendingBox(bx, by, bw, bh) &&
+                (int)frame->width == roiWidth && (int)frame->height == roiHeight) {
+                float tx = 0.f, ty = 0.f;
+                boxCentre.valid = raduk::core::FastCentroidIn(
+                    frame->data, (int)frame->width, (int)frame->height,
+                    frame->bitDepth, 2, bx, by, bw, bh, tx, ty);
+                boxCentre.x = tx; boxCentre.y = ty;
+            }
+        }
         ring.ReleaseRead(frame);
 
         if (kPerfLog) {

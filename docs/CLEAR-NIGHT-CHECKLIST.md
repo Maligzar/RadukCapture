@@ -100,7 +100,10 @@ than 2×. Put the measured value in `rig.ini` either way.
 
 Derived from 2032 mm focal length and 2.0 µm pixels. The real figure
 depends on where the camera actually sits in the light path, and feeds
-the ADC figure, the drift readout and the overlay scales.
+the ADC figure, the drift readout and the overlay scales. The owner's train
+has a Celestron T-Adapter for 8" SCT (part #93644) in place of the stock
+visual back (noted 2026-12-12), so the true figure may differ slightly from
+the calculated one.
 
 **The app now reports this itself.** A solve knows the true field width, so
 it knows the true scale. Every successful solve logs the comparison, on all
@@ -110,7 +113,7 @@ did, so this instruction could not have worked from the `[GOTO]` button):
 ```
 [GOTO] Plate scale: solved 0.2061"/px vs rig.ini 0.2030"/px (1.53% out), focal length 2002 mm
 [GOTO] Plate scale: solved 0.2480"/px vs rig.ini 0.2030"/px (22.17% out), focal length 1663 mm
-       <- set PlateScaleArcsecPx to the solved value
+       <- set PlateScaleMeasuredArcsecPx to the solved value
 ```
 
 **Before the night: install ASTAP's D80 database** (added 2026-11-11). The
@@ -127,7 +130,9 @@ star. See `research_notes/Data-Sources-2026-11-11.md`, finding 2.
    moves with focus, so the number belongs to that position, and the log
    line does not carry it.
 3. Solve three different fields (`[GOTO]` → solve) and read the line each time.
-4. If they agree, put the figure in `PlateScaleArcsecPx`, restart, and solve
+4. If they agree, put the figure in `PlateScaleMeasuredArcsecPx` (not
+   `PlateScaleArcsecPx`, which is no longer read back once the measured key
+   is in rig.ini), restart, and solve
    once more: it should read close to 0%. If they disagree, do not change
    anything; a scale that moves between fields is a finding in itself.
 
@@ -902,6 +907,30 @@ cannot know is how any of it feels.
     should stay closed -- and opening one afterwards should put it
     where you left it rather than at a default. Positions were saved
     before and state was not; `Placement` had no field for it.
+
+87. **Full-screen windows stay full screen across a save** (2026-12-12,
+    not yet tested on the rig). Put two panels full screen with F11 on
+    two different screens (say the sky map and the share view), leave
+    one ordinary panel windowed, press Ctrl+Shift+End, quit, relaunch.
+    Both should come back filling the same screens, and F11 on each
+    should drop it to its earlier windowed size, not to a framed window
+    the size of the screen. The log should show `[LAYOUT] <role>:
+    restored full screen` for each. A layout saved before this fix has
+    no full-screen information, so save once more after updating.
+    Before this, save only asked whether a window was maximised, and F11
+    is not a maximise, so full screen was never written down.
+
+88. **The panel screens swap round, windows and all** (2026-12-12, not
+    yet tested on the rig). Set `rig.ini` `[Rig] ScreenRotateMinutes=1`
+    to watch it. Each minute everything on the four panel screens should
+    move one screen along: full-screen windows stay full screen, ordinary
+    ones keep their size and place, and nothing on the main screen moves.
+    F11 on a rotated full-screen panel should give its own window on the
+    screen it is on, not jump back to where it started. Then, a turn or
+    two in, press Ctrl+Shift+End, quit and relaunch: every window should
+    come back on the screen you gave it, and the log should say how many
+    turns along the rotation was when it saved. Put the interval back to
+    15 afterwards.
 
 ---
 
@@ -1724,8 +1753,66 @@ the bench already showed, so the night only has to confirm it. The plan is
     a jog on a second run: the mount must stop at once and not move
     again. Send a REPORT with the `[RIGCHECK]` lines and
     `field-results\<night>\rigcheck-<time>.json`.
+88. **The swing watch at the meridian** (202.1, added 2026-12-12, not yet
+    tested at the scope). Lock on a planet within 30 minutes of its
+    meridian, above 60 deg if you can. If the log shows `[GUIDE] alt swing
+    caught`, note the time and the held rate it gives; the altitude error
+    after that should step toward centre a few seconds apart and stay under
+    about 10" (50 px), with no abandon for 20 minutes. If no swing comes,
+    that is a pass too: say so. If the lock still gives up, send a REPORT
+    within a minute, with the `[GUIDE]` lines from the 5 minutes before.
 
-87. **AUTO FOCUS at each planet's standard exposure** (added 2026-12-12,
+89. **Every STOP ends a GoTo** (added 2026-12-12, not yet tested on
+    the mount). Daylight is fine with the scope capped, or do it at dusk.
+    Start a long GoTo (at least 90 degrees) and press Space while it
+    slews. Pass: the mount stops within a second or two and the log shows
+    `[SAFETY]` and no further GoTo. Repeat with Esc, with the mount
+    window's STOP, with the panel's mount STOP, and with Dash's STOP
+    (mount_stop). Then, with nothing slewing and tracking on, press Space
+    once: tracking must still be on afterwards (the hand control's
+    tracking display, or the app's tracking readout). Start a survey or a
+    mosaic and press Esc: it must end and not start its next GoTo. If the
+    mount was connected through [HW] after startup, repeat Esc once: it
+    must stop the mount too. Send a REPORT with the `[SAFETY]` lines.
+
+90. **A dragged box holds a planet with PLANET LOCK off** (added
+    2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
+    ideally above 70 degrees where the mount struggles. FULL, then drag a
+    box roughly around the planet, deliberately off-centre. Pass: two
+    seconds later the ROI is the box's size with the planet in its middle,
+    and the log says `[ROI] box centred on the target`. Turn `[FOLLOW]` on
+    with PLANET LOCK off: the log says `[FOLLOW] armed` and `following the
+    disc`, and the planet stays in the middle as it drifts, with no frames
+    dropped (watch the dropped count) and nothing sent to the mount. Leave
+    it until a notice names a sensor edge; note how many seconds the
+    planet had left before reaching the frame's edge (the `UNVERIFIED`
+    margin in `RoiFollower.h` is half a frame). Nudge the mount as asked
+    and check the window comes back off the edge. Then run AUTO FOCUS in
+    the box and check it focuses on the planet in it. Send a REPORT with
+    the `[ROI]` and `[FOLLOW]` lines, including `slowest N frames`.
+    The handoff (same night, PLANET LOCK locked on a crop). Press
+    `[FOLLOW]` until it reads `FOLLOW AUTO` (it steps FOLLOW, AUTO, WIN,
+    off), with the planet below 75 degrees, and check the log says
+    nothing is handed over (the owner's mount held Jupiter
+    perfectly at 65 degrees on 2026-12-12). Above 75 degrees, or with
+    `RoiFollowHighAltDeg` set just below tonight's altitude in `rig.ini`,
+    check `[FOLLOW] handing the centring to the window` and a smooth
+    image, then `back to the mount` when a sensor edge is named. Note
+    whether 75 degrees, the 30 s, five minutes and ten-second ramp suit
+    this mount. Press once more for `FOLLOW WIN`: over about ten seconds
+    the mount stops correcting and the planet stays in the middle with no
+    jump. Try `480`: Jupiter's whole disc must fit with room to spare.
+91. **A planet in 16-bit is pointed out** (added 2026-12-12, not yet
+    tested at the scope; the owner's request after every recording that
+    night went to disk as 16-bit). Choose a planet profile and press `16b`.
+    Pass: the button reads `16b!` and the bar says once that the planet is
+    set to 16-bit, with nothing changed. Start a short recording: the bar
+    says it again and the log has `[FORMAT] recording started in 16-bit`.
+    Press `8b`: the button reads `8b` lit and `16b` without the mark, and the
+    next recording says nothing. Note the frame rate in each format at your
+    usual crop, so the warning's "up to about twice" can be checked.
+
+92. **AUTO FOCUS at each planet's standard exposure** (added 2026-12-12,
     not yet sky tested). On a
     planet already roughly in focus, with tracking locked and AE on AUTO,
     press AUTO FOCUS. Watch for `[AF] exposure set to the target's

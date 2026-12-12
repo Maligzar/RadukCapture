@@ -132,7 +132,7 @@ static void TestLine() {
 
     const std::string bad = FormatPlateScale(
         CheckPlateScale(FromCd(0.2480, 0, 3840, 2160), 3840, 0.203, 2.0));
-    Check(Has(bad, "<- set PlateScaleArcsecPx to the solved value"),
+    Check(Has(bad, "<- set PlateScaleMeasuredArcsecPx to the solved value"),
           "the instruction over it");
 
     const std::string noPixel = FormatPlateScale(

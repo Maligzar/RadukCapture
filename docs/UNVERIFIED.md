@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-44 constants across 24 checklist items.
+54 constants across 28 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -166,7 +166,37 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
-## Item 87: AUTO FOCUS at each planet's standard exposure
+## Item 88: The panel screens swap round, windows and all
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
+
+## Item 89: Every STOP ends a GoTo
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `virtual void StopAll() { StopSlew(0); StopSlew(1); CancelGoTo(); }` |  | `src/core/IMount.h` | the hand control ends a GoTo on Cancel GoTo mid-slew, and leaves tracking on when none is running |
+
+## Item 90: A dragged box holds a planet with PLANET LOCK off
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `m_edgeMarginX` | `(std::max)(64, frameW / 2)` | `src/core/RoiFollower.h` | enough warning to nudge the mount before the window reaches the edge |
+| `kRampSec` | `10.0` | `src/core/RoiFollower.h` | slow enough that the mount eases in without a jump in the image |
+| `kDefaultHighAltDeg` | `75.0` | `src/core/RoiFollower.h` | where this alt-az mount starts to struggle to hold a planet |
+| `kAltHysteresisDeg` | `5.0` | `src/core/RoiFollower.h` | far enough below the high band that the handoff does not flicker |
+| `kStruggleSec` | `30.0` | `src/core/RoiFollower.h` | long enough that a normal walk home is not called struggling |
+| `kRetrySec` | `300.0` | `src/core/RoiFollower.h` | how long the window holds before the mount is tried again |
+| `kEdgeHoldSec` | `120.0` | `src/core/RoiFollower.h` | after an edge, how long the mount keeps it before the window may take it again |
+
+## Item 91: A planet in 16-bit is pointed out
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <string>` |  | `src/core/BitDepthAdvice.h` | the warning seen at the scope before and at a 16-bit planet recording |
+
+## Item 92: AUTO FOCUS at each planet's standard exposure
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|

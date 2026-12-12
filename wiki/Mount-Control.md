@@ -78,6 +78,18 @@ Raw `WriteFile` under the serial mutex, no response wait, `m_pendingAcks`
 incremented for each. Callable from the watchdog, the crash handler, or the
 UI.
 
+### The STOP buttons and keys
+
+That emergency stop belongs to the watchdog and the crash handler. The
+operator's stops (Space, Esc, the mount window's STOP, the panel's mount
+STOP, the GoTo panel's STOP SLEW and Dash's `mount_stop`) all call
+`IMount::StopAll()`: a stop for each axis this app is driving, then
+Cancel GoTo (`M`). The NexStar driver sends no rate-0 stop for an axis the app did
+not start, because that turns the axis's tracking off; a GoTo is run by the
+hand control, so before 2026-12-12 only STOP SLEW ended one. `MountProxy`
+never guards `StopAll`. Esc and Space also end a survey or a mosaic. Not yet
+tested on the mount: clear-night item 89.
+
 ---
 
 ## PulseGuide

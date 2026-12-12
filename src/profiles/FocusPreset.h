@@ -31,7 +31,7 @@
 //   FocusPresets=Jupiter:5:300,Saturn:12:350
 // (name:milliseconds:gain, comma separated). An override is still held
 // inside the target's range, and the log says when it was.
-// UNVERIFIED(item 87): each planet's focus preset gives a disc bright enough to focus on and short of clipping
+// UNVERIFIED(item 92): each planet's focus preset gives a disc bright enough to focus on and short of clipping
 // ============================================================
 
 #include <algorithm>

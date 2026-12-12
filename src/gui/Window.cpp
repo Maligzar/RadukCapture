@@ -192,6 +192,7 @@ void Window::ToggleFullscreen() {
     if (!m_fullscreen) {
         m_savedPlacement.length = sizeof(WINDOWPLACEMENT);
         GetWindowPlacement(m_hwnd, &m_savedPlacement);
+        GetWindowRect(m_hwnd, &m_windowedRect);   // what a saved layout restores
 
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfo(MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST), &mi);
