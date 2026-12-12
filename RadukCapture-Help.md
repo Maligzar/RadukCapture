@@ -1043,7 +1043,7 @@ rate is under 5 "/s, it also waits for the altitude axis to speed up, because a
 calibration there fails in the gears' slack (`[RELOCK] waiting: the planet's
 altitude rate is ...` in the log). The hand control keeps tracking meanwhile,
 and the wait uses up no try. High up this can be half an hour after the
-meridian. Not yet sky tested (clear-night item 89).
+meridian. Not yet sky tested (clear-night item 95).
 
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls

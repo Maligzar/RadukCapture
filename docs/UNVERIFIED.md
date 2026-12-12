@@ -166,12 +166,6 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
-## Item 89: Locking again after a hand-back
-
-| Constant | Value | File | What verifies it |
-|---|---|---|---|
-| `namespace raduk::core {` |  | `src/core/RelockPolicy.h` | the lock taken again by itself after a hand-back at the scope |
-
 ## Item 90: A dragged box holds a planet with PLANET LOCK off
 
 | Constant | Value | File | What verifies it |
@@ -195,3 +189,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
+
+## Item 95: Locking again after a hand-back
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `namespace raduk::core {` |  | `src/core/RelockPolicy.h` | the lock taken again by itself after a hand-back at the scope |

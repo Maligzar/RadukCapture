@@ -1761,7 +1761,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     about 10" (50 px), with no abandon for 20 minutes. If no swing comes,
     that is a pass too: say so. If the lock still gives up, send a REPORT
     within a minute, with the `[GUIDE]` lines from the 5 minutes before.
-89. **Locking again after a hand-back** (202.2, added 2026-12-12, not yet
+95. **Locking again after a hand-back** (202.2, added 2026-12-12, not yet
     tested at the scope). Only if a lock gives up by itself during the
     night (`Guiding abandoned` in the log): about 20 seconds later, with no
     run recording, the log should show `[RELOCK] try 1 of 2`, then a

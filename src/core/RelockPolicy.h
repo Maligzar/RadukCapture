@@ -25,7 +25,7 @@
 // kRelockMinAltRateAs (the guide law's own slow-axis line, reverseGuardMinBase).
 // The hand control keeps tracking meanwhile, and the wait counts no try.
 //
-// UNVERIFIED(item 89): the lock taken again by itself after a hand-back at the scope
+// UNVERIFIED(item 95): the lock taken again by itself after a hand-back at the scope
 
 namespace raduk::core {
 
