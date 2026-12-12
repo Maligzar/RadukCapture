@@ -95,6 +95,7 @@
 #include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
+#include "core/RelockPolicy.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
 #include "core/DashboardLaunch.h" // [DASH]: open the dashboard with its token
 #include "core/Scenario.h"        // Phase 125: --scenario, the app tests itself
@@ -1195,6 +1196,8 @@ static int RunApp(bool useEmulator) {
     raduk::core::FollowHandoff followHandoff;   // 2026-12-12: the warm handoff
     raduk::core::RoiFollowLink::Mode followMode =
         raduk::core::RoiFollowLink::Mode::Unknown;   // Phase 109: what was last logged
+    raduk::core::RelockState relock;                                     // Phase 202.2: lock again after a hand-back
+    std::atomic<double> relockGoToStart{0.0}, relockGoToArrive{0.0};     // Phase 202.2: no relock mid-GoTo
     int roiStartX = ((cam.MaxWidth()  - roiWidth)  / 2 / 8) * 8;
     int roiStartY = ((cam.MaxHeight() - roiHeight) / 2 / 2) * 2;
     // Phase 88: last session's values, falling back to the old
@@ -2597,6 +2600,7 @@ static int RunApp(bool useEmulator) {
         }
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
+        relockGoToStart = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.2
         recordPointing("goto", name, ra, dec);
         // Phase 176.4: a target far from every model point is where the
         // model extrapolates. Say so, and name a bright star near it.
@@ -2662,6 +2666,7 @@ static int RunApp(bool useEmulator) {
         Log("[GOTO] Slew to '%s' complete — starting acquisition in 3s\n",
             target.c_str());
         if (lastGoTo.valid) recordPointing("arrive", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);   // 176.0
+        relockGoToArrive = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.2
         { std::lock_guard<std::mutex> lk(gotoMissMx); gotoMiss.GoToComplete(target, gotoMissNow()); }
         slog.Mount("GoTo complete: %s — acquisition armed", target.c_str());
 
@@ -6620,8 +6625,11 @@ static int RunApp(bool useEmulator) {
             "calibration discarded, back to SEARCHING\n", msg.c_str());
         slog.Mount("Guiding abandoned: %s - tracking handed back, calibration discarded",
                    msg.c_str());
-        notifBar.NotifyWarn(L"Guiding stopped: the planet was moving away. "
-                            L"Tracking handed back to the mount - press PLANET LOCK to recalibrate.");
+        // Phase 202.2: the lock is tried again by itself (RelockPolicy.h).
+        relock.OnAbandon(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
+        if (relock.tries < raduk::core::kRelockMaxTries)
+            notifBar.NotifyWarn(L"Guiding stopped: the planet was moving away. Tracking handed back to the mount; "
+                                L"the lock tries again once the planet is steady and no run is recording.");
     });
 
     // Phase 6.6: auto-solve callback — fires from worker thread after Stage 3 lock
@@ -13061,6 +13069,35 @@ static int RunApp(bool useEmulator) {
             // Centroid tracker — dispatch callbacks on main thread
             if (tracker.Stage() != raduk::core::AcquisitionStage::Off)
                 tracker.Tick();
+            // Phase 202.2: after an abandon, lock again by itself.
+            {
+                raduk::core::RelockInputs ri;
+                ri.now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                ri.searching  = tracker.Stage() == raduk::core::AcquisitionStage::Searching;
+                ri.planetSeen = tracker.LastCentroidValid();
+                ri.recording  = capturer.IsRecording();
+                ri.slewing    = raduk::core::GoToInFlight(relockGoToStart.load(), relockGoToArrive.load(), ri.now);
+                const raduk::core::RelockStep step = relock.Decide(ri);
+                if (step == raduk::core::RelockStep::Go) {
+                    std::string why;
+                    if (tracker.PromoteToAutoAcquire(why)) {
+                        Log("[RELOCK] try %d of %d after the hand-back: calibrating and locking again\n",
+                            relock.tries, raduk::core::kRelockMaxTries);
+                        slog.Mount("Locking again after the hand-back (try %d of %d)", relock.tries,
+                                   raduk::core::kRelockMaxTries);
+                        notifBar.NotifyInfo(L"Locking again after the hand-back");
+                    } else {
+                        Log("[RELOCK] could not lock again: %s\n", why.c_str());
+                        slog.Mount("Could not lock again after the hand-back: %s", why.c_str());
+                    }
+                } else if (step == raduk::core::RelockStep::GiveUp) {
+                    Log("[RELOCK] the lock was lost %d times in %.0f minutes: left to PLANET LOCK\n",
+                        raduk::core::kRelockMaxTries + 1, raduk::core::kRelockWindowSec / 60.0);
+                    slog.Mount("Lock lost again: not retried, press PLANET LOCK when ready");
+                    notifBar.NotifyWarn(L"The lock was lost again soon after - press PLANET LOCK when ready "
+                                        L"(the hand control is tracking)");
+                }
+            }
                 stepWide();   // phase 157.0c: back to the profile's frame when it ends
 
             // Camera — always update (never blocks)
