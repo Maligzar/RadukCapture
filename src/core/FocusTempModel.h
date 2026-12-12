@@ -1,24 +1,40 @@
 #pragma once
 // ============================================================
-// FocusTempModel.h -- where focus settles, against focuser temperature
+// FocusTempModel.h -- how far focus walks per degree, within a night
 // ============================================================
 //
-// Phase 174.1. A tube shrinks as it cools and focus walks with it. The
-// history (core/FocusHistory.h) holds, for every sweep, the focuser's
-// temperature and, in its followup, where the owner actually settled. This
-// fits settled position against temperature, per target and filter:
-//   - robustly: the slope is the median of pairwise slopes (Theil-Sen),
-//     so one bad night (cloud, a wrong sweep) does not bend it;
-//   - honestly: it reports the points, nights and temperature span it
-//     rests on, the scatter of the points about the line, and says it is
-//     not confident until there is enough of each.
+// Phase 174.1, refitted 2026-12-12. A tube shrinks as it cools and focus
+// walks with it. The history (core/FocusHistory.h) holds, for every sweep,
+// the focuser's temperature and, in its followup, where the owner actually
+// settled. This fits settled position against temperature, per target and
+// filter:
+//   - within a night only. On an SCT the absolute focuser count is not
+//     comparable between nights: the mirror knob, the diagonal, a new
+//     adapter (the T-adapter, 2026-12-12) all move where focus sits by
+//     thousands of steps. A pair of points from two nights measured the
+//     train, not the temperature. Each night gets its own offset; only the
+//     slope (steps per degree) is shared. 2026-12-12 at 03:59 the old fit
+//     pooled Jupiter's 2026-11-24 points (167,424 to 174,840) with that
+//     night's (152,649 to 152,689) and asked for 2,947 steps per degree.
+//   - across at least a whole degree. The EAF on the rig reports whole
+//     degrees (10, 9, 17, 13 in the 2026-12-12 history), so a 0.5 C guard
+//     let one quantisation step stand for a real change.
+//   - robustly: the slope is the median of those pairwise slopes
+//     (Theil-Sen), so one bad sweep does not bend it;
+//   - honestly: it reports the points, the nights that gave a pair, the
+//     largest temperature span inside one night, the scatter about each
+//     night's own line, and says it is not confident until there is
+//     enough of each.
+//   - without the emulator. Its sweeps go to the same focus_history.jsonl.
+//     New sweeps say "rig"; older ones are known by the emulator's own
+//     readings (focuser 18.3 +/- 0.1 C beside a camera at exactly 22.4 C,
+//     core/EAFEmulator.h and core/CameraEmulator.h).
 //
-// It only predicts and suggests. Nothing here moves the focuser: a
-// prediction is logged beside each sweep's result so the history itself
-// shows whether the model would have helped, before it is ever used to
-// start a sweep (the 174 principle: the model proposes, replay judges).
+// It only predicts and suggests. Nothing here moves the focuser: the keeper
+// (FocusRefine.h) uses the slope only when Confident, and caps its moves.
 //
 // Pure. Reads the history's text with core/FocusReplay.h's JSON reader.
+// tools/focus_mcp.py keeps the same rules (its self-test checks them).
 // ============================================================
 
 #include <algorithm>
@@ -42,6 +58,14 @@ struct Point {
     int settled = 0;
     int night = 0;            // the evening it belongs to: days since 1970, shifted 12 h
 };
+
+// A sweep the emulator wrote. "rig" says so on sweeps written from
+// 2026-12-12; before that, the emulator's fixed readings give it away.
+inline bool EmulatorSweep(const std::string& rig, double focuserC, double cameraC) {
+    if (!rig.empty()) return rig == "emulator";
+    return std::isfinite(focuserC) && std::isfinite(cameraC) &&
+           focuserC >= 18.19 && focuserC <= 18.41 && std::fabs(cameraC - 22.4) < 0.001;
+}
 
 // The evening a time belongs to: a sweep at 02:00 is the same night as one at 22:00.
 inline int NightOf(int64_t unixSec) {
@@ -75,7 +99,8 @@ inline std::vector<Point> PointsFromHistory(const std::string& text) {
         auto it = settled.find(s["id"].s);
         if (it == settled.end()) continue;
         const double t = s["at"]["focuser_temp_c"].num();
-        if (!std::isfinite(t) || t < -60.0 || t > 80.0) continue;
+        if (!std::isfinite(t) || t < -60.0 || t > 80.0) continue;   // the EAF says -273 when it cannot read
+        if (EmulatorSweep(s["at"]["rig"].s, t, s["at"]["sensor_temp_c"].num())) continue;
         Point pt;
         pt.key = KeyOf(s["at"]["target"].s, s["at"]["filter"].s);
         pt.sweepId = s["id"].s;
@@ -95,71 +120,94 @@ inline double Median(std::vector<double> v) {
 }
 
 // What it takes to be trusted. Below any of these it still fits and
-// reports, but Confident() is false and nothing should act on it.
+// reports, but `confident` is false and nothing should act on it.
 struct Minimums {
     int points = 6;
-    int nights = 2;
-    double spanC = 2.0;        // a slope from 0.5 C of range is noise
+    int nights = 2;            // nights that each gave at least one pair
+    double spanC = 2.0;        // the widest temperature span inside one night
+    double pairC = 1.0;        // a pair must differ by this much: the sensor's whole degree
 };
 
 struct Fit {
     std::string key;
-    int points = 0, nights = 0;
-    double tMin = NAN, tMax = NAN;
+    int points = 0;            // all points for the key
+    int nights = 0;            // nights that gave a pair (the slope rests on these)
+    int pairs = 0;
+    double tMin = NAN, tMax = NAN;   // over all points
+    double nightSpanC = NAN;   // the widest span inside one night
     double slope = NAN;        // steps per degree C
-    double intercept = NAN;    // settled position at 0 C
-    double scatter = NAN;      // robust sigma of the points about the line, steps
-    bool ok = false;           // a line could be drawn at all
+    double intercept = NAN;    // the LATEST night's position at 0 C: Predict holds within that night only
+    int latestNight = 0;
+    double scatter = NAN;      // robust sigma of the points about their own night's line, steps
+    bool ok = false;           // a slope could be drawn at all
     bool confident = false;    // ...and it rests on enough to use
     std::string why;           // what it lacks, when not confident
 
+    // Where focus should sit at tempC, tonight. Not across nights.
     double Predict(double tempC) const { return ok ? intercept + slope * tempC : NAN; }
+    // How far focus walks between two temperatures. Holds on any night.
+    double Shift(double fromC, double toC) const { return ok ? slope * (toC - fromC) : NAN; }
 };
 
 inline Fit FitPoints(const std::string& key, const std::vector<Point>& pts, const Minimums& m = {}) {
     Fit f;
     f.key = key;
-    std::set<int> nights;
+    std::map<int, std::vector<const Point*>> byNight;
     for (const auto& p : pts) {
         if (p.key != key) continue;
         ++f.points;
-        nights.insert(p.night);
+        byNight[p.night].push_back(&p);
         f.tMin = std::isfinite(f.tMin) ? std::min(f.tMin, p.tempC) : p.tempC;
         f.tMax = std::isfinite(f.tMax) ? std::max(f.tMax, p.tempC) : p.tempC;
     }
-    f.nights = (int)nights.size();
-    std::vector<const Point*> mine;
-    for (const auto& p : pts) if (p.key == key) mine.push_back(&p);
 
-    // Pairwise slopes, only across a real temperature difference.
+    // Pairwise slopes, inside one night, across a real temperature difference.
     std::vector<double> slopes;
-    for (size_t i = 0; i < mine.size(); ++i)
-        for (size_t j = i + 1; j < mine.size(); ++j) {
-            const double dt = mine[j]->tempC - mine[i]->tempC;
-            if (std::fabs(dt) >= 0.5) slopes.push_back((mine[j]->settled - mine[i]->settled) / dt);
+    double widest = 0.0;
+    for (const auto& [night, mine] : byNight) {
+        double lo = mine.front()->tempC, hi = lo;
+        bool paired = false;
+        for (size_t i = 0; i < mine.size(); ++i) {
+            lo = std::min(lo, mine[i]->tempC); hi = std::max(hi, mine[i]->tempC);
+            for (size_t j = i + 1; j < mine.size(); ++j) {
+                const double dt = mine[j]->tempC - mine[i]->tempC;
+                if (std::fabs(dt) >= m.pairC) {
+                    slopes.push_back((mine[j]->settled - mine[i]->settled) / dt);
+                    paired = true;
+                }
+            }
         }
+        widest = std::max(widest, hi - lo);
+        if (paired) ++f.nights;
+    }
+    f.pairs = (int)slopes.size();
+    if (f.points) f.nightSpanC = widest;
     if (!slopes.empty()) {
         f.slope = Median(slopes);
-        std::vector<double> icpt;
-        for (const auto* p : mine) icpt.push_back(p->settled - f.slope * p->tempC);
-        f.intercept = Median(icpt);
+        // Each night its own offset; the scatter is about those lines.
         std::vector<double> res;
-        for (const auto* p : mine) res.push_back(std::fabs(p->settled - (f.intercept + f.slope * p->tempC)));
+        for (const auto& [night, mine] : byNight) {
+            std::vector<double> icpt;
+            for (const auto* p : mine) icpt.push_back(p->settled - f.slope * p->tempC);
+            const double c = Median(icpt);
+            for (const auto* p : mine) res.push_back(std::fabs(p->settled - (c + f.slope * p->tempC)));
+            f.intercept = c;           // byNight is ordered: the last one is the latest night
+            f.latestNight = night;
+        }
         f.scatter = 1.4826 * Median(res);
         f.ok = std::isfinite(f.slope) && std::isfinite(f.intercept);
     }
 
-    const double span = f.points ? f.tMax - f.tMin : 0.0;
     char b[160];
     if (!f.ok) {
-        snprintf(b, sizeof(b), "%d point(s), no temperature spread to fit", f.points);
+        snprintf(b, sizeof(b), "%d point(s), no night with %.0f C between two of them", f.points, m.pairC);
         f.why = b;
     } else if (f.points < m.points) {
         snprintf(b, sizeof(b), "%d of %d points", f.points, m.points); f.why = b;
     } else if (f.nights < m.nights) {
-        snprintf(b, sizeof(b), "%d of %d nights", f.nights, m.nights); f.why = b;
-    } else if (span < m.spanC) {
-        snprintf(b, sizeof(b), "%.1f of %.1f C of temperature range", span, m.spanC); f.why = b;
+        snprintf(b, sizeof(b), "%d of %d nights with a temperature change", f.nights, m.nights); f.why = b;
+    } else if (f.nightSpanC < m.spanC) {
+        snprintf(b, sizeof(b), "%.1f of %.1f C inside one night", f.nightSpanC, m.spanC); f.why = b;
     } else {
         f.confident = true;
     }

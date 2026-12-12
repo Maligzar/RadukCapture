@@ -272,6 +272,12 @@ statement about measurement error, not a guess.
 
 ---
 
+## Temperature and focus (`core/FocusTempModel.h`)
+
+Every sweep, and where you settled the focuser by hand afterwards, is a point: the focuser's temperature and the settled position. The model fits how many steps focus walks per degree, per target and filter, and the in-run keeper (`core/FocusRefine.h`) uses that slope only when the fit is confident.
+
+The fit is **within a night**. On an SCT the absolute focuser count moves between nights (the mirror knob, the diagonal, a new adapter), so only two sweeps of the same night, at least 1 C apart, make a slope; each night keeps its own offset. Pooling nights is what made it ask for 2,947 steps per degree on 2026-12-12. It needs 6 points, 2 nights that each changed temperature, and 2 C inside one night before the keeper may use it. Emulator sweeps are left out. `RadukCapture.exe --tool focus_replay <logs>\focus_history.jsonl --temp` prints the fit for every target.
+
 ## What it reports
 
 | Message | Meaning |

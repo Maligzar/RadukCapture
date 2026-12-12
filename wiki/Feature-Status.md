@@ -84,7 +84,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
 | 179 | Alpha now, Beta later (release plan) | Written, untested |  | written 1 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested |  | written 1 |
-| 174 | A focus history that learns | Written, untested |  | written 5 |
+| 174 | A focus history that learns | Written, untested | NEW | written 5 |
 | 173 | RUN DARKS | Written, untested |  | written 1 |
 | 172 | A game controller, and the night's tracking fixes | Written, untested |  | written 1 |
 | 171 | Report a problem to Claude, from the app | Written, untested |  | written 1 |

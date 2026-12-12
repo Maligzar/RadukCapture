@@ -72,7 +72,7 @@ inline constexpr Row kRows[] = {
     {"30", "Push-to assistant", "Emulator-tested", false},
     {"179", "Alpha now, Beta later (release plan)", "Written, untested", false},
     {"177", "One executable: the tools inside RadukCapture.exe", "Written, untested", false},
-    {"174", "A focus history that learns", "Written, untested", false},
+    {"174", "A focus history that learns", "Written, untested", true},
     {"173", "RUN DARKS", "Written, untested", false},
     {"172", "A game controller, and the night's tracking fixes", "Written, untested", false},
     {"171", "Report a problem to Claude, from the app", "Written, untested", false},

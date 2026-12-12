@@ -32,12 +32,14 @@ A new sweep or the app closing ends it. Leaving the result alone is recorded too
 ## 174.1: a temperature model (`WRITTEN` 3.3.58, first half)
 **What is written.**
 - `core/FocusTempModel.h` joins each sweep to its followup and makes a point: the focuser's temperature and where the owner settled. A sweep with no followup or no temperature gives no point, so settled focus is never guessed.
-- The fit is per target and filter. The slope is the median of pairwise slopes, taken only across at least 0.5 C. The intercept is the median of the points' intercepts, and the scatter is 1.4826 x the median absolute residual. One bad sweep does not bend it.
-- Before anything may act on the fit, it needs **6 points, 2 nights and 2 C of range**. Below that it still fits and reports what it lacks.
+- The fit is per target and filter. The slope is the median of pairwise slopes, taken only between two sweeps of the **same night** that differ by at least **1 C** (2026-12-12; it was any two sweeps 0.5 C apart). Each night has its own intercept, the median of its points' intercepts, and the scatter is 1.4826 x the median absolute residual about each night's own line. One bad sweep does not bend it.
+- Why per night: an SCT's absolute focuser count moves between nights (the mirror knob, the diagonal, the T-adapter fitted on 2026-12-12), by thousands of steps. Pooling nights fitted that, not temperature: on 2026-12-12 at 03:59 local the old fit gave 2,947 steps/C and the keeper was asked for -2,947 steps after the focuser went from 10 to 9 C. The EAF on the rig reports whole degrees, so a pair 1 C apart is the smallest real change.
+- Emulator sweeps go to the same `focus_history.jsonl` and are left out: by `"rig":"emulator"` on sweeps written from 2026-12-12, and on older lines by the emulator's fixed readings (focuser 18.2 to 18.4 C with the camera at exactly 22.4 C).
+- Before anything may act on the fit, it needs **6 points, 2 nights that each gave a pair, and 2 C inside one night**. Below that it still fits and reports what it lacks. `Predict` holds for the latest night only; `Shift(fromC, toC)` is the walk between two temperatures on any night.
 - `RefocusSuggested(fit, tempAtFocus, tempNow, zoneSteps)` gives true only for a confident fit and a known zone.
 - `focus_replay <history> --temp` prints the fit for every target and filter.
 - The app logs `[FOCUSTEMP]` beside every sweep: the model's prediction against the sweep's result. That puts the evidence into the history before the model is used.
-- Gated by `focus_temp_model`: a -120 steps/C fit over three nights with an outlier, the one-night case, missing data, flat temperature, separate keys, and the night boundary.
+- Gated by `focus_temp_model`: a -120 steps/C fit over three nights at different absolute focus with an outlier, the one-night case, missing data, flat temperature, separate keys, the night boundary, the 2026-12-12 regression (not confident, small slope, no refocus), and the emulator's sweeps.
 
 **Still to do.** Start autofocus at the predicted position with a narrower sweep, and raise "refocus suggested". Both wait for the model to be confident on real nights and for a critical focus zone in steps (no code holds one yet).
 

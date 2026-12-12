@@ -44,6 +44,7 @@ struct Conditions {
     double altDeg = NAN;
     double seeing = NAN;          // the app's 0-10 figure
     double sharpnessPct = NAN;    // the live readout just before the sweep
+    std::string rig;              // "hardware" | "emulator" (2026-12-12: both builds write one file)
 };
 
 struct Sweep {
@@ -123,7 +124,8 @@ inline std::string ConditionsJson(const Conditions& c) {
            ",\"bit_depth\":" + std::to_string(c.bitDepth) +
            ",\"focuser_temp_c\":" + Num(c.focuserTempC) + ",\"sensor_temp_c\":" + Num(c.sensorTempC) +
            ",\"alt_deg\":" + Num(c.altDeg) + ",\"seeing\":" + Num(c.seeing) +
-           ",\"sharpness_pct\":" + Num(c.sharpnessPct) + "}";
+           ",\"sharpness_pct\":" + Num(c.sharpnessPct) +
+           (c.rig.empty() ? std::string() : ",\"rig\":" + Str(c.rig)) + "}";
 }
 
 inline std::string SweepJson(const Sweep& s) {
