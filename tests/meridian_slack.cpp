@@ -198,6 +198,25 @@ static void Relock() {
     // STOP, PLANET LOCK or a GoTo's own lock takes it out of SEARCHING: the wait ends.
     r.OnAbandon(2000.0); in.now = 2005.0; in.searching = false;
     Check(r.Decide(in) == RelockStep::Idle && !r.pending, "the tracker taken out of SEARCHING: no try");
+
+    // 2026-12-12, 05:07: Jupiter's altitude rate was -1.14 "/s at the meridian and calibration failed
+    // in the gears' slack. A relock waits for the altitude axis to speed up, and the wait costs no try.
+    Check(kRelockMinAltRateAs == (double)GuideLawParams{}.reverseGuardMinBase,
+          "the altitude wait uses the guide law's own slow-axis line");
+    RelockState s;
+    RelockInputs si; si.searching = true; si.planetSeen = true; si.altRateAs = 1.14;
+    s.OnAbandon(3000.0); si.now = 3025.0;
+    Check(s.Decide(si) == RelockStep::SlowAlt && s.tries == 0, "1.14 \"/s at the meridian: says it waits, no try");
+    si.now = 3600.0;
+    Check(s.Decide(si) == RelockStep::Wait && s.pending, "still slow ten minutes on: waits quietly");
+    si.altRateAs = 5.2; si.now = 4800.0;
+    Check(s.Decide(si) == RelockStep::Go && s.tries == 1, "the axis past 5 \"/s: goes (try 1)");
+    si.altRateAs = kRelockRateUnknown; s.OnAbandon(5000.0); si.now = 5025.0;
+    Check(s.Decide(si) == RelockStep::Go, "no sky model or mount position: no altitude wait, as before");
+    si.altRateAs = 0.5; s.OnAbandon(6000.0); si.now = 6010.0;
+    Check(s.Decide(si) == RelockStep::Wait, "the settle wait comes first");
+    si.now = 6025.0;
+    Check(s.Decide(si) == RelockStep::SlowAlt, "then the altitude wait is said, once per abandon");
 }
 
 int main() {

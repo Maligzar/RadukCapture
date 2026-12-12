@@ -17,6 +17,14 @@
 // Anything else that takes the tracker out of SEARCHING (STOP, a GoTo's
 // own lock, PLANET LOCK) ends the wait.
 //
+// 2026-12-12, 05:07, from the night's telemetry: a lock taken again at
+// the meridian fails. Jupiter's altitude rate was -1.14 "/s, so the
+// altitude axis sat in its gears' slack, and calibration failed with "the
+// altitude axis kept moving long after the motor stopped". So a relock also
+// waits while the planet's altitude rate, from the sky model, is below
+// kRelockMinAltRateAs (the guide law's own slow-axis line, reverseGuardMinBase).
+// The hand control keeps tracking meanwhile, and the wait counts no try.
+//
 // UNVERIFIED(item 89): the lock taken again by itself after a hand-back at the scope
 
 namespace raduk::core {
@@ -24,6 +32,8 @@ namespace raduk::core {
 inline constexpr double kRelockWaitSec   = 20.0;     // let the hand control settle
 inline constexpr double kRelockWindowSec = 1200.0;   // 20 minutes
 inline constexpr int    kRelockMaxTries  = 2;
+inline constexpr double kRelockMinAltRateAs = 5.0;  // "/s; equals GuideLawParams::reverseGuardMinBase
+inline constexpr double kRelockRateUnknown  = 1e9;  // no sky model, no mount position: no altitude wait
 
 // A GoTo in flight, from its start to its arrival. A GoTo that is
 // cancelled may never report arrival, so it counts for kGoToMaxSec at most.
@@ -33,7 +43,7 @@ inline bool GoToInFlight(double startedSec, double arrivedSec, double nowSec) {
     return nowSec - startedSec < kGoToMaxSec;
 }
 
-enum class RelockStep : int { Idle, Wait, Go, GiveUp };
+enum class RelockStep : int { Idle, Wait, Go, GiveUp, SlowAlt };
 
 inline const char* RelockStepName(RelockStep s) {
     switch (s) {
@@ -41,6 +51,7 @@ inline const char* RelockStepName(RelockStep s) {
         case RelockStep::Wait:   return "wait";
         case RelockStep::Go:     return "go";
         case RelockStep::GiveUp: return "give up";
+        case RelockStep::SlowAlt: return "slow altitude";
     }
     return "?";
 }
@@ -51,6 +62,7 @@ struct RelockInputs {
     bool   planetSeen = false; // a valid centroid
     bool   recording = false;
     bool   slewing = false;
+    double altRateAs = kRelockRateUnknown;   // |the planet's altitude rate|, "/s, from the sky model
 };
 
 struct RelockState {
@@ -58,22 +70,30 @@ struct RelockState {
     double abandonedAt = 0.0;
     double windowStart = -1.0;
     int    tries = 0;          // tries started inside the window
+    bool   slowAltSaid = false; // SlowAlt is returned once per wait
 
     void OnAbandon(double now) {
         if (windowStart < 0.0 || now - windowStart > kRelockWindowSec) { windowStart = now; tries = 0; }
         abandonedAt = now;
         pending = true;
+        slowAltSaid = false;
     }
 
     // Called every pass of the main loop. Go means: start the lock now
     // (and the try is counted). GiveUp comes once, when the tries in the
-    // window are spent.
+    // window are spent. SlowAlt comes once, when the only thing it waits
+    // on is a slow altitude axis; after that it reads Wait.
     RelockStep Decide(const RelockInputs& in) {
         if (!pending) return RelockStep::Idle;
         if (!in.searching) { pending = false; return RelockStep::Idle; }   // someone else took it
         if (tries >= kRelockMaxTries) { pending = false; return RelockStep::GiveUp; }
         if (in.now - abandonedAt < kRelockWaitSec || !in.planetSeen || in.recording || in.slewing)
             return RelockStep::Wait;
+        if (in.altRateAs < kRelockMinAltRateAs) {
+            if (slowAltSaid) return RelockStep::Wait;
+            slowAltSaid = true;
+            return RelockStep::SlowAlt;
+        }
         ++tries;
         pending = false;
         return RelockStep::Go;

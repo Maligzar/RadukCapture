@@ -1767,8 +1767,11 @@ the bench already showed, so the night only has to confirm it. The plan is
     run recording, the log should show `[RELOCK] try 1 of 2`, then a
     calibration and LOCKED. A runs sequence should wait through it and go
     on. Pass: locked again within 2 minutes of the abandon and no run
-    recorded during the calibration. Do not cause an abandon on purpose.
-    Send a REPORT if it does not lock again.
+    recorded during the calibration. Within a few minutes of a planet's
+    meridian the log should instead show `[RELOCK] waiting: the planet's
+    altitude rate is ...` and the try should come only once that rate is
+    past 5 "/s. Do not cause an abandon on purpose. Send a REPORT if it
+    does not lock again.
 90. **A dragged box holds a planet with PLANET LOCK off** (added
     2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
     ideally above 70 degrees where the mount struggles. FULL, then drag a

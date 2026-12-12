@@ -97,6 +97,7 @@
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
 #include "core/RelockPolicy.h"
+#include "core/SkyRates.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
 #include "core/DashboardLaunch.h" // [DASH]: open the dashboard with its token
 #include "core/Scenario.h"        // Phase 125: --scenario, the app tests itself
@@ -13309,6 +13310,18 @@ static int RunApp(bool useEmulator) {
                 ri.planetSeen = tracker.LastCentroidValid();
                 ri.recording  = capturer.IsRecording();
                 ri.slewing    = raduk::core::GoToInFlight(relockGoToStart.load(), relockGoToArrive.load(), ri.now);
+                // The planet's altitude rate, read at most every 5 s and only while a relock waits.
+                static double relockAltAt = -1e9, relockAltRate = raduk::core::kRelockRateUnknown;
+                if (relock.pending && ri.searching && ri.now - relockAltAt >= 5.0) {
+                    relockAltAt = ri.now;
+                    relockAltRate = raduk::core::kRelockRateUnknown;
+                    double ma = 0.0, mz = 0.0, pa = 0.0, pz = 0.0;
+                    if (raduk::core::RigConfig::Get().SiteIsSet() && mount && mount->IsConnected() &&
+                        mount->GetAltAz(ma, mz) &&
+                        raduk::core::AxisRatesAt(ma, mz, raduk::core::RigConfig::Get().siteLatDeg, pa, pz))
+                        relockAltRate = std::fabs(pa);
+                }
+                ri.altRateAs = relockAltRate;
                 const raduk::core::RelockStep step = relock.Decide(ri);
                 if (step == raduk::core::RelockStep::Go) {
                     std::string why;
@@ -13322,6 +13335,13 @@ static int RunApp(bool useEmulator) {
                         Log("[RELOCK] could not lock again: %s\n", why.c_str());
                         slog.Mount("Could not lock again after the hand-back: %s", why.c_str());
                     }
+                } else if (step == raduk::core::RelockStep::SlowAlt) {
+                    Log("[RELOCK] waiting: the planet's altitude rate is %.2f \"/s, under %.1f, so a calibration "
+                        "would fail in the gears' slack; the hand control tracks meanwhile\n",
+                        ri.altRateAs, raduk::core::kRelockMinAltRateAs);
+                    slog.Mount("Locking again waits for the altitude axis to speed up (%.2f \"/s now)", ri.altRateAs);
+                    notifBar.NotifyInfo(L"Locking again once the planet is past the meridian "
+                                        L"(the altitude axis is too slow to calibrate now)");
                 } else if (step == raduk::core::RelockStep::GiveUp) {
                     Log("[RELOCK] the lock was lost %d times in %.0f minutes: left to PLANET LOCK\n",
                         raduk::core::kRelockMaxTries + 1, raduk::core::kRelockWindowSec / 60.0);
