@@ -1733,7 +1733,7 @@ measurement and holds it for the whole run, so the brightness cannot
 change part way through. Auto-exposure changes nothing while focus runs,
 and goes back to how it was afterwards. A star, a deep-sky object or a
 target with no standard figure still settles auto-exposure first, as
-before. Not yet sky tested (clear-night item 92).
+before. Not yet sky tested (clear-night item 96).
 
 | Target | Exposure | Gain | Where it comes from |
 |---|---|---|---|

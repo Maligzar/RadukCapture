@@ -196,7 +196,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `#include <string>` |  | `src/core/BitDepthAdvice.h` | the warning seen at the scope before and at a 16-bit planet recording |
 
-## Item 92: AUTO FOCUS at each planet's standard exposure
+## Item 96: AUTO FOCUS at each planet's standard exposure
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|

@@ -1812,7 +1812,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     next recording says nothing. Note the frame rate in each format at your
     usual crop, so the warning's "up to about twice" can be checked.
 
-92. **AUTO FOCUS at each planet's standard exposure** (added 2026-12-12,
+96. **AUTO FOCUS at each planet's standard exposure** (added 2026-12-12,
     not yet sky tested). On a
     planet already roughly in focus, with tracking locked and AE on AUTO,
     press AUTO FOCUS. Watch for `[AF] exposure set to the target's
