@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-50 constants across 24 checklist items.
+51 constants across 25 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -177,3 +177,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | `kStruggleSec` | `30.0` | `src/core/RoiFollower.h` | long enough that a normal walk home is not called struggling |
 | `kRetrySec` | `300.0` | `src/core/RoiFollower.h` | how long the window holds before the mount is tried again |
 | `kEdgeHoldSec` | `120.0` | `src/core/RoiFollower.h` | after an edge, how long the mount keeps it before the window may take it again |
+
+## Item 91: A planet in 16-bit is pointed out
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <string>` |  | `src/core/BitDepthAdvice.h` | the warning seen at the scope before and at a 16-bit planet recording |
