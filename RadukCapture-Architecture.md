@@ -1,9 +1,17 @@
 # RadukCapture: Architecture and Roadmap
 
 Planetary capture software for the ZWO ASI678MC, ZWO EAF and Celestron 8SE.
-Version 3.3.15 (`src/Version.h`, which also says how the number moves). Rewritten 2026-11-01, through phase 131;
-updated 2026-11-11 through phase 133; updated 2026-11-15 through phase 153.3
-and phase 161's bench stages (161.0a to 161.3, 161.4a, 161.5b).
+Version 3.3, with the last part counted from git: one per merge to `master`
+(`src/Version.h` says how; no pull request writes a number). Rewritten
+2026-11-01, through phase 131; updated 2026-11-11 through phase 133; updated
+2026-11-15 through phase 153.3 and phase 161's bench stages (161.0a to 161.3,
+161.4a, 161.5b).
+
+**Sections 12 and 13 stop at phase 153.3 (2026-11-15).** Phases 154 to 198,
+and every sky night since 2026-11-07, are not in them. For what exists and on
+what evidence, read [`docs/PHASE-STATUS.md`](docs/PHASE-STATUS.md) and the
+generated [`wiki/Feature-Status.md`](wiki/Feature-Status.md); for what comes
+next, [`docs/ROADMAP-Next.md`](docs/ROADMAP-Next.md). (Noted 2026-12-10.)
 
 This file describes how the application is built, what exists, and what is
 left to do. It was rewritten because its old build plan had stopped at about
@@ -538,6 +546,9 @@ P1000 need one unified package.
 
 ## 12. WHAT HAS BEEN BUILT
 
+*Last brought up to date 2026-11-15, at phase 153.3. Phases since are only in
+[`docs/PHASE-STATUS.md`](docs/PHASE-STATUS.md).*
+
 Everything here exists in the tree. **"Built" does not mean proven.** Almost
 none of it has seen the sky, and much of it has not run in the app. Each
 number's evidence, and what it still owes, is its row in
@@ -581,6 +592,10 @@ the status file.
 ---
 
 ## 13. WHAT IS STILL PLANNED
+
+*Last brought up to date 2026-11-15, at phase 153.3. The sky nights of
+2026-11-21 to 2026-12-06 are not reflected below, and phases 154 to 198 were
+added after it; the order that holds is [`docs/ROADMAP-Next.md`](docs/ROADMAP-Next.md).*
 
 Order and reasoning are in [`docs/ROADMAP-Next.md`](docs/ROADMAP-Next.md). This
 is the whole of what is left, sorted by what it needs.

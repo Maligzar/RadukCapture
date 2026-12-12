@@ -370,7 +370,12 @@ int main() {
         Check(line.find(FormatUtcIso(1794500030)) != std::string::npos, "the time is the middle of the run");
         Check(line.find("\t12.3\t210.5\t99.2\t") != std::string::npos ||
               line.find("\t12.3\t210.5\t99.3\t") != std::string::npos, "with the meridians");
-        Check(line.size() > 1 && line[line.size() - 2] == 's', "and the clock: yes");
+        Check(line.size() > 1 && line.find("\tyes\t-0.013\n") != std::string::npos,
+              "and the clock: yes, with its offset in seconds", line);
+        ObservationRecord nc = r; nc.clockConfirmed = -1;
+        const std::string ncl = SubmissionSheetLine(nc, "Celestron 8SE", "ZWO ASI678MC");
+        Check(ncl.size() > 2 && ncl.compare(ncl.size() - 3, 3, "\t\t\n") == 0,
+              "an unchecked clock leaves both clock columns blank");
         int tabsH = 0, tabsL = 0;
         const std::string hdr = SubmissionSheetHeader();
         const std::string last = hdr.substr(hdr.rfind('\n', hdr.size() - 2) + 1);

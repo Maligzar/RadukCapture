@@ -166,7 +166,8 @@ TALLY = re.compile(r"measured median ([\d.]+), best ([\d.]+) over (\d+) samples(
 STOPPED = re.compile(r"^Recording stopped: (\d+) frames\s+(\d+) drops\s+([\d.]+) MB\s+([\d.]+)s")
 FRAMES = re.compile(r"^Frames: (.*?): (\d+) frames(?: at ([\d.]+) fps \(nominal ([\d.]+), median ([\d.]+) ms, "
                     r"(exposure|transfer)-limited\))?.*?dropped: camera/USB (\d+), our buffer (\d+); "
-                    r"skipped by choice (\d+)(?:; timestamp gaps (\d+) implying (\d+) missing, (\d+) unexplained)?")
+                    r"skipped by choice (\d+)(?:; timestamp gaps (\d+)(?: \(\d+ caught up\))? implying (\d+) missing, "
+                    r"(\d+) unexplained)?")
 
 
 class Session:
@@ -788,6 +789,15 @@ def self_test():
 
     print("telemetry_import self-test (phase 196.0)")
     check(schema_in_step(), "schema and migrations equal src/core/Telemetry.h")
+    # 2026-12-12: the line says how many gaps caught up; the counts read the same either way.
+    for line, want in (("Frames: ZWO ASI678MC: 97972 frames at 215.3 fps (nominal 215.4, median 4.64 ms, "
+                        "exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; "
+                        "timestamp gaps 10 implying 11 missing, 11 unexplained", ("10", "11", "11")),
+                       ("Frames: ZWO ASI678MC: 97972 frames at 215.3 fps (nominal 215.4, median 4.64 ms, "
+                        "exposure-limited); dropped: camera/USB 0, our buffer 0; skipped by choice 0; "
+                        "timestamp gaps 10 (10 caught up) implying 0 missing, 0 unexplained", ("10", "0", "0"))):
+        fm = FRAMES.match(line)
+        check(fm is not None and fm.groups()[-3:] == want, "drop line read: gaps %s, missing %s, unexplained %s" % want)
 
     # A 196.0 (version 1) database is brought up to version 2.
     v1 = sqlite3.connect(":memory:")

@@ -911,7 +911,12 @@ For contrast, so this list is not read as "nothing works":
 
 - Serial port auto-detect, and the mount accepting its site and clock.
 - Autofocus end to end, reported by the owner: slew to Mars, manual
-  focus, then `AUTO FOCUS` produced a sharp result.
+  focus, then `AUTO FOCUS` produced a sharp result. **Not true of later
+  builds (corrected 2026-12-10):** on 2026-12-05 with 3.3.166 the owner
+  reported "Auto focus is not working" (REPORT 20261205_182641) and that
+  it interrupted tracking and had to be aborted (20261205_224303). The
+  sweep has since been replaced by phase 198's REFINE (item 82), not yet
+  sky tested.
 - The ADC dispersion model, checked two independent ways — an Edlen
   implementation written from scratch and a test program compiled
   against the shipped code, agreeing exactly across four filter bands

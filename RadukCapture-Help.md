@@ -1861,7 +1861,7 @@ At the end of each run, one line in the log, `[CAPTURE] Frames: ...`, says what 
 - **The camera or USB lost it** (`dropped_sdk`): the camera driver's own count, only this run's share.
 - **Skipped on purpose** (`skipped_by_choice`): the quality gate was shut or the run was paused. Never a loss.
 - **Our buffer was full** (`frames_dropped`).
-- **Nobody reported it** (`frames_unexplained`): a gap in the frame times, more than 1.5 times the usual spacing, that none of the above accounts for. Anything above 0 here is worth knowing about.
+- **Nobody reported it** (`frames_unexplained`): a gap in the frame times, more than 1.5 times the usual spacing, that none of the above accounts for. Anything above 0 here is worth knowing about. A gap that the next frames make up, arriving in a quick burst, is counted as **caught up** and implies nothing missing: the frame times are taken when each frame reaches the computer, so a moment's pause on the computer's side makes a long gap and then a burst, with no frame lost. The log line gives the count, as `timestamp gaps 10 (10 caught up)`.
 
 The line also says whether the run was **exposure-limited** (each frame waited on its exposure) or **transfer-limited** (frames came as fast as USB, the camera or the disk allowed), and the effective frame rate.
 
@@ -1881,10 +1881,11 @@ If the full-sensor RAW8 rate is above what the disk can write (this PC's disk me
 - **The observation record** (`_observation.txt`) and **the FITS header** also carry:
   - the filter (`filter`, `FILTER`, from `FilterName`);
   - Jupiter's central meridians at mid-run (`cm_sys1_deg` to `cm_sys3_deg`, `CMSYS1` to `CMSYS3`);
-  - whether the PC clock was checked (`clock_confirmed`, `clock_offset_ms`, `CLOCKOK`, `CLOCKOFF`), which only a mutual-event recording does;
+  - whether the PC clock was checked (`clock_confirmed`, `clock_offset_ms`, `CLOCKOK`, `CLOCKOFF`), from the check the app makes at start and every 30 minutes (a mutual event checks just before it too);
   - what was on the disc as the run started (`jupiter_disc`, `JUPDISC`).
+- **AstroBin acquisition details.** `python tools/astrobin_csv.py <capture folder> --rig <rig.ini>` writes `<name>_astrobin.csv` beside each Light run's observation record: date and time (the run's start, local), frames, fps, exposure per frame, focal length, gain and Jupiter's three central meridians, in AstroBin's video-based columns. Paste it into the acquisition section of the image on AstroBin. For an image stacked from several runs, `--join image.csv` with those runs' records gives one row per run. Seeing and transparency are left for you to set on AstroBin. The time format AstroBin wants is not yet confirmed: if the time does not take, run it again with `--time-format HH-MM --force`.
 - **`detect_jupiter_<date>.txt`** in the capture folder lists each Jupiter Light run, with its start and length, for DeTeCt's impact-flash search. Run DeTeCt over the folder yourself. The log keeps the night's Jupiter minutes: empty hours count toward the impact statistics too.
-- **`submission_<date>.txt`** gets one line per Light run with what a measurer or an archive asks for: the file, target, mid-run UTC, length, frames, meridians, telescope, camera, filter, site and clock.
+- **`submission_<date>.txt`** gets one line per Light run with what a measurer or an archive asks for: the file, target, mid-run UTC, length, frames, meridians, telescope, camera, filter, site and clock. The clock comes from the check the app makes against `TimeServer` at start and every 30 minutes: `yes` means the offset was measured to within 0.05 s, `clock_offset_s` is that offset (UTC minus the PC clock), and a blank means no check under 45 minutes old.
 
 ---
 
