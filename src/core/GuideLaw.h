@@ -91,6 +91,38 @@ struct GuideLawParams {
     float lagImageSec   = 1.5f;   // added to the wait: the image is this old
     float lagMaxWaitSec = 10.0f;
     float lagMinErrAs   = 1.0f;   // smaller errors start no move
+    // 2026-12-12, 04:53-04:56 at the scope (Phase 202.1): Jupiter at its
+    // meridian, 69.5 deg. The calibration measured no lag, so the
+    // continuous law ran. The planet needed a held +1.9 "/s on altitude
+    // with the model's rate near 0, and the lock held 2" for a minute and
+    // a half; then the altitude error swung every 40 s or so, out past
+    // 6", 7", 10", 15", the command reversing each half swing, until a
+    // 29" jump at 04:56:40 and the abandon at 155 px. On the bench
+    // (tests/meridian_slack.cpp) a tube that trails its motor by 3 s or
+    // more swings the continuous law like that and the swing grows, at
+    // any slack; move-and-wait holds it. A lag too short for calibration
+    // to measure is no proof there is none. So on a slow axis a swing is
+    // now watched for: once the error has gone out past swingMinAs one
+    // way, then the other, then back (swingHalves crossings, each within
+    // swingMaxHalfSec), the axis moves and waits for slowLagSec, until the
+    // axis is fast again or the lock ends. The integral is put back to
+    // what it held the last time the axis was calm (the swing's own
+    // integral is the swing's), so the held rate survives.
+    // UNVERIFIED(item 92): a meridian swing caught and calmed by move-and-wait
+    int   swingHalves     = 2;      // 0 = never (the law before)
+    float swingMinAs      = 5.0f;
+    float swingMaxHalfSec = 40.0f;
+    float calmNeedSec     = 10.0f;  // within the dead band this long: the integral is a rate
+    float slowLagSec      = 6.0f;   // move-and-wait's lag once a swing is caught
+    // And move-and-wait now rides on the held rate. Before, its command
+    // left the integral out, so a rate the planet needed (that night's
+    // 1.9 "/s) drifted it away between moves. Each move adds mwRateGain
+    // of the error it starts on, per second of its wait, to the held
+    // rate: slowly, because a tube that has not yet followed looks just
+    // like a rate that is wrong (tests/alt_lag.cpp).
+    float mwRateGain      = 0.03f;  // 0 = no held rate in move-and-wait (the law before)
+    float mwRateMaxErrAs  = 20.0f;  // a larger error (centring, a jump) teaches no rate
+    float avgIntegSec     = 60.0f;
 };
 
 struct GuideAxisState {
@@ -101,6 +133,16 @@ struct GuideAxisState {
     float lastErr = 0.0f;
     float owedAs = 0.0f;        // move-and-wait: motor travel still to deliver (")
     float waitLeft = 0.0f;      // move-and-wait: seconds before the error is read again
+    // 202.1: the swing watch.
+    bool  swingCaught = false;  // a swing was caught: move-and-wait until the axis is fast
+    int   swingSign = 0;        // which side the error was last out past swingMinAs
+    int   swingCount = 0;       // crossings, each within swingMaxHalfSec
+    float halfSec = 0.0f;       // seconds since the last crossing
+    float calmSec = 0.0f;
+    float calmInteg = 0.0f;
+    bool  haveCalm = false;
+    float avgInteg = 0.0f;      // the integral, averaged over avgIntegSec: a swing's mean
+    bool  avgSeeded = false;
 };
 
 // err: axis arcseconds to the centre (the solve's output; positive asks
@@ -118,27 +160,58 @@ inline float GuideAxisStep(float err, float base, float dt, const GuideLawParams
         return c;
     };
     const bool slow = p.slowShaping && !guard;   // 2026-12-06: the slow axis, shaped
-    if (slow && p.lagSec > 0.0f) {
-        // Move-and-wait (2026-12-06, second look). The integral is left
-        // where it is: the moves are the integral here.
+    if (!slow) { st.swingCaught = false; st.swingCount = 0; st.swingSign = 0; }
+    if (slow && !(p.lagSec > 0.0f) && !st.swingCaught && p.swingHalves > 0) {
+        // 202.1: watch for a swing (the raw error, before the dead band).
+        if (!st.avgSeeded) { st.avgInteg = st.integ; st.avgSeeded = true; }
+        st.avgInteg += (st.integ - st.avgInteg) * (dt / p.avgIntegSec);
+        if (err < p.slowDeadbandAs + 1.0f && err > -(p.slowDeadbandAs + 1.0f)) {
+            st.calmSec += dt;
+            if (st.calmSec >= p.calmNeedSec) { st.calmInteg = st.integ; st.haveCalm = true; }
+        } else {
+            st.calmSec = 0.0f;
+        }
+        st.halfSec += dt;
+        const int sg = err >= p.swingMinAs ? 1 : (err <= -p.swingMinAs ? -1 : 0);
+        if (sg != 0 && sg != st.swingSign) {
+            st.swingCount = (st.swingSign != 0 && st.halfSec <= p.swingMaxHalfSec) ? st.swingCount + 1 : 0;
+            st.swingSign = sg;
+            st.halfSec = 0.0f;
+        }
+        if (st.halfSec > p.swingMaxHalfSec) st.swingCount = 0;
+        if (st.swingCount >= p.swingHalves) {
+            st.swingCaught = true;
+            st.integ = st.haveCalm ? st.calmInteg : st.avgInteg;
+            st.owedAs = 0.0f; st.waitLeft = 0.0f;
+        }
+    }
+    const float lag = p.lagSec > 0.0f ? p.lagSec : (st.swingCaught ? p.slowLagSec : 0.0f);
+    if (slow && lag > 0.0f) {
+        // Move-and-wait (2026-12-06, second look; 2026-12-12, on the held
+        // rate, and after a caught swing).
         float out = 0.0f;
+        float wait = lag + p.lagImageSec;
+        if (wait > p.lagMaxWaitSec) wait = p.lagMaxWaitSec;
         if (st.owedAs == 0.0f && st.waitLeft > 0.0f) {
             st.waitLeft -= dt;
             if (st.waitLeft < 0.0f) st.waitLeft = 0.0f;
         } else {
-            if (st.owedAs == 0.0f && (err >= p.lagMinErrAs || err <= -p.lagMinErrAs))
+            if (st.owedAs == 0.0f && (err >= p.lagMinErrAs || err <= -p.lagMinErrAs)) {
                 st.owedAs = p.lagGain * err;
+                if (p.ki > 0.0f && err < p.mwRateMaxErrAs && err > -p.mwRateMaxErrAs)   // a big error is a transient
+                    st.integ = clampf(st.integ + p.mwRateGain * err / wait, p.maxInteg);
+            }
             if (st.owedAs != 0.0f) {
                 out = clampf(st.owedAs / dt, p.maxCorr);
                 st.owedAs -= out * dt;
                 if (st.owedAs * out <= 0.0f || std::fabs(st.owedAs) < 1e-3f) {
                     st.owedAs = 0.0f;
-                    float w = p.lagSec + p.lagImageSec;
-                    st.waitLeft = w > p.lagMaxWaitSec ? p.lagMaxWaitSec : w;
+                    st.waitLeft = wait;
                 }
             }
         }
         st.lastErr = err;
+        if (p.mwRateGain > 0.0f) out = clampf(out + st.integ, p.maxCorr);   // 202.1: on the held rate
         const float cmd = base + out;
         if (cmd != 0.0f) st.lastCmd = cmd;
         return out;

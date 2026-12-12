@@ -326,8 +326,8 @@ emergency stop.
 
 | Key | Action |
 |-----|--------|
-| `Space` | Emergency stop all mount movement |
-| `Esc` | Emergency stop (works in fullscreen too; `F11` exits fullscreen) |
+| `Space` | Emergency stop all mount movement, a GoTo the hand control is running included |
+| `Esc` | Emergency stop (works in fullscreen too; `F11` exits fullscreen). It also ends a survey or a mosaic |
 | `Arrow keys` | Jog the mount (hold to slew, release to stop) |
 | `?` | Toggle this Help window |
 | `Ctrl+K` | **Command palette.** Type part of what you want ("hist", "night", "snap"), `Up`/`Down` to choose, `Enter` to run. Shows each command's own key. Anything that moves the telescope or focuser asks for `Enter` twice. |
@@ -475,7 +475,7 @@ capture format.
 | `[GH]` | — | Ghost/frame-stack display FX |
 | `[?]` | `?` | Toggle this Help window |
 | `[AI]` | — | Toggle the AI assistant chat panel |
-| `[FOLLOW]` | — | **ROI following.** While a target is locked on a crop, the app moves the ROI on the sensor to hold it, and the mount slowly brings the window back. The setting is saved. When the target fills the frame, as the Moon and the Sun do, it holds a patch of the surface instead of a disc, and says so. If the camera does not apply moves during capture, it stops and tells you |
+| `[FOLLOW]` | — | **ROI following.** On a crop, the app moves the ROI on the sensor to hold the target. While the target is locked the mount slowly brings the window back. With PLANET LOCK off (since 2026-12-12) nothing moves the mount: the window takes all of the drift, which is the way to hold a planet high in the sky when the mount cannot keep it centred. It starts once a disc is in the frame, and not during a Moon map, a sky run or HOME. When the window gets within half a frame of the sensor's edge, or the target is past where the window can go, a notice names the edge (`[FOLLOW] near the sensor's left edge`), at most once a minute: nudge the mount to bring the target back to the middle, before it leaves. While PLANET LOCK is locked, pressing `[FOLLOW]` again steps through who centres the planet: plain `FOLLOW` is the mount (the default), `FOLLOW AUTO` hands the centring to the window above 75 degrees (`RoiFollowHighAltDeg` in `rig.ini`) or when the mount has not brought the planet back to the middle for 30 seconds, and back to the mount when the window nears an edge, the planet drops 5 degrees lower, or after five minutes, `FOLLOW WIN` leaves it all to the window and PLANET LOCK stops correcting the mount. Every handover is gradual, over about ten seconds, so the image does not jump (the log says `[FOLLOW] handing the centring`). One more press turns it off. Not yet sky tested (clear-night item 90). The setting is saved. When the target fills the frame, as the Moon and the Sun do, it holds a patch of the surface instead of a disc, and says so. If the camera does not apply moves during capture, it stops and tells you |
 | `[DEROT]` | — | **Derotation limit.** Each recording of a planet or the Sun is told how long it has before rotation blurs detail, from tonight's apparent size and the aperture. Jupiter on this telescope is about three minutes. `WARN` warns when that passes, `STOP` ends the run there. Saved. The Moon has no limit |
 | `[RUNS]` | — | **A sequence of runs.** Repeats focus, record and a gap, so a night's runs do not each need a press of RECORD. Each run stops at the derotation window whatever `[DEROT]` says; a target with no window uses the frame or time limit. Pressing it means the target is centred and in focus, so that moment is the sequence's **baseline** (since 3.3.77): the focuser position, sharpness, focuser temperature, altitude, where the target sits in the frame, exposure and gain are logged as `[RUNS] baseline`. There is no sweep before run 1. Every third run it trims focus (since 2026-12-06; never a sweep): it scores where the focuser is and 20 steps each side, moves one step only when a side reads at least 3% better and beyond the frames' noise, and never ends more than 60 steps from the baseline. Exposure is held during a trim. A trim that fails leaves focus where it was; a result further than `RunsFocusMaxDrift` steps (2000) from the baseline still sends the focuser back to it. Each run is logged against the baseline (`[RUNS] run N against the baseline`). Every sequence, however it is started, records its baseline, and none sweeps before run 1. The OUTPUT tab has the same thing in its simplest form (since 2026-12-06): type how many runs beside **RUN** and press it; it records what is in the frame now with the focus and exposure it has, each run as long as the Frames or Sec limit, with no GoTo and no lock. Before each run it checks the target is in frame, above 20° and that the disk has room. Lit, it shows the run under way. Press it again, or RECORD, to stop; the file is closed. Auto-stack is skipped during a sequence. With `AutorunSeeingPct` set (0, off, by default since 2026-12-06), it also waits up to 3 minutes for the seeing to come within that share of the best it has reached tonight, before a focus and before a run, then goes anyway. Whatever it waits for between runs is on the buttons: the toolbar reads `#2 WAIT`, and the OUTPUT tab's button says what for and how long (`STOP #2: SEEING 2:12`, `GAP 0:09`, `WRITING` while the last run goes to disk, `NO TARGET 1:40`), and the log has a line when each wait begins. When it ends it writes `autorun_<date>_<time>.txt` beside the captures, listing the runs best first, so you know which to stack. On Jupiter (phase 144) a focus sweep that falls due while the Red Spot is within 50 minutes of the meridian, or a moon or its shadow is crossing the disc, waits until that ends, 30 minutes at most, while the runs go on; the run list shows what was on the disc for each run, in brackets. Events no moon can do (on the disc longer than a central crossing allows) are left out, and a cache holding any is fetched again (since 2026-12-06, when a bad cache had all four shadows on the disc all night). Set in `rig.ini`: `AutorunRuns`, `AutorunGapSec`, `AutorunRefocusEvery`, `AutorunMinAltDeg`, `AutorunSeeingPct` (0 never waits), `AutorunSeeingHoldSec`, `AutorunPrimeDeferMin` (0 never waits), `RunsFocusMaxDrift` |
 | `[DEROT]` | — | **Derotation limit.** Each recording of a planet or the Sun is told how long it has before rotation blurs detail, from tonight's apparent size and the aperture. Jupiter on this telescope is about three minutes. `WARN` warns when that passes, `STOP` ends the run there. With `STOP` (and always in `[RUNS]`), pressing RECORD changes OUTPUT's limit to what the window allows, so the frame count and the time left are what will really happen: 100000 frames asked, a 2:43 window at 300 fps, and the box reads 48900 while it records (since 3.3.78). A time limit longer than the window becomes the window. Your own figure comes back when the recording ends, and SAVE keeps your figure, not the window's. Saved. The Moon has no limit |
@@ -499,7 +499,8 @@ bit depth each carry a dot, so you can see at a glance what you are recording.
 `FULL` exists because a crop used to be a one-way door. `[ROI]` and a dragged
 box both narrow the sensor read-out, and until v1.2.3 nothing widened it
 again - the only way back to a full field was to restart the app. Press
-`FULL` and you are back.
+`FULL` and you are back. `480` is the tightest preset, a 480x360 centre crop:
+room for Jupiter at this rig's scale, with space left for `[FOLLOW]` to move it.
 
 Resolution changes keep whatever is in the **middle** of the frame in the
 middle of the frame, so widening the field to find a planet that has drifted
@@ -557,7 +558,7 @@ are set through the profile editor, which accepts up to 60 s.
 
 Every slider has a box beside it. Type a value and press Enter; Escape restores the current value, and a value out of range clamps and shows the clamp.
 
-AE holds during a recording. **AUTO FOCUS** turns AE to AUTO and opens this section, waits up to 20 seconds for AE to settle, holds it for the sweep, and leaves it on afterwards. While it is still on, the autofocus result ends `AE still AUTO: check exposure and gain before recording`, because AE goes on changing them until a recording starts. All these settings are written to the record beside each capture.
+AE holds during a recording. **AUTO FOCUS** on a planet or the Moon first sets that target's standard exposure and gain (below, under Autofocus Routine), keeps AE's hands off for the whole run, and afterwards puts AE back the way it was. On any other target it turns AE to AUTO, waits up to 20 seconds for it to settle, holds it for the sweep, and leaves it on afterwards. While it is still on, the autofocus result ends `AE still AUTO: check exposure and gain before recording`, because AE goes on changing them until a recording starts. All these settings are written to the record beside each capture.
 
 ### USB TELEMETRY
 Under CAMERA (phase 197, 3.3.172). Plug something in or pull it, and within
@@ -618,6 +619,11 @@ recording runs.
   (not ASCOM). The port is auto-detected; the one in use is shown here.
 - **Az / Alt / RA / Dec** — Live mount coordinates. Azimuth was read from the
   mount and discarded before v1.1.6, so these showed `--`.
+- **Drift** (phase 201) — the same drift figures as the mount window's Drift
+  line: HC (the hand control against the motor counts) and sky (since the
+  first PLANET LOCK after home), with `!` past a warning line. This row was
+  an hour-angle readout that was never filled in and only ever read
+  `--:--:--`.
 - **Cord wrap** — Appears beside the azimuth once the mount has turned more
   than 30° since the cables were dressed, e.g. `184.2°   wrap +210°`. See
   *Cord wrap* below.
@@ -777,7 +783,20 @@ rather pair a different two.
 
 Drag the windows wherever you want them and press **`Ctrl+Shift+End`**.
 That records exactly where everything is — to the pixel, including which
-windows are maximised — and the app opens that way from then on.
+windows are maximised and which are full screen (F11) — and the app
+opens that way from then on. A full-screen window comes back full screen
+on the same screen, and F11 still takes it back to its earlier size.
+(Not yet tested on the rig. A layout saved before this has no record of
+full screen: press `Ctrl+Shift+End` once more after updating.)
+
+**The screen-burn rotation does not change what is saved.** Every 15
+minutes the four panel screens swap round, one screen along, with
+everything on them: full-screen and ordinary windows alike, each keeping
+its size and whether it is full screen. The main screen never moves.
+Saving in the middle of that records the screen each window was given,
+not the one it happens to be on, so a restart puts everything back on
+its own screen. `rig.ini` `[Rig] ScreenRotateMinutes` sets the interval
+(0 turns it off).
 
 This is the intended way to set the layout up. A generated default
 spreads the windows one per screen because it has nothing better to go
@@ -1006,6 +1025,31 @@ planet to step toward centre a few seconds apart and to wander a few
 arcseconds once locked; it stays in the frame. Not yet sky tested
 (clear-night item 81).
 
+**When the lock starts to swing** (since 2026-12-12). At Jupiter's meridian
+that night calibration found no lag, the lock held for a minute and a half,
+then the altitude error swung back and forth every 40 seconds or so, growing,
+until the lock gave up. Now, while altitude turns slower than 5 "/s, the lock
+watches for that: once the planet has gone more than 5" off one way, then the
+other way, then back, each within 40 seconds, it steers altitude in moves as
+above, waiting 6 seconds after each, for the rest of that lock (`[GUIDE] alt
+swing caught` in the log). It keeps the rate the planet needed before the
+swing began, so between moves the planet does not slide away. Not yet sky
+tested (clear-night item 92).
+
+**When the lock gives up** (since 2026-12-12). If the planet keeps moving
+away, the lock still stops both axes and hands tracking back to the hand
+control. It now tries again by itself: 20 seconds later, once the planet is
+in view, no run is recording and no GoTo is moving, it calibrates and locks
+as PLANET LOCK would (`[RELOCK] try 1 of 2` in the log). A sequence of runs
+waits while it does. It tries at most twice in 20 minutes; a third loss is
+left to you, with a note on the bar. STOP, PLANET LOCK or a GoTo in the
+meantime cancels the try. Right at the meridian, where the planet's altitude
+rate is under 5 "/s, it also waits for the altitude axis to speed up, because a
+calibration there fails in the gears' slack (`[RELOCK] waiting: the planet's
+altitude rate is ...` in the log). The hand control keeps tracking meanwhile,
+and the wait uses up no try. High up this can be half an hour after the
+meridian. Not yet sky tested (clear-night item 95).
+
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
 acknowledge a tracking command but do not answer the mode query right after
@@ -1075,6 +1119,37 @@ on; `T` now asks for on whenever the mode is not known.
   dropping, starting and ending are rows too. The log gets a `[HOME]` line
   for each. Writing never holds up a move or STOP.
 - **RA / Dec readout** — Live coordinates updated every 500ms.
+- **ALT / AZ and Drift** (under TRK, phase 201, not yet tested on the
+  mount) — where the scope points, from north and level as Quick Align left
+  it, and how far that has drifted. The two lines answer a REPORT from the
+  night of 2026-12-05/06: "Show at all times where the scope points,
+  relative to north and level from Quick Align, to see drift."
+  **ALT / AZ** is counted by the motor controllers since home (the same
+  count HOME uses), added to the hand control's reading at home, so a sync
+  or a re-alignment does not move it. Once the mount has turned about 18
+  degrees (a twentieth of a turn) from home, the line adds the turns in
+  azimuth, e.g.
+  `ALT 34.2°  AZ 181.5°  +0.4 turn`. The app does not assume which way
+  each motor counts or that its count is in degrees: it compares the
+  motors with the hand control over the first slews, and until 2 degrees
+  of movement on each axis agree (or if the mount gives no motor counts)
+  the hand control's own reading is shown with **(HC)** after it. The log
+  says what it measured (`[DRIFT] azimuth motor counts follow the hand
+  control at ...`); counts that are not degrees are never used.
+  **Drift** has two figures. **HC** is how far the hand control's position
+  has moved away from the motor counts, measured only while the mount is
+  still. It stays near zero unless the hand control is synced, re-aligned,
+  or loses its alignment; past half a degree the line turns amber and a
+  notice says so. **sky** is measured while PLANET LOCK holds a target from
+  the GoTo panel centred: every two minutes, where the target really is
+  against where the counts say the scope points. The first such check after
+  home is the reference (it holds Quick Align's own error, which is not
+  drift); the figure is how far it has moved since. The motors cannot see
+  that kind of movement (a slipping clutch, a knock, the tripod settling),
+  so past a degree it turns amber and a notice says to check the clutches
+  and the tripod. The log gets a `[DRIFT]` line for each check. Setting a
+  new home starts both over. The main panel's TELESCOPE section shows the
+  same figures on its **Drift** row.
 - **Motion plot** (bottom) — see below.
 
 ### Motion plot (v1.2.1)
@@ -1702,6 +1777,40 @@ modes because they looked worse, that was why, and it is fixed.
 
 ## Autofocus Routine
 
+**Exposure first, then focus.** On the seven planets and the Moon,
+AUTO FOCUS sets the target's standard exposure and gain before the first
+measurement and holds it for the whole run, so the brightness cannot
+change part way through. Auto-exposure changes nothing while focus runs,
+and goes back to how it was afterwards. A deep-sky object or a target
+with no standard figure still settles auto-exposure first, as before.
+Not yet sky tested (clear-night item 96).
+
+**On a star.** Load the Star profile and centre a bright star,
+magnitude 1 to 2. AUTO FOCUS sets 1 ms at gain 150, which keeps the
+star's core from clipping, and the final fine pass measures how small the
+star is (its half-flux diameter) instead of how sharp a planet's edge is,
+since a star has no edge. A fainter star needs a longer exposure through
+`FocusPresets=Star:ms:gain`. For a deep-sky object, focus on a bright
+star near it first. Not yet sky tested (clear-night item 97).
+
+| Target | Exposure | Gain | Where it comes from |
+|---|---|---|---|
+| Mercury | 2 ms | 150 | bright and low in twilight |
+| Venus | 1 ms | 100 | brilliant: about a millisecond at low gain |
+| Mars | 4 ms | 300 | small and bright near opposition; scaled from Jupiter |
+| Jupiter | 5 ms | 300 | 10 ms at f/20 (BAA 2025) is about 5 ms on this f/10 rig |
+| Saturn | 12 ms | 350 | dimmer than Jupiter, so longer (Sky at Night); scaled, not measured |
+| Uranus | 15 ms | 400 | 10-20 ms with high gain (Sky at Night) |
+| Neptune | 20 ms | 450 | 10-20 ms with high gain (Sky at Night), the dimmest |
+| Moon | 2 ms | 100 | brilliant extended surface |
+| Star | 1 ms | 150 | the Star profile's own setting: a magnitude 1-2 star's core at 20-40% of full scale; estimated, not measured |
+
+Change any of them in rig.ini with `FocusPresets`, for example
+`FocusPresets=Jupiter:6:320,Saturn:14:350` (name, milliseconds, gain).
+Each figure is still held inside the target's exposure and gain range.
+`AutofocusExposure=auto` goes back to settling auto-exposure first on
+every target.
+
 1. Press `A` or click `★ AUTO FOCUS`.
 2. The focuser sweeps 11 positions across ±3000 steps, averaging **8
    separate measurements** at each one.
@@ -2109,7 +2218,7 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 - **EAF** makes five GO TOs around where it is (up to 200 steps out and in, across the backlash, and back), each through GO TO's own move with the travel guard and the trust check: each must start within 3 s, arrive within a minute and land within 2 steps. Then one move is replaced while moving (the newest wins), and a GO TO further than the travel guard (`FocuserMaxTravelSteps`) in one command must be refused with nothing moving. It goes back to its start step.
 - **Mount** makes four short slow jogs through the mount panel's own jog (rate 6, about 0.13 degrees a second, 1.5 s each): azimuth both ways, then altitude both ways. Each must move, and the two directions of an axis must be opposite. Then a short jog that stops: the axis must hold still the second after. Then it turns back, one short jog per axis, to within 0.15 degrees of where it started. It never sends a jog that could take it more than 2 degrees from the start, none in azimuth while the cable wrap is over its limit, and stops at once and fails if the mount runs past 2 degrees, keeps moving after a stop, or stops answering. HOME and park are not part of it.
 - **STOP, Esc or Space** halts every motion where it is, and nothing moves again; the results say "where it stopped". So does a jog from the mount panel, a GoTo, or the mount disconnecting. A failed check still puts its device back where that is safe (never a mount that ran away or kept moving).
-- **Results** go to `field-results\<night>\rigcheck-<time>.json` with each check, its readings and where each device was left, plus how the bench's 228 suites sort (rig, sky, fault, emulator, logic). A rig check is never a sky confirmation and writes nothing to `selftest-outbox`. The log has a `[RIGCHECK]` line for each step. On the emulator build it is the dry run against the simulated devices.
+- **Results** go to `field-results\<night>\rigcheck-<time>.json` with each check, its readings and where each device was left, plus how the bench's 230 suites sort (rig, sky, fault, emulator, logic). A rig check is never a sky confirmation and writes nothing to `selftest-outbox`. The log has a `[RIGCHECK]` line for each step. On the emulator build it is the dry run against the simulated devices.
 
 Dash's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
 
@@ -3230,7 +3339,13 @@ acquisition`). If acquisition never ends, the sequence stops after 10 minutes
 with *"acquisition did not finish"*.
 
 `[ROI]` is stage 3 of that sequence, not a manual crop tool. To set an ROI by
-hand, **drag a box on the preview** instead.
+hand, **drag a box on the preview** instead. The box becomes the ROI two
+seconds after you let go, centred on the brightest thing inside it rather than
+on the box itself (since 2026-12-12), so a box drawn roughly around a planet
+still puts the planet in the middle; a box with nothing bright in it keeps its
+own centre. The log says which (`[ROI] box centred on the target`). Because
+the analyser and AUTO FOCUS measure the whole frame, the box is also what they
+measure. With `[FOLLOW]` on, the box then moves with the planet.
 
 ### Observing site wrong or missing
 The site is resolved at startup in this order, and the first that answers wins:
@@ -3324,6 +3439,12 @@ frame rate — there is no separate bitrate to set. The **USB Bandwidth**
 slider in the CAMERA section is a different thing: it limits how hard the
 camera pushes the bus, and is what to lower when `LOST` starts climbing.
 
+**A planet in 16-bit** (since 2026-12-12). With a planet profile and 16-bit
+chosen, the button reads `16b!`, and the bar says so when it starts and at
+each recording start: 8-bit can reach up to about twice the frame rate when
+USB is the limit, and halves the file size. The app does not change it for
+you. Not yet sky tested (clear-night item 91).
+
 Both the resolution and bit-depth buttons close the current recording, since
 a SER file cannot change format part-way through. Set the format first.
 
@@ -3332,8 +3453,8 @@ a SER file cannot change format part-way through. Set the format first.
   scale, and `PlateScaleArcsecPx` in `rig.ini` is calculated rather than
   measured. Every successful solve, from any of the solve buttons, logs
   `Plate scale: solved X"/px vs rig.ini Y"/px` with the focal length that
-  implies, and flags anything more than 5% out. Correct it there and the ADC
-  figure corrects with it. Use the full sensor at bin 1 for this.
+  implies, and flags anything more than 5% out. Put the solved figure in
+  `PlateScaleMeasuredArcsecPx` and the ADC figure corrects with it. Use the full sensor at bin 1 for this.
 - **Check the filter first.** The `Filter:` line directly under the ADC
   readout says which band the figure was computed over. If that does not match
   the glass actually on the camera, the number is wrong by as much as 4× —
@@ -3358,6 +3479,8 @@ are drawn rather than made of controls.
 
 - `mount.radec` **RA / Dec**: where the mount says it points, read every half second. Dashes mean no mount is connected. More: Mount Controller (Floating Panel)
 - `mount.trk` **TRK**: who is tracking. ALT/AZ is the hand control, APP (lock) is PLANET LOCK driving the axes, OFF is nothing, and ? means not confirmed yet. More: Mount Controller (Floating Panel)
+- `mount.point` **ALT / AZ**: where the scope points from north and level, counted by the motors since Quick Align, with the azimuth turns since home. (HC) means the hand control's own reading stands in, until the first slew or when the mount gives no motor counts. More: Mount Controller (Floating Panel)
+- `mount.drift` **Drift**: HC is how far the hand control's position has moved from the motor counts (a sync, or a lost alignment); sky is how far the pointing has moved on the sky since the first PLANET LOCK after home, which the motors cannot see (a slipping clutch, a knock). Amber past its warning line. More: Mount Controller (Floating Panel)
 - `mount.sky` **The lamp**: how good the sky is where the scope points, from the target's altitude and the air it looks through. It reads PRIME, GOOD, MARGINAL, POOR or TOO LOW. More: Mount Controller (Floating Panel)
 - `mount.sky_advice` **The advice line**: how long until the target's best window, or how much of it is left. More: Mount Controller (Floating Panel)
 - `mount.rate9` **9x**: the fastest slew rate, for big moves. Also sets the speed of the arrow keys. More: Mount Controller (Floating Panel)
@@ -3395,14 +3518,15 @@ are drawn rather than made of controls.
 - `tb.res_full` **FULL**: the whole sensor, 3840x2160: the widest field, and the way back from any crop. Closes a running recording. More: Getting the field back (capture format)
 - `tb.res_1920` **1920**: a 1920x1080 frame. Closes a running recording. More: Getting the field back (capture format)
 - `tb.res_1280` **1280**: a 1280x960 frame, what ROI crops to. Closes a running recording. More: Getting the field back (capture format)
-- `tb.res_640` **640**: a 640x480 frame, the smallest and fastest. Closes a running recording. More: Getting the field back (capture format)
+- `tb.res_640` **640**: a 640x480 frame, for high frame rates. Closes a running recording. More: Getting the field back (capture format)
+- `tb.res_480` **480**: a 480x360 centre crop, the tightest, still roomy enough for Jupiter. Closes a running recording. More: Getting the field back (capture format)
 - `tb.bit8` **8b**: 8-bit capture, half the data. The normal choice for planets. More: Getting the field back (capture format)
-- `tb.bit16` **16b**: 16-bit capture, more headroom, twice the data rate. Watch LOST. More: Getting the field back (capture format)
+- `tb.bit16` **16b**: 16-bit capture, more headroom, twice the data rate. Reads 16b! on a planet. More: Getting the field back (capture format)
 - `tb.frame` **FRAME**: a framing shot, a boosted few-second preview to find a faint target. Shift+S. More: Framing shot (`Shift+S`, or the `[FRAME]` button)
 - `tb.centroid` **CENTROID**: acquire the planet: find it, calibrate, centre and lock. Press again to cancel. More: Toolbar (top strip)
 - `tb.lock` **LOCK**: forces the calibration step by hand. More: Toolbar (top strip)
 - `tb.roi` **ROI**: crops the sensor around a locked planet, for a faster frame. More: Toolbar (top strip)
-- `tb.follow` **FOLLOW**: moves the crop on the sensor to hold a locked target, while the mount slowly brings it back. More: Toolbar (top strip)
+- `tb.follow` **FOLLOW**: moves the crop on the sensor to hold the target, with PLANET LOCK off or locked. Press again for AUTO (the window takes over high in the sky), WIN (the mount gets no corrections), then off. More: Toolbar (top strip)
 - `tb.derot` **DEROT**: what happens at the derotation window, the time before rotation blurs detail: WARN warns, STOP ends the recording. More: Toolbar (top strip)
 
 ### CONTROL PANEL
@@ -3435,7 +3559,7 @@ are drawn rather than made of controls.
 - `panel.focus_stop` **STOP**: stops the focuser. More: FOCUSER
 - `panel.focus_target` **MOVE TO**: a focuser position to go to. Press GO TO to send it. More: FOCUSER
 - `panel.focus_goto` **GO TO**: moves the focuser to the position typed beside it. More: FOCUSER
-- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus sweep. It turns AE to AUTO, waits for it to settle, sweeps and moves to best focus. Press again to stop. More: Autofocus Routine
+- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet, the Moon or a star it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. More: Autofocus Routine
 - `panel.mount_ctrl` **MOUNT CTRL**: opens the floating MOUNT CONTROL window. More: TELESCOPE
 - `panel.cables` **CABLES OK**: press after dressing the cables; the cord-wrap count starts again from here. More: Cord wrap
 - `panel.rig_setup` **SETUP**: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter. More: TELESCOPE

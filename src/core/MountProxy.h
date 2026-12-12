@@ -211,6 +211,12 @@ public:
         IMount* b = Backend();
         return b ? b->StopAxesAndWait(timeoutMs) : false;
     }
+    // Never guarded: a stop is the one command the Sun guard and the
+    // keep-out checks must not refuse.
+    void StopAll() override {
+        IMount* b = Backend();
+        if (b) b->StopAll();
+    }
     std::string HandControlWarning() const override {
         IMount* b = Backend();
         return b ? b->HandControlWarning() : std::string();

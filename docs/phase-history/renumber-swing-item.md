@@ -1,0 +1,1 @@
+| next | 202.1 fix (2026-12-12) | **The swing watch's clear-night item is now 92.** It had been numbered 88, which the saved-layouts work also took, so docs/UNVERIFIED.md listed the swing watch's tag under the panel-screens item and the master build's register check failed. Docs and the code tag only; nothing in the app changes. |

@@ -155,6 +155,8 @@ The full list, with every key, is the help file's
 | `AutofocusFineStage` | `1` | The edge-contrast fine pass after the coarse sweep, and alone on the Moon (145) |
 | `AutofocusChannel` | `luminance` | What the fine pass scores: `luminance` or `green` (the two green Bayer sites) (161.5b) |
 | `AutofocusMode` | `refine` | What AUTO FOCUS does: `refine` takes probes one focus zone apart around a planet already in focus and moves only when the fit calls for it, and the in-run keeper makes micro moves during RUNS; `sweep` is the old coarse-and-fine sweep. Not yet sky tested (198) |
+| `AutofocusExposure` | `standard` | What exposure AUTO FOCUS focuses at: `standard` sets the target's standard exposure and gain on the seven planets and the Moon and holds it for the run (any other target settles AE first); `auto` settles AE first on every target. Not yet sky tested (2026-12-12) |
+| `FocusPresets` | (empty) | Overrides of those standard figures, `name:ms:gain` comma separated, e.g. `Jupiter:6:320,Saturn:14:350`; each is held inside the target's range. `Star:ms:gain` covers every star profile. Empty: the built-in figures in the Help's Autofocus Routine (2026-12-12) |
 | `FocusZoneSteps` | `0` | The critical focus zone in focuser steps; `0` takes it from CALIBRATE FOCUS, else estimates it from the focal ratio and the EAF's step size (198) |
 | `GrsLonSys2` / `GrsEpoch` / `GrsDriftDegPerMonth` | `91` / `2026-06-01` / `1.75` | The Red Spot's System II longitude, its date, and its drift a month (137) |
 | `AutorunPrimeDeferMin` | `30` | On Jupiter, how long `[RUNS]` puts a due focus sweep off for the Red Spot or a moon (144) |
@@ -174,6 +176,14 @@ written, so the figure in use can be read, but it is no longer read back. The
 camera that last connected is remembered (`CameraName`, `CameraWidth`,
 `CameraHeight`, `CameraPixelUm`, `CameraColor`), so the full-sensor size and
 the names in files follow it. `TelescopeName` names the telescope.
+
+`FocalLengthMm` is the telescope's nominal figure (2032 mm for an 8" SCT). The
+spacing behind the scope changes the real one: on the owner's rig a Celestron
+T-Adapter for 8" SCT (part #93644) replaces the stock visual back. Leave
+`FocalLengthMm` at 2032 and put a solved figure in
+`PlateScaleMeasuredArcsecPx`, because the solve measures the whole train as it
+stands, and because an SCT's focal length also moves with focus. Typing a
+guessed focal length gains nothing over the nominal one.
 
 ### The three values that bias results and cannot be detected
 

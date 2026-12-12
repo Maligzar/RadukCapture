@@ -10,6 +10,12 @@
 //      frame scored on the edge metric, at most every 33 ms, over a
 //      region whose size is fixed for the run because the score is
 //      normalised by it.
+//    - 2026-12-12, star focus: on a star the edge metric barely moves
+//      (a point source has no limb), so the fine pass scores the star's
+//      half-flux diameter instead, 1000/HFD, as the coarse sweep does,
+//      in an aperture fixed for the run. The caller says whether the
+//      target is a star; the choice is taken once, when the run's region
+//      is set, so a profile change mid-run cannot switch metrics.
 //
 //  A template over the routine, so a test can drive it with a fake and
 //  the app with AutofocusRoutine. The frame and the analysis come in as
@@ -22,6 +28,7 @@
 #include <string>
 
 #include "../core/FocusMetric.h"
+#include "../core/StarMetrics.h"
 #include "Clock.h"
 #include "UiSink.h"
 
@@ -61,10 +68,21 @@ public:
         return (std::max)(48, (std::min)(200, (int)(r * 1.3f) + 24));
     }
 
+    // 2026-12-12: the star fine pass's aperture radius in pixels, from the
+    // star's half-flux diameter in focus. The fine pass walks out to a
+    // few times that diameter either side of focus, so the aperture holds
+    // six in-focus diameters, never under 32 px or over 200 px or 45% of
+    // the shorter side.
+    static int StarApertureRadius(float hfdPx, uint32_t w, uint32_t h) {
+        int ap = (std::max)(32, (int)(6.0f * hfdPx + 0.5f));
+        const int cap = (std::min)(200, (int)(0.45f * (float)(std::min)(w, h)));
+        return (std::max)(8, (std::min)(ap, cap));
+    }
+
     template <class Routine>
     void FastScore(Routine& af, const FrameView& f, const AnalysisView& a,
                    const IClock& clock, IUiSink* ui) {
-        if (!af.IsRunning()) { m_edgeHalf = -1; m_saidWaiting = false; }
+        if (!af.IsRunning()) { m_edgeHalf = -1; m_saidWaiting = false; m_runStar = false; }
         if (!(f.data && af.WantsFastScores() && f.bayerRaw)) return;
         const double now = clock.Now();
         if (now - m_lastFast < kFastIntervalSec) return;
@@ -90,8 +108,19 @@ public:
                 return;
             }
             m_saidWaiting = false;
-            m_edgeHalf = EdgeRegionHalf(filled, hfd);
-            if (ui) {
+            m_runStar = m_starTarget && !filled;
+            if (m_runStar) {
+                m_edgeHalf = StarApertureRadius(hfd, f.width, f.height);
+                if (ui) {
+                    char b[160];
+                    std::snprintf(b, sizeof(b), "[AF] fine pass on a star: half-flux diameter in a %d px "
+                                  "aperture round the star (focus HFD %.1f px)\n", m_edgeHalf, hfd);
+                    ui->Line(b);
+                }
+            } else {
+                m_edgeHalf = EdgeRegionHalf(filled, hfd);
+            }
+            if (ui && !m_runStar) {
                 char b[128];
                 std::snprintf(b, sizeof(b), "[AF] fine pass region: %d px each side of the target%s%s\n",
                               m_edgeHalf, filled ? " (the surface)" : "",
@@ -101,6 +130,18 @@ public:
         }
         float ecx = f.width * 0.5f, ecy = f.height * 0.5f;
         if (a.valid && a.centroidValid) { ecx = a.centroidX; ecy = a.centroidY; }
+        if (m_runStar) {
+            const float ap = (float)m_edgeHalf;
+            const raduk::core::SkyEstimate sky = raduk::core::EstimateSky(
+                f.data, f.width, f.height, f.bitDepth, ecx, ecy, ap + 8.0f, ap + 48.0f);
+            if (!sky.valid) return;
+            const raduk::core::StarMeasurement m = raduk::core::MeasureStar(
+                f.data, f.width, f.height, f.bitDepth, ecx, ecy, ap, sky);
+            if (!m.valid || !(m.hfdPx > 0.5f)) return;
+            af.SubmitFastScore(1000.0f / m.hfdPx, f.timeUs,
+                               (a.valid && a.centroidValid) ? (int)a.centroidPeak : -1);
+            return;
+        }
         const float bg = filled ? 0.0f : a.centroidBgDN;
         const raduk::core::EdgeFocus ef = raduk::core::MeasureEdgeFocus(
             f.data, f.width, f.height, f.bitDepth, ecx, ecy, m_edgeHalf, bg, m_scratch,
@@ -118,6 +159,11 @@ public:
 
     int EdgeHalf() const { return m_edgeHalf; }
 
+    // 2026-12-12: whether the current target is a star (its profile's
+    // type). Read when a run's region is set, and held for that run.
+    void SetStarTarget(bool star) { m_starTarget = star; }
+    bool StarRun() const { return m_runStar; }
+
     // Phase 161.5b: which sites the edge metric scores (FocusMetric.h).
     void SetChannel(raduk::core::EdgeChannel c) { m_channel = c; }
     raduk::core::EdgeChannel Channel() const { return m_channel; }
@@ -125,6 +171,8 @@ public:
 private:
     int    m_edgeHalf = -1;
     bool   m_saidWaiting = false;
+    bool   m_starTarget = false;   // the caller's word, every frame
+    bool   m_runStar = false;      // what this run scores on, set with its region
     raduk::core::EdgeChannel m_channel = raduk::core::EdgeChannel::Luminance;
     double m_lastFast = -1e18;
     raduk::core::EdgeScratch m_scratch;

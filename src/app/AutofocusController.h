@@ -8,7 +8,10 @@
 //      the first press asks for a second within 5 s instead of refusing.
 //    - Starting (phase 112): AE to AUTO, the camera section shown, and
 //      the sweep held until AE has settled, a recording has started, or
-//      AF_AE_SETTLE_LIMIT_S has passed.
+//      AF_AE_SETTLE_LIMIT_S has passed. 2026-12-12: on a target with a
+//      standard focus exposure (profiles/FocusPreset.h) that exposure is
+//      set instead, AE changes nothing for the whole run, and AE goes
+//      back to its earlier mode when focus ends.
 //    - The Moon path (phase 145.3): a target that fills the frame gets
 //      the edge metric's fine pass alone.
 //    - AE between the stages (phase 161): released at the coarse focus,
@@ -58,6 +61,15 @@ struct AutofocusHooks {
     // 2026-11-24 (RUNS baseline): every sweep's ending with its position,
     // success or not, so a sequence can judge it against its baseline.
     std::function<void(bool ok, int pos)>   outcome;
+    // 2026-12-12 (the owner): exposure dialled in first, not refined.
+    // Sets the target's standard exposure and gain for focusing
+    // (profiles/FocusPreset.h) and returns true, with what it set in
+    // `said`; false (with any reason in `said`) when the target has none
+    // or rig.ini says AutofocusExposure=auto, and AE settles as before.
+    std::function<bool(std::string& said)>  focusExposure;
+    // The AE button's state after a preset run hands AE back:
+    // 0 off, 1 advisory, 2 auto.
+    std::function<void(int)>                showAeState;
 };
 
 template <class Routine, class Ae>
@@ -105,7 +117,10 @@ public:
     }
 
     // Every way of starting autofocus comes here (the button, Autorun,
-    // a remote command): AE to AUTO, then the sweep once it has settled.
+    // a remote command). 2026-12-12: the target's standard exposure, AE's
+    // hands off, then the sweep or REFINE a moment later; a target with no
+    // standard exposure gets AE to AUTO and the sweep once it has settled.
+    static constexpr double kPresetSettleSec = 1.0;   // frames at the new exposure
     void Start() {
         if (!m_focuser.IsOpen()) {
             Status("No focuser connected");
@@ -123,6 +138,27 @@ public:
             if (m_hooks.failed) m_hooks.failed();
             NotStarted();
             return;
+        }
+        if (!m_preset) { m_aeWasEnabled = m_ae.IsEnabled(); m_aeWasAuto = m_ae.IsAuto(); }
+        m_preset = false;
+        if (m_hooks.focusExposure) {
+            std::string said;
+            if (m_hooks.focusExposure(said)) {
+                // AE stays on as advice and changes nothing until focus
+                // ends: the whole run, both stages, at one exposure.
+                m_preset = true;
+                m_aeTurnedOn = false;   // AE goes back to the owner's own mode: no warning
+                m_ae.SetEnabled(true);
+                m_ae.SetAuto(false);
+                if (m_hooks.running) m_hooks.running(true);
+                Status("Exposure set to the target's standard (" + said + "), then focus");
+                Line("[AF] exposure set to the target's standard for focusing: " + said +
+                     "; AE changes nothing until focus ends\n");
+                m_waitingForAE = true;
+                m_waitStart = m_clock->Now();
+                return;
+            }
+            if (!said.empty()) Line("[AF] no standard exposure: " + said + "; AE settles it\n");
         }
         if (m_hooks.showAutoExposure) m_hooks.showAutoExposure();
         m_ae.SetEnabled(true);
@@ -229,6 +265,7 @@ public:
     // The user's abort: the panel says so.
     void Abort() {
         m_waitingForAE = false;
+        HandBackAe();
         m_aeTurnedOn = false;
         if (!m_af.IsRunning()) m_calibrate = false;   // aborted while still waiting for AE
         m_af.Abort();
@@ -239,6 +276,7 @@ public:
     // The emergency paths' stop: no message of its own.
     void Cancel() {
         m_waitingForAE = false;
+        HandBackAe();
         m_aeTurnedOn = false;
         m_af.Abort();
     }
@@ -248,7 +286,8 @@ public:
     bool Tick(bool recording, bool targetFillsFrame, bool fineStageEnabled) {
         if (!m_waitingForAE) return false;
         const double waited = m_clock->Now() - m_waitStart;
-        const bool settled = m_ae.Settled();
+        // 2026-12-12: a preset needs no settling, only frames taken at it.
+        const bool settled = m_preset ? waited >= kPresetSettleSec : m_ae.Settled();
         if (!(settled || recording || waited >= m_settleLimit)) return false;
         m_waitingForAE = false;
         // Phase 161.0a: the sweep is centred on this, so it must be a
@@ -272,8 +311,12 @@ public:
             pos = m_centreNext;
         }
         m_centreNext = -1;
-        std::snprintf(b, sizeof(b), "[AF] AE %s after %.1fs; V-curve scan from pos=%d\n",
-                      settled ? "settled" : "not settled, going anyway", waited, pos);
+        if (m_preset)
+            std::snprintf(b, sizeof(b), "[AF] standard exposure in place after %.1fs; focusing from pos=%d\n",
+                          waited, pos);
+        else
+            std::snprintf(b, sizeof(b), "[AF] AE %s after %.1fs; V-curve scan from pos=%d\n",
+                          settled ? "settled" : "not settled, going anyway", waited, pos);
         Line(b);
         if (m_calibrate) {
             // Phase 161.3: the calibration run, from here.
@@ -284,6 +327,7 @@ public:
             if (!m_af.StartCalibration(pos)) {
                 m_calibrate = false;
                 if (m_hooks.running) m_hooks.running(false);
+                HandBackAe();
                 Status("The focuser calibration could not start");
                 if (m_hooks.failed) m_hooks.failed();
                 return false;
@@ -291,8 +335,9 @@ public:
             return true;
         }
         if (m_refine) {
-            // Phase 198.1: REFINE from where the focuser is. Exposure was
-            // just settled for the focused planet, inside its target range.
+            // Phase 198.1: REFINE from where the focuser is. Exposure is the
+            // target's standard (2026-12-12), or AE's settled figure for a
+            // target with none, inside its target range either way.
             std::snprintf(b, sizeof(b), "AutoFocus REFINE: from pos=%d", pos);
             Session(b);
             Status("Refining focus (probes one focus zone apart), exposure held");
@@ -386,6 +431,7 @@ private:
     template <class Result>
     void Complete(const Result& r) {
         if (m_hooks.running) m_hooks.running(false);
+        HandBackAe();
         const std::string ae = AeStillAuto();
         if (!ae.empty()) {
             Line("[AF] " + ae + "\n");
@@ -437,8 +483,22 @@ private:
     // A sweep that never started still ends, for whoever waits on it.
     void NotStarted() {
         m_centreNext = -1;
+        HandBackAe();
         m_aeTurnedOn = false;
         if (m_hooks.outcome) m_hooks.outcome(false, -1);
+    }
+
+    // 2026-12-12: after a run at a preset, AE goes back to the mode it was
+    // in before AUTO FOCUS was pressed. The exposure stays at the preset
+    // unless that mode was AUTO, which then adjusts from it.
+    void HandBackAe() {
+        if (!m_preset) return;
+        m_preset = false;
+        m_ae.SetEnabled(m_aeWasEnabled);
+        if (m_aeWasEnabled) m_ae.SetAuto(m_aeWasAuto);
+        if (m_hooks.showAeState) m_hooks.showAeState(!m_aeWasEnabled ? 0 : m_aeWasAuto ? 2 : 1);
+        Line(std::string("[AF] AE back to ") + (!m_aeWasEnabled ? "off" : m_aeWasAuto ? "auto" : "advisory") +
+             " as before autofocus\n");
     }
 
     static constexpr const char* kAeStillAuto =
@@ -462,6 +522,8 @@ private:
     double                 m_confirmUntil = -1e18;
     int                    m_centreNext = -1;     // 2026-11-24: RUNS baseline centre, one sweep
     bool                   m_calibrate = false;
+    bool                   m_preset = false;      // 2026-12-12: this run is at the target's standard exposure
+    bool                   m_aeWasEnabled = false, m_aeWasAuto = false;   // AE before the press
     bool                   m_aeTurnedOn = false;  // 2026-12-12: Start() set AE to AUTO for this run
     bool                   m_refine = false;      // phase 198.1: Tick starts a REFINE   // phase 161.3: what Tick starts is a calibration
     std::mutex             m_resultMx;            // phase 161.1
