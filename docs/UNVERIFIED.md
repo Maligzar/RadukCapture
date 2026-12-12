@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-42 constants across 22 checklist items.
+43 constants across 23 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -159,3 +159,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | `kTolDeg` | `0.02` | `src/app/HomeController.h` | arrival tolerance, rates and the stall and wrong-way limits, on the real mount |
 | `kQuickAlignTolDeg` | `3.0` | `src/core/MountHome.h` | that the hand control reads alt 0 az 0 at the Quick Align start position |
 | `bool NexStarMount::GetAxisPositions(double& azDeg, double& altDeg) {` |  | `src/core/NexStarMount.cpp` | MC_GET_POSITION answers on this hand control, and a full turn is 2^24 counts |
+
+## Item 86: RIG CHECK moves the real gear
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
