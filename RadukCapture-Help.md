@@ -558,7 +558,7 @@ are set through the profile editor, which accepts up to 60 s.
 
 Every slider has a box beside it. Type a value and press Enter; Escape restores the current value, and a value out of range clamps and shows the clamp.
 
-AE holds during a recording. **AUTO FOCUS** turns AE to AUTO and opens this section, waits up to 20 seconds for AE to settle, holds it for the sweep, and leaves it on afterwards. While it is still on, the autofocus result ends `AE still AUTO: check exposure and gain before recording`, because AE goes on changing them until a recording starts. All these settings are written to the record beside each capture.
+AE holds during a recording. **AUTO FOCUS** on a planet or the Moon first sets that target's standard exposure and gain (below, under Autofocus Routine), keeps AE's hands off for the whole run, and afterwards puts AE back the way it was. On any other target it turns AE to AUTO, waits up to 20 seconds for it to settle, holds it for the sweep, and leaves it on afterwards. While it is still on, the autofocus result ends `AE still AUTO: check exposure and gain before recording`, because AE goes on changing them until a recording starts. All these settings are written to the record beside each capture.
 
 ### USB TELEMETRY
 Under CAMERA (phase 197, 3.3.172). Plug something in or pull it, and within
@@ -1727,6 +1727,31 @@ modes because they looked worse, that was why, and it is fixed.
 
 ## Autofocus Routine
 
+**Exposure first, then focus.** On the seven planets and the Moon,
+AUTO FOCUS sets the target's standard exposure and gain before the first
+measurement and holds it for the whole run, so the brightness cannot
+change part way through. Auto-exposure changes nothing while focus runs,
+and goes back to how it was afterwards. A star, a deep-sky object or a
+target with no standard figure still settles auto-exposure first, as
+before. Not yet sky tested (clear-night item 92).
+
+| Target | Exposure | Gain | Where it comes from |
+|---|---|---|---|
+| Mercury | 2 ms | 150 | bright and low in twilight |
+| Venus | 1 ms | 100 | brilliant: about a millisecond at low gain |
+| Mars | 4 ms | 300 | small and bright near opposition; scaled from Jupiter |
+| Jupiter | 5 ms | 300 | 10 ms at f/20 (BAA 2025) is about 5 ms on this f/10 rig |
+| Saturn | 12 ms | 350 | dimmer than Jupiter, so longer (Sky at Night); scaled, not measured |
+| Uranus | 15 ms | 400 | 10-20 ms with high gain (Sky at Night) |
+| Neptune | 20 ms | 450 | 10-20 ms with high gain (Sky at Night), the dimmest |
+| Moon | 2 ms | 100 | brilliant extended surface |
+
+Change any of them in rig.ini with `FocusPresets`, for example
+`FocusPresets=Jupiter:6:320,Saturn:14:350` (name, milliseconds, gain).
+Each figure is still held inside the target's exposure and gain range.
+`AutofocusExposure=auto` goes back to settling auto-exposure first on
+every target.
+
 1. Press `A` or click `★ AUTO FOCUS`.
 2. The focuser sweeps 11 positions across ±3000 steps, averaging **8
    separate measurements** at each one.
@@ -2134,7 +2159,7 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 - **EAF** makes five GO TOs around where it is (up to 200 steps out and in, across the backlash, and back), each through GO TO's own move with the travel guard and the trust check: each must start within 3 s, arrive within a minute and land within 2 steps. Then one move is replaced while moving (the newest wins), and a GO TO further than the travel guard (`FocuserMaxTravelSteps`) in one command must be refused with nothing moving. It goes back to its start step.
 - **Mount** makes four short slow jogs through the mount panel's own jog (rate 6, about 0.13 degrees a second, 1.5 s each): azimuth both ways, then altitude both ways. Each must move, and the two directions of an axis must be opposite. Then a short jog that stops: the axis must hold still the second after. Then it turns back, one short jog per axis, to within 0.15 degrees of where it started. It never sends a jog that could take it more than 2 degrees from the start, none in azimuth while the cable wrap is over its limit, and stops at once and fails if the mount runs past 2 degrees, keeps moving after a stop, or stops answering. HOME and park are not part of it.
 - **STOP, Esc or Space** halts every motion where it is, and nothing moves again; the results say "where it stopped". So does a jog from the mount panel, a GoTo, or the mount disconnecting. A failed check still puts its device back where that is safe (never a mount that ran away or kept moving).
-- **Results** go to `field-results\<night>\rigcheck-<time>.json` with each check, its readings and where each device was left, plus how the bench's 229 suites sort (rig, sky, fault, emulator, logic). A rig check is never a sky confirmation and writes nothing to `selftest-outbox`. The log has a `[RIGCHECK]` line for each step. On the emulator build it is the dry run against the simulated devices.
+- **Results** go to `field-results\<night>\rigcheck-<time>.json` with each check, its readings and where each device was left, plus how the bench's 230 suites sort (rig, sky, fault, emulator, logic). A rig check is never a sky confirmation and writes nothing to `selftest-outbox`. The log has a `[RIGCHECK]` line for each step. On the emulator build it is the dry run against the simulated devices.
 
 Dash's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
 
@@ -3473,7 +3498,7 @@ are drawn rather than made of controls.
 - `panel.focus_stop` **STOP**: stops the focuser. More: FOCUSER
 - `panel.focus_target` **MOVE TO**: a focuser position to go to. Press GO TO to send it. More: FOCUSER
 - `panel.focus_goto` **GO TO**: moves the focuser to the position typed beside it. More: FOCUSER
-- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus sweep. It turns AE to AUTO, waits for it to settle, sweeps and moves to best focus. Press again to stop. More: Autofocus Routine
+- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet or the Moon it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. More: Autofocus Routine
 - `panel.mount_ctrl` **MOUNT CTRL**: opens the floating MOUNT CONTROL window. More: TELESCOPE
 - `panel.cables` **CABLES OK**: press after dressing the cables; the cord-wrap count starts again from here. More: Cord wrap
 - `panel.rig_setup` **SETUP**: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter. More: TELESCOPE

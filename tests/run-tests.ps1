@@ -56,6 +56,7 @@ $Tests = @(
     @{ Name = "net_policy";        Sources = @() }
     @{ Name = "app_feed";          Sources = @() }
     @{ Name = "af_controller";     Sources = @() }
+    @{ Name = "focus_preset";      Sources = @() }
     @{ Name = "rec_controller";    Sources = @() }
     @{ Name = "autorun_controller"; Sources = @() }
     @{ Name = "runs_report"; Sources = @() }

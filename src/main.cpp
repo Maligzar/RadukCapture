@@ -168,6 +168,7 @@
 #include "core/CalibrationFrames.h"
 #include "core/AutoStakkertRunner.h"
 #include "profiles/TargetProfile.h"
+#include "profiles/FocusPreset.h"     // 2026-12-12: autofocus exposure presets
 #include "profiles/ProfileManager.h"
 #include "core/AutofocusRoutine.h"
 #include "core/FadeWatch.h"
@@ -6338,6 +6339,34 @@ static int RunApp(bool useEmulator) {
             controls.ShowCameraSection();
             controls.SetAEState(2);
             controls.SetAEStatus(L"AE: auto");
+        };
+        // 2026-12-12 (the owner): exposure dialled in first, not refined.
+        // The target's standard exposure and gain go on the camera and
+        // the sliders; AE's hands are off until focus ends.
+        h.focusExposure = [&](std::string& said) -> bool {
+            const auto& rig = raduk::core::RigConfig::Get();
+            if (rig.autofocusExposure == "auto") { said = "AutofocusExposure=auto"; return false; }
+            const TargetProfile* p = profiles.Active();
+            if (!p) { said = "no target profile loaded"; return false; }
+            const auto fp = raduk::profiles::FocusPresetFor(p->name, p->targetType, rig.focusPresets);
+            if (!fp.note.empty()) Log("[AF] focus preset for %s: %s\n", p->name.c_str(), fp.note.c_str());
+            if (!fp.known) { said = p->name + " has no standard exposure"; return false; }
+            cam.SetGain(fp.gain);
+            cam.SetExposure(fp.exposureMs);
+            controls.UpdateSlider(false, fp.gain);
+            controls.UpdateSlider(true, (int)(fp.exposureMs * 1000.0));
+            controls.ShowCameraSection();
+            controls.SetAEState(1);
+            controls.SetAEStatus(L"AE: held for autofocus");
+            char b[240];
+            std::snprintf(b, sizeof(b), "%s %.3g ms, gain %d (%s)", p->name.c_str(), fp.exposureMs, fp.gain,
+                          fp.basis.c_str());
+            said = b;
+            return true;
+        };
+        h.showAeState = [&](int st) {
+            controls.SetAEState(st);
+            controls.SetAEStatus(st == 2 ? L"AE: auto" : st == 1 ? L"AE: advisory" : L"AE: off");
         };
         h.session = [&](const std::string& t) { slog.Focuser("%s", t.c_str()); };
         h.failed  = [&]() { core.arCtl.NoteFocusFailed(); skyAfOk = false; ++skyAfSeq; };

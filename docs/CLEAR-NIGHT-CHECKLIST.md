@@ -1811,3 +1811,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     Press `8b`: the button reads `8b` lit and `16b` without the mark, and the
     next recording says nothing. Note the frame rate in each format at your
     usual crop, so the warning's "up to about twice" can be checked.
+
+92. **AUTO FOCUS at each planet's standard exposure** (added 2026-12-12,
+    not yet sky tested). On a
+    planet already roughly in focus, with tracking locked and AE on AUTO,
+    press AUTO FOCUS. Watch for `[AF] exposure set to the target's
+    standard for focusing:` with the exposure and gain from the Help's
+    Autofocus Routine table, the sliders moving to those figures, and the
+    AE button reading AE ADV while it runs. Pass: no `the light changed`
+    line during REFINE, the planet in the preview is neither clipped
+    white nor too faint to see detail, REFINE ends without refusing, and
+    afterwards the log says `AE back to auto as before autofocus`. Note
+    the planet, its altitude and whether the preset looked too bright or
+    too dim; change it with `FocusPresets` in rig.ini if so. Do it on
+    every planet you image over the next few nights, and send a REPORT
+    after each with the `[AF]` and `[REFINE]` lines.

@@ -79,7 +79,7 @@ inline constexpr Tip kTips[] = {
     {"objinfo.goto", "GoTo Object: loads the object's profile and slews to it.", "GoTo Panel (`G` key)"},
     {"objinfo.text", "Object details: what the object is, where it is now, and when it is best placed.", "GoTo Panel (`G` key)"},
     {"panel.ae", "AE: auto-exposure. OFF is manual, ADV suggests settings, AUTO sets gain and exposure from the planet's highlights.", "CAMERA"},
-    {"panel.autofocus", "AUTO FOCUS: the built-in autofocus sweep. It turns AE to AUTO, waits for it to settle, sweeps and moves to best focus. Press again to stop.", "Autofocus Routine"},
+    {"panel.autofocus", "AUTO FOCUS: the built-in autofocus. On a planet or the Moon it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop.", "Autofocus Routine"},
     {"panel.black", "Black: the display's black point. Display only; recordings are untouched.", "Display stretch"},
     {"panel.browse", "...: choose the folder recordings are saved in.", "CAPTURE"},
     {"panel.cables", "CABLES OK: press after dressing the cables; the cord-wrap count starts again from here.", "Cord wrap"},
