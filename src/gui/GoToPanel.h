@@ -3803,9 +3803,7 @@ private:
                     // Before the axes, or its next rate undoes them.
                     self->StopSatellite("the stop button");
                     if (self->m_mount && self->m_mount->IsConnected()) {
-                        self->m_mount->CancelGoTo();
-                        self->m_mount->StopSlew(0);
-                        self->m_mount->StopSlew(1);
+                        self->m_mount->StopAll();
                     }
                     self->SetStatus(L"Slew stopped");
                     return 0;

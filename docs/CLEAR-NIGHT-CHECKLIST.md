@@ -1707,3 +1707,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     one `move` row per jog and GoTo with its cause, the HOME move's
     `to_az` equal to `home_az` within a few hundredths, and no row
     where nothing moved.
+86. **Every STOP ends a GoTo** (added 2026-12-12, not yet tested on
+    the mount). Daylight is fine with the scope capped, or do it at dusk.
+    Start a long GoTo (at least 90 degrees) and press Space while it
+    slews. Pass: the mount stops within a second or two and the log shows
+    `[SAFETY]` and no further GoTo. Repeat with Esc, with the mount
+    window's STOP, with the panel's mount STOP, and with Dash's STOP
+    (mount_stop). Then, with nothing slewing and tracking on, press Space
+    once: tracking must still be on afterwards (the hand control's
+    tracking display, or the app's tracking readout). Start a survey or a
+    mosaic and press Esc: it must end and not start its next GoTo. If the
+    mount was connected through [HW] after startup, repeat Esc once: it
+    must stop the mount too. Send a REPORT with the `[SAFETY]` lines.

@@ -326,8 +326,8 @@ emergency stop.
 
 | Key | Action |
 |-----|--------|
-| `Space` | Emergency stop all mount movement |
-| `Esc` | Emergency stop (works in fullscreen too; `F11` exits fullscreen) |
+| `Space` | Emergency stop all mount movement, a GoTo the hand control is running included |
+| `Esc` | Emergency stop (works in fullscreen too; `F11` exits fullscreen). It also ends a survey or a mosaic |
 | `Arrow keys` | Jog the mount (hold to slew, release to stop) |
 | `?` | Toggle this Help window |
 | `Ctrl+K` | **Command palette.** Type part of what you want ("hist", "night", "snap"), `Up`/`Down` to choose, `Enter` to run. Shows each command's own key. Anything that moves the telescope or focuser asks for `Enter` twice. |

@@ -143,6 +143,15 @@ public:
     // gone out. A driver that queues motion (the NexStar) must not let a
     // queued stop land after a tracking command that follows it.
     virtual bool StopAxesAndWait(int timeoutMs) { (void)timeoutMs; StopSlew(0); StopSlew(1); return true; }
+    // 2026-12-12: the one stop every STOP path uses. StopSlew alone cannot
+    // stop a GoTo: the hand control runs the GoTo itself, and the NexStar
+    // driver does not send a stop for an axis this app did not start (a
+    // rate-0 stop turns that axis's tracking off). So a STOP queues the
+    // stops for the axes this app is driving first (they do not wait for a
+    // reply), then cancels the GoTo, which does. Cancelling a GoTo when
+    // none is running does nothing on either driver.
+    // UNVERIFIED(item 86): the hand control ends a GoTo on Cancel GoTo mid-slew, and leaves tracking on when none is running
+    virtual void StopAll() { StopSlew(0); StopSlew(1); CancelGoTo(); }
     // Phase 176.3: a warning about the hand control's own clock or site,
     // found at connect; empty when they agree with the app or were not read.
     virtual std::string HandControlWarning() const { return {}; }
