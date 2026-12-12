@@ -1724,6 +1724,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     a jog on a second run: the mount must stop at once and not move
     again. Send a REPORT with the `[RIGCHECK]` lines and
     `field-results\<night>\rigcheck-<time>.json`.
+88. **The swing watch at the meridian** (202.1, added 2026-12-12, not yet
+    tested at the scope). Lock on a planet within 30 minutes of its
+    meridian, above 60 deg if you can. If the log shows `[GUIDE] alt swing
+    caught`, note the time and the held rate it gives; the altitude error
+    after that should step toward centre a few seconds apart and stay under
+    about 10" (50 px), with no abandon for 20 minutes. If no swing comes,
+    that is a pass too: say so. If the lock still gives up, send a REPORT
+    within a minute, with the `[GUIDE]` lines from the 5 minutes before.
 90. **A dragged box holds a planet with PLANET LOCK off** (added
     2026-12-12, not yet sky tested). Jupiter or Saturn high in the sky,
     ideally above 70 degrees where the mount struggles. FULL, then drag a
