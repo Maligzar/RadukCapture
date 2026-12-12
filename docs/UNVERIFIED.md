@@ -202,7 +202,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `#include <algorithm>` |  | `src/profiles/FocusPreset.h` | each planet's focus preset gives a disc bright enough to focus on and short of clipping |
 
-## Item 93: AUTO FOCUS on a star
+## Item 97: AUTO FOCUS on a star
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|

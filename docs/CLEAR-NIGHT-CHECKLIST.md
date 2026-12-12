@@ -1826,7 +1826,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     too dim; change it with `FocusPresets` in rig.ini if so. Do it on
     every planet you image over the next few nights, and send a REPORT
     after each with the `[AF]` and `[REFINE]` lines.
-93. **AUTO FOCUS on a star** (added 2026-12-12, not yet sky tested;
+97. **AUTO FOCUS on a star** (added 2026-12-12, not yet sky tested;
     needs item 87's pull request first). Load the Star profile, GoTo a
     bright star (magnitude 1 to 2, such as Vega or Capella) and centre
     it, roughly in focus. Press AUTO FOCUS. Watch for

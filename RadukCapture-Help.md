@@ -1741,7 +1741,7 @@ star's core from clipping, and the final fine pass measures how small the
 star is (its half-flux diameter) instead of how sharp a planet's edge is,
 since a star has no edge. A fainter star needs a longer exposure through
 `FocusPresets=Star:ms:gain`. For a deep-sky object, focus on a bright
-star near it first. Not yet sky tested (clear-night item 93).
+star near it first. Not yet sky tested (clear-night item 97).
 
 | Target | Exposure | Gain | Where it comes from |
 |---|---|---|---|
