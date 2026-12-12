@@ -1861,7 +1861,7 @@ At the end of each run, one line in the log, `[CAPTURE] Frames: ...`, says what 
 - **The camera or USB lost it** (`dropped_sdk`): the camera driver's own count, only this run's share.
 - **Skipped on purpose** (`skipped_by_choice`): the quality gate was shut or the run was paused. Never a loss.
 - **Our buffer was full** (`frames_dropped`).
-- **Nobody reported it** (`frames_unexplained`): a gap in the frame times, more than 1.5 times the usual spacing, that none of the above accounts for. Anything above 0 here is worth knowing about.
+- **Nobody reported it** (`frames_unexplained`): a gap in the frame times, more than 1.5 times the usual spacing, that none of the above accounts for. Anything above 0 here is worth knowing about. A gap that the next frames make up, arriving in a quick burst, is counted as **caught up** and implies nothing missing: the frame times are taken when each frame reaches the computer, so a moment's pause on the computer's side makes a long gap and then a burst, with no frame lost. The log line gives the count, as `timestamp gaps 10 (10 caught up)`.
 
 The line also says whether the run was **exposure-limited** (each frame waited on its exposure) or **transfer-limited** (frames came as fast as USB, the camera or the disk allowed), and the effective frame rate.
 
