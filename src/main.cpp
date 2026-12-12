@@ -44,6 +44,7 @@
 
 #include "Version.h"
 #include "core/BitDepthAdvice.h"
+#include "core/BuildFreshness.h"
 #include "core/DeviceFactory.h"
 #include "core/RingBuffer.h"
 #include "core/FocusVerdict.h"
@@ -979,6 +980,25 @@ static int RunApp(bool useEmulator) {
         RADUK_VERSION_A, RADUK_BUILD_A, RADUK_STAGE, RADUK_COMMIT_A, __DATE__, __TIME__,
         useEmulator ? "[EMULATOR]" : "");
     Log("==============================================\n\n");
+
+    // 2026-12-12: an exe older than its checkout says so (core/BuildFreshness.h).
+    // The owner saw "newer panels in the emulator": both builds compile the same
+    // panels, but nothing rebuilt the hardware exe after a pull.
+    raduk::core::freshness::Result buildFresh;
+    bool buildFreshEmuDir = false;
+    {
+        wchar_t exePath[MAX_PATH] = {};
+        GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+        std::wstring exeDir(exePath);
+        const auto slash = exeDir.find_last_of(L"\\/");
+        if (slash != std::wstring::npos) exeDir = exeDir.substr(0, slash);
+        buildFreshEmuDir = exeDir.find(L"build_emu") != std::wstring::npos;
+        buildFresh = raduk::core::freshness::CheckExeDir(RADUK_COMMIT_A, std::filesystem::path(exeDir));
+        Log("[BUILD] %s: %s\n",
+            buildFresh.state == raduk::core::freshness::State::Stale   ? "OUT OF DATE" :
+            buildFresh.state == raduk::core::freshness::State::Current ? "current" : "not checked",
+            buildFresh.why.c_str());
+    }
 
     SessionLog slog;
     slog.Open();
@@ -2103,10 +2123,11 @@ static int RunApp(bool useEmulator) {
             savedTitle.clear();
         }
     });
-    wchar_t title[128];
-    swprintf(title, 128, L"RadukCapture v%s%s %s  [build %hs %hs]%s",
+    wchar_t title[192];
+    swprintf(title, 192, L"RadukCapture v%s%s %s  [build %hs %hs]%s%s",
              RADUK_VERSION_W, RADUK_BUILD_W, RADUK_STAGE_W, __DATE__, __TIME__,
-             useEmulator ? L"  [EMULATOR]" : L"");
+             useEmulator ? L"  [EMULATOR]" : L"",
+             raduk::core::freshness::TitleTag(buildFresh));
     if (!window.Create(title, screenW, screenH)) {
         Log("[FATAL] Window creation failed\n");
         analyzer.Stop(); capture.Stop(); cam.Close(); return 1;
@@ -3635,6 +3656,10 @@ static int RunApp(bool useEmulator) {
         notifBar.SnapToMainWindow();
     });
     Log("[INIT] Notification bar ready\n");
+    // After Create: a notice before the bar has a window is never shown.
+    // The title bar keeps saying it after this one times out.
+    if (buildFresh.state == raduk::core::freshness::State::Stale)
+        notifBar.NotifyWarn(raduk::core::freshness::Notice(buildFresh, buildFreshEmuDir));
     // Phase 176.3: the hand control's clock or site disagrees with the PC's
     // (read at connect, aligned mounts only). Said once; never corrected
     // silently, since writing either can upset the alignment (phase 64).

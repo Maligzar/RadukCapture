@@ -452,9 +452,16 @@ site is 0,0.
 ### Build for the real rig
 
 ```bat
-cmake -S . -B build
-cmake --build build --config Release
+launch_hardware.bat
 ```
+
+`launch_hardware.bat` builds the hardware configuration and then starts it,
+and will not start an exe whose build failed, so the scope never runs an exe
+older than the code you pulled. By hand: `cmake -S . -B build` then
+`cmake --build build --config Release`. Both builds show the same panels
+([docs/Build-Parity.md](docs/Build-Parity.md)); if the app finds it was
+built from an older commit than its checkout, the title bar says
+`[OUT OF DATE - rebuild]`.
 
 `build_all.bat` builds both configurations and fails loudly if either
 breaks. Before connecting hardware, install ZWO's camera driver and the

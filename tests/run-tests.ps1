@@ -252,6 +252,7 @@ $Tests = @(
     @{ Name = "fits_to_ser";     Sources = @() }
     @{ Name = "fits_batch";      Sources = @() }
     @{ Name = "ser_reader";      Sources = @("src\core\SERWriter.cpp", "src\core\FITSWriter.cpp"); Asan = $true }
+    @{ Name = "build_freshness"; Sources = @() }   # 2026-12-12: an exe older than its checkout says so
 )
 
 # ── Locate the compiler ─────────────────────────────────────
