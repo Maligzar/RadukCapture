@@ -293,6 +293,10 @@ int main() {
         const std::string v3 = MigrationSql(3);
         Check(v3.find("focus_point") != std::string::npos && v3.find("focus_decision") != std::string::npos &&
               v3.find("usb_device") == std::string::npos, "version 3: the focus tables only");
+        // 199.1: a 198.3 database (version 4) gets the mount move table and nothing else.
+        const std::string v4 = MigrationSql(4);
+        Check(v4.find("mount_move") != std::string::npos && v4.find("focus_point") == std::string::npos,
+              "version 4: the mount move table only");
     }
 
     // 14 ─ frames
@@ -356,6 +360,18 @@ int main() {
             const std::string ds = InsertSql(FocusDecisionRow(fd, 100000, 1));
             Check(ds.find("'s1', NULL, 'keep', 166000, 166020, NULL, 66, 'mechanics'") != std::string::npos &&
                   ds.find("18.5") != std::string::npos && ds.find("'micro', NULL") != std::string::npos, "focus decision row", ds);
+        }
+        {   // 199.1
+            MountMoveIn mm; mm.kind = "move"; mm.cause = "goto"; mm.frame = "encoder"; mm.startUtcMs = 99000;
+            mm.fromAz = 100; mm.fromAlt = 30; mm.toAz = 460.5; mm.toAlt = 45; mm.homeAz = 0; mm.homeAlt = 0;
+            mm.homeSource = "quick-align";
+            const std::string ms = InsertSql(MountMoveRow(mm, 100000, 1));
+            Check(ms.rfind("INSERT INTO mount_move", 0) == 0 &&
+                  ms.find("100000, 'move', 'goto', 'encoder', 99000, 100, 30, 460.5, 45, 0, 0, 'quick-align', NULL, NULL, NULL, 'app'") != std::string::npos,
+                  "mount move row: past 360 kept, unknowns NULL", ms);
+            MountMoveIn hc; hc.kind = "move"; hc.frame = "altaz"; hc.fromAz = 1; hc.toAz = 2; hc.fromAlt = 0; hc.toAlt = 0;
+            Check(InsertSql(MountMoveRow(hc, 100000, 1)).find("'move', NULL, 'altaz', NULL") != std::string::npos,
+                  "a move with no cause: the hand control's, NULL");
         }
         focushist::Followup fu; fu.sweepId = "s1"; fu.sweepUnix = 100; fu.sweepResult = 165984;
         Check(InsertSql(FocusFollowupRow(fu, "{}")).find("'s1', 100000, 165984") != std::string::npos, "followup: no rests, settled = result");

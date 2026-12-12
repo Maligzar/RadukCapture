@@ -1698,4 +1698,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     within a degree or so. Press HOME again mid-move once: it must stop
     at once. If an axis runs the wrong way, the log says so and it
     flips once; note it either way. Send a REPORT with the `[HOME]`
-    lines.
+    lines. Then check telemetry.db's `mount_move` rows for the night:
+    one `move` row per jog and GoTo with its cause, the HOME move's
+    `to_az` equal to `home_az` within a few hundredths, and no row
+    where nothing moved.

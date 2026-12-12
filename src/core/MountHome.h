@@ -309,4 +309,114 @@ private:
     int    m_jumps = 0;
 };
 
+// ── Phase 199.1: every step after alignment, as a record ─────
+//
+// The owner, 2026-12-12: "We should log each step after alignment so we
+// know exactly where to return." The count above already says where home
+// is; this cuts the same readings into moves (a start, an end, how far,
+// and what caused it) so each one can be written down as it happens and
+// the way back is on record, not only in memory and mount_home.txt.
+//
+// Moves are found from the readings, not from the commands, so a slew the
+// hand control made by itself is logged too. A move starts when the
+// position is more than kStartDeg from where it last rested, and ends when
+// it has been slower than kStillDegPerS over at least kWindowS. Sidereal
+// tracking (0.004 deg/s) is slower than that, so it is never a move; its
+// creep is logged as a "tracking" step every kCreepDeg instead.
+class MoveLog {
+public:
+    static constexpr double kStartDeg = 0.05;
+    static constexpr double kStillDegPerS = 0.01;   // 36"/s; HOME's slowest is 60"/s
+    static constexpr double kWindowS = 1.5;
+    static constexpr double kCreepDeg = 0.5;
+
+    struct Move {
+        std::string kind;     // "move" or "tracking"
+        std::string cause;    // what the app last commanded, or "" (the hand control, or not known)
+        double startS = 0, endS = 0;          // the caller's clock, seconds
+        double fromAz = 0, toAz = 0;          // unwrapped
+        double fromAlt = 0, toAlt = 0;
+    };
+
+    // What the app is about to do: "jog", "goto", "home", ... It names
+    // the move that starts next (or the one under way) and is cleared
+    // when that move ends.
+    void SetCause(const std::string& c) { m_cause = c; }
+    const std::string& Cause() const { return m_cause; }
+
+    // The count's frame changed, or home was dropped: start afresh, so no
+    // move spans two frames.
+    void Reset() { m_have = false; m_moving = false; }
+
+    bool Moving() const { return m_moving; }
+
+    // One reading of the count. True when a move or a tracking step has
+    // just ended, in out.
+    bool Feed(double tS, double unwrappedAz, double alt, Move& out) {
+        if (!std::isfinite(tS) || !std::isfinite(unwrappedAz) || !std::isfinite(alt)) return false;
+        if (!m_have) {
+            m_have = true;
+            m_restAz = m_refAz = unwrappedAz; m_restAlt = m_refAlt = alt;
+            m_restS = m_refS = tS;
+            return false;
+        }
+        if (!m_moving) {
+            if (Dist(unwrappedAz, alt, m_restAz, m_restAlt) > kStartDeg && !Slow(tS, unwrappedAz, alt)) {
+                m_moving = true;
+                m_startS = m_lastS;
+                m_refS = tS; m_refAz = unwrappedAz; m_refAlt = alt;
+            } else if (Dist(unwrappedAz, alt, m_restAz, m_restAlt) >= kCreepDeg) {
+                out = Make("tracking", "", m_restS, tS, unwrappedAz, alt);
+                Rest(tS, unwrappedAz, alt);
+                return true;
+            }
+            Step(tS, unwrappedAz, alt);
+            return false;
+        }
+        // Moving: judged over a window, so a 5 Hz drive at its slowest
+        // rate is not taken for a stop.
+        if (tS - m_refS < kWindowS) { m_lastS = tS; return false; }
+        const bool still = Dist(unwrappedAz, alt, m_refAz, m_refAlt) / (tS - m_refS) < kStillDegPerS;
+        m_refS = tS; m_refAz = unwrappedAz; m_refAlt = alt;
+        m_lastS = tS;
+        if (!still) return false;
+        m_moving = false;
+        out = Make("move", m_cause, m_startS, tS, unwrappedAz, alt);
+        m_cause.clear();
+        Rest(tS, unwrappedAz, alt);
+        return true;
+    }
+
+private:
+    static double Dist(double az1, double alt1, double az2, double alt2) {
+        const double a = az1 - az2, l = alt1 - alt2;
+        return std::sqrt(a * a + l * l);
+    }
+    // Between two readings close in time, a change this slow is tracking.
+    bool Slow(double tS, double az, double alt) const {
+        const double dt = tS - m_prevS;
+        return dt > 0 && Dist(az, alt, m_prevAz, m_prevAlt) / dt < kStillDegPerS;
+    }
+    void Step(double tS, double az, double alt) {
+        m_prevS = tS; m_prevAz = az; m_prevAlt = alt; m_lastS = tS;
+    }
+    void Rest(double tS, double az, double alt) {
+        m_restS = m_refS = tS; m_restAz = m_refAz = az; m_restAlt = m_refAlt = alt;
+        Step(tS, az, alt);
+    }
+    Move Make(const char* kind, const std::string& cause, double s0, double s1, double az, double alt) const {
+        Move m;
+        m.kind = kind; m.cause = cause; m.startS = s0; m.endS = s1;
+        m.fromAz = m_restAz; m.fromAlt = m_restAlt; m.toAz = az; m.toAlt = alt;
+        return m;
+    }
+
+    bool m_have = false, m_moving = false;
+    std::string m_cause;
+    double m_restS = 0, m_restAz = 0, m_restAlt = 0;   // where it last rested
+    double m_refS = 0, m_refAz = 0, m_refAlt = 0;      // the window's start while moving
+    double m_prevS = 0, m_prevAz = 0, m_prevAlt = 0;   // the reading before, while resting
+    double m_lastS = 0, m_startS = 0;
+};
+
 } // namespace raduk::core

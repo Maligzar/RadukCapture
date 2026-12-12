@@ -1066,6 +1066,14 @@ on; `T` now asks for on whenever the mode is not known.
   button reads **HOME ?**). The button reads **HOMING...**, **AT HOME**,
   **HOME FAILED**, or **HOME (unset)**. At home, a notice says if the hand
   control's position no longer matches the one recorded with home.
+  Every move after that is written down (phase 199.1): each jog, GoTo,
+  HOME, planet-lock drive or hand-control slew is one row in telemetry.db's
+  `mount_move` table, with where it started and ended in HOME's turn count,
+  what caused it (blank for the hand control), how far home was, and the
+  hand control's own reading, so the way back is on record even if the app
+  closes. Tracking's slow creep is a row every half degree. HOME setting,
+  dropping, starting and ending are rows too. The log gets a `[HOME]` line
+  for each. Writing never holds up a move or STOP.
 - **RA / Dec readout** — Live coordinates updated every 500ms.
 - **Motion plot** (bottom) — see below.
 

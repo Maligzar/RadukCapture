@@ -11,6 +11,10 @@
 //       doubted after a real move, dropped when it is somewhere else,
 //       refused across frames.
 //    6. Quick Align position test and the daylight Sun band.
+//    7. The move log (199.1): a GoTo is one move with its cause, a 5 Hz
+//       drive at its slowest is not cut into pieces, tracking is never a
+//       move but its creep is logged, and a hand control slew with no
+//       command is logged with no cause.
 // ============================================================
 
 #include "core/MountHome.h"
@@ -18,8 +22,10 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 using raduk::core::HomeKeeper;
+using raduk::core::MoveLog;
 namespace mh = raduk::core::mounthome;
 
 static int g_fail = 0;
@@ -136,6 +142,76 @@ int main() {
         Check(mh::SunRisk(true, 25, 60, 0, 20), "Sun at 25 inside the 0..60 band: risk");
         Check(mh::SunRisk(true, 75, 60, 0, 20), "Sun at 75, within 20 of the band's top: risk");
         Check(!mh::SunRisk(true, 85, 60, 0, 20), "Sun at 85, clear of the band: no risk");
+    }
+
+    printf("-- The move log --\n");
+    {
+        // Drive a simulated axis through the log at a given poll rate.
+        struct Run {
+            MoveLog log;
+            std::vector<MoveLog::Move> got;
+            double t = 0, az = 100, alt = 30;
+            void Hold(double secs, double dt, double rateAz = 0, double rateAlt = 0) {
+                for (double e = 0; e < secs - 1e-9; e += dt) {
+                    t += dt; az += rateAz * dt; alt += rateAlt * dt;
+                    MoveLog::Move m;
+                    if (log.Feed(t, az, alt, m)) got.push_back(m);
+                }
+            }
+        };
+        Run g;
+        g.Hold(6, 2.0);                          // resting, 2 s poll
+        g.log.SetCause("goto");
+        g.Hold(40, 2.0, 4.0, 0.5);               // a GoTo: 160 deg in az, 20 in alt
+        g.Hold(6, 2.0);                          // settled
+        Check(g.got.size() == 1, "a GoTo, polled every 2 s: one move", std::to_string(g.got.size()));
+        if (!g.got.empty()) {
+            const auto& m = g.got[0];
+            Check(m.kind == "move" && m.cause == "goto", "kind move, cause goto", m.kind + "/" + m.cause);
+            Check(Near(m.fromAz, 100, 1e-9) && Near(m.toAz, 260, 1e-6), "from 100 to 260 in the count",
+                  std::to_string(m.fromAz) + " -> " + std::to_string(m.toAz));
+            Check(Near(m.toAlt - m.fromAlt, 20, 1e-6), "and 20 up in altitude");
+        }
+        Check(g.log.Cause().empty(), "the cause is used up by the move it named");
+
+        Run h;   // HOME's drive at 5 Hz, slowing to its slowest rate near home
+        h.Hold(3, 0.2);
+        h.log.SetCause("home");
+        h.Hold(20, 0.2, -4.0);
+        h.Hold(6, 0.2, -60.0 / 3600.0);          // 60"/s, the drive's floor
+        h.Hold(4, 0.2);
+        Check(h.got.size() == 1 && h.got[0].cause == "home",
+              "HOME at 5 Hz, its slow end included: one move", std::to_string(h.got.size()));
+        if (!h.got.empty())
+            Check(Near(h.got[0].toAz, 100 - 80 - 0.1, 1e-6), "and it ends where the slow part ends",
+                  std::to_string(h.got[0].toAz));
+
+        Run k;   // sidereal tracking for 10 minutes: no move, steps every 0.5 deg
+        k.Hold(600, 2.0, 15.0 / 3600.0, 3.0 / 3600.0);
+        int moves = 0, creep = 0;
+        for (auto& m : k.got) (m.kind == "move" ? moves : creep)++;
+        Check(moves == 0, "tracking is never a move", std::to_string(moves));
+        Check(creep == 5, "its creep is logged every 0.5 deg (2.55 deg in 10 min: 5 steps)",
+              std::to_string(creep));
+
+        Run u;   // the hand control slews with nothing commanded
+        u.Hold(4, 2.0);
+        u.Hold(10, 2.0, 0.0, -3.0);
+        u.Hold(4, 2.0);
+        Check(u.got.size() == 1 && u.got[0].cause.empty(), "a slew the app did not command: logged, no cause");
+
+        Run r;   // a jog that stops and goes again is two moves
+        r.Hold(4, 0.5);
+        r.log.SetCause("jog");
+        r.Hold(3, 0.5, 2.0);
+        r.Hold(3, 0.5);
+        r.log.SetCause("jog");
+        r.Hold(3, 0.5, -2.0);
+        r.Hold(3, 0.5);
+        Check(r.got.size() == 2, "a jog, a pause, a jog back: two moves", std::to_string(r.got.size()));
+        double net = 0;
+        for (auto& m : r.got) net += m.toAz - m.fromAz;
+        Check(Near(net, 0, 1e-6), "and they add up to the net turn", std::to_string(net));
     }
 
     printf("\n%s: %d failure(s)\n", g_fail ? "FAILED" : "PASSED", g_fail);

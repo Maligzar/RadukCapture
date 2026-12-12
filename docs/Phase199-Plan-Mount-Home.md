@@ -74,6 +74,38 @@ only if the mount is still aligned when the app connects. A restored count
 is trusted if the first read is within 10 degrees of where it left off;
 up to 45 it is kept but marked doubtful; beyond that the home is dropped.
 
+## 199.1: every step after alignment, on record
+
+The owner, 2026-12-12: "We should log each step after alignment so we know
+exactly where to return. We have a database available so we can leverage
+it." The return target stays the turn count (it is what the drive steers
+by, and it cannot miss a step the way a list of commands can). The record
+is telemetry.db, the database every feature already writes (phase 196),
+in a new `mount_move` table (schema 5).
+
+- **What a row is.** One move: from where the mount last rested to where
+  it next rests, both in the count (unwrapped azimuth, altitude), with when
+  it started and ended, its cause (`jog`, `goto`, `home`, `planet lock`, or
+  NULL when the app did not command it: the hand control), the frame, home's
+  position and source at the time, and the hand control's own reading at
+  the end. HOME's `home_set`, `home_dropped`, `home_restored`, `home_start`
+  and `home_end` are rows too, with the reason in `detail`.
+- **How a move is found.** From the readings, not the commands, so a slew
+  the hand control made is logged as well. A move starts when the position
+  is more than 0.05 degrees from where it rested, and ends when it has gone
+  slower than 0.01 degrees a second for 1.5 s. Sidereal tracking is slower
+  than that, so it is never a move; its creep is a `tracking` row every
+  half degree.
+- **Why it answers "where to return".** Each row's `to_az - home_az` is the
+  turn HOME would undo, and the rows in order replay every turn since home
+  was set. If the app closes, mount_home.txt restores the count, and the
+  rows show how it got there, so the two can be checked against each other.
+- **A write never holds anything up.** The app only queues the row; the
+  telemetry writer thread does the disk and spools rows it cannot write.
+  The drive and STOP never wait on it.
+- **The emulator writes no telemetry** (phase 196's rule), so on the bench
+  the record is the `[HOME]` log line written for each row.
+
 ## Not verified yet (CLEAR-NIGHT item 85)
 
 - That this hand control answers `MC_GET_POSITION` and that a full turn is

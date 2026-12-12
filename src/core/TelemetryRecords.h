@@ -330,4 +330,36 @@ inline Record FocusDecisionRow(const FocusDecisionIn& d, long long tUtcMs, long 
     return r;
 }
 
+// 199.1: one move of the mount after alignment, or a HOME event. The
+// owner, 2026-12-12: "log each step after alignment so we know exactly
+// where to return." Azimuths are the HOME count's (core/MountHome.h):
+// unwrapped, so a row's to_az minus home_az is the turn HOME would undo,
+// and the rows in order replay every turn since home was set. frame says
+// whose degrees they are ("encoder": the motor controllers', "altaz": the
+// hand control's). kind: "move" (cause: what the app commanded, NULL for
+// the hand control), "tracking" (creep, every half degree), "home_set",
+// "home_dropped", "home_start", "home_end" (detail: the result).
+struct MountMoveIn {
+    std::string kind, cause, frame;
+    long long startUtcMs = -1;
+    double fromAz = NAN, fromAlt = NAN, toAz = NAN, toAlt = NAN;
+    double homeAz = NAN, homeAlt = NAN; std::string homeSource;
+    double hcAlt = NAN, hcAz = NAN;
+    std::string detail;
+};
+inline Record MountMoveRow(const MountMoveIn& m, long long tUtcMs, long long sessionId) {
+    auto text = [](const std::string& s) { return s.empty() ? Value::N() : Value::T(s); };
+    Record r;
+    r.table = "mount_move";
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("kind", Value::T(m.kind)).Set("cause", text(m.cause)).Set("frame", text(m.frame))
+     .Set("start_utc_ms", Value::IKnown(m.startUtcMs))
+     .Set("from_az", Value::R(m.fromAz)).Set("from_alt", Value::R(m.fromAlt))
+     .Set("to_az", Value::R(m.toAz)).Set("to_alt", Value::R(m.toAlt))
+     .Set("home_az", Value::R(m.homeAz)).Set("home_alt", Value::R(m.homeAlt)).Set("home_source", text(m.homeSource))
+     .Set("hc_alt", Value::R(m.hcAlt)).Set("hc_az", Value::R(m.hcAz))
+     .Set("detail", text(m.detail)).Set("source", Value::T("app"));
+    return r;
+}
+
 } // namespace raduk::core::telemetry

@@ -57,10 +57,11 @@ namespace raduk::core::telemetry {
 // 1: 196.0. 2: 196.1 (eaf_move from/leg/result, lock_event target,
 // track_sample). 3: 197.0 (usb_device, usb_event: core/UsbTelemetry.h).
 // 4: 198.3 (focus_point, focus_decision: REFINE's probes and every
-// REFINE / keeper decision, with why).
+// REFINE / keeper decision, with why). 5: 199.1 (mount_move: every move
+// of the mount after alignment, in the HOME count's frame).
 // A fresh database is created at the newest version; an
 // older one is brought up by kMigrations, in order (see MigrationSql).
-inline constexpr int kSchemaVersion = 4;
+inline constexpr int kSchemaVersion = 5;
 
 // The whole schema. tools/telemetry_import.py --check reads the text
 // between the BEGIN and END markers and fails CI if its own copy differs.
@@ -93,6 +94,7 @@ CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGE
 CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS focus_point (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, pos INTEGER, offset_steps INTEGER, direction INTEGER, exposure_ms REAL, gain REAL, peak REAL, score REAL, spread REAL, snr REAL, weight REAL, frames INTEGER, spikes INTEGER, kept INTEGER, why TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS focus_decision (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, kind TEXT, pos_before INTEGER, pos_after INTEGER, baseline_pos INTEGER, zone_steps INTEGER, zone_source TEXT, fit_pos REAL, fit_sigma REAL, focuser_temp_c REAL, camera_temp_c REAL, predicted REAL, applied REAL, variance REAL, score_ratio REAL, peak_ratio REAL, exposure_ms REAL, gain REAL, decision TEXT, why TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS mount_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, cause TEXT, frame TEXT, start_utc_ms INTEGER, from_az REAL, from_alt REAL, to_az REAL, to_alt REAL, home_az REAL, home_alt REAL, home_source TEXT, hc_alt REAL, hc_az REAL, detail TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS import_source (path TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, imported_utc_ms INTEGER, rows INTEGER);
 CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
@@ -101,6 +103,7 @@ CREATE INDEX IF NOT EXISTS ix_pointing_t ON pointing (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_track_t ON track_sample (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_focus_point_ref ON focus_point (refine_id);
+CREATE INDEX IF NOT EXISTS ix_mount_move_t ON mount_move (t_utc_ms);
 )SQL";
 // TELEMETRY-SCHEMA-END
 
@@ -113,6 +116,7 @@ inline constexpr Migration kMigrations[] = {
     {2, "ALTER TABLE eaf_move ADD COLUMN from_pos INTEGER; ALTER TABLE eaf_move ADD COLUMN leg INTEGER; ALTER TABLE eaf_move ADD COLUMN result TEXT; ALTER TABLE lock_event ADD COLUMN target TEXT;"},
     {3, "CREATE TABLE IF NOT EXISTS usb_device (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, instance TEXT, role TEXT, name TEXT, vid TEXT, pid TEXT, speed TEXT, super_capable INTEGER, controller INTEGER, controller_name TEXT, hub_path TEXT, port INTEGER, driver TEXT, child_driver TEXT, drives TEXT, com_port TEXT, problem INTEGER, conn_status TEXT, source TEXT); CREATE TABLE IF NOT EXISTS usb_event (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, instance TEXT, role TEXT, name TEXT, detail TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);"},
     {4, "CREATE TABLE IF NOT EXISTS focus_point (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, pos INTEGER, offset_steps INTEGER, direction INTEGER, exposure_ms REAL, gain REAL, peak REAL, score REAL, spread REAL, snr REAL, weight REAL, frames INTEGER, spikes INTEGER, kept INTEGER, why TEXT, source TEXT); CREATE TABLE IF NOT EXISTS focus_decision (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, kind TEXT, pos_before INTEGER, pos_after INTEGER, baseline_pos INTEGER, zone_steps INTEGER, zone_source TEXT, fit_pos REAL, fit_sigma REAL, focuser_temp_c REAL, camera_temp_c REAL, predicted REAL, applied REAL, variance REAL, score_ratio REAL, peak_ratio REAL, exposure_ms REAL, gain REAL, decision TEXT, why TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_focus_point_ref ON focus_point (refine_id);"},
+    {5, "CREATE TABLE IF NOT EXISTS mount_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, cause TEXT, frame TEXT, start_utc_ms INTEGER, from_az REAL, from_alt REAL, to_az REAL, to_alt REAL, home_az REAL, home_alt REAL, home_source TEXT, hc_alt REAL, hc_az REAL, detail TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_mount_move_t ON mount_move (t_utc_ms);"},
 };
 // TELEMETRY-MIGRATIONS-END
 
