@@ -247,6 +247,13 @@ struct RigConfig {
 
     // Phase 107: move the ROI to hold a locked target.
     bool        roiFollow = false;
+    // 2026-12-12: who centres the planet while FOLLOW holds it, with
+    // PLANET LOCK locked: "center" (the mount, the default), "auto" (the
+    // window above roiFollowHighAltDeg or when the mount struggles, with
+    // a warm handoff either way) or "window" (the mount gets no
+    // corrections). See FollowHandoff in RoiFollower.h.
+    std::string roiFollowHandoff    = "center";
+    float       roiFollowHighAltDeg = 75.0f;
 
     // Phase 108: stop at the derotation window instead of only warning,
     // and rename finished Lights for WinJUPOS.
@@ -470,6 +477,7 @@ struct RigConfig {
     void SaveRoiFollow() const {
         WriteOwn("RoiFollow", roiFollow ? "1" : "0",
                                    IniPath().c_str());
+        WriteOwn("RoiFollowHandoff", roiFollowHandoff.c_str(), IniPath().c_str());
     }
 
     void SaveDerotationStop() const {
@@ -701,6 +709,8 @@ struct RigConfig {
         wf("FilterHighNm", filterHighNm);
         ws("CaptureFormat", captureFormat);
         ws("RoiFollow", roiFollow ? "1" : "0");
+        ws("RoiFollowHandoff", roiFollowHandoff);
+        wf("RoiFollowHighAltDeg", roiFollowHighAltDeg);
         ws("DerotationStop", derotationStop ? "1" : "0");
         ws("WinJuposNames", winJuposNames ? "1" : "0");
         ws("AcquireWide", acquireWide ? "1" : "0");
@@ -942,6 +952,8 @@ private:
         cfg.filterHighNm          = (float)rf("FilterHighNm", cfg.filterHighNm);
         cfg.captureFormat         = rs("CaptureFormat", cfg.captureFormat);
         cfg.roiFollow             = rs("RoiFollow", cfg.roiFollow ? "1" : "0") == "1";
+        cfg.roiFollowHandoff      = rs("RoiFollowHandoff", cfg.roiFollowHandoff);
+        cfg.roiFollowHighAltDeg   = (float)rf("RoiFollowHighAltDeg", cfg.roiFollowHighAltDeg);
         cfg.derotationStop        = rs("DerotationStop", cfg.derotationStop ? "1" : "0") == "1";
         cfg.winJuposNames         = rs("WinJuposNames", cfg.winJuposNames ? "1" : "0") == "1";
         cfg.acquireWide           = rs("AcquireWide", cfg.acquireWide ? "1" : "0") == "1";

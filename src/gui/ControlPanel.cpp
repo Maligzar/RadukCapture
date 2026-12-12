@@ -741,6 +741,7 @@ bool ControlPanel::Create(HWND mainHwnd,
             {kTabFirstId + 2, "panel.tab_mount"},  {kTabFirstId + 3, "panel.tab_output"},
             {ID_TB_RES_FULL, "tb.res_full"}, {ID_TB_RES_1920, "tb.res_1920"},
             {ID_TB_RES_1280, "tb.res_1280"}, {ID_TB_RES_640, "tb.res_640"},
+            {ID_TB_RES_480, "tb.res_480"},
             {ID_TB_BIT8, "tb.bit8"}, {ID_TB_BIT16, "tb.bit16"}, {ID_TB_FRAME, "tb.frame"},
             {ID_TB_CENTROID, "tb.centroid"}, {ID_TB_LOCK, "tb.lock"}, {ID_TB_ROI, "tb.roi"},
             {ID_TB_FOLLOW, "tb.follow"}, {ID_TB_DEROT, "tb.derot"},
@@ -874,7 +875,7 @@ void ControlPanel::SetActiveProfile(int index) {
 void ControlPanel::EmergencyStop() {
     printf("[SAFETY] EMERGENCY STOP\n");
     if (m_mount && m_mount->IsConnected()) {
-        m_mount->StopSlew(0); m_mount->StopSlew(1);
+        m_mount->StopAll();   // cancels a hand-control GoTo too
     }
     if (m_focuser && m_focuser->IsOpen()) m_focuser->Stop();
     m_jogHeld = false; m_activeJogAxis = -1; ReleaseCapture();
@@ -1092,7 +1093,7 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
 
         case ID_BTN_MOUNT_STOP:
             if (m_mount && m_mount->IsConnected()) {
-                m_mount->StopSlew(0); m_mount->StopSlew(1);
+                m_mount->StopAll();   // cancels a hand-control GoTo too
                 m_jogHeld = false; m_activeJogAxis = -1; ReleaseCapture();
             }
             // Also disengage planet lock on emergency stop.
