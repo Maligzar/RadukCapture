@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261212_052859","night":"20261211","app":"3.3.197","stage":"alpha","emulator":false,
+"description":"problem with the entire left panel after scrolling",
+"state":{
+ "target":"Venus",
+ "profile":"Venus",
+ "camera":"open",
+ "exposure":"0.80 ms, gain 104",
+ "frame":"640x480 16-bit",
+ "capture":"215.3 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"142366",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"9"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md"]
+}
