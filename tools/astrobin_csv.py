@@ -38,6 +38,17 @@ HH-MM writes it literally. AstroBin ignores a value it cannot read, so a
 wrong guess loses the time, not the row. Paste one row and check.
 
 The date and time are the run's start, in local time as AstroBin asks.
+
+Saturn: the app records Jupiter's meridians only. For a Saturn run with
+none recorded, cmiii is worked out here: Saturn's System III central
+meridian at mid-run (the IAU rotation, W = 38.90 + 810.7939024 d, and
+pole, recalled from the IAU working group's reports), seen from the Earth
+with light time, from Standish's approximate orbital elements. The same
+code gives Jupiter's System III within 0.04 deg of JPL Horizons (the
+self-test checks seven dates), and its Saturn position agrees with the
+app's own ephemeris to about 0.15 deg, so take it as good to about 0.2
+deg (about 20 seconds of Saturn's rotation). cmi and cmii stay blank:
+Saturn's Systems I and II have no constants here to compute them from.
 Standard library only.
 """
 import argparse
@@ -108,6 +119,83 @@ def meridian(v):
     return fmt(r, 2)
 
 
+# ---------------------------------------------------------------- Saturn's System III
+
+# Standish, "Keplerian Elements for Approximate Positions of the Major
+# Planets" (JPL), table 1, 1800-2050: a, e, I, L, long. perihelion, node,
+# each with its rate per Julian century, J2000 ecliptic and equinox.
+_ELEMENTS = {
+    "EMB":     (1.00000261, 0.00000562, 0.01671123, -0.00004392, -0.00001531, -0.01294668,
+                100.46457166, 35999.37244981, 102.93768193, 0.32327364, 0.0, 0.0),
+    "Jupiter": (5.20288700, -0.00011607, 0.04838624, -0.00013253, 1.30439695, -0.00183714,
+                34.39644051, 3034.74612775, 14.72847983, 0.21252668, 100.47390909, 0.20469106),
+    "Saturn":  (9.53667594, -0.00125060, 0.05386179, -0.00050991, 2.48599187, 0.00193609,
+                49.95424423, 1222.49362201, 92.59887831, -0.41897216, 113.66242448, -0.28867794),
+}
+# IAU pole (RA, Dec) and prime meridian W, T in centuries and d in days
+# from J2000 TDB. System III for both planets.
+_ROTATION = {
+    "Jupiter": lambda T, d: (268.056595 - 0.006499 * T, 64.495303 + 0.002413 * T, 284.95 + 870.5360000 * d),
+    "Saturn":  lambda T, d: (40.589 - 0.036 * T, 83.537 - 0.004 * T, 38.90 + 810.7939024 * d),
+}
+_DELTA_T_SEC = 69.2          # TT - UT, as the app uses (src/sky/LunarGeometry.h)
+_AU_PER_DAY = 173.1446       # light
+
+
+def _helio(name, jd_tt):
+    """Heliocentric position, AU, in the J2000 equatorial frame."""
+    T = (jd_tt - 2451545.0) / 36525.0
+    a, ar, e, er, i, ir, L, Lr, w, wr, node, noder = _ELEMENTS[name]
+    a += ar * T; e += er * T; i += ir * T; L += Lr * T; w += wr * T; node += noder * T
+    M = math.radians((L - w + 180.0) % 360.0 - 180.0)
+    E = M + e * math.sin(M)
+    for _ in range(30):
+        E -= (E - e * math.sin(E) - M) / (1.0 - e * math.cos(E))
+    xp, yp = a * (math.cos(E) - e), a * math.sqrt(1.0 - e * e) * math.sin(E)
+    om, nd, inc = math.radians(w - node), math.radians(node), math.radians(i)
+    co, so, cn, sn, ci, si = math.cos(om), math.sin(om), math.cos(nd), math.sin(nd), math.cos(inc), math.sin(inc)
+    x = (co * cn - so * sn * ci) * xp + (-so * cn - co * sn * ci) * yp
+    y = (co * sn + so * cn * ci) * xp + (-so * sn + co * cn * ci) * yp
+    z = (so * si) * xp + (co * si) * yp
+    eps = math.radians(23.43928)
+    return (x, y * math.cos(eps) - z * math.sin(eps), y * math.sin(eps) + z * math.cos(eps))
+
+
+def system_iii(name, jd_ut):
+    """The System III central meridian (west longitude, degrees) of Jupiter
+    or Saturn as seen from the Earth at jd_ut, light time included."""
+    jd = jd_ut + _DELTA_T_SEC / 86400.0
+    earth = _helio("EMB", jd)
+    tau, g, dist = 0.0, None, 0.0
+    for _ in range(4):
+        p = _helio(name, jd - tau)
+        g = [p[k] - earth[k] for k in range(3)]
+        dist = math.sqrt(sum(c * c for c in g))
+        tau = dist / _AU_PER_DAY
+    d = jd - tau - 2451545.0
+    ra0, dec0, W = _ROTATION[name](d / 36525.0, d)
+    ra0, dec0 = math.radians(ra0), math.radians(dec0)
+    pole = (math.cos(dec0) * math.cos(ra0), math.cos(dec0) * math.sin(ra0), math.sin(dec0))
+    node = (-math.sin(ra0), math.cos(ra0), 0.0)   # where the planet's equator crosses the Earth's
+    q = (pole[1] * node[2] - pole[2] * node[1], pole[2] * node[0] - pole[0] * node[2],
+         pole[0] * node[1] - pole[1] * node[0])
+    s = [-c / dist for c in g]                    # from the planet to the Earth
+    ang = math.degrees(math.atan2(sum(s[k] * q[k] for k in range(3)), sum(s[k] * node[k] for k in range(3))))
+    return (W - ang) % 360.0
+
+
+def _is_saturn(rec):
+    return any("saturn" in rec.get(k, "").lower() for k in ("target", "profile", "file"))
+
+
+def _mid_run_jd(rec):
+    start = parse_utc(rec.get("start_utc", ""))
+    if start is None:
+        return None
+    dur = num(rec, "duration_s") or 0.0
+    return start.timestamp() / 86400.0 + 2440587.5 + max(dur, 0.0) / 2.0 / 86400.0
+
+
 def parse_utc(s):
     try:
         return dt.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
@@ -142,6 +230,11 @@ def row_for(rec, focal_mm, utc_offset, time_format, warn):
         fps = frames / dur if dur and dur > 0 else None
     if focal_mm is None:
         warn.append("focalLength left blank: give --focal-length or --rig")
+    cm3 = num(rec, "cm_sys3_deg")
+    if cm3 is None and _is_saturn(rec):
+        jd = _mid_run_jd(rec)
+        if jd is not None:
+            cm3 = system_iii("Saturn", jd)   # computed here: the record has none
     return [
         date,
         time,
@@ -152,7 +245,7 @@ def row_for(rec, focal_mm, utc_offset, time_format, warn):
         ranged(num(rec, "gain"), -1e9, 1e9, 2, "gain", warn),
         meridian(num(rec, "cm_sys1_deg")),
         meridian(num(rec, "cm_sys2_deg")),
-        meridian(num(rec, "cm_sys3_deg")),
+        meridian(cm3),
     ]
 
 
@@ -335,6 +428,35 @@ def self_test():
     for k in ("cm_sys1_deg", "cm_sys2_deg", "cm_sys3_deg"):
         del saturn[k]
     ok(row_for(saturn, 4064.0, 0.0, "HH:MM", [])[7:] == ["", "", ""], "no meridians: blank columns")
+
+    # Saturn's System III, computed when the record has none. First the
+    # method itself, on Jupiter, against JPL Horizons' saved System III
+    # (tests/jupiter_fixtures.h, 0h UT on each date).
+    horizons = [(2026, 11, 13, 346.451590), (2026, 11, 28, 84.625564), (2026, 12, 13, 183.438807),
+                (2026, 12, 28, 282.852536), (2027, 1, 12, 22.751110), (2027, 1, 27, 122.920947),
+                (2027, 2, 11, 223.067265)]
+    worst = 0.0
+    for y, m, d_, want in horizons:
+        jd = dt.datetime(y, m, d_, tzinfo=dt.timezone.utc).timestamp() / 86400.0 + 2440587.5
+        worst = max(worst, abs((system_iii("Jupiter", jd) - want + 180.0) % 360.0 - 180.0))
+    ok(worst < 0.05, "the System III method gives Jupiter within 0.05 deg of Horizons: %.3f" % worst)
+    jd0 = dt.datetime(2026, 12, 12, 1, 40, tzinfo=dt.timezone.utc).timestamp() / 86400.0 + 2440587.5
+    rate = ((system_iii("Saturn", jd0 + 1.0) - system_iii("Saturn", jd0)) % 360.0)
+    # A day's change is the rotation less the change in the angle we see
+    # Saturn from, a few hundredths of a degree a day.
+    ok(abs(rate - (810.7939024 % 360.0)) < 0.2, "Saturn's System III turns 810.79 deg a day: %.3f mod 360" % rate)
+    sat = dict(saturn, target="Saturn", file="2026-12-12-0140_2-Saturn.ser",
+               start_utc="2026-12-12T01:36:29Z", duration_s="455.00")
+    r = row_for(sat, 4064.0, -7.0, "HH:MM", [])
+    want = meridian(system_iii("Saturn", _mid_run_jd(sat)))
+    ok(r[7] == "" and r[8] == "" and r[9] == want and want != "",
+       "a Saturn run with no meridians gets cmiii at mid-run, cmi and cmii blank: %s" % r[7:])
+    ok(abs(_mid_run_jd(sat) - (jd0 - (3 * 60 + 31) / 86400.0 + 227.5 / 86400.0)) < 1e-6,
+       "mid-run is the start plus half the length")
+    ok(row_for(dict(sat, cm_sys3_deg="12.5"), 4064.0, 0.0, "HH:MM", [])[9] == "12.5",
+       "a recorded meridian is kept, never replaced")
+    ok(row_for(dict(sat, start_utc=""), 4064.0, 0.0, "HH:MM", [])[9] == "",
+       "no start time: no meridian")
 
     bad = dict(rec); bad["exposure_ms"] = "0.001"
     w = []
