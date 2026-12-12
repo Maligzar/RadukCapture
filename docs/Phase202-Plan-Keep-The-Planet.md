@@ -1,7 +1,7 @@
 # Phase 202: keep the planet on the crop through the meridian
 
-Status: 202.0 and 202.1 `GATED (bench)` 2026-12-12. **Not sky tested.**
-202.2 is plan only.
+Status: 202.0, 202.1 and 202.2 `GATED (bench)` 2026-12-12. **Not sky
+tested.**
 
 ## Why
 
@@ -84,16 +84,30 @@ Swings under 5" never trigger it, and then the law is exactly as before.
 
 What it cannot do: a tube that trails by much more than 8 s, or a swing
 that jumps straight past the abandon (tonight's last jump was 29" in 4 s),
-can still end a lock before the watch acts. 202.0 then keeps the planet on
-the crop and 202.2 is the way back.
+can still end a lock before the watch acts. 202.2 is then the way back.
+FOLLOW without the lock does not run while PLANET LOCK searches, so it
+holds the crop only once the lock is turned off.
 
-## 202.2: lock again after a hand-back (plan)
+## 202.2: lock again after a hand-back (built)
 
-After the runaway check, the app went to SEARCHING and stayed there. Once
-the planet is steady again (free following holding, or the mount quiet),
-re-arm acquisition once, with a fresh calibration, and say so; not inside
-the meridian window while 202.1 is unproven.
+After 04:56:41 the app sat in SEARCHING until the owner looked, with the
+hand control tracking and the runs going on. `core/RelockPolicy.h`: after an
+abandon, `main.cpp` promotes SEARCHING back to auto-acquire (a fresh
+calibration, CENTERING, LOCKED, as PLANET LOCK) once 20 s have passed, the
+planet is seen, no run is recording and no GoTo is moving. The runs
+sequence already waits while an auto-acquire runs (phase 157.0c), so no run
+records through the calibration. At most two tries in 20 minutes; a third
+loss is said once and left to PLANET LOCK. Anything that takes the tracker
+out of SEARCHING first (STOP, PLANET LOCK, a GoTo's lock) ends the wait.
+
+At the meridian the new calibration may now measure the lag (and turn on
+move-and-wait from the start), and 202.1's swing watch starts afresh.
+
+Tests: `tests/meridian_slack.cpp` (the waits, one try per abandon, two in
+20 minutes, the give-up said once, the count starting again after the
+window, the wait ended by leaving SEARCHING). The wiring in `main.cpp` is
+not on the bench.
 
 ## Sky test
 
-Clear-night item 92 (202.1) and item 90 (FOLLOW without the lock).
+Clear-night items 92 (202.1), 95 (202.2) and 90 (FOLLOW without the lock).

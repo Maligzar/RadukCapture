@@ -1036,6 +1036,20 @@ swing caught` in the log). It keeps the rate the planet needed before the
 swing began, so between moves the planet does not slide away. Not yet sky
 tested (clear-night item 92).
 
+**When the lock gives up** (since 2026-12-12). If the planet keeps moving
+away, the lock still stops both axes and hands tracking back to the hand
+control. It now tries again by itself: 20 seconds later, once the planet is
+in view, no run is recording and no GoTo is moving, it calibrates and locks
+as PLANET LOCK would (`[RELOCK] try 1 of 2` in the log). A sequence of runs
+waits while it does. It tries at most twice in 20 minutes; a third loss is
+left to you, with a note on the bar. STOP, PLANET LOCK or a GoTo in the
+meantime cancels the try. Right at the meridian, where the planet's altitude
+rate is under 5 "/s, it also waits for the altitude axis to speed up, because a
+calibration there fails in the gears' slack (`[RELOCK] waiting: the planet's
+altitude rate is ...` in the log). The hand control keeps tracking meanwhile,
+and the wait uses up no try. High up this can be half an hour after the
+meridian. Not yet sky tested (clear-night item 95).
+
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
 acknowledge a tracking command but do not answer the mode query right after
