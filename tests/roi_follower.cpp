@@ -341,7 +341,7 @@ int main() {
         float prev = 1.0f, biggest = 0.f;
         for (int i = 1; i <= 40; ++i) {   // 4 s at 10 Hz
             in.nowSec = i * 0.1; w.Step(in);
-            biggest = std::max(biggest, prev - w.Weight()); prev = w.Weight();
+            biggest = (std::max)(biggest, prev - w.Weight()); prev = w.Weight();
         }
         Check(w.Weight() > 0.5f && w.Weight() < 0.7f, "warmly: 4 s in, still part way");
         Check(biggest <= 0.011f, "no step bigger than a tenth of a second's share");

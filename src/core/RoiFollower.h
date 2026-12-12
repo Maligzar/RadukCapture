@@ -380,7 +380,7 @@ public:
     // Advance one render tick. Returns kToWindow or kToMount when the
     // target changes; Weight() then ramps towards it.
     int Step(const In& in) {
-        const double dt = m_lastSec < 0.0 ? 0.0 : std::max(0.0, in.nowSec - m_lastSec);
+        const double dt = m_lastSec < 0.0 ? 0.0 : (std::max)(0.0, in.nowSec - m_lastSec);
         m_lastSec = in.nowSec;
         int ev = kNone;
         bool wantWindow = m_window;
@@ -429,8 +429,8 @@ public:
         }
         const float target = m_window ? 0.0f : 1.0f;
         const float stepW = (float)(dt / kRampSec);
-        if (m_weight < target) m_weight = std::min(target, m_weight + stepW);
-        else if (m_weight > target) m_weight = std::max(target, m_weight - stepW);
+        if (m_weight < target) m_weight = (std::min)(target, m_weight + stepW);
+        else if (m_weight > target) m_weight = (std::max)(target, m_weight - stepW);
         return ev;
     }
 
@@ -458,7 +458,7 @@ private:
     // The window has stayed away from home, without getting closer, for
     // kStruggleSec. Closer means a tenth nearer than the last best.
     bool Struggling(const In& in) {
-        const float farPx = (float)std::max(32, in.frameW / 10);
+        const float farPx = (float)(std::max)(32, in.frameW / 10);
         if (in.offsetPx < farPx) {
             m_struggleRef = 0.f; m_struggleSince = in.nowSec;
             return false;
