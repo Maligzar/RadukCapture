@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-51 constants across 25 checklist items.
+53 constants across 27 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -166,11 +166,11 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
-## Item 88: The swing watch at the meridian
+## Item 89: Locking again after a hand-back
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
-| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
+| `namespace raduk::core {` |  | `src/core/RelockPolicy.h` | the lock taken again by itself after a hand-back at the scope |
 
 ## Item 90: A dragged box holds a planet with PLANET LOCK off
 
@@ -189,3 +189,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `#include <string>` |  | `src/core/BitDepthAdvice.h` | the warning seen at the scope before and at a 16-bit planet recording |
+
+## Item 92: The swing watch at the meridian
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
