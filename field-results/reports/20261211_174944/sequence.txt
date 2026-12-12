@@ -1,0 +1,18 @@
+17:47:26.875 [EAFFocuser] position NOT TRUSTED: the focuser reports 184425 but was last at 168125: accept its number or put 168125 back before any automatic move
+17:47:26.875 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+17:47:26.878 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+17:47:26.878 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+17:47:26.878 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 66 steps at f/10.0 (269 um, mechanical estimate)
+17:47:26.878 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+17:47:26.878 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+17:47:26.878 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+17:47:27.081 [NexStarMount] Watchdog started (timeout=8000ms)
+17:47:27.086 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+17:47:27.416 [ALIGN] The mount was already aligned when the app started - an alignment from before; if the mount or tube moved since, power-cycle it and run Quick Align
+17:47:28.810 [FOCUS] at startup: position NOT TRUSTED: the focuser reports 184425 but was last at 168125: accept its number or put 168125 back before any automatic move
+17:47:28.814 [READY] 6 ok, 0 warn, 0 fail, 1 unknown, 5 to check by hand
+17:47:28.855 [GUIDE] base rates: from the sky model (LockFeedForward=1)
+17:47:29.292 [SEEING] planet: too few frames (need 128)
+17:48:59.887 [REPORT] opened from the REPORT button
+17:48:59.895 [REPORT] window shown at 640,220 (640x640)
+17:49:45.105 [REPORT] 20261211_174944: saved to D:\RadukCapture\reports\20261211_174944 (0 feature mark(s)); pushing to GitHub as report/20261211_174944

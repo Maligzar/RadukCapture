@@ -1,0 +1,23 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261211_174944","night":"20261211","app":"3.3.192","stage":"alpha","emulator":false,
+"description":"The Before You Start is incorrect.  The mount is aligned,.  Re-Check also does not function.  ",
+"state":{
+ "target":"Mars",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"1.81 ms, gain 245",
+ "frame":"3840x2160 8-bit",
+ "capture":"38.2 fps, 0 dropped",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"184425",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"OFF",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"14"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md"]
+}
