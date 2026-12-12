@@ -7,14 +7,18 @@
 //
 //    1. DecimateFrame reads the Bayer cell the right way round -- a
 //       swapped R and B would show Jupiter blue and nobody would know
-//       whether the camera or the code was wrong.
+//       whether the camera or the code was wrong -- on both paths: a
+//       crop debayered at its own size, and a bigger frame averaged.
 //    2. It sizes the picture as promised, at every capture format.
 //    3. The auto-level stretches a dim planet to white, ignores one hot
-//       pixel, and does not blow a frame of noise up into a "target".
+//       pixel, and does not blow a frame of noise up into a "target";
+//       from RAW16 it keeps the tones that 8-bit levelling bands.
 //    4. The subscription message is recognised, and nothing else is.
 //    5. EncodeJpeg makes a real JPEG of the right size and colour, read
 //       back through WIC.
 //    6. PreviewStreamer keeps the newest picture and drops the rest.
+//    7. SubmitRaw: the render loop hands over a copy and the streamer's
+//       own thread decimates it (the sharper feed, 2026-12-12).
 // ============================================================
 
 #include "net/PreviewStreamer.h"
@@ -87,9 +91,10 @@ int main() {
 
     printf("\n1. The Bayer cell, the right way round\n");
     {
+        // Wider than the limit (32): the averaged path.
         auto f = Bayer8(64, 32, 200, 100, 60, 40);
         PreviewImage p;
-        Check(DecimateFrame(f.data(), 64, 32, 8, true, p, 640, false), "a 64x32 RGGB frame decimates");
+        Check(DecimateFrame(f.data(), 64, 32, 8, true, p, 32, false), "a 64x32 RGGB frame decimates");
         Check(p.width == 32 && p.height == 16, "  one output pixel per 2x2 cell",
               std::to_string(p.width) + "x" + std::to_string(p.height));
         Check(PixelIs(p, 0, 0, 200, 80, 40) && PixelIs(p, 31, 15, 200, 80, 40),
@@ -99,24 +104,42 @@ int main() {
         std::vector<uint16_t> f16(f.size());
         for (size_t i = 0; i < f.size(); i++) f16[i] = (uint16_t)(f[i] << 8 | 0x5A);
         PreviewImage q;
-        Check(DecimateFrame(reinterpret_cast<const uint8_t*>(f16.data()), 64, 32, 16, true, q, 640, false) &&
-              PixelIs(q, 5, 5, 200, 80, 40),
-              "RAW16 reads the top byte, ignoring the low one");
+        const bool q16 = DecimateFrame(reinterpret_cast<const uint8_t*>(f16.data()),
+                                       64, 32, 16, true, q, 32, false);
+        Check(q16 && PixelIs(q, 5, 5, 200, 80, 40),
+              "RAW16 unlevelled shows the top byte");
+
+        // No wider than the limit: debayered at its own size. With the
+        // two greens equal every pixel, edges included, is the cell's
+        // colour -- a swapped R and B or a lost edge shows here. An odd
+        // size checks the edge reflection keeps the colour.
+        for (int odd = 0; odd < 2; ++odd) {
+            const int fw = 64 - odd, fh = 32 - odd;
+            auto e = Bayer8(fw, fh, 200, 90, 90, 40);
+            PreviewImage b;
+            const bool okb = DecimateFrame(e.data(), fw, fh, 8, true, b, 640, false);
+            bool every = okb && b.width == fw && b.height == fh;
+            for (int y = 0; every && y < fh; y++)
+                for (int x = 0; every && x < fw; x++)
+                    every = PixelIs(b, x, y, 200, 90, 40);
+            Check(every, std::string("a ") + std::to_string(fw) + "x" + std::to_string(fh) +
+                         " crop comes at its own size, every pixel the cell's colour");
+        }
 
         std::vector<uint8_t> mono(10 * 10, 77);
         PreviewImage m;
-        Check(DecimateFrame(mono.data(), 10, 10, 8, false, m, 640, false) &&
-              m.width == 10 && PixelIs(m, 9, 9, 77, 77, 77),
+        const bool okm = DecimateFrame(mono.data(), 10, 10, 8, false, m, 640, false);
+        Check(okm && m.width == 10 && PixelIs(m, 9, 9, 77, 77, 77),
               "mono is grey, one output pixel per input pixel");
     }
 
     printf("\n2. The size, at every capture format\n");
     {
         struct { int w, h, ow, oh; } fmts[] = {
-            // Whole cells only: 960 cells wide needs a step of 2, so
-            // 1920x1080 gives 480, under the limit rather than at it.
-            {3840, 2160, 640, 360}, {1920, 1080, 480, 270},
-            {1280,  960, 640, 480}, { 640,  480, 320, 240}, {320, 240, 160, 120},
+            // A crop up to 1280 wide comes at its own size. Above it,
+            // whole cells only: 1920 cells wide needs a step of 2.
+            {3840, 2160, 960, 540}, {1920, 1080, 960, 540},
+            {1280,  960, 1280, 960}, { 640,  480, 640, 480}, {320, 240, 320, 240},
         };
         for (auto& t : fmts) {
             auto f = Bayer8(t.w, t.h, 100, 100, 100, 100);
@@ -149,8 +172,8 @@ int main() {
         DecimateFrame(f.data(), w, h, 8, true, p);
         Check(p.levelFrom == 100, "a planet peaking at 100 is levelled from 100",
               std::to_string(p.levelFrom));
-        Check(PixelIs(p, 100, 100, 255, 255, 255), "  so its middle is white");
-        Check(PixelIs(p, 2, 2, 5, 5, 5), "  and the sky stays dark", "2 * 255 / 100 = 5");
+        Check(PixelIs(p, 200, 200, 255, 255, 255), "  so its middle is white");
+        Check(PixelIs(p, 4, 4, 5, 5, 5), "  and the sky stays dark", "2 * 255 / 100 = 5");
 
         // One hot pixel must not set the level for everything else.
         f[(size_t)200 * w + 200] = 255;
@@ -169,6 +192,31 @@ int main() {
         PreviewImage s;
         DecimateFrame(bright.data(), w, h, 8, true, s);
         Check(s.levelFrom == 255 && PixelIs(s, 0, 0, 255, 255, 255), "a saturated frame is left alone");
+
+        // A dim RAW16 ramp across one fifth of the range. Levelled from
+        // 16 bits it keeps far more tones than the same frame cut to 8
+        // bits first, which shows as bands on a stretched planet.
+        const int rw = 512, rh = 4;
+        std::vector<uint16_t> r16((size_t)rw * rh);
+        std::vector<uint8_t>  r8(r16.size());
+        for (int y = 0; y < rh; y++)
+            for (int x = 0; x < rw; x++) {
+                r16[(size_t)y * rw + x] = (uint16_t)(20 * 256 + x * (20 * 256) / rw);
+                r8[(size_t)y * rw + x]  = (uint8_t)(r16[(size_t)y * rw + x] >> 8);
+            }
+        auto tones = [](const PreviewImage& im) {
+            int n = 0, last = -1;
+            for (int x = 0; x < im.width; x++) {
+                const int v = im.bgr[(size_t)x * 3];
+                if (v != last) { n++; last = v; }
+            }
+            return n;
+        };
+        PreviewImage a, b;
+        DecimateFrame(reinterpret_cast<const uint8_t*>(r16.data()), rw, rh, 16, false, a);
+        DecimateFrame(r8.data(), rw, rh, 8, false, b);
+        Check(tones(a) > 4 * tones(b), "RAW16 is levelled before it is cut to 8 bits",
+              std::to_string(tones(a)) + " tones vs " + std::to_string(tones(b)));
     }
 
     printf("\n4. The subscription message\n");
@@ -257,6 +305,40 @@ int main() {
         Check(ps.LastBytes() == lastCopy.size(), "LastBytes reports the last JPEG");
         ps.Stop();
         Check(true, "Stop twice is harmless");
+    }
+
+    printf("\n7. SubmitRaw: a copy in, the thread decimates\n");
+    {
+        std::atomic<int> sunk{0};
+        std::mutex lastMu;
+        std::vector<uint8_t> last;
+        PreviewStreamer ps;
+        ps.Start([&](const std::vector<uint8_t>& j) {
+            { std::lock_guard<std::mutex> lk(lastMu); last = j; }
+            sunk++;
+        });
+        std::vector<uint8_t> tiny(4);
+        Check(!ps.SubmitRaw(nullptr, 64, 64, 8, true), "a null frame is refused");
+        Check(!ps.SubmitRaw(tiny.data(), 2, 2, 12, true), "  and a bit depth it does not know");
+        {
+            // The caller's buffer is overwritten at once: the picture
+            // must still be red, so the streamer worked on its own copy.
+            auto f = Bayer8(640, 480, 220, 40, 40, 40);
+            Check(ps.SubmitRaw(f.data(), 640, 480, 8, true), "a 640x480 RGGB frame is taken");
+            std::fill(f.begin(), f.end(), (uint8_t)0);
+        }
+        for (int i = 0; i < 100 && sunk.load() < 1; i++)
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        ps.Stop();
+        int w = 0, h = 0; std::vector<uint8_t> bgr;
+        std::vector<uint8_t> lastCopy;
+        { std::lock_guard<std::mutex> lk(lastMu); lastCopy = last; }
+        const bool dec = sunk.load() == 1 && DecodeJpeg(lastCopy, w, h, bgr);
+        Check(dec && w == 640 && h == 480, "  it arrives as one JPEG at its own size",
+              std::to_string(w) + "x" + std::to_string(h));
+        Check(dec && bgr.size() > 3 && bgr[2] > 200 && bgr[0] < 100,
+              "  and red, from the streamer's own copy",
+              dec && bgr.size() > 3 ? "R " + std::to_string(bgr[2]) + " B " + std::to_string(bgr[0]) : "");
     }
 
     printf("\n%s\n", g_fail == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");

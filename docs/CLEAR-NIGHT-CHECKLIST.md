@@ -1870,3 +1870,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     its magnitude, and whether its core looked clipped (white and flat)
     or faint at 1 ms gain 150; change it with `FocusPresets=Star:ms:gain`
     if so. Send a REPORT with the `[AF]` lines.
+
+98. **The sharper dashboard preview while recording** (added 2026-12-12,
+    not yet measured; feed/sharper-preview). Indoors is fine for the first
+    part. On StarMachine, record the full sensor for a minute with no
+    dashboard open and note the frame rate and dropped frames, then open
+    the dashboard in a browser on Elminster and record another minute.
+    Pass: no dropped frames either time, and the frame rate with the
+    dashboard open within about 1 fps of the one without. At the scope,
+    open the dashboard on a planet crop: the picture should be the crop's
+    own size, not half, and a dim planet in RAW16 on StarMachine's screen
+    should show smooth tones with no bands. Send a REPORT with both
+    recordings' frame rates.
