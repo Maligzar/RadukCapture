@@ -88,6 +88,10 @@ jobs:
       - name: Validation report self-test
         run: python tools/validation_report.py --self-test
 
+      # 2026-12-11: AstroBin acquisition CSVs from the observation records.
+      - name: AstroBin CSV self-test
+        run: python tools/astrobin_csv.py --self-test
+
       # Phase 156.3b: the sky run's checklist marker, and its refusals.
       - name: Sky checklist update self-test
         run: python tools/sky_checklist_update.py --self-test
