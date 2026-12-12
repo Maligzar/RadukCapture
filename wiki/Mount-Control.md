@@ -88,7 +88,7 @@ Cancel GoTo (`M`). The NexStar driver sends no rate-0 stop for an axis the app d
 not start, because that turns the axis's tracking off; a GoTo is run by the
 hand control, so before 2026-12-12 only STOP SLEW ended one. `MountProxy`
 never guards `StopAll`. Esc and Space also end a survey or a mosaic. Not yet
-tested on the mount: clear-night item 86.
+tested on the mount: clear-night item 89.
 
 ---
 

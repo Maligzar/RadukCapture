@@ -150,7 +150,7 @@ public:
     // stops for the axes this app is driving first (they do not wait for a
     // reply), then cancels the GoTo, which does. Cancelling a GoTo when
     // none is running does nothing on either driver.
-    // UNVERIFIED(item 86): the hand control ends a GoTo on Cancel GoTo mid-slew, and leaves tracking on when none is running
+    // UNVERIFIED(item 89): the hand control ends a GoTo on Cancel GoTo mid-slew, and leaves tracking on when none is running
     virtual void StopAll() { StopSlew(0); StopSlew(1); CancelGoTo(); }
     // Phase 176.3: a warning about the hand control's own clock or site,
     // found at connect; empty when they agree with the app or were not read.

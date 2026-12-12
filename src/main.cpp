@@ -144,6 +144,7 @@
 #include "core/RunsReport.h"   // 2026-12-06: the whole RUNS night in a report
 #include "app/WeatherView.h"
 #include "app/SkyRunView.h"         // phase 156.2c: what the SKY RUN window says
+#include "app/RigCheckView.h"        // phase 200.0: RIG CHECK, the gear with no sky
 #include "gui/ConfirmToast.h"
 #include "gui/ADCAlignWindow.h"
 #include "core/ADCAlignment.h"
@@ -230,6 +231,8 @@ static std::atomic<bool> solarSession{false};
 // is on; the window thread sizes it and saves it (Ctrl+Shift+K).
 static raduk::core::RetroRing g_retro;
 static std::atomic<bool> g_retroOn{false};
+// Phase 200.0: every frame the camera delivers, for RIG CHECK's "frames arrived" checks.
+static std::atomic<uint64_t> g_rigFramesSeen{0};
 static std::atomic<bool> g_retroSaving{false};
 // Phase 184.1: true while a GoTo from the dashboard runs, so the Sun guard
 // refuses without a dialog on a PC nobody may be sitting at.
@@ -1582,6 +1585,17 @@ static int RunApp(bool useEmulator) {
         if (homeRun.th.joinable() && homeRun.th.get_id() != std::this_thread::get_id())
             homeRun.th.join();
     };
+    // Phase 200.0: RIG CHECK (the Sky self-test window's ARM and RIG CHECK).
+    // Here, so a jog, a GoTo, STOP and Esc can halt it; its hooks are set
+    // beside the sky run's. A halt leaves every device where it is.
+    // rigMx: a GoTo can start from any thread, so every use takes it.
+    raduk::app::RigCheckController rigCheck;
+    std::mutex rigMx;
+    auto rigAbort = [&](const char* why) {
+        std::lock_guard<std::mutex> lk(rigMx);
+        if (rigCheck.phase() == raduk::app::RigCheckController::Phase::Running)
+            rigCheck.Stop(why, core.Clock().Now());
+    };
 
 #ifdef RADUK_EMULATOR
     // ── Phase 52: close the tracking loop in emulation ─────────
@@ -1784,6 +1798,7 @@ static int RunApp(bool useEmulator) {
     // commands. The GoTo-complete callback starts a new search after.
     mountProxy.SetBeforeGoTo([&]() {
         homeAbort("a GoTo started");   // phase 199.0
+        rigAbort("a GoTo started");    // phase 200.0
         { std::lock_guard<std::mutex> lk(homeMx); homeMoves.SetCause("goto"); }   // 199.1
         tracker.YieldMount("a GoTo started");
     });
@@ -2015,6 +2030,7 @@ static int RunApp(bool useEmulator) {
     raduk::core::SatFrameTap satTap;       // Phase 117
     capture.SetFrameSink([&capturer, &roiFollow, &satTap](const raduk::core::FrameSlot* slot) {
         capturer.SubmitFromCaptureThread(slot);
+        g_rigFramesSeen.fetch_add(1, std::memory_order_relaxed);   // phase 200.0
         if (g_retroOn.load(std::memory_order_relaxed))   // phase 186.1
             g_retro.Push(slot->data, slot->dataSize, slot->timestamp * 1e-6);
         satTap.OnFrame(slot->data, (int)slot->width, (int)slot->height,
@@ -2950,6 +2966,7 @@ static int RunApp(bool useEmulator) {
         if (start) {
             if (!mount->IsConnected()) return;
             homeAbort("a jog");   // phase 199.0: the person has taken over
+            rigAbort("a jog from the mount panel");   // phase 200.0
             { std::lock_guard<std::mutex> lk(homeMx); homeMoves.SetCause("jog"); }   // 199.1
             mount->SlewFixed(axis, dir, rate);
             suspendTrackerForJog(true);
@@ -5110,6 +5127,7 @@ static int RunApp(bool useEmulator) {
         core.afCtl.Cancel();
 
         homeAbort("the mount is disconnecting");   // phase 199.0
+        rigAbort("the mount is disconnecting");    // phase 200.0
         if (mountProxy.IsConnected()) {
             mountProxy.StopSlew(0);
             mountProxy.StopSlew(1);
@@ -7427,6 +7445,14 @@ static int RunApp(bool useEmulator) {
     };
     auto startSkyRun = [&](const std::string& arg) {
         namespace st = raduk::core::selftest;
+        {   // phase 200.0: never both at once
+            std::lock_guard<std::mutex> lk(rigMx);
+            if (rigCheck.phase() == raduk::app::RigCheckController::Phase::Running) {
+                notifBar.NotifyWarn(L"Sky run not started: a rig check is running");
+                Log("[SKYRUN] refused: a rig check is running\n");
+                return;
+            }
+        }
         // 2026-12-06: a limit edited in rig.ini while the app runs counts now.
         raduk::core::RigConfig::RefreshSkyKeys();
         std::vector<std::string> groups;
@@ -7492,9 +7518,194 @@ static int RunApp(bool useEmulator) {
             skyRunWindow.Show();
         }
     };
+    // ── Phase 200.0: RIG CHECK, the gear with no sky ──────────
+    // The owner (2026-12-12) watched the bench say it tested the EAF and
+    // the mount while nothing on the scope moved: it runs simulators, by
+    // design. RIG CHECK is the part that moves the real devices, from the
+    // Sky self-test window, armed by the person at the scope. Each hook
+    // is the path the app's own controls take: GO TO's guarded move, the
+    // mount panel's jog, RECORD with its drop ledger. Results go to
+    // field-results\<night>\rigcheck-<time>.json and never to the
+    // self-test's outbox: a rig check confirms no sky item.
+    namespace rcz = raduk::core::rigcheck;
+    struct RigCam { long exp = 0, gain = 0; bool ae = false; };
+    RigCam rigCam;
+    std::string rigStamp, rigNight;
+    bool rigJogging = false;
+    raduk::app::RigCheckHooks rigHooks;
+    rigHooks.devices = [&] {
+        unsigned d = 0;
+        if (cam.IsOpen()) d |= rcz::kCamera;
+        if (focuser.IsOpen()) d |= rcz::kFocuser;
+        if (mount && mount->IsConnected()) d |= rcz::kMount;
+        return d;
+    };
+    rigHooks.cameraIdentity = [&] { return cam.IsOpen() ? raduk::core::DescribeIdentity(cam.Identity()) : std::string(); };
+    rigHooks.framesSeen = [] { return g_rigFramesSeen.load(); };
+    rigHooks.setExposureUs = [&](int us) { ae.SetAuto(false); return cam.SetControlValue(ControlId::ExposureUs, us); };
+    rigHooks.exposureUs = [&] { return (long)cam.GetControlValue(ControlId::ExposureUs); };
+    rigHooks.setGain = [&](long g) { ae.SetAuto(false); return cam.SetControlValue(ControlId::Gain, g); };
+    rigHooks.gain = [&] { return (long)cam.GetControlValue(ControlId::Gain); };
+    rigHooks.gainRange = [&](long& lo, long& hi) {
+        ControlRange r;
+        if (cam.GetControlRange(ControlId::Gain, r)) { lo = (long)r.min; hi = (long)r.max; }
+        else lo = hi = 0;   // not known: the gain check says so
+    };
+    rigHooks.saveCamera = [&] {
+        rigCam.exp  = cam.GetControlValue(ControlId::ExposureUs);
+        rigCam.gain = cam.GetControlValue(ControlId::Gain);
+        rigCam.ae   = ae.IsAuto();
+    };
+    rigHooks.restoreCamera = [&] {
+        cam.SetControlValue(ControlId::ExposureUs, rigCam.exp);
+        cam.SetControlValue(ControlId::Gain, rigCam.gain);
+        ae.SetAuto(rigCam.ae);
+        Log("[RIGCHECK] camera put back: exposure %ld us, gain %ld, AE %s\n", rigCam.exp, rigCam.gain, rigCam.ae ? "auto" : "manual");
+    };
+    rigHooks.sensorSize = [&](int& w, int& h) { w = cam.MaxWidth(); h = cam.MaxHeight(); };
+    rigHooks.boxNow = [&](int& w, int& h) { w = roiWidth; h = roiHeight; };
+    rigHooks.setBox = [&](int w, int h) {
+        return applyFormat(w, h, roiBits, roiStartX + roiWidth / 2, roiStartY + roiHeight / 2, "rig check box");
+    };
+    // RECORD, ended at its length by the same watch as the sky run's
+    // recordings (skyRec, in the readout block).
+    rigHooks.startRecording = [&](double sec, std::string& why) {
+        if (capturer.IsRecording()) { why = "a recording is already running"; return false; }
+        skyRec.active = true;
+        doRecord();
+        if (!capturer.IsRecording()) { why = "the recording did not start"; return false; }
+        skyRec.until = core.Clock().Now() + sec;
+        return true;
+    };
+    rigHooks.recording = [&] { return capturer.IsRecording(); };
+    rigHooks.stopRecording = [&] { if (capturer.IsRecording()) endRecording(false, "rig check stopped"); };
+    rigHooks.lastRecording = [&](int& seq, raduk::app::RigRecording& o) {
+        std::lock_guard<std::mutex> lk(skyRec.mx);
+        seq = skyRec.seq;
+        const raduk::core::DropReport d = capturer.LastDropReport();
+        o = raduk::app::RigRecording{};
+        o.ok = skyRec.normal;
+        o.frames = d.framesWritten;
+        o.unexplained = d.unexplained;
+        o.file = skyRec.path;
+        o.why = skyRec.normal ? "" : "stopped before its length";
+    };
+    rigHooks.cameraTempC = [&]() -> double { return cam.IsOpen() ? (double)cam.GetTemperatureC() : NAN; };
+    rigHooks.focuserIdentity = [&] { return focuser.IsOpen() ? raduk::core::DescribeIdentity(focuser.Identity()) : std::string(); };
+    rigHooks.focuserPos = [&] { return focuser.IsOpen() ? focuser.GetPosition() : 0; };
+    rigHooks.focuserRangeMax = [&] { return focuser.IsOpen() ? focuser.GetMaxPosition() : 0; };
+    rigHooks.focuserGuard = [&] { return focuser.IsOpen() ? focuser.MaxTravel() : 0; };
+    rigHooks.moveFocuser = [&](int t, std::string& why) {   // GO TO's path: the travel guard and the trust check
+        if (!focuser.IsOpen()) { why = "no focuser"; return false; }
+        if (focuser.MoveTo(t)) return true;
+        why = focuser.LastRefusal();
+        return false;
+    };
+    rigHooks.focuserMoving = [&] { return focuser.IsOpen() && focuser.IsMoving(); };
+    rigHooks.stopFocuser = [&] { if (focuser.IsOpen()) focuser.Stop(); };
+    rigHooks.focuserTrusted = [&] { return focuser.PositionTrusted(); };
+    rigHooks.mountIdentity = [&]() -> std::string {
+        if (!mount) return {};
+        std::string s = mount->ConnectionId();
+        int ma = 0, mi = 0;
+        if (mount->GetVersion(ma, mi)) s += "; firmware " + std::to_string(ma) + "." + std::to_string(mi);
+        return s;
+    };
+    rigHooks.handControlWarning = [&] { return mount ? mount->HandControlWarning() : std::string(); };
+    rigHooks.trackingMode = [&] {
+        return mount && mount->TrackingModeKnown() ? std::string(IMount::TrackingModeName(mount->GetTrackingMode())) : std::string("unknown");
+    };
+    // The positions the readout block's poll thread reads (HOME's feed):
+    // the motor counts where the mount has them, else its alt/az.
+    rigHooks.axisRead = [&](double& az, double& alt, unsigned& seq) {
+        std::lock_guard<std::mutex> lk(homeFeed.mx);
+        seq = homeFeed.seq;
+        if (homeFeed.eOk) { az = homeFeed.eAz; alt = homeFeed.eAlt; return true; }
+        if (homeFeed.zOk) { az = homeFeed.zAz; alt = homeFeed.zAlt; return true; }
+        return false;
+    };
+    // The mount panel's jog: SlewFixed at a preset, the tracker suspended
+    // and the plate solve marked stale as for a hand jog.
+    rigHooks.jog = [&](int axis, int dir, int preset) {
+        if (!mount || !mount->IsConnected()) return false;
+        { std::lock_guard<std::mutex> lk(homeMx); homeMoves.SetCause("rig check"); }
+        if (!rigJogging) { suspendTrackerForJog(true); rigJogging = true; }
+        slog.Mount("RIG CHECK: jog axis=%d dir=%d rate=%d", axis, dir, preset);
+        return mount->SlewFixed(axis, dir > 0 ? 0 : 1, preset);
+    };
+    rigHooks.stopAxes = [&] {
+        if (mount) mount->StopAxesAndWait(1500);
+        if (rigJogging) { suspendTrackerForJog(false); rigJogging = false; }
+    };
+    rigHooks.degPerSec = [](int preset) { return raduk::core::JogRateArcsecPerSec(preset) / 3600.0; };
+    rigHooks.cordWrapOver = [&] { return cordWrap.OverLimit(); };
+    rigHooks.log = [&](const std::string& line) {
+        Log("%s\n", line.c_str());
+        slog.Mount("%s", line.c_str());
+    };
+    rigHooks.writeResults = [&](const std::string& json) {
+        const std::string dir = raduk::core::Paths::EnsureSub("field-results") + "\\" + rigNight;
+        CreateDirectoryA(dir.c_str(), nullptr);
+        const std::string path = dir + "\\rigcheck-" + rigStamp + ".json";
+        const std::string tmp = path + ".tmp";
+        if (FILE* f = fopen(tmp.c_str(), "wb")) {
+            fwrite(json.data(), 1, json.size(), f);
+            fclose(f);
+            MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+            Log("[RIGCHECK] results: %s\n", path.c_str());
+        } else {
+            Log("[RIGCHECK] could not write %s\n", path.c_str());
+        }
+    };
+    rigCheck.SetHooks(rigHooks);
+    auto startRigCheck = [&]() {
+        std::string busy;
+        bool homeMoving = false;
+        { std::lock_guard<std::mutex> lk(homeMx); homeMoving = homeCtl.moving(); }
+        if (raduk::app::SkyRunActive(skyRun.phase())) busy = "a sky run is under way";
+        else if (capturer.IsRecording()) busy = "a recording is running";
+        else if (tracker.IsRunning()) busy = "PLANET LOCK is on; turn it off first";
+        else if (core.afCtl.Busy()) busy = "autofocus is running";
+        else if (homeMoving) busy = "HOME is moving the mount";
+        else if (mount && mount->IsConnected() && mount->IsSlewing()) busy = "the mount is slewing";
+        else if (autorun.Running() || moonMap.runner.Running() || darkRun.Running()) busy = "a sequence is running";
+        if (!busy.empty()) {
+            notifBar.NotifyWarn(L"RIG CHECK not started: " + raduk::core::ToWide(busy));
+            Log("[RIGCHECK] refused: %s\n", busy.c_str());
+            return;
+        }
+        SYSTEMTIME lt; GetLocalTime(&lt);
+        {   char b[32];
+            std::snprintf(b, sizeof(b), "%04d%02d%02d-%02d%02d%02d", lt.wYear, lt.wMonth, lt.wDay, lt.wHour, lt.wMinute, lt.wSecond);
+            rigStamp = b; }
+        rigNight = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
+#ifdef RADUK_EMULATOR
+        const bool emulator = true;
+#else
+        const bool emulator = false;
+#endif
+        std::vector<std::string> ids;
+        for (const auto& t : rcz::Catalog()) ids.push_back(t.id);
+        std::lock_guard<std::mutex> lk(rigMx);
+        if (rigCheck.Start(ids, emulator, rigStamp, rigNight, RADUK_VERSION_A, rcz::BenchSort(), core.Clock().Now())) {
+            notifBar.NotifyInfo(L"RIG CHECK started: STOP or Esc halts it where it is");
+        } else {
+            std::string r;
+            for (const auto& x : rigCheck.Refusals()) r += (r.empty() ? "" : "; ") + x;
+            notifBar.NotifyWarn(L"RIG CHECK not started: " + raduk::core::ToWide(r));
+        }
+    };
     skyRunWindow.SetButtonCallback([&](const std::string& id) {
         if (id == "START") { Log("[SKYRUN] START from the app\n"); startSkyRun("all"); }
-        if (id == "STOP")  { Log("[SKYRUN] STOP from the app\n"); skyRun.Stop(core.Clock().Now()); }
+        if (id == "STOP")  { Log("[SKYRUN] STOP from the app\n"); rigAbort("STOP in the Sky self-test window"); skyRun.Stop(core.Clock().Now()); }
+        // Phase 200.0: RIG CHECK's two buttons.
+        if (id == "ARM") {
+            std::lock_guard<std::mutex> lk(rigMx);
+            const double now = core.Clock().Now();
+            if (rigCheck.Armed(now)) { rigCheck.Disarm(); Log("[RIGCHECK] disarmed\n"); }
+            else if (!raduk::app::SkyRunActive(skyRun.phase())) rigCheck.Arm(now);
+        }
+        if (id == "RIG") startRigCheck();
         // Phase 195.0: the self-test's buttons.
         if (id == "PREV")  selfTestSel = raduk::app::SelfTestWrap(selfTestSel - 1);
         if (id == "NEXT")  selfTestSel = raduk::app::SelfTestWrap(selfTestSel + 1);
@@ -7562,6 +7773,7 @@ static int RunApp(bool useEmulator) {
     auto doEmergencyStop = [&]() {
         raduk::gui::audio::Play(raduk::core::tone::Cue::Fault);   // 132.8
         homeAbort("emergency stop");   // phase 199.0: before anything else, so no rate follows the stop
+        rigAbort("emergency stop");    // phase 200.0: halts where it is, nothing moves again
         // First, and it waits: anything below that stops the axes would
         // otherwise be undone by this thread's next rate.
         gotoPanel.StopSatellite("emergency stop");
@@ -12605,8 +12817,13 @@ static int RunApp(bool useEmulator) {
                 // Phase 156.2b: a sky-run recording ends at its length, normally.
                 if (skyRec.active.load() && capturer.IsRecording() && core.Clock().Now() >= skyRec.until)
                     endRecording(true, "sky run: its length");
-                skyRec.active = skyRun.phase() == raduk::app::SkyRunController::Phase::Running ||
-                                skyRun.phase() == raduk::app::SkyRunController::Phase::Holding;
+                {   // phase 200.0: a rig check's recording is ended at its length by the same watch
+                    std::lock_guard<std::mutex> lk(rigMx);
+                    skyRec.active = skyRun.phase() == raduk::app::SkyRunController::Phase::Running ||
+                                    skyRun.phase() == raduk::app::SkyRunController::Phase::Holding ||
+                                    rigCheck.phase() == raduk::app::RigCheckController::Phase::Running;
+                    rigCheck.Tick(core.Clock().Now());
+                }
                 skyRun.Tick(core.Clock().Now());
                 // Phase 156.2c: the app's own SKY RUN window. Here, not in the
                 // telemetry block, which runs only while Dash is connected.
@@ -12618,8 +12835,10 @@ static int RunApp(bool useEmulator) {
                         if (!raduk::app::SkyRunActive(skyRun.phase())) raduk::core::RigConfig::RefreshSkyKeys();
                     }
                     const sr::SetupView setup = selfTestSetup();
-                    skyRunWindow.Update(raduk::app::SelfTestLines(raduk::app::BuildSelfTestView(
-                        skyRun, selfTestSel, &setup, mount && mount->IsConnected())));
+                    std::lock_guard<std::mutex> lk(rigMx);   // phase 200.0: RIG CHECK in the same window
+                    skyRunWindow.Update(raduk::app::WithRigCheck(raduk::app::SelfTestLines(raduk::app::BuildSelfTestView(
+                        skyRun, selfTestSel, &setup, mount && mount->IsConnected())),
+                        rigCheck, core.Clock().Now(), raduk::app::SkyRunActive(skyRun.phase())));
                 }
                 {   // phase 171: how a report's sending went, from its thread
                     std::vector<std::pair<bool, std::wstring>> q;
@@ -13683,6 +13902,7 @@ static int RunApp(bool useEmulator) {
     usbMonitor.Stop();   // phase 197.0: joins its thread; nothing reads it after this
     gotoPanel.StopSatellite("closing");
     homeAbort("the app is closing");   // phase 199.0: stops the axes before the mount closes
+    rigAbort("the app is closing");    // phase 200.0
     { std::lock_guard<std::mutex> lk(homeMx); homeSave(); }
     slog.System("Shutdown");
 
