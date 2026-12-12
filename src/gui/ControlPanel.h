@@ -497,6 +497,13 @@ public:
         m_showWrap     = showWrap;
         m_wrapOverLimit= wrapOverLimit;
     }
+    // Phase 201: the drift row (hand control against the motor counts, and
+    // the sky since the first lock after home), from core/PointingDrift.h.
+    // It took the hour-angle row, which read "--:--:--" from the day it was
+    // written to this one.
+    void SetMountDrift(const std::wstring& text, bool warn) {
+        m_driftText = warn ? text + L"  !" : text;
+    }
     void SetRCControl(bool take);
 
     // ── Label updates ─────────────────────────────────────────
@@ -887,7 +894,8 @@ private:
     HWND m_lblMountAlt = nullptr;        // Alt readout
     HWND m_lblMountRA  = nullptr;
     HWND m_lblMountDec = nullptr;
-    HWND m_lblMountHA  = nullptr;
+    HWND m_lblMountHA  = nullptr;   // phase 201: the drift row
+    std::wstring m_driftText = L"no home yet";
     HWND m_lblMountTrack = nullptr;
     HWND m_btnMountCtrl = nullptr;   // Shows/repositions floating mount controller
     HWND m_btnSync = nullptr;

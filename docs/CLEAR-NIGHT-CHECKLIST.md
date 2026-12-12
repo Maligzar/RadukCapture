@@ -1753,7 +1753,21 @@ the bench already showed, so the night only has to confirm it. The plan is
     a jog on a second run: the mount must stop at once and not move
     again. Send a REPORT with the `[RIGCHECK]` lines and
     `field-results\<night>\rigcheck-<time>.json`.
-88. **The swing watch at the meridian** (202.1, added 2026-12-12, not yet
+93. **ALT / AZ and Drift in the mount window** (201, added 2026-12-12,
+    not yet tested on the mount). After Quick Align, before any slew, the
+    ALT / AZ line reads about `ALT 0.0°  AZ 0.0°  (HC)`. Slew to the first
+    target: watch for two `[DRIFT] ... motor counts follow the hand control
+    at ...` lines. Pass: both ratios between 0.99 and 1.01 in size (the sign
+    may be either), and `(HC)` gone from the line. A ratio far from 1 means
+    a turn is not 2^24 counts: note the figure (item 85 needs it too). With
+    no sync made, Drift's HC figure stays at 0.0 or 0.1 all night. Once,
+    sync the hand control on a star a degree or so off: HC should jump to
+    about that size and turn amber with a notice. Lock a planet from the
+    GoTo panel and keep it locked for twenty minutes: the log gets a
+    `[DRIFT] sky fix` line every two minutes. Note the first fix's offset
+    (Quick Align's own error) and whether the sky figure moves over the
+    night. Send a REPORT with the `[DRIFT]` lines.
+92. **The swing watch at the meridian** (202.1, added 2026-12-12, not yet
     tested at the scope). Lock on a planet within 30 minutes of its
     meridian, above 60 deg if you can. If the log shows `[GUIDE] alt swing
     caught`, note the time and the held rate it gives; the altitude error

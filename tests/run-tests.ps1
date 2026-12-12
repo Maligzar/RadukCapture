@@ -135,6 +135,7 @@ $Tests = @(
     @{ Name = "exposure_band";     Sources = @() }
     @{ Name = "mount_home";        Sources = @() }   # phase 199.0: the turn count and home
     @{ Name = "home_controller";   Sources = @() }   # phase 199.0: the drive home
+    @{ Name = "pointing_drift";    Sources = @() }   # phase 201: where it points, and drift
     @{ Name = "busy_glow";         Sources = @() }
     @{ Name = "display_stretch";   Sources = @() }
     @{ Name = "af_direction_fit";  Sources = @() }
