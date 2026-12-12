@@ -36,7 +36,7 @@ SERVER = {"name": "raduk-focus-history", "version": "1.0"}
 # The same thresholds as the app: core/FocusDirection.h (PassHasPeak) and
 # core/FocusTempModel.h (Minimums). Kept in step by the self-test's cases.
 PEAK_MIN_RISE = 1.15
-MIN_POINTS, MIN_NIGHTS, MIN_SPAN_C = 6, 2, 2.0
+MIN_POINTS, MIN_NIGHTS, MIN_SPAN_C, PAIR_C = 6, 2, 2.0, 1.0
 CORRECTED_STEPS = 200      # a followup moving the result this far is a hand correction
 
 
@@ -123,13 +123,23 @@ def median(v):
     return v[n // 2] if n % 2 else 0.5 * (v[n // 2 - 1] + v[n // 2])
 
 
+def emulator_sweep(at):
+    """As FocusTempModel.h EmulatorSweep: "rig" when written, else the emulator's fixed readings."""
+    rig = at.get("rig")
+    if rig:
+        return rig == "emulator"
+    f, c = at.get("focuser_temp_c"), at.get("sensor_temp_c")
+    return (isinstance(f, (int, float)) and isinstance(c, (int, float))
+            and 18.19 <= f <= 18.41 and abs(c - 22.4) < 0.001)
+
+
 def temperature_points(sweeps, followups):
     pts = []
     for s in sweeps:
         fu = followups.get(s.get("id"))
         at = s.get("at") or {}
         t = at.get("focuser_temp_c")
-        if fu is None or not isinstance(t, (int, float)) or not -60 <= t <= 80:
+        if fu is None or not isinstance(t, (int, float)) or not -60 <= t <= 80 or emulator_sweep(at):
             continue
         pts.append({"key": f"{at.get('target') or ''}|{at.get('filter') or ''}", "temp": float(t),
                     "settled": fu["settled"], "night": sweep_night(s)})
@@ -137,26 +147,43 @@ def temperature_points(sweeps, followups):
 
 
 def fit(pts, key):
+    """As FocusTempModel.h: pairs within one night only; each night its own offset."""
     mine = [p for p in pts if p["key"] == key]
-    r = {"key": key, "points": len(mine), "nights": len({p["night"] for p in mine}), "ok": False, "confident": False}
+    by_night = {}
+    for p in mine:
+        by_night.setdefault(p["night"], []).append(p)
+    r = {"key": key, "points": len(mine), "nights": 0, "ok": False, "confident": False}
     if mine:
         r["temp_range_c"] = [min(p["temp"] for p in mine), max(p["temp"] for p in mine)]
-    slopes = [(b["settled"] - a["settled"]) / (b["temp"] - a["temp"])
-              for i, a in enumerate(mine) for b in mine[i + 1:] if abs(b["temp"] - a["temp"]) >= 0.5]
+    slopes, widest = [], 0.0
+    for night in sorted(by_night, key=lambda n: (n is None, n)):
+        ps = by_night[night]
+        widest = max(widest, max(p["temp"] for p in ps) - min(p["temp"] for p in ps))
+        these = [(b["settled"] - a["settled"]) / (b["temp"] - a["temp"])
+                 for i, a in enumerate(ps) for b in ps[i + 1:] if abs(b["temp"] - a["temp"]) >= PAIR_C]
+        if these:
+            r["nights"] += 1
+            slopes += these
+    r["pairs"] = len(slopes)
+    if mine:
+        r["night_span_c"] = widest
     if slopes:
         m = median(slopes)
-        c = median([p["settled"] - m * p["temp"] for p in mine])
-        r.update(ok=True, steps_per_c=round(m, 2), intercept=round(c, 1),
-                 scatter_steps=round(1.4826 * median([abs(p["settled"] - (c + m * p["temp"])) for p in mine]), 1))
-    span = r["temp_range_c"][1] - r["temp_range_c"][0] if mine else 0.0
+        res, c = [], None
+        for night in sorted(by_night, key=lambda n: (n is None, n)):
+            ps = by_night[night]
+            c = median([p["settled"] - m * p["temp"] for p in ps])
+            res += [abs(p["settled"] - (c + m * p["temp"])) for p in ps]
+        r.update(ok=True, steps_per_c=round(m, 2), latest_night_intercept=round(c, 1),
+                 scatter_steps=round(1.4826 * median(res), 1))
     if not r["ok"]:
-        r["why_not"] = f"{len(mine)} point(s), no temperature spread to fit"
+        r["why_not"] = f"{len(mine)} point(s), no night with {PAIR_C:.0f} C between two of them"
     elif r["points"] < MIN_POINTS:
         r["why_not"] = f"{r['points']} of {MIN_POINTS} points"
     elif r["nights"] < MIN_NIGHTS:
-        r["why_not"] = f"{r['nights']} of {MIN_NIGHTS} nights"
-    elif span < MIN_SPAN_C:
-        r["why_not"] = f"{span:.1f} of {MIN_SPAN_C:.1f} C of temperature range"
+        r["why_not"] = f"{r['nights']} of {MIN_NIGHTS} nights with a temperature change"
+    elif widest < MIN_SPAN_C:
+        r["why_not"] = f"{widest:.1f} of {MIN_SPAN_C:.1f} C inside one night"
     else:
         r["confident"] = True
     return r
@@ -372,13 +399,21 @@ def self_test():
             "success": True, "start": 168000, "result": 169000,
             "coarse": {"pos": [1, 2, 3], "out": [5, 14, 5], "back": [5, 13, 6]}, "ab": {"ran": False}}
     lines += [good, {"kind": "followup", "sweep": "g1", "settled": 169010}]
-    # Temperature points over three nights at -120 steps/C.
+    # Temperature points over three nights at -120 steps/C, each night at its
+    # own absolute focus (the SCT's mirror and train move it between nights),
+    # plus one emulator sweep that must be left out.
+    offsets = {0: 170000, 1: 152600, 2: 181000}
     for i, (t, n) in enumerate([(16, 0), (15, 0), (14, 1), (12, 1), (11, 2), (10, 2)]):
         sid = f"t{i}"
+        pos = offsets[n] - 120 * (t - 10)
         lines.append({"kind": "sweep", "id": sid, "unix": 1795400000 + n * 86400 + i * 600,
                       "at": {"target": "Jupiter", "filter": "UV/IR cut", "focuser_temp_c": t}, "success": True,
-                      "start": 0, "result": 170000 - 120 * (t - 10), "coarse": {"out": [1, 5, 1], "back": [1, 5, 1]}, "ab": {}})
-        lines.append({"kind": "followup", "sweep": sid, "settled": 170000 - 120 * (t - 10)})
+                      "start": 0, "result": pos, "coarse": {"out": [1, 5, 1], "back": [1, 5, 1]}, "ab": {}})
+        lines.append({"kind": "followup", "sweep": sid, "settled": pos})
+    lines.append({"kind": "sweep", "id": "emu", "unix": 1795400000 + 600,
+                  "at": {"target": "Jupiter", "filter": "UV/IR cut", "focuser_temp_c": 18.3, "sensor_temp_c": 22.4},
+                  "success": True, "start": 0, "result": 100000, "coarse": {}, "ab": {}})
+    lines.append({"kind": "followup", "sweep": "emu", "settled": 100000})
     with open(hist, "w") as f:
         for l in lines:
             f.write(json.dumps(l) + "\n")
@@ -414,7 +449,8 @@ def self_test():
 
     err, tm = call("temperature_model", target="Jupiter")
     f = tm["fits"][0]
-    ok(not err and f["confident"] and abs(f["steps_per_c"] + 120) < 1 and f["nights"] == 3, "Jupiter: -120 steps/C, confident")
+    ok(not err and f["confident"] and abs(f["steps_per_c"] + 120) < 1 and f["nights"] == 3 and f["points"] == 6,
+       "Jupiter: -120 steps/C within each night, the emulator's sweep left out, confident")
     err, tm = call("temperature_model", target="Saturn")
     ok(not tm["fits"][0]["confident"] and "points" in tm["fits"][0]["why_not"], "Saturn: two points, not confident")
 

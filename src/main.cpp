@@ -6565,9 +6565,15 @@ static int RunApp(bool useEmulator) {
                     }
                 }
                 const ft::Fit tf = ft::FitPoints(ft::KeyOf(sw.at.target, sw.at.filter), ft::PointsFromHistory(text));
-                if (tf.ok)
-                    Log("[FOCUSTEMP] %s at %.1f C: the model predicts %.0f (%.1f steps/C, scatter %.0f, %d points over %d nights, %s); the sweep found %d\n",
+                // 2026-12-12: the line is per night (an SCT's absolute focus moves
+                // between nights), so a position is predicted only from tonight's points.
+                if (tf.ok && tf.latestNight == ft::NightOf(sw.unixSec))
+                    Log("[FOCUSTEMP] %s at %.1f C: tonight's line predicts %.0f (%.1f steps/C, scatter %.0f, %d points, %d nights with a change, %s); the sweep found %d\n",
                         sw.at.target.c_str(), sw.at.focuserTempC, tf.Predict(sw.at.focuserTempC), tf.slope, tf.scatter,
+                        tf.points, tf.nights, tf.confident ? "confident" : ("not yet: " + tf.why).c_str(), result.bestPosition);
+                else if (tf.ok)
+                    Log("[FOCUSTEMP] %s at %.1f C: %.1f steps/C (scatter %.0f, %d points, %d nights with a change, %s); no earlier point tonight to place it; the sweep found %d\n",
+                        sw.at.target.c_str(), sw.at.focuserTempC, tf.slope, tf.scatter,
                         tf.points, tf.nights, tf.confident ? "confident" : ("not yet: " + tf.why).c_str(), result.bestPosition);
                 else
                     Log("[FOCUSTEMP] %s: no model yet (%s)\n", sw.at.target.c_str(), tf.why.c_str());
@@ -10028,7 +10034,8 @@ static int RunApp(bool useEmulator) {
             if (tf.ok && tf.confident && std::isfinite(tf.slope)) {
                 ap.keeper.slopeConfident = true;
                 ap.keeper.slopeStepsPerC = tf.slope;
-                const double span = (std::isfinite(tf.tMax) && std::isfinite(tf.tMin)) ? (std::max)(1.0, tf.tMax - tf.tMin) : 5.0;
+                // The slope rests on spans inside one night (2026-12-12), so its error does too.
+                const double span = std::isfinite(tf.nightSpanC) ? (std::max)(1.0, tf.nightSpanC) : 5.0;
                 ap.keeper.slopeSigma = std::isfinite(tf.scatter) ? tf.scatter / span : std::fabs(tf.slope) * 0.5;
             }
             autofocus.SetParams(ap);
@@ -14295,6 +14302,11 @@ static int RunApp(bool useEmulator) {
                         c.altDeg = (double)g_focusAltDeg.load();
                         c.seeing = lastAnalysis.valid ? (double)lastAnalysis.seeingScore : NAN;
                         c.sharpnessPct = lastAnalysis.valid ? (double)lastAnalysis.sharpnessPct : NAN;
+#ifdef RADUK_EMULATOR
+                        c.rig = "emulator";   // same focus_history.jsonl: the model leaves these out
+#else
+                        c.rig = "hardware";
+#endif
                     }
                     done = focusFollow.Tick((int64_t)std::time(nullptr), afBusy,
                                             focuser.IsOpen() ? focuser.GetPosition() : 0,
