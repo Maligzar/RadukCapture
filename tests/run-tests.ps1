@@ -56,6 +56,7 @@ $Tests = @(
     @{ Name = "net_policy";        Sources = @() }
     @{ Name = "app_feed";          Sources = @() }
     @{ Name = "af_controller";     Sources = @() }
+    @{ Name = "focus_preset";      Sources = @() }
     @{ Name = "rec_controller";    Sources = @() }
     @{ Name = "autorun_controller"; Sources = @() }
     @{ Name = "runs_report"; Sources = @() }
@@ -135,6 +136,7 @@ $Tests = @(
     @{ Name = "exposure_band";     Sources = @() }
     @{ Name = "mount_home";        Sources = @() }   # phase 199.0: the turn count and home
     @{ Name = "home_controller";   Sources = @() }   # phase 199.0: the drive home
+    @{ Name = "pointing_drift";    Sources = @() }   # phase 201: where it points, and drift
     @{ Name = "busy_glow";         Sources = @() }
     @{ Name = "display_stretch";   Sources = @() }
     @{ Name = "af_direction_fit";  Sources = @() }
@@ -193,6 +195,7 @@ $Tests = @(
     @{ Name = "log_archive"; Sources = @() }
     @{ Name = "goto_miss"; Sources = @() }
     @{ Name = "sun_guard"; Sources = @() }
+    @{ Name = "mount_stop_all"; Sources = @() }
     @{ Name = "throughput_test"; Sources = @() }
     @{ Name = "detail_meter"; Sources = @() }
     @{ Name = "retro_ring"; Sources = @() }
@@ -327,21 +330,86 @@ if (-not $asanDll) {
     Write-Host "[tests] WARNING: AddressSanitizer runtime not found - ASan suites will fail to start"
 }
 
+# ── The compiler's environment, read once ───────────────────
+#
+# 2026-12-12: each test used to start its own cmd that ran vcvars64.bat
+# before cl, a few seconds each, 227 times. Read the environment it sets
+# once and give it to this process; every cl below inherits it.
+$envDump = cmd /c "`"$vcvars`" >nul 2>&1 && set"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "[tests] vcvars64.bat failed"
+    exit 1
+}
+foreach ($line in $envDump) {
+    if ($line -match '^([^=]+)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1], $matches[2])
+    }
+}
+if (-not (Get-Command cl -ErrorAction SilentlyContinue)) {
+    Write-Host "[tests] cl not found after vcvars64.bat"
+    exit 1
+}
+
+# ── Build every test, in parallel where PowerShell allows ───
+#
+# 2026-12-12: the builds are independent, so they run side by side under
+# PowerShell 7 (CI's pwsh). Windows PowerShell 5.1, which run-tests.bat
+# starts, has no -Parallel and builds one at a time, as before. Each test
+# gets its own object folder so two builds of a shared source never write
+# the same .obj. RADUK_TEST_JOBS=1 forces one at a time.
+#
+# The tests themselves still RUN one at a time, after every build is
+# done, because some are timing-sensitive and would fail on a busy CPU.
+$jobs = [Environment]::ProcessorCount
+if ($env:RADUK_TEST_JOBS) { $jobs = [Math]::Max(1, [int]$env:RADUK_TEST_JOBS) }
+
+# A string, not a scriptblock: ForEach-Object -Parallel cannot take a
+# scriptblock through $using:.
+$buildCode = @'
+param($t, $root, $out, $inc, $testDir)
+$name  = $t.Name
+$src   = Join-Path $testDir "$name.cpp"
+$extra = ($t.Sources | ForEach-Object { "`"$root\$_`"" }) -join " "
+$exe   = Join-Path $out "$name.exe"
+$obj   = Join-Path $out "obj\$name"
+New-Item -ItemType Directory -Force -Path $obj | Out-Null
+$flags = if ($t.Asan) { "/fsanitize=address /Zi /Fd:`"$out\$name.pdb`"" } else { "" }
+$cmd = "cl /nologo /std:c++20 /EHsc /O2 $flags $inc `"$src`" $extra /Fe:`"$exe`" /Fo:`"$obj\\`""
+$log = @(cmd /c $cmd 2>&1 | ForEach-Object { "$_" })
+[pscustomobject]@{ Name = $name; Ok = ($LASTEXITCODE -eq 0); Log = $log }
+'@
+
+$built = @{}
+$testDir = $PSScriptRoot
+$started = Get-Date
+if ($PSVersionTable.PSVersion.Major -ge 7 -and $jobs -gt 1) {
+    Write-Host ""
+    Write-Host "--- building $($Tests.Count) tests, $jobs at a time ---"
+    $Tests | ForEach-Object -ThrottleLimit $jobs -Parallel {
+        $sb = [scriptblock]::Create($using:buildCode)
+        & $sb $_ $using:root $using:out $using:inc $using:testDir
+    } | ForEach-Object { $built[$_.Name] = $_ }
+} else {
+    $sb = [scriptblock]::Create($buildCode)
+    foreach ($t in $Tests) {
+        Write-Host "--- building $($t.Name) ---"
+        $r = & $sb $t $root $out $inc $testDir
+        $built[$r.Name] = $r
+    }
+}
+Write-Host "--- builds took $([int]((Get-Date) - $started).TotalSeconds) s ---"
+
 foreach ($t in $Tests) {
     $name = $t.Name
-    $src  = Join-Path $PSScriptRoot "$name.cpp"
-    $extra = ($t.Sources | ForEach-Object { "`"$root\$_`"" }) -join " "
     $exe  = Join-Path $out "$name.exe"
-    $flags = if ($t.Asan) { "/fsanitize=address /Zi /Fd:`"$out\$name.pdb`"" } else { "" }
+    $b    = $built[$name]
 
     Write-Host ""
-    Write-Host "--- building $name ---"
-    $cmd = "`"$vcvars`" >nul 2>&1 && cl /nologo /std:c++20 /EHsc /O2 $flags $inc `"$src`" $extra /Fe:`"$exe`" /Fo:`"$out\\`""
-    $buildLog = cmd /c $cmd 2>&1
-    if ($LASTEXITCODE -ne 0) {
+    if (-not $b -or -not $b.Ok) {
+        $tail = if ($b) { @($b.Log | Select-Object -Last 15) } else { @("(no build result)") }
         Write-Host "[FAIL] $name did not compile:"
-        $buildLog | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" }
-        $failedTails += ,@("$name (did not compile)", @($buildLog | Select-Object -Last 15))
+        $tail | ForEach-Object { Write-Host "    $_" }
+        $failedTails += ,@("$name (did not compile)", $tail)
         $failed++
         continue
     }

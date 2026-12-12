@@ -48,15 +48,28 @@ static constexpr ResPreset kResPresets[] = {
     { L"1920", 1920, 1080 },
     { L"1280", 1280,  960 },   // what [ROI] crops to
     { L"640",   640,  480 },   // high frame rate
+    // 2026-12-12, the owner: "another ROI tighter than 640 for the
+    // center". 480x360 and not 320x240: Jupiter is about 45 arcsec, some
+    // 220 px at this rig's 0.2 arcsec/px, which 240 rows would barely hold
+    // and the follower would have no room to move it in.
+    { L"480",   480,  360 },
 };
 static constexpr int kResPresetCount =
     (int)(sizeof(kResPresets) / sizeof(kResPresets[0]));
 
-// HandleCommand turns a button id into a preset index by subtracting
-// ID_TB_RES_FULL, so the ids and the table must stay the same length.
-// Adding a preset without adding an id would index past the table.
-static_assert(ID_TB_RES_640 - ID_TB_RES_FULL + 1 == kResPresetCount,
+// Each preset's button, in the table's order. The first four ids run on
+// from ID_TB_RES_FULL; 480 came later, after the ids that follow 640 were
+// taken, so it is looked up here rather than worked out by subtraction.
+static constexpr int kResPresetIds[] = {
+    ID_TB_RES_FULL, ID_TB_RES_1920, ID_TB_RES_1280, ID_TB_RES_640, ID_TB_RES_480,
+};
+static_assert((int)(sizeof(kResPresetIds) / sizeof(kResPresetIds[0])) == kResPresetCount,
               "resolution button ids and kResPresets have drifted apart");
+// The preset a button id stands for, or -1.
+constexpr int ResPresetIndex(int id) {
+    for (int i = 0; i < kResPresetCount; i++) if (kResPresetIds[i] == id) return i;
+    return -1;
+}
 
 class ToolbarStrip {
 public:
@@ -202,8 +215,15 @@ public:
     // The same action as the K key, which had no button.
     void SetStackCallback   (std::function<void()> cb) { m_onStack    = cb; }
     void SetFollowCallback  (std::function<void()> cb) { m_onFollow   = cb; }
-    void SetFollowOn(bool on) {
-        Show(ID_TB_FOLLOW, L"FOLLOW", on ? State::Active : State::Idle);
+    // 2026-12-12: lit, it also says who centres the planet while PLANET
+    // LOCK is locked: plain FOLLOW is the mount (the default), AUTO hands
+    // over high in the sky, WIN leaves it to the window. 0, 1, 2 as in
+    // FollowHandoffMode.
+    void SetFollowOn(bool on, int handoff = 0) {
+        const wchar_t* label = !on ? L"FOLLOW"
+                             : handoff == 1 ? L"FOLLOW AUTO"
+                             : handoff == 2 ? L"FOLLOW WIN" : L"FOLLOW";
+        Show(ID_TB_FOLLOW, label, on ? State::Active : State::Idle);
     }
     void SetDerotCallback   (std::function<void()> cb) { m_onDerot    = cb; }
     void SetDerotStop(bool stop) {
@@ -244,10 +264,19 @@ public:
         // Every preset reads inactive, which is correct: none is live.
         for (int i = 0; i < kResPresetCount; i++) {
             const bool active = (PresetW(i) == roiW && PresetH(i) == roiH);
-            Toggle(ID_TB_RES_FULL + i, kResPresets[i].label, active);
+            Toggle(kResPresetIds[i], kResPresets[i].label, active);
         }
         Toggle(ID_TB_BIT8,  L"8b",  bits == 8);
-        Toggle(ID_TB_BIT16, L"16b", bits == 16);
+        Toggle(ID_TB_BIT16, m_bitsCaution ? L"16b!" : L"16b", bits == 16);
+    }
+    // 2026-12-12, the owner: a planet set to record in 16-bit reads
+    // "16b!" (BitDepthAdvice.h). Kept here so every UpdateFormat caller
+    // keeps it without a new argument.
+    void SetBitsCaution(bool on) {
+        if (on == m_bitsCaution) return;
+        m_bitsCaution = on;
+        if (!m_hwnd) return;
+        Toggle(ID_TB_BIT16, on ? L"16b!" : L"16b", StateOf(ID_TB_BIT16) == State::Active);
     }
 
     // Phase 46: which devices are live. Separate from UpdateStates for
@@ -324,8 +353,9 @@ public:
             case ID_TB_RES_FULL:
             case ID_TB_RES_1920:
             case ID_TB_RES_1280:
-            case ID_TB_RES_640: {
-                const int i = id - ID_TB_RES_FULL;
+            case ID_TB_RES_640:
+            case ID_TB_RES_480: {
+                const int i = ResPresetIndex(id);
                 if (m_onRes && i >= 0 && i < kResPresetCount)
                     m_onRes(PresetW(i), PresetH(i));
                 return true;
@@ -599,6 +629,7 @@ private:
     std::function<void()> m_onExit;
     std::function<void(int,int)> m_onRes;
     std::function<void(int)>     m_onBits;
+    bool                         m_bitsCaution = false;
     std::function<void()>        m_onFrame;
 };
 

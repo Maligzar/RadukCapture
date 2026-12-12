@@ -53,7 +53,9 @@ on 2026-11-07. What has been shown, and how, is in
   3840x2160 sensor down to 640x480, 8 or 16 bit, through one reconfigure path
   so an ROI crop is always recoverable
 - **Target profiles** that apply gain, exposure, resolution, bit depth, focus
-  position and capture limit when a target is chosen
+  position and capture limit when a target is chosen. A planet set to record in
+  16-bit is pointed out (`16b!`, and a notice at each recording start) and
+  left as it is
 - **Autorun sequences** that repeat check, focus, record and gap, hold for the
   seeing, stop at the derotation limit, and rank their runs
 - **Derotation limit** computed from tonight's apparent diameter and the
@@ -83,7 +85,13 @@ on 2026-11-07. What has been shown, and how, is in
   the lock
 - **ROI following and surface lock**: the camera's crop window follows the
   planet on the capture thread, and on a Moon or Sun that fills the frame the
-  lock holds a patch of the surface instead of a centroid
+  lock holds a patch of the surface instead of a centroid. A box dragged on
+  the preview becomes the ROI centred on the planet inside it, and with
+  PLANET LOCK off the window takes the drift when the mount cannot keep up,
+  warning before it runs out of sensor. Pressing FOLLOW again picks who
+  centres a locked planet: the mount (the default), AUTO (the window takes
+  over smoothly high in the sky) or WIN (the mount gets no corrections). A
+  480x360 preset gives a tighter centre crop than 640 (not yet sky tested)
 - **GoTo, sky map and plate solving**: Messier and planet catalogue, Meeus
   ephemeris, a Direct2D sky map, ASTAP plate solving with mount sync, a plate
   scale check on every solve, push-to guidance, and a measured pointing map
@@ -207,12 +215,18 @@ on 2026-11-07. What has been shown, and how, is in
 | ZWO EFW filter wheel | Planned (phase 149) |
 | ZWO EAF | Supported through the ZWO EAF SDK |
 | Celestron NexStar 8SE, StarSense hand control | Direct serial protocol, or ASCOM (CPWI preferred) |
+| Celestron T-Adapter for 8" SCT (part #93644) | In the owner's imaging train, in place of the stock visual back. It changes where the camera sits, so the true focal length can differ slightly from the nominal 2032 mm; a plate solve measures it |
 | Other ASCOM telescopes | Through the ASCOM path; tested against the ASCOM telescope simulator |
 | ASTAP | Plate solving and mount sync |
 | Ollama | Optional local assistant |
 
 The design calculates a plate scale of 0.203 arcseconds per pixel for this
-rig (2032 mm at f/10 with 2.0 um pixels).
+rig (2032 mm at f/10 with 2.0 um pixels). That is nominal: an SCT focuses by
+moving its primary mirror, so the T-adapter and the camera's position change
+the working focal length a little. Until a plate solve measures it
+(`PlateScaleMeasuredArcsecPx`), every arcsecond figure in the app rests on
+the 2032 mm figure. PLANET LOCK's corrections do not: its calibration
+measures how the image moves in pixels.
 
 ## Status
 
@@ -256,20 +270,24 @@ after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
   fixed: a hot-pixel centroid lock, jogging that could lock the hand
   control, and a crash closing a FITS recording.
 - **Measured on the real rig indoors:** the AutoStakkert handoff.
-- **Emulator and bench tests only:** 56 phases, among them FITS output,
+- **Emulator and bench tests only:** 58 phases, among them FITS output,
   ROI following, surface lock, Autorun, the derotation limit, the Moon map,
   the night plan, click to recentre, push-to and the reliability soak.
 - **Written, untested:** 31 phases where the code exists but no gate
   (an emulator scenario, a bench gate, or a rig run) is recorded yet.
-- **Unverified figures:** 43 constants in the code (backlash, exposure bands,
-  focus zones, thresholds) are marked UNVERIFIED across 23 items of
+- **Unverified figures:** 56 constants in the code (backlash, exposure bands,
+  focus zones, thresholds) are marked UNVERIFIED across 30 items of
   [docs/CLEAR-NIGHT-CHECKLIST.md](docs/CLEAR-NIGHT-CHECKLIST.md) and listed
   in [docs/UNVERIFIED.md](docs/UNVERIFIED.md). Only a clear night settles
   them.
 
 **Iterating now:** the four phases that failed at the scope (175, 176, 198
 and 195), the readiness check, and plate-solve speed, each to be tried
-again on the next clear night.
+again on the next clear night. Fixes written since that night, none yet
+sky tested: the meridian swing watch (202.1) and locking again after a
+hand-back (202.2) for the 69 degree loss; AUTO FOCUS holding each planet's
+standard exposure, so auto exposure cannot change the light mid-run; and
+ALT / AZ and drift in the mount window (201) toward the pointing misses.
 
 **What is next** is in [docs/ROADMAP-Next.md](docs/ROADMAP-Next.md), *Next, in
 order*: the owner's run of this build on the imaging PC (the UI tour and a
@@ -300,7 +318,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 56 |
+| Emulator-tested | 58 |
 | Written, untested | 31 |
 | Planned | 13 |
 
@@ -316,6 +334,8 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
+| 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
 | 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 2 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested |  | gated 2 |

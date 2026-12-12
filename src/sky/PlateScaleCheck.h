@@ -76,7 +76,7 @@ inline std::string FormatPlateScale(const PlateScaleCheck& c) {
              "Plate scale: solved %.4f\"/px vs rig.ini %.4f\"/px "
              "(%.2f%% out)%s%s",
              c.solved, c.assumed, c.offPct, focal,
-             c.flagged ? " <- set PlateScaleArcsecPx to the solved value" : "");
+             c.flagged ? " <- set PlateScaleMeasuredArcsecPx to the solved value" : "");
     return sb;
 }
 

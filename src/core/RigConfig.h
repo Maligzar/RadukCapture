@@ -247,6 +247,13 @@ struct RigConfig {
 
     // Phase 107: move the ROI to hold a locked target.
     bool        roiFollow = false;
+    // 2026-12-12: who centres the planet while FOLLOW holds it, with
+    // PLANET LOCK locked: "center" (the mount, the default), "auto" (the
+    // window above roiFollowHighAltDeg or when the mount struggles, with
+    // a warm handoff either way) or "window" (the mount gets no
+    // corrections). See FollowHandoff in RoiFollower.h.
+    std::string roiFollowHandoff    = "center";
+    float       roiFollowHighAltDeg = 75.0f;
 
     // Phase 108: stop at the derotation window instead of only warning,
     // and rename finished Lights for WinJUPOS.
@@ -470,6 +477,7 @@ struct RigConfig {
     void SaveRoiFollow() const {
         WriteOwn("RoiFollow", roiFollow ? "1" : "0",
                                    IniPath().c_str());
+        WriteOwn("RoiFollowHandoff", roiFollowHandoff.c_str(), IniPath().c_str());
     }
 
     void SaveDerotationStop() const {
@@ -599,6 +607,19 @@ struct RigConfig {
     // MVP2, focusing a disc from far out, replaces it).
     //   AutofocusMode=refine
     std::string autofocusMode = "refine";
+    // 2026-12-12 (the owner: "Exposure should be dialed in first. Not
+    // refined."): what exposure AUTO FOCUS focuses at. standard (the
+    // default): the target's standard exposure and gain
+    // (profiles/FocusPreset.h), held for the whole run; a target with no
+    // standard figure settles AE as before. auto: AE settles it, as before
+    // 2026-12-12.
+    //   AutofocusExposure=standard
+    std::string autofocusExposure = "standard";
+    // 2026-12-12: overrides of those standard figures, name:ms:gain,
+    // comma separated, each still held inside the target's range. Empty:
+    // the built-in figures.
+    //   FocusPresets=Jupiter:5:300,Saturn:12:350
+    std::string focusPresets;
     // Phase 198.1: the critical focus zone in focuser steps, when CALIBRATE
     // FOCUS has not measured it. 0 (the default): the newest calibration's
     // figure, else the mechanical estimate (about 66 steps at f/10).
@@ -688,6 +709,8 @@ struct RigConfig {
         wf("FilterHighNm", filterHighNm);
         ws("CaptureFormat", captureFormat);
         ws("RoiFollow", roiFollow ? "1" : "0");
+        ws("RoiFollowHandoff", roiFollowHandoff);
+        wf("RoiFollowHighAltDeg", roiFollowHighAltDeg);
         ws("DerotationStop", derotationStop ? "1" : "0");
         ws("WinJuposNames", winJuposNames ? "1" : "0");
         ws("AcquireWide", acquireWide ? "1" : "0");
@@ -725,6 +748,8 @@ struct RigConfig {
         ws("AutofocusFineStage", autofocusFineStage ? "1" : "0");
         ws("AutofocusChannel", autofocusChannel);
         ws("AutofocusMode", autofocusMode);
+        ws("AutofocusExposure", autofocusExposure);
+        ws("FocusPresets", focusPresets);
         wf("FocusZoneSteps", focusZoneSteps);
         wf("GrsLonSys2", grsLonSys2);
         ws("GrsEpoch", grsEpoch);
@@ -927,6 +952,8 @@ private:
         cfg.filterHighNm          = (float)rf("FilterHighNm", cfg.filterHighNm);
         cfg.captureFormat         = rs("CaptureFormat", cfg.captureFormat);
         cfg.roiFollow             = rs("RoiFollow", cfg.roiFollow ? "1" : "0") == "1";
+        cfg.roiFollowHandoff      = rs("RoiFollowHandoff", cfg.roiFollowHandoff);
+        cfg.roiFollowHighAltDeg   = (float)rf("RoiFollowHighAltDeg", cfg.roiFollowHighAltDeg);
         cfg.derotationStop        = rs("DerotationStop", cfg.derotationStop ? "1" : "0") == "1";
         cfg.winJuposNames         = rs("WinJuposNames", cfg.winJuposNames ? "1" : "0") == "1";
         cfg.acquireWide           = rs("AcquireWide", cfg.acquireWide ? "1" : "0") == "1";
@@ -982,6 +1009,8 @@ private:
         cfg.autofocusFineStage    = rs("AutofocusFineStage", cfg.autofocusFineStage ? "1" : "0") == "1";
         cfg.autofocusChannel      = rs("AutofocusChannel", cfg.autofocusChannel) == "green" ? "green" : "luminance";
         cfg.autofocusMode         = rs("AutofocusMode", cfg.autofocusMode) == "sweep" ? "sweep" : "refine";
+        cfg.autofocusExposure     = rs("AutofocusExposure", cfg.autofocusExposure) == "auto" ? "auto" : "standard";
+        cfg.focusPresets          = rs("FocusPresets", cfg.focusPresets);
         cfg.focusZoneSteps        = (int)rf("FocusZoneSteps", cfg.focusZoneSteps);
         if (cfg.focusZoneSteps < 0 || cfg.focusZoneSteps > 5000) cfg.focusZoneSteps = 0;
         cfg.grsLonSys2            = rf("GrsLonSys2", cfg.grsLonSys2);
