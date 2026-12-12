@@ -557,7 +557,7 @@ are set through the profile editor, which accepts up to 60 s.
 
 Every slider has a box beside it. Type a value and press Enter; Escape restores the current value, and a value out of range clamps and shows the clamp.
 
-AE holds during a recording. **AUTO FOCUS** on a planet or the Moon first sets that target's standard exposure and gain (below, under Autofocus Routine), keeps AE's hands off for the whole run, and afterwards puts AE back the way it was. On any other target it turns AE to AUTO, waits up to 20 seconds for it to settle, holds it for the sweep, and leaves it on afterwards. All these settings are written to the record beside each capture.
+AE holds during a recording. **AUTO FOCUS** on a planet or the Moon first sets that target's standard exposure and gain (below, under Autofocus Routine), keeps AE's hands off for the whole run, and afterwards puts AE back the way it was. On any other target it turns AE to AUTO, waits up to 20 seconds for it to settle, holds it for the sweep, and leaves it on afterwards. While it is still on, the autofocus result ends `AE still AUTO: check exposure and gain before recording`, because AE goes on changing them until a recording starts. All these settings are written to the record beside each capture.
 
 ### USB TELEMETRY
 Under CAMERA (phase 197, 3.3.172). Plug something in or pull it, and within
@@ -1836,6 +1836,7 @@ Autofocus now checks its own work and says plainly when it did not help:
 | `AF done: pos=… +24.0%` | Worked. Sharpness improved by that much. |
 | `focus not bracketed — scan wider or recentre` | The sharpest point was at the edge of the sweep, so true focus is probably outside it. Focus roughly by hand, then re-run. |
 | `Focus got worse (… → …) — reverted to start` | The fit landed somewhere worse, so it put the focuser back. Usually too little contrast to work with: centre the target, or wait for steadier air. |
+| `…  \|  AE still AUTO: check exposure and gain before recording` | Autofocus turned AE to AUTO and it is still on, so exposure and gain may still change before you record. Set them as you want them, or turn AE off. A brighter image also reads as sharper on the live gauge. |
 
 Three faults were fixed in v1.2.0, and together they mean **results from
 before that version were not meaningful**:
@@ -1917,7 +1918,7 @@ If the full-sensor RAW8 rate is above what the disk can write (this PC's disk me
   - Jupiter's central meridians at mid-run (`cm_sys1_deg` to `cm_sys3_deg`, `CMSYS1` to `CMSYS3`);
   - whether the PC clock was checked (`clock_confirmed`, `clock_offset_ms`, `CLOCKOK`, `CLOCKOFF`), from the check the app makes at start and every 30 minutes (a mutual event checks just before it too);
   - what was on the disc as the run started (`jupiter_disc`, `JUPDISC`).
-- **AstroBin acquisition details.** `python tools/astrobin_csv.py <capture folder> --rig <rig.ini>` writes `<name>_astrobin.csv` beside each Light run's observation record: date and time (the run's start, local), frames, fps, exposure per frame, focal length, gain and Jupiter's three central meridians, in AstroBin's video-based columns. Paste it into the acquisition section of the image on AstroBin. For an image stacked from several runs, `--join image.csv` with those runs' records gives one row per run. Seeing and transparency are left for you to set on AstroBin. The time format AstroBin wants is not yet confirmed: if the time does not take, run it again with `--time-format HH-MM --force`.
+- **AstroBin acquisition details.** `python tools/astrobin_csv.py <capture folder> --rig <rig.ini>` writes `<name>_astrobin.csv` beside each Light run's observation record: date and time (the run's start, local), frames, fps, exposure per frame, focal length, gain and Jupiter's three central meridians, in AstroBin's video-based columns. A Saturn run gets Saturn's System III meridian at mid-run in the third column (worked out by the script, good to about 0.2 degrees); its first two stay blank. A Saturn CSV written before this has none: run it again with `--force`. Paste it into the acquisition section of the image on AstroBin. For an image stacked from several runs, `--join image.csv` with those runs' records gives one row per run. Seeing and transparency are left for you to set on AstroBin. The time format AstroBin wants is not yet confirmed: if the time does not take, run it again with `--time-format HH-MM --force`.
 - **`detect_jupiter_<date>.txt`** in the capture folder lists each Jupiter Light run, with its start and length, for DeTeCt's impact-flash search. Run DeTeCt over the folder yourself. The log keeps the night's Jupiter minutes: empty hours count toward the impact statistics too.
 - **`submission_<date>.txt`** gets one line per Light run with what a measurer or an archive asks for: the file, target, mid-run UTC, length, frames, meridians, telescope, camera, filter, site and clock. The clock comes from the check the app makes against `TimeServer` at start and every 30 minutes: `yes` means the offset was measured to within 0.05 s, `clock_offset_s` is that offset (UTC minus the PC clock), and a blank means no check under 45 minutes old.
 
