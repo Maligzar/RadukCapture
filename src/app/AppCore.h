@@ -104,6 +104,9 @@ public:
         m_afFeed.SetChannel(c);
     }
     raduk::core::EdgeChannel AutofocusChannel() const { return m_afFeed.Channel(); }
+    // 2026-12-12: whether the active target is a star, so the fine pass
+    // scores its half-flux diameter rather than the edge metric.
+    void SetAutofocusStarTarget(bool star) { m_afFeed.SetStarTarget(star); }
 
     // A fresh analysis, for the coarse sweep's score (1000/HFD).
     void FeedAutofocusAnalysis(const raduk::core::AnalysisResult& last, bool fresh) {

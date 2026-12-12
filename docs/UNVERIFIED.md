@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-43 constants across 23 checklist items.
+44 constants across 24 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -165,3 +165,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `#include <algorithm>` |  | `src/profiles/FocusPreset.h` | each planet's focus preset gives a disc bright enough to focus on and short of clipping |
+
+## Item 88: AUTO FOCUS on a star
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `if (n == "star")    return P(1.0,  150, "the Star profile's own setting: a magnitude 1-2 star's core at 20-40% of full scale at f/10, estimated, not measured");` |  | `src/profiles/FocusPreset.h` | a magnitude 1-2 star at the Star preset gives an unclipped core that autofocus can measure |

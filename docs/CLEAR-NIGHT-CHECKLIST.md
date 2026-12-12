@@ -1722,3 +1722,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     too dim; change it with `FocusPresets` in rig.ini if so. Do it on
     every planet you image over the next few nights, and send a REPORT
     after each with the `[AF]` and `[REFINE]` lines.
+88. **AUTO FOCUS on a star** (added 2026-12-12, not yet sky tested;
+    needs item 87's pull request first). Load the Star profile, GoTo a
+    bright star (magnitude 1 to 2, such as Vega or Capella) and centre
+    it, roughly in focus. Press AUTO FOCUS. Watch for
+    `[AF] exposure set to the target's standard for focusing: Star 1 ms,
+    gain 150` and then `[AF] fine pass on a star: half-flux diameter in a
+    ... px aperture`. Pass: it ends at a focus where the star is as small
+    and tight on screen as you can get it by hand, and running it twice
+    lands within a few hundred steps of the same place. Note the star,
+    its magnitude, and whether its core looked clipped (white and flat)
+    or faint at 1 ms gain 150; change it with `FocusPresets=Star:ms:gain`
+    if so. Send a REPORT with the `[AF]` lines.
