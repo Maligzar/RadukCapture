@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-55 constants across 29 checklist items.
+56 constants across 30 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -166,12 +166,6 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
-## Item 88: The panel screens swap round, windows and all
-
-| Constant | Value | File | What verifies it |
-|---|---|---|---|
-| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
-
 ## Item 89: Every STOP ends a GoTo
 
 | Constant | Value | File | What verifies it |
@@ -196,7 +190,19 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `#include <string>` |  | `src/core/BitDepthAdvice.h` | the warning seen at the scope before and at a 16-bit planet recording |
 
-## Item 92: AUTO FOCUS at each planet's standard exposure
+## Item 92: The swing watch at the meridian
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
+
+## Item 95: Locking again after a hand-back
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `namespace raduk::core {` |  | `src/core/RelockPolicy.h` | the lock taken again by itself after a hand-back at the scope |
+
+## Item 96: AUTO FOCUS at each planet's standard exposure
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
