@@ -1473,7 +1473,11 @@ the ranking below it is what to pick up next.
 <a name="open-pull-requests"></a>
 ### Open pull requests
 
-**Checked again 2026-11-29.** Two drafts had sat unmerged since mid-November;
+**Checked again 2026-12-10: none open.** All three of 2026-11-29's were
+resolved, and the forty or so pull requests of 2026-12-05 to 2026-12-07
+(#276 to #315) are merged, the last being #315 (phase 198) at `c97643a`.
+
+**Checked 2026-11-29.** Two drafts had sat unmerged since mid-November;
 both were brought up to date with `master` and queued rather than closed.
 
 | PR | What it is | State | Resolution |
@@ -1501,11 +1505,40 @@ Merged since the last check (2026-11-13 to 2026-11-14): #157 (153.0, AppCore and
 
 ### Next, in order
 
-**Versioning, from 2026-11-12 (the owner's rule).** Every pull request on
-this list does three things with the version:
+**Proposed 2026-12-10, not yet adopted by the owner.** The live order below
+was last rewritten 2026-11-29 (items 0 to 0d added 2026-12-05). Since then
+#276 to #315 merged, and the night of 2026-12-05/06 produced 26 REPORT
+hand-offs, triaged in `reports/Sky report triage
+2026-12-06.md`. Most of
+what merged after that night is waiting on a sky, so the proposal puts
+evidence ahead of new features:
 
-- **Every pull request** bumps PATCH in `src/Version.h` and adds its row,
-  with that version, to the Phase History in `RadukCapture-Help.md`.
+1. **Indoors, no sky needed.** Run 146.4's throughput test (`Ctrl+Shift+T`)
+   at full sensor; fill the sky self-test's SET UP FIRST (LIMITS, PARK HERE,
+   #313); measure the focuser's slack (clear-night item 78); pull the full
+   2026-12-05/06 log from StarMachine (triage item 5).
+2. **Fix what that night left open.** The lost alignment and the startup
+   watchdog's false stop 8 s in (triage item 5); the live alt/az readout with
+   drift since Quick Align (triage item 6).
+3. **One clear night, one build, by the list.** Clear-night items 78 to 82
+   (focuser slack, PLANET LOCK at the meridian and with a lagging tube,
+   LOCATE and the sky self-test, REFINE), with `tools/sky_proof.ps1`; every
+   result filed through REPORT's checklist so `docs/sky_confirmations.jsonl`
+   fills itself.
+4. **Then features:** 198's MVP2 (focus a disc from far out), 196's next
+   stages, 183.3's stacking harness, then release 3.4. Galilean mutual events
+   (141) are bound to the 2026-27 season and may need to jump the queue.
+
+**Versioning, from 2026-11-12 (the owner's rule), changed 2026-12-05
+(#297).** No pull request writes a version any more:
+
+- **PATCH is counted from git**, one per merge to `master` (`src/Version.h`,
+  `tools/app_version.py`). A pull request adds one file,
+  `docs/phase-history/<phase>-<slug>.md`, holding its Phase History row with
+  `next` for the version, and `tools/phase_history.py --fold` writes the rows
+  into `RadukCapture-Help.md` later. Until 2026-12-05 every pull request
+  bumped PATCH in `src/Version.h` and added its numbered row by hand; every
+  merge then conflicted every other open pull request.
 - **MINOR marks a release milestone (from 2026-11-13)**: 3.4 reliability,
   3.5 planetary, 3.6 hardware, 3.7 science, then 4.0. A milestone is cut
   only when its acceptance (below) holds, after a feature freeze and a
@@ -1513,15 +1546,17 @@ this list does three things with the version:
   plan's Versioning section says it does, read PATCH.
 - **MAJOR and a git tag** are the owner's call, at a release.
 
-**Checked by CI.** A pull request that does not raise the version above
-`master`'s fails the `windows` check, the one that gates merging.
+**Checked by CI.** Since #297 the `windows` check refuses a pull request
+that writes a version the old way (`phase_history.py --pr-guard`). Before
+it, a pull request that did not raise the version above `master`'s failed.
 
 **Why it is enforced.** The header of `Version.h` had said "bumped on every
 push" since October, yet the number stayed at 3.0.0 through about seventy
 merges, #73 to #144. 3.1.0 is the catch-up.
 
-**Two pull requests at once.** When two in flight both bump, the second to
-merge resolves to the higher number plus one PATCH.
+**Two pull requests at once.** No longer a conflict: each adds its own
+file in `docs/phase-history/`. (Until #297 the second to merge resolved to
+the higher number plus one PATCH.)
 
 **Older plans.** The plans for phases before 130 are finished history and
 are not edited. Every plan with open stages now carries a Versioning
