@@ -1521,7 +1521,7 @@ evidence ahead of new features:
    watchdog's false stop 8 s in (triage item 5); the live alt/az readout with
    drift since Quick Align (triage item 6). **Item 6 built 2026-12-12 as
    phase 201** ([plan](Phase201-Plan-Pointing-Drift.md)), not yet sky tested
-   (clear-night item 87). Item 5 still needs the night's full log.
+   (clear-night item 93). Item 5 still needs the night's full log.
 3. **One clear night, one build, by the list.** Clear-night items 78 to 82
    (focuser slack, PLANET LOCK at the meridian and with a lagging tube,
    LOCATE and the sky self-test, REFINE), with `tools/sky_proof.ps1`; every

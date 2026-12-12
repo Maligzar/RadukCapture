@@ -1748,7 +1748,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     a jog on a second run: the mount must stop at once and not move
     again. Send a REPORT with the `[RIGCHECK]` lines and
     `field-results\<night>\rigcheck-<time>.json`.
-87. **ALT / AZ and Drift in the mount window** (201, added 2026-12-12,
+93. **ALT / AZ and Drift in the mount window** (201, added 2026-12-12,
     not yet tested on the mount). After Quick Align, before any slew, the
     ALT / AZ line reads about `ALT 0.0°  AZ 0.0°  (HC)`. Slew to the first
     target: watch for two `[DRIFT] ... motor counts follow the hand control
@@ -1762,7 +1762,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     `[DRIFT] sky fix` line every two minutes. Note the first fix's offset
     (Quick Align's own error) and whether the sky figure moves over the
     night. Send a REPORT with the `[DRIFT]` lines.
-88. **The swing watch at the meridian** (202.1, added 2026-12-12, not yet
+92. **The swing watch at the meridian** (202.1, added 2026-12-12, not yet
     tested at the scope). Lock on a planet within 30 minutes of its
     meridian, above 60 deg if you can. If the log shows `[GUIDE] alt swing
     caught`, note the time and the held rate it gives; the altitude error

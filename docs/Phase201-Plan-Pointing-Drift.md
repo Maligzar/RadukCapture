@@ -80,7 +80,7 @@ sky fixes from the same held, centred lock the pointing model learns
 from (guide error under 5", LOCKED, a target the GoTo named), every two
 minutes.
 
-## Not verified yet (CLEAR-NIGHT item 87)
+## Not verified yet (CLEAR-NIGHT item 93)
 
 - That the motor counts follow the hand control at about 1.000 on both
   axes (the `[DRIFT]` ratio lines on the first slew).

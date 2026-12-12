@@ -166,12 +166,6 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct Envelope {` |  | `src/core/RigCheck.h` | jog length, the cap, the move, stop and return tolerances and the EAF span, on the real gear |
 
-## Item 88: The panel screens swap round, windows and all
-
-| Constant | Value | File | What verifies it |
-|---|---|---|---|
-| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
-
 ## Item 90: A dragged box holds a planet with PLANET LOCK off
 
 | Constant | Value | File | What verifies it |
@@ -183,3 +177,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | `kStruggleSec` | `30.0` | `src/core/RoiFollower.h` | long enough that a normal walk home is not called struggling |
 | `kRetrySec` | `300.0` | `src/core/RoiFollower.h` | how long the window holds before the mount is tried again |
 | `kEdgeHoldSec` | `120.0` | `src/core/RoiFollower.h` | after an edge, how long the mount keeps it before the window may take it again |
+
+## Item 92: The swing watch at the meridian
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `swingHalves` | `2` | `src/core/GuideLaw.h` | a meridian swing caught and calmed by move-and-wait |
