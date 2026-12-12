@@ -903,6 +903,30 @@ cannot know is how any of it feels.
     where you left it rather than at a default. Positions were saved
     before and state was not; `Placement` had no field for it.
 
+87. **Full-screen windows stay full screen across a save** (2026-12-12,
+    not yet tested on the rig). Put two panels full screen with F11 on
+    two different screens (say the sky map and the share view), leave
+    one ordinary panel windowed, press Ctrl+Shift+End, quit, relaunch.
+    Both should come back filling the same screens, and F11 on each
+    should drop it to its earlier windowed size, not to a framed window
+    the size of the screen. The log should show `[LAYOUT] <role>:
+    restored full screen` for each. A layout saved before this fix has
+    no full-screen information, so save once more after updating.
+    Before this, save only asked whether a window was maximised, and F11
+    is not a maximise, so full screen was never written down.
+
+88. **The panel screens swap round, windows and all** (2026-12-12, not
+    yet tested on the rig). Set `rig.ini` `[Rig] ScreenRotateMinutes=1`
+    to watch it. Each minute everything on the four panel screens should
+    move one screen along: full-screen windows stay full screen, ordinary
+    ones keep their size and place, and nothing on the main screen moves.
+    F11 on a rotated full-screen panel should give its own window on the
+    screen it is on, not jump back to where it started. Then, a turn or
+    two in, press Ctrl+Shift+End, quit and relaunch: every window should
+    come back on the screen you gave it, and the log should say how many
+    turns along the rotation was when it saved. Put the interval back to
+    15 afterwards.
+
 ---
 
 ## What is already verified against hardware
