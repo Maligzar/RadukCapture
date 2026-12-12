@@ -1554,10 +1554,9 @@ void ControlPanel::UpdateReadouts() {
                 if (m_lblMountAlt) SetWindowTextW(m_lblMountAlt, L"--°");
             }
 
-            // Hour Angle — HA = LST - RA
-            // NexStar doesn't provide LST directly; compute from RA and cached RA epoch.
-            // For now show placeholder — can extend IMount with GetHA() later.
-            if (m_lblMountHA) SetWindowTextW(m_lblMountHA, L"--:--:--");
+            // Phase 201: this row was the hour angle, a placeholder that only
+            // ever read "--:--:--". It is the pointing drift now.
+            if (m_lblMountHA) SetWindowTextW(m_lblMountHA, m_driftText.c_str());
 
             // Tracking mode
             auto mode = m_mount->GetTrackingMode();
@@ -2617,7 +2616,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     coordRow(L"Alt", m_lblMountAlt, ID_LBL_MOUNT_ALT);
     coordRow(L"RA",  m_lblMountRA,  ID_LBL_MOUNT_RA);
     coordRow(L"Dec", m_lblMountDec, ID_LBL_MOUNT_DEC);
-    coordRow(L"HA",  m_lblMountHA,  ID_LBL_MOUNT_HA);
+    coordRow(L"Drift", m_lblMountHA, ID_LBL_MOUNT_HA);   // phase 201 (was HA, never filled)
     y += 3;
 
     // MOUNT CTRL button — shows/repositions the floating mount controller

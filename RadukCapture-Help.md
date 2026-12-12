@@ -618,6 +618,11 @@ recording runs.
   (not ASCOM). The port is auto-detected; the one in use is shown here.
 - **Az / Alt / RA / Dec** — Live mount coordinates. Azimuth was read from the
   mount and discarded before v1.1.6, so these showed `--`.
+- **Drift** (phase 201) — the same drift figures as the mount window's Drift
+  line: HC (the hand control against the motor counts) and sky (since the
+  first PLANET LOCK after home), with `!` past a warning line. This row was
+  an hour-angle readout that was never filled in and only ever read
+  `--:--:--`.
 - **Cord wrap** — Appears beside the azimuth once the mount has turned more
   than 30° since the cables were dressed, e.g. `184.2°   wrap +210°`. See
   *Cord wrap* below.
@@ -1075,6 +1080,37 @@ on; `T` now asks for on whenever the mode is not known.
   dropping, starting and ending are rows too. The log gets a `[HOME]` line
   for each. Writing never holds up a move or STOP.
 - **RA / Dec readout** — Live coordinates updated every 500ms.
+- **ALT / AZ and Drift** (under TRK, phase 201, not yet tested on the
+  mount) — where the scope points, from north and level as Quick Align left
+  it, and how far that has drifted. The two lines answer a REPORT from the
+  night of 2026-12-05/06: "Show at all times where the scope points,
+  relative to north and level from Quick Align, to see drift."
+  **ALT / AZ** is counted by the motor controllers since home (the same
+  count HOME uses), added to the hand control's reading at home, so a sync
+  or a re-alignment does not move it. Once the mount has turned about 18
+  degrees (a twentieth of a turn) from home, the line adds the turns in
+  azimuth, e.g.
+  `ALT 34.2°  AZ 181.5°  +0.4 turn`. The app does not assume which way
+  each motor counts or that its count is in degrees: it compares the
+  motors with the hand control over the first slews, and until 2 degrees
+  of movement on each axis agree (or if the mount gives no motor counts)
+  the hand control's own reading is shown with **(HC)** after it. The log
+  says what it measured (`[DRIFT] azimuth motor counts follow the hand
+  control at ...`); counts that are not degrees are never used.
+  **Drift** has two figures. **HC** is how far the hand control's position
+  has moved away from the motor counts, measured only while the mount is
+  still. It stays near zero unless the hand control is synced, re-aligned,
+  or loses its alignment; past half a degree the line turns amber and a
+  notice says so. **sky** is measured while PLANET LOCK holds a target from
+  the GoTo panel centred: every two minutes, where the target really is
+  against where the counts say the scope points. The first such check after
+  home is the reference (it holds Quick Align's own error, which is not
+  drift); the figure is how far it has moved since. The motors cannot see
+  that kind of movement (a slipping clutch, a knock, the tripod settling),
+  so past a degree it turns amber and a notice says to check the clutches
+  and the tripod. The log gets a `[DRIFT]` line for each check. Setting a
+  new home starts both over. The main panel's TELESCOPE section shows the
+  same figures on its **Drift** row.
 - **Motion plot** (bottom) — see below.
 
 ### Motion plot (v1.2.1)
@@ -3358,6 +3394,8 @@ are drawn rather than made of controls.
 
 - `mount.radec` **RA / Dec**: where the mount says it points, read every half second. Dashes mean no mount is connected. More: Mount Controller (Floating Panel)
 - `mount.trk` **TRK**: who is tracking. ALT/AZ is the hand control, APP (lock) is PLANET LOCK driving the axes, OFF is nothing, and ? means not confirmed yet. More: Mount Controller (Floating Panel)
+- `mount.point` **ALT / AZ**: where the scope points from north and level, counted by the motors since Quick Align, with the azimuth turns since home. (HC) means the hand control's own reading stands in, until the first slew or when the mount gives no motor counts. More: Mount Controller (Floating Panel)
+- `mount.drift` **Drift**: HC is how far the hand control's position has moved from the motor counts (a sync, or a lost alignment); sky is how far the pointing has moved on the sky since the first PLANET LOCK after home, which the motors cannot see (a slipping clutch, a knock). Amber past its warning line. More: Mount Controller (Floating Panel)
 - `mount.sky` **The lamp**: how good the sky is where the scope points, from the target's altitude and the air it looks through. It reads PRIME, GOOD, MARGINAL, POOR or TOO LOW. More: Mount Controller (Floating Panel)
 - `mount.sky_advice` **The advice line**: how long until the target's best window, or how much of it is left. More: Mount Controller (Floating Panel)
 - `mount.rate9` **9x**: the fastest slew rate, for big moves. Also sets the speed of the arrow keys. More: Mount Controller (Floating Panel)
