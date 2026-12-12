@@ -217,17 +217,21 @@ Two Phase 4 items remain deferred:
   `fc_running`)
 - Weather-aware capture suggestions from APEX scoring
 
-**The preview picture** (B3, 2026-10-25). A dashboard that sends
-`{"cmd":"preview","arg":"on"}` receives a small JPEG of the preview
-about twice a second, as a binary WebSocket message: at most 640
-pixels wide, auto-levelled, around 5 KB. It is a framing aid and
-nothing more -- the pixels are decimated and stretched, and raw frames
-still never cross the network. Clients that do not ask, like
-`apex_bridge.py`, are never sent one. The render loop does only the
-decimation, twice a second; encoding and sending run on a thread of
-their own, and a client too slow to keep up is skipped, then dropped
-after a 500 ms send timeout. Measured at the full sensor: capture rate
-unchanged, no drops.
+**The preview picture** (B3, 2026-10-25; sharper 2026-12-12). A
+dashboard that sends `{"cmd":"preview","arg":"on"}` receives a JPEG of
+the preview about twice a second, as a binary WebSocket message. A crop
+up to 1280 pixels wide arrives at its own size, debayered bilinearly; a
+bigger frame is averaged down (the full sensor arrives at 960x540). It
+is auto-levelled from the full 16 bits of a RAW16 frame, so a dim planet
+does not band, and encoded at quality 0.9. It is a framing aid and
+nothing more: raw frames still never cross the network. Clients that do
+not ask, like `apex_bridge.py`, are never sent one. The render loop only
+copies the frame, twice a second; decimating, encoding and sending run
+on a thread of their own, and a client too slow to keep up is skipped,
+then dropped after a 500 ms send timeout. The first version (640 wide,
+one Bayer cell per pixel, about 5 KB) was measured at the full sensor
+with capture rate unchanged and no drops; the sharper one is not yet
+measured on the rig.
 
 **The dashboard ships no real-world location.** It defaults to 0,0 and
 prompts "SET YOUR LOCATION" — see the privacy note below.

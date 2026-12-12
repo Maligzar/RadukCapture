@@ -1990,9 +1990,9 @@ static int RunApp(bool useEmulator) {
     };
     auto valNextWrite = std::chrono::steady_clock::now() + std::chrono::minutes(5);
 
-    // B3: the dashboard's preview picture. Encoded and sent on its own
-    // thread; the render loop only decimates, twice a second, and only
-    // while a client has asked for it.
+    // B3: the dashboard's preview picture. Decimated, encoded and sent on
+    // its own thread; the render loop only copies the frame, twice a
+    // second, and only while a client has asked for it.
     raduk::net::PreviewStreamer previewStreamer;
     previewStreamer.Start([&wsServer](const std::vector<uint8_t>& jpeg) {
         wsServer.BroadcastPreview(jpeg);
@@ -11543,12 +11543,11 @@ static int RunApp(bool useEmulator) {
             std::chrono::steady_clock::now() - lastPreview >= kPreviewInterval) {
             lastPreview = std::chrono::steady_clock::now();
             if (wsServer.PreviewSubscriberCount() > 0) {
-                raduk::net::PreviewImage pimg;
+                // The sharper feed (2026-12-12): one copy here; the
+                // streamer's own thread decimates, encodes and sends.
                 const bool bayer = raduk::core::IsBayerRaw(frame->imgType);
-                if (raduk::net::DecimateFrame(frame->data, (int)frame->width,
-                                              (int)frame->height, frame->bitDepth,
-                                              bayer, pimg))
-                    previewStreamer.Submit(std::move(pimg));
+                previewStreamer.SubmitRaw(frame->data, (int)frame->width,
+                                          (int)frame->height, frame->bitDepth, bayer);
             }
         }
 
