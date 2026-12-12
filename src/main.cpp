@@ -5842,6 +5842,16 @@ static int RunApp(bool useEmulator) {
     // Phase 143: the clock check behind the next recording, when there is
     // one (set by the mutual-event recording, cleared after each start).
     struct { int confirmed = -1; double offsetMs = 0; } nextRecClock;
+    // 2026-12-11: and behind every other recording. Before this only a
+    // mutual-event recording was checked, so every other run's record and
+    // submission line said "not checked" however good the PC clock was.
+    // The app checks at start and every half hour (net/Sntp.h); a run
+    // carries the latest result while it is under 45 minutes old.
+    raduk::net::ClockCheck sessionClock;
+    std::mutex sessionClockMutex;
+    raduk::net::sntp::LastCheck sessionClockLast;   // under sessionClockMutex
+    bool sessionClockOut = false;                    // a check started and not yet taken
+    auto sessionClockDue = std::chrono::steady_clock::now();
     // Phase 144.1: what is on Jupiter's disc now, as words. Set once the
     // Red Spot model and the Horizons cache exist, further down.
     std::function<std::string()> jupiterDiscNow;
@@ -5852,7 +5862,16 @@ static int RunApp(bool useEmulator) {
         r.appVersion = RADUK_VERSION_A;
         r.filter = RigConfig::Get().filterName;
         r.clockConfirmed = nextRecClock.confirmed;
-        if (nextRecClock.confirmed >= 0) r.clockOffsetMs = nextRecClock.offsetMs;
+        if (nextRecClock.confirmed >= 0) {
+            r.clockOffsetMs = nextRecClock.offsetMs;
+        } else {
+            raduk::net::sntp::LastCheck last;
+            { std::lock_guard<std::mutex> lk(sessionClockMutex); last = sessionClockLast; }
+            double off = 0;
+            r.clockConfirmed = raduk::net::sntp::StampFor(last, raduk::net::PcClockUnixNow(),
+                                                         raduk::net::sntp::kSessionCheckMaxAgeSec, off);
+            if (r.clockConfirmed >= 0) r.clockOffsetMs = off;
+        }
         nextRecClock.confirmed = -1;
         r.target = outputTarget();
         if (const TargetProfile* ap = profiles.Active()) r.profile = ap->name;
@@ -10654,6 +10673,29 @@ static int RunApp(bool useEmulator) {
         if (std::chrono::steady_clock::now() - lastPhemuRunTick > std::chrono::seconds(1)) {
             lastPhemuRunTick = std::chrono::steady_clock::now();
             phemuTick();
+        }
+
+        // 2026-12-11: the session's clock check, at start and every half
+        // hour, for every recording's record and submission line.
+        if (sessionClockOut && sessionClock.Done() && !sessionClock.Busy()) {
+            sessionClockOut = false;
+            raduk::net::sntp::LastCheck c;
+            c.have = true;
+            c.sample = sessionClock.Result();
+            c.atUnix = sessionClock.CheckedUnix();
+            { std::lock_guard<std::mutex> lk(sessionClockMutex); sessionClockLast = c; }
+            Log("[CLOCK] %s, against %s\n", raduk::net::sntp::Describe(c.sample).c_str(),
+                raduk::core::RigConfig::Get().timeServer.c_str());
+            if (!c.sample.ok)   // the network may not be up yet: try again sooner
+                sessionClockDue = std::chrono::steady_clock::now() +
+                    std::chrono::seconds((int)raduk::net::sntp::kSessionCheckRetrySec);
+        }
+        // Not under the emulator: its runs are not real observations, and
+        // CI has no time server to ask.
+        if (!useEmulator && !sessionClockOut && std::chrono::steady_clock::now() >= sessionClockDue) {
+            sessionClockDue = std::chrono::steady_clock::now() +
+                std::chrono::seconds((int)raduk::net::sntp::kSessionCheckEverySec);
+            if (sessionClock.Start(raduk::core::RigConfig::Get().timeServer)) sessionClockOut = true;
         }
 
         // Phase 141.0: the PHEMU fetch's news, and a reminder half an hour

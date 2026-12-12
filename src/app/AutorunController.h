@@ -26,6 +26,8 @@
 #include <cstdio>
 #include <ctime>
 #include <functional>
+#include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -86,19 +88,35 @@ public:
     }
     void ClearBaseline()           { m_baseline = {}; }
     const raduk::core::RunsBaseline& Baseline() const { return m_baseline; }
-    void SetLastPath(const std::string& p) { m_lastPath = p; }
+    // A recording's completion (any thread): the file it left, or empty
+    // when it kept none. 2026-12-11: queued and matched to the runs in the
+    // order they started, in Tick. It used to be one "last path" that a
+    // run read when it stopped; with frames still going from RAM to disk
+    // the completion came later, so a run was listed with the run
+    // before's file (run 1's file twice, the last run's not at all).
+    void SetLastPath(const std::string& p) {
+        std::lock_guard<std::mutex> lk(m_doneMx);
+        m_donePaths.push_back(p);
+    }
     const std::vector<raduk::core::RunResult>& Results() const { return m_results; }
     bool Jupiter() const           { return m_jupiter; }
 
     // A new sequence. False with the runner's reason when it will not start.
     bool Start(const Runner::Config& c, double nowSec, bool jupiter, double seeingOpenFraction) {
+        if (m_rankDue) { TakeFiles(); WriteRanking(); }   // the last sequence's, with what it knows
+        {
+            std::lock_guard<std::mutex> lk(m_doneMx);
+            m_donePaths.clear();
+        }
+        m_startedOrdinals.clear();
+        m_accepted = 0;
+        m_fileOf.clear();
         m_jupiter = jupiter;
         m_focusFailed.store(false);
         raduk::core::SeeingMonitor::Config sc;
         sc.openFraction = seeingOpenFraction;
         m_seeing.Reset(sc);
         m_results.clear();
-        m_lastPath.clear();
         m_wasHolding = false;
         m_wasHoldingAcq = false;
         m_wasDeferring = false;
@@ -117,6 +135,8 @@ public:
 
     // From the 500 ms readout.
     void Tick(double nowSec, bool recording, bool focusing, uint32_t frames) {
+        TakeFiles();
+        if (m_rankDue && (AllFilesKnown() || nowSec - m_rankSince > kAwaitFilesSec)) WriteRanking();
         if (!runner.Running() && !m_shown) return;
         if (m_focusFailed.exchange(false)) runner.NoteFocusFailed();
         // A refocus under a baseline holds the next run until its result is
@@ -156,7 +176,7 @@ public:
         // ended here shows up as StopRun, and never counts.
         const int ordinalBefore = runner.Ordinal();
         auto noteRun = [&]() {
-            m_results.push_back({ordinalBefore, m_lastPath,
+            m_results.push_back({ordinalBefore, FileOf(ordinalBefore),
                                  m_hooks.framesRecorded ? m_hooks.framesRecorded() : 0u,
                                  m_seeing.EndRun(), m_runNote});
         };
@@ -183,6 +203,7 @@ public:
             const bool ok = m_hooks.startRecording && m_hooks.startRecording();
             m_pressing = false;
             if (ok) {
+                m_startedOrdinals.push_back(runner.Ordinal());
                 m_seeing.BeginRun();
                 std::snprintf(b, sizeof(b), "[AUTORUN] run %d%s\n", runner.Ordinal(), Bound().c_str());
                 Line(b);
@@ -257,11 +278,11 @@ public:
         }
         const bool ended = (m_shown || runningBefore) && !runner.Running();
         m_shown = runner.Running();
-        if (ended) { Ended(); m_baseline = {}; }
+        if (ended) { TakeFiles(); Ended(nowSec); m_baseline = {}; }
     }
 
 private:
-    void Ended() {
+    void Ended(double nowSec) {
         const bool ok = runner.State() == Runner::Phase::Complete;
         char b[320];
         std::snprintf(b, sizeof(b), "[AUTORUN] end: %s, %d empty, %d focus failed, "
@@ -269,9 +290,58 @@ private:
                       DoneText().c_str(), runner.Empty(), runner.FocusFailures(),
                       runner.SeeingGaveUp(), runner.FocusDeferred(), runner.Reason().c_str());
         Line(b);
-        // Phase 114: which runs to stack first.
+        // Phase 114: which runs to stack first. 2026-12-11: once every
+        // run's file is known; the last one may still be going to disk.
         if (!m_results.empty()) {
-            const auto ranked = raduk::core::RankRuns(m_results);
+            m_rankReason = runner.Reason();
+            m_rankPath.clear();
+            m_rankSince = nowSec;
+            WriteRanking();   // now, so a list exists even if the app closes
+            m_rankDue = !AllFilesKnown();
+            if (m_rankDue)
+                Line("[AUTORUN] the last run is still being written: its file goes on the list once it is on disk\n");
+        }
+        std::snprintf(b, sizeof(b), "Autorun ended: %s: %s",
+                      DoneText().c_str(), runner.Reason().c_str());
+        Session(b);
+        std::snprintf(b, sizeof(b), "Sequence: %s - %s",
+                      DoneText().c_str(), runner.Reason().c_str());
+        Notify(ok ? ToastLevel::Info : ToastLevel::Warn, b);
+    }
+
+    // Completions since the last look, to the runs in the order they
+    // started. One that no started run is waiting for (a recording made
+    // before this sequence) is not this sequence's and is dropped.
+    void TakeFiles() {
+        std::vector<std::string> done;
+        {
+            std::lock_guard<std::mutex> lk(m_doneMx);
+            done.swap(m_donePaths);
+        }
+        for (const std::string& p : done) {
+            if (m_accepted >= m_startedOrdinals.size()) continue;
+            m_fileOf[m_startedOrdinals[m_accepted++]] = p;
+        }
+        for (auto& r : m_results)
+            if (r.file.empty()) r.file = FileOf(r.ordinal);
+    }
+    std::string FileOf(int ordinal) const {
+        const auto it = m_fileOf.find(ordinal);
+        return it == m_fileOf.end() ? std::string() : it->second;
+    }
+    bool AllFilesKnown() const {
+        for (const auto& r : m_results)
+            if (!m_fileOf.count(r.ordinal)) return false;
+        return true;
+    }
+    // The ranked list, under the name it was first given: a rewrite once
+    // a late file is known replaces the first version in place.
+    void WriteRanking() {
+        m_rankDue = false;
+        if (m_results.empty()) return;
+        char b[320];
+        const auto ranked = raduk::core::RankRuns(m_results);
+        if (m_rankPath.empty()) {
             std::time_t tt = std::time(nullptr);
             std::tm lt{};
 #ifdef _WIN32
@@ -281,32 +351,27 @@ private:
 #endif
             char stamp[32];
             std::strftime(stamp, sizeof(stamp), "%Y%m%d_%H%M%S", &lt);
-            const std::string text = raduk::core::FormatRunRanking(ranked, runner.Reason());
-            const std::string path = m_hooks.rankingPath ? m_hooks.rankingPath(stamp) : std::string();
-            FILE* lf = nullptr;
-            if (!path.empty()) {
-#ifdef _WIN32
-                if (fopen_s(&lf, path.c_str(), "w") != 0) lf = nullptr;
-#else
-                lf = std::fopen(path.c_str(), "w");
-#endif
-            }
-            if (lf) {
-                std::fputs(text.c_str(), lf);
-                std::fclose(lf);
-                std::snprintf(b, sizeof(b), "[AUTORUN] runs ranked in %s, best is run %d\n",
-                              path.c_str(), ranked.front().ordinal);
-                Line(b);
-            } else {
-                Line("[AUTORUN] could not write " + path + "\n");
-            }
+            m_rankPath = m_hooks.rankingPath ? m_hooks.rankingPath(stamp) : std::string();
         }
-        std::snprintf(b, sizeof(b), "Autorun ended: %s: %s",
-                      DoneText().c_str(), runner.Reason().c_str());
-        Session(b);
-        std::snprintf(b, sizeof(b), "Sequence: %s - %s",
-                      DoneText().c_str(), runner.Reason().c_str());
-        Notify(ok ? ToastLevel::Info : ToastLevel::Warn, b);
+        const std::string text = raduk::core::FormatRunRanking(ranked, m_rankReason);
+        const std::string& path = m_rankPath;
+        FILE* lf = nullptr;
+        if (!path.empty()) {
+#ifdef _WIN32
+            if (fopen_s(&lf, path.c_str(), "w") != 0) lf = nullptr;
+#else
+            lf = std::fopen(path.c_str(), "w");
+#endif
+        }
+        if (lf) {
+            std::fputs(text.c_str(), lf);
+            std::fclose(lf);
+            std::snprintf(b, sizeof(b), "[AUTORUN] runs ranked in %s, best is run %d\n",
+                          path.c_str(), ranked.front().ordinal);
+            Line(b);
+        } else {
+            Line("[AUTORUN] could not write " + path + "\n");
+        }
     }
 
     // 182.0: how the session is bounded, after the run number: " of 10",
@@ -372,7 +437,17 @@ private:
     bool              m_awaitResult = false;
     double            m_awaitSince = 0.0;
     std::vector<raduk::core::RunResult> m_results;
-    std::string       m_lastPath;
+    // 2026-12-11: each run's file, from its recording's completion.
+    std::mutex               m_doneMx;
+    std::vector<std::string> m_donePaths;          // under m_doneMx
+    std::vector<int>         m_startedOrdinals;    // the runs started, in order
+    size_t                   m_accepted = 0;       // completions matched so far
+    std::map<int, std::string> m_fileOf;           // ordinal -> file ("" = none kept)
+    bool              m_rankDue = false;           // the ranked list waits for a file
+    double            m_rankSince = 0.0;
+    std::string       m_rankReason;
+    std::string       m_rankPath;                  // the list's name, kept for a rewrite
+    static constexpr double kAwaitFilesSec = 900.0;   // a long drain from RAM, then without
     std::string       m_runNote;
 };
 
