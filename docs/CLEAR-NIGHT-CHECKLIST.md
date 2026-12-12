@@ -903,6 +903,18 @@ cannot know is how any of it feels.
     where you left it rather than at a default. Positions were saved
     before and state was not; `Placement` had no field for it.
 
+87. **Full-screen windows stay full screen across a save** (2026-12-12,
+    not yet tested on the rig). Put two panels full screen with F11 on
+    two different screens (say the sky map and the share view), leave
+    one ordinary panel windowed, press Ctrl+Shift+End, quit, relaunch.
+    Both should come back filling the same screens, and F11 on each
+    should drop it to its earlier windowed size, not to a framed window
+    the size of the screen. The log should show `[LAYOUT] <role>:
+    restored full screen` for each. A layout saved before this fix has
+    no full-screen information, so save once more after updating.
+    Before this, save only asked whether a window was maximised, and F11
+    is not a maximise, so full screen was never written down.
+
 ---
 
 ## What is already verified against hardware
