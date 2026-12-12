@@ -9,6 +9,11 @@
 //    5. The SDK count is the run's own share, not the camera's total.
 //    6. Exposure-limited against transfer-limited.
 //    7. Too few frames to time, and the log line.
+//    8. (2026-12-12) A late arrival: one long interval, then the queued
+//       frames in a burst. A gap, caught up, nothing missing. A real hole
+//       followed by ordinary jitter stays a hole; a hole the burst only
+//       partly makes up stays a hole; two pauses close together are each
+//       judged alone.
 // ============================================================
 
 #include "core/DropLedger.h"
@@ -102,6 +107,68 @@ int main() {
         const std::string full = DropLine(M.Finish(0, 0, 0, 5.0), "");
         Check(full.find("2 unexplained") != std::string::npos && full.find("transfer-limited") != std::string::npos,
               "the full line gives the unexplained count and the limit");
+    }
+
+    {
+        // 215 fps, as on 2026-12-11: a 3-interval pause on our side, then
+        // the two queued frames back to back, a tenth of an interval apart.
+        const uint64_t F = 4644;
+        DropLedger L; L.Begin(0);
+        uint64_t t = 1000000;
+        for (int i = 0; i < 2000; ++i) {
+            L.OnWritten(t);
+            if (i == 700) t += 3 * F;                     // two frames late
+            else if (i == 701 || i == 702) t += F / 10;    // then they arrive back to back
+            else t += F;
+        }
+        const DropReport r = L.Finish(0, 0, 0, 4.35);
+        Check(r.gaps == 1 && r.caughtUp == 1, "late arrival then a burst: a gap, caught up",
+              U(r.gaps) + " / " + U(r.caughtUp));
+        Check(r.impliedMissing == 0 && r.unexplained == 0, "caught up: nothing missing, nothing unexplained",
+              U(r.impliedMissing) + " / " + U(r.unexplained));
+        const std::string line = DropLine(r, "ZWO ASI678MC");
+        Check(line.find("gaps 1 (1 caught up) implying 0 missing, 0 unexplained") != std::string::npos,
+              "the line says the gap caught up", line.substr(line.find("timestamp")));
+    }
+    {
+        // A real hole: two frames never come; the rest arrive on time with
+        // ordinary jitter of +-10%. The jitter must not pass for a burst.
+        DropLedger L; L.Begin(0);
+        uint64_t t = 0;
+        const double j[] = { 0.9, 1.1, 0.95, 1.05, 1.0, 0.92, 1.08, 1.0 };
+        for (int i = 0; i < 600; ++i) {
+            L.OnWritten(t);
+            t += (i == 300) ? 3 * T : (uint64_t)(T * j[i % 8]);
+        }
+        const DropReport r = L.Finish(0, 0, 0, 5.0);
+        Check(r.gaps == 1 && r.caughtUp == 0 && r.impliedMissing == 2,
+              "a hole then ordinary jitter: still 2 missing", U(r.caughtUp) + " / " + U(r.impliedMissing));
+    }
+    {
+        // A pause of 3 intervals, but only one queued frame arrives quickly:
+        // the time is not made up, so it is judged as a hole, as before.
+        DropLedger L; L.Begin(0);
+        uint64_t t = 0;
+        for (int i = 0; i < 400; ++i) {
+            L.OnWritten(t);
+            t += (i == 200) ? 3 * T : (i == 201) ? T / 10 : T;
+        }
+        const DropReport r = L.Finish(0, 0, 0, 5.0);
+        Check(r.gaps == 1 && r.caughtUp == 0 && r.impliedMissing == 2,
+              "a burst that makes up only part: not caught up", U(r.caughtUp) + " / " + U(r.impliedMissing));
+    }
+    {
+        // Two holes three frames apart, nothing quick between them: each a
+        // hole, neither excused by the other.
+        DropLedger L; L.Begin(0);
+        uint64_t t = 0;
+        for (int i = 0; i < 400; ++i) {
+            L.OnWritten(t);
+            t += (i == 200 || i == 203) ? 2 * T : T;
+        }
+        const DropReport r = L.Finish(0, 0, 0, 5.0);
+        Check(r.gaps == 2 && r.caughtUp == 0 && r.impliedMissing == 2,
+              "two holes close together: both count", U(r.gaps) + " / " + U(r.impliedMissing));
     }
 
     printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);
