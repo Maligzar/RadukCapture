@@ -69,7 +69,8 @@ executable.
 |--------|------|
 | `build_all.bat` | Builds **both** configurations |
 | `build_emulator.bat` | Emulator configuration only |
-| `launch_emulator.bat` | Builds if needed, then launches the emulator build |
+| `launch_emulator.bat` | Builds, then launches the emulator build |
+| `launch_hardware.bat` | Builds, then launches the hardware build (use this at the scope) |
 | `kill_radukcapture.bat` | Force-terminates a hung instance |
 
 > **Why `build_all.bat` exists.** Phase 80 found the hardware build had
