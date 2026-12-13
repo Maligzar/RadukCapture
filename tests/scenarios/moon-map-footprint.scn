@@ -1,0 +1,47 @@
+# Phase 162h: focused-on parts of the Moon go yellow, recorded parts green,
+# and every Moon recording's _observation.txt says where on the Moon it was.
+#
+# GOTO a section, run AUTO FOCUS (it moves the focuser, which is what marks
+# a focus footprint), then RECORD by hand. The recording's companion file
+# gets moon_* lines and the section is credited. REBUILD then puts a map
+# back together from the capture folder's companion files alone.
+#
+# Not run in CI (no scenario is); run it on StarMachine with the emulator.
+
+name    Moon map: focus footprints, recording footprints and REBUILD
+timeout 420
+
+env     RADUK_EMU_LUNAR_PHASE=0.5
+env     RADUK_EMU_MOONMAP_FULL=1
+rig     MoonMapSectionsPerSide=1
+profile moon.ini capture limit_value=60
+
+expect 30  [SCENARIO] Moon map
+wait   3
+press  MOONMAP:SHOW
+press  MOONMAP:NEW
+expect 10  [MOONMAP] new project
+wait   2
+
+press  MOONMAP:SELECT NE-A1
+press  MOONMAP:GOTO
+expect 10  [MOONMAP] GoTo NE-A1: RECORD now files the run under that section
+expect 120 [GOTO] Slew to 'Moon' complete
+wait   2
+press  AUTO FOCUS
+expect 120 [MOONMAP] focused at
+wait   2
+shot   footprint-focused
+
+press  RECORD
+expect 20  Recording started:
+expect 120 [MOONMAP] this recording is at
+expect 30  [MOONMAP] recording at
+expect 30  [MOONMAP] NE-A1 marked captured
+wait   2
+shot   footprint-recorded
+
+press  MOONMAP:REBUILD
+expect 30  [MOONMAP] rebuilt
+wait   2
+shot   footprint-rebuilt
