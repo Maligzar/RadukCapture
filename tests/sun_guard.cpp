@@ -161,6 +161,53 @@ int main() {
         CHECK(!d.Tick(5.0, true, false).empty());        // session over: warned
     }
 
+    // Debt S4. A solar session lifted the guard until the app closed: one
+    // started at noon still had it off at midnight, filter long off.
+    {
+        const double noon = 2461346.0;            // any JD; only differences count
+        const double hour = 1.0 / 24.0;
+        SolarSession ss;
+        CHECK(!ss.Active());
+        CHECK(ss.Tick(noon, true, 40.0).empty());          // none running: nothing to say
+        ss.Start(noon);
+        CHECK(ss.Active());
+        CHECK(ss.Tick(noon + 1 * hour, true, 35.0).empty() && ss.Active());   // Sun up: runs
+        CHECK(ss.Tick(noon + 5 * hour, true, 0.5).empty() && ss.Active());    // on the horizon: still up
+        const std::string why = ss.Tick(noon + 6 * hour, true, -1.5);         // set
+        CHECK(why.find("set") != std::string::npos && !ss.Active());
+        CHECK(ss.Tick(noon + 6.1 * hour, true, -3.0).empty());                // said once
+        std::printf("  solar session at sunset: %s\n", why.c_str());
+
+        // And the guard comes back on with it: the GoTo it allowed is refused.
+        MountProxy p;
+        auto* m = static_cast<CountingMount*>(p.SetBackend(std::make_unique<CountingMount>()));
+        p.SetGoToGuard([&](double, double, std::string& w) {
+            if (ss.Active()) return true;
+            w = "the target is 3 deg from the Sun";
+            return false;
+        });
+        ss.Start(noon);
+        CHECK(p.GoToRADec(1.0, 2.0) && m->gotos == 1);
+        ss.Tick(noon + 7 * hour, true, -5.0);
+        CHECK(!p.GoToRADec(1.0, 2.0) && m->gotos == 1);
+
+        // Ended by the person.
+        ss.Start(noon);
+        CHECK(ss.End() && !ss.Active());
+        CHECK(!ss.End());                                   // a second end changes nothing
+
+        // No site: sunset unknowable, so 12 hours.
+        ss.Start(noon);
+        CHECK(ss.Tick(noon + 11.9 * hour, false, 0.0).empty() && ss.Active());
+        const std::string why2 = ss.Tick(noon + 12.0 * hour, false, 0.0);
+        CHECK(why2.find("12 hours") != std::string::npos && !ss.Active());
+
+        // A site set later, after dark: ends at the next tick.
+        ss.Start(noon);
+        CHECK(ss.Tick(noon + 1 * hour, false, 0.0).empty() && ss.Active());
+        CHECK(!ss.Tick(noon + 2 * hour, true, -20.0).empty() && !ss.Active());
+    }
+
     if (fails) { std::printf("sun_guard: %d failure(s)\n", fails); return 1; }
     std::printf("sun_guard: all passed\n");
     return 0;

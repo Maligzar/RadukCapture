@@ -24,6 +24,18 @@
 // CRASH HANDLER:
 // An SEH/atexit handler registered at startup sends an emergency
 // stop on process exit — catches crashes that bypass normal shutdown.
+// It uses EmergencyStopFromCrash, which does not wait for ever on a
+// serial lock the crashed thread may still hold.
+//
+// SAFETY — A LOST LINK (debt S5, 2026-12-13):
+// The poll's position read and every reply feed a link watch
+// (core/MountLink.h). Three unanswered position reads in a row, or
+// 20 s with no reply of any kind, and the link is lost: the cached
+// position stops being reported, an axis this app was moving is
+// emergency-stopped, and a latched move lock refuses every GoTo, jog
+// and guide pulse. The watchdog firing latches the same lock. Stops
+// are never refused. The lock is lifted only by ClearMoveLock (the
+// app's STOP), and only while the mount answers again.
 // ============================================================
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -43,6 +55,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include "IMount.h"
+#include "MountLink.h"
 
 namespace raduk::core {
 
@@ -90,6 +103,18 @@ inline VariableRate EncodeVariableRate(double arcsecPerSec) {
 inline constexpr double SIDEREAL_ARCSEC_PER_SEC = 15.041067;
 
 } // namespace nexstar
+
+// Debt S5: the serial port behind a seam, so the bench can put a port
+// that stops answering under the real driver (tests/mount_link.cpp).
+// The app never sets one; without it every call is the Win32 one.
+class NexStarTestPort {
+public:
+    virtual ~NexStarTestPort() = default;
+    virtual bool Write(const void* data, DWORD len, DWORD* written) = 0;
+    // *got == 0 is a timeout, as ReadFile reports one.
+    virtual bool Read(void* data, DWORD len, DWORD* got) = 0;
+    virtual void PurgeRx() = 0;
+};
 
 class NexStarMount : public IMount {
 public:
@@ -223,7 +248,24 @@ public:
     bool WatchdogFired() const { return m_watchdogFired.load(); }
 
     // Emergency stop — both axes, cancel GoTo. Callable from any thread.
+    // The three commands go out under ONE hold of the serial lock, so no
+    // other command can land between them.
     void EmergencyStop();
+    // The same, from the crash handler and atexit: the lock is tried for
+    // up to a second (a crashed thread may hold it for ever), and the
+    // stops are written without it if it never comes free. A stop that
+    // collides with a half-read reply is better than no stop.
+    void EmergencyStopFromCrash();
+
+    // ── SAFETY: the link and the move lock (debt S5) ──────────
+    std::string MoveLockReason() const override { return m_moveLock.Why(); }
+    bool ClearMoveLock() override;
+    bool LinkLost() const { return m_link.Lost(); }
+
+    // Bench only: run the driver's threads over a fake port, with the poll
+    // every pollTicks x 100 ms and the watchdog at watchdogMs. Skips the
+    // hand control handshake; nothing else differs.
+    bool ConnectForTest(NexStarTestPort* port, int pollTicks, int watchdogMs);
 
 private:
     bool SendCommand(const char* cmd, int cmdLen,
@@ -249,6 +291,25 @@ private:
 
     void PollLoop();
     void WatchdogLoop();
+
+    // Every serial read and write goes through these (debt S5's seam).
+    bool PortWrite(const void* data, DWORD len, DWORD* written);
+    bool PortRead(void* data, DWORD len, DWORD* got);
+    void PortPurge();
+    bool PortOpen() const { return m_testPort || m_serial != INVALID_HANDLE_VALUE; }
+    NexStarTestPort* m_testPort = nullptr;
+    int m_pollTicks = 40;                         // x 100 ms
+    int m_watchdogMs = WATCHDOG_TIMEOUT_MS;
+    void StartThreads();                          // sender, poll, watchdog
+
+    // Debt S5: the link watch and the move lock.
+    void NoteGoodReply();                         // any thread, any lock
+    void NoteLinkEdge(MountLinkWatch::Edge e);    // NOT under the serial lock
+    void WriteStopsLocked();                      // m_serialMutex held (or abandoned)
+    bool MoveAllowed(const char* what);           // logs a refusal once per lock
+    MountLinkWatch    m_link;
+    MoveLock          m_moveLock;
+    std::atomic<bool> m_refusalLogged{false};
 
     HANDLE       m_serial    = INVALID_HANDLE_VALUE;
     bool         m_connected = false;

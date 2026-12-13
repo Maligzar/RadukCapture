@@ -155,6 +155,14 @@ public:
     // Phase 176.3: a warning about the hand control's own clock or site,
     // found at connect; empty when they agree with the app or were not read.
     virtual std::string HandControlWarning() const { return {}; }
+    // Debt S5: why the driver refuses to move the mount (the serial link
+    // was lost, or the watchdog stopped it); empty when it moves. Stops are
+    // never refused. Latched: the link coming back does not lift it.
+    virtual std::string MoveLockReason() const { return {}; }
+    // Lifts it, once the cause is gone. False while the mount still does
+    // not answer. The app calls this from its STOP, after every automatic
+    // mover has been halted, so nothing queued moves the moment it lifts.
+    virtual bool ClearMoveLock() { return true; }
 
     // Slew at an arbitrary rate, in arcseconds per second.
     //

@@ -12,6 +12,7 @@
 
 #include "../src/sky/SatPass.h"
 #include "../src/core/SatTracker.h"
+#include "../src/core/SatSunGuard.h"   // debt S3
 #include "sgp4_vectors.h"
 
 #include <cstdio>
@@ -443,6 +444,137 @@ int main() {
         }
         Check(peak <= c.maxRateDeg + 1e-9, "no command above the rate limit, whatever is asked");
         Check(worstStep <= c.maxAccelDeg * 0.2 + 1e-9, "and no step above the acceleration limit");
+    }
+
+    // Debt S3. Before this, SatDesk ignored the GoTo's answer: a GoTo the
+    // Sun guard refused left the tracker to give up waiting for a slew
+    // that never came, then fly the pass by rate from wherever the tube
+    // was. Rates pass no GoTo guard, so the Sun was never checked again.
+    printf("\n11. The Sun (debt S3)\n");
+    {
+        SatTracker::Config c = cfg;
+        c.startSec = 10.0; c.endSec = 300.0;
+        SatTracker t; t.Configure(c); t.Start(0.0);
+        SatTracker::Sky sky; sky.ok = true; sky.altDeg = 40; sky.azDeg = 100;
+        auto o = t.Tick(0.0, sky, true, 40, 100, false);
+        Check(o.goTo, "a pass starts with its GoTo");
+        o = t.GoToRefused("the target is 12 deg from the Sun");
+        Check(o.stop && !o.rates, "a refused GoTo stops both axes at once");
+        Check(t.State() == SatTracker::Phase::Failed && !t.TelescopeFault(),
+              "and fails the pass, not the telescope");
+        Check(t.Reason().find("refused") != std::string::npos &&
+              t.Reason().find("12 deg from the Sun") != std::string::npos,
+              "and says why, in the guard's own words");
+        int moved = 0;
+        for (double n = 1.0; n < 60.0; n += 0.2) {
+            const auto q = t.Tick(n, sky, true, 40, 100, false);
+            if (q.rates || q.trackingOff || q.goTo) ++moved;
+        }
+        Check(moved == 0, "and nothing moves after it, through the start of the window");
+        printf("  refused: %s\n", t.Reason().c_str());
+    }
+    {
+        // What it did before: the same run with the refusal ignored flies.
+        SatTracker::Config c = cfg;
+        c.startSec = 10.0; c.endSec = 300.0;
+        SatTracker t; t.Configure(c); t.Start(0.0);
+        SatTracker::Sky sky; sky.ok = true; sky.altDeg = 40; sky.azDeg = 100;
+        bool rates = false;
+        for (double n = 0.0; n < 20.0; n += 0.2)
+            rates = t.Tick(n, sky, true, 40, 100, false).rates || rates;
+        Check(rates, "(an ignored refusal flies the pass by rate: the gap this closes)");
+    }
+    {
+        // Holding, and the window opens beside the Sun.
+        SatTracker::Config c = cfg;
+        c.startSec = 0.0; c.endSec = 300.0; c.skipSlew = true;
+        SatTracker t; t.Configure(c); t.Start(-2.0);
+        SatTracker::Sky sky; sky.ok = true; sky.altDeg = 40; sky.azDeg = 100;
+        sky.sunSepDeg = 12.0;
+        bool off = false, rates = false, stop = false;
+        for (double n = -2.0; n < 5.0; n += 0.2) {
+            const auto q = t.Tick(n, sky, true, 40, 100, false);
+            off = off || q.trackingOff; rates = rates || q.rates; stop = stop || q.stop;
+        }
+        Check(!off && !rates && stop, "a window that opens inside the keep-out is never flown");
+        Check(t.State() == SatTracker::Phase::Failed && !t.TelescopeFault(),
+              "and it is the pass that failed, not the telescope");
+    }
+    {
+        // Flying, and the pass closes on the Sun.
+        SatTracker::Config c = cfg;
+        c.startSec = 0.0; c.endSec = 300.0; c.skipSlew = true;
+        SatTracker t; t.Configure(c); t.Start(-1.0);
+        SatTracker::Sky sky; sky.ok = true; sky.altDeg = 40; sky.azDeg = 100;
+        sky.azRate = 0.5;
+        int ratesAfterStop = 0; bool stopped = false; double stopAt = -1.0, sepAtStop = -1.0;
+        for (double n = -1.0; n < 60.0; n += 0.2) {
+            sky.sunSepDeg = 40.0 - n;                 // a degree a second closer
+            sky.azDeg = 100.0 + 0.5 * (n > 0 ? n : 0);
+            const auto q = t.Tick(n, sky, true, 40, sky.azDeg, false);
+            if (stopped && q.rates) ++ratesAfterStop;
+            if (q.stop && !stopped) { stopped = true; stopAt = n; sepAtStop = sky.sunSepDeg; }
+        }
+        printf("  stopped at %.1f s, %.1f deg from the Sun: %s\n", stopAt, sepAtStop, t.Reason().c_str());
+        Check(stopped && sepAtStop < c.sunKeepOutDeg && sepAtStop > c.sunKeepOutDeg - 0.5,
+              "a pass flown toward the Sun stops on the first tick inside the keep-out");
+        Check(ratesAfterStop == 0, "and no rate goes out after the stop");
+        Check(t.Reason().find("Sun") != std::string::npos && !t.TelescopeFault(),
+              "and says it was the Sun, not the telescope");
+    }
+    {
+        // Nothing to guard: the Sun down, a solar session, the emulator's
+        // guard off. The desk sends a negative separation and it flies.
+        SatTracker::Config c = cfg;
+        c.startSec = 0.0; c.endSec = 30.0; c.skipSlew = true;
+        SatTracker t; t.Configure(c); t.Start(-1.0);
+        SatTracker::Sky sky; sky.ok = true; sky.altDeg = 40; sky.azDeg = 100;
+        sky.sunSepDeg = -1.0;
+        bool rates = false;
+        for (double n = -1.0; n < 10.0; n += 0.2)
+            rates = t.Tick(n, sky, true, 40, 100, false).rates || rates;
+        Check(rates && t.Running(), "with no Sun to guard, it flies as before");
+    }
+    {
+        // The desk's preflight: the whole window, sampled.
+        using raduk::core::PassMinSunSepDeg;
+        using raduk::core::SunAltAzAt;
+        using raduk::core::SunSepIfUp;
+        const double noon = Jd(2026, 11, 1, 19, 0);       // 12:00 at Palomar
+        const double midnight = Jd(2026, 11, 2, 7, 0);    // 00:00
+        auto offset = [](double dAz, double dAlt) {
+            return [dAz, dAlt](double jd) {
+                SatLook l; double a = 0, z = 0;
+                SunAltAzAt(jd, kPalomar, a, z);
+                l.ok = true; l.altDeg = a + dAlt; l.azDeg = z + dAz;
+                return l;
+            };
+        };
+        double sa = 0, sz = 0;
+        SunAltAzAt(noon, kPalomar, sa, sz);
+        Check(sa > 30.0, "the Sun is well up at noon at Palomar in November");
+        SunAltAzAt(midnight, kPalomar, sa, sz);
+        Check(sa < -30.0, "and well down at midnight");
+        const double nearSun = PassMinSunSepDeg(offset(0.0, 5.0), noon, noon + 300.0 / 86400.0, kPalomar);
+        const double farSun  = PassMinSunSepDeg(offset(180.0, 0.0), noon, noon + 300.0 / 86400.0, kPalomar);
+        const double atNight = PassMinSunSepDeg(offset(0.0, 5.0), midnight, midnight + 300.0 / 86400.0, kPalomar);
+        printf("  noon pass 5 deg above the Sun: %.1f; opposite it: %.1f; the same at midnight: %.1f\n",
+               nearSun, farSun, atNight);
+        Check(std::fabs(nearSun - 5.0) < 0.5, "a daytime pass beside the Sun is measured at its closest");
+        Check(farSun > 90.0, "a pass on the far side of the sky is clear");
+        Check(atNight == 180.0, "and the Sun below the horizon guards nothing");
+        // A pass that only grazes the Sun for a moment in the middle.
+        auto graze = [&](double jd) {
+            SatLook l; double a = 0, z = 0;
+            SunAltAzAt(jd, kPalomar, a, z);
+            const double t = (jd - noon) * 86400.0;       // 0..600 s
+            l.ok = true; l.altDeg = a + 3.0; l.azDeg = z - 90.0 + 0.3 * t;
+            return l;
+        };
+        const double g = PassMinSunSepDeg(graze, noon, noon + 600.0 / 86400.0, kPalomar);
+        Check(g < 5.0, "a pass that crosses the Sun mid-window is caught by the sampling");
+        Check(SunSepIfUp(midnight, kPalomar, 40, 100) < 0.0 && SunSepIfUp(noon, kPalomar, 40, 100) >= 0.0,
+              "the tube's own distance counts only while the Sun is up");
     }
 
     printf("\n%s\n", g_fail ? "FAILED" : "All passed");

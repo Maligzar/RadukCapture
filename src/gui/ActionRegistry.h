@@ -61,6 +61,7 @@ inline const std::vector<Action>& All() {
     static const std::vector<Action> a = {
         // Safety first, so an empty query shows it at the top.
         {"stop",        "Emergency stop: mount, tracking, autofocus, recording", "halt abort esc escape space", "Space", vk::SPACE, false, false, 0, false},
+        {"solarend",    "End the solar session (the Sun guard back on)", "sun guard filter solar safety daylight", "Ctrl+Shift+S", 'S', true, true, 0, false},
 
         // Windows
         {"goto",        "GoTo window",              "go to target object catalogue search", "G",            'G', false, false, 0, false},

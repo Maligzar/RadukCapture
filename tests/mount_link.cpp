@@ -1,0 +1,305 @@
+// ============================================================
+//  A lost serial link to the mount (debt S5)
+//
+//  The NexStar driver learned the hand control was gone only when the
+//  app disconnected it. A cable pulled mid-session left the driver
+//  "connected", reporting the last position as current, and taking
+//  GoTos and jogs it could not deliver -- and a jog already running
+//  when the link died ran on. The watchdog's emergency stop, once the
+//  app came back, let moves straight back in.
+//
+//  This runs the REAL driver (src/core/NexStarMount.cpp, its sender,
+//  poll and watchdog threads) over a fake serial port that answers like
+//  a hand control and can be told to go silent, or to hang a read.
+//
+//  1. The link watch and the move lock on their own
+//  2. A live link: the driver moves as before
+//  3. The link dies: lost, stopped, locked, no stale position
+//  4. Locked: GoTo, jog, variable rate and guide pulse refused; stops go
+//  5. The link comes back: still locked until STOP; then it moves
+//  6. The watchdog latches the same lock
+//  7. The crash path does not wait for ever on a held serial lock
+// ============================================================
+
+#include "core/NexStarMount.h"
+#include "core/MountLink.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+using namespace raduk::core;
+
+static int g_fail = 0;
+
+static void Check(bool ok, const std::string& what, const std::string& detail = "") {
+    printf("  [%s] %-62s %s\n", ok ? "PASS" : "FAIL", what.c_str(), detail.c_str());
+    if (!ok) g_fail++;
+}
+
+static long long NowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+static bool WaitFor(const std::function<bool()>& f, int ms) {
+    const long long end = NowMs() + ms;
+    while (NowMs() < end) {
+        if (f()) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    return f();
+}
+
+// ── The fake hand control ─────────────────────────────────────
+//
+// Answers 'e' (position), 't' (tracking mode), 'J' (aligned), 'z'
+// (alt-az), 'P' (motion), 'r' (GoTo), 'M' (cancel), 'T' (tracking set),
+// 'L' (slewing?) and 'K' (echo). Dead: takes every write, answers
+// nothing, and a read times out (20 ms here, 500 ms on the real port).
+// hangMs: the next read blocks that long, holding whatever lock the
+// driver holds around it.
+class FakePort : public NexStarTestPort {
+public:
+    std::atomic<bool> dead{false};
+    std::atomic<int>  hangMs{0};
+
+    bool Write(const void* data, DWORD len, DWORD* written) override {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        const std::string cmd((const char*)data, (size_t)len);
+        m_writes.push_back(cmd);
+        *written = len;
+        if (!dead.load()) Answer(cmd);
+        return true;
+    }
+    bool Read(void* data, DWORD len, DWORD* got) override {
+        const int hang = hangMs.exchange(0);
+        if (hang > 0) std::this_thread::sleep_for(std::chrono::milliseconds(hang));
+        DWORD n = 0;
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            while (n < len && !m_rx.empty()) { ((char*)data)[n++] = m_rx.front(); m_rx.pop_front(); }
+        }
+        if (n == 0) std::this_thread::sleep_for(std::chrono::milliseconds(20));   // the timeout
+        *got = n;
+        return true;
+    }
+    void PurgeRx() override { std::lock_guard<std::mutex> lk(m_mutex); m_rx.clear(); }
+
+    std::vector<std::string> Writes() const { std::lock_guard<std::mutex> lk(m_mutex); return m_writes; }
+    size_t Count() const { std::lock_guard<std::mutex> lk(m_mutex); return m_writes.size(); }
+
+private:
+    void Say(const char* s, size_t n) { for (size_t i = 0; i < n; ++i) m_rx.push_back(s[i]); }
+    void Answer(const std::string& c) {
+        switch (c[0]) {
+            case 'e': Say("40000000,10000000#", 18); break;   // RA 6 h, Dec 22.5 deg
+            case 'z': Say("10000000,08000000#", 18); break;
+            case 't': { const char r[2] = { 1, '#' }; Say(r, 2); break; }   // alt-az tracking
+            case 'J': { const char r[2] = { 1, '#' }; Say(r, 2); break; }
+            case 'L': Say("0#", 2); break;
+            case 'K': Say("K#", 2); break;
+            default:  Say("#", 1); break;   // P, r, M, T and the rest: a bare ack
+        }
+    }
+    mutable std::mutex m_mutex;
+    std::deque<char> m_rx;
+    std::vector<std::string> m_writes;
+};
+
+static bool IsMove(const std::string& w) {   // a 'P' with a non-zero rate
+    if (w.size() != 8 || w[0] != 'P') return false;
+    if (w[1] == 2) return w[4] != 0;
+    if (w[1] == 3) return w[4] != 0 || w[5] != 0;
+    return false;
+}
+static bool IsStop(const std::string& w, int axisByte) {
+    return w.size() == 8 && w[0] == 'P' && w[1] == 2 && (unsigned char)w[2] == axisByte && w[4] == 0;
+}
+static int CountFrom(const std::vector<std::string>& w, size_t from, const std::function<bool(const std::string&)>& f) {
+    int n = 0;
+    for (size_t i = from; i < w.size(); ++i) if (f(w[i])) n++;
+    return n;
+}
+
+int main() {
+    printf("\n=== A lost serial link to the mount (debt S5) ===\n");
+
+    // ── 1 ────────────────────────────────────────────────────
+    printf("\n1. The link watch and the move lock on their own\n");
+    {
+        MountLinkWatch w;
+        w.Reset(1000);
+        using E = MountLinkWatch::Edge;
+        Check(w.PollFailed(2000) == E::None && w.PollFailed(3000) == E::None, "two missed position reads are noise");
+        Check(w.Good(3500) == E::None && w.Failures() == 0, "any good reply resets the count");
+        w.PollFailed(4000); w.PollFailed(5000);
+        Check(w.PollFailed(6000) == E::Lost && w.Lost(), "three in a row is a lost link", w.Why());
+        Check(w.PollFailed(7000) == E::None, "said once, not on every miss after");
+        Check(w.Good(8000) == E::Restored && !w.Lost(), "the first good reply after is said once as restored");
+        Check(w.Good(9000) == E::None, "and not again");
+
+        MountLinkWatch s;
+        s.Reset(1000);
+        Check(s.Tick(1000 + MountLinkWatch::kSilentMs) == E::None, "silent for exactly the limit is not lost yet");
+        Check(s.Tick(1001 + MountLinkWatch::kSilentMs) == E::Lost, "silent past it is lost, with no poll failures at all", s.Why());
+        MountLinkWatch z;
+        Check(z.Tick(999999) == E::None, "a watch never reset (never connected) is never lost");
+
+        MoveLock m;
+        Check(!m.Locked() && m.Why().empty(), "unlocked to begin with");
+        Check(m.Latch("the cause") && m.Locked(), "the first latch locks");
+        Check(!m.Latch("a consequence") && m.Why() == "the cause", "a second latch keeps the first reason", m.Why());
+        Check(m.Clear() && !m.Locked() && m.Why().empty(), "cleared");
+        Check(!m.Clear(), "clearing an open lock says it was not locked");
+    }
+
+    FakePort port;
+    NexStarMount mount;
+    std::atomic<bool> beating{true};
+    std::thread heart([&] { while (beating) { mount.Heartbeat(); std::this_thread::sleep_for(std::chrono::milliseconds(100)); } });
+
+    // ── 2 ────────────────────────────────────────────────────
+    printf("\n2. A live link: the driver moves as before\n");
+    {
+        Check(mount.ConnectForTest(&port, 2, 8000), "the driver runs over the fake port");
+        double ra = 0, dec = 0;
+        const bool got = WaitFor([&] { return mount.GetRADec(ra, dec); }, 3000);
+        Check(got && ra > 5.9 && ra < 6.1, "the poll reports the hand control's position", std::to_string(ra) + " h");
+        Check(mount.MoveLockReason().empty() && !mount.LinkLost(), "no lock, link up");
+        size_t from = port.Count();
+        Check(mount.SlewFixed(0, 0, 5), "a jog is accepted");
+        Check(WaitFor([&] { return CountFrom(port.Writes(), from, IsMove) >= 1; }, 2000), "and written to the port");
+        mount.StopSlew(0);
+        Check(WaitFor([&] { return CountFrom(port.Writes(), from, [](const std::string& w) { return IsStop(w, 16); }) >= 1; }, 2000),
+              "its stop is written");
+        Check(mount.GoToRADec(6.0, 20.0), "a GoTo is accepted");
+    }
+
+    // ── 3 ────────────────────────────────────────────────────
+    printf("\n3. The link dies: lost, stopped, locked, no stale position\n");
+    size_t deathAt = 0;
+    {
+        Check(mount.SlewFixed(1, 1, 7), "a jog is running on axis 1 when the cable goes");
+        WaitFor([&] { return CountFrom(port.Writes(), 0, IsMove) >= 2; }, 2000);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));   // its ack back
+        deathAt = port.Count();
+        const long long t0 = NowMs();
+        port.dead = true;
+        const bool locked = WaitFor([&] { return !mount.MoveLockReason().empty(); }, 5000);
+        const long long took = NowMs() - t0;
+        Check(locked, "moves lock within a few polls", std::to_string(took) + " ms: " + mount.MoveLockReason());
+        Check(mount.LinkLost(), "the driver says the link is lost");
+        Check(mount.MoveLockReason().find("stopped answering") != std::string::npos, "the reason says the mount stopped answering");
+        double ra = 0, dec = 0;
+        Check(!mount.GetRADec(ra, dec), "the cached position is no longer reported as current");
+        Check(mount.IsConnected(), "still connected: the app decides about reconnecting, the driver does not");
+
+        // The emergency stop for the running jog: both stops and the
+        // cancel, back to back. They used to take the serial lock three
+        // times, and a poll could land between them.
+        WaitFor([&] { return CountFrom(port.Writes(), deathAt, [](const std::string& w) { return w == "M"; }) >= 1; }, 2000);
+        const auto w = port.Writes();
+        bool together = false;
+        for (size_t i = deathAt; i + 2 < w.size(); ++i)
+            if (IsStop(w[i], 16) && IsStop(w[i + 1], 17) && w[i + 2] == "M") together = true;
+        Check(together, "the running jog was emergency-stopped: both axes and cancel, nothing between");
+    }
+
+    // ── 4 ────────────────────────────────────────────────────
+    printf("\n4. Locked: every move refused, stops still go\n");
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const size_t from = port.Count();
+        Check(!mount.GoToRADec(7.0, 10.0), "GoTo refused");
+        Check(!mount.SlewFixed(0, 0, 5), "fixed-rate jog refused");
+        Check(!mount.SlewVariable(0, 1, 120.0), "variable-rate move refused");
+        Check(!mount.PulseGuide(GuideDirection::East, 200), "guide pulse refused");
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const auto w = port.Writes();
+        Check(CountFrom(w, from, IsMove) == 0, "no move reached the port");
+        Check(CountFrom(w, from, [](const std::string& s) { return !s.empty() && s[0] == 'r'; }) == 0, "no GoTo reached the port");
+        const size_t before = port.Count();
+        mount.StopAll();
+        Check(WaitFor([&] { return CountFrom(port.Writes(), before, [](const std::string& s) { return s == "M"; }) >= 1; }, 2000),
+              "a stop is never refused (cancel GoTo written)");
+        Check(!mount.ClearMoveLock() && !mount.MoveLockReason().empty(), "STOP cannot lift it while the mount is silent");
+    }
+
+    // ── 5 ────────────────────────────────────────────────────
+    printf("\n5. The link comes back: locked until STOP, then it moves\n");
+    {
+        port.dead = false;
+        Check(WaitFor([&] { return !mount.LinkLost(); }, 5000), "the next good poll says the link is back");
+        double ra = 0, dec = 0;
+        Check(WaitFor([&] { return mount.GetRADec(ra, dec); }, 2000), "the position is reported again");
+        Check(!mount.MoveLockReason().empty(), "but moves stay locked: the link coming back is not a person saying go");
+        Check(!mount.SlewFixed(0, 0, 5), "a jog is still refused");
+        Check(mount.ClearMoveLock() && mount.MoveLockReason().empty(), "STOP lifts it now");
+        const size_t from = port.Count();
+        Check(mount.SlewFixed(0, 0, 5), "a jog is accepted again");
+        Check(WaitFor([&] { return CountFrom(port.Writes(), from, IsMove) >= 1; }, 2000), "and written");
+        mount.StopSlew(0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    }
+
+    // ── 6 ────────────────────────────────────────────────────
+    printf("\n6. The watchdog latches the same lock\n");
+    {
+        FakePort p2;
+        NexStarMount m2;
+        Check(m2.ConnectForTest(&p2, 2, 300), "a second driver with a 300 ms watchdog");
+        m2.Heartbeat();
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        Check(m2.MoveLockReason().empty(), "heartbeat fresh: no lock");
+        // No heartbeat: the app has "frozen".
+        Check(WaitFor([&] { return m2.WatchdogFired(); }, 3000), "the watchdog fires when the heartbeat stops");
+        Check(m2.MoveLockReason().find("watchdog") != std::string::npos, "and moves lock, saying why", m2.MoveLockReason());
+        Check(!m2.ClearMoveLock(), "STOP cannot lift it while the app is still frozen");
+        std::atomic<bool> b2{true};
+        std::thread h2([&] { while (b2) { m2.Heartbeat(); std::this_thread::sleep_for(std::chrono::milliseconds(50)); } });
+        Check(WaitFor([&] { return !m2.WatchdogFired(); }, 3000), "the heartbeat comes back and the watchdog resets");
+        Check(!m2.MoveLockReason().empty() && !m2.SlewFixed(0, 0, 5),
+              "moves stay locked: they used to come straight back with the heartbeat");
+        Check(m2.ClearMoveLock() && m2.SlewFixed(0, 0, 5), "STOP lifts it, and a jog is accepted");
+        m2.StopSlew(0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        m2.Disconnect();
+        b2 = false; h2.join();
+    }
+
+    // ── 7 ────────────────────────────────────────────────────
+    printf("\n7. The crash path does not wait for ever on a held serial lock\n");
+    {
+        // A read that hangs for 4 s while holding the serial lock: a
+        // command from another thread, stuck inside the port.
+        port.hangMs = 4000;
+        std::thread stuck([&] { double a = 0, z = 0; mount.GetAltAz(a, z); });
+        std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        const size_t from = port.Count();
+        const long long t0 = NowMs();
+        mount.EmergencyStopFromCrash();
+        const long long took = NowMs() - t0;
+        Check(took < 2000, "the crash-path stop returns without the lock", std::to_string(took) + " ms");
+        const auto w = port.Writes();
+        bool together = false;
+        for (size_t i = from; i + 2 < w.size(); ++i)
+            if (IsStop(w[i], 16) && IsStop(w[i + 1], 17) && w[i + 2] == "M") together = true;
+        Check(together, "and the stops were written anyway");
+        stuck.join();
+    }
+
+    mount.Disconnect();
+    beating = false; heart.join();
+
+    printf("\n%s (%d failure%s)\n", g_fail ? "FAILED" : "all passed", g_fail, g_fail == 1 ? "" : "s");
+    return g_fail ? 1 : 0;
+}

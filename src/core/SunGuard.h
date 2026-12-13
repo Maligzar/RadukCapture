@@ -28,11 +28,16 @@
 //     verdict says so.
 //
 // A solar session (a full-aperture filter fitted, confirmed by the person
-// at the GoTo panel) lifts the guard until the app closes. That decision
-// lives with the caller, not here.
+// at the GoTo panel) lifts the guard. Debt S4: it used to last until the
+// app closed, so a session started at noon still had the guard off that
+// night, with the filter long since off the tube. SolarSession, below,
+// ends it at sunset, after 12 hours when no site is set (so sunset cannot
+// be known), or when the person ends it. Whether to start one stays with
+// the caller.
 // ============================================================
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -196,6 +201,47 @@ public:
 private:
     double m_keepOut, m_rearm;
     bool   m_inside = false;
+};
+
+// Debt S4: a solar session that ends. Before, a plain flag was set at the
+// GoTo panel and nothing ever cleared it but closing the app, and nothing
+// on screen said the guard was off after the one notification faded.
+//
+// Read from any thread (the GoTo guard runs on whichever thread asks for
+// the GoTo, the satellite desk on its own); Start, End and Tick come from
+// the window thread.
+class SolarSession {
+public:
+    // Without a site, sunset cannot be known: a session ends after this.
+    static constexpr double kNoSiteHours = 12.0;
+
+    void Start(double jdNow) {
+        m_startJd.store(jdNow);
+        m_on.store(true);
+    }
+    bool Active() const { return m_on.load(); }
+    double StartedJd() const { return m_startJd.load(); }
+
+    // Ends it now. True when one was running.
+    bool End() { return m_on.exchange(false); }
+
+    // A few times a minute. Returns why it ended, once, or "" while it
+    // runs (or when none is running). siteKnown false: sunAltDeg is unused.
+    std::string Tick(double jdNow, bool siteKnown, double sunAltDeg,
+                     const SunGuardConfig& cfg = {}) {
+        if (!m_on.load()) return {};
+        if (siteKnown) {
+            if (sunAltDeg <= cfg.sunUpAltDeg && End()) return "the Sun has set";
+            return {};
+        }
+        if ((jdNow - m_startJd.load()) * 24.0 >= kNoSiteHours && End())
+            return "12 hours have passed, and with no site set the app cannot tell when the Sun sets";
+        return {};
+    }
+
+private:
+    std::atomic<bool>   m_on{false};
+    std::atomic<double> m_startJd{0.0};
 };
 
 } // namespace raduk::core

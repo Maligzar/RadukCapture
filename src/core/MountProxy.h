@@ -221,6 +221,14 @@ public:
         IMount* b = Backend();
         return b ? b->HandControlWarning() : std::string();
     }
+    std::string MoveLockReason() const override {   // debt S5
+        IMount* b = Backend();
+        return b ? b->MoveLockReason() : std::string();
+    }
+    bool ClearMoveLock() override {
+        IMount* b = Backend();
+        return b ? b->ClearMoveLock() : true;
+    }
     bool SlewVariable(int axis, int direction, double arcsecPerSec) override {
         IMount* b = Backend();
         return b ? b->SlewVariable(axis, direction, arcsecPerSec) : false;

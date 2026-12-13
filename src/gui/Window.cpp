@@ -437,6 +437,11 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             // taking a new letter. The spec asked for F, but F has
             // stepped the focuser since long before this existed and
             // is used far more often.
+            //
+            // Debt S4: Ctrl+Shift+S ends a solar session, so the Sun guard
+            // is back on. Ctrl is checked first: before, Ctrl+Shift+S fell
+            // through to the framing shot.
+            if (shift && ModCtrl()) { if (firstPress && m_onSolarSessionEnd) m_onSolarSessionEnd(); return true; }
             if (shift) { if (firstPress && m_onFramingShot) m_onFramingShot(); }
             else       { if (firstPress && m_onSnapshot)    m_onSnapshot();    }
             return true;

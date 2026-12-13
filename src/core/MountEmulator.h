@@ -180,6 +180,7 @@ public:
     static constexpr int WATCHDOG_TIMEOUT_MS = 8000;
     void Heartbeat() override {} // no-op — no watchdog in emulator
     void EmergencyStop() { CancelGoTo(); StopSlew(0); StopSlew(1); }
+    void EmergencyStopFromCrash() { EmergencyStop(); }   // debt S5: same name as NexStarMount's
 
     // ── Phase 52: closed-loop sky model ────────────────────────
     // The "planet" sits at a fixed sky position; CameraEmulator renders it
