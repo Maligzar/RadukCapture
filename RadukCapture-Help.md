@@ -1510,7 +1510,8 @@ capture. Press `G` if you would rather have it shut.
 What focus follows, through the night. As the tube cools, focus walks;
 this window shows it walk, beside the temperatures that drive it and the
 air that explains the rest. It keeps a point every 10 seconds for 12
-hours, whether it is showing or not.
+hours, whether it is showing or not. The text grows with the window, so
+drag it larger or press `F11` to read it from the scope (174.5).
 
 **The header** is the part to read from across the room. First line: the
 focuser's temperature, the area's air (with where it came from and how
