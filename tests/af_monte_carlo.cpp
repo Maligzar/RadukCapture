@@ -51,10 +51,10 @@
 #include <string>
 #include <vector>
 
-#include "FocusOptics.h"
-#include "FocusRefine.h"
-#include "FocusDirection.h"
-#include "FocusFineFit.h"
+#include "core/FocusOptics.h"
+#include "core/FocusRefine.h"
+#include "core/FocusDirection.h"
+#include "core/FocusFineFit.h"
 
 using namespace raduk::core;
 namespace optics = raduk::core::optics;
