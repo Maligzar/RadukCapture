@@ -3,7 +3,7 @@
 //
 //  A simulated camera, EAF and mount stand in for the gear, so every rig
 //  check runs headless, the way the emulator build's dry run does:
-//    1. The bench's suites, sorted: 26 rig, 23 sky, 8 fault, 3 emulator,
+//    1. The bench's suites, sorted: 26 rig, 24 sky, 8 fault, 3 emulator,
 //       and the rest (168 with this one) logic; every sorted name is one
 //       run-tests.ps1 has, and its count is kBenchSuites.
 //    2. The envelope: jogs that would pass the 2 degree cap are refused,
@@ -215,10 +215,10 @@ int main() {
         } else {
             Check(true, "run-tests.ps1 not found from here: the gate's list not compared");
         }
-        Check(c.rig == 26 && c.sky == 23 && c.fault == 8 && c.emulator == 3,
-              "26 rig, 23 sky, 8 fault, 3 emulator",
+        Check(c.rig == 26 && c.sky == 24 && c.fault == 8 && c.emulator == 3,
+              "26 rig, 24 sky, 8 fault, 3 emulator",
               std::to_string(c.rig) + "/" + std::to_string(c.sky) + "/" + std::to_string(c.fault) + "/" + std::to_string(c.emulator));
-        Check(c.logic == 174 && c.Total() == 234, "with 174 logic suites (rig_check is one), all 234", std::to_string(c.Total()));
+        Check(c.logic == 175 && c.Total() == 236, "with 175 logic suites (rig_check is one), all 236", std::to_string(c.Total()));
         Check(c.live == 19, "19 of them stand behind a live check", std::to_string(c.live));
         Check(rc::KindOf("slew_variable") == rc::Kind::Rig && rc::KindOf("af_controller") == rc::Kind::Sky &&
               rc::KindOf("phase_history_parse_no_such") == rc::Kind::Logic, "a name is sorted, an unknown one is logic");
