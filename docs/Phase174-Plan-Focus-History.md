@@ -1,6 +1,6 @@
 # Phase 174: a focus history that learns
 
-Written 2026-11-22 at the owner's request, imaging through cloud: "a big learning opportunity for my autofocus so I want to make sure that I capture the meta data in a way that I can build a history of focusing so that my autofocuser starts to learn ... maybe we even build a skill, an MCP server, and allow an LLM or SLM to get involved with the auto focusing." Status: 174.0 `WRITTEN` (3.3.54); 174.2 `WRITTEN` (3.3.56); 174.1 `WRITTEN` (3.3.58); 174.3 `WRITTEN` (3.3.59).
+Written 2026-11-22 at the owner's request, imaging through cloud: "a big learning opportunity for my autofocus so I want to make sure that I capture the meta data in a way that I can build a history of focusing so that my autofocuser starts to learn ... maybe we even build a skill, an MCP server, and allow an LLM or SLM to get involved with the auto focusing." Status: 174.0 `WRITTEN` (3.3.54); 174.2 `WRITTEN` (3.3.56); 174.1 `WRITTEN` (3.3.58); 174.3 `WRITTEN` (3.3.59); 174.4 `WRITTEN` (next).
 
 ## The principle
 **The model reads the history and proposes; the deterministic routine focuses; replay judges every proposal against real sweeps before it reaches the sky.**
@@ -99,6 +99,20 @@ claude mcp add focus-history -- python tools/focus_mcp.py --history <logs>\focus
 
 It connects to Claude Code, or to Leoben's existing MCP tool loop and local Ollama model, so an SLM can work on the history on the capture PC. Optionally, and later: a refocus advisor that suggests "refocus now", with its reason, as a notice. It is never an actuator.
 
+## 174.4: watching it (`WRITTEN`, next)
+
+The owner, 2026-12-12: "As the temp changes, focus needs to adjust. Seeing this as a graphical line would help us establish telemetry between focus settings, temp, humidity, cloud conditions." The `Shift+T` window becomes **Focus and temperature** (`gui/TemperatureWindow.h`, drawing from the pure `core/FocusEnv.h`):
+
+- One time axis, a point every 10 s for 12 h: focus position with AF and keeper marks; the focuser, the area's air and dew point (weather source), the camera (dim) and up to two plugged-in temperatures; humidity and cloud.
+- Focus against the focuser's temperature with the model's line, each night shifted onto the latest night's offset (`BuildScatter`), and where focus is now.
+- A header with tube minus air, the dew margin, the focuser's trend over an hour (`RateCPerHour`; whole degrees make it coarse) and the shift the model puts on the temperature change since the last autofocus.
+- Each sweep's conditions gain `area_air_c`, `area_dew_point_c`, `area_humidity_pct`, `area_cloud_pct`, `weather_source`, `weather_age_s`, `tube_minus_air_c`, `focuser_rate_c_per_h`: the paired samples a lagged or tube-minus-air model would need. The model still fits the focuser's reading only.
+- `telemetry.db` schema 6: `area_air` and `area_dew_point` rows in `temperature` (source the weather source), and `env_sample` (humidity, cloud, wind, focuser position, once a minute). A dew heater controller is one more `temperature` sensor name. The SER record planned as schema 6 in the roadmap becomes 7.
+- A closed device and the EAF's -273 are gaps (they plotted as 0 C), on the preview's trace too.
+
+Not done, on purpose: humidity and cloud are not model inputs, and no lag model is fitted until the paired samples exist.
+
 ## Owes
 - **174.0:** one night's file read back. Check that the sweep lines carry the coarse curve and the followups catch a hand correction.
 - **174.1 to 174.3:** as above.
+- **174.4:** a night on StarMachine with the window open: the lanes fill, AF marks land where the sweeps ran, the air and dew point arrive from the weather source, and the header's "since autofocus" matches the log's `[FOCUSTEMP]`.

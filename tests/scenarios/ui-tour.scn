@@ -74,6 +74,12 @@ press  AI
 wait   3
 shot   helpai
 fit    helpai
+# Phase 174.4: focus, temperatures, humidity and cloud on one time axis.
+# Last of the windows, so it has a few minutes of readings to draw.
+press  TEMPERATURE:SHOW
+wait   3
+shot   temperature
+fit    temperature
 
 # Everything again, in night vision.
 key    N

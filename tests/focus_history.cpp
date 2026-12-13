@@ -42,6 +42,8 @@ int main() {
     CHECK(line.find("\"peak_back\":[49,53,55]") != std::string::npos);
     CHECK(line.find("\\\"faded\\\"") != std::string::npos);          // quotes escaped
     CHECK(line.find("\"alt_deg\":null") != std::string::npos);        // unknown is null, not 0
+    // Phase 174.4: the area's weather and the tube's state ride with the sweep; absent is null.
+    CHECK(line.find("\"area_air_c\":null") != std::string::npos && line.find("\"tube_minus_air_c\":null") != std::string::npos);
     CHECK(line.find("\"out_back_ratio\":3.11") != std::string::npos);
 
     // 2. The followup: the owner moves the focuser by hand and rests twice.

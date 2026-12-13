@@ -1,6 +1,10 @@
 // focus_temp_model: Phase 174.1. Settled focus against focuser temperature,
 // fitted robustly per target and filter, trusted only on enough data.
+// Phase 174.4: and what the Focus and temperature window draws from it
+// (core/FocusEnv.h), section 10, kept in this suite because the scatter
+// is the model's own points and line.
 #include "core/FocusTempModel.h"
+#include "core/FocusEnv.h"
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -142,6 +146,103 @@ int main() {
         CHECK(EmulatorSweep("", 18.3, 22.4) && !EmulatorSweep("", 18.0, 22.4) && !EmulatorSweep("hardware", 18.3, 22.4));
         // The EAF's "cannot read" value is no temperature.
         CHECK(PointsFromHistory(Pair("x", 1, "Mars", "", "-273", 5, 5)).empty());
+    }
+
+
+    // 10. Focus and temperature window (core/FocusEnv.h).
+    {
+        namespace fe = raduk::core::focusenv;
+        // A closed device, the EAF's hand-move -273 and nonsense are gaps, not 0 C.
+        CHECK(std::isnan(fe::CleanC(0.0, false)) && std::isnan(fe::CleanC(-273.0)) &&
+              std::isnan(fe::CleanC(NAN)) && fe::CleanC(9.0) == 9.0 && fe::CleanC(-12.5) == -12.5);
+
+        // One point kept every 10 s; Now() is always the newest; the cap holds.
+        fe::History hist(10000, 6);
+        fe::Sample s;
+        int kept = 0;
+        for (int i = 0; i < 40; ++i) {          // 2 Hz for 20 s
+            s.unixMs = 1000000 + i * 500; s.focC = 10.0;
+            kept += hist.Push(s) ? 1 : 0;
+        }
+        CHECK(kept == 2 && hist.Points().size() == 2 && hist.Now().unixMs == 1000000 + 39 * 500);
+        for (int i = 0; i < 20; ++i) { s.unixMs = 1030000 + i * 10000; hist.Push(s); }
+        CHECK(hist.Points().size() == 6);
+        // A marker older than the oldest point falls away with it.
+        hist.Mark({hist.Points().front().unixMs - 1, fe::MarkKind::Sweep, 1, 2, true, 10.0});
+        s.unixMs += 10000; hist.Push(s);
+        CHECK(hist.Markers().empty());
+        // The clock going back starts again rather than drawing backwards.
+        s.unixMs = 10; hist.Push(s);
+        CHECK(hist.Points().size() == 1);
+
+        // Ranges: finite values only, a floor that centres a flat line.
+        const fe::Range r1 = fe::RangeOf({9.0, NAN, 9.0, 9.0}, 2.0);
+        CHECK(r1.Valid() && std::fabs(r1.lo - 8.0) < 1e-9 && std::fabs(r1.hi - 10.0) < 1e-9);
+        CHECK(!fe::RangeOf({NAN, NAN}, 2.0).Valid());
+        const fe::Range r2 = fe::RangeOf({0.0, 100.0}, 2.0);
+        CHECK(r2.lo < 0.0 && r2.hi > 100.0);
+
+        // Trend: -3 C/h read in whole degrees comes out near -3 over the
+        // hour's window; a flat hour reads 0; under half the window, nothing.
+        fe::History th(10000, 4320);
+        for (int i = 0; i <= 720; ++i) {          // two hours
+            fe::Sample t; t.unixMs = 5000000 + (int64_t)i * 10000;
+            t.focC = std::round(15.2 - i * 30.0 / 3600.0);   // -3 C/h, whole degrees
+            th.Push(t);
+        }
+        const double rate = fe::RateCPerHour(th.Points(), &fe::Sample::focC);
+        std::printf("  focus env: whole-degree -3.0 C/h reads %.2f C/h\n", rate);
+        CHECK(std::fabs(rate + 3.0) < 0.6);
+        fe::History flat(10000, 4320);
+        for (int i = 0; i <= 400; ++i) { fe::Sample t; t.unixMs = i * 10000LL; t.focC = 9.0; flat.Push(t); }
+        CHECK(std::fabs(fe::RateCPerHour(flat.Points(), &fe::Sample::focC)) < 1e-9);
+        fe::History shortH(10000, 4320);
+        for (int i = 0; i < 60; ++i) { fe::Sample t; t.unixMs = i * 10000LL; t.focC = 10.0 - i * 0.01; shortH.Push(t); }
+        CHECK(std::isnan(fe::RateCPerHour(shortH.Points(), &fe::Sample::focC)));   // 10 min of an hour's window
+
+        // Scatter: two nights thousands of steps apart, -100 steps/C, both
+        // land on the latest night's line once shifted.
+        std::string sh;
+        int q = 0;
+        auto sp = [&](long long unix, const char* t, int settled) {
+            char id[32]; std::snprintf(id, sizeof(id), "q%d", ++q);
+            sh += Pair(id, unix, "Mars", "UV/IR cut", t, settled, settled);
+        };
+        sp(night1, "14", 160000); sp(night1 + 3600, "12", 160200); sp(night1 + 7200, "11", 160300);
+        sp(night2, "13", 150100); sp(night2 + 3600, "11", 150300); sp(night2 + 7200, "10", 150400);
+        const auto mp = PointsFromHistory(sh);
+        const Fit mf = FitPoints(KeyOf("Mars", "UV/IR cut"), mp);
+        const fe::Scatter sc = fe::BuildScatter(mp, mf);
+        CHECK(sc.line && sc.pts.size() == 6 && sc.night == mf.latestNight);
+        double worst = 0.0;
+        for (const auto& p : sc.pts) worst = std::max(worst, std::fabs(p.pos - mf.Predict(p.tempC)));
+        CHECK(worst < 1.0);
+        CHECK(sc.pts[0].paired && !sc.pts[0].latest && sc.pts[5].latest);
+        CHECK(mf.confident && fe::NightText(mf.latestNight) == "2026-11-22");   // NightOf: UTC less 12 h
+        // No slope: the latest night as it was, and why.
+        const auto jp1 = PointsFromHistory(Pair("z1", night1, "Mars", "UV/IR cut", "10", 5, 152649));
+        const fe::Scatter sn = fe::BuildScatter(jp1, FitPoints(KeyOf("Mars", "UV/IR cut"), jp1));
+        CHECK(!sn.line && sn.pts.size() == 1 && sn.caption.find(L"No line yet") == 0);
+
+        // Header: the shift since autofocus, flagged while the model is not trusted.
+        fe::History hh;
+        fe::Sample a; a.unixMs = 1000; a.focC = 10.0; a.focPos = 152649; a.airC = 8.5; a.dewC = 2.0;
+        a.humPct = 64; a.cloudPct = 5;
+        hh.Push(a);
+        hh.Mark({1000, fe::MarkKind::Sweep, 152600, 152649, true, 10.0});
+        a.unixMs = 600000; a.focC = 9.0; hh.Push(a);
+        const std::wstring air = fe::HeaderAir(hh.Now(), {"internal", 240, ""});
+        const std::wstring foc = fe::HeaderFocus(hh, &mf);
+        CHECK(air.find(L"Tube-air +0.5") != std::wstring::npos && air.find(L"internal, 4 min") != std::wstring::npos);
+        CHECK(air.find(L"RH 64%") != std::wstring::npos && air.find(L"°F") != std::wstring::npos);
+        CHECK(foc.find(L"Since autofocus -1.0") != std::wstring::npos && foc.find(L"+100 steps") != std::wstring::npos);
+        CHECK(foc.find(L"not trusted") == std::wstring::npos);   // mf is confident
+        std::vector<Point> onePts;                // the first night alone: a slope, not trusted
+        for (const auto& p : mp) if (p.night == mp.front().night) onePts.push_back(p);
+        const Fit oneFit = FitPoints(KeyOf("Mars", "UV/IR cut"), onePts);
+        CHECK(oneFit.ok && !oneFit.confident && fe::HeaderFocus(hh, &oneFit).find(L"not trusted") != std::wstring::npos);
+        const std::wstring noWx = fe::HeaderAir(fe::Sample{}, {"", -1, "offline"});
+        CHECK(noWx.find(L"Air -- (offline)") != std::wstring::npos);
     }
 
     std::printf("focus_temp_model: %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);

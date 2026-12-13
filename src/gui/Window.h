@@ -138,7 +138,7 @@ public:
     void SetHistogramToggleHandler(std::function<void()> h) { m_onHistogramToggle = h; }
     // Shift+Q — the stand-alone sharpness window.
     void SetSharpnessToggleHandler(std::function<void()> h) { m_onSharpnessToggle = h; }
-    // Shift+T — the stand-alone temperature window.
+    // Shift+T — the Focus and temperature window (phase 174.4).
     void SetTemperatureToggleHandler(std::function<void()> h) { m_onTemperatureToggle = h; }
     // U — everything drawn over the viewfinder except the reticle.
     void SetOverlayToggleHandler(std::function<void()> h) { m_onOverlayToggle = h; }

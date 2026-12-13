@@ -264,12 +264,30 @@ inline Record MountCmdRow(const char* cmd, int cmdLen, const char* resp, int res
     return r;
 }
 
-// sensor: "focuser", "camera".
-inline Record TemperatureRow(const std::string& sensor, double celsius, long long tUtcMs, long long sessionId) {
+// sensor: "focuser", "camera"; phase 174.4: "area_air", "area_dew_point"
+// (source: the weather source, "internal" or "leoben"). A temperature
+// plugged in later is one more name ("dew_controller_air", source the
+// device), so nothing about the table changes for it.
+inline Record TemperatureRow(const std::string& sensor, double celsius, long long tUtcMs, long long sessionId,
+                             const std::string& source = "app") {
     Record r;
     r.table = "temperature";
     r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
-     .Set("sensor", Value::T(sensor)).Set("celsius", Value::R(celsius)).Set("source", Value::T("app"));
+     .Set("sensor", Value::T(sensor)).Set("celsius", Value::R(celsius)).Set("source", Value::T(source));
+    return r;
+}
+
+// Phase 174.4: anything else measured over the night that focus is read
+// against, one value a row: "humidity_pct", "cloud_pct", "wind_ms" (from
+// the weather source) and "focuser_pos" (steps, from the app). A new
+// quantity is a new name, not a new table.
+inline Record EnvSampleRow(const std::string& quantity, double value, const std::string& unit,
+                           long long tUtcMs, long long sessionId, const std::string& source) {
+    Record r;
+    r.table = "env_sample";
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("quantity", Value::T(quantity)).Set("value", Value::R(value))
+     .Set("unit", Value::T(unit)).Set("source", Value::T(source));
     return r;
 }
 

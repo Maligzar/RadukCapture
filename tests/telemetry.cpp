@@ -391,6 +391,12 @@ int main() {
         Check(InsertSql(MountCmdRow(bin, 4, nullptr, 0, false, 500, 9, 1)).find("'P', '02 10 24', NULL, 500, 1") != std::string::npos,
               "binary slew command, timed out");
         Check(InsertSql(TemperatureRow("focuser", 3.25, 9, 1)).find("'focuser', 3.25") != std::string::npos, "temperature row");
+        // Phase 174.4: the area's air from the weather source, and env_sample.
+        Check(InsertSql(TemperatureRow("area_air", 7.5, 9, 1, "internal")).find("'area_air', 7.5, 'internal'") != std::string::npos,
+              "area temperature row carries its source");
+        Check(InsertSql(EnvSampleRow("humidity_pct", 64.0, "%", 9, 1, "leoben")).find("INSERT INTO env_sample") != std::string::npos &&
+              InsertSql(EnvSampleRow("humidity_pct", 64.0, "%", 9, 1, "leoben")).find("'humidity_pct', 64, '%', 'leoben'") != std::string::npos,
+              "env_sample row");
     }
 
     // 16 ─ mount command filter

@@ -159,6 +159,7 @@
 #include "app/DarkRunController.h"  // Phase 173
 #include "core/FocusHistory.h"       // Phase 174.0
 #include "core/FocusTempModel.h"     // Phase 174.1
+#include "core/FocusEnv.h"           // Phase 174.4
 #include "core/ScreenRotation.h"     // screen-burn rotation
 #include "core/GoToMiss.h"           // a GoTo that put nothing in the frame (2026-11-24)
 #include "core/TrackingConfirm.h"
@@ -6476,6 +6477,27 @@ static int RunApp(bool useEmulator) {
         if (FILE* f = fopen(path.c_str(), "ab")) { fputs(line.c_str(), f); fputc('\n', f); fclose(f); }
         else Log("[FOCUSHIST] could not write %s\n", path.c_str());
     };
+    auto readFocusHistory = []() {
+        std::string text;
+        std::lock_guard<std::mutex> lk(focusFileMx);
+        const std::string path = raduk::core::Paths::Logs() + "\\focus_history.jsonl";
+        if (FILE* hf = fopen(path.c_str(), "rb")) {
+            char buf[65536]; size_t n;
+            while ((n = fread(buf, 1, sizeof(buf), hf)) > 0) text.append(buf, n);
+            fclose(hf);
+        }
+        return text;
+    };
+    // Phase 174.4: the Focus and temperature window's right-hand chart, for
+    // the target and filter in use. On a change of either, and after each
+    // sweep is written; the autofocus thread and the readout loop both call it.
+    auto refreshFocusModel = [&](const std::string& target, const std::string& filter) {
+        namespace ft = raduk::core::focustemp;
+        const auto pts = ft::PointsFromHistory(readFocusHistory());
+        const ft::Fit f = ft::FitPoints(ft::KeyOf(target, filter), pts);
+        tempWindow.SetModel(target.empty() ? std::string() : target + (filter.empty() ? "" : ", " + filter),
+                            f, raduk::core::focusenv::BuildScatter(pts, f));
+    };
     autofocus.SetOnComplete([&](raduk::core::AFResult result) {
         // Phase 155.4: every autofocus result, on the sweep's own thread.
         {
@@ -6582,6 +6604,17 @@ static int RunApp(bool useEmulator) {
                     tel::Emit(tel::FocusDecisionRow(fd, tMs, tel::SessionId()));
                 }
             }
+            // Phase 174.4: on the Focus and temperature window, where it happened.
+            {
+                raduk::core::focusenv::Marker mk;
+                mk.unixMs = (int64_t)sw.unixSec * 1000;
+                mk.kind = autofocus.LastKeep().ran ? raduk::core::focusenv::MarkKind::Keep
+                                                   : raduk::core::focusenv::MarkKind::Sweep;
+                mk.from = result.startPosition; mk.to = result.bestPosition;
+                mk.ok = result.success; mk.focC = sw.at.focuserTempC;
+                tempWindow.AddMarker(mk);
+                refreshFocusModel(sw.at.target, sw.at.filter);
+            }
             { std::lock_guard<std::mutex> lk(focusCtx.mx); focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition); }
             Log("[FOCUSHIST] sweep %s written (%s, %d -> %d)\n", sw.id.c_str(),
                 result.success ? "ok" : "failed", result.startPosition, result.bestPosition);
@@ -6589,16 +6622,7 @@ static int RunApp(bool useEmulator) {
             // what the sweep found. Logged only; nothing acts on it yet.
             if (std::isfinite(sw.at.focuserTempC)) {
                 namespace ft = raduk::core::focustemp;
-                std::string text;
-                {
-                    std::lock_guard<std::mutex> lk(focusFileMx);
-                    const std::string path = raduk::core::Paths::Logs() + "\\focus_history.jsonl";
-                    if (FILE* hf = fopen(path.c_str(), "rb")) {
-                        char buf[65536]; size_t n;
-                        while ((n = fread(buf, 1, sizeof(buf), hf)) > 0) text.append(buf, n);
-                        fclose(hf);
-                    }
-                }
+                const std::string text = readFocusHistory();
                 const ft::Fit tf = ft::FitPoints(ft::KeyOf(sw.at.target, sw.at.filter), ft::PointsFromHistory(text));
                 // 2026-12-12: the line is per night (an SCT's absolute focus moves
                 // between nights), so a position is predicted only from tonight's points.
@@ -11535,6 +11559,7 @@ static int RunApp(bool useEmulator) {
             }
             if (a.arg == "SKYRUN:SHOW") { skyRunWindow.Show(); break; }
             if (a.arg == "WEATHER:SHOW") { weatherWindow.Show(); break; }
+            if (a.arg == "TEMPERATURE:SHOW") { tempWindow.Show(); break; }   // phase 174.4
             if (a.arg.rfind("WEATHER:", 0) == 0) {
                 if (!weatherWindow.ScenarioPress(a.arg.substr(8)))
                     g_scenario->ActionFailed("the weather window's '" + a.arg.substr(8) + "' is not available now");
@@ -12917,17 +12942,52 @@ static int RunApp(bool useEmulator) {
         if (std::chrono::duration_cast<std::chrono::milliseconds>(
                 now - lastReadout).count() > 500) {
 
+            // Phase 174.4: the area's weather for this loop, read every 30 s
+            // (the sources themselves fetch every few minutes). The Focus and
+            // temperature window, telemetry and the sweep's conditions all
+            // take it from here.
+            namespace fe = raduk::core::focusenv;
+            static wx::SiteWeather areaWx;
+            {
+                static int64_t areaWxNext = 0;
+                const int64_t nowU = (int64_t)std::time(nullptr);
+                if (nowU >= areaWxNext) { areaWx = weatherNow(nowU); areaWxNext = nowU + 30; }
+            }
+            auto wxVal = [](const wx::Opt& o) { return o ? *o : (double)NAN; };
+            const double focCNow = fe::CleanC(focuser.IsOpen() ? (double)focuser.GetTemperature() : NAN, focuser.IsOpen());
+            const double camCNow = fe::CleanC(cam.IsOpen() ? (double)cam.GetTemperatureC() : NAN, cam.IsOpen());
+            int readoutFocPos = 0;
+            bool readoutFocPosOk = false;   // the recovery check's read, below; the panel reuses it
+
             // Phase 196.1: the focuser's and the camera's temperature once a
             // minute, the curve focus is fitted against (not only the value
             // at each sweep). Nothing when the emulator runs: no sink.
+            // Phase 174.4: and the area's air and dew point in the same table
+            // (sensor "area_air", "area_dew_point", source = the weather
+            // source), so tube-minus-air and the dew margin can be read back
+            // over a night; humidity, cloud, wind and the focuser's position
+            // go to env_sample. A temperature plugged in later (the dew
+            // heater controller) is one more sensor name here.
             {
                 static tel::Every tempEvery(60000);
                 const long long nowMs = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
                     now.time_since_epoch()).count();
                 if (telemetryStore && tempEvery.Due(nowMs)) {
                     const long long t = tel::UtcMsNow();
-                    if (focuser.IsOpen()) tel::Emit(tel::TemperatureRow("focuser", focuser.GetTemperature(), t, tel::SessionId()));
-                    if (cam.IsOpen())     tel::Emit(tel::TemperatureRow("camera", cam.GetTemperatureC(), t, tel::SessionId()));
+                    const long long sid = tel::SessionId();
+                    if (std::isfinite(focCNow)) tel::Emit(tel::TemperatureRow("focuser", focCNow, t, sid));
+                    if (std::isfinite(camCNow)) tel::Emit(tel::TemperatureRow("camera", camCNow, t, sid));
+                    if (areaWx.fresh) {
+                        const std::string src = areaWx.source;
+                        if (areaWx.tempC)      tel::Emit(tel::TemperatureRow("area_air", *areaWx.tempC, t, sid, src));
+                        if (areaWx.dewPointC)  tel::Emit(tel::TemperatureRow("area_dew_point", *areaWx.dewPointC, t, sid, src));
+                        if (areaWx.humidityPct) tel::Emit(tel::EnvSampleRow("humidity_pct", *areaWx.humidityPct, "%", t, sid, src));
+                        if (areaWx.cloudPct)   tel::Emit(tel::EnvSampleRow("cloud_pct", *areaWx.cloudPct, "%", t, sid, src));
+                        if (areaWx.windMs)     tel::Emit(tel::EnvSampleRow("wind_ms", *areaWx.windMs, "m/s", t, sid, src));
+                    }
+                    int fp = 0;
+                    if (focuser.IsOpen() && focuser.TryGetPosition(fp))
+                        tel::Emit(tel::EnvSampleRow("focuser_pos", (double)fp, "steps", t, sid, "app"));
                 }
             }
 
@@ -13223,7 +13283,9 @@ static int RunApp(bool useEmulator) {
                     bool tryNow = false;
                     if (focuser.IsOpen()) {
                         int fp = 0;
-                        tryNow = focuserRecovery.OnRead(focuser.TryGetPosition(fp), nowS);
+                        readoutFocPosOk = focuser.TryGetPosition(fp);
+                        if (readoutFocPosOk) readoutFocPos = fp;
+                        tryNow = focuserRecovery.OnRead(readoutFocPosOk, nowS);
                     } else if (focuserLost) {
                         tryNow = focuserRecovery.OnRead(false, nowS);
                     }
@@ -13732,10 +13794,35 @@ static int RunApp(bool useEmulator) {
             }
 
             // ── FC-style temperature chart sample ─────────────
-            float camT = cam.IsOpen()     ? cam.GetTemperatureC()        : 0.0f;
-            float focT = focuser.IsOpen() ? focuser.GetTemperature() : 0.0f;
-            preview.PushTempSample(camT, focT);
-            tempWindow.Push(camT, focT);
+            // Phase 174.4: a closed device (and the EAF's -273 while its motor
+            // is turned by hand) is a gap now; it plotted as 0 C. The Focus and
+            // temperature window gets the whole reading.
+            preview.PushTempSample((float)camCNow, (float)focCNow);
+            {
+                fe::Sample es;
+                es.unixMs = (int64_t)std::time(nullptr) * 1000;
+                if (focuser.IsOpen() && readoutFocPosOk) es.focPos = readoutFocPos;
+                es.focC = focCNow; es.camC = camCNow;
+                if (areaWx.fresh) {
+                    es.airC = wxVal(areaWx.tempC); es.dewC = wxVal(areaWx.dewPointC);
+                    es.humPct = wxVal(areaWx.humidityPct); es.cloudPct = wxVal(areaWx.cloudPct);
+                }
+                fe::WeatherNote wn;
+                if (areaWx.fresh) {
+                    wn.source = areaWx.source;
+                    wn.ageS = areaWx.fetchedUnix > 0 ? (int64_t)std::time(nullptr) - areaWx.fetchedUnix : -1;
+                } else {
+                    wn.state = areaWx.configured ? areaWx.state : "weather off";
+                }
+                tempWindow.PushNow(es, wn, areaWx.dewRisk);
+                // The right-hand chart follows the target and filter in use.
+                static std::string modelKey = "\x01";
+                const std::string tgt = targetNow(), flt = raduk::core::RigConfig::Get().filterName;
+                if (tgt + "|" + flt != modelKey) {
+                    modelKey = tgt + "|" + flt;
+                    refreshFocusModel(tgt, flt);
+                }
+            }
 
             // ── FC-style status bars ───────────────────────────
             {
@@ -14443,11 +14530,22 @@ static int RunApp(bool useEmulator) {
                         c.exposureMs = cam.IsOpen() ? cam.GetControlValue(ControlId::ExposureUs) / 1000.0 : NAN;
                         c.gain = cam.IsOpen() ? (double)cam.GetControlValue(ControlId::Gain) : NAN;
                         c.width = roiWidth; c.height = roiHeight; c.bitDepth = roiBits;
-                        c.focuserTempC = focuser.IsOpen() ? (double)focuser.GetTemperature() : NAN;
-                        c.sensorTempC = cam.IsOpen() ? (double)cam.GetTemperatureC() : NAN;
+                        c.focuserTempC = focCNow;   // phase 174.4: no reading is NaN, never -273
+                        c.sensorTempC = camCNow;
                         c.altDeg = (double)g_focusAltDeg.load();
                         c.seeing = lastAnalysis.valid ? (double)lastAnalysis.seeingScore : NAN;
                         c.sharpnessPct = lastAnalysis.valid ? (double)lastAnalysis.sharpnessPct : NAN;
+                        // Phase 174.4: the air around the scope, paired with
+                        // the sweep, and how settled the tube was.
+                        c.areaAirC = areaWx.fresh ? wxVal(areaWx.tempC) : NAN;
+                        c.areaDewPointC = areaWx.fresh ? wxVal(areaWx.dewPointC) : NAN;
+                        c.areaHumidityPct = areaWx.fresh ? wxVal(areaWx.humidityPct) : NAN;
+                        c.areaCloudPct = areaWx.fresh ? wxVal(areaWx.cloudPct) : NAN;
+                        c.weatherSource = areaWx.fresh ? areaWx.source : "";
+                        c.weatherAgeS = (areaWx.fresh && areaWx.fetchedUnix > 0)
+                                            ? (double)((int64_t)std::time(nullptr) - areaWx.fetchedUnix) : NAN;
+                        c.tubeMinusAirC = c.focuserTempC - c.areaAirC;
+                        c.focuserRateCPerH = tempWindow.FocuserRateCPerHour();
 #ifdef RADUK_EMULATOR
                         c.rig = "emulator";   // same focus_history.jsonl: the model leaves these out
 #else
