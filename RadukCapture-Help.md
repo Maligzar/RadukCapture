@@ -3776,7 +3776,7 @@ are drawn rather than made of controls.
 ### MOON MAP
 
 - `moon.view` **The Moon map**: tonight's Moon, lit by tonight's Sun, with the project's sections over it. Scroll to zoom, drag to pan, Home shows the whole Moon. More: Toolbar (top strip)
-- `moon.section` **A section**: green is captured, an amber outline is wanted and in sunlight now. Click to pick it for GOTO, MARK or CLEAR. More: Toolbar (top strip)
+- `moon.section` **A section**: green is captured, yellow is focused on and not yet captured, an amber outline is wanted and in sunlight now. Click to pick it for GOTO, MARK or CLEAR. More: Toolbar (top strip)
 - `moon.goto` **GOTO**: slews to the picked section; the next RECORD is filed under it. More: Toolbar (top strip)
 - `moon.mark` **MARK**: counts the picked section as captured, for one you recorded some other way. More: Toolbar (top strip)
 - `moon.clear` **CLEAR**: forgets the picked section's capture, for a poor recording. More: Toolbar (top strip)
@@ -3784,6 +3784,7 @@ are drawn rather than made of controls.
 - `moon.new` **NEW PROJECT**: starts a new map named for the date; the current one goes to the archive. More: Toolbar (top strip)
 - `moon.archive` **Archive arrows**: look through earlier maps. An archived map can only be looked at. More: Toolbar (top strip)
 - `moon.back` **BACK**: returns from the archive to the map you are working on. More: Toolbar (top strip)
+- `moon.rebuild` **REBUILD**: puts a map back together from where each Moon recording in the capture folder was pointed, as a new map in the archive. More: Toolbar (top strip)
 - `moon.new_confirm` **START NEW MAP**: archives the current map and starts a new one. More: Toolbar (top strip)
 - `moon.new_cancel` **KEEP GOING**: keeps the current map. More: Toolbar (top strip)
 
@@ -3884,6 +3885,27 @@ job.
   with no lit surface in it (cloud, empty sky) makes no picture, and the
   cell stays plain green. An amber outline is wanted and wholly in sunlight now. Unlit or past the limb
   tonight: another night will reach it.
+- **Yellow and green rings: where you focused and what you recorded.**
+  While the Moon is in frame and the focuser moves (by hand or AUTO FOCUS),
+  the map marks that part of the Moon yellow: a ring the size of the
+  frame's short side, the newest one filled, and a section under it turns
+  yellow. Record there and the ring turns green, and every section the
+  frame held whole is captured. Green always wins over yellow. Where the
+  ring is drawn is where the mount says it pointed; nothing reads the
+  picture, so a pointing error moves it (clear-night item 103).
+- **Where each recording was, in its companion file.** Every Moon
+  recording's `_observation.txt` (and `telemetry.db`) carries `moon_*`
+  lines: the time, the selenographic centre (`moon_centre_lat_deg`,
+  `moon_centre_lon_deg`), a 24-point ring of what the frame covered
+  (`moon_polygon`), the frame size and plate scale, libration, where the
+  Sun was and how much of the Moon was lit, and the section.
+  `moon_pointing_source = mount` says the place is the mount's, not
+  measured from the picture.
+- **REBUILD** (top of the map, or `moonmap rebuild <folder>` from Dash)
+  reads every `_observation.txt` under the capture folder and saves a new
+  map named `Rebuilt <date>` in the archive, coloured from those files
+  alone. Use it to get a map back, or to make one from recordings you made
+  before a project existed.
 - **Zoom:** the mouse wheel zooms about the pointer, up to 8 times, a drag
   pans, and Home (or 0) shows the whole Moon again.
 - **A section's name** counts from the disc's centre: `NE-A1` touches the
