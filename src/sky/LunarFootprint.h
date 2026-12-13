@@ -64,7 +64,9 @@ namespace raduk::sky {
 inline constexpr int LUNAR_FOOTPRINT_POINTS = 24;
 
 // Equator of date from J2000: DateToJ2000 undone, rotation by rotation.
-inline LVec J2000ToDate(const LVec& v, double jdTd) {
+// Ephemeris.h has the same as J2000ToDate; named apart so this header
+// stands alone and both can be included together.
+inline LVec FootprintJ2000ToDate(const LVec& v, double jdTd) {
     const double T = CenturiesFromJ2000(jdTd);
     const double AS = DegToRad(1.0 / 3600.0);
     const double zeta  = (2306.2181*T + 0.30188*T*T + 0.017998*T*T*T) * AS;
@@ -182,7 +184,7 @@ inline LunarFootprint FootprintAt(double jdUt, const LunarObserver& obs,
     f.centreNorthArcmin = pj.Dot(north) * ARCSEC_PER_RAD / 60.0;
 
     LVec n;
-    f.onDisc = LineOfSightToSurface(v, J2000ToDate(pj, v.jdTd).Unit(), n);
+    f.onDisc = LineOfSightToSurface(v, FootprintJ2000ToDate(pj, v.jdTd).Unit(), n);
     NormalToSelenographic(v, n, f.centreLatDeg, f.centreLonDeg);
     f.sunAltDeg = SafeAsinDeg(n.Dot(v.sunDir));
 
@@ -194,7 +196,7 @@ inline LunarFootprint FootprintAt(double jdUt, const LunarObserver& obs,
         const double a = 2.0 * 3.14159265358979323846 * i / LUNAR_FOOTPRINT_POINTS;
         const LVec d = (pj * std::cos(r) + (pn * std::cos(a) + pe * std::sin(a)) * std::sin(r)).Unit();
         LVec e;
-        if (!LineOfSightToSurface(v, J2000ToDate(d, v.jdTd).Unit(), e)) ++f.limbPoints;
+        if (!LineOfSightToSurface(v, FootprintJ2000ToDate(d, v.jdTd).Unit(), e)) ++f.limbPoints;
         double lat = 0.0, lon = 0.0;
         NormalToSelenographic(v, e, lat, lon);
         f.edge.push_back({lat, lon});

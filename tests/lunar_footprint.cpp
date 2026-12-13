@@ -50,7 +50,7 @@ int main() {
     printf("\n1. Precession there and back\n");
     {
         const LVec a = RaDecToVec(5.5, 22.0);
-        const LVec b = DateToJ2000(J2000ToDate(a, v.jdTd), v.jdTd);
+        const LVec b = DateToJ2000(FootprintJ2000ToDate(a, v.jdTd), v.jdTd);
         Check((a - b).Len() < 1e-12, "J2000 to date and back is the same vector", N((a - b).Len() * ARCSEC_PER_RAD) + "\"");
     }
 
