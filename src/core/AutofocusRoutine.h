@@ -53,15 +53,21 @@
 #include "FocusCalibration.h"   // phase 161.3
 #include "FocusTrim.h"          // 2026-12-06: RUNS trims, never sweeps
 #include "FocusRefine.h"        // phase 198: REFINE, the keeper, the sweep guards
+#include "FocusFineFit.h"       // 2026-12-13: batches, the asymmetric fit, the three-part error
 
 namespace raduk::core {
 
 // ── Scan parameters ───────────────────────────────────────────
 // These are tuned for the ZWO EAF + Celestron 8SE at f/10.
-// The 8SE has ~2000 steps/mm of focus travel at this f-ratio.
-// At typical planetary seeing, the focus zone is ±500-1000 steps.
-// A ±3000-step sweep with 11 positions gives 600-step spacing —
-// coarse enough to cover the range, fine enough to find the peak.
+// One EAF step is about 4.06 um of focus at the 8SE's focal plane (the
+// EAF turns the knob directly; FocusOptics.h derives it), so the critical
+// focus zone (4.88 lambda N^2, 268 um at f/10) is about 66 steps. The
+// coarse metric (1000/HFD) on Jupiter halves about 1,800 steps from focus,
+// so a +/-3000-step sweep with 11 positions (600-step spacing) brackets
+// it; the edge metric's curve is only one or two zones wide to half
+// height, which is what the fine pass is for. (Until 2026-12-13 this said
+// ~2,000 steps a mm and a focus zone of +/-500-1000 steps: wrong by about
+// eight times for a direct-drive EAF; wiki/Autofocus.md.)
 
 inline constexpr int MAX_EXTRA_SWEEPS = 2;
 
@@ -134,6 +140,30 @@ struct AutofocusParams {
     std::string refineZoneSource;
     int         refineCap       = 100;
     int         refineEach      = 2;     // probes each side, one zone apart
+    // 2026-12-13 (wiki/Autofocus.md, the Monte Carlo harness): REFINE with
+    // three probes each side and the asymmetric Lorentzian (FocusFineFit.h)
+    // in place of the weighted parabola through 1/score. Off by default
+    // until a clear night compares the two (rig.ini AutofocusRefineFit).
+    bool        refineAsymFit   = false;
+
+    // 2026-12-13: the fine pass's frames in batches spread over time
+    // (FocusFineFit.h ScoreBatched): `fineBatches` batches of
+    // fineFrames/fineBatches frames, `fineBatchGapMs` apart. 1: one burst,
+    // as before. The app sets them from rig.ini (AutofocusFineBatches,
+    // AutofocusFineBatchGapMs).
+    int         fineBatches     = 1;
+    int         fineBatchGapMs  = 250;
+    // 2026-12-13: the same-sky A/B after every sweep, not only when the
+    // result measured a tenth worse than the start (rig.ini
+    // AutofocusVerifyAlways, off by default).
+    bool        verifyAlways    = false;
+    // The three-part error (FocusFineFit.h FocusUncertainty): how well the
+    // focuser returns to a step (< 0: not measured), and what a step is
+    // (0: the mechanical estimate, FocusOptics.h).
+    double      mechRepeatSteps = -1.0;
+    double      umPerStep       = 0.0;
+    double      umPerStepRel    = 0.0;
+    std::string umPerStepSource;
 
     // Phase 198.2: the in-run keeper (RUNS). The temperature model's slope
     // for the target (FocusTempModel.h), used only when it is confident.
@@ -215,6 +245,14 @@ struct AFResult {
     // Phase 161.4: the fine pass's error bar in steps (a lower bound, from
     // resampling its frames). Negative: none, the position is a coarse one.
     float errorSteps   = -1.0f;
+    // 2026-12-13: the error in three parts (FocusFineFit.h): the fit's
+    // statistical 1 sigma is errorSteps; these are the other two and
+    // whether the fit passed its confidence gates.
+    bool  fineConfident = false;
+    float mechSteps     = -1.0f;   // the focuser's repeatability, < 0: not measured
+    float umPerStep     = 0.0f;    // what a step is in the focal plane
+    float umPerStepRel  = 0.0f;    // its relative 1 sigma, < 0: not known
+    std::string uncertainty;       // the three parts, in words
 };
 
 // ─────────────────────────────────────────────────────────────
@@ -340,6 +378,7 @@ public:
         m_abortFlag.store(false);
         m_fineRegionHfd.store(0.0f);
         m_fineError = -1.0f;
+        m_fineConfident = false;
         m_runCalibration = m_calibrate;   // 161.3: this run's kind
         m_calibrate = false;
         m_runTrim = m_trimNext;            // 2026-12-06
@@ -900,7 +939,13 @@ private:
             std::vector<int> cp;
             std::vector<float> cs;
             for (const auto& smp : m_samples) { cp.push_back(smp.position); cs.push_back(smp.sharpness); }
-            const int span = FineSpanFrom(cp, cs, m_params.backlash);
+            // 2026-12-13: and no wider than 8 focus zones (FocusFineFit.h):
+            // the edge metric's curve is one to two zones wide to half height.
+            const int span0 = FineSpanFrom(cp, cs, m_params.backlash);
+            const int span = CapFineSpanToZone(span0, m_params.refineZoneSteps);
+            if (span != span0)
+                Emit("[AF] Fine span %d steps from the coarse curve, held to %d (%d to %d focus zones of %d)\n",
+                     span0, span, (int)kFineMinZones, (int)kFineMaxZones, m_params.refineZoneSteps);
             // A flat-topped coarse curve (a big disc) can put its peak a
             // coarse step from focus, at the fine span's edge: one more
             // fine pass, centred on that end, as the coarse sweep does.
@@ -948,6 +993,7 @@ private:
             } else {
                 Emit("[AF] Fine pass gave no result; keeping the coarse %d (both passes saw it)\n", bestPos);
                 m_fineError = -1.0f;
+                m_fineConfident = false;
             }
         }
 
@@ -1017,8 +1063,14 @@ private:
         // (tests/focus_donut.cpp), so the check never ran. Any drop of a
         // tenth or more now takes the same-sky A/B below, which costs a
         // move back and a few seconds and is the only fair judge anyway.
+        // 2026-12-13: AutofocusVerifyAlways runs the same A/B after every
+        // sweep, not only after a drop (an outside review asked for it; it
+        // costs a move back and two readings, so it is off by default).
         const float REGRESSION_FRAC = 0.90f;
-        if (startSharpness > 0.0f && finalSharp < startSharpness * REGRESSION_FRAC) {
+        const bool regressed = startSharpness > 0.0f && finalSharp < startSharpness * REGRESSION_FRAC;
+        if (regressed || (m_params.verifyAlways && startSharpness > 0.0f)) {
+            if (!regressed)
+                Emit("[AF] Verifying the result against the start under the same sky (AutofocusVerifyAlways)\n");
             // 2026-11-08: that A/B, done now. Saturn faded steadily through
             // the run (dew or haze), so the start's reading from a minute
             // ago was no fair comparison. Measure the start position again
@@ -1102,10 +1154,11 @@ private:
                 }
                 m_bestPosition.store(finalPos);
                 m_bestSharpness.store(finalSharp);
-                m_diag.skyChanged = true;
+                m_diag.skyChanged = regressed;
                 Finish(true, finalPos, finalSharp, startNow,
-                       "conditions changed during the sweep (target faded) - "
-                       "focus kept from the out-and-back fit");
+                       regressed ? "conditions changed during the sweep (target faded) - "
+                                   "focus kept from the out-and-back fit"
+                                 : "verified against the start under the same sky - focus kept");
                 return;
             }
             Emit("[AF] Fit chose pos=%d; measured %.1f%% there vs %.1f%% at "
@@ -1357,6 +1410,7 @@ private:
     // beyond it), that point, so the caller can sweep once more there.
     int FineSweep(int center, int span, float* bestScore, int* endBest = nullptr) {
         m_fineError = -1.0f;
+        m_fineConfident = false;
         const int dir = m_params.finalDir < 0 ? -1 : 1;
         std::vector<int> pos = FineSweepPositions(center, span, m_params.finePoints, 1,
                                                   m_params.minStepBound, m_params.maxStepBound);   // ascending
@@ -1370,6 +1424,8 @@ private:
         // the final way past the overshoot (see FineVisitOrder).
         std::vector<float> sc((size_t)n, 0.0f);
         std::vector<std::vector<float>> frames((size_t)n);
+        std::vector<std::vector<int>> batchOf((size_t)n);   // 2026-12-13
+        const int batches = (std::max)(1, m_params.fineBatches);
         const std::vector<int> order = FineVisitOrder(n);
         const int need = (std::max)(3, m_params.fineFrames / 2);
         std::vector<double> tAt((size_t)n, 0.0);   // seconds into the pass
@@ -1392,8 +1448,10 @@ private:
             SetStatus(st);
             if (!DriveFinal(pos[(size_t)i])) return -1;
             int got = 0;
-            const float p = ScoreHere(&got, &frames[(size_t)i]);
-            Emit("[AF] Fine %d/%d  pos=%d  edge=%.4f  (%d frames)\n", (int)k + 1, n, pos[(size_t)i], p, got);
+            const float p = ScoreHere(&got, &frames[(size_t)i], &batchOf[(size_t)i], batches);
+            Emit("[AF] Fine %d/%d  pos=%d  edge=%.4f  median=%.4f  (%d frames%s)\n", (int)k + 1, n,
+                 pos[(size_t)i], p, ScorePercentile(frames[(size_t)i], 0.5f), got,
+                 batches > 1 ? (", " + std::to_string(batches) + " batches").c_str() : "");
             if (got < need) {
                 Emit("[AF] Fine pass: too few frames scored at pos=%d (is the target in the frame?)\n",
                      pos[(size_t)i]);
@@ -1412,7 +1470,7 @@ private:
             const size_t c = (size_t)(n / 2);
             if (!DriveFinal(pos[c]) || m_abortFlag.load()) return -1;
             int got = 0;
-            const float again = ScoreHere(&got);
+            const float again = ScoreHere(&got, nullptr, nullptr, batches);
             const double tEnd = since();
             const float ratio = (got >= need) ? FadeRatio(sc[c], again) : 1.0f;
             m_diag.fadeRatio = ratio;   // 155.4b
@@ -1440,24 +1498,44 @@ private:
             }
         }
 
-        const FinePeak fp = FitFinePeak(pos, sc);
-        if (!fp.bracketed) {
+        // 2026-12-13: each point's score and its standard error from the
+        // batches (FocusFineFit.h), then the asymmetric Lorentzian with its
+        // profile error bar; the 161.4 fit when that is not confident.
+        std::vector<BatchedPoint> pts((size_t)n);
+        for (int i = 0; i < n; ++i) {
+            pts[(size_t)i] = ScoreBatched(frames[(size_t)i], batches > 1 ? batchOf[(size_t)i] : std::vector<int>{},
+                                          m_params.finePercentile);
+            Emit("[AF] Fine point pos=%d  score=%.4f +/- %.4f (%s)  median=%.4f  %d frames\n",
+                 pos[(size_t)i], pts[(size_t)i].score, pts[(size_t)i].se,
+                 pts[(size_t)i].batches >= 2 && batches > 1 ? "from the batches" : "from blocks of one burst",
+                 pts[(size_t)i].median, pts[(size_t)i].frames);
+        }
+        const FineFit ff = FitFineConfident(pos, pts);
+        if (!ff.bracketed) {
             Emit("[AF] Fine pass: best point at an end of its span (pos=%d), not bracketed\n",
-                 pos[(size_t)fp.bestIndex]);
-            if (endBest) *endBest = pos[(size_t)fp.bestIndex];
+                 pos[(size_t)ff.bestIndex]);
+            if (endBest) *endBest = pos[(size_t)ff.bestIndex];
             return -1;
         }
-        if (bestScore) *bestScore = sc[(size_t)fp.bestIndex];
-        const int result = fp.ok ? (int)std::lround(fp.pos) : pos[(size_t)fp.bestIndex];
-        const FineError fe = BootstrapFinePeak(pos, frames, m_params.finePercentile);
-        if (fe.ok) {
-            m_fineError = (float)fe.sigma;
-            Emit("[AF] Fine fit: %d +/- %.0f steps (%d points in the fit; the +/- is from resampling "
-                 "the frames, and is a lower bound)\n", result, fe.sigma, fp.used);
-        } else {
-            Emit("[AF] Fine fit: %d (%d points in the fit; no error bar: the resampled passes did "
-                 "not agree on a peak)\n", result, fp.used);
+        if (bestScore) *bestScore = sc[(size_t)ff.bestIndex];
+        const int result = (int)std::lround(ff.pos);
+        m_fineConfident = ff.confident;
+        if (ff.confident) {
+            m_fineError = (float)ff.sigma;
+            Emit("[AF] Fine fit: %d +/- %.0f steps, %s (%d points; widths %.0f below, %.0f above, shape "
+                 "exponent %.1f, floor %.3f; the +/- is the profile likelihood of the peak, statistical only)\n",
+                 result, ff.sigma, ff.method, ff.used, ff.wL, ff.wR, ff.power, ff.floor);
+            return result;
         }
+        const FineError fe = BootstrapFinePeak(pos, frames, m_params.finePercentile);
+        const double bar = (std::max)(fe.ok ? fe.sigma : 0.0, ff.sigma);
+        m_fineError = bar > 0.0 ? (float)bar : -1.0f;
+        if (m_fineError >= 0.0f)
+            Emit("[AF] Fine fit: %d +/- %.0f steps, %s, LOWER CONFIDENCE: %s\n",
+                 result, bar, ff.method, ff.why.c_str());
+        else
+            Emit("[AF] Fine fit: %d, %s, LOWER CONFIDENCE and no error bar: %s\n",
+                 result, ff.method, ff.why.c_str());
         return result;
     }
 
@@ -1582,6 +1660,31 @@ private:
         return refine::ScorePoint(d);
     }
 
+    // 2026-12-13: AutofocusRefineFit=asymmetric: three probes each side and
+    // the asymmetric Lorentzian (FocusFineFit.h); else the 198 parabola.
+    // The keeper's narrow micro-REFINE (one probe each side) keeps its
+    // three probes and the parabola: five unknowns need more points.
+    int RefineEach() const { return m_params.refineAsymFit && m_params.refineEach >= 2 ? (std::max)(3, m_params.refineEach) : m_params.refineEach; }
+    refine::PeakFit RefineFit(const std::vector<double>& xs, const std::vector<double>& ys,
+                              const std::vector<double>& ws, int zoneSteps) {
+        if (!m_params.refineAsymFit) return refine::FitPeakRobust(xs, ys, ws);
+        std::vector<double> x, y, w;
+        for (size_t i = 0; i < xs.size() && i < ys.size() && i < ws.size(); ++i)
+            if (ws[i] > 0 && ys[i] > 0) { x.push_back(xs[i]); y.push_back(ys[i]); w.push_back(ws[i]); }
+        if (x.size() < 5) return refine::FitPeakRobust(xs, ys, ws);
+        const double zs = (std::max)(1, zoneSteps);
+        const AsymFit a = FitAsymLorentz(x, y, w, kFineMinWidthSpacings * zs, kFineMaxWidthSpacings * zs, FinePowers());
+        refine::PeakFit f;
+        f.n = (int)x.size();
+        f.ok = a.ok;
+        f.vertex = a.vertex;
+        f.sigma = a.sigma;
+        f.why = a.ok ? "" : a.why;
+        Emit("[REFINE] asymmetric fit: %s (widths %.0f below, %.0f above, shape exponent %.1f, floor %.4f)\n",
+             a.ok ? "ok" : a.why.c_str(), a.wL, a.wR, a.power, a.floor);
+        return f;
+    }
+
     void RunRefine() {
         RefineRec rec;
         rec.ran = true;
@@ -1595,7 +1698,7 @@ private:
         const int cap = (std::max)(z.Half(), m_params.refineCap);
         Emit("[REFINE] start pos=%d, zone %d steps (%s), probes %d each side one zone apart, reached %s "
              "after %d steps of take-up, correction capped at %d, %d frames a point, exposure held\n",
-             m_startPosition, z.steps, z.source.c_str(), m_params.refineEach,
+             m_startPosition, z.steps, z.source.c_str(), RefineEach(),
              finalDir > 0 ? "outward" : "inward", takeup, cap, m_params.fineFrames);
 
         int at = m_startPosition;
@@ -1655,7 +1758,7 @@ private:
         for (int pass = 0; pass < 2; ++pass) {
             xs.clear(); ys.clear(); ws.clear(); zero = refine::PointScore{};
             rec.points.clear();
-            const std::vector<int> probes = refine::RefineProbes(m_startPosition, z.steps, rdir, m_params.refineEach,
+            const std::vector<int> probes = refine::RefineProbes(m_startPosition, z.steps, rdir, RefineEach(),
                                                                  m_params.minStepBound, m_params.maxStepBound);
             for (size_t k = 0; k < probes.size(); ++k) {
                 if (m_abortFlag.load()) { giveUp("aborted"); return; }
@@ -1741,7 +1844,7 @@ private:
         }
 
         // 5. Fit and decide.
-        const refine::PeakFit fit = refine::FitPeakRobust(xs, ys, ws);
+        const refine::PeakFit fit = RefineFit(xs, ys, ws, z.steps);
         if (fit.ok) { rec.fitPos = fit.vertex; rec.fitSigma = fit.sigma; }
         Emit("[REFINE] fit: %s\n", fit.ok
              ? (std::string("focus at ") + std::to_string((int)std::lround(fit.vertex)) + " +/- " +
@@ -2184,17 +2287,50 @@ private:
     }
 
     // Phase 145.5: settle, then the edge metric's percentile here.
-    float ScoreHere(int* n, std::vector<float>* all = nullptr) {
+    // 2026-12-13: the error in three parts, from the last fine fit and
+    // what the app knows of the focuser and the optics.
+    FocusUncertainty Uncertainty() const {
+        FocusUncertainty u;
+        u.statSteps = m_fineError;
+        if (m_params.mechRepeatSteps >= 0.0) {
+            u.mechSteps = m_params.mechRepeatSteps;
+            u.mechSource = "rig.ini FocuserRepeatSteps";
+        }
+        if (m_params.umPerStep > 0.0) {
+            u.umPerStep = m_params.umPerStep;
+            u.umRel = m_params.umPerStepRel;
+            u.umSource = m_params.umPerStepSource.empty() ? "set by the app" : m_params.umPerStepSource;
+        }
+        return u;
+    }
+
+    // 2026-12-13: batchOf, when given, gets each frame's batch, and the
+    // frames come in `batches` batches fineBatchGapMs apart (1: one burst).
+    float ScoreHere(int* n, std::vector<float>* all = nullptr, std::vector<int>* batchOf = nullptr,
+                    int batches = 1) {
         Sleep(m_params.settleMs);
-        { std::lock_guard<std::mutex> lk(m_fastMutex); m_fastScores.clear(); m_fastPeaks.clear(); }
-        m_fastNotBeforeUs.store(Timestamp::Now());   // 161.1: frames from now on
-        m_fastNeeded.store(m_params.fineFrames);
-        WaitForFast(m_params.fineFrames, (std::max)(6000, m_params.fineFrames * 250));
-        m_fastNeeded.store(0);
         std::vector<float> got;
-        { std::lock_guard<std::mutex> lk(m_fastMutex); got = m_fastScores; }
+        std::vector<int> bof;
+        batches = (std::max)(1, (std::min)(batches, m_params.fineFrames / 3));
+        const int per = (m_params.fineFrames + batches - 1) / batches;
+        for (int b = 0; b < batches; ++b) {
+            if (b > 0) {
+                if (m_abortFlag.load()) break;
+                Sleep((DWORD)(std::max)(0, m_params.fineBatchGapMs));
+            }
+            { std::lock_guard<std::mutex> lk(m_fastMutex); m_fastScores.clear(); m_fastPeaks.clear(); }
+            m_fastNotBeforeUs.store(Timestamp::Now());   // 161.1: frames from now on
+            const int want = batches == 1 ? m_params.fineFrames : per;
+            m_fastNeeded.store(want);
+            WaitForFast(want, (std::max)(6000, want * 250));
+            m_fastNeeded.store(0);
+            std::vector<float> part;
+            { std::lock_guard<std::mutex> lk(m_fastMutex); part = m_fastScores; }
+            for (float v : part) { got.push_back(v); bof.push_back(b); }
+        }
         if (n) *n = (int)got.size();
         if (all) *all = got;
+        if (batchOf) *batchOf = bof;
         // 155.4b: the frames' spread at this point, relative to their
         // median: half the 16th-84th percentile range (a robust sigma).
         // It is the edge metric's noise floor, measured where it is used.
@@ -2382,6 +2518,15 @@ private:
         result.improvement   = finalSharp - startSharp;
         result.errorSteps    = success ? m_fineError : -1.0f;
         result.message       = msg ? msg : "";
+        if (success && m_fineError >= 0.0f) {
+            const FocusUncertainty u = Uncertainty();
+            result.fineConfident = m_fineConfident;
+            result.mechSteps     = (float)u.mechSteps;
+            result.umPerStep     = (float)u.umPerStep;
+            result.umPerStepRel  = (float)u.umRel;
+            result.uncertainty   = u.Text();
+            Emit("[AF] Error, in three parts: %s\n", result.uncertainty.c_str());
+        }
 
         if (success) {
             char buf[128];
@@ -2411,6 +2556,7 @@ private:
     std::string      m_moveError;    // scan thread only (and Start, before it)
     unsigned         m_stopGen = 0;  // the focuser's stop generation when this run began
     float            m_fineError = -1.0f;   // 161.4: the last fine fit's error bar, steps (scan thread)
+    bool             m_fineConfident = false;   // 2026-12-13: that fit passed its gates
     // Phase 161.3.
     bool             m_calibrate = false;       // the next Start() is a calibration
     bool             m_runCalibration = false;  // this run is one

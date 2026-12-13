@@ -102,6 +102,8 @@ See [Image Analysis](Image-Analysis).
 | [`core/FocusDirection.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusDirection.h) | 464 | Phases 139, 145, 161. Pure: direction fits, one-sided moves, overshoot, the fine pass's order, fit, repeat check and error bar |
 | [`core/FocuserGuard.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocuserGuard.h) | 204 | Phase 161.0. Pure: may a focuser move start, the travel guard, the move ledger, the second press past the guard |
 | [`core/FocusCalibration.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusCalibration.h) | 303 | Phase 161.3. Pure: HFD growth from both wings, um per step and the focus zone in steps, slack from a reversal, the `focus_calibration.ini` block |
+| [`core/FocusOptics.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusOptics.h) | 110 | 2026-12-13. Pure: the one figure for what a focuser step does (4.06 um of focal plane, derived link by link), the critical focus zone, the blur a step makes. The emulator, REFINE and the wiki all read it |
+| [`core/FocusFineFit.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusFineFit.h) | 380 | 2026-12-13. Pure: the fine pass's batched point scores, the asymmetric Lorentzian fit with a floor and its profile error bar, the span cap in focus zones, the error in three parts |
 | [`CordWrap.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CordWrap.h) | 142 | Cumulative azimuth travel, GoTo-jump rejection |
 | [`AlignGuide.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AlignGuide.h) | 102 | Turns "point north" into the observer's own landmarks from one bearing |
 | [`core/RoiFollower.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/RoiFollower.h) | 307 | Phase 107. Moves the sensor window on the capture thread, and proves each move landed |
@@ -280,7 +282,7 @@ src/net/WebSocketServer.cpp src/net/APEXTelemetry.cpp
 | …set the sharpness scale | `SHARP_CEIL` in `Sharpness.h` |
 | …decide a pulse direction | The sign of `tE`/`tN` in `CentroidTracker::Run` |
 | …refuse to acquire, and why | `CentroidTracker::StartAutoAcquire`, `CentroidBlockReason` |
-| …revert a bad focus | `AutofocusRoutine::ScanThread`, the `REGRESSION_FRAC` block |
+| …revert a bad focus | `AutofocusRoutine::ScanThread`, the 90% regression check and the same-sky A/B (`KeepAfterAB`) |
 | …choose the ADC band | `ADCAssistant::Compute`, reading `RigConfig::filterLow/HighNm` |
 | …stop the mount on a crash | `CrashHandler` / `EmergencyStopOnExit` in `main.cpp` |
 | …change capture format | The one shared path at `main.cpp:1963` |

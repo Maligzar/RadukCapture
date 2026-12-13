@@ -155,6 +155,11 @@ The full list, with every key, is the help file's
 | `AutofocusFineStage` | `1` | The edge-contrast fine pass after the coarse sweep, and alone on the Moon (145) |
 | `AutofocusChannel` | `luminance` | What the fine pass scores: `luminance` or `green` (the two green Bayer sites) (161.5b) |
 | `AutofocusMode` | `refine` | What AUTO FOCUS does: `refine` takes probes one focus zone apart around a planet already in focus and moves only when the fit calls for it, and the in-run keeper makes micro moves during RUNS; `sweep` is the old coarse-and-fine sweep. Not yet sky tested (198) |
+| `AutofocusRefineFit` | `parabola` | How REFINE turns its probes into a position: `parabola` is the weighted parabola through 1/score (198); `asymmetric` takes 7 probes and fits the asymmetric Lorentzian with a floor that the sweep's fine pass uses. Off by default until a night compares them, clear-night item 82 (2026-12-13) |
+| `AutofocusFineBatches` | `4` | The sweep's fine pass takes each point's frames in this many batches spread over time, and its error from the scatter between them; `1` is one burst (2026-12-13) |
+| `AutofocusFineBatchGapMs` | `250` | The wait between those batches, ms (2026-12-13) |
+| `AutofocusVerifyAlways` | `0` | `1`: after every sweep, re-measure the start and the result under the same sky and keep the better, not only when the result reads under 90% of the start (2026-12-13) |
+| `FocuserRepeatSteps` | `-1` | How well the focuser returns to a step, 1 sigma, for the mechanical part of autofocus's error. `-1`: not measured (2026-12-13) |
 | `AutofocusExposure` | `standard` | What exposure AUTO FOCUS focuses at: `standard` sets the target's standard exposure and gain on the seven planets and the Moon and holds it for the run (any other target settles AE first); `auto` settles AE first on every target. Not yet sky tested (2026-12-12) |
 | `FocusPresets` | (empty) | Overrides of those standard figures, `name:ms:gain` comma separated, e.g. `Jupiter:6:320,Saturn:14:350`; each is held inside the target's range. `Star:ms:gain` covers every star profile. Empty: the built-in figures in the Help's Autofocus Routine (2026-12-12) |
 | `FocusZoneSteps` | `0` | The critical focus zone in focuser steps; `0` takes it from CALIBRATE FOCUS, else estimates it from the focal ratio and the EAF's step size (198) |

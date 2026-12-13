@@ -115,7 +115,7 @@ unaligned mount.
 | Variable | Default | Effect |
 |----------|---------|--------|
 | `RADUK_EMU_TRUE_FOCUS` | 168000 | Focuser position at which the image is perfectly sharp |
-| `RADUK_EMU_BLUR_PX_STEP` | 0.0083 | Blur added per step away from focus |
+| `RADUK_EMU_BLUR_PX_STEP` | about 0.185 | Blur added per step away from focus, px; derived from `FocusOptics.h` (0.0412 arcsec a step at 4.06 um a step, [Autofocus](Autofocus) section 2) |
 | `RADUK_EMU_FREEZE_SURFACE` | off | Stops planet rotation, turbulence and moons, so **only focus varies** |
 | `RADUK_EMU_FOCUS_SLACK` | 0 | Steps of knob slack: the same step from opposite sides is two mirror positions (phase 139) |
 

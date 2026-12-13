@@ -577,8 +577,9 @@ depth below 9. What October listed here and has since been done is in
   derived from the camera's pixel size and `rig.ini`'s focal length
   (phase 149.0, written, untested), with a measured override; it has still
   never been checked against a solved field on the sky. The IMX678's HCG
-  gain floor of 182 and roughly 2000 focuser steps per mm at f/10 remain
-  constants.
+  gain floor of 182 remains a constant. The focuser's scale is now one
+  derived figure, 4.06 um of focal plane a step (`src/core/FocusOptics.h`,
+  2026-12-13), until CALIBRATE FOCUS measures this rig's.
 - **Windows-only by construction**, deliberately.
 - **PolyForm Noncommercial**, kept by decision, with a bus factor of 1.
 
