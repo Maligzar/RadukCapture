@@ -41,6 +41,12 @@
 //    saturated. It is stalled, or slipping.
 //  - No position from the mount for staleSec.
 //  - Abort, which is what Escape and any jog come to.
+//  - Debt S3: the Sun. The GoTo to the window's start can be refused by
+//    the Sun guard (GoToRefused ends the run there), and while it flies,
+//    the target, where it will be a few seconds on, or the tube itself
+//    inside sunKeepOutDeg of a risen Sun stops both axes. Before this a
+//    refused GoTo was ignored and the pass was flown by rate, which no
+//    GoTo guard sees. See SatSunGuard.h.
 //
 //  Every path that ends a run emits Stop, and a capture in progress
 //  gets its EndCapture in the same breath.
@@ -50,6 +56,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <string>
 
 namespace raduk::core {
@@ -87,12 +94,19 @@ public:
         // Phase 122: the object is already in frame, so there is nowhere
         // to slew to: start holding, and move at startSec.
         bool   skipSlew    = false;
+        // Debt S3: the Sun guard's keep-out (SunGuard.h), for the rates.
+        double sunKeepOutDeg = 20.0;
     };
 
     struct Sky {
         bool   ok = false;
         double altDeg = 0.0, azDeg = 0.0;
         double altRate = 0.0, azRate = 0.0;    // deg/s
+        // Debt S3: the closest of the target, the target a few seconds
+        // on, and the tube to the Sun, in degrees. Negative when there is
+        // nothing to guard: the Sun is down, a solar session is on, or the
+        // emulator's guard is off.
+        double sunSepDeg = -1.0;
     };
 
     struct Output {
@@ -139,6 +153,21 @@ public:
         m_reason = why ? why : "stopped";
     }
 
+    // Debt S3: the GoTo that Tick asked for was refused (by the Sun guard,
+    // or a mount that would not take it). Nothing has moved, so this ends
+    // the run where it stands, as a pass that could not be flown, not a
+    // fault in the telescope. Before, the refusal was ignored: the tracker
+    // waited for the slew that never came, gave up waiting after
+    // slewMinSec, and then flew the pass by rate from wherever the tube was.
+    Output GoToRefused(const std::string& why) {
+        Output o;
+        if (!Running()) return o;
+        m_reason = "the mount refused the slew";
+        if (!why.empty()) m_reason += ": " + why;
+        FinishHarmless(o, nullptr);
+        return o;
+    }
+
     Output Tick(double now, const Sky& sky, bool mountOk,
                 double mountAlt, double mountAz, bool mountSlewing) {
         Output o;
@@ -170,6 +199,7 @@ public:
                 FinishHarmless(o, "the pass was over");
                 break;
             }
+            if (SunTooClose(o, sky)) break;
             o.trackingOff = true;
             m_lastTick = now;
             m_lastGood = now;
@@ -225,6 +255,17 @@ private:
         m_harmless = false;
     }
 
+    bool SunTooClose(Output& o, const Sky& sky) {
+        if (!(sky.sunSepDeg >= 0.0) || sky.sunSepDeg >= m_cfg.sunKeepOutDeg) return false;
+        char b[160];
+        std::snprintf(b, sizeof(b),
+                      "stopped %.1f deg from the Sun - nothing is flown within %.0f deg of it",
+                      sky.sunSepDeg, m_cfg.sunKeepOutDeg);
+        m_reason = b;
+        FinishHarmless(o, nullptr);
+        return true;
+    }
+
     static double Wrap(double d) {
         d = std::fmod(d, 360.0);
         if (d > 180.0)  d -= 360.0;
@@ -250,6 +291,9 @@ private:
             Finish(o, Phase::Failed, "the prediction stopped answering");
             return;
         }
+        // Before any rate goes out: the next command would carry the tube
+        // further toward the Sun, and nothing downstream would stop it.
+        if (SunTooClose(o, sky)) return;
         if (!mountOk) {
             if (now - m_lastGood > m_cfg.staleSec)
                 Finish(o, Phase::Failed, "the mount stopped answering");

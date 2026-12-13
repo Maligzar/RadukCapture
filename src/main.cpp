@@ -2837,6 +2837,15 @@ static int RunApp(bool useEmulator) {
             tracker.Reset();
             return "";
         });
+    // Debt S3: the satellite desk flies by rate, which no GoTo guard sees,
+    // so it asks the Sun guard's state itself: before a pass, and every
+    // tick while it flies. Lifted by exactly what lifts the GoTo guard.
+    gotoPanel.Satellites().SetSunGuard([&]() -> bool {
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) return false;
+#endif
+        return !solarSession.load();
+    });
 
     // ── The profile follows the target (2026-11-15) ───────────────
     //
