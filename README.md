@@ -26,6 +26,15 @@ testers yet, and code contributions are not accepted. First used under the sky
 on 2026-11-07. What has been shown, and how, is in
 [Status](#status): every feature is labelled by its evidence, from a script.
 
+## Gallery
+
+[![Jupiter with the Great Red Spot, 2026-12-12, captured with RadukCapture](gallery/images/2026-12-12_jupiter_great-red-spot.png)](gallery)
+
+Jupiter and the Great Red Spot, 2026-12-12 11:07.7 UT, captured with
+RadukCapture on a Celestron NexStar 8SE and a ZWO ASI678MC, stacked in
+AutoStakkert and sharpened in waveSharp. More results, with the gear and
+processing for each, are in the **[Gallery](gallery)**.
+
 ## Who this is for
 
 - Planetary imagers using a **ZWO ASI678MC**, or another ZWO ASI USB 3 camera,
@@ -566,6 +575,7 @@ app also loads as reference context for the AI assistant.
   built, what has been done, and what is planned.
 - [docs/](docs): phase plans, code and security reviews, tracking findings,
   and the clear-night checklist.
+- [gallery/](gallery): images captured with RadukCapture under the sky.
 
 ## Keywords
 
