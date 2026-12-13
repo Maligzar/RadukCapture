@@ -335,7 +335,7 @@ static std::string CurrentTargetName(const std::string& gotoTarget,
 static void EmergencyStopOnExit() {
     if (g_mountForCrash && g_mountForCrash->IsConnected()) {
         printf("[SAFETY] atexit: sending emergency mount stop\n");
-        g_mountForCrash->EmergencyStop();
+        g_mountForCrash->EmergencyStopFromCrash();   // debt S5: never waits for ever on a lock
     }
 }
 
@@ -356,7 +356,7 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ep) {
     // Emergency stop mount before crash dump — runaway mount is dangerous
     if (g_mountForCrash && g_mountForCrash->IsConnected()) {
         Log("[CRASH] Sending emergency mount stop...\n");
-        g_mountForCrash->EmergencyStop();
+        g_mountForCrash->EmergencyStopFromCrash();   // debt S5: never waits for ever on a lock
         Log("[CRASH] Mount stopped\n");
     }
     if (g_log) fclose(g_log);
@@ -8198,6 +8198,19 @@ static int RunApp(bool useEmulator) {
         controls.SetPlanetLockState(false);
         controls.EmergencyStop();
         slog.Safety("EMERGENCY STOP");
+        // Debt S5: STOP is also how a person lifts the mount's move lock (a
+        // lost link or the watchdog), now that every automatic mover above
+        // has been halted. Only while the mount answers again.
+        if (mount && !mount->MoveLockReason().empty()) {
+            if (mount->ClearMoveLock()) {
+                Log("[SAFETY] Mount moves unlocked by STOP\n");
+                notifBar.NotifyInfo(L"Mount moves unlocked. The mount answers again.");
+            } else {
+                Log("[SAFETY] Mount moves stay locked: the mount still does not answer\n");
+                notifBar.NotifyWarn(L"Mount moves stay locked: the mount still does not answer. "
+                                    L"Check its cable and power, then press Esc again.");
+            }
+        }
     };
     window.SetEmergencyStopHandler(doEmergencyStop);
 
@@ -13252,6 +13265,34 @@ static int RunApp(bool useEmulator) {
                     }
                 }
                 statusBar.SetSolarSession(solarSession.Active());
+            }
+            // Debt S5: the mount driver locks moves when its link is lost or
+            // its watchdog fires. Said once when it locks and once when it
+            // lifts; STOP (Esc) lifts it once the mount answers again.
+            {
+                static auto lastLockCheck = std::chrono::steady_clock::time_point{};
+                static std::string lockShown;
+                const auto tnow = std::chrono::steady_clock::now();
+                if (tnow - lastLockCheck > std::chrono::milliseconds(500)) {
+                    lastLockCheck = tnow;
+                    const std::string lockWhy = mount ? mount->MoveLockReason() : std::string();
+                    if (lockWhy != lockShown) {
+                        if (!lockWhy.empty()) {
+                            Log("[SAFETY] Mount moves locked: %s\n", lockWhy.c_str());
+                            slog.Safety("Mount moves locked: %s", lockWhy.c_str());
+                            notifBar.NotifyError(raduk::core::ToWide("Mount moves locked: " + lockWhy +
+                                ". Nothing will GoTo, jog or guide. When the mount answers again, press Esc (STOP) to unlock.").c_str());
+                            std::lock_guard<std::mutex> lk(eventsMutex);
+                            pendingEvents.push_back({"Mount moves locked: " + lockWhy, "err"});
+                        } else {
+                            Log("[SAFETY] Mount moves unlocked\n");
+                            slog.Safety("Mount moves unlocked");
+                            std::lock_guard<std::mutex> lk(eventsMutex);
+                            pendingEvents.push_back({"Mount moves unlocked", "info"});
+                        }
+                        lockShown = lockWhy;
+                    }
+                }
             }
             // Phase 184.1: manual motion near the Sun -- arrows, gamepad,
             // Mount Control, anything that is not a GoTo -- is warned, four
