@@ -1,6 +1,7 @@
 // focus_temp_model: Phase 174.1. Settled focus against focuser temperature,
 // fitted robustly per target and filter, trusted only on enough data.
 #include "core/FocusTempModel.h"
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -24,8 +25,10 @@ int main() {
     const long long night2 = night1 + 86400;
     const long long night3 = night1 + 2 * 86400;
 
-    // 1. A clean -120 steps per C, over three nights and 6 C, plus one bad
-    //    point (a sweep through cloud the owner fixed far off). Theil-Sen holds.
+    // 1. A clean -120 steps per C, read in whole degrees as the EAF does,
+    //    over three nights of 3 C each. Each night sits thousands of steps
+    //    from the others (the mirror, the train), which must not matter.
+    //    One bad point (a sweep through cloud the owner fixed far off).
     std::string h;
     int k = 0;
     auto add = [&](long long unix, double t, int settled, const char* tgt = "Saturn") {
@@ -34,20 +37,27 @@ int main() {
         std::snprintf(ts, sizeof(ts), "%.2f", t);
         h += Pair(id, unix, tgt, "UV/IR cut", ts, settled, settled);
     };
-    const double temps[] = {16.0, 15.0, 14.0, 13.0, 12.0, 11.0, 10.0};
-    const long long when[] = {night1, night1 + 3600, night1 + 7200, night2, night2 + 3600, night3, night3 + 3600};
-    for (int i = 0; i < 7; ++i) add(when[i], temps[i], (int)(170000 - 120 * (temps[i] - 10.0)) + (i % 2 ? 15 : -15));
-    add(night2 + 7200, 12.5, 160000);   // the outlier
+    const long long nightStart[] = {night1, night2, night3};
+    const int nightOffset[] = {170000, 152600, 181000};
+    int i = 0;
+    for (int n = 0; n < 3; ++n)
+        for (int s = 0; s < 4; ++s, ++i) {
+            const double t = 16.0 - n - s;             // 16..13, 15..12, 14..11
+            add(nightStart[n] + s * 3600, t, (int)(nightOffset[n] - 120 * (t - 10.0)) + (i % 2 ? 15 : -15));
+        }
+    add(night2 + 5 * 3600, 12.0, 140000);   // the outlier
     const auto pts = PointsFromHistory(h);
-    CHECK(pts.size() == 8);
+    CHECK(pts.size() == 13);
     const Fit f = FitPoints(KeyOf("Saturn", "UV/IR cut"), pts);
-    std::printf("  saturn: %d points, %d nights, %.1f-%.1f C, slope %.1f steps/C, scatter %.0f, %s\n",
-                f.points, f.nights, f.tMin, f.tMax, f.slope, f.scatter, f.confident ? "confident" : f.why.c_str());
+    std::printf("  saturn: %d points, %d nights, %d pairs, %.1f C in a night, slope %.1f steps/C, scatter %.0f, %s\n",
+                f.points, f.nights, f.pairs, f.nightSpanC, f.slope, f.scatter, f.confident ? "confident" : f.why.c_str());
     CHECK(f.ok && f.confident);
     CHECK(f.nights == 3);
     CHECK(std::fabs(f.slope + 120.0) < 15.0);
-    CHECK(std::fabs(f.Predict(13.0) - (170000 - 360)) < 60.0);
-    CHECK(f.scatter < 60.0);          // the outlier does not inflate it
+    CHECK(std::fabs(f.Shift(14.0, 13.0) - 120.0) < 15.0);
+    // Predict is tonight's (night3's) line, not an average of nights.
+    CHECK(std::fabs(f.Predict(13.0) - (181000 - 360)) < 60.0);
+    CHECK(f.scatter < 60.0);          // neither the offsets nor the outlier inflate it
 
     // 2. A refocus is suggested only past the critical focus zone.
     CHECK(!RefocusSuggested(f, 14.0, 13.5, 100.0));   // 60 steps: inside the zone
@@ -91,6 +101,48 @@ int main() {
 
     // 7. The night boundary: 02:00 belongs to the evening before.
     CHECK(NightOf(night1) == NightOf(night1 + 4 * 3600));
+
+    // 8. The 2026-12-12 regression, from that night's history (Jupiter,
+    //    settled positions and whole-degree temperatures as recorded). The
+    //    old fit pooled nights and asked for 2,947 steps per degree.
+    {
+        std::string jh;
+        int j = 0;
+        auto jp = [&](long long unix, const char* t, int settled) {
+            char id[32]; std::snprintf(id, sizeof(id), "j%d", ++j);
+            jh += Pair(id, unix, "Jupiter", "UV/IR cut", t, settled, settled);
+        };
+        jp(1795988460, "15", 167424); jp(1795990740, "15", 174840);    // 2026-11-24, before the T-adapter
+        jp(1796551200, "9", 174459);                                     // 2026-12-06
+        jp(1797064200, "10", 152649); jp(1797064860, "10", 152649); jp(1797065460, "10", 152669);
+        jp(1797067620, "10", 152689); jp(1797068220, "10", 152689);
+        jp(1797070740, "9", 152689); jp(1797073200, "9", 152689);       // 2026-12-12
+        const Fit jf = FitPoints(KeyOf("Jupiter", "UV/IR cut"), PointsFromHistory(jh));
+        std::printf("  jupiter 2026-12-12: %d points, %d nights, slope %.1f, %s\n",
+                    jf.points, jf.nights, jf.slope, jf.confident ? "confident" : jf.why.c_str());
+        CHECK(!jf.confident);                      // one night with a change, and only 1 C of it
+        CHECK(!(std::fabs(jf.slope) > 100.0));     // whatever it drew is small, not thousands
+        CHECK(!RefocusSuggested(jf, 10.0, 9.0, 65.0));
+    }
+
+    // 9. The emulator's sweeps are not the rig's: by "rig", and by the
+    //    emulator's fixed readings on older lines.
+    {
+        std::string eh =
+            "{\"kind\":\"sweep\",\"id\":\"e1\",\"unix\":1795461977,\"at\":{\"target\":\"Venus\",\"filter\":\"\",\"focuser_temp_c\":18.26,\"sensor_temp_c\":22.4},\"result\":1}\n"
+            "{\"kind\":\"followup\",\"sweep\":\"e1\",\"settled\":168003}\n"
+            "{\"kind\":\"sweep\",\"id\":\"e2\",\"unix\":1795461977,\"at\":{\"target\":\"Venus\",\"filter\":\"\",\"focuser_temp_c\":12,\"sensor_temp_c\":15,\"rig\":\"emulator\"},\"result\":1}\n"
+            "{\"kind\":\"followup\",\"sweep\":\"e2\",\"settled\":168003}\n"
+            "{\"kind\":\"sweep\",\"id\":\"e3\",\"unix\":1795461977,\"at\":{\"target\":\"Venus\",\"filter\":\"\",\"focuser_temp_c\":18.3,\"sensor_temp_c\":22.4,\"rig\":\"hardware\"},\"result\":1}\n"
+            "{\"kind\":\"followup\",\"sweep\":\"e3\",\"settled\":168003}\n"
+            "{\"kind\":\"sweep\",\"id\":\"e4\",\"unix\":1795461977,\"at\":{\"target\":\"Venus\",\"filter\":\"\",\"focuser_temp_c\":18,\"sensor_temp_c\":21.0},\"result\":1}\n"
+            "{\"kind\":\"followup\",\"sweep\":\"e4\",\"settled\":168003}\n";
+        const auto ep = PointsFromHistory(eh);
+        CHECK(ep.size() == 2);                     // e3 (says hardware) and e4 (real readings)
+        CHECK(EmulatorSweep("", 18.3, 22.4) && !EmulatorSweep("", 18.0, 22.4) && !EmulatorSweep("hardware", 18.3, 22.4));
+        // The EAF's "cannot read" value is no temperature.
+        CHECK(PointsFromHistory(Pair("x", 1, "Mars", "", "-273", 5, 5)).empty());
+    }
 
     std::printf("focus_temp_model: %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
