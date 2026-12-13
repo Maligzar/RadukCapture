@@ -45,6 +45,9 @@ struct Conditions {
     double seeing = NAN;          // the app's 0-10 figure
     double sharpnessPct = NAN;    // the live readout just before the sweep
     std::string rig;              // "hardware" | "emulator" (2026-12-12: both builds write one file)
+    // Phase 174.6: the optical train ("Celestron 8SE + ZWO ASI678MC @ 2032 mm"),
+    // so another telescope's runs never join this one's model or history.
+    std::string train;
     // Phase 174.4: the air around the scope from the weather source, so a
     // sweep's temperature is paired with the area's, and how settled the
     // tube was (how far from the air, and the focuser's trend over the
@@ -84,6 +87,13 @@ struct Sweep {
     double abStartBefore = NAN, abStartNow = NAN, abFit = NAN, abEdgeStart = NAN, abEdgeFit = NAN;
     std::string abVerdict;
     bool skyChanged = false;
+    // Phase 174.6: what kind of run, how long it took, the settings it ran
+    // with and the robust fit's summary (core/AfRun.h FitJson), each a
+    // ready JSON object; empty or NaN: not written (lines before 174.6).
+    std::string runKind;          // "sweep" | "fine only" | "refine" | "keep" | "trim" | "calibrate"
+    double durationS = NAN;
+    std::string settingsJson;     // {"step":..,"points":..,...}
+    std::string fitJson;          // {"method":..,"r2":..,"verdict":..,...}
 };
 
 struct Rest { int64_t unixSec = 0; int pos = 0; double sharpnessPct = NAN; };
@@ -135,6 +145,7 @@ inline std::string ConditionsJson(const Conditions& c) {
            ",\"alt_deg\":" + Num(c.altDeg) + ",\"seeing\":" + Num(c.seeing) +
            ",\"sharpness_pct\":" + Num(c.sharpnessPct) +
            (c.rig.empty() ? std::string() : ",\"rig\":" + Str(c.rig)) +
+           (c.train.empty() ? std::string() : ",\"train\":" + Str(c.train)) +
            ",\"area_air_c\":" + Num(c.areaAirC) + ",\"area_dew_point_c\":" + Num(c.areaDewPointC) +
            ",\"area_humidity_pct\":" + Num(c.areaHumidityPct) + ",\"area_cloud_pct\":" + Num(c.areaCloudPct) +
            ",\"weather_source\":" + Str(c.weatherSource) + ",\"weather_age_s\":" + Num(c.weatherAgeS) +
@@ -163,7 +174,11 @@ inline std::string SweepJson(const Sweep& s) {
            ",\"start_now\":" + Num(s.abStartNow) + ",\"fit\":" + Num(s.abFit) +
            ",\"edge_start\":" + Num(s.abEdgeStart) + ",\"edge_fit\":" + Num(s.abEdgeFit) +
            ",\"verdict\":" + Str(s.abVerdict) + "}" +
-           ",\"sky_changed\":" + (s.skyChanged ? "true" : "false") + "}";
+           ",\"sky_changed\":" + (s.skyChanged ? "true" : "false") +
+           (s.runKind.empty() ? std::string() : ",\"run_kind\":" + Str(s.runKind)) +
+           (std::isfinite(s.durationS) ? ",\"duration_s\":" + Num(s.durationS) : std::string()) +
+           (s.settingsJson.empty() ? std::string() : ",\"settings\":" + s.settingsJson) +
+           (s.fitJson.empty() ? std::string() : ",\"fit\":" + s.fitJson) + "}";
 }
 
 inline std::string FollowupJson(const Followup& f) {

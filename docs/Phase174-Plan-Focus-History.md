@@ -112,6 +112,18 @@ The owner, 2026-12-12: "As the temp changes, focus needs to adjust. Seeing this 
 
 Not done, on purpose: humidity and cloud are not model inputs, and no lag model is fitted until the paired samples exist.
 
+## 174.6: every run, and whether to trust it (`WRITTEN`, next)
+
+The owner, 2026-12-13, with another tool's autofocus panel and a forum thread on EAF backlash: "combine this autofocus panel example into the temperature panel to achieve what I truly want with autofocusing."
+
+- Each sweep line gains `run_kind` (sweep, fine only, refine, keep, trim, calibrate), `duration_s`, `settings` (step, points, range, frames per point, settle, backlash, overshoot, `backlash_method`, approach direction, the EAF driver's own `driver_backlash`, fine points and frames, `min_r2`), `at.train` (telescope, camera and effective focal length) and `fit` (`core/AfRun.h`: method, metric, minimum, value there, R², left and right trend lines and their crossing, samples used and set aside, verdict and why).
+- The fit: a hyperbola through the coarse HFD, a parabola through the fine edge score; up to three far-off samples set aside by trying each set; poor below R² 0.8, unbracketed, a sky change, or out and back visits a quarter apart.
+- The model gate: a failed or poor run teaches the temperature model nothing unless the owner moved the focuser afterwards (`TeachesModel`), in the app and in `tools/focus_mcp.py`.
+- The window's AUTOFOCUS RUN panel, the runs of this rig and train, stepped with the arrow keys; the FOCUS lane adds the sharpness readout.
+- Read against three papers the owner sent; nothing in their searches or operators beat what the routine has (`focus_metric_compare` section 5, and the wiki's Autofocus page).
+
+Not done, on purpose: no automatic retry on a poor run yet, and no Start button in the window; both are next if the panel earns them on Thursday's sky.
+
 ## Owes
 - **174.0:** one night's file read back. Check that the sweep lines carry the coarse curve and the followups catch a hand correction.
 - **174.1 to 174.3:** as above.
