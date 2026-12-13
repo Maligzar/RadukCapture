@@ -84,8 +84,9 @@ dispatched. The rules fail closed: an empty or hand-weakened token (under
 
 The dashboard keeps the token in its own field, in that browser's
 `localStorage` only, and adds it at connect time. It is deliberately kept
-out of the saved URL, which `apexStorage` also syncs to the helper
-server's unauthenticated `/api/store`.
+out of the saved URL. (Dash once also synced its saved settings to a
+helper server's unauthenticated `/api/store`; roadmap C.0 took that out,
+and everything Dash saves now stays in that browser's `localStorage`.)
 
 ### The parser, tested on its own
 

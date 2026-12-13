@@ -14229,7 +14229,7 @@ static int RunApp(bool useEmulator) {
                 telemetry.sensor_temp    = cam.IsOpen() ? cam.GetTemperatureC() : 0.0f;
                 telemetry.width          = roiWidth;
                 telemetry.height         = roiHeight;
-                telemetry.bit_depth      = 8;
+                telemetry.bit_depth      = roiBits;   // what the camera granted (was a fixed 8; Dash shows it)
                 telemetry.frames_dropped = (int)stats.droppedFrames.load();
 
                 // Disk free space on capture drive

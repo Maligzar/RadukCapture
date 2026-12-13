@@ -6,8 +6,9 @@
 //     not give shows "--", never a guess.
 //   - The app connected with a fresh reading: the panel shows the app's, and
 //     Dash asks for nothing.
-//   - The app offline (rig.ini Offline=1): nothing is asked, by the panel or
-//     the forecast tab; the refresh button sends weather_refresh to the app.
+//   - The app offline (rig.ini Offline=1): nothing is asked; the refresh
+//     button sends weather_refresh to the app. (C.0 took the 10-day forecast
+//     tab out, so there is no second place that could ask.)
 const { test, expect } = require('@playwright/test');
 const { dashUrl } = require('./dash');
 
@@ -66,7 +67,7 @@ test.describe('Dash: the weather (165.4)', () => {
     await expect(page.locator('#wxSourceNote')).toContainText('SET YOUR LOCATION');
     await expect(page.locator('#val-cloud')).toHaveText('--');
     await expect(page.locator('#val-temp')).toHaveText('--');
-    await expect(page.locator('#val-aqi')).toHaveText('--');   // was a fixed "AQI 42"
+    expect(await page.locator('#val-aqi').count(), 'the smoke/AQI tile had no source (C.0)').toBe(0);
     expect(await page.evaluate(() => window.apexLiveScore ?? null)).toBeNull();
     expect(tried, 'requests that tried to leave this PC').toEqual([]);
     expect(errors, 'script errors').toEqual([]);
@@ -130,8 +131,6 @@ test.describe('Dash: the weather (165.4)', () => {
     await page.locator('#wxRefresh').click();
     await expect(page.locator('#wxSourceNote')).toContainText('NO FORECAST OFFLINE');
     expect(await page.evaluate(() => window.__sent)).toEqual([['weather_refresh', '']]);
-    await page.evaluate(() => loadForecast());
-    await expect(page.locator('#fcastStrip')).toContainText('NO FORECAST OFFLINE');
     expect(tried, 'requests while the app is offline').toEqual([]);
     await page.evaluate(() => { rcWs = null; });
   });
