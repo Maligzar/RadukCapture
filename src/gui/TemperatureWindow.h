@@ -248,9 +248,13 @@ private:
                 f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
             }
         };
-        // The header is the part read from across the room.
-        make(m_font,  (std::max)(11.0f, (std::min)(20.0f, (float)m_w / 95.0f)));
-        make(m_small, (std::max)(9.0f,  (std::min)(14.0f, (float)m_w / 130.0f)));
+        // Read from across the room at night (owner, 2026-12-13: "needs bigger
+        // fonts"). Both sizes follow the window: the smaller of its width and
+        // height decides, so a short wide window still fits its lanes.
+        const float base = (std::max)(14.0f, (std::min)(32.0f,
+                               (std::min)((float)m_w / 58.0f, (float)m_h / 20.0f)));
+        make(m_font,  base);
+        make(m_small, (std::max)(12.0f, base * 0.82f));
     }
 
     void ReleaseD2D() {
@@ -275,6 +279,45 @@ private:
         f->SetTextAlignment(a);
         m_rt->DrawText(s.c_str(), (UINT32)s.size(), f, D2D1::RectF(x, y, x + w, y + h), b,
                        D2D1_DRAW_TEXT_OPTIONS_CLIP);
+    }
+
+    // Width of a run of text in a format, in pixels.
+    float TextW(const std::wstring& s, IDWriteTextFormat* f) const {
+        if (!m_dwrite || !f || s.empty()) return 0.0f;
+        IDWriteTextLayout* l = nullptr;
+        if (FAILED(m_dwrite->CreateTextLayout(s.c_str(), (UINT32)s.size(), f, 100000.0f, 1000.0f, &l)) || !l)
+            return f->GetFontSize() * 0.62f * (float)s.size();
+        DWRITE_TEXT_METRICS tm = {};
+        l->GetMetrics(&tm);
+        l->Release();
+        return tm.widthIncludingTrailingWhitespace;
+    }
+
+    // A header line is items joined by three spaces. Lay them out left to
+    // right and start a new line where the next item would not fit, so
+    // nothing runs off the right edge. Returns the lines used.
+    int Flow(const std::wstring& s, IDWriteTextFormat* f, ID2D1SolidColorBrush* b,
+             float x, float y, float w, float lineH) {
+        std::vector<std::wstring> items;
+        size_t at = 0;
+        while (at <= s.size()) {
+            const size_t k = s.find(L"   ", at);
+            std::wstring it = s.substr(at, k == std::wstring::npos ? std::wstring::npos : k - at);
+            if (!it.empty()) items.push_back(it);
+            if (k == std::wstring::npos) break;
+            at = k + 3;
+        }
+        if (items.empty()) return 0;
+        const float gap = TextW(L"   ", f);
+        int line = 0;
+        float cx = x;
+        for (const auto& it : items) {
+            const float iw = TextW(it, f);
+            if (cx > x && cx + iw > x + w) { ++line; cx = x; }
+            Text(it, f, b, cx, y + line * lineH, (std::max)(iw + 2.0f, x + w - cx), lineH);
+            cx += iw + gap;
+        }
+        return line + 1;
     }
 
     // One series in a lane: segments between finite neighbours (a gap is
@@ -309,7 +352,7 @@ private:
 
     static std::wstring CF(double lo, double hi) {
         wchar_t b[64];
-        swprintf(b, 64, L"%.0f-%.0f°C %.0f-%.0f°F", lo, hi, lo * 1.8 + 32.0, hi * 1.8 + 32.0);
+        swprintf(b, 64, L"%.0f…%.0f°C %.0f…%.0f°F", lo, hi, lo * 1.8 + 32.0, hi * 1.8 + 32.0);
         return b;
     }
 
@@ -341,34 +384,39 @@ private:
         m_rt->BeginDraw();
         m_rt->Clear(Theme::Color(Theme::BG_VOID));
 
-        const float pad = 12.0f;
+        const float fs = m_font->GetFontSize(), ss = m_small->GetFontSize();
+        const float k = fs / 16.0f;                    // marks and strokes grow with the text
+        const float pad = (std::max)(12.0f, fs * 0.8f);
         const float top = (float)m_chrome.CaptionHeight() + 6.0f;
-        const float fh = m_font->GetFontSize() * 1.5f;
-        const float sh = m_small->GetFontSize() * 1.45f;
+        const float fh = fs * 1.4f;
+        const float sh = ss * 1.4f;
         const float W = (float)m_w, H = (float)m_h;
 
-        // ── header ──
+        // ── header: wraps by item instead of running off the edge ──
+        int headLines = 1;
         if (hist.HasNow()) {
             const bool dew = dewRisk == "warning" || dewRisk == "elevated";
-            Text(core::focusenv::HeaderAir(hist.Now(), wx), m_font, dew ? m_warn : m_text,
-                 pad, top, W - 2 * pad, fh);
-            Text(core::focusenv::HeaderFocus(hist, hasFit ? &fit : nullptr), m_font, m_accent,
-                 pad, top + fh, W - 2 * pad, fh);
+            headLines = Flow(core::focusenv::HeaderAir(hist.Now(), wx), m_font, dew ? m_warn : m_text,
+                             pad, top, W - 2 * pad, fh);
+            headLines += Flow(core::focusenv::HeaderFocus(hist, hasFit ? &fit : nullptr), m_font, m_accent,
+                              pad, top + headLines * fh, W - 2 * pad, fh);
         } else {
             Text(L"Waiting for the first reading", m_font, m_dim, pad, top, W - 2 * pad, fh);
         }
 
         // ── layout ──
-        const float bodyTop = top + 2 * fh + 8.0f;
+        const float bodyTop = top + headLines * fh + fs * 0.6f;
         const float bodyBot = H - pad - sh;            // the time axis below
-        const bool scatterOn = W >= 760.0f;
-        const float scW = scatterOn ? (std::min)(W * 0.32f, 520.0f) : 0.0f;
-        const float labW = m_small->GetFontSize() * 11.0f;
-        const float lx = pad + labW, lw = W - pad - lx - (scatterOn ? scW + 24.0f : 0.0f);
+        const float labW = TextW(L"-15…25°C 5…77°F", m_small) + ss;   // widest lane label
+        // The focus-vs-temperature chart takes a fixed share of a wide window,
+        // so its plot grows with the window instead of stopping at a cap.
+        const bool scatterOn = W >= labW + 640.0f;
+        const float scW = scatterOn ? W * 0.36f : 0.0f;
+        const float lx = pad + labW, lw = W - pad - lx - (scatterOn ? scW + 2 * pad : 0.0f);
         const float bodyH = bodyBot - bodyTop;
         if (bodyH > 60.0f && lw > 80.0f) {
-            const float gap = 8.0f;
-            const float hFoc = (bodyH - 2 * gap) * 0.34f, hTmp = (bodyH - 2 * gap) * 0.42f;
+            const float gap = (std::max)(8.0f, ss * 0.5f);
+            const float hFoc = (bodyH - 2 * gap) * 0.30f, hTmp = (bodyH - 2 * gap) * 0.44f;
             const float hAir = bodyH - 2 * gap - hFoc - hTmp;
             const float yFoc = bodyTop, yTmp = yFoc + hFoc + gap, yAir = yTmp + hTmp + gap;
 
@@ -389,12 +437,12 @@ private:
             for (const auto& p : pts) v.push_back(p.focPos);
             for (const auto& m : marks) { v.push_back(m.from); v.push_back(m.to); }
             const auto rFoc = core::focusenv::RangeOf(v, 200.0);   // a few steps of jitter is not a walk
-            Series(pts, [](const Sample& s) { return s.focPos; }, rFoc, lx, yFoc, lw, hFoc, t0, t1, m_accent, 1.8f);
+            Series(pts, [](const Sample& s) { return s.focPos; }, rFoc, lx, yFoc, lw, hFoc, t0, t1, m_accent, 2.0f * k);
             Text(L"FOCUS", m_small, m_accent, pad, yFoc, labW, sh);
             if (rFoc.Valid()) {
                 wchar_t b[48];
-                swprintf(b, 48, L"%.0f", rFoc.hi); Text(b, m_small, m_dim, pad, yFoc + sh, labW, sh);
-                swprintf(b, 48, L"%.0f", rFoc.lo); Text(b, m_small, m_dim, pad, yFoc + hFoc - sh, labW, sh);
+                swprintf(b, 48, L"%.0f", rFoc.hi); Text(b, m_small, m_dim, pad, yFoc, labW - ss, sh, DWRITE_TEXT_ALIGNMENT_TRAILING);
+                swprintf(b, 48, L"%.0f", rFoc.lo); Text(b, m_small, m_dim, pad, yFoc + hFoc - sh, labW - ss, sh, DWRITE_TEXT_ALIGNMENT_TRAILING);
             }
 
             // TEMP
@@ -404,27 +452,37 @@ private:
                 for (int a = 0; a < core::focusenv::kAux; ++a) v.push_back(p.aux[a]);
             }
             const auto rTmp = core::focusenv::RangeOf(v, 2.0);
-            Series(pts, [](const Sample& s) { return s.camC; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_dim, 1.0f);
-            Series(pts, [](const Sample& s) { return s.dewC; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_dim, 1.5f, m_dash);
+            Series(pts, [](const Sample& s) { return s.camC; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_dim, 1.2f * k);
+            Series(pts, [](const Sample& s) { return s.dewC; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_dim, 1.6f * k, m_dash);
             for (int a = 0; a < core::focusenv::kAux; ++a)
                 if (!hist.auxName[a].empty())
-                    Series(pts, [a](const Sample& s) { return s.aux[a]; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_text, 1.2f, m_dot);
-            Series(pts, [](const Sample& s) { return s.airC; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_text, 1.5f);
-            Series(pts, [](const Sample& s) { return s.focC; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_accent, 2.0f);
+                    Series(pts, [a](const Sample& s) { return s.aux[a]; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_text, 1.4f * k, m_dot);
+            Series(pts, [](const Sample& s) { return s.airC; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_text, 1.6f * k);
+            Series(pts, [](const Sample& s) { return s.focC; }, rTmp, lx, yTmp, lw, hTmp, t0, t1, m_accent, 2.2f * k);
             Text(L"TEMP", m_small, m_text, pad, yTmp, labW, sh);
-            Text(L"focuser", m_small, m_accent, pad, yTmp + sh, labW, sh);
-            Text(L"air", m_small, m_text, pad, yTmp + 2 * sh, labW, sh);
-            Text(L"- - dew point", m_small, m_dim, pad, yTmp + 3 * sh, labW, sh);
-            Text(L"camera", m_small, m_dim, pad, yTmp + 4 * sh, labW, sh);
+            {
+                // Two legend entries a line; a short lane shows what fits
+                // between the title and the range, in this order.
+                struct Key { const wchar_t* a; ID2D1SolidColorBrush* ba; const wchar_t* b; ID2D1SolidColorBrush* bb; };
+                const Key keys[] = { { L"focuser", m_accent, L"air", m_text },
+                                     { L"- - dew", m_dim, L"camera", m_dim } };
+                float y = yTmp + sh;
+                for (const auto& key : keys) {
+                    if (y + sh > yTmp + hTmp - sh + 1.0f) break;
+                    Text(key.a, m_small, key.ba, pad, y, labW, sh);
+                    Text(key.b, m_small, key.bb, pad + TextW(key.a, m_small) + ss * 0.8f, y, labW, sh);
+                    y += sh;
+                }
+            }
             if (rTmp.Valid()) Text(CF(rTmp.lo, rTmp.hi), m_small, m_dim, pad, yTmp + hTmp - sh, labW, sh);
 
             // AIR: humidity and cloud, 0-100
             const core::focusenv::Range r100{0.0, 100.0};
-            Series(pts, [](const Sample& s) { return s.cloudPct; }, r100, lx, yAir, lw, hAir, t0, t1, m_dim, 1.5f, m_dash);
-            Series(pts, [](const Sample& s) { return s.humPct; }, r100, lx, yAir, lw, hAir, t0, t1, m_text, 1.5f);
+            Series(pts, [](const Sample& s) { return s.cloudPct; }, r100, lx, yAir, lw, hAir, t0, t1, m_dim, 1.6f * k, m_dash);
+            Series(pts, [](const Sample& s) { return s.humPct; }, r100, lx, yAir, lw, hAir, t0, t1, m_text, 1.6f * k);
             Text(L"RH", m_small, m_text, pad, yAir, labW, sh);
-            Text(L"- - cloud", m_small, m_dim, pad, yAir + sh, labW, sh);
-            Text(L"0-100%", m_small, m_dim, pad, yAir + hAir - sh, labW, sh);
+            Text(L"- - cloud", m_small, m_dim, pad + TextW(L"RH", m_small) + ss * 0.8f, yAir, labW, sh);
+            if (hAir >= 2 * sh) Text(L"0…100%", m_small, m_dim, pad, yAir + hAir - sh, labW, sh);
 
             // Markers, through all three lanes.
             for (const auto& m : marks) {
@@ -432,22 +490,23 @@ private:
                 const float mx = lx + (float)((double)(m.unixMs - t0) / (double)(t1 - t0)) * lw;
                 const bool af = m.kind == core::focusenv::MarkKind::Sweep;
                 ID2D1SolidColorBrush* b = af && m.ok ? m_accent : m_dim;
-                m_rt->DrawLine(D2D1::Point2F(mx, yFoc), D2D1::Point2F(mx, yAir + hAir), b, 1.0f,
+                m_rt->DrawLine(D2D1::Point2F(mx, yFoc), D2D1::Point2F(mx, yAir + hAir), b, 1.2f * k,
                                m.ok ? nullptr : m_dash);
-                Text(af ? (m.ok ? L"AF" : L"AF?") : L"K", m_small, b, mx + 2.0f, yFoc, 40.0f, sh);
+                Text(af ? (m.ok ? L"AF" : L"AF?") : L"K", m_small, b, mx + 3.0f, yFoc, ss * 3.0f, sh);
             }
 
             // Time axis.
             if (!pts.empty()) {
-                Text(Clock(t0), m_small, m_dim, lx, bodyBot, 80.0f, sh);
-                Text(Clock(t1), m_small, m_dim, lx + lw - 80.0f, bodyBot, 80.0f, sh,
+                const float cw = TextW(L"00:00", m_small) + 4.0f;
+                Text(Clock(t0), m_small, m_dim, lx, bodyBot, cw, sh);
+                Text(Clock(t1), m_small, m_dim, lx + lw - cw, bodyBot, cw, sh,
                      DWRITE_TEXT_ALIGNMENT_TRAILING);
                 const int64_t hour = 3600000LL;
                 for (int64_t t = (t0 / hour + 1) * hour; t < t1; t += hour) {
                     const float tx = lx + (float)((double)(t - t0) / (double)(t1 - t0)) * lw;
                     m_rt->DrawLine(D2D1::Point2F(tx, bodyTop), D2D1::Point2F(tx, bodyBot), m_line, 1.0f);
-                    if (tx - lx > 90.0f && lx + lw - tx > 90.0f)
-                        Text(Clock(t), m_small, m_dim, tx - 40.0f, bodyBot, 80.0f, sh, DWRITE_TEXT_ALIGNMENT_CENTER);
+                    if (tx - lx > 1.6f * cw && lx + lw - tx > 1.6f * cw)
+                        Text(Clock(t), m_small, m_dim, tx - cw * 0.5f, bodyBot, cw, sh, DWRITE_TEXT_ALIGNMENT_CENTER);
                 }
             }
         }
@@ -457,8 +516,8 @@ private:
             const float sx = W - pad - scW, sy = bodyTop, sw = scW;
             Text(L"FOCUS vs FOCUSER TEMP", m_small, m_text, sx, sy, sw, sh);
             Text(modelLabel.empty() ? L"no target yet" : modelLabel, m_small, m_dim, sx, sy + sh, sw, sh);
-            const float px = sx + m_small->GetFontSize() * 4.5f, py = sy + 2 * sh + 4.0f;
-            const float pw = sx + sw - px, ph = bodyBot - 3 * sh - py;
+            const float px = sx + TextW(L"000000", m_small) + ss * 0.5f, py = sy + 2 * sh + 4.0f;
+            const float pw = sx + sw - px, ph = bodyBot - 3 * sh - py;   // axis line, then two caption lines
             if (ph > 40.0f && pw > 60.0f) {
                 m_rt->DrawRectangle(D2D1::RectF(px, py, px + pw, py + ph), m_line, 1.0f);
                 // Where focus is now, on tonight's line, if tonight has one.
@@ -480,18 +539,19 @@ private:
                     if (sc.line)
                         m_rt->DrawLine(D2D1::Point2F(X(sc.tLo), Y(sc.intercept + sc.slope * sc.tLo)),
                                        D2D1::Point2F(X(sc.tHi), Y(sc.intercept + sc.slope * sc.tHi)),
-                                       fit.confident ? m_accent : m_dim, 1.5f, fit.confident ? nullptr : m_dash);
+                                       fit.confident ? m_accent : m_dim, 1.8f * k, fit.confident ? nullptr : m_dash);
                     for (const auto& p : sc.pts) {
                         const D2D1_ELLIPSE e = D2D1::Ellipse(D2D1::Point2F(X(p.tempC), Y(p.pos)),
-                                                             p.paired ? 4.0f : 3.0f, p.paired ? 4.0f : 3.0f);
+                                                             (p.paired ? 4.5f : 3.5f) * k, (p.paired ? 4.5f : 3.5f) * k);
                         if (p.latest) m_rt->FillEllipse(e, m_accent);
-                        else m_rt->DrawEllipse(e, p.paired ? m_text : m_dim, 1.2f);
+                        else m_rt->DrawEllipse(e, p.paired ? m_text : m_dim, 1.4f * k);
                     }
                     if (nowOn) {
                         const float cx = X(n.focC), cy = Y(n.focPos);
-                        m_rt->DrawLine(D2D1::Point2F(cx - 7, cy), D2D1::Point2F(cx + 7, cy), m_text, 1.5f);
-                        m_rt->DrawLine(D2D1::Point2F(cx, cy - 7), D2D1::Point2F(cx, cy + 7), m_text, 1.5f);
-                        Text(L"now", m_small, m_text, cx + 6.0f, cy - sh, 50.0f, sh);
+                        const float a = 8.0f * k;
+                        m_rt->DrawLine(D2D1::Point2F(cx - a, cy), D2D1::Point2F(cx + a, cy), m_text, 1.8f * k);
+                        m_rt->DrawLine(D2D1::Point2F(cx, cy - a), D2D1::Point2F(cx, cy + a), m_text, 1.8f * k);
+                        Text(L"now", m_small, m_text, cx + a, cy - sh, ss * 3.0f, sh);
                     }
                     wchar_t b[48];
                     swprintf(b, 48, L"%.0f", ry.hi); Text(b, m_small, m_dim, sx, py, px - sx - 2, sh);

@@ -3076,7 +3076,7 @@ static int RunApp(bool useEmulator) {
     // Phase 42d: temperature over an hour, not the overlay's minute --
     // long enough to see the tube cooling pull focus with it.
     raduk::gui::TemperatureWindow tempWindow;
-    tempWindow.Create(window.Handle(), 280, 280, 1100, 420);
+    tempWindow.Create(window.Handle(), 240, 200, 1280, 640);   // 2026-12-13: room for the larger text
     Log("[INIT] Temperature window ready\n");
 
     // Phase 42f: status in a window of its own. It was the last section
