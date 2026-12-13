@@ -10,7 +10,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 58 |
+| Emulator-tested | 59 |
 | Written, untested | 31 |
 | Planned | 13 |
 
@@ -26,6 +26,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 2, written 1 |
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
@@ -41,7 +42,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 187 | The collimation coach | Emulator-tested |  | gated 1 |
 | 186 | Retro-record: the last minutes kept in RAM | Emulator-tested |  | gated 1, written 1 |
 | 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested |  | gated 1, written 1 |
-| 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested |  | gated 2 |
+| 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested |  | gated 3 |
 | 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested |  | gated 3, written 4 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested |  | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |

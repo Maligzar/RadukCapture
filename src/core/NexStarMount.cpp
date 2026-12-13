@@ -62,6 +62,10 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
 
     m_comPort = comPort;
     m_connected = true;
+    // Debt S5: a fresh link, and no move lock carried over from the last one.
+    m_link.Reset(SteadyMs());
+    m_moveLock.Clear();
+    m_refusalLogged.store(false);
 
     // Verify connection
     int major = 0, minor = 0;
@@ -119,6 +123,11 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
         PushSiteAndTime();
     }
 
+    StartThreads();
+    return true;
+}
+
+void NexStarMount::StartThreads() {
     // Motion command sender (see the header): before anything can jog.
     for (auto& a : m_axisCmd) a = AxisCmd{};
     m_cmdRunning.store(true);
@@ -136,8 +145,35 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
     m_watchdogPaused.store(false);
     m_watchdogRunning.store(true);
     m_watchdogThread = std::thread(&NexStarMount::WatchdogLoop, this);
+}
 
+bool NexStarMount::ConnectForTest(NexStarTestPort* port, int pollTicks, int watchdogMs) {
+    if (m_connected || !port) return false;
+    m_testPort   = port;
+    m_pollTicks  = pollTicks > 0 ? pollTicks : 1;
+    m_watchdogMs = watchdogMs > 0 ? watchdogMs : WATCHDOG_TIMEOUT_MS;
+    m_comPort    = "TEST";
+    m_connected  = true;
+    m_link.Reset(SteadyMs());
+    m_moveLock.Clear();
+    m_refusalLogged.store(false);
+    StartThreads();
     return true;
+}
+
+// ── The serial seam (debt S5) ──────────────────────────────────
+
+bool NexStarMount::PortWrite(const void* data, DWORD len, DWORD* written) {
+    if (m_testPort) return m_testPort->Write(data, len, written);
+    return WriteFile(m_serial, data, len, written, nullptr) != FALSE;
+}
+bool NexStarMount::PortRead(void* data, DWORD len, DWORD* got) {
+    if (m_testPort) return m_testPort->Read(data, len, got);
+    return ReadFile(m_serial, data, len, got, nullptr) != FALSE;
+}
+void NexStarMount::PortPurge() {
+    if (m_testPort) { m_testPort->PurgeRx(); return; }
+    PurgeComm(m_serial, PURGE_RXCLEAR);
 }
 
 void NexStarMount::Disconnect() {
@@ -192,8 +228,9 @@ void NexStarMount::Disconnect() {
     m_connected = false;
     {
         std::lock_guard<std::mutex> lk(m_serialMutex);
-        CloseHandle(m_serial);
+        if (m_serial != INVALID_HANDLE_VALUE) CloseHandle(m_serial);
         m_serial = INVALID_HANDLE_VALUE;
+        m_testPort = nullptr;
     }
     CoreLog("[NexStarMount] Disconnected from %s\n", m_comPort.c_str());
 }
@@ -226,10 +263,10 @@ bool NexStarMount::SendCommandLocked(const char* cmd, int cmdLen,
     // still in flight), THEN flush — a stray '#' arriving after the purge
     // would otherwise be parsed as this command's reply.
     DrainPendingAcks();
-    PurgeComm(m_serial, PURGE_RXCLEAR);
+    PortPurge();
 
     DWORD written = 0;
-    if (!WriteFile(m_serial, cmd, cmdLen, &written, nullptr) || (int)written != cmdLen) {
+    if (!PortWrite(cmd, cmdLen, &written) || (int)written != cmdLen) {
         return false;
     }
 
@@ -238,14 +275,16 @@ bool NexStarMount::SendCommandLocked(const char* cmd, int cmdLen,
     while (bytesRead < maxResponseLen) {
         DWORD got = 0;
         char c;
-        if (!ReadFile(m_serial, &c, 1, &got, nullptr) || got == 0) {
+        if (!PortRead(&c, 1, &got) || got == 0) {
             return false;  // Timeout
         }
         response[bytesRead++] = c;
         if (c == '#') break;
     }
 
-    return (bytesRead > 0 && response[bytesRead - 1] == '#');
+    const bool ok = (bytesRead > 0 && response[bytesRead - 1] == '#');
+    if (ok) NoteGoodReply();   // debt S5: the hand control answered
+    return ok;
 }
 
 // Fire-and-forget: write command, don't wait for '#' response.
@@ -278,7 +317,7 @@ bool NexStarMount::SendCommandNoWaitLocked(const char* cmd, int cmdLen) {
     // Junk without a '#' is bounded by the drain and purged by
     // SendCommand after it.
     DWORD written = 0;
-    BOOL ok = WriteFile(m_serial, cmd, cmdLen, &written, nullptr);
+    BOOL ok = PortWrite(cmd, cmdLen, &written);
     if (!ok || (int)written != cmdLen) {
         CoreLog("[NexStarMount] WriteFile failed: ok=%d written=%lu expected=%d err=%lu\n",
                (int)ok, written, cmdLen, GetLastError());
@@ -301,7 +340,7 @@ void NexStarMount::DrainPendingAcks() {
     while (acksSeen < pending && maxBytes-- > 0) {
         char c = 0;
         DWORD got = 0;
-        if (!ReadFile(m_serial, &c, 1, &got, nullptr) || got == 0) break;
+        if (!PortRead(&c, 1, &got) || got == 0) break;
         if (c == '#') acksSeen++;
     }
 }
@@ -334,6 +373,9 @@ static void MountToJ2000(double& raH, double& decDeg) {
 
 bool NexStarMount::GetRADec(double& raHours, double& decDegrees) {
     // Returns cached value from poll thread — instant, never blocks UI
+    // Debt S5: a position from before the link was lost is not where the
+    // mount is now, and was reported as if it were.
+    if (m_link.Lost()) return false;
     std::lock_guard<std::mutex> lk(m_cacheMutex);
     if (!m_cacheValid) return false;
     raHours    = m_cachedRA;
@@ -381,6 +423,7 @@ bool NexStarMount::GetAxisPositions(double& azDeg, double& altDeg) {
 // ── GoTo ───────────────────────────────────────────────────────
 
 bool NexStarMount::GoToRADec(double raHours, double decDegrees) {
+    if (!MoveAllowed("GoTo")) return false;   // debt S5
     J2000ToMount(raHours, decDegrees);   // phase 176.1
     // 'r' + RA(8hex) + ',' + DEC(8hex)
     char cmd[19];
@@ -522,6 +565,7 @@ bool NexStarMount::SlewFixed(int axis, int direction, int rate) {
     CoreLog("[NexStarMount] SlewFixed axis=%d dir=%d rate=%d\n", axis, direction, rate);
     // Queued for the sender, which waits for the '#'. Never blocks here.
     if (!m_connected || !m_cmdRunning.load()) return false;
+    if (rate != 0 && !MoveAllowed("jog")) return false;   // debt S5: stops always go
     QueueMotion(axis == 0 ? 0 : 1, cmd, rate == 0);
     return true;
 }
@@ -575,6 +619,14 @@ void NexStarMount::CommandLoop() {
             memcpy(cmd, m_axisCmd[axis].cmd, 8);
             seq = m_axisCmd[axis].want;
             isStop = m_axisCmd[axis].isStop;
+            // Debt S5: checked again here, at the write. A move queued
+            // before the lock latched must not go out after it.
+            if (!isStop && m_moveLock.Locked()) {
+                m_axisCmd[axis].sent = seq;
+                m_sentCv.notify_all();
+                CoreLog("[MOUNT-IO] axis %d move dropped: %s\n", axis, m_moveLock.Why().c_str());
+                continue;
+            }
         }
 
         char resp[4] = {}; int len = 0;
@@ -676,6 +728,7 @@ bool NexStarMount::SlewVariable(int axis, int direction, double arcsecPerSec) {
            (unsigned)r.hi, (unsigned)r.lo);
     // Queued for the sender, like SlewFixed. A zero rate is a stop.
     if (!m_connected || !m_cmdRunning.load()) return false;
+    if (!(r.hi == 0 && r.lo == 0) && !MoveAllowed("variable-rate move")) return false;   // debt S5
     QueueMotion(axis == 0 ? 0 : 1, cmd, r.hi == 0 && r.lo == 0);
     return true;
 }
@@ -749,10 +802,10 @@ bool NexStarMount::SendCommandFixed(const char* cmd, int cmdLen,
     if (!m_connected) return false;
 
     DrainPendingAcks();
-    PurgeComm(m_serial, PURGE_RXCLEAR);
+    PortPurge();
 
     DWORD written = 0;
-    if (!WriteFile(m_serial, cmd, cmdLen, &written, nullptr) ||
+    if (!PortWrite(cmd, cmdLen, &written) ||
         (int)written != cmdLen)
         return false;
 
@@ -761,13 +814,15 @@ bool NexStarMount::SendCommandFixed(const char* cmd, int cmdLen,
     for (int i = 0; i < expectBytes; i++) {
         DWORD got = 0;
         char  c   = 0;
-        if (!ReadFile(m_serial, &c, 1, &got, nullptr) || got == 0) return false;
+        if (!PortRead(&c, 1, &got) || got == 0) return false;
         response[i] = (unsigned char)c;
     }
     DWORD got = 0;
     char  term = 0;
-    if (!ReadFile(m_serial, &term, 1, &got, nullptr) || got == 0) return false;
-    return term == '#';
+    if (!PortRead(&term, 1, &got) || got == 0) return false;
+    if (term != '#') return false;
+    NoteGoodReply();   // debt S5
+    return true;
 }
 
 bool NexStarMount::GetClockUtc(long long& utcOut) {
@@ -1043,6 +1098,7 @@ bool NexStarMount::PulseGuide(GuideDirection dir, int durationMs) {
     int direction = (dir == GuideDirection::East || dir == GuideDirection::North) ? 0 : 1;
 
     if (!m_cmdRunning.load()) return false;
+    if (!MoveAllowed("guide pulse")) return false;   // debt S5
     const char start[8] = { 'P', 2, (char)(axis == 0 ? 16 : 17),
                             (char)(direction == 0 ? 36 : 37),
                             (char)GUIDE_RATE, 0, 0, 0 };
@@ -1087,7 +1143,7 @@ void NexStarMount::PollLoop() {
         // While someone is following a GoTo (IsSlewing asked within the
         // last 5 s), the slewing state is refreshed every 500 ms in the
         // gaps, so the UI never makes that round-trip itself.
-        for (int i = 0; i < 40 && m_pollRunning.load(); i++) {
+        for (int i = 0; i < m_pollTicks && m_pollRunning.load(); i++) {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             const long long now = SteadyMs();
             if (now < m_slewInterestUntilMs.load() &&
@@ -1108,20 +1164,24 @@ void NexStarMount::PollLoop() {
             std::lock_guard<std::mutex> lk(m_serialMutex);
             if (!m_connected) break;
             DrainPendingAcks();
-            PurgeComm(m_serial, PURGE_RXCLEAR);
+            PortPurge();
             DWORD written = 0;
             char cmd = 'e';
-            if (WriteFile(m_serial, &cmd, 1, &written, nullptr) && written == 1) {
+            if (PortWrite(&cmd, 1, &written) && written == 1) {
                 // Read response with timeout already set on port
                 while (len < 18) {
                     DWORD got = 0;
                     char c;
-                    if (!ReadFile(m_serial, &c, 1, &got, nullptr) || got == 0) break;
+                    if (!PortRead(&c, 1, &got) || got == 0) break;
                     resp[len++] = c;
                     if (c == '#') { ok = true; break; }
                 }
             }
         }
+
+        // Debt S5: the poll's position read is what judges the link.
+        if (ok && len >= 17) NoteGoodReply();
+        else NoteLinkEdge(m_link.PollFailed(SteadyMs()));
 
         if (ok && len >= 17) {
             char raHex[9] = {}, decHex[9] = {};
@@ -1149,12 +1209,12 @@ void NexStarMount::PollLoop() {
                 if (m_connected) {
                     char tcmd = 't';
                     DWORD tw = 0;
-                    if (WriteFile(m_serial, &tcmd, 1, &tw, nullptr) && tw == 1) {
+                    if (PortWrite(&tcmd, 1, &tw) && tw == 1) {
                         // The mode byte AND its '#': a '#' left in the
                         // buffer would be counted by a later drain as a
                         // jog's ack, and the real ack then misparsed.
                         DWORD got = 0;
-                        if (ReadFile(m_serial, tresp, 2, &got, nullptr) && got >= 1) {
+                        if (PortRead(tresp, 2, &got) && got >= 1) {
                             mode     = static_cast<TrackingMode>((unsigned char)tresp[0]);
                             modeRead = true;
                         }
@@ -1227,7 +1287,7 @@ void NexStarMount::PollLoop() {
 // Uses raw serial writes without blocking on response.
 
 void NexStarMount::EmergencyStop() {
-    if (!m_connected || m_serial == INVALID_HANDLE_VALUE) return;
+    if (!m_connected || !PortOpen()) return;
 
     CoreLog("[NexStarMount] *** EMERGENCY STOP ***\n");
 
@@ -1240,32 +1300,103 @@ void NexStarMount::EmergencyStop() {
         m_sentCv.notify_all();
     }
 
-    // Stop axis 0 (RA/Az) — rate 0
+    // Debt S5: all three under ONE hold of the lock. They used to take it
+    // three times, and a command from another thread could land between
+    // the stops.
     {
-        char cmd[8] = { 'P', 2, 16, 36, 0, 0, 0, 0 };
         std::lock_guard<std::mutex> lk(m_serialMutex);
-        DWORD w = 0;
-        WriteFile(m_serial, cmd, 8, &w, nullptr);
-        m_pendingAcks.fetch_add(1);
+        WriteStopsLocked();
     }
-    // Stop axis 1 (Dec/Alt) — rate 0
-    {
-        char cmd[8] = { 'P', 2, 17, 36, 0, 0, 0, 0 };
-        std::lock_guard<std::mutex> lk(m_serialMutex);
-        DWORD w = 0;
-        WriteFile(m_serial, cmd, 8, &w, nullptr);
-        m_pendingAcks.fetch_add(1);
-    }
-    // Cancel GoTo ('M' command)
-    {
-        char cmd[1] = { 'M' };
-        std::lock_guard<std::mutex> lk(m_serialMutex);
-        DWORD w = 0;
-        WriteFile(m_serial, cmd, 1, &w, nullptr);
-        m_pendingAcks.fetch_add(1);
-    }
-
     CoreLog("[NexStarMount] Emergency stop sent on both axes\n");
+}
+
+// Debt S5: from the crash handler and atexit. The thread that crashed, or
+// one the exit is tearing down, may hold the serial lock and never let it
+// go; waiting on it there is a hang with the mount still moving. So the
+// lock is tried for up to a second, and the stops are written without it
+// if it never comes free.
+void NexStarMount::EmergencyStopFromCrash() {
+    if (!m_connected || !PortOpen()) return;
+    if (m_cmdMutex.try_lock()) {
+        for (auto& a : m_axisCmd) a.sent = a.want;
+        m_cmdMutex.unlock();
+    }
+    bool held = false;
+    for (int i = 0; i < 100 && !held; ++i) {
+        held = m_serialMutex.try_lock();
+        if (!held) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    WriteStopsLocked();
+    if (held) m_serialMutex.unlock();
+    CoreLog("[NexStarMount] Emergency stop (crash path) sent on both axes%s\n",
+            held ? "" : " WITHOUT the serial lock");
+}
+
+// The stops themselves: rate 0 on both axes, then cancel GoTo. With
+// m_serialMutex held, or abandoned by the crash path. Fire-and-forget:
+// their acks are drained by the next command.
+void NexStarMount::WriteStopsLocked() {
+    const char s0[8] = { 'P', 2, 16, 36, 0, 0, 0, 0 };   // axis 0 (RA/Az)
+    const char s1[8] = { 'P', 2, 17, 36, 0, 0, 0, 0 };   // axis 1 (Dec/Alt)
+    const char m[1]  = { 'M' };                          // cancel GoTo
+    DWORD w = 0;
+    PortWrite(s0, 8, &w); m_pendingAcks.fetch_add(1);
+    PortWrite(s1, 8, &w); m_pendingAcks.fetch_add(1);
+    PortWrite(m, 1, &w);  m_pendingAcks.fetch_add(1);
+}
+
+// ── SAFETY: the link and the move lock (debt S5) ───────────────
+
+void NexStarMount::NoteGoodReply() {
+    if (m_link.Good(SteadyMs()) == MountLinkWatch::Edge::Restored)
+        CoreLog("[NexStarMount] Link to the hand control restored%s\n",
+                m_moveLock.Locked() ? "; moves stay locked until STOP is pressed" : "");
+}
+
+void NexStarMount::NoteLinkEdge(MountLinkWatch::Edge e) {
+    if (e != MountLinkWatch::Edge::Lost) return;
+    const std::string why = m_link.Why();
+    CoreLog("[NexStarMount] *** LINK LOST: %s ***\n", why.c_str());
+    if (m_moveLock.Latch("the mount stopped answering (" + why + ")")) {
+        m_refusalLogged.store(false);
+        CoreLog("[NexStarMount] Moves locked: no GoTo, jog or guide pulse until the mount "
+                "answers and STOP is pressed\n");
+    }
+    // A move this app started may still be running, and nothing can stop
+    // it later if the link stays down: stop it now, while there is any
+    // chance the hand control hears. Only then: a stop on this mount also
+    // switches tracking off (2026-11-07), which a still mount does not need.
+    bool anyMoving = false;
+    {
+        std::lock_guard<std::mutex> lk(m_cmdMutex);
+        for (auto& a : m_axisCmd) {
+            if (a.moving) anyMoving = true;
+            if (!a.isStop && a.want != a.sent) a.sent = a.want;   // never sent now
+        }
+    }
+    m_sentCv.notify_all();
+    if (anyMoving || m_slewingCache.load()) EmergencyStop();
+}
+
+bool NexStarMount::MoveAllowed(const char* what) {
+    if (!m_moveLock.Locked()) return true;
+    if (!m_refusalLogged.exchange(true))
+        CoreLog("[NexStarMount] %s refused: moves are locked (%s)\n",
+                what, m_moveLock.Why().c_str());
+    return false;
+}
+
+bool NexStarMount::ClearMoveLock() {
+    if (!m_moveLock.Locked()) return true;
+    if (!m_connected || m_link.Lost() || m_watchdogFired.load()) {
+        CoreLog("[NexStarMount] Move lock kept: %s\n",
+                m_link.Lost() ? "the mount still does not answer" : "the watchdog has not reset");
+        return false;
+    }
+    m_moveLock.Clear();
+    m_refusalLogged.store(false);
+    CoreLog("[NexStarMount] Move lock lifted by STOP; the mount answers again\n");
+    return true;
 }
 
 // ── SAFETY: Watchdog thread ────────────────────────────────────
@@ -1274,7 +1405,7 @@ void NexStarMount::EmergencyStop() {
 
 void NexStarMount::WatchdogLoop() {
     CoreLog("[NexStarMount] Watchdog started (timeout=%dms)\n",
-           WATCHDOG_TIMEOUT_MS);
+           m_watchdogMs);
 
     while (m_watchdogRunning.load()) {
         // Check every 500ms — fine enough resolution for a 3s timeout
@@ -1282,8 +1413,12 @@ void NexStarMount::WatchdogLoop() {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
         if (!m_watchdogRunning.load()) break;
-        if (m_watchdogPaused.load()) continue;
         if (!m_connected) continue;
+        // Debt S5: the link's age is judged here too, so a poll thread that
+        // is itself stuck cannot hide a dead link. Also while paused: a
+        // pause is about the app's heartbeat, not the hand control.
+        NoteLinkEdge(m_link.Tick(SteadyMs()));
+        if (m_watchdogPaused.load()) continue;
 
         auto now = std::chrono::steady_clock::now().time_since_epoch().count();
         auto last = m_lastHeartbeat.load();
@@ -1291,12 +1426,18 @@ void NexStarMount::WatchdogLoop() {
 
         if (last == 0) continue; // heartbeat never seeded
 
-        if (elapsedMs > WATCHDOG_TIMEOUT_MS) {
+        if (elapsedMs > m_watchdogMs) {
             if (!m_watchdogFired.load()) {
                 CoreLog("[NexStarMount] *** WATCHDOG FIRED — heartbeat lost for %lldms ***\n",
                        elapsedMs);
                 CoreLog("[NexStarMount] App may have frozen or crashed — stopping mount\n");
                 m_watchdogFired.store(true);
+                // Debt S5: latched. The fired flag resets when the heartbeat
+                // comes back, and moves used to come straight back with it.
+                char why[96];
+                snprintf(why, sizeof(why), "the app stopped responding for %.1f s and the "
+                         "watchdog stopped the mount", (double)elapsedMs / 1000.0);
+                if (m_moveLock.Latch(why)) m_refusalLogged.store(false);
                 EmergencyStop();
             }
             // Keep checking — if app recovers and calls Heartbeat(),

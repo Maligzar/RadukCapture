@@ -177,6 +177,7 @@ inline constexpr Tip kTips[] = {
     {"status.mode", "LIVE / EMU: LIVE is the real hardware; EMU is the emulator.", "Emulator test switches"},
     {"status.mount", "Mount: where the mount says it points, and whether it is tracking.", "TELESCOPE"},
     {"status.profile", "Profile: the target profile in use.", "Profiles"},
+    {"status.solar", "SOLAR SESSION: the Sun guard is off, because a solar session was started at the GoTo panel with a full-aperture filter fitted. It ends at sunset, or now with Ctrl+Shift+S.", "GoTo Panel (`G` key)"},
     {"status.temps", "CAM / FOC: the camera sensor's temperature, and the focuser's.", "STATUS"},
     {"tb.ai", "AI: shows or hides the AI assistant.", "Advice from the AI (`W`)"},
     {"tb.bit16", "16b: 16-bit capture, more headroom, twice the data rate. Reads 16b! on a planet.", "Getting the field back (capture format)"},

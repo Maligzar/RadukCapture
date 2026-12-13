@@ -41,7 +41,8 @@ Each verdict is on [Feature Status](Feature-Status), filed from the owner's
 REPORTs. Nothing is fully sky-proven yet. The indoor measurement of the real
 camera's throughput (phase 146) is still owed.
 
-**See it.** [Screenshots](Screenshots) of every window, day and night.
+**See it.** [Screenshots](Screenshots) of every window, day and night,
+and the [Gallery](Gallery) of images captured with it under the sky.
 **Try it.** [Getting Started](Getting-Started) builds it from source, with or
 without hardware, in a few minutes.
 

@@ -26,6 +26,15 @@ testers yet, and code contributions are not accepted. First used under the sky
 on 2026-11-07. What has been shown, and how, is in
 [Status](#status): every feature is labelled by its evidence, from a script.
 
+## Gallery
+
+[![Jupiter with the Great Red Spot, 2026-12-12, captured with RadukCapture](gallery/images/2026-12-12_jupiter_great-red-spot.png)](gallery)
+
+Jupiter and the Great Red Spot, 2026-12-12 11:07.7 UT, captured with
+RadukCapture on a Celestron NexStar 8SE and a ZWO ASI678MC, stacked in
+AutoStakkert and sharpened in waveSharp. More results, with the gear and
+processing for each, are in the **[Gallery](gallery)**.
+
 ## Who this is for
 
 - Planetary imagers using a **ZWO ASI678MC**, or another ZWO ASI USB 3 camera,
@@ -318,7 +327,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 58 |
+| Emulator-tested | 59 |
 | Written, untested | 31 |
 | Planned | 13 |
 
@@ -334,6 +343,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 2, written 1 |
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
@@ -349,7 +359,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 187 | The collimation coach | Emulator-tested |  | gated 1 |
 | 186 | Retro-record: the last minutes kept in RAM | Emulator-tested |  | gated 1, written 1 |
 | 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested |  | gated 1, written 1 |
-| 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested |  | gated 2 |
+| 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested |  | gated 3 |
 | 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested |  | gated 3, written 4 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested |  | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
@@ -566,6 +576,7 @@ app also loads as reference context for the AI assistant.
   built, what has been done, and what is planned.
 - [docs/](docs): phase plans, code and security reviews, tracking findings,
   and the clear-night checklist.
+- [gallery/](gallery): images captured with RadukCapture under the sky.
 
 ## Keywords
 

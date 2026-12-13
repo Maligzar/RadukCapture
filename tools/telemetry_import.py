@@ -18,6 +18,10 @@ outlives the recordings:
   data\\pointing_model.csv    plate-solved pointing errors
   field-results\\**\\results.json, report bundles' report.json
   <repo>\\docs\\sky_sessions.json, sky_confirmations.jsonl, sky_confirmations.d\\*.jsonl
+  <captures>\\**\\*.ser       phase 203: the SER record (header, trailer timing, size,
+                             sha256) of every SER whose run is imported above, so it
+                             outlives the file (tools/ser_record.py; --no-ser-hash
+                             skips the hash, which a 20 GB SER takes about a minute for)
 
 THE EMULATOR IS NEVER IMPORTED (the owner, 2026-12-05). Skipped:
   - a session log that says "Started -- EMULATOR", or says neither (the phase 124
@@ -83,6 +87,9 @@ CREATE TABLE IF NOT EXISTS focus_point (id INTEGER PRIMARY KEY, session_id INTEG
 CREATE TABLE IF NOT EXISTS focus_decision (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, kind TEXT, pos_before INTEGER, pos_after INTEGER, baseline_pos INTEGER, zone_steps INTEGER, zone_source TEXT, fit_pos REAL, fit_sigma REAL, focuser_temp_c REAL, camera_temp_c REAL, predicted REAL, applied REAL, variance REAL, score_ratio REAL, peak_ratio REAL, exposure_ms REAL, gain REAL, decision TEXT, why TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS mount_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, cause TEXT, frame TEXT, start_utc_ms INTEGER, from_az REAL, from_alt REAL, to_az REAL, to_alt REAL, home_az REAL, home_alt REAL, home_source TEXT, hc_alt REAL, hc_az REAL, detail TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS env_sample (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, quantity TEXT, value REAL, unit TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS ser_record (run_file TEXT PRIMARY KEY, path TEXT, machine TEXT, size_bytes INTEGER, mtime_utc_ms INTEGER, sha256 TEXT, colour TEXT, width INTEGER, height INTEGER, bit_depth INTEGER, frames_header INTEGER, frames INTEGER, recovered INTEGER, observer TEXT, instrument TEXT, telescope TEXT, header_utc_ms INTEGER, trailer INTEGER, first_utc_ms INTEGER, last_utc_ms INTEGER, median_interval_ms REAL, fps REAL, gaps INTEGER, max_gap_ms REAL, time_source TEXT, scores INTEGER, sharp_p10 REAL, sharp_p50 REAL, sharp_p90 REAL, best_second_utc_ms INTEGER, best_second_sharp REAL, cm_sys1_deg REAL, cm_sys2_deg REAL, cm_sys3_deg REAL, complete INTEGER, read_utc_ms INTEGER, source TEXT);
+CREATE TABLE IF NOT EXISTS stack (id INTEGER PRIMARY KEY, run_file TEXT, tool TEXT, frames_used INTEGER, path TEXT, machine TEXT, sha256 TEXT, t_utc_ms INTEGER, source TEXT, UNIQUE (run_file, machine, path));
+CREATE TABLE IF NOT EXISTS run_tag (run_file TEXT, tag TEXT, set_by TEXT, t_utc_ms INTEGER, note TEXT, source TEXT, PRIMARY KEY (run_file, tag));
 CREATE TABLE IF NOT EXISTS import_source (path TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, imported_utc_ms INTEGER, rows INTEGER);
 CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
@@ -93,8 +100,9 @@ CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_focus_point_ref ON focus_point (refine_id);
 CREATE INDEX IF NOT EXISTS ix_mount_move_t ON mount_move (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_env_sample_t ON env_sample (quantity, t_utc_ms);
+CREATE INDEX IF NOT EXISTS ix_stack_run ON stack (run_file);
 """
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # Must equal kMigrations in src/core/Telemetry.h (--check). Only appended to.
 MIGRATIONS = {
@@ -103,6 +111,7 @@ MIGRATIONS = {
     4: "CREATE TABLE IF NOT EXISTS focus_point (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, pos INTEGER, offset_steps INTEGER, direction INTEGER, exposure_ms REAL, gain REAL, peak REAL, score REAL, spread REAL, snr REAL, weight REAL, frames INTEGER, spikes INTEGER, kept INTEGER, why TEXT, source TEXT); CREATE TABLE IF NOT EXISTS focus_decision (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, kind TEXT, pos_before INTEGER, pos_after INTEGER, baseline_pos INTEGER, zone_steps INTEGER, zone_source TEXT, fit_pos REAL, fit_sigma REAL, focuser_temp_c REAL, camera_temp_c REAL, predicted REAL, applied REAL, variance REAL, score_ratio REAL, peak_ratio REAL, exposure_ms REAL, gain REAL, decision TEXT, why TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_focus_point_ref ON focus_point (refine_id);",
     5: "CREATE TABLE IF NOT EXISTS mount_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, cause TEXT, frame TEXT, start_utc_ms INTEGER, from_az REAL, from_alt REAL, to_az REAL, to_alt REAL, home_az REAL, home_alt REAL, home_source TEXT, hc_alt REAL, hc_az REAL, detail TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_mount_move_t ON mount_move (t_utc_ms);",
     6: "CREATE TABLE IF NOT EXISTS env_sample (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, quantity TEXT, value REAL, unit TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_env_sample_t ON env_sample (quantity, t_utc_ms);",
+    7: "CREATE TABLE IF NOT EXISTS ser_record (run_file TEXT PRIMARY KEY, path TEXT, machine TEXT, size_bytes INTEGER, mtime_utc_ms INTEGER, sha256 TEXT, colour TEXT, width INTEGER, height INTEGER, bit_depth INTEGER, frames_header INTEGER, frames INTEGER, recovered INTEGER, observer TEXT, instrument TEXT, telescope TEXT, header_utc_ms INTEGER, trailer INTEGER, first_utc_ms INTEGER, last_utc_ms INTEGER, median_interval_ms REAL, fps REAL, gaps INTEGER, max_gap_ms REAL, time_source TEXT, scores INTEGER, sharp_p10 REAL, sharp_p50 REAL, sharp_p90 REAL, best_second_utc_ms INTEGER, best_second_sharp REAL, cm_sys1_deg REAL, cm_sys2_deg REAL, cm_sys3_deg REAL, complete INTEGER, read_utc_ms INTEGER, source TEXT); CREATE TABLE IF NOT EXISTS stack (id INTEGER PRIMARY KEY, run_file TEXT, tool TEXT, frames_used INTEGER, path TEXT, machine TEXT, sha256 TEXT, t_utc_ms INTEGER, source TEXT, UNIQUE (run_file, machine, path)); CREATE TABLE IF NOT EXISTS run_tag (run_file TEXT, tag TEXT, set_by TEXT, t_utc_ms INTEGER, note TEXT, source TEXT, PRIMARY KEY (run_file, tag)); CREATE INDEX IF NOT EXISTS ix_stack_run ON stack (run_file);",
 }
 
 TABLES_WITH_SOURCE = ("session", "run", "drop_ledger", "seeing", "runs_baseline", "focus_sweep",
@@ -723,7 +732,7 @@ class Importer:
             nights[key] = nights.get(key, 0) + 1
         return nights
 
-    def run_all(self, root, captures, repo):
+    def run_all(self, root, captures, repo, ser_hash=True):
         self.base = root
         self.import_logs(os.path.join(root, "logs"))
         self.import_captures(captures)
@@ -737,6 +746,13 @@ class Importer:
         if repo:
             self.import_repo(repo)
         self.db.commit()
+        # Phase 203: the SER record, for runs now in the database. Last, so the
+        # frame scores it summarises are in.
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import ser_record
+        _rows, counts = ser_record.scan(captures, db=self.db, hash_files=ser_hash, say=self.out)
+        self.ser_counts = counts
 
     def summary(self):
         lines = ["Imported:"]
@@ -744,6 +760,8 @@ class Importer:
             lines.append("  %-16s %d" % (k, self.counts[k]))
         if not self.counts:
             lines.append("  nothing new")
+        if getattr(self, "ser_counts", None):
+            lines.append("SER records: " + ", ".join("%s %d" % kv for kv in sorted(self.ser_counts.items())))
         lines.append("Skipped:")
         for why in sorted(self.skipped):
             lines.append("  %-60s %d" % (why, len(self.skipped[why])))
@@ -955,6 +973,8 @@ def self_test():
         check(q("SELECT phase, mark FROM confirmation") == [("176", "pass")], "confirmations from the repo")
         check("emulator pointing model" in imp.skipped, "pointing_model_emu.csv named as skipped")
         check("2026-11-21" in imp.hardware_nights(), "night 2026-11-21 found among the real-rig nights")
+        check(imp.ser_counts.get("not a readable SER") == 1 and not q("SELECT 1 FROM ser_record"),
+              "phase 203: the SER step ran; a file that is not a SER is not recorded")
 
         # Again: nothing changes.
         before = {t: q("SELECT COUNT(*) FROM %s" % t)[0][0] for t in TABLES_WITH_SOURCE + ("frame",)}
@@ -997,6 +1017,8 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="import into memory and print what would be added")
     ap.add_argument("--keep-unplaced", action="store_true",
                     help="keep rows that fall in no session log (default: skipped, as possibly emulator)")
+    ap.add_argument("--no-ser-hash", action="store_true",
+                    help="read each SER's header and trailer but skip its sha256 (phase 203)")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--check", action="store_true", help="fail if the schema differs from src/core/Telemetry.h")
     a = ap.parse_args(argv)
@@ -1014,7 +1036,8 @@ def main(argv=None):
     if not a.dry_run:
         os.makedirs(os.path.dirname(os.path.abspath(db)), exist_ok=True)
     imp = Importer(db, dry_run=a.dry_run, keep_unplaced=a.keep_unplaced)
-    imp.run_all(a.root, a.captures or [os.path.join(a.root, "captures")], a.repo)
+    imp.run_all(a.root, a.captures or [os.path.join(a.root, "captures")], a.repo,
+                ser_hash=not (a.no_ser_hash or a.dry_run))
     print(("Dry run, nothing written. " if a.dry_run else "Database: %s\n" % db) + imp.summary())
     return 0
 

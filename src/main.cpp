@@ -233,8 +233,10 @@ static void LogInit() {
 static std::atomic<float> g_focusAltDeg{NAN};
 // Phase 184.0: a solar session, confirmed by the person at the GoTo panel
 // (a full-aperture solar filter fitted, the finder capped). Lifts the Sun
-// guard until the app closes; never saved, never offered to a scenario.
-static std::atomic<bool> solarSession{false};
+// guard; never saved, never offered to a scenario. Debt S4: it ends at
+// sunset, after 12 hours with no site, or on Ctrl+Shift+S (SunGuard.h),
+// and the status bar shows SOLAR SESSION in red while it runs.
+static raduk::core::SolarSession solarSession;
 // Phase 186.1: retro-record. The capture thread pushes every frame while it
 // is on; the window thread sizes it and saves it (Ctrl+Shift+K).
 static raduk::core::RetroRing g_retro;
@@ -334,7 +336,7 @@ static std::string CurrentTargetName(const std::string& gotoTarget,
 static void EmergencyStopOnExit() {
     if (g_mountForCrash && g_mountForCrash->IsConnected()) {
         printf("[SAFETY] atexit: sending emergency mount stop\n");
-        g_mountForCrash->EmergencyStop();
+        g_mountForCrash->EmergencyStopFromCrash();   // debt S5: never waits for ever on a lock
     }
 }
 
@@ -355,7 +357,7 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ep) {
     // Emergency stop mount before crash dump — runaway mount is dangerous
     if (g_mountForCrash && g_mountForCrash->IsConnected()) {
         Log("[CRASH] Sending emergency mount stop...\n");
-        g_mountForCrash->EmergencyStop();
+        g_mountForCrash->EmergencyStopFromCrash();   // debt S5: never waits for ever on a lock
         Log("[CRASH] Mount stopped\n");
     }
     if (g_log) fclose(g_log);
@@ -1878,7 +1880,7 @@ static int RunApp(bool useEmulator) {
 #endif
         const raduk::core::SunGuardVerdict v = sunGuardVerdict(raH, decDeg);
         if (v.allowed) return true;
-        if (solarSession.load()) {
+        if (solarSession.Active()) {
             Log("[SUNGUARD] Solar session: allowed a slew the guard would refuse (%s)\n", v.why.c_str());
             return true;
         }
@@ -2074,6 +2076,7 @@ static int RunApp(bool useEmulator) {
             if (r.ok && r.wroteRecord) {
                 tel::Emit(tel::RunRow(r.record, r.recordText, tel::SessionId()));
                 tel::Emit(tel::FrameFile(r.record.file, raduk::core::QualitySidecarPathFor(r.capture)));
+                // Phase 203 A.1 hooks here too (SerFileFor), as in CaptureManager.
             }
         }
         if (fixed || failed) {
@@ -2868,6 +2871,15 @@ static int RunApp(bool useEmulator) {
             tracker.Reset();
             return "";
         });
+    // Debt S3: the satellite desk flies by rate, which no GoTo guard sees,
+    // so it asks the Sun guard's state itself: before a pass, and every
+    // tick while it flies. Lifted by exactly what lifts the GoTo guard.
+    gotoPanel.Satellites().SetSunGuard([&]() -> bool {
+#ifdef RADUK_EMULATOR
+        if (emuSunGuardOff) return false;
+#endif
+        return !solarSession.Active();
+    });
 
     // ── The profile follows the target (2026-11-15) ───────────────
     //
@@ -3107,7 +3119,7 @@ static int RunApp(bool useEmulator) {
     // Phase 42d: temperature over an hour, not the overlay's minute --
     // long enough to see the tube cooling pull focus with it.
     raduk::gui::TemperatureWindow tempWindow;
-    tempWindow.Create(window.Handle(), 280, 280, 1100, 420);
+    tempWindow.Create(window.Handle(), 240, 200, 1280, 640);   // 2026-12-13: room for the larger text
     Log("[INIT] Temperature window ready\n");
 
     // Phase 42f: status in a window of its own. It was the last section
@@ -4035,7 +4047,7 @@ static int RunApp(bool useEmulator) {
         // cord wrap. The mount layer refuses this slew anyway; asking here
         // is where a person is present, so it is the one place that may
         // offer a solar session (the owner's choice, 2026-12-05).
-        bool askSun = !solarSession.load();
+        bool askSun = !solarSession.Active();
 #ifdef RADUK_EMULATOR
         if (emuSunGuardOff) askSun = false;
 #endif
@@ -4064,7 +4076,8 @@ static int RunApp(bool useEmulator) {
                     L"Choose Yes ONLY if a full-aperture solar filter is fitted to the "
                     L"front of the telescope right now and the finder is capped or "
                     L"filtered. Yes starts a solar session: the Sun guard stays off until "
-                    L"RadukCapture closes.\n\n"
+                    L"sunset, until you end it with Ctrl+Shift+S, or until RadukCapture "
+                    L"closes.\n\n"
                     L"Start a solar session and slew?",
                     why.c_str());
                 if (MessageBoxW(window.Handle(), smsg, L"Sun guard",
@@ -4072,10 +4085,14 @@ static int RunApp(bool useEmulator) {
                     slog.Mount("Slew refused by the Sun guard: %s", sv.why.c_str());
                     return false;
                 }
-                solarSession.store(true);
+                solarSession.Start(raduk::core::CurrentJulianDate());
                 Log("[SUNGUARD] Solar session started by the person (filter confirmed)\n");
-                slog.Mount("Solar session started: Sun guard off until the app closes");
-                notifBar.NotifyWarn(L"Solar session: the Sun guard is off until RadukCapture closes");
+                slog.Mount("Solar session started: Sun guard off until sunset or Ctrl+Shift+S");
+                notifBar.NotifyWarn(L"Solar session: the Sun guard is off until sunset. Ctrl+Shift+S ends it now.");
+                {
+                    std::lock_guard<std::mutex> lk(eventsMutex);
+                    pendingEvents.push_back({"Solar session started: the Sun guard is off until sunset", "warn"});
+                }
             }
         }
         double alt = 0.0, az = 0.0;
@@ -5528,6 +5545,19 @@ static int RunApp(bool useEmulator) {
         }).detach();
     };
     window.SetFramingShotHandler([&]() { doFramingShot(); });
+    // Debt S4: the person ends a solar session (Ctrl+Shift+S, or the
+    // palette). Ending one is always safe, so it asks nothing.
+    window.SetSolarSessionEndHandler([&]() {
+        if (solarSession.End()) {
+            Log("[SUNGUARD] Solar session ended by the person\n");
+            slog.Mount("Solar session ended by the person. The Sun guard is back on.");
+            notifBar.NotifyInfo(L"Solar session ended. The Sun guard is back on.");
+            std::lock_guard<std::mutex> lk(eventsMutex);
+            pendingEvents.push_back({"Solar session ended by the person. The Sun guard is back on.", "info"});
+        } else {
+            notifBar.NotifyInfo(L"No solar session is running. The Sun guard is on.");
+        }
+    });
     toolbar.SetFramingShotCallback([&]() { doFramingShot(); });
 
     // ── Phase 45: move, size and rotate the reticle ──────
@@ -7254,7 +7284,7 @@ static int RunApp(bool useEmulator) {
         }
         // The Sun: the turn home can sweep any bearing at the altitudes between
         // here and home, so in daylight it is refused unless a solar session is on.
-        bool sunCheck = !solarSession.load();
+        bool sunCheck = !solarSession.Active();
 #ifdef RADUK_EMULATOR
         if (emuSunGuardOff) sunCheck = false;
 #endif
@@ -8201,6 +8231,19 @@ static int RunApp(bool useEmulator) {
         controls.SetPlanetLockState(false);
         controls.EmergencyStop();
         slog.Safety("EMERGENCY STOP");
+        // Debt S5: STOP is also how a person lifts the mount's move lock (a
+        // lost link or the watchdog), now that every automatic mover above
+        // has been halted. Only while the mount answers again.
+        if (mount && !mount->MoveLockReason().empty()) {
+            if (mount->ClearMoveLock()) {
+                Log("[SAFETY] Mount moves unlocked by STOP\n");
+                notifBar.NotifyInfo(L"Mount moves unlocked. The mount answers again.");
+            } else {
+                Log("[SAFETY] Mount moves stay locked: the mount still does not answer\n");
+                notifBar.NotifyWarn(L"Mount moves stay locked: the mount still does not answer. "
+                                    L"Check its cable and power, then press Space or Esc again.");
+            }
+        }
     };
     window.SetEmergencyStopHandler(doEmergencyStop);
 
@@ -13241,6 +13284,60 @@ static int RunApp(bool useEmulator) {
                     pendingEvents.push_back({"Sun guard: GoTo refused - " + r, "err"});   // 184.1: Dash
                 }
             }
+            // Debt S4: a solar session ends at sunset (or after 12 hours with
+            // no site), and the status bar says it is on while it runs.
+            {
+                static auto lastSolarCheck = std::chrono::steady_clock::time_point{};
+                const auto tnow = std::chrono::steady_clock::now();
+                if (solarSession.Active() && tnow - lastSolarCheck > std::chrono::seconds(5)) {
+                    lastSolarCheck = tnow;
+                    const bool site = raduk::core::RigConfig::Get().SiteIsSet();
+                    double salt = 0.0;
+                    if (site) {
+                        double sra = 0.0, sdec = 0.0, saz = 0.0;
+                        raduk::sky::SunRADec(raduk::core::CurrentJulianDate(), sra, sdec);
+                        raduk::core::RADecToAltAzNow(sra, sdec, salt, saz);
+                    }
+                    const std::string why = solarSession.Tick(raduk::core::CurrentJulianDate(), site, salt);
+                    if (!why.empty()) {
+                        Log("[SUNGUARD] Solar session ended: %s\n", why.c_str());
+                        slog.Mount("Solar session ended: %s. The Sun guard is back on.", why.c_str());
+                        notifBar.NotifyInfo(raduk::core::ToWide("Solar session ended: " + why +
+                                                                ". The Sun guard is back on.").c_str());
+                        std::lock_guard<std::mutex> lk(eventsMutex);
+                        pendingEvents.push_back({"Solar session ended: " + why + ". The Sun guard is back on.", "info"});
+                    }
+                }
+                statusBar.SetSolarSession(solarSession.Active());
+            }
+            // Debt S5: the mount driver locks moves when its link is lost or
+            // its watchdog fires. Said once when it locks and once when it
+            // lifts; STOP (Space or Esc) lifts it once the mount answers again.
+            {
+                static auto lastLockCheck = std::chrono::steady_clock::time_point{};
+                static std::string lockShown;
+                const auto tnow = std::chrono::steady_clock::now();
+                if (tnow - lastLockCheck > std::chrono::milliseconds(500)) {
+                    lastLockCheck = tnow;
+                    const std::string lockWhy = mount ? mount->MoveLockReason() : std::string();
+                    if (lockWhy != lockShown) {
+                        if (!lockWhy.empty()) {
+                            Log("[SAFETY] Mount moves locked: %s\n", lockWhy.c_str());
+                            slog.Safety("Mount moves locked: %s", lockWhy.c_str());
+                            notifBar.NotifyError(raduk::core::ToWide("Mount moves locked: " + lockWhy +
+                                ". Nothing will GoTo, jog or guide. When the mount answers again, press Space or Esc (STOP) to unlock.").c_str());
+                            std::lock_guard<std::mutex> lk(eventsMutex);
+                            pendingEvents.push_back({"Mount moves locked: " + lockWhy, "err"});
+                        } else {
+                            Log("[SAFETY] Mount moves unlocked\n");
+                            slog.Safety("Mount moves unlocked");
+                            std::lock_guard<std::mutex> lk(eventsMutex);
+                            pendingEvents.push_back({"Mount moves unlocked", "info"});
+                        }
+                        lockShown = lockWhy;
+                    }
+                }
+            }
             // Phase 184.1: manual motion near the Sun -- arrows, gamepad,
             // Mount Control, anything that is not a GoTo -- is warned, four
             // times a second off the mount's cached position.
@@ -13260,7 +13357,7 @@ static int RunApp(bool useEmulator) {
                             raduk::core::RADecToAltAzNow(sra, sdec, salt, saz);
                             up = salt > raduk::core::SunGuardConfig{}.sunUpAltDeg;
                         }
-                        bool off = solarSession.load();
+                        bool off = solarSession.Active();
 #ifdef RADUK_EMULATOR
                         off = off || emuSunGuardOff;
 #endif
@@ -14272,7 +14369,7 @@ static int RunApp(bool useEmulator) {
                 telemetry.sensor_temp    = cam.IsOpen() ? cam.GetTemperatureC() : 0.0f;
                 telemetry.width          = roiWidth;
                 telemetry.height         = roiHeight;
-                telemetry.bit_depth      = 8;
+                telemetry.bit_depth      = roiBits;   // what the camera granted (was a fixed 8; Dash shows it)
                 telemetry.frames_dropped = (int)stats.droppedFrames.load();
 
                 // Disk free space on capture drive

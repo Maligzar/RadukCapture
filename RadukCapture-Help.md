@@ -317,6 +317,18 @@ v1.1.8 `Space` was listed here but bound to nothing, and `Esc` exited
 fullscreen instead of stopping - so there was no stop key at all while
 fullscreen.
 
+**When the mount stops answering.** If the hand control stops replying (a
+cable pulled, the hand control switched off or restarted), RadukCapture
+notices within about 12 seconds. It stops any move it had started, stops
+showing the last position as if it were current, and locks moves: no GoTo,
+jog, guide pulse or satellite pass goes out, and the notification bar says
+**Mount moves locked** with the reason. The same lock comes on if the app
+itself froze long enough for the mount's watchdog to stop it. Stopping is
+never locked. The lock stays on when the mount starts answering again, so
+nothing moves by surprise: check the cable, then press `Space` or `Esc`, which
+stops everything else first and then unlocks moves. If the mount is still
+silent, the bar says so and moves stay locked.
+
 **One exception: the command palette (`Ctrl+K`).** While it is open, keys
 type into it. `Esc` closes it and does nothing else, because the emergency
 stop also ends a recording, and dismissing the palette mid-run must not do
@@ -337,6 +349,7 @@ emergency stop.
 | `C` | Toggle Clipping Warning Overlay |
 | `F` / `Shift+F` | Focus step **outward**: fine / coarse (the profile's step sizes). For both directions use `+`/`-` and `]`/`[` |
 | `Shift+S` | Framing shot — boost gain and exposure for 5s, then restore |
+| `Ctrl+Shift+S` | **End the solar session**: the Sun guard is back on at once. See **Sun guard** under the GoTo panel. |
 | `F11` | Toggle fullscreen |
 | `G` | Open GoTo panel |
 | `Shift+G` | **Recall a past capture** — pick its file and the telescope goes back to it. See **Going back to a previous capture**. |
@@ -1194,7 +1207,7 @@ is off, and is exactly what tracking exists to cancel.
 
 - **Object list** — 110 Messier objects + 7 planets, sorted by altitude (highest first).
 - **GOTO** — Slew to selected object.
-- **Sun guard** (3.3.132) — Every GoTo, from this panel, the sky maps, a mosaic, LOCATE, the satellite desk, RUNS or park, is checked against the Sun first. While the Sun is up (or no site is set, so nobody can tell), a slew is refused if it would end within 20° of the Sun, or pass within 20° on the way: the mount drives both axes at once, the short way round, and that route is checked every half degree. A refused GoTo leaves the mount where it is, says why on the notification bar and in the log (`[SUNGUARD]`), and from this panel also in a dialog. That dialog asks whether a full-aperture solar filter is fitted and the finder capped: Yes (No is the default) starts a solar session, which turns the guard off until RadukCapture closes and says so on the notification bar. It is never saved and never offered by anything unattended, or to a GoTo sent from the dashboard. Moving the telescope by hand (arrow keys, gamepad, Mount Control) is not stopped, but the moment it points within 20° of a risen Sun the app sounds the fault tone and says so, here and on the dashboard. A park whose route would cross the Sun is refused too: jog away from the Sun first, then park.
+- **Sun guard** (3.3.132) — Every GoTo, from this panel, the sky maps, a mosaic, LOCATE, the satellite desk, RUNS or park, is checked against the Sun first. While the Sun is up (or no site is set, so nobody can tell), a slew is refused if it would end within 20° of the Sun, or pass within 20° on the way: the mount drives both axes at once, the short way round, and that route is checked every half degree. A refused GoTo leaves the mount where it is, says why on the notification bar and in the log (`[SUNGUARD]`), and from this panel also in a dialog. That dialog asks whether a full-aperture solar filter is fitted and the finder capped: Yes (No is the default) starts a solar session, which turns the guard off and shows **SOLAR SESSION** in red at the left of the status bar for as long as it lasts. It ends at sunset, after 12 hours when no site is set (the app cannot tell when the Sun sets), when you press `Ctrl+Shift+S` (also in the command palette), or when RadukCapture closes, whichever comes first, and the notification bar and the dashboard say when it does. Satellite and comet tracking obey the guard too: a pass that comes within 20° of a risen Sun is refused before anything moves, a refused slew to the start of a pass ends it with nothing moved, and a pass that closes on the Sun while it flies stops both axes on the spot. It is never saved and never offered by anything unattended, or to a GoTo sent from the dashboard. Moving the telescope by hand (arrow keys, gamepad, Mount Control) is not stopped, but the moment it points within 20° of a risen Sun the app sounds the fault tone and says so, here and on the dashboard. A park whose route would cross the Sun is refused too: jog away from the Sun first, then park.
 - **Manual RA/Dec** — Enter coordinates directly and slew.
 - **Plate Solve → Sync** — Runs ASTAP on the current frame, computes actual pointing, syncs mount.
 - Objects below the horizon are shown greyed out.
@@ -1510,7 +1523,8 @@ capture. Press `G` if you would rather have it shut.
 What focus follows, through the night. As the tube cools, focus walks;
 this window shows it walk, beside the temperatures that drive it and the
 air that explains the rest. It keeps a point every 10 seconds for 12
-hours, whether it is showing or not.
+hours, whether it is showing or not. The text grows with the window, so
+drag it larger or press `F11` to read it from the scope (174.5).
 
 **The header** is the part to read from across the room. First line: the
 focuser's temperature, the area's air (with where it came from and how
@@ -3746,6 +3760,7 @@ are drawn rather than made of controls.
 ### STATUS BAR
 
 - `status.mode` **LIVE / EMU**: LIVE is the real hardware; EMU is the emulator. More: Emulator test switches
+- `status.solar` **SOLAR SESSION**: the Sun guard is off, because a solar session was started at the GoTo panel with a full-aperture filter fitted. It ends at sunset, or now with Ctrl+Shift+S. More: GoTo Panel (`G` key)
 - `status.fps` **FPS**: frames a second arriving from the camera. More: STATUS
 - `status.drops` **DROPS**: frames lost because the disk or the buffer could not keep up. It should stay at 0 while recording. More: Frames dropping (LOST > 0)
 - `status.format` **Format**: the frame size and bit depth being captured. More: Getting the field back (capture format)

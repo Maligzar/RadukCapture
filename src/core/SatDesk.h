@@ -43,11 +43,13 @@
 #include <vector>
 
 #include "IMount.h"
+#include "MountProxy.h"   // debt S3: why a GoTo was refused
 #include "Paths.h"
 #include "MotionLock.h"
 #include "SatImageLock.h"
 #include "SatPlan.h"
 #include "SatTracker.h"
+#include "SatSunGuard.h"  // debt S3
 #include "../sky/Ephemeris.h"
 #include "../sky/SatPass.h"
 #include "CoreLog.h"
@@ -159,6 +161,15 @@ public:
                             std::function<void()> end) {
         m_begin = std::move(begin);
         m_end   = std::move(end);
+    }
+
+    // Debt S3: whether the Sun guard is on right now. False during a
+    // solar session, or in an emulator run with RADUK_EMU_SUNGUARD=0: the
+    // same two things that lift the GoTo guard. Unset means on. Asked from
+    // the UI thread at launch and from the flying thread every tick.
+    void SetSunGuard(std::function<bool()> on) {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        m_sunGuardOn = std::move(on);
     }
 
     // Phase 117. The tap belongs to the capture thread's sink, so it
@@ -359,6 +370,35 @@ public:
         const double left = (window.trackEndJd - raduk::sky::PreciseJdNow())
                           * 86400.0;
         if (left < 10.0) return "that pass is over";
+        // Debt S3: nothing it would fly may come near the Sun. Checked
+        // before anything moves, over the part of the window still to come.
+        if (SunGuardOn()) {
+            const SunGuardConfig sg;
+            const double nowJd = raduk::sky::PreciseJdNow();
+            char b[200];
+            if (!src.imageDriven && src.look) {
+                const double sep = PassMinSunSepDeg(
+                    src.look, (std::max)(nowJd, window.trackStartJd),
+                    window.trackEndJd, site);
+                if (sep < sg.keepOutDeg) {
+                    snprintf(b, sizeof(b), "that pass comes %.0f deg from the Sun - "
+                             "nothing is flown within %.0f deg of it", sep, sg.keepOutDeg);
+                    m_launchWhy = b;
+                    return m_launchWhy.c_str();
+                }
+            } else if (src.imageDriven) {
+                double alt = 0.0, az = 0.0;
+                if (!mount->GetAltAz(alt, az))
+                    return "the mount did not say where it is pointing";
+                const double sep = SunSepIfUp(nowJd, site, alt, az);
+                if (sep >= 0.0 && sep < sg.keepOutDeg) {
+                    snprintf(b, sizeof(b), "the telescope is %.0f deg from the Sun - "
+                             "nothing is flown within %.0f deg of it", sep, sg.keepOutDeg);
+                    m_launchWhy = b;
+                    return m_launchWhy.c_str();
+                }
+            }
+        }
         if (m_trackThread.joinable()) m_trackThread.join();
 
         m_stop.store(false);
@@ -397,6 +437,15 @@ public:
     }
 
 private:
+    bool SunGuardOn() const {
+        std::function<bool()> f;
+        {
+            std::lock_guard<std::mutex> lk(m_mutex);
+            f = m_sunGuardOn;
+        }
+        return f ? f() : true;
+    }
+
     void Say(const std::string& s) {
         std::lock_guard<std::mutex> lk(m_mutex);
         m_msgs.push_back(s);
@@ -489,7 +538,6 @@ private:
                    const raduk::sky::LunarObserver& site,
                    const raduk::sky::SatPassLimits& lim) {
         using namespace raduk::sky;
-        (void)site;
         const SatPassInfo& win = src.window;
         auto say = [&](const char* s) { Say(src.what + ": " + s); };
 
@@ -534,6 +582,7 @@ private:
         c.maxAltDeg = lim.maxAltDeg;
         c.maxRateDeg = lim.maxRateDeg;
         c.skipSlew = src.imageDriven;
+        c.sunKeepOutDeg = SunGuardConfig{}.keepOutDeg;
         SatTracker tr;
         tr.Configure(c);
         tr.Start(secNow());
@@ -621,6 +670,32 @@ private:
                 sky.altDeg += lock.BiasAltDeg();
             }
 
+            // Debt S3: how close this comes to the Sun. The target now and
+            // three seconds on (what the next rates head for), and the tube
+            // itself once it is being flown or read.
+            sky.sunSepDeg = -1.0;
+            if (phase != SatTracker::Phase::Slewing && SunGuardOn()) {
+                const double jdSun = PreciseJdNow();
+                double sAlt = 0.0, sAz = 0.0;
+                SunAltAzAt(jdSun, site, sAlt, sAz);
+                if (sAlt > SunGuardConfig{}.sunUpAltDeg) {
+                    double best = 180.0;
+                    auto closer = [&](double a, double z) {
+                        const double d = sunguard_detail::SepDeg(a, z, sAlt, sAz);
+                        if (d < best) best = d;
+                    };
+                    if (sky.ok) {
+                        closer(sky.altDeg, sky.azDeg);
+                        closer(sky.altDeg + sky.altRate * 3.0, sky.azDeg + sky.azRate * 3.0);
+                    }
+                    const bool tube = ok && (src.imageDriven ||
+                                             phase == SatTracker::Phase::Acquiring ||
+                                             phase == SatTracker::Phase::Tracking);
+                    if (tube) closer(alt, az);
+                    sky.sunSepDeg = best;
+                }
+            }
+
             const SatTracker::Output o = tr.Tick(now, sky, ok, alt, az, slewing);
 
             if (o.goTo) {
@@ -647,18 +722,32 @@ private:
                 }
                 const SatLook l = src.look(aimJd);
                 aimAlt = l.altDeg; aimAz = l.azDeg;
-                mount->GoToRADec(l.raHours, l.decDeg);
-                slewBegan = now;
-                if (aimJd > base + 0.5 / 86400.0) {
-                    tr.DelayStart((aimJd - base) * 86400.0);
-                    char b[160];
-                    snprintf(b, sizeof(b), "slewing ahead, to meet it %.0f s into its window.",
-                             (aimJd - base) * 86400.0);
-                    say(b);
+                // Debt S3: the answer counts. A refusal (the Sun guard, or a
+                // mount that would not take it) ends the run with nothing
+                // moved; it was ignored, and the pass then flown by rate.
+                auto* proxy = dynamic_cast<MountProxy*>(mount);
+                const unsigned refusalsBefore = proxy ? proxy->GoToRefusals() : 0u;
+                if (!mount->GoToRADec(l.raHours, l.decDeg)) {
+                    std::string why;
+                    if (proxy && proxy->GoToRefusals() != refusalsBefore)
+                        why = proxy->LastGoToRefusal();
+                    else
+                        mount->CancelGoTo();   // a mount's own "no": in case it moved anyway
+                    tr.GoToRefused(why);
+                    SetStatus("The slew was refused. Nothing moved.");
                 } else {
-                    say("slewing to where the window opens.");
+                    slewBegan = now;
+                    if (aimJd > base + 0.5 / 86400.0) {
+                        tr.DelayStart((aimJd - base) * 86400.0);
+                        char b[160];
+                        snprintf(b, sizeof(b), "slewing ahead, to meet it %.0f s into its window.",
+                                 (aimJd - base) * 86400.0);
+                        say(b);
+                    } else {
+                        say("slewing to where the window opens.");
+                    }
+                    SetStatus("Slewing to the start of the pass");
                 }
-                SetStatus("Slewing to the start of the pass");
             }
             if (phase == SatTracker::Phase::Slewing &&
                 tr.State() == SatTracker::Phase::Holding && haveFrom) {
@@ -758,6 +847,8 @@ private:
     GuideResponse m_calResp;
     float         m_calAlt = -1.0f, m_calRate = 7.5f;
     std::function<void()> m_begin, m_end;
+    std::function<bool()> m_sunGuardOn;   // debt S3; unset means on
+    std::string m_launchWhy;              // debt S3: Launch's own words
 };
 
 } // namespace raduk::core

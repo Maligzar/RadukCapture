@@ -67,6 +67,7 @@ public:
     void SetNightVisionHandler(std::function<void()> h)       { m_onNightVision         = h; }
     void SetChannelCycleHandler(std::function<void()> h)      { m_onChannelCycle        = h; }  // H key
     void SetFramingShotHandler(std::function<void()> h)       { m_onFramingShot        = h; }  // Shift+S
+    void SetSolarSessionEndHandler(std::function<void()> h)   { m_onSolarSessionEnd    = h; }  // Ctrl+Shift+S, debt S4
     void SetAdvisoryToggleHandler(std::function<void()> h)    { m_onAdvisoryToggle     = h; }
     void SetStretchToggleHandler(std::function<void()> h)     { m_onStretchToggle     = h; }  // L key
     // Phase 45: reticle transform. Ctrl+wheel sizes, Shift+wheel
@@ -305,6 +306,7 @@ private:
     std::function<void()>               m_onNightVision;
     std::function<void()>               m_onChannelCycle;
     std::function<void()>               m_onFramingShot;
+    std::function<void()>               m_onSolarSessionEnd;   // debt S4
     std::function<void()>               m_onAdvisoryToggle;
     std::function<void()>               m_onStretchToggle;
     std::function<void(int)>            m_onReticleSize;

@@ -84,8 +84,9 @@ dispatched. The rules fail closed: an empty or hand-weakened token (under
 
 The dashboard keeps the token in its own field, in that browser's
 `localStorage` only, and adds it at connect time. It is deliberately kept
-out of the saved URL, which `apexStorage` also syncs to the helper
-server's unauthenticated `/api/store`.
+out of the saved URL. (Dash once also synced its saved settings to a
+helper server's unauthenticated `/api/store`; roadmap C.0 took that out,
+and everything Dash saves now stays in that browser's `localStorage`.)
 
 ### The parser, tested on its own
 
@@ -251,6 +252,18 @@ crosses the network.** Raw stays on the capture PC, stacks on the capture
 PC, and only the finished 10–50 MB stack transfers.
 
 ---
+
+## The SER record (phase 203, not yet sky tested)
+
+`telemetry.db` (layout 7) keeps one row per SER in `ser_record`, so what the file held survives deleting it: header (camera, colour, size, depth, time), frame count and whether the recording was closed, frame timing (first and last frame, fps, gaps over 1.5x the median and the longest), sharpness p10/p50/p90 and the best one-second stretch, central meridians, size, mtime and sha256. `stack` and `run_tag` hold stacks made from a run and tags such as `no_stack` or `golden`.
+
+- Record the SERs on disk (StarMachine): `python tools\ser_record.py --db <TelemetryDir>\telemetry.db --scan D:\RadukCapture\captures`
+- From Elminster, which never writes the database: `--scan E:\captures --export ser_records.jsonl`, then on StarMachine `--load ser_records.jsonl`
+- Which SERs could go: `--safe-to-delete --why`. It never deletes anything, and until pixel samples (196.2) exist it holds every SER back.
+- SERs the database never saw (the portable E: drive): `--scan E:\ --all`. Stacks found beside each SER are linked.
+- Golden SERs (a flash, a satellite or airplane crossing, a Red Spot with a moon transit in the best seeing): `--find-golden` marks candidates, `--review` lists them, `--golden RUN` or `--not-golden RUN` decides, and `--archive S:\GoldenArchive` copies the golden ones, hash-checked. A candidate, or a golden SER not yet archived, is never listed as safe.
+
+The app builds the same row on its writer thread (`core/SerRecord.h`) but does not post it at the end of a run yet. Plan: `docs/Phase203-Plan-SER-Record.md`.
 
 ## Privacy and network posture
 

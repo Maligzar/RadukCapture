@@ -1882,8 +1882,42 @@ the bench already showed, so the night only has to confirm it. The plan is
     own size, not half, and a dim planet in RAW16 on StarMachine's screen
     should show smooth tones with no bands. Send a REPORT with both
     recordings' frame rates.
+99. **A satellite pass the Sun guard refuses stops cleanly** (debt S3,
+    added 2026-12-13, not yet tested on the gear). Daylight or night, on
+    the real mount; the telescope capped if the Sun is up. (1) In the
+    satellite desk, pick a pass that comes within 20 degrees of the Sun
+    (in daylight, any low pass on the Sun's side of the sky): TRACK
+    SELECTED PASS must refuse at once, saying how close the pass comes,
+    and nothing moves. (2) With no solar session, point a few degrees off
+    the Sun with the hand control (a GoTo there is refused) and press
+    TRACK WHAT IS IN FRAME: refused with the distance. (3) At night, fly
+    one ordinary pass to the end: it must behave as before (the bench
+    covers a GoTo the mount refuses mid-pass). Send the log: the satellite desk's words are the
+    `[GOTO]` lines, and the Sun guard's are `[SUNGUARD]`.
+100. **A solar session ends by itself and on the key** (debt S4, added
+    2026-12-13, not yet tested on the gear). Daylight, a full-aperture
+    solar filter fitted. (1) Answer Yes to the Sun guard: the status bar
+    shows SOLAR SESSION in red. (2) Press `Ctrl+Shift+S`: the banner goes,
+    the bar says the Sun guard is back on, and a GoTo near the Sun is
+    refused again. (3) Start a session late in the afternoon and leave the
+    app running past sunset: within a few seconds of the Sun going below
+    the horizon the session ends on its own with "the Sun has set". Send
+    the log: the `[SUNGUARD]` lines.
+101. **The mount's cable pulled mid-session** (debt S5, added 2026-12-13,
+    not yet tested on the gear). Do it at the start of the night, with the
+    telescope clear of the tripod and nothing recording. (1) Jog an axis
+    with the arrow key held, and while it moves pull the hand control's
+    serial or USB cable. Within about 12 seconds the notification bar must
+    say **Mount moves locked** and why; the mount must stop moving (the
+    hand control's own stop, if the app's never arrived, is the one way it
+    keeps going: be ready on the hand control). (2) With the cable still
+    out, try a GoTo, an arrow-key jog and PLANET LOCK: none may move the
+    mount. Press `Space`: the bar says moves stay locked. (3) Plug the
+    cable back in, wait 10 seconds, try a jog: still refused. Press
+    `Space`: "Mount moves unlocked", and a jog works again. Send the log:
+    the `LINK LOST`, `Moves locked` and `[SAFETY]` lines carry each step.
 
-99. **Closing and crashing mid-recording keep the night** (added
+102. **Closing and crashing mid-recording keep the night** (added
     2026-12-13, roadmap item 1; proven on the bench and in the emulator
     app, not yet on the real camera). Indoors is fine, hardware build, any
     target, about ten minutes in all.

@@ -3,6 +3,7 @@
 **Foundations**
 - [Overview](Overview)
 - [Screenshots](Screenshots)
+- [Gallery](Gallery)
 - [Feature Status](Feature-Status)
 - [Hardware Compatibility](Hardware-Compatibility)
 - [Comparison With Other Software](Comparison-With-Other-Software)

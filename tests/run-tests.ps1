@@ -196,6 +196,7 @@ $Tests = @(
     @{ Name = "goto_miss"; Sources = @() }
     @{ Name = "sun_guard"; Sources = @() }
     @{ Name = "mount_stop_all"; Sources = @() }
+    @{ Name = "mount_link"; Sources = @("src\core\NexStarMount.cpp") }   # debt S5: the real driver over a fake port that goes silent
     @{ Name = "throughput_test"; Sources = @() }
     @{ Name = "detail_meter"; Sources = @() }
     @{ Name = "retro_ring"; Sources = @() }

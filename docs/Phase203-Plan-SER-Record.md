@@ -1,0 +1,56 @@
+# Phase 203: the SER record, stages A.0 and A.1
+
+Roadmap phase A ("RadukCapture roadmap: next phase", item 3 of the coding slate the owner approved on 2026-12-13 with "ok all 5"). Builds on phase 196's `telemetry.db`; no new database.
+
+## Bottom line
+
+A SER is 5 to 20 GB and gets deleted for space. Phase 196 already keeps each run's frame sharpness, drop ledger and observation record. What it does not keep is what the file itself held: its header, its frame timestamps, how its timing looked, and a hash that proves which file a record describes. Phase 203 adds that as one row per SER (`ser_record`), plus two small tables the later stages fill (`stack`, `run_tag`), and a **list** of SERs that would be safe to delete. **Nothing is ever deleted by the app or the tool.**
+
+## Schema 7 (`core/Telemetry.h`, `tools/telemetry_import.py`)
+
+| Table | Key | Holds |
+|---|---|---|
+| `ser_record` | `run_file` | path, machine, size, mtime, sha256; colour, size, depth, frame count (header and counted), whether it was an unclosed recording; observer, instrument, telescope, header time; trailer present, first and last frame time, median interval, fps, gaps (> 1.5x the median, the same rule as the drop ledger), longest gap; frame scores count, sharpness p10/p50/p90, the best one-second window and its mean; central meridians I/II/III; `complete`; when it was read and by whom (`app`, `import:ser:<machine>`, `import:file:<name>`) |
+| `stack` | `id` (unique run, machine, path) | stacks made from a run: tool, frames used, path, sha256 (stage A.2 fills it) |
+| `run_tag` | `run_file, tag` | tags such as `no_stack` and `golden`, who set them and when |
+
+`ser_record` is its own table, not new `run` columns as the roadmap first sketched: the app writes `run` with `INSERT OR REPLACE`, which would wipe any column it does not set. A version 6 database (StarMachine today) gains the three tables the first time 3.3.x with schema 7 opens it, rows kept; the importer does the same, and `--check` holds the two in step.
+
+## A.0: the backfill reader (`tools/ser_record.py`)
+
+Reads only the 178-byte header and the timestamp trailer of each SER, never the pixels, so a 20 GB file costs a seek and a 50 KB read (plus the sha256 read, which `--no-hash` skips). An unclosed recording (frame count 0 in the header) is counted from its size and marked not complete. Frame scores come from the `frame` table the 196.1 importer filled from `_quality.txt`; central meridians from the observation record.
+
+- `python tools\ser_record.py --db <TelemetryDir>\telemetry.db --scan D:\RadukCapture\captures` on StarMachine: records every SER whose run is in the database. A second scan rereads only files whose size or time changed.
+- On Elminster, which never writes the database: `python tools\ser_record.py --scan E:\captures --export ser_records.jsonl`, then on StarMachine `--db ... --load ser_records.jsonl`. Records for runs the database does not know are skipped and counted.
+- `telemetry_import.py` runs the same scan at its end, over its `--captures` folders (`--no-ser-hash` to skip hashing).
+
+## A.1: the end-of-run summary and the safe-to-delete list
+
+`core/SerRecord.h` builds the same row in the app: `SerFileFor(observation, serPath, qualityPath, machine)` posts one `ser_file` pseudo-record, and the writer thread (`TelemetryStore::SqlFor`) reads the header and trailer and the `_quality.txt` and writes the row, off the capture and UI threads, through the spool like `frame_file`. The app does not hash (it would reread 20 GB right after a run); the tool adds the hash later and keeps the rest of the app's row.
+
+**Not yet hooked into the end of a run.** The hook goes in `CaptureManager::WriteObservationRecord` beside `FrameFile(...)` after roadmap item 1 (the writer and shutdown fixes) is on master, so the two changes do not collide.
+
+`python tools\ser_record.py --db ... --safe-to-delete [--why]` lists, for this machine only, SERs whose record is complete, hashed and unchanged since it was read, with every frame scored, pixel samples kept, a stack linked or the run tagged `no_stack`, and no other tag (such as `golden`). **Today it holds every SER back**, because pixel samples (196.2) are not built yet; the list says so and counts what is held only for that. `--tag RUN no_stack`, `--untag RUN TAG` set tags.
+
+## 203.3: golden SERs, the archive, and SERs the database never saw (the owner, 2026-12-13)
+
+His words: "a Golden SER to keep is one that has a flash, moon transits with GRS on Excellent viewing, a transition caught such as a satellight, airplane, NEO etc." The golden archive is on S: for now.
+
+- `--scan E:\ --all` records SERs whose run is not in the database (the portable E: drive holds nights that were never imported). Run `telemetry_import.py --captures E:\` first where the sidecars are there, so the runs and frame scores come in with them.
+- Every scan links stacks it finds beside a SER: AutoStakkert's `AS_Pnn` folders, the app's `<name>_AS` folder, QUICK STACK's `<name>_stack.png`, the tier mover's `_stack.fits`. Only images named after that SER count.
+- `--find-golden` reads each recorded SER's pixels once (`tools/ser_events.py`: an 8x8 grid of block means from every second row and column, each block against its own running median and its own spread), and marks a **golden candidate** for a flash (most of the frame jumps for up to three frames), a crossing (a few blocks change and the change moves) or another short transient, and for a Jupiter run whose `jupiter_disc` names the Red Spot and a moon transit with sharpness in that target's top 10% (or seeing not known). A change that lasts over 3 s is weather or a slew and is left out. Each SER is read once; it is then tagged `scanned`.
+- A candidate holds its SER back until the owner marks it `--golden RUN` or `--not-golden RUN`. These are candidates, not verdicts: a false one only keeps a file.
+- `--archive S:\GoldenArchive` copies each golden SER, its sidecars and its `<name>_AS` folder to `S:\GoldenArchive\<night>\`, reads the copy back and compares its sha256 with the record, and only then tags it `archived`. It copies; it never moves or deletes.
+- The list adds: not checked for golden moments yet; a golden candidate waiting for his word; golden and not yet archived (an archived golden SER's E: copy may then go).
+
+Next: the delete screen in the app (lists only what the guard clears, deletes only on his confirmation, to the Recycle Bin, and refuses a drive with no Recycle Bin unless he confirms a permanent delete).
+
+## Left out, on purpose
+
+- Detail in arcseconds and jet-stream speed: no source in the observation record yet.
+- Per-frame scores for SERs with no `_quality.txt`: would need the app's sharpness metric over the pixels.
+- Stack links: stage A.2.
+
+## Tests
+
+`tests/telemetry.cpp` sections 19 to 21 (the arithmetic matches the Python; a closed, an unclosed, a missing and a non-SER file; the spool; with real SQLite, version 6 to 7 and a SER's row through the store). `tools/ser_record.py --self-test` (header, trailer, gaps, best second, scan, export and load, upsert over the app's row, the list, tags, migration 6 to 7), run in CI with the other Python self-tests.

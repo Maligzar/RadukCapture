@@ -460,9 +460,11 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
 
     // Roadmap item 1: the file and its record are both on disk, so the
     // journal has nothing left to rebuild. Any failure above keeps it.
-    // This is the end of the run's own writing; anything later hooked to
-    // a finished run (the SER record database) goes after it, in
-    // m_onComplete, and reads the finished files.
+    // This is the end of the run's own writing. The SER record hook
+    // (phase 203 A.1, SerFileFor in SerRecord.h) posts beside FrameFile in
+    // WriteObservationRecord: the writer is closed by then, and the store
+    // reads the file on its own thread. A run rebuilt at launch posts the
+    // same rows from main.cpp ([RECOVER]), so hook both places.
     if (fileComplete && recordWritten) journal::Remove(m_lastPath);
 
     uint32_t frames = m_status.framesRecorded.load();
