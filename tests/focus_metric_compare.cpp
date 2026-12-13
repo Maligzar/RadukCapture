@@ -22,6 +22,12 @@
 //       the coarse stage's job.
 //    4. The 75th percentile of 24 frames scatters far less than one
 //       frame, which is why the fine stage takes many frames.
+//    5. Phase 174.6: the operators three papers the owner sent favour
+//       (Normalized Variance, Helmy et al. 2021; Brenner and plain
+//       Tenengrad, Yang et al. 2020) on the same frames and window. The
+//       edge metric is a gated Tenengrad; the check is that it separates
+//       near focus at least as well as each of them, so there is nothing
+//       to switch to. Printed for the record either way.
 // ============================================================
 
 #include "core/FocusMetric.h"
@@ -111,7 +117,33 @@ static std::vector<uint8_t> Frame(const std::vector<double>& truth, int blur, st
     return b;
 }
 
-struct Scores { std::vector<double> hfd, edge; };
+struct Scores { std::vector<double> hfd, edge, nv, brenner, tenen; };
+
+// The papers' operators, over the same square window the edge metric reads.
+static void PaperMetrics(const std::vector<uint8_t>& f, int half, Scores& out) {
+    const int x0 = std::max(1, W / 2 - half), x1 = std::min(W - 3, W / 2 + half);
+    const int y0 = std::max(1, H / 2 - half), y1 = std::min(H - 2, H / 2 + half);
+    auto px = [&](int x, int y) { return (double)f[(size_t)y * W + x]; };
+    double sum = 0, sum2 = 0, br = 0, tg = 0; long n = 0;
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x) {
+            const double v = px(x, y);
+            sum += v; sum2 += v * v; ++n;
+            const double d = px(x + 2, y) - v;
+            br += d * d;
+            const double gx = (px(x + 1, y - 1) + 2 * px(x + 1, y) + px(x + 1, y + 1))
+                            - (px(x - 1, y - 1) + 2 * px(x - 1, y) + px(x - 1, y + 1));
+            const double gy = (px(x - 1, y + 1) + 2 * px(x, y + 1) + px(x + 1, y + 1))
+                            - (px(x - 1, y - 1) + 2 * px(x, y - 1) + px(x + 1, y - 1));
+            tg += gx * gx + gy * gy;
+        }
+    if (n == 0) return;
+    const double mean = sum / n;
+    if (!(mean > 0)) return;
+    out.nv.push_back((sum2 / n - mean * mean) / mean);            // Normalized Variance
+    out.brenner.push_back(br / n / (mean * mean));                // Brenner, exposure removed
+    out.tenen.push_back(tg / n / (mean * mean));                  // Tenengrad, no gate
+}
 
 static Scores Measure(Scene s, const std::vector<double>& truth, int blur, int frames, unsigned seed) {
     std::mt19937 rng(seed);
@@ -126,6 +158,7 @@ static Scores Measure(Scene s, const std::vector<double>& truth, int blur, int f
         if (fm.valid && s != Scene::Moon) out.hfd.push_back(fm.score);
         const EdgeFocus e = MeasureEdgeFocus(f.data(), W, H, 8, W / 2.0f, H / 2.0f, half, bg, sc);
         if (e.valid) out.edge.push_back(e.score);
+        PaperMetrics(f, half, out);
     }
     return out;
 }
@@ -203,6 +236,20 @@ int main() {
         const double one = Sd(pool.edge), many = Sd(p75s);
         std::printf("   single-frame scatter %.3f, 24-frame P75 scatter %.3f\n", one, many);
         CHECK(many < 0.5 * one, "the percentile scattered %.3f against %.3f", many, one);
+    }
+
+    std::printf("\n5. The papers' operators near focus: blur 0 against 3 px (phase 174.6)\n");
+    for (Scene s : { Scene::Saturn, Scene::Jupiter, Scene::Moon }) {
+        const auto t = Truth(s);
+        const Scores a = Measure(s, t, 0, N, 51), b = Measure(s, t, 3, N, 52);
+        const double se = Separation(a.edge, b.edge), snv = Separation(a.nv, b.nv),
+                     sbr = Separation(a.brenner, b.brenner), stg = Separation(a.tenen, b.tenen);
+        const char* name = s == Scene::Saturn ? "Saturn" : s == Scene::Jupiter ? "Jupiter" : "Moon";
+        std::printf("   %-7s edge %5.1f  Tenengrad %5.1f  Brenner %5.1f  Normalized Variance %5.1f  (scatters apart)\n",
+                    name, se, stg, sbr, snv);
+        CHECK(se >= 0.9 * snv, "%s: Normalized Variance %.1f beat the edge metric %.1f", name, snv, se);
+        CHECK(se >= 0.9 * sbr, "%s: Brenner %.1f beat the edge metric %.1f", name, sbr, se);
+        CHECK(se >= 0.9 * stg, "%s: plain Tenengrad %.1f beat the edge metric %.1f", name, stg, se);
     }
 
     std::printf(g_fail ? "\n%d FAILED\n" : "\nall passed\n", g_fail);

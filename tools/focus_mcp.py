@@ -113,6 +113,148 @@ def classify(s, fu):
     return reasons
 
 
+# ── One run's robust fit (as core/AfRun.h, phase 174.6) ─────────────────
+# A run the fit calls poor, or a failed one, teaches the temperature model
+# nothing unless the owner then set the focuser by hand. Lines from 174.6 on
+# carry the app's own verdict in "fit"; older lines are fitted here the same
+# way. Kept in step by the self-test and tests/af_run.cpp's cases.
+
+MIN_R2, MIN_KEPT, FAR_OFF, VISITS_DISAGREE = 0.80, 5, 0.10, 0.25
+
+
+def _parabola(x, y):
+    """Least squares y = A x^2 + B x + C over centred x; None if degenerate."""
+    n = len(x)
+    if n < 3:
+        return None
+    sc = max(abs(v) for v in x) or 0.0
+    if sc <= 0:
+        return None
+    s = [0.0] * 5
+    t = [0.0] * 3
+    for xi, yi in zip(x, y):
+        u = xi / sc
+        for k in range(5):
+            s[k] += u ** k
+        for k in range(3):
+            t[k] += yi * u ** k
+    m = [[s[4], s[3], s[2], t[2]], [s[3], s[2], s[1], t[1]], [s[2], s[1], s[0], t[0]]]
+
+    def det(a):
+        return (a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+                + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]))
+    base = [r[:3] for r in m]
+    D = det(base)
+    if abs(D) < 1e-12:
+        return None
+    sol = []
+    for c in range(3):
+        mc = [r[:3] for r in m]
+        for r in range(3):
+            mc[r][c] = m[r][3]
+        sol.append(det(mc) / D)
+    return sol[0] / (sc * sc), sol[1] / sc, sol[2]
+
+
+def _fit_once(pts, lower_better):
+    if len(pts) < 4:
+        return None
+    xc = sum(p[0] for p in pts) / len(pts)
+    r = _parabola([p[0] - xc for p in pts], [p[1] ** 2 if lower_better else p[1] for p in pts])
+    if r is None:
+        return None
+    A, B, C = r
+    if (lower_better and not A > 0) or (not lower_better and not A < 0):
+        return None
+    v = xc - B / (2 * A)
+    if lower_better:
+        m2 = max(C - B * B / (4 * A), 1e-9)
+        at = lambda x: max(0.0, A * (x - v) ** 2 + m2) ** 0.5
+    else:
+        vy = C - B * B / (4 * A)
+        at = lambda x: vy + A * (x - v) ** 2
+    ys = [p[1] for p in pts]
+    mean = sum(ys) / len(ys)
+    sst = sum((y - mean) ** 2 for y in ys)
+    r2 = 1 - sum((p[1] - at(p[0])) ** 2 for p in pts) / sst if sst > 0 else None
+    return {"vertex": v, "at": at, "r2": r2}
+
+
+def run_fit(s):
+    """The verdict on one sweep line: "good", "poor", "failed" or "no curve"."""
+    import itertools
+    if (s.get("fit") or {}).get("verdict"):
+        return s["fit"]["verdict"]
+    success = s.get("success") is not False
+    c = s.get("coarse") or {}
+    pos, out, back = c.get("pos") or [], c.get("out") or [], c.get("back") or []
+    fine = s.get("fine") or {}
+    pts, errs, lower = [], [], True
+    if pos:
+        for i, x in enumerate(pos):
+            o = out[i] if i < len(out) and isinstance(out[i], (int, float)) else 0
+            k = back[i] if i < len(back) and isinstance(back[i], (int, float)) else 0
+            if o > 0 and k > 0:
+                y = 1000.0 / (0.5 * (o + k))
+                errs.append(abs(1000.0 / o - 1000.0 / k) / y)
+            elif o > 0 or k > 0:
+                y = 1000.0 / (o or k)
+            else:
+                continue
+            pts.append((float(x), y))
+    elif fine.get("pos"):
+        lower = False
+        for x, y in zip(fine.get("pos") or [], fine.get("score") or []):
+            if isinstance(y, (int, float)) and y > 0:
+                pts.append((float(x), float(y)))
+    else:
+        return "no curve" if success else "failed"
+    if not success:
+        return "failed"
+    n = len(pts)
+    max_drop = max(0, min(n // 5, n - MIN_KEPT, 3))
+    best = None
+    for k in range(max_drop + 1):
+        cand = None
+        for drop in itertools.combinations(range(n), k):
+            kept = [p for i, p in enumerate(pts) if i not in drop]
+            f = _fit_once(kept, lower)
+            if not f:
+                continue
+            ys = [p[1] for p in kept]
+            thr = FAR_OFF * (max(ys) - min(ys))
+            if max(abs(p[1] - f["at"](p[0])) for p in kept) > thr:
+                continue
+            if any(abs(pts[i][1] - f["at"](pts[i][0])) <= thr for i in drop):
+                continue
+            sse = sum((p[1] - f["at"](p[0])) ** 2 for p in kept)
+            if cand is None or sse < cand[0]:
+                cand = (sse, kept)
+        if cand:
+            best = cand[1]
+            break
+    kept = best if best is not None else pts
+    f = _fit_once(kept, lower)
+    if not f:
+        return "poor"
+    xs = [p[0] for p in kept]
+    if not min(xs) <= f["vertex"] <= max(xs):
+        return "poor"
+    if sum(1 for x in xs if x < f["vertex"]) < 2 or sum(1 for x in xs if x > f["vertex"]) < 2:
+        return "poor"
+    if f["r2"] is None or f["r2"] < MIN_R2:
+        return "poor"
+    if s.get("sky_changed") or (len(errs) >= 3 and median(errs) > VISITS_DISAGREE):
+        return "poor"
+    return "good"
+
+
+def teaches_model(s, fu):
+    if fu and fu.get("moved_from_result"):
+        return True
+    return run_fit(s) not in ("poor", "failed")
+
+
 # ── The temperature model (as core/FocusTempModel.h) ────────────────────
 
 def median(v):
@@ -140,6 +282,8 @@ def temperature_points(sweeps, followups):
         at = s.get("at") or {}
         t = at.get("focuser_temp_c")
         if fu is None or not isinstance(t, (int, float)) or not -60 <= t <= 80 or emulator_sweep(at):
+            continue
+        if not teaches_model(s, fu):      # 174.6: a poor or failed run, left as it was
             continue
         pts.append({"key": f"{at.get('target') or ''}|{at.get('filter') or ''}", "temp": float(t),
                     "settled": fu["settled"], "night": sweep_night(s)})
@@ -214,6 +358,7 @@ class Tools:
                          "filter": at.get("filter"), "focuser_temp_c": at.get("focuser_temp_c"),
                          "success": s.get("success"), "start": s.get("start"), "result": s.get("result"),
                          "verdict": (s.get("ab") or {}).get("verdict"),
+                         "fit": run_fit(s), "fit_r2": (s.get("fit") or {}).get("r2"),
                          "settled": fu["settled"] if fu else None,
                          "moved_from_result": fu.get("moved_from_result") if fu else None})
         return {"history": self.history, "sweeps": rows, "unreadable_lines": bad}
@@ -397,7 +542,9 @@ def self_test():
     # A good sweep, left alone.
     good = {"kind": "sweep", "id": "g1", "unix": 1795310000, "at": {"target": "Saturn", "filter": "UV/IR cut", "focuser_temp_c": 13.0},
             "success": True, "start": 168000, "result": 169000,
-            "coarse": {"pos": [1, 2, 3], "out": [5, 14, 5], "back": [5, 13, 6]}, "ab": {"ran": False}}
+            "coarse": {"pos": [168400, 168600, 168800, 169000, 169200, 169400, 169600],
+                       "out": [5.0, 7.1, 8.9, 10.0, 8.9, 7.1, 5.0], "back": [5.1, 7.0, 9.0, 10.0, 8.8, 7.2, 4.9]},
+            "ab": {"ran": False}}
     lines += [good, {"kind": "followup", "sweep": "g1", "settled": 169010}]
     # Temperature points over three nights at -120 steps/C, each night at its
     # own absolute focus (the SCT's mirror and train move it between nights),
@@ -451,6 +598,11 @@ def self_test():
     f = tm["fits"][0]
     ok(not err and f["confident"] and abs(f["steps_per_c"] + 120) < 1 and f["nights"] == 3 and f["points"] == 6,
        "Jupiter: -120 steps/C within each night, the emulator's sweep left out, confident")
+    ok(run_fit(good) == "good", "a clean seven-point sweep fits as good")
+    ok(run_fit(night) == "poor" and teaches_model(night, {"moved_from_result": 2909}),
+       "a poor run teaches the model only because the owner moved the focuser")
+    ok(not teaches_model(night, {"moved_from_result": 0}), "a poor run left alone is kept out of the model")
+    ok(run_fit({"fit": {"verdict": "failed"}}) == "failed", "the app's own recorded verdict wins")
     err, tm = call("temperature_model", target="Saturn")
     ok(not tm["fits"][0]["confident"] and "points" in tm["fits"][0]["why_not"], "Saturn: two points, not confident")
 

@@ -162,6 +162,7 @@
 #include "core/FocusHistory.h"       // Phase 174.0
 #include "core/FocusTempModel.h"     // Phase 174.1
 #include "core/FocusEnv.h"           // Phase 174.4
+#include "core/AfRun.h"             // Phase 174.6
 #include "core/ScreenRotation.h"     // screen-burn rotation
 #include "core/GoToMiss.h"           // a GoTo that put nothing in the frame (2026-11-24)
 #include "core/TrackingConfirm.h"
@@ -232,6 +233,16 @@ static void LogInit() {
 
 // Phase 174.0: the mount's altitude, for the focus history (NaN unknown).
 static std::atomic<float> g_focusAltDeg{NAN};
+// Phase 174.6: the optical train an autofocus run is recorded against, so
+// another telescope's runs never join this one's history or model.
+static std::string FocusTrainNow() {
+    const auto t = raduk::core::RigConfig::Get().Train();
+    char b[48];
+    snprintf(b, sizeof(b), " @ %.0f mm", t.EffectiveFocalMm());
+    std::string s = t.telescope;
+    if (!t.camera.empty()) s += (s.empty() ? "" : " + ") + t.camera;
+    return s + b;
+}
 // Phase 184.0: a solar session, confirmed by the person at the GoTo panel
 // (a full-aperture solar filter fitted, the finder capped). Lifts the Sun
 // guard; never saved, never offered to a scenario. Debt S4: it ends at
@@ -6576,12 +6587,19 @@ static int RunApp(bool useEmulator) {
     // Phase 174.4: the Focus and temperature window's right-hand chart, for
     // the target and filter in use. On a change of either, and after each
     // sweep is written; the autofocus thread and the readout loop both call it.
+    // Phase 174.6: and every autofocus run on this rig and train, for the
+    // window's run view; the model learns only from the runs it trusts.
     auto refreshFocusModel = [&](const std::string& target, const std::string& filter) {
         namespace ft = raduk::core::focustemp;
-        const auto pts = ft::PointsFromHistory(readFocusHistory());
+        const std::string text = readFocusHistory();
+        const std::string train = FocusTrainNow();
+        std::string rigTag;   // the readout loop sets it, by build (empty before its first tick: both)
+        { std::lock_guard<std::mutex> lk(focusCtx.mx); rigTag = focusCtx.at.rig; }
+        const auto pts = ft::PointsFromHistory(text, train);
         const ft::Fit f = ft::FitPoints(ft::KeyOf(target, filter), pts);
         tempWindow.SetModel(target.empty() ? std::string() : target + (filter.empty() ? "" : ", " + filter),
                             f, raduk::core::focusenv::BuildScatter(pts, f));
+        tempWindow.SetRuns(raduk::core::afrun::RunsFromHistory(text, rigTag, train), f.ok ? f.slope : NAN);
     };
     autofocus.SetOnComplete([&](raduk::core::AFResult result) {
         // Phase 155.4: every autofocus result, on the sweep's own thread.
@@ -6646,6 +6664,43 @@ static int RunApp(bool useEmulator) {
             sw.abFit = d.abFit; sw.abEdgeStart = d.abEdgeStart; sw.abEdgeFit = d.abEdgeFit;
             sw.abVerdict = d.abVerdict; sw.skyChanged = d.skyChanged;
             sw.startSharp = d.abRan ? d.abStartBefore : NAN;
+            // Phase 174.6: the run's kind, length and settings, and the robust
+            // fit the Focus and temperature window shows, read back from the
+            // line by the same code (core/AfRun.h), so the file says what the
+            // window says.
+            sw.runKind = d.runKind;
+            if (d.startedMs > 0)
+                sw.durationS = (double)((int64_t)std::chrono::duration_cast<std::chrono::milliseconds>(
+                                   std::chrono::system_clock::now().time_since_epoch()).count() - d.startedMs) / 1000.0;
+            {
+                const raduk::core::AutofocusParams& P = autofocus.RunParams();
+                const int ov = autofocus.OvershootInUse();
+                char b[512];
+                snprintf(b, sizeof(b),
+                         "{\"step\":%d,\"points\":%d,\"range\":%d,\"frames_per_point\":%d,\"settle_ms\":%d,"
+                         "\"backlash\":%d,\"overshoot\":%d,\"backlash_method\":\"%s\",\"final_dir\":%d,"
+                         "\"driver_backlash\":%d,\"fine_points\":%d,\"fine_frames\":%d,\"min_r2\":%.2f}",
+                         P.nSteps > 1 ? P.scanRange / (P.nSteps - 1) : P.scanRange, P.nSteps, P.scanRange,
+                         P.framesPerStep, P.settleMs, P.backlash, ov, ov > 0 ? "overshoot" : "none", P.finalDir,
+                         focuser.IsOpen() ? focuser.GetBacklash() : -1, P.finePoints, P.fineFrames,
+                         raduk::core::afrun::kMinR2);
+                sw.settingsJson = b;
+            }
+            {
+                raduk::core::replay::J j;
+                if (raduk::core::replay::Reader(fh::SweepJson(sw)).Parse(j)) {
+                    const auto run = raduk::core::afrun::RunFrom(j);
+                    sw.fitJson = raduk::core::afrun::FitJson(run.fit);
+                    if (run.fit.ok)
+                        Log("[AF] Run fit: %s, minimum %.0f, R2 %.3f (left %.2f, right %.2f), %d of %d samples, %d set aside: %s%s%s\n",
+                            run.fit.method.c_str(), run.fit.vertexPos, run.fit.r2, run.fit.left.r2, run.fit.right.r2,
+                            run.fit.used, (int)run.curve.size(), run.fit.dropped, run.fit.verdict.c_str(),
+                            run.fit.why.empty() ? "" : ": ", run.fit.why.c_str());
+                    else
+                        Log("[AF] Run fit: %s%s%s\n", run.fit.verdict.c_str(),
+                            run.fit.why.empty() ? "" : ": ", run.fit.why.c_str());
+                }
+            }
             {
                 const std::string swJson = fh::SweepJson(sw);
                 appendFocusLine(swJson);
@@ -14036,6 +14091,7 @@ static int RunApp(bool useEmulator) {
                 fe::Sample es;
                 es.unixMs = (int64_t)std::time(nullptr) * 1000;
                 if (focuser.IsOpen() && readoutFocPosOk) es.focPos = readoutFocPos;
+                es.sharpPct = lastAnalysis.valid ? (double)lastAnalysis.sharpnessPct : NAN;   // 174.6
                 es.focC = focCNow; es.camC = camCNow;
                 if (areaWx.fresh) {
                     es.airC = wxVal(areaWx.tempC); es.dewC = wxVal(areaWx.dewPointC);
@@ -14052,8 +14108,10 @@ static int RunApp(bool useEmulator) {
                 // The right-hand chart follows the target and filter in use.
                 static std::string modelKey = "\x01";
                 const std::string tgt = targetNow(), flt = raduk::core::RigConfig::Get().filterName;
-                if (tgt + "|" + flt != modelKey) {
-                    modelKey = tgt + "|" + flt;
+                std::string rigNow;   // 174.6: the run view is by rig, set once the loop has run
+                { std::lock_guard<std::mutex> lk(focusCtx.mx); rigNow = focusCtx.at.rig; }
+                if (tgt + "|" + flt + "|" + rigNow != modelKey) {
+                    modelKey = tgt + "|" + flt + "|" + rigNow;
                     refreshFocusModel(tgt, flt);
                 }
             }
@@ -14761,6 +14819,7 @@ static int RunApp(bool useEmulator) {
                         c.filter = raduk::core::RigConfig::Get().filterName;
                         const auto* ap = profiles.Active();
                         c.profile = ap ? ap->name : "";
+                        c.train = FocusTrainNow();   // phase 174.6
                         c.exposureMs = cam.IsOpen() ? cam.GetControlValue(ControlId::ExposureUs) / 1000.0 : NAN;
                         c.gain = cam.IsOpen() ? (double)cam.GetControlValue(ControlId::Gain) : NAN;
                         c.width = roiWidth; c.height = roiHeight; c.bitDepth = roiBits;

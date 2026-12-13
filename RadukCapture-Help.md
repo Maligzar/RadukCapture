@@ -1546,6 +1546,13 @@ enough behind it (see **Focus against temperature**) that figure says
   thermometer), and a plugged-in temperature when there is one (dotted).
 - **RH** and cloud (dashed), 0 to 100%.
 
+**Top right, the autofocus run** (174.6): the newest run's V-curve, its
+error bars, the samples it set aside, the fitted curve and its best
+position, the two trend lines, R², the temperatures and the settings it
+ran with. It says **trusted**, or **POOR** and why, in which case the run
+is kept out of the temperature model. `Left` and `Right` step through
+older runs, as do the arrows on the panel and a click on an **AF** mark.
+
 **Right, focus against the focuser's temperature**, for the target and
 filter in use: every autofocus point, each night shifted onto the latest
 night's offset so they share one line (an SCT's focuser count moves
@@ -3885,7 +3892,7 @@ job.
   yellow. Record there and the ring turns green, and every section the
   frame held whole is captured. Green always wins over yellow. Where the
   ring is drawn is where the mount says it pointed; nothing reads the
-  picture, so a pointing error moves it (clear-night item 102).
+  picture, so a pointing error moves it (clear-night item 103).
 - **Where each recording was, in its companion file.** Every Moon
   recording's `_observation.txt` (and `telemetry.db`) carries `moon_*`
   lines: the time, the selenographic centre (`moon_centre_lat_deg`,
