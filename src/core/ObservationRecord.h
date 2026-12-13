@@ -154,6 +154,10 @@ struct ObservationRecord {
     // Spot 12 min past the meridian; Io shadow transit"), from the Red
     // Spot model and Horizons' moon events. Empty: not Jupiter, or nothing.
     std::string jupiterDisc;
+    // Phase 162h: which part of the Moon the frame was on, as moon_*
+    // "key = value" lines (sky/LunarFootprint.h writes and reads them).
+    // Empty: not the Moon, or the mount's place was not known.
+    std::string moonFootprint;
     // Phase 146.0: every frame the run did not keep, accounted
     // (DropLedger.h). camera: the camera's own name (CameraInfo.name),
     // so each camera keeps its own figures. -1 / unknown when not known.
@@ -289,6 +293,19 @@ inline void Num(std::string& o, const char* k, double v, int decimals) {
     o += k; o += " = "; o += b; o += "\n";
 }
 
+// Phase 162h: the moon_* block, line by line, each one cleaned, and
+// nothing that is not a moon_ key = value line.
+inline void MoonLines(std::string& o, const std::string& block) {
+    size_t pos = 0;
+    while (pos < block.size()) {
+        size_t nl = block.find('\n', pos);
+        if (nl == std::string::npos) nl = block.size();
+        const std::string line = Clean(block.substr(pos, nl - pos));
+        pos = nl + 1;
+        if (line.rfind("moon_", 0) == 0 && line.find('=') != std::string::npos) { o += line; o += "\n"; }
+    }
+}
+
 } // namespace obs_detail
 
 inline std::string SerializeObservation(const ObservationRecord& r) {
@@ -305,6 +322,7 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     o += "#       air_temp_c=AMBTEMP humidity_pct=HUMIDITY pressure_hpa=PRESSURE\n";
     o += "#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK\n";
     o += "#       jupiter_disc=JUPDISC\n";
+    o += "# moon_*: where on the Moon the frame was (Moon map, phase 162h)\n";
     o += "#\n";
 
     char fv[48];
@@ -381,6 +399,7 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Num(o, "clock_offset_ms", r.clockOffsetMs, 1);
     Str(o, "detect",          r.detect);
     Str(o, "jupiter_disc",    r.jupiterDisc);
+    MoonLines(o, r.moonFootprint);
     Str(o, "camera",             r.camera);
     Int(o, "dropped_sdk",        r.droppedSdk,        r.droppedSdk >= 0);
     Int(o, "skipped_by_choice",  r.skippedByChoice,   r.skippedByChoice >= 0);
@@ -602,6 +621,7 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "clock_offset_ms") ToDouble(v, r.clockOffsetMs);
         else if (k == "detect")          r.detect = v;
         else if (k == "jupiter_disc")    r.jupiterDisc = v;
+        else if (k.rfind("moon_", 0) == 0) r.moonFootprint += k + " = " + v + "\n";
         else if (k == "camera")              r.camera = v;
         else if (k == "dropped_sdk")         ToInt(v, r.droppedSdk);
         else if (k == "skipped_by_choice")   ToInt(v, r.skippedByChoice);

@@ -35,6 +35,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <climits>
 #include <mutex>
 #include <memory>
 #include <string>
@@ -135,6 +136,7 @@
 #include "gui/TemperatureWindow.h"
 #include "gui/MoonMapWindow.h"    // phase 162: the Moon by quadrant and section
 #include "sky/LunarGazetteer.h"   // phase 162d: every named place on the Moon
+#include "sky/LunarFootprint.h"   // phase 162h: where on the Moon a frame was
 #include "gui/MoonTileMaker.h"    // phase 162e: a captured section's picture
 #include "gui/WicImage.h"
 #include "app/NightPlanController.h"   // phase 163: a night of planets and stars
@@ -1160,6 +1162,20 @@ static int RunApp(bool useEmulator) {
         bool        donePending = false, doneNormal = false;
         std::string donePath;
     } moonRec;
+    // Phase 162h: where on the Moon the recording in hand was pointed,
+    // worked out as it starts (the observation record carries it), and
+    // handed to the map when the writer says it is done. The completion
+    // arrives on the writer's thread, hence the lock.
+    struct MoonFp {
+        std::mutex  mx;
+        bool        have = false;
+        raduk::sky::LunarFootprint fp;
+        bool        donePending = false, doneNormal = false;
+        std::string donePath;
+    } moonFp;
+    // A frame of w x h at this binning, pointed at ra/dec (J2000) now.
+    // Set beside the Moon map's hooks, which own the Moon's geometry.
+    std::function<raduk::sky::LunarFootprint(double, double, int, int, int)> moonFootprintNow;
 
     // Phase 157.3: each device's model, firmware, SDK and serial, in the
     // session log a night is read from (docs/QUALIFICATION.md).
@@ -6216,6 +6232,16 @@ static int RunApp(bool useEmulator) {
             moonRec.doneNormal  = normal;
             moonRec.donePath    = path;
         }
+        // Phase 162h: a recording on the Moon goes on the map by where it was.
+        {
+            std::lock_guard<std::mutex> lk(moonFp.mx);
+            if (moonFp.have) {
+                moonFp.have = false;
+                moonFp.donePending = true;
+                moonFp.doneNormal  = normal;
+                moonFp.donePath    = path;
+            }
+        }
         core.arCtl.SetLastPath(path);
         if (c.fitsNotice)
             notifBar.NotifyInfo(L"Auto-stack is SER only - press [STACK] "
@@ -6372,6 +6398,36 @@ static int RunApp(bool useEmulator) {
             double ra = 0, dec = 0, alt = 0, az = 0;
             if (mount->GetRADec(ra, dec)) { r.raHours = ra; r.decDeg = dec; }
             if (mount->GetAltAz(alt, az)) { r.altDeg = alt; r.azDeg = az; }
+        }
+        // Phase 162h: a Light frame with any of the Moon in it says which
+        // part, so a map can be put back together from the files. It is
+        // the mount's own position, and the record says so.
+        {
+            std::lock_guard<std::mutex> lk(moonFp.mx);
+            moonFp.have = false;
+            moonFp.donePending = false;
+            if (moonFootprintNow && r.frameType == "Light" &&
+                raduk::core::ObsKnown(r.raHours) && raduk::core::ObsKnown(r.decDeg)) {
+                int fw = roiWidth, fh = roiHeight, bin = 1;
+                if (cam.IsOpen()) {
+                    int w = 0, h = 0, b = 0; ImageType it{};
+                    if (cam.GetRegion(w, h, b, it) && w > 0 && h > 0) { fw = w; fh = h; bin = b > 0 ? b : 1; }
+                }
+                raduk::sky::LunarFootprint f = moonFootprintNow(r.raHours, r.decDeg, fw, fh, bin);
+                if (f.valid && (f.onDisc || f.limbPoints < raduk::sky::LUNAR_FOOTPRINT_POINTS)) {
+                    f.section = moonRec.on ? moonMap.CurrentSection() : moonRec.manual;
+                    if (const auto* s = moonMap.Active().Find(f.section)) {
+                        f.aimLatDeg = s->latDeg;
+                        f.aimLonDeg = s->lonDeg;
+                    } else {
+                        f.section.clear();
+                    }
+                    r.moonFootprint = raduk::sky::FootprintLines(f);
+                    moonFp.fp = f;
+                    moonFp.have = true;
+                    Log("[MOONMAP] this recording is at %s\n", raduk::sky::DescribeFootprint(f).c_str());
+                }
+            }
         }
         // Only while the tracker is running: with it off, the last
         // centroid is from whatever it last looked at, possibly
@@ -10379,6 +10435,24 @@ static int RunApp(bool useEmulator) {
             return v;
         };
         h.jdNow = []() { return raduk::sky::PreciseJdNow(); };
+        // Phase 162h: the same Moon, for where a frame falls on it.
+        moonFootprintNow = [&, view = h.view](double ra, double dec, int w, int hgt, int bin) {
+            const double plate = raduk::core::RigConfig::Get().plateScaleArcsecPx * (bin > 1 ? bin : 1);
+            const double jd = raduk::sky::PreciseJdNow();
+            const raduk::sky::LunarObserver site = raduk::gui::GoToPanel::SiteObserver();
+            raduk::sky::LunarFootprint f = raduk::sky::FootprintAt(
+                jd, site, ra, dec, raduk::sky::FrameFov(w, hgt, plate), plate);
+            if (f.valid) {
+                // The Sun as the map has it (a scenario's full Moon too).
+                const raduk::sky::LunarView v = view();
+                f.subSolarLonDeg = v.subSolarLonDeg;
+                f.subSolarLatDeg = v.subSolarLatDeg;
+                f.colongitudeDeg = v.colongitudeDeg;
+                f.illuminatedPct = 50.0 * (1.0 + v.sunDir.Dot((v.centre * -1.0).Unit()));
+                f.sunAltDeg = raduk::core::MoonMapProject::SunAltAt(f, f.centreLatDeg, f.centreLonDeg);
+            }
+            return f;
+        };
         h.slew = [&](double ra, double dec, const std::string& section, std::string& why) {
             // The correction thread steers this same mount.
             tracker.Reset();
@@ -10765,6 +10839,31 @@ static int RunApp(bool useEmulator) {
         } else if (cmd == "DISCARD") {
             // An empty project only: one made by mistake, or by a test.
             if (!moonMap.DiscardEmpty(why)) return refuse(why);
+        } else if (cmd == "REBUILD") {
+            // Phase 162h: a map back from the moon_* lines in the capture
+            // folder's observation files (or the folder given), on the
+            // active map's grid, saved as a new project in the archive.
+            if (moonMap.runner.Running()) return refuse("a map run is going");
+            const std::string dir = arg.empty() ? controls.GetOutputDir() : arg;
+            int n = moonMap.HasProject() ? moonMap.Active().PerSide() : rig.moonMapSectionsPerSide;
+            if (n <= 0) {
+                int fw = roiWidth, fh = roiHeight;
+                const int idx = profiles.FindForTarget("Moon", rig.cameraName);
+                if (idx >= 0) { fw = profiles.Profiles()[idx].roiWidth; fh = profiles.Profiles()[idx].roiHeight; }
+                n = raduk::sky::SectionsPerSide(raduk::sky::FrameFov(fw, fh, rig.plateScaleArcsecPx));
+            }
+            std::time_t tt = std::time(nullptr);
+            std::tm lt{};
+            localtime_s(&lt, &tt);
+            char name[48];
+            std::strftime(name, sizeof(name), "Rebuilt %Y-%m-%d", &lt);
+            raduk::app::MoonMapController::RebuildResult res;
+            if (!moonMap.Rebuild(dir, n, name, res, why)) return refuse(why);
+            slog.Capture("Moon map: rebuilt %s from %d recordings", res.name.c_str(), res.footprints);
+            wchar_t msg[200];
+            swprintf(msg, 200, L"Moon map rebuilt from %d recordings: %d of %d sections", res.footprints,
+                     moonMap.Shown().Captured(), moonMap.Shown().Total());
+            notifBar.NotifyInfo(msg);
         } else if (cmd == "GOTO" || cmd == "MARK" || cmd == "CLEAR") {
             const std::string id = arg.empty() ? moonMap.Selected() : arg;
             if (id.empty()) return refuse("pick a section first");
@@ -13644,6 +13743,45 @@ static int RunApp(bool useEmulator) {
                     if (moonRec.doneNormal && !sec.empty() && capturer.FramesRecorded() > 0 &&
                         !moonMap.runner.Running())
                         moonMap.Mark(sec, moonRec.donePath, capturer.FramesRecorded());
+                }
+                // Phase 162h: a recording on the Moon, by where it was: the
+                // sections it holds go green, its footprint is kept.
+                {
+                    raduk::sky::LunarFootprint f;
+                    std::string path;
+                    bool go = false;
+                    {
+                        std::lock_guard<std::mutex> lk(moonFp.mx);
+                        if (moonFp.donePending) {
+                            moonFp.donePending = false;
+                            go = moonFp.doneNormal;
+                            f = moonFp.fp;
+                            path = moonFp.donePath;
+                        }
+                    }
+                    if (go && capturer.FramesRecorded() > 0 && moonMap.HasProject())
+                        moonMap.NoteRecording(f, path, capturer.FramesRecorded());
+                }
+                // Phase 162h: the focuser moved, by hand or by autofocus,
+                // with the scope on the Moon: that part of the map is
+                // focused on, and lights yellow.
+                {
+                    static int lastFocusPos = INT_MIN;
+                    static auto lastFocusNote = std::chrono::steady_clock::time_point{};
+                    const int pos = focuser.IsOpen() ? focuser.GetPosition() : INT_MIN;
+                    if (pos != INT_MIN && lastFocusPos != INT_MIN && pos != lastFocusPos &&
+                        !capturer.IsRecording() && moonMap.HasProject() && moonFootprintNow &&
+                        mount && mount->IsConnected() && now - lastFocusNote > std::chrono::seconds(2)) {
+                        double ra = 0.0, dec = 0.0;
+                        if (mount->GetRADec(ra, dec)) {
+                            const raduk::sky::LunarFootprint f = moonFootprintNow(ra, dec, roiWidth, roiHeight, 1);
+                            if (f.valid && f.onDisc) {
+                                lastFocusNote = now;
+                                moonMap.NoteFocus(f);
+                            }
+                        }
+                    }
+                    lastFocusPos = pos;
                 }
                 // The terminator moves half a degree an hour.
                 if (now - lastMoonMapSky > std::chrono::seconds(30)) {

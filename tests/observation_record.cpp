@@ -348,6 +348,17 @@ int main() {
               "phase 144.1: what was on Jupiter's disc round-trips", jb.jupiterDisc);
         Check(SerializeObservation(r).find("jupiter_disc =") == std::string::npos,
               "and is absent when nothing was there");
+        // Phase 162h: where on the Moon the frame was.
+        ObservationRecord mf = r;
+        mf.moonFootprint = "moon_footprint = 1\nmoon_centre_lat_deg = -43.300\nmoon_centre_lon_deg = -11.400\n"
+                           "not_a_moon_key = 3\nmoon_polygon = 1,2;3,4\tx\n";
+        ObservationRecord mb;
+        const std::string mt = SerializeObservation(mf);
+        Check(ParseObservation(mt, mb, &why) && mb.moonFootprint.find("moon_centre_lat_deg = -43.300\n") != std::string::npos &&
+              mb.moonFootprint.find("moon_polygon = 1,2;3,4 x") != std::string::npos,
+              "phase 162h: the Moon footprint lines round-trip, one per line");
+        Check(mt.find("not_a_moon_key") == std::string::npos, "and nothing but moon_ lines rides in with them");
+        Check(SerializeObservation(r).find("moon_footprint") == std::string::npos, "and none is written when there is none");
         // Phase 146.0: the drop ledger's figures.
         ObservationRecord d = r;
         d.camera = "ZWO ASI678MC"; d.droppedSdk = 3; d.skippedByChoice = 120; d.timestampGaps = 2;

@@ -134,6 +134,16 @@ Both downloads are asked of the owner first, with the source and the size.
 - **`MoonMapWindow`** shows the Moon's altitude, azimuth and setting time, and gains a SKY MAP button that brings the Sky map up centred on the Moon.
 - **Scenario:** `SKYMAP:MOON` is a new scenario press, used by `tests/scenarios/skymap-moon.scn`.
 
+### 162h: where you focused, what you recorded, and a map rebuilt from the files
+
+Built 2026-12-13 at the owner's request: focused-on parts light up yellow, recorded parts green, and the recording's companion file says where on the Moon it was, so a map can be rebuilt later.
+
+- **`src/sky/LunarFootprint.h`:** from the mount's RA/Dec (J2000, precessed to the date), the site, the frame size and the plate scale, the selenographic centre and a 24-point ring of the circle the frame covers at any camera angle (half the short side), with libration, pole and parallactic angles, the sub-solar point, colongitude, the lit fraction and the Sun's height at the centre. `FootprintLines` / `ParseFootprintLines` write and read the `moon_*` keys.
+- **The record:** phase 133's `_observation.txt` gains the `moon_*` lines for every Moon light recording. Nothing else in the record changes.
+- **The project:** `focus=` and `cover=` lines in the `.moonmap`; a recording credits each section it holds whole when the frame is fine enough for the grid, else the section it was filed under.
+- **The window:** yellow for focused-not-captured, green rings for recordings, green over yellow; REBUILD on the toolbar.
+- **Not done here:** the camera's angle on the sky (the ring is a circle for that reason); a plate solve of the picture, which would replace the mount's pointing (`moon_pointing_source` is there for it).
+
 ## How each stage is checked
 
 1. **Bench tests:** `tests\run-tests.bat`, with the new tests added to its table. `moon_map`, `moon_map_run` and `lunar_features` must still pass.

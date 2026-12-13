@@ -219,6 +219,7 @@ $Tests = @(
     @{ Name = "mosaic_run";      Sources = @() }
     @{ Name = "moon_map";        Sources = @() }
     @{ Name = "moon_map_run";    Sources = @() }
+    @{ Name = "lunar_footprint"; Sources = @() }
     @{ Name = "lunar_gazetteer"; Sources = @() }
     @{ Name = "moon_render";     Sources = @() }
     @{ Name = "moon_tile";       Sources = @() }
