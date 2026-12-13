@@ -82,6 +82,10 @@ public:
             Theme::Color(Theme::AMBER), &m_amberBrush);
         if (FAILED(hr)) return false;
 
+        hr = m_rt->CreateSolidColorBrush(
+            Theme::Color(Theme::RED), &m_redBrush);
+        if (FAILED(hr)) return false;
+
         hr = m_dw->CreateTextFormat(
             raduk::gui::Fonts::FamilyFor(L"Space Mono"), raduk::gui::Fonts::CollectionFor(L"Space Mono"),
             DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
@@ -107,6 +111,7 @@ public:
         if (m_dimBrush)    { m_dimBrush->Release();    m_dimBrush = nullptr; }
         if (m_greenBrush)  { m_greenBrush->Release();  m_greenBrush = nullptr; }
         if (m_amberBrush)  { m_amberBrush->Release();  m_amberBrush = nullptr; }
+        if (m_redBrush)    { m_redBrush->Release();    m_redBrush = nullptr; }
         if (m_font)        { m_font->Release();         m_font = nullptr; }
     }
 
@@ -141,6 +146,10 @@ public:
     void SetEmulatorMode(bool emulator) {
         m_emulator = emulator;
     }
+
+    // Debt S4: the Sun guard is off. Shown first and kept last, so no
+    // width of window hides it.
+    void SetSolarSession(bool on) { m_solar = on; }
 
     // Draw the status bar — call inside BeginDraw/EndDraw
     // y = top of status bar in window coords (windowHeight - STATUS_BAR_HEIGHT)
@@ -191,6 +200,8 @@ public:
         struct Field { std::wstring text; ID2D1SolidColorBrush* brush; int prio; bool right; const char* key; };
         std::vector<Field> f;
         wchar_t buf[256];
+        if (m_solar)
+            f.push_back({ L"SOLAR SESSION", m_redBrush, 0, false, Tooltips::TipKey("status.solar") });
         f.push_back({ m_emulator ? L"EMU" : L"LIVE", m_emulator ? m_amberBrush : m_greenBrush, 1, false, Tooltips::TipKey("status.mode") });
         swprintf(buf, 64, L"%.1f FPS", m_fps);
         f.push_back({ buf, (m_fps > 30) ? m_accentBrush : m_amberBrush, 2, false, Tooltips::TipKey("status.fps") });
@@ -293,6 +304,7 @@ private:
     ID2D1SolidColorBrush*   m_dimBrush     = nullptr;
     ID2D1SolidColorBrush*   m_greenBrush   = nullptr;
     ID2D1SolidColorBrush*   m_amberBrush   = nullptr;
+    ID2D1SolidColorBrush*   m_redBrush     = nullptr;   // debt S4
     IDWriteTextFormat*      m_font         = nullptr;
 
     // Live data
@@ -308,6 +320,7 @@ private:
     bool        m_mountConn   = false;
     std::string m_profileName;
     bool        m_emulator    = false;
+    bool        m_solar       = false;   // debt S4
     // Right edge the left-to-right run may not cross. Set per Draw, since
     // it depends on the bar width and whether a profile label is shown.
     float       m_rightLimit  = 1e9f;
