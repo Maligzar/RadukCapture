@@ -27,8 +27,17 @@
 //   17. Every: one sample a period.
 //   18. With RADUK_TEST_SQLITE: a version 1 database migrates and keeps
 //       its rows; 2,500 frames land from a quality file.
+//   Phase 203 (core/SerRecord.h):
+//   19. SER ticks, percentiles, gaps and the best second: the same numbers
+//       as tools/ser_record.py --self-test.
+//   20. A ser_file record expands on the writer thread from a SER on disk:
+//       a closed one is complete, an unclosed one is not, a gone one is
+//       nothing; the record survives the spool.
+//   21. With RADUK_TEST_SQLITE: a version 6 database migrates to 7 and
+//       keeps its rows; a SER's record lands through the store.
 // ============================================================
 
+#include "core/SerRecord.h"
 #include "core/TelemetryRecords.h"
 #include "core/TelemetryStore.h"
 
@@ -77,6 +86,33 @@ static std::string TempDir(const char* leaf) {
     std::filesystem::remove_all(p, ec);
     std::filesystem::create_directories(p, ec);
     return p.string();
+}
+
+// A synthetic SER, as tools/ser_record.py's write_test_ser: 4x2 RGGB 8-bit,
+// frame i filled with i, stamps every intervalMs from startMs, one interval
+// three times as long after frame skipAfter.
+static void WriteTestSer(const std::string& path, int frames, bool trailer, int headerCount,
+                         long long startMs = 1765584000000LL, int skipAfter = -1, double intervalMs = 10.0) {
+    uint8_t h[178] = {};
+    memcpy(h, "LUCAM-RECORDER", 14);
+    const int32_t v[7] = { 0, 8, 0, 4, 2, 8, headerCount };
+    memcpy(h + 14, v, sizeof v);
+    memcpy(h + 42, "Observer", 8);
+    memcpy(h + 82, "ZWO ASI678MC   ", 15);
+    memcpy(h + 122, "C8 SCT ", 7);
+    const long long t0 = kSerTicksAtUnixEpoch + startMs * 10000;
+    memcpy(h + 162, &t0, 8);
+    memcpy(h + 170, &t0, 8);
+    std::ofstream f(path, std::ios::binary);
+    f.write((const char*)h, sizeof h);
+    for (int i = 0; i < frames; ++i) { std::string px(8, (char)i); f.write(px.data(), px.size()); }
+    if (trailer) {
+        long long t = t0;
+        for (int i = 0; i < frames; ++i) {
+            f.write((const char*)&t, 8);
+            t += (long long)(intervalMs * 10000) * (i == skipAfter ? 3 : 1);
+        }
+    }
 }
 
 static Record Simple(const std::string& target, double v) {
@@ -414,6 +450,66 @@ int main() {
         Check(e.Due(0) && !e.Due(500) && e.Due(1000) && !e.Due(1999) && e.Due(2500), "one sample a period");
     }
 
+    // 19 ─ phase 203: the summary's arithmetic
+    {
+        Check(SerTicksToUtcMs(kSerTicksAtUnixEpoch + 1765584000000LL * 10000) == 1765584000000LL, "SER ticks to UTC ms");
+        Check(SerTicksToUtcMs(0) == -1 && SerTicksToUtcMs(5) == -1, "a zero stamp is not a date");
+        Check(Percentile({1, 2, 3, 4, 5}, 0.5) == 3.0 && std::isnan(Percentile({}, 0.5)), "percentiles");
+        SerSummary b;
+        BestSecond({0, 400, 800, 1200, 1600, 2000}, {1, 1, 9, 9, 9, 1}, b);
+        Check(b.bestSecondUtcMs == 800 && b.bestSecondSharp == 9.0, "best second: the window with the highest mean");
+        SerSummary n;
+        BestSecond({0, 1}, {1}, n);
+        Check(n.bestSecondUtcMs == -1, "best second needs a stamp per score");
+        std::vector<int64_t> ticks;
+        long long t = kSerTicksAtUnixEpoch + 1765584000000LL * 10000;
+        for (int i = 0; i < 6; ++i) { ticks.push_back(t); t += 100000 * (i == 2 ? 3 : 1); }
+        SerSummary s;
+        SummariseTiming(ticks, s);
+        Check(s.medianIntervalMs == 10.0 && std::fabs(s.fps - 100.0) < 1e-9, "median interval 10 ms, 100 fps");
+        Check(s.gaps == 1 && s.maxGapMs == 30.0, "one gap of 30 ms");
+        Check(s.firstUtcMs == 1765584000000LL && s.lastUtcMs == 1765584000070LL, "first and last frame");
+    }
+
+    // 20 ─ phase 203: a ser_file record read on the writer thread
+    {
+        const std::string dir = TempDir("ser");
+        const std::string ser = dir + "/jup1.ser", q = dir + "/jup1_quality.txt";
+        WriteTestSer(ser, 6, true, 6, 1765584000000LL, 2);
+        { std::ofstream out(q); out << "# scores\n10\n20\n30\n90\n80\n70\n"; }
+        ser::Info in;
+        std::vector<int64_t> ticks;
+        Check(ReadSerHeaderAndTrailer(ser, in, ticks) && in.ok && ticks.size() == 6, "header and trailer read, no pixels");
+        const SerSummary s = Summarise(in, ticks, {10, 20, 30, 90, 80, 70});
+        Check(s.Complete() && s.frames == 6 && s.colour == "RGGB" && s.instrument == "ZWO ASI678MC" &&
+              s.telescope == "C8 SCT" && s.headerUtcMs == 1765584000000LL, "the header: colour, instrument, telescope, time");
+        Check(s.p50 == 50.0 && s.p90 == 85.0, "sharpness percentiles", std::to_string(s.p50) + " " + std::to_string(s.p90));
+        Check(s.bestSecondUtcMs == 1765584000050LL && s.bestSecondSharp == 80.0, "best second from frame 3, mean 80");
+
+        ObservationRecord o;
+        o.file = "jup1.ser";
+        o.cmSysIIDeg = 41.25;
+        const Record r = SerFileFor(o, ser, q, "STARMACHINE");
+        const std::string sql = Store::SqlFor(r);
+        Check(sql.rfind("INSERT OR REPLACE INTO ser_record", 0) == 0, "expanded to the ser_record row", sql.substr(0, 60));
+        Check(sql.find("'STARMACHINE'") != std::string::npos && sql.find("41.25") != std::string::npos &&
+              sql.find("'app'") != std::string::npos, "machine, central meridian and source in the row");
+        Record back;
+        Check(ParseSpoolLine(SpoolLine(r), back) && Store::SqlFor(back).rfind("INSERT OR REPLACE INTO ser_record", 0) == 0,
+              "a spooled ser_file expands the same on replay");
+
+        const std::string open = dir + "/crash.ser";
+        WriteTestSer(open, 4, false, 0);
+        Check(ReadSerHeaderAndTrailer(open, in, ticks) && in.ok && in.recovered && ticks.empty(),
+              "an unclosed recording: counted from its size, no trailer");
+        Check(!Summarise(in, ticks, {}).Complete(), "an unclosed recording is not complete");
+        Check(Store::SqlFor(SerFile("gone.ser", dir + "/gone.ser", "", "X")) == "SELECT 1;", "a SER that is gone: nothing");
+        { std::ofstream bad(dir + "/bad.ser", std::ios::binary); bad << std::string(300, 'x'); }
+        const std::string bs = Store::SqlFor(SerFile("bad.ser", dir + "/bad.ser", "", "X"));
+        Check(bs.find("INTO ser_record") != std::string::npos && bs.find("'colour'") == std::string::npos &&
+              bs.find(", 0, ") != std::string::npos, "not a SER: a row with its size, marked not complete");
+    }
+
 #ifdef RADUK_TEST_SQLITE
     {
         struct RealBackend : Backend {
@@ -545,6 +641,74 @@ int main() {
         Check(one("SELECT COUNT(*) FROM frame WHERE run_file = 'big.ser'") == 2500 &&
               one("SELECT sharpness FROM frame WHERE run_file = 'big.ser' AND idx = 2499") == 99, "real sqlite: 2,500 frames from the file");
         Check(one("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == kSchemaVersion, "real sqlite: version now the newest");
+        sqlite3_close(db);
+    }
+
+    // 21 ─ phase 203: version 6 to 7, and a SER's record through the store
+    {
+        const std::string dir = TempDir("ser_sqlite");
+        const std::string dbPath = dir + "/telemetry.db";
+        {
+            sqlite3* db = nullptr;
+            sqlite3_open(dbPath.c_str(), &db);
+            const std::string v6 = std::string(kSchemaSql);   // today's tables, then marked as 6 without the new three
+            sqlite3_exec(db, (v6 + "DROP TABLE ser_record; DROP TABLE stack; DROP TABLE run_tag;"
+                              "INSERT INTO meta VALUES ('schema_version', '6');"
+                              "INSERT INTO run (file, source) VALUES ('jup1.ser', 'app');").c_str(), nullptr, nullptr, nullptr);
+            sqlite3_close(db);
+        }
+        struct RB : Backend {
+            std::string path; sqlite3* db = nullptr;
+            bool Open() override {
+                if (db) return true;
+                if (sqlite3_open(path.c_str(), &db) != 0) return false;
+                std::string w, ver;
+                if (!Exec(kSchemaSql, w)) return false;
+                sqlite3_exec(db, "SELECT value FROM meta WHERE key = 'schema_version';",
+                             [](void* p, int n, char** v, char**) { if (n && v[0]) *(std::string*)p = v[0]; return 0; },
+                             &ver, nullptr);
+                const std::string mig = MigrationSql(ver.empty() ? 0 : std::atoi(ver.c_str()));
+                return mig.empty() || Exec(mig, w);
+            }
+            bool IsOpen() const override { return db != nullptr; }
+            bool Exec(const std::string& s, std::string& why) override {
+                char* e = nullptr;
+                if (sqlite3_exec(db, s.c_str(), nullptr, nullptr, &e) != 0) { why = e ? e : "?"; sqlite3_free(e); return false; }
+                return true;
+            }
+            void Close() override { if (db) sqlite3_close(db); db = nullptr; }
+        };
+        const std::string ser = dir + "/jup1.ser", q = dir + "/jup1_quality.txt";
+        WriteTestSer(ser, 6, true, 6, 1765584000000LL, 2);
+        { std::ofstream out(q); out << "10\n20\n30\n90\n80\n70\n"; }
+        auto rb = std::make_unique<RB>();
+        rb->path = dbPath;
+        {
+            Store st(std::move(rb), dir + "/spool", 1);
+            st.Post(FrameFile("jup1.ser", q));
+            st.Post(SerFile("jup1.ser", ser, q, "STARMACHINE", NAN, 41.25, NAN));
+            st.FlushNow();
+            Check(st.Stats().committed == 2 && st.Stats().lastError.empty(), "real sqlite: v6 migrated to 7, the SER record commits",
+                  st.Stats().lastError);
+            st.Stop();
+        }
+        sqlite3* db = nullptr;
+        sqlite3_open(dbPath.c_str(), &db);
+        auto num = [&](const char* qq) {
+            sqlite3_stmt* s = nullptr; double v = -1;
+            if (sqlite3_prepare_v2(db, qq, -1, &s, nullptr) == 0 && sqlite3_step(s) == SQLITE_ROW) v = sqlite3_column_double(s, 0);
+            sqlite3_finalize(s); return v;
+        };
+        Check(num("SELECT COUNT(*) FROM run WHERE file = 'jup1.ser'") == 1, "real sqlite: the version 6 run row is kept");
+        Check(num("SELECT frames FROM ser_record WHERE run_file = 'jup1.ser'") == 6 &&
+              num("SELECT gaps FROM ser_record WHERE run_file = 'jup1.ser'") == 1 &&
+              num("SELECT complete FROM ser_record WHERE run_file = 'jup1.ser'") == 1, "real sqlite: 6 frames, 1 gap, complete");
+        Check(num("SELECT best_second_sharp FROM ser_record WHERE run_file = 'jup1.ser'") == 80 &&
+              num("SELECT cm_sys2_deg FROM ser_record WHERE run_file = 'jup1.ser'") == 41.25 &&
+              num("SELECT sha256 IS NULL FROM ser_record WHERE run_file = 'jup1.ser'") == 1,
+              "real sqlite: best second 80, CM II 41.25, no hash from the app");
+        Check(num("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == kSchemaVersion &&
+              kSchemaVersion == 7, "real sqlite: version 7");
         sqlite3_close(db);
     }
 #endif

@@ -61,9 +61,13 @@ namespace raduk::core::telemetry {
 // of the mount after alignment, in the HOME count's frame). 6: 174.4
 // (env_sample: humidity, cloud, wind and the focuser's position over the
 // night, one value a row, for the Focus and temperature window's record).
+// 7: the SER record, stages A.0 and A.1 (ser_record: what each SER held,
+// kept after the file is gone; stack: stacks made from a run; run_tag:
+// tags such as no_stack or golden. core/SerRecord.h,
+// docs/Phase203-Plan-SER-Record.md).
 // A fresh database is created at the newest version; an
 // older one is brought up by kMigrations, in order (see MigrationSql).
-inline constexpr int kSchemaVersion = 6;
+inline constexpr int kSchemaVersion = 7;
 
 // The whole schema. tools/telemetry_import.py --check reads the text
 // between the BEGIN and END markers and fails CI if its own copy differs.
@@ -98,6 +102,9 @@ CREATE TABLE IF NOT EXISTS focus_point (id INTEGER PRIMARY KEY, session_id INTEG
 CREATE TABLE IF NOT EXISTS focus_decision (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, kind TEXT, pos_before INTEGER, pos_after INTEGER, baseline_pos INTEGER, zone_steps INTEGER, zone_source TEXT, fit_pos REAL, fit_sigma REAL, focuser_temp_c REAL, camera_temp_c REAL, predicted REAL, applied REAL, variance REAL, score_ratio REAL, peak_ratio REAL, exposure_ms REAL, gain REAL, decision TEXT, why TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS mount_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, cause TEXT, frame TEXT, start_utc_ms INTEGER, from_az REAL, from_alt REAL, to_az REAL, to_alt REAL, home_az REAL, home_alt REAL, home_source TEXT, hc_alt REAL, hc_az REAL, detail TEXT, source TEXT);
 CREATE TABLE IF NOT EXISTS env_sample (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, quantity TEXT, value REAL, unit TEXT, source TEXT);
+CREATE TABLE IF NOT EXISTS ser_record (run_file TEXT PRIMARY KEY, path TEXT, machine TEXT, size_bytes INTEGER, mtime_utc_ms INTEGER, sha256 TEXT, colour TEXT, width INTEGER, height INTEGER, bit_depth INTEGER, frames_header INTEGER, frames INTEGER, recovered INTEGER, observer TEXT, instrument TEXT, telescope TEXT, header_utc_ms INTEGER, trailer INTEGER, first_utc_ms INTEGER, last_utc_ms INTEGER, median_interval_ms REAL, fps REAL, gaps INTEGER, max_gap_ms REAL, time_source TEXT, scores INTEGER, sharp_p10 REAL, sharp_p50 REAL, sharp_p90 REAL, best_second_utc_ms INTEGER, best_second_sharp REAL, cm_sys1_deg REAL, cm_sys2_deg REAL, cm_sys3_deg REAL, complete INTEGER, read_utc_ms INTEGER, source TEXT);
+CREATE TABLE IF NOT EXISTS stack (id INTEGER PRIMARY KEY, run_file TEXT, tool TEXT, frames_used INTEGER, path TEXT, machine TEXT, sha256 TEXT, t_utc_ms INTEGER, source TEXT, UNIQUE (run_file, machine, path));
+CREATE TABLE IF NOT EXISTS run_tag (run_file TEXT, tag TEXT, set_by TEXT, t_utc_ms INTEGER, note TEXT, source TEXT, PRIMARY KEY (run_file, tag));
 CREATE TABLE IF NOT EXISTS import_source (path TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, imported_utc_ms INTEGER, rows INTEGER);
 CREATE INDEX IF NOT EXISTS ix_run_target ON run (target, start_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_seeing_t ON seeing (t_utc_ms);
@@ -108,6 +115,7 @@ CREATE INDEX IF NOT EXISTS ix_usb_event_t ON usb_event (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_focus_point_ref ON focus_point (refine_id);
 CREATE INDEX IF NOT EXISTS ix_mount_move_t ON mount_move (t_utc_ms);
 CREATE INDEX IF NOT EXISTS ix_env_sample_t ON env_sample (quantity, t_utc_ms);
+CREATE INDEX IF NOT EXISTS ix_stack_run ON stack (run_file);
 )SQL";
 // TELEMETRY-SCHEMA-END
 
@@ -122,6 +130,7 @@ inline constexpr Migration kMigrations[] = {
     {4, "CREATE TABLE IF NOT EXISTS focus_point (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, pos INTEGER, offset_steps INTEGER, direction INTEGER, exposure_ms REAL, gain REAL, peak REAL, score REAL, spread REAL, snr REAL, weight REAL, frames INTEGER, spikes INTEGER, kept INTEGER, why TEXT, source TEXT); CREATE TABLE IF NOT EXISTS focus_decision (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, refine_id TEXT, target TEXT, kind TEXT, pos_before INTEGER, pos_after INTEGER, baseline_pos INTEGER, zone_steps INTEGER, zone_source TEXT, fit_pos REAL, fit_sigma REAL, focuser_temp_c REAL, camera_temp_c REAL, predicted REAL, applied REAL, variance REAL, score_ratio REAL, peak_ratio REAL, exposure_ms REAL, gain REAL, decision TEXT, why TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_focus_point_ref ON focus_point (refine_id);"},
     {5, "CREATE TABLE IF NOT EXISTS mount_move (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, kind TEXT, cause TEXT, frame TEXT, start_utc_ms INTEGER, from_az REAL, from_alt REAL, to_az REAL, to_alt REAL, home_az REAL, home_alt REAL, home_source TEXT, hc_alt REAL, hc_az REAL, detail TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_mount_move_t ON mount_move (t_utc_ms);"},
     {6, "CREATE TABLE IF NOT EXISTS env_sample (id INTEGER PRIMARY KEY, session_id INTEGER, t_utc_ms INTEGER, quantity TEXT, value REAL, unit TEXT, source TEXT); CREATE INDEX IF NOT EXISTS ix_env_sample_t ON env_sample (quantity, t_utc_ms);"},
+    {7, "CREATE TABLE IF NOT EXISTS ser_record (run_file TEXT PRIMARY KEY, path TEXT, machine TEXT, size_bytes INTEGER, mtime_utc_ms INTEGER, sha256 TEXT, colour TEXT, width INTEGER, height INTEGER, bit_depth INTEGER, frames_header INTEGER, frames INTEGER, recovered INTEGER, observer TEXT, instrument TEXT, telescope TEXT, header_utc_ms INTEGER, trailer INTEGER, first_utc_ms INTEGER, last_utc_ms INTEGER, median_interval_ms REAL, fps REAL, gaps INTEGER, max_gap_ms REAL, time_source TEXT, scores INTEGER, sharp_p10 REAL, sharp_p50 REAL, sharp_p90 REAL, best_second_utc_ms INTEGER, best_second_sharp REAL, cm_sys1_deg REAL, cm_sys2_deg REAL, cm_sys3_deg REAL, complete INTEGER, read_utc_ms INTEGER, source TEXT); CREATE TABLE IF NOT EXISTS stack (id INTEGER PRIMARY KEY, run_file TEXT, tool TEXT, frames_used INTEGER, path TEXT, machine TEXT, sha256 TEXT, t_utc_ms INTEGER, source TEXT, UNIQUE (run_file, machine, path)); CREATE TABLE IF NOT EXISTS run_tag (run_file TEXT, tag TEXT, set_by TEXT, t_utc_ms INTEGER, note TEXT, source TEXT, PRIMARY KEY (run_file, tag)); CREATE INDEX IF NOT EXISTS ix_stack_run ON stack (run_file);"},
 };
 // TELEMETRY-MIGRATIONS-END
 
