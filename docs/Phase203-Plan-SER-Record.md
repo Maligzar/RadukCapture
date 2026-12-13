@@ -32,6 +32,19 @@ Reads only the 178-byte header and the timestamp trailer of each SER, never the 
 
 `python tools\ser_record.py --db ... --safe-to-delete [--why]` lists, for this machine only, SERs whose record is complete, hashed and unchanged since it was read, with every frame scored, pixel samples kept, a stack linked or the run tagged `no_stack`, and no other tag (such as `golden`). **Today it holds every SER back**, because pixel samples (196.2) are not built yet; the list says so and counts what is held only for that. `--tag RUN no_stack`, `--untag RUN TAG` set tags.
 
+## 203.3: golden SERs, the archive, and SERs the database never saw (the owner, 2026-12-13)
+
+His words: "a Golden SER to keep is one that has a flash, moon transits with GRS on Excellent viewing, a transition caught such as a satellight, airplane, NEO etc." The golden archive is on S: for now.
+
+- `--scan E:\ --all` records SERs whose run is not in the database (the portable E: drive holds nights that were never imported). Run `telemetry_import.py --captures E:\` first where the sidecars are there, so the runs and frame scores come in with them.
+- Every scan links stacks it finds beside a SER: AutoStakkert's `AS_Pnn` folders, the app's `<name>_AS` folder, QUICK STACK's `<name>_stack.png`, the tier mover's `_stack.fits`. Only images named after that SER count.
+- `--find-golden` reads each recorded SER's pixels once (`tools/ser_events.py`: an 8x8 grid of block means from every second row and column, each block against its own running median and its own spread), and marks a **golden candidate** for a flash (most of the frame jumps for up to three frames), a crossing (a few blocks change and the change moves) or another short transient, and for a Jupiter run whose `jupiter_disc` names the Red Spot and a moon transit with sharpness in that target's top 10% (or seeing not known). A change that lasts over 3 s is weather or a slew and is left out. Each SER is read once; it is then tagged `scanned`.
+- A candidate holds its SER back until the owner marks it `--golden RUN` or `--not-golden RUN`. These are candidates, not verdicts: a false one only keeps a file.
+- `--archive S:\GoldenArchive` copies each golden SER, its sidecars and its `<name>_AS` folder to `S:\GoldenArchive\<night>\`, reads the copy back and compares its sha256 with the record, and only then tags it `archived`. It copies; it never moves or deletes.
+- The list adds: not checked for golden moments yet; a golden candidate waiting for his word; golden and not yet archived (an archived golden SER's E: copy may then go).
+
+Next: the delete screen in the app (lists only what the guard clears, deletes only on his confirmation, to the Recycle Bin, and refuses a drive with no Recycle Bin unless he confirms a permanent delete).
+
 ## Left out, on purpose
 
 - Detail in arcseconds and jet-stream speed: no source in the observation record yet.
