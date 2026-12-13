@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-56 constants across 30 checklist items.
+57 constants across 31 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -213,3 +213,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `if (n == "star")    return P(1.0,  150, "the Star profile's own setting: a magnitude 1-2 star's core at 20-40% of full scale at f/10, estimated, not measured");` |  | `src/profiles/FocusPreset.h` | a magnitude 1-2 star at the Star preset gives an unclipped core that autofocus can measure |
+
+## Item 102: Autofocus runs in the Focus and temperature window
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kMinR2` | `0.80` | `src/core/AfRun.h` | R2 0.8 separates good and poor sweeps on the 8SE (no sky run since 174.6) |

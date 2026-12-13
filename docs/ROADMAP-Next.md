@@ -1395,7 +1395,7 @@ recording Jupiter.
 
 ## Ranked summary
 
-Updated 2026-10-25; the Done table carried to 2026-11-15. Everything above the line is finished and pushed;
+Updated 2026-10-25; the Done table carried to 2026-11-15, plus the merges of 2026-12-13. Everything above the line is finished and pushed;
 the ranking below it is what to pick up next.
 
 ### Done
@@ -1466,6 +1466,13 @@ the ranking below it is what to pick up next.
 | Autofocus, recording and Autorun controllers (153.1 to 153.3) | #158, #159, #161 (3.3.11 to 3.3.13) |
 | Focuser safety, stop wins, threads, overshoot (161.0a to 161.2) | #160 (3.3.14) |
 | CALIBRATE FOCUS, the routine (161.3), and AE between autofocus's stages | #160 (3.3.14); its run on the sky is clear-night item 59 |
+| Focus temperature model fits within a night (the 2,947-step ask of 2026-12-12) | #346 |
+| Gallery of captured images | #349 |
+| Focus and temperature window text follows the window | #350 |
+| SER record database (203 A.0, A.1) and SER file management with a golden archive (203.3) | #351, #355; not yet sky tested |
+| Dash shows only what the app sends (C.0, C.1) | #352; not yet sky tested |
+| `autofocus_saturn` runs its 22 runs at once | #353 |
+| Mount safety S3 to S5 | #354; clear-night items 99 to 101 |
 
 ---
 
@@ -1473,7 +1480,11 @@ the ranking below it is what to pick up next.
 <a name="open-pull-requests"></a>
 ### Open pull requests
 
-**Checked again 2026-12-10: none open.** All three of 2026-11-29's were
+**Checked again 2026-12-13: two open**, #356 (draft) and #357. #349 to
+#355 merged the same day; see [Next, in order](#next-in-order) for both
+lists.
+
+**Checked 2026-12-10: none open.** All three of 2026-11-29's were
 resolved, and the forty or so pull requests of 2026-12-05 to 2026-12-07
 (#276 to #315) are merged, the last being #315 (phase 198) at `c97643a`.
 
@@ -1505,12 +1516,25 @@ Merged since the last check (2026-11-13 to 2026-11-14): #157 (153.0, AppCore and
 
 ### Next, in order
 
-**Proposed 2026-12-10, not yet adopted by the owner.** The live order below
-was last rewritten 2026-11-29 (items 0 to 0d added 2026-12-05). Since then
+**Adopted by the owner 2026-12-13; proposed 2026-12-10.** This is the live
+order. The owner's words, 2026-12-13: "Indoors, no sky: the full-sensor
+throughput test (Ctrl+Shift+T), the sky self-test's limits and park
+position, measuring focuser slack, and pulling the Dec 5/6 log from
+StarMachine. Fix that night's leftovers: the lost alignment and the startup
+watchdog stopping falsely after 8 seconds. The drift readout is built but
+not yet sky tested. One clear night, one build, by the checklist: items 78
+to 82 plus today's new ones (mount safety 99 to 101), on Thursday at the
+earliest. Then features: focusing a planet from far out, the stacking
+harness against AutoStakkert, then release 3.4. Jupiter's mutual events
+this season may need to jump the queue."
+
+The order below was proposed 2026-12-10 and is kept as proposed, with the
+owner's changes of 2026-12-13 marked. Background: the order before it was
+last rewritten 2026-11-29 (items 0 to 0d added 2026-12-05); since then
 #276 to #315 merged, and the night of 2026-12-05/06 produced 26 REPORT
 hand-offs, triaged in `reports/Sky report triage
 2026-12-06.md`. Most of
-what merged after that night is waiting on a sky, so the proposal puts
+what merged after that night is waiting on a sky, so the order puts
 evidence ahead of new features:
 
 1. **Indoors, no sky needed.** Run 146.4's throughput test (`Ctrl+Shift+T`)
@@ -1522,14 +1546,49 @@ evidence ahead of new features:
    drift since Quick Align (triage item 6). **Item 6 built 2026-12-12 as
    phase 201** ([plan](Phase201-Plan-Pointing-Drift.md)), not yet sky tested
    (clear-night item 93). Item 5 still needs the night's full log.
-3. **One clear night, one build, by the list.** Clear-night items 78 to 82
+3. **One clear night, one build, by the list, Thursday 2026-12-17 at the
+   earliest (the owner, 2026-12-13).** Clear-night items 78 to 82
    (focuser slack, PLANET LOCK at the meridian and with a lagging tube,
-   LOCATE and the sky self-test, REFINE), with `tools/sky_proof.ps1`; every
-   result filed through REPORT's checklist so `docs/sky_confirmations.jsonl`
-   fills itself.
-4. **Then features:** 198's MVP2 (focus a disc from far out), 196's next
-   stages, 183.3's stacking harness, then release 3.4. Galilean mutual events
-   (141) are bound to the 2026-27 season and may need to jump the queue.
+   LOCATE and the sky self-test, REFINE), plus **99 to 101**, the mount
+   safety added 2026-12-13 with #354 (a satellite pass the Sun guard
+   refuses, a solar session that ends, the mount's cable pulled), and
+   **102**, closing and crashing mid-recording (#356, still open; it can
+   be done indoors, so it need not wait for the night). Run with
+   `tools/sky_proof.ps1`; every result filed through REPORT's checklist
+   so `docs/sky_confirmations.jsonl` fills itself.
+4. **Then features:** 198's MVP2 (focus a planet from far out), 183.3's
+   stacking harness against AutoStakkert, then release 3.4. Galilean mutual
+   events (141) are bound to the 2026-27 season and may need to jump the
+   queue. The 2026-12-10 proposal also listed 196's next stages here; the
+   owner's adopted order does not name them, so they are not queued until
+   the owner places them.
+
+**Merged 2026-12-13, after the order was proposed.** None of these changes
+the order above; the four marked as sky work add to item 3 or wait on it.
+
+| PR | What it is |
+|---|---|
+| [#349](https://github.com/Maligzar/RadukCapture/pull/349) | A gallery of images captured with RadukCapture |
+| [#350](https://github.com/Maligzar/RadukCapture/pull/350) | The Focus and temperature window: larger text that follows the window |
+| [#351](https://github.com/Maligzar/RadukCapture/pull/351) | Phase 203 (A.0, A.1): each SER keeps its record in `telemetry.db` after the file is deleted; `tools/ser_record.py`. The app-side hook waits for #356. Not yet sky tested |
+| [#355](https://github.com/Maligzar/RadukCapture/pull/355) | Phase 203.3: every SER on a drive recorded, golden SERs found and reviewed, and archived with a checked sha256 (`--archive S:\GoldenArchive`). Nothing deletes. Not yet sky tested |
+| [#352](https://github.com/Maligzar/RadukCapture/pull/352) | Dash cleanup (C.0, C.1): the made-up readouts removed, the rest wired to the app's telemetry. Not yet sky tested |
+| [#353](https://github.com/Maligzar/RadukCapture/pull/353) | The `autofocus_saturn` test runs its 22 focus runs at once, about as long as its longest run (86 s against 16 min 31 s on a Linux bench at the Windows motor pace). Test-only |
+| [#354](https://github.com/Maligzar/RadukCapture/pull/354) | Mount safety, debt S3 to S5: satellite passes obey the Sun guard, solar sessions end, a lost NexStar link locks moves. Clear-night items 99 to 101 |
+
+**Open 2026-12-13.**
+
+- **[#356](https://github.com/Maligzar/RadukCapture/pull/356), writers and
+  shutdown survive close, crash and STOP mid-write.** Draft. Adds
+  clear-night item 103 (indoors is fine). Phase 203's end-of-run hook is
+  marked in it.
+- **[#357](https://github.com/Maligzar/RadukCapture/pull/357), the
+  autofocus run history panel (phase 174.6).** Every autofocus run kept,
+  fitted and shown in `Shift+T`. Open, not draft. **It also numbers its
+  sky test clear-night item 102**, so whichever of #356 and #357 merges
+  second renumbers its item to 103.
+- **The SER delete screen in the app.** #355 says it follows as its own
+  pull request; none is open yet.
 
 **Versioning, from 2026-11-12 (the owner's rule), changed 2026-12-05
 (#297).** No pull request writes a version any more:
@@ -2763,6 +2822,18 @@ this round:
 
 ## Tech debt
 
+- **`autofocus_saturn` is too slow for a 10-minute limit** (raised
+  2026-12-13: about 20 minutes on StarMachine). #353, merged the same
+  day, runs its 22 runs at once (86 s against 16 min 31 s on a Linux
+  bench at the Windows motor pace). **Owes one timing on StarMachine**
+  before this is closed. #353 also found a data race in
+  `EAFEmulator.h` (`m_isOpen`, a plain `bool` read by the motor thread
+  and written by `Close`), left for a separate change.
+- **The temperature focus model asked for a 2,947-step move on
+  2026-12-12.** Fixed by #346 (merged 2026-12-13): the model pooled
+  absolute focuser positions across nights; a slope now comes only from
+  two sweeps of the same night at least 1 C apart. Kept here as the
+  record; no clear-night item.
 - **Slow memory growth over a long session** (the 6-hour emulator soak,
   2026-11-29; moved to tech debt by the owner the same day, since about
   70 MB a night is nothing on a 64 GB PC). The baseline between runs rose

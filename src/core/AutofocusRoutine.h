@@ -199,6 +199,10 @@ struct AFDiagnostics {
     std::vector<int>   finePos;
     std::vector<float> fineScore;
     std::vector<float> fineSpread;
+    // Phase 174.6: when the run began (wall clock, ms) and what kind it was,
+    // for the focus history's run record.
+    int64_t startedMs = 0;
+    std::string runKind;
 };
 
 struct AFResult {
@@ -373,6 +377,10 @@ public:
         // Reap the previous (finished) scan thread before starting a new one
         if (m_thread.joinable()) m_thread.join();
         m_diag = AFDiagnostics{};   // 155.4b: this sweep's figures only, once the last thread is gone
+        m_diag.startedMs = (int64_t)std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::system_clock::now().time_since_epoch()).count();
+        m_diag.runKind = m_runCalibration ? "calibrate" : m_runKeep ? "keep" : m_runRefine ? "refine"
+                       : m_runTrim ? "trim" : fineOnly ? "fine only" : "sweep";
         m_refineRec = RefineRec{};  // 198.3: likewise, so telemetry never repeats an old run's points
         m_keepRec = KeepRec{};
         // Phase 161.1: running from this instant, not from whenever the
@@ -487,6 +495,9 @@ public:
     // Phase 155.4: the backlash this sweep used, for the validation log.
     // Read it from the completion callback, which runs on the sweep's thread.
     int         BacklashInUse() const { return m_params.backlash; }
+    // Phase 174.6: the settings this run used (after Start's bounds), for its record.
+    const AutofocusParams& RunParams() const { return m_params; }
+    int         OvershootInUse() const { return Over(); }
     // Phase 155.4b: this sweep's own figures. Read from the completion
     // callback (the sweep's thread); a new Start() clears them.
     const AFDiagnostics& Diagnostics() const { return m_diag; }

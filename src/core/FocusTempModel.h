@@ -47,6 +47,7 @@
 #include <vector>
 
 #include "FocusReplay.h"
+#include "AfRun.h"
 
 namespace raduk::core::focustemp {
 
@@ -78,9 +79,14 @@ inline std::string KeyOf(const std::string& target, const std::string& filter) {
 
 // Sweeps joined to their followups. A sweep with no followup, or no
 // temperature, gives no point: settled focus is the label, never a guess.
-inline std::vector<Point> PointsFromHistory(const std::string& text) {
+// Phase 174.6: a run the robust fit calls poor, or a failed one, teaches
+// the model nothing unless the owner then set the focuser by hand
+// (AfRun.h TeachesModel). `train`, when given, keeps another optical
+// train's runs out (a line from before 174.6 names none and stays in).
+inline std::vector<Point> PointsFromHistory(const std::string& text, const std::string& train = {}) {
     using replay::J;
     std::map<std::string, int> settled;
+    std::map<std::string, bool> moved;
     std::vector<J> sweeps;
     size_t p = 0;
     while (p < text.size()) {
@@ -92,7 +98,10 @@ inline std::vector<Point> PointsFromHistory(const std::string& text) {
         J j;
         if (!replay::Reader(line).Parse(j) || j.t != J::Obj) continue;
         if (j["kind"].s == "sweep") sweeps.push_back(std::move(j));
-        else if (j["kind"].s == "followup") settled[j["sweep"].s] = j["settled"].integer();
+        else if (j["kind"].s == "followup") {
+            settled[j["sweep"].s] = j["settled"].integer();
+            moved[j["sweep"].s] = j["moved_from_result"].integer() != 0;
+        }
     }
     std::vector<Point> out;
     for (const auto& s : sweeps) {
@@ -101,6 +110,8 @@ inline std::vector<Point> PointsFromHistory(const std::string& text) {
         const double t = s["at"]["focuser_temp_c"].num();
         if (!std::isfinite(t) || t < -60.0 || t > 80.0) continue;   // the EAF says -273 when it cannot read
         if (EmulatorSweep(s["at"]["rig"].s, t, s["at"]["sensor_temp_c"].num())) continue;
+        if (!train.empty() && !s["at"]["train"].s.empty() && s["at"]["train"].s != train) continue;
+        if (!afrun::TeachesModel(s, moved[s["id"].s])) continue;
         Point pt;
         pt.key = KeyOf(s["at"]["target"].s, s["at"]["filter"].s);
         pt.sweepId = s["id"].s;

@@ -66,6 +66,7 @@ struct Sample {
     double airC = NAN, dewC = NAN;           // the area's, from the weather source, when fresh
     double humPct = NAN, cloudPct = NAN;
     double aux[kAux] = {NAN, NAN};
+    double sharpPct = NAN;                   // 174.6: the live sharpness, focus drifting between runs
 };
 
 enum class MarkKind { Sweep, Keep };
@@ -182,6 +183,7 @@ struct ScatterPoint {
     double pos = NAN;      // settled position, shifted onto the latest night's offset
     bool paired = false;   // its night had two points a whole degree apart (it shaped the slope)
     bool latest = false;   // the latest night's own point
+    std::string id;        // 174.6: the run's sweep id, so the window can ring the run on view
 };
 struct Scatter {
     std::vector<ScatterPoint> pts;
@@ -224,7 +226,7 @@ inline Scatter BuildScatter(const std::vector<focustemp::Point>& all, const focu
         // No slope: the latest night as it was, nothing shifted.
         const auto& [night, mine] = *byNight.rbegin();
         s.night = night;
-        for (const auto* p : mine) s.pts.push_back({p->tempC, (double)p->settled, false, true});
+        for (const auto* p : mine) s.pts.push_back({p->tempC, (double)p->settled, false, true, p->sweepId});
         std::swprintf(b, 256, L"No line yet: %hs", f.why.c_str());
         s.caption = b;
         return s;
@@ -242,7 +244,7 @@ inline Scatter BuildScatter(const std::vector<focustemp::Point>& all, const focu
         const double c = k % 2 ? icpt[k / 2] : 0.5 * (icpt[k / 2 - 1] + icpt[k / 2]);
         const bool paired = (hi - lo) >= m.pairC;
         for (const auto* p : mine)
-            s.pts.push_back({p->tempC, p->settled - c + f.intercept, paired, night == f.latestNight});
+            s.pts.push_back({p->tempC, p->settled - c + f.intercept, paired, night == f.latestNight, p->sweepId});
     }
     s.line = true;
     s.slope = f.slope; s.intercept = f.intercept;

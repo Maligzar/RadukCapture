@@ -293,6 +293,19 @@ Why these and not others:
 
 Which temperatures there are, and their `telemetry.db` names: the EAF's (`focuser`), the camera sensor's (`camera`), the area's air and dew point from RadukCapture's own weather or Leoben (`area_air`, `area_dew_point`, source the weather source). The NexStar hand control reports no temperature. The EAF Pro's battery temperature is the battery charging, not the air. The Celestron Smart DewHeater Controller is the next one: once it can be read (over the mount's AUX bus, or an ASCOM driver), its air sensor and heater readings become more sensor names (`dew_controller_air` and so on) and up to two more lines on the chart, with nothing else changing.
 
+### Every run, and whether to trust it (`core/AfRun.h`, 174.6)
+
+Each sweep line in `focus_history.jsonl` carries `run_kind`, `duration_s`, `settings` (step, points, range, frames per point, settle, backlash, overshoot, approach direction, the EAF driver's own backlash, which the app sets to 0 so the two are never stacked) and `fit`, the app's fit of the run's curve:
+
+- **The curve** is the coarse pass's HFD at each position (the mean of the out and back visits, with half their difference as the error bar), or the fine pass's edge score for a fine-only run.
+- **The fit** is a hyperbola, HFD = sqrt(a·d² + HFD_min²), through the HFD (a parabola through the edge score), with its minimum, R², and the left and right trend lines (the sample nearest the minimum left out) and where they cross.
+- **Outliers**: up to three samples, and never more than a fifth of them, are set aside when that gives a fit with every kept sample within a tenth of the curve's depth and every set-aside sample beyond it. Trying each set, not one sample at a time, is what keeps two bad samples at the end of a run from hiding each other.
+- **Poor** means R² under 0.8, the minimum outside the samples or with fewer than two on a side, the sky changed during the run, or the out and back visits disagree by more than a quarter (the median). A failed or poor run teaches the temperature model nothing unless you then moved the focuser by hand, which is a point in its own right. The 0.8 is chosen on recorded and synthetic sweeps; checklist item 102 tests it on the 8SE.
+
+The Focus and temperature window's **AUTOFOCUS RUN** panel draws the run on view with all of that, for this rig and imaging train. `Left` and `Right` (or `PageUp` and `PageDown`, `Home`, `End`, the panel's arrows, or a click on an AF marker in the FOCUS lane) step through the runs; the run's marker and its point on the focus against temperature chart are ringed.
+
+**What the routine already does** about the usual causes of a spoiled V-curve: the coarse pass visits each position on the way out and again on the way back, which cancels drift and measures the slack on the sky; the first position is approached from below past the overshoot, so every sample is taken moving the same way; it settles 600 ms after each move; it sweeps again when the minimum is not bracketed; the fine step comes from the critical focus zone; and it judges the sky during the run (167.5). Binary, Fibonacci and hill-climb searches, which the papers compare, reverse direction mid-run, which on the EAF and an SCT's mirror brings the backlash back; the one-way sweep and a curve fit stay.
+
 ## What it reports
 
 | Message | Meaning |

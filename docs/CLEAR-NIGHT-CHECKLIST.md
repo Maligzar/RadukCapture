@@ -1916,8 +1916,21 @@ the bench already showed, so the night only has to confirm it. The plan is
     cable back in, wait 10 seconds, try a jog: still refused. Press
     `Space`: "Mount moves unlocked", and a jog works again. Send the log:
     the `LINK LOST`, `Moves locked` and `[SAFETY]` lines carry each step.
-
-102. **Closing and crashing mid-recording keep the night** (added
+102. **Autofocus runs in the Focus and temperature window** (phase 174.6,
+    added 2026-12-13, not yet tested on the gear). Run autofocus on a
+    planet twice in the night, then press `Shift+T`. (1) The top right
+    panel shows the newest run: its V-curve with error bars, the fitted
+    curve and its minimum, the two trend lines, R², the focuser and air
+    temperature in °C and °F, and the settings it used. (2) `Left` and
+    `Right` step through older runs; the run's marker on the time lanes
+    and its dot on the focus against temperature chart are ringed. (3) A
+    run on a clear, steady sky should read **trusted** with R² of 0.8 or
+    more; a run through cloud or a fading target should read **POOR** and
+    say why. If a run you judge good reads poor, or the other way round,
+    say which and send `focus_history.jsonl` and the log's `[AF] Run fit`
+    lines: the 0.8 threshold was chosen on recorded and synthetic sweeps,
+    not on a night with the 8SE.
+103. **Closing and crashing mid-recording keep the night** (added
     2026-12-13, roadmap item 1; proven on the bench and in the emulator
     app, not yet on the real camera). Indoors is fine, hardware build, any
     target, about ten minutes in all.

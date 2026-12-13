@@ -17,9 +17,13 @@
 //           plugged-in temperature (the dew heater controller, later);
 //   AIR     humidity and cloud, 0-100 %.
 //
-// and on the right, focus against the focuser's temperature with the
+// and on the right, above, one autofocus run (phase 174.6, core/AfRun.h):
+// its V-curve with each sample's error bar, the robust fit and its minimum,
+// the trend lines, the details and whether the run is trusted, any past run
+// picked with the arrows (the keys or the ◀ ▶ on the title line, or a click
+// on an AF mark); below, focus against the focuser's temperature with the
 // model's line (core/FocusTempModel.h), every night shifted onto the
-// latest night's offset, and where focus is now. A header gives the
+// latest night's offset, where focus is now, and the run on view ringed. A header gives the
 // numbers: the air, how far the tube is from it, the dew point, the
 // focuser's trend, and how far the model says focus has walked since
 // the last autofocus.
@@ -50,6 +54,7 @@
 #include "BundledFonts.h"
 #include "Theme.h"
 #include "../core/FocusEnv.h"
+#include "../core/AfRun.h"
 
 #pragma comment(lib, "d2d1.lib")
 #pragma comment(lib, "dwrite.lib")
@@ -133,6 +138,24 @@ public:
             m_fit = fit; m_hasFit = true;
             m_scatter = std::move(sc);
             m_modelLabel.assign(label.begin(), label.end());
+        }
+        if (IsVisible()) InvalidateRect(m_hwnd, nullptr, FALSE);
+    }
+
+    // Phase 174.6: every autofocus run on this rig and train, oldest first.
+    // The newest is on view unless the owner has stepped back to an older
+    // one, which stays on view while it is still in the list.
+    void SetRuns(std::vector<core::afrun::Run> runs, double slopePerC) {
+        {
+            std::lock_guard<std::mutex> lk(m_mx);
+            const std::string keep = (!m_followNewest && m_sel >= 0 && m_sel < (int)m_runs.size())
+                                         ? m_runs[(size_t)m_sel].id : std::string();
+            m_runs = std::move(runs);
+            m_slope = slopePerC;
+            m_sel = (int)m_runs.size() - 1;
+            if (!keep.empty())
+                for (size_t i = 0; i < m_runs.size(); ++i)
+                    if (m_runs[i].id == keep) m_sel = (int)i;
         }
         if (IsVisible()) InvalidateRect(m_hwnd, nullptr, FALSE);
     }
@@ -356,6 +379,234 @@ private:
         return b;
     }
 
+    // ── the run on view (phase 174.6) ──
+    void StepRun(int d) {
+        {
+            std::lock_guard<std::mutex> lk(m_mx);
+            const int n = (int)m_runs.size();
+            if (n == 0) return;
+            if (m_sel < 0 || m_sel >= n) m_sel = n - 1;
+            m_sel = (std::max)(0, (std::min)(n - 1, m_sel + d));
+            m_followNewest = m_sel == n - 1;
+        }
+        InvalidateRect(m_hwnd, nullptr, FALSE);
+    }
+    // A click on the lanes near an AF mark puts the run nearest that time on view.
+    bool PickRunAt(float x, float y) {
+        if (m_laneW <= 0 || x < m_laneX - 6 || x > m_laneX + m_laneW + 6 || y < m_laneTop || y > m_laneBot) return false;
+        if (m_laneT1 <= m_laneT0) return false;
+        const int64_t t = m_laneT0 + (int64_t)((double)(x - m_laneX) / m_laneW * (double)(m_laneT1 - m_laneT0));
+        const int64_t slack = (int64_t)(12.0 / m_laneW * (double)(m_laneT1 - m_laneT0));   // 12 px either side
+        {
+            std::lock_guard<std::mutex> lk(m_mx);
+            int best = -1;
+            int64_t bd = slack + 1;
+            for (size_t i = 0; i < m_runs.size(); ++i) {
+                const int64_t d = std::llabs(m_runs[i].unixSec * 1000 - t);
+                if (d < bd) { bd = d; best = (int)i; }
+            }
+            if (best < 0) return false;
+            m_sel = best;
+            m_followNewest = best == (int)m_runs.size() - 1;
+        }
+        InvalidateRect(m_hwnd, nullptr, FALSE);
+        return true;
+    }
+
+    static std::wstring W(const std::string& s) {
+        std::wstring o;
+        int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0);
+        if (n > 0) { o.resize((size_t)n); MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), &o[0], n); }
+        return o;
+    }
+    static std::wstring Deg(double c) {
+        if (!std::isfinite(c)) return L"—";
+        wchar_t b[40];
+        swprintf(b, 40, L"%.1f°C %.0f°F", c, c * 1.8 + 32.0);
+        return b;
+    }
+
+    // The run: title and picker, its verdict, the V-curve, the details.
+    void DrawRun(float x, float y, float w, float h, const core::afrun::Run* r, int at, int count, float k) {
+        namespace ar = core::afrun;
+        const float ss = m_small->GetFontSize(), sh = ss * 1.4f;
+        m_prevHit = m_nextHit = D2D1::RectF(0, 0, 0, 0);
+        Text(L"AUTOFOCUS RUN", m_small, m_text, x, y, w, sh);
+        if (count > 0) {
+            wchar_t b[64];
+            swprintf(b, 64, L"%d of %d", at + 1, count);
+            const float arrowW = TextW(L"◀", m_small) + ss * 0.8f;
+            const float numW = TextW(b, m_small) + ss * 0.6f;
+            const float rx = x + w;
+            m_nextHit = D2D1::RectF(rx - arrowW, y, rx, y + sh);
+            m_prevHit = D2D1::RectF(rx - 2 * arrowW - numW, y, rx - arrowW - numW, y + sh);
+            Text(L"▶", m_small, at + 1 < count ? m_accent : m_dim, m_nextHit.left, y, arrowW, sh, DWRITE_TEXT_ALIGNMENT_CENTER);
+            Text(b, m_small, m_text, rx - arrowW - numW, y, numW, sh, DWRITE_TEXT_ALIGNMENT_CENTER);
+            Text(L"◀", m_small, at > 0 ? m_accent : m_dim, m_prevHit.left, y, arrowW, sh, DWRITE_TEXT_ALIGNMENT_CENTER);
+        }
+        if (!r) {
+            Text(L"No autofocus runs on this rig yet", m_small, m_dim, x, y + sh, w, sh);
+            return;
+        }
+        // The verdict line: when, what, and whether it is trusted.
+        {
+            const time_t t = (time_t)r->unixSec;
+            tm lt = {};
+            localtime_s(&lt, &t);
+            wchar_t when[40];
+            wcsftime(when, 40, L"%d %b %H:%M", &lt);
+            std::wstring line = std::wstring(when) + L"   " + W(r->target.empty() ? std::string("no target") : r->target);
+            if (!r->filter.empty()) line += L", " + W(r->filter);
+            if (r->kind != "sweep") line += L"   " + W(r->kind);
+            const bool good = r->fit.Good();
+            const bool noCurve = r->fit.verdict == "no curve";
+            std::wstring v = good ? L"trusted" : noCurve ? L"no curve" : W(r->fit.verdict == "failed" ? "FAILED" : "POOR");
+            if (!good && !noCurve && !r->fit.why.empty()) v += L": " + W(r->fit.why);
+            if (!good && !noCurve) v += L" (kept out of the model)";
+            m_small->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+            Text(line, m_small, m_dim, x, y + sh, w, sh);
+            Text(v, m_small, good ? m_accent : noCurve ? m_dim : m_warn, x, y + 2 * sh, w, sh);
+        }
+
+        // The details first (they take the lines they need), the plot gets the rest.
+        std::vector<std::wstring> det;
+        {
+            wchar_t b[200];
+            const bool hfd = r->metric == "HFD px";
+            std::wstring best;
+            swprintf(b, 200, L"Best %d", r->result); best = b;
+            if (std::isfinite(r->atBest)) { swprintf(b, 200, hfd ? L"   HFD %.2f px" : L"   score %.3f", r->atBest); best += b; }
+            if (r->fit.ok) {
+                swprintf(b, 200, L"   R² %.2f", r->fit.r2); best += b;
+                if (r->fit.left.ok && r->fit.right.ok) { swprintf(b, 200, L" (L %.2f | R %.2f)", r->fit.left.r2, r->fit.right.r2); best += b; }
+                swprintf(b, 200, L"   %hs minimum %.0f", r->fit.method.c_str(), r->fit.vertexPos); best += b;
+            }
+            det.push_back(best);
+            std::wstring env = L"Focuser " + Deg(r->focC);
+            if (std::isfinite(r->airC)) env += L"   air " + Deg(r->airC);
+            if (std::isfinite(r->durationS)) {
+                swprintf(b, 200, L"   took %d:%04.1f", (int)(r->durationS / 60.0), std::fmod(r->durationS, 60.0)); env += b;
+            }
+            swprintf(b, 200, L"   %d of %d samples", r->fit.used, (int)r->curve.size()); env += b;
+            if (r->fit.dropped > 0) { swprintf(b, 200, L", %d set aside", r->fit.dropped); env += b; }
+            det.push_back(env);
+            std::wstring set;
+            if (r->stepSize > 0) {
+                swprintf(b, 200, L"Steps %d × %d   %d frames   settle %d ms", r->stepSize, r->points, r->framesPerPoint, r->settleMs); set = b;
+                if (r->overshoot > 0) { swprintf(b, 200, L"   overshoot %d", r->overshoot); set += b; }
+                if (r->backlash >= 0) { swprintf(b, 200, L"   backlash %d", r->backlash); set += b; }
+            } else {
+                set = L"Settings not recorded (a run from before 174.6)";
+            }
+            if (r->fineUsed && r->finePeak >= 0) { swprintf(b, 200, L"   fine pass %d pts, peak %d", r->finePoints, r->finePeak); set += b; }
+            det.push_back(set);
+        }
+        const float plotTop = y + 3 * sh + 4.0f;
+        float detH = 0;
+        // Lay the details out off-screen to know their height: each wraps by item.
+        auto lines = [&](const std::wstring& s2) {
+            const float gap = TextW(L"   ", m_small);
+            int line = 1; float cx = 0;
+            size_t a = 0;
+            while (a <= s2.size()) {
+                const size_t kq = s2.find(L"   ", a);
+                const std::wstring it = s2.substr(a, kq == std::wstring::npos ? std::wstring::npos : kq - a);
+                if (!it.empty()) {
+                    const float iw = TextW(it, m_small);
+                    if (cx > 0 && cx + iw > w) { ++line; cx = 0; }
+                    cx += iw + gap;
+                }
+                if (kq == std::wstring::npos) break;
+                a = kq + 3;
+            }
+            return line;
+        };
+        int keepDet = (int)det.size();
+        auto heightOf = [&](int n) { float t = 0; for (int i = 0; i < n; ++i) t += lines(det[(size_t)i]) * sh; return t; };
+        while (keepDet > 0 && (y + h) - heightOf(keepDet) - sh - plotTop < 60.0f * k) --keepDet;
+        detH = heightOf(keepDet);
+        const float yLab = TextW(L"00.0", m_small) + ss * 0.5f;
+        const float px = x + yLab, pw = w - yLab;
+        const float py = plotTop, ph = (y + h) - detH - sh - plotTop;
+        {
+            float dy = py + ph + sh;
+            for (int i = 0; i < keepDet; ++i)
+                dy += Flow(det[(size_t)i], m_small, i == 0 ? m_text : m_dim, x, dy, w, sh) * sh;
+        }
+        if (ph < 30.0f || pw < 60.0f) return;
+        m_rt->DrawRectangle(D2D1::RectF(px, py, px + pw, py + ph), m_line, 1.0f);
+        if (r->curve.empty()) {
+            Text(L"No curve: this kind of run moves without sweeping", m_small, m_dim, px + ss * 0.5f, py, pw - ss, sh);
+            return;
+        }
+        double xlo = INFINITY, xhi = -INFINITY, ylo = INFINITY, yhi = -INFINITY;
+        for (const auto& p : r->curve) {
+            if (!std::isfinite(p.pos)) continue;
+            xlo = (std::min)(xlo, p.pos); xhi = (std::max)(xhi, p.pos);
+            if (std::isfinite(p.y)) { ylo = (std::min)(ylo, p.y - p.err); yhi = (std::max)(yhi, p.y + p.err); }
+        }
+        if (r->fit.ok && std::isfinite(r->fit.vertexY)) ylo = (std::min)(ylo, r->fit.vertexY);
+        if (!(xhi > xlo) || !(yhi > ylo)) return;
+        const double ypad = (yhi - ylo) * 0.06;
+        ylo = (std::max)(0.0, ylo - ypad); yhi += ypad;
+        const double xpad = (xhi - xlo) * 0.03;
+        xlo -= xpad; xhi += xpad;
+        auto X = [&](double v) { return px + (float)((v - xlo) / (xhi - xlo)) * pw; };
+        auto Y = [&](double v) { return py + ph - (float)((v - ylo) / (yhi - ylo)) * ph; };
+        auto clampY = [&](float v) { return (std::max)(py, (std::min)(py + ph, v)); };
+
+        // The result, where the focuser was left.
+        if (r->result > xlo && r->result < xhi)
+            m_rt->DrawLine(D2D1::Point2F(X(r->result), py), D2D1::Point2F(X(r->result), py + ph), m_dim, 1.0f * k, m_dash);
+        // The trend lines, each from its side's end to where they meet.
+        if (r->fit.left.ok && r->fit.right.ok && std::isfinite(r->fit.crossPos)) {
+            const auto& L = r->fit.left; const auto& R = r->fit.right;
+            const double c = r->fit.crossPos;
+            m_rt->DrawLine(D2D1::Point2F(X(xlo), clampY(Y(L.icpt + L.slope * xlo))),
+                           D2D1::Point2F(X(c), clampY(Y(L.icpt + L.slope * c))), m_dim, 1.2f * k, m_dot);
+            m_rt->DrawLine(D2D1::Point2F(X(c), clampY(Y(R.icpt + R.slope * c))),
+                           D2D1::Point2F(X(xhi), clampY(Y(R.icpt + R.slope * xhi))), m_dim, 1.2f * k, m_dot);
+        }
+        // The fitted curve, and its minimum.
+        if (r->fit.ok) {
+            D2D1_POINT_2F prev = {};
+            for (int i = 0; i <= 80; ++i) {
+                const double xv = xlo + (xhi - xlo) * i / 80.0;
+                const D2D1_POINT_2F pt = D2D1::Point2F(X(xv), clampY(Y(r->fit.At(xv))));
+                if (i) m_rt->DrawLine(prev, pt, r->fit.Good() ? m_accent : m_warn, 1.8f * k);
+                prev = pt;
+            }
+            const float vx = X(r->fit.vertexPos), vy = Y(r->fit.vertexY), a = 6.0f * k;
+            m_rt->DrawLine(D2D1::Point2F(vx - a, vy + a), D2D1::Point2F(vx, vy), m_text, 1.6f * k);
+            m_rt->DrawLine(D2D1::Point2F(vx + a, vy + a), D2D1::Point2F(vx, vy), m_text, 1.6f * k);
+        }
+        // The samples: each with its error bar; one set aside is a cross.
+        for (const auto& p : r->curve) {
+            if (!std::isfinite(p.pos) || !std::isfinite(p.y) || p.y <= 0) continue;
+            const float cx = X(p.pos), cy = Y(p.y);
+            if (p.err > 0) {
+                const float y0 = clampY(Y(p.y - p.err)), y1 = clampY(Y(p.y + p.err)), cap = 3.0f * k;
+                ID2D1SolidColorBrush* eb = p.dropped ? m_dim : m_text;
+                m_rt->DrawLine(D2D1::Point2F(cx, y0), D2D1::Point2F(cx, y1), eb, 1.0f * k);
+                m_rt->DrawLine(D2D1::Point2F(cx - cap, y0), D2D1::Point2F(cx + cap, y0), eb, 1.0f * k);
+                m_rt->DrawLine(D2D1::Point2F(cx - cap, y1), D2D1::Point2F(cx + cap, y1), eb, 1.0f * k);
+            }
+            if (p.dropped) {
+                const float a = 4.5f * k;
+                m_rt->DrawLine(D2D1::Point2F(cx - a, cy - a), D2D1::Point2F(cx + a, cy + a), m_warn, 1.6f * k);
+                m_rt->DrawLine(D2D1::Point2F(cx - a, cy + a), D2D1::Point2F(cx + a, cy - a), m_warn, 1.6f * k);
+            } else {
+                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 3.8f * k, 3.8f * k), m_text);
+            }
+        }
+        wchar_t b[48];
+        swprintf(b, 48, L"%.1f", yhi); Text(b, m_small, m_dim, x, py, yLab - ss * 0.3f, sh, DWRITE_TEXT_ALIGNMENT_TRAILING);
+        swprintf(b, 48, L"%.1f", ylo); Text(b, m_small, m_dim, x, py + ph - sh, yLab - ss * 0.3f, sh, DWRITE_TEXT_ALIGNMENT_TRAILING);
+        Text(r->metric == "HFD px" ? L"HFD" : L"edge", m_small, m_dim, x, py + ph * 0.5f - sh * 0.5f, yLab, sh);
+        swprintf(b, 48, L"%.0f", xlo + xpad); Text(b, m_small, m_dim, px, py + ph, pw * 0.5f, sh);
+        swprintf(b, 48, L"%.0f", xhi - xpad); Text(b, m_small, m_dim, px + pw * 0.5f, py + ph, pw * 0.5f, sh, DWRITE_TEXT_ALIGNMENT_TRAILING);
+    }
+
     void Draw() {
         if (!m_rt || !m_font || !m_small) return;
         if (m_brushGen != Theme::PaletteGeneration()) {
@@ -372,11 +623,19 @@ private:
         bool hasFit;
         std::string dewRisk;
         std::wstring modelLabel;
+        core::afrun::Run run;           // the run on view (174.6)
+        bool haveRun = false;
+        int runAt = -1, runCount = 0;
         {
             std::lock_guard<std::mutex> lk(m_mx);
             hist = m_hist;
             wx = m_wx; sc = m_scatter; fit = m_fit; hasFit = m_hasFit;
             dewRisk = m_dewRisk; modelLabel = m_modelLabel;
+            runCount = (int)m_runs.size();
+            if (runCount > 0) {
+                if (m_sel < 0 || m_sel >= runCount || m_followNewest) m_sel = runCount - 1;
+                runAt = m_sel; run = m_runs[(size_t)m_sel]; haveRun = true;
+            }
         }
         pts.assign(hist.Points().begin(), hist.Points().end());
         marks.assign(hist.Markers().begin(), hist.Markers().end());
@@ -411,7 +670,7 @@ private:
         // The focus-vs-temperature chart takes a fixed share of a wide window,
         // so its plot grows with the window instead of stopping at a cap.
         const bool scatterOn = W >= labW + 640.0f;
-        const float scW = scatterOn ? W * 0.36f : 0.0f;
+        const float scW = scatterOn ? W * 0.40f : 0.0f;   // 174.6: the run above, the model below
         const float lx = pad + labW, lw = W - pad - lx - (scatterOn ? scW + 2 * pad : 0.0f);
         const float bodyH = bodyBot - bodyTop;
         if (bodyH > 60.0f && lw > 80.0f) {
@@ -437,6 +696,19 @@ private:
             for (const auto& p : pts) v.push_back(p.focPos);
             for (const auto& m : marks) { v.push_back(m.from); v.push_back(m.to); }
             const auto rFoc = core::focusenv::RangeOf(v, 200.0);   // a few steps of jitter is not a walk
+            m_laneX = lx; m_laneW = lw; m_laneTop = yFoc; m_laneBot = yAir + hAir; m_laneT0 = t0; m_laneT1 = t1;
+            // 174.6: the live sharpness behind it, on its own scale: focus
+            // drifting between runs shows as this sagging between AF marks.
+            {
+                std::vector<double> sv;
+                for (const auto& p : pts) sv.push_back(p.sharpPct);
+                core::focusenv::Range rs = core::focusenv::RangeOf(sv, 1.0);
+                if (rs.Valid()) {
+                    rs.lo = (std::max)(0.0, rs.lo);
+                    Series(pts, [](const Sample& s) { return s.sharpPct; }, rs, lx, yFoc, lw, hFoc, t0, t1, m_dim, 1.2f * k, m_dot);
+                    if (hFoc >= 3 * sh) Text(L"· · sharp", m_small, m_dim, pad, yFoc + sh, labW, sh);
+                }
+            }
             Series(pts, [](const Sample& s) { return s.focPos; }, rFoc, lx, yFoc, lw, hFoc, t0, t1, m_accent, 2.0f * k);
             Text(L"FOCUS", m_small, m_accent, pad, yFoc, labW, sh);
             if (rFoc.Valid()) {
@@ -492,7 +764,9 @@ private:
                 ID2D1SolidColorBrush* b = af && m.ok ? m_accent : m_dim;
                 m_rt->DrawLine(D2D1::Point2F(mx, yFoc), D2D1::Point2F(mx, yAir + hAir), b, 1.2f * k,
                                m.ok ? nullptr : m_dash);
-                Text(af ? (m.ok ? L"AF" : L"AF?") : L"K", m_small, b, mx + 3.0f, yFoc, ss * 3.0f, sh);
+                const bool onView = haveRun && std::llabs(run.unixSec * 1000 - m.unixMs) < 5000;
+                if (onView) m_rt->DrawLine(D2D1::Point2F(mx, yFoc), D2D1::Point2F(mx, yAir + hAir), m_text, 2.6f * k);
+                Text(af ? (m.ok ? L"AF" : L"AF?") : L"K", m_small, onView ? m_text : b, mx + 3.0f, yFoc, ss * 3.0f, sh);
             }
 
             // Time axis.
@@ -512,8 +786,13 @@ private:
         }
 
         // ── focus against temperature ──
+        // The run on view takes the upper part of the right column; the model
+        // what is left, at least nine lines' worth when the window is short.
+        const float runH = (std::max)(bodyH * 0.58f, (std::min)(bodyH - 9.0f * sh, 12.0f * sh));
+        if (!scatterOn) m_prevHit = m_nextHit = D2D1::RectF(0, 0, 0, 0);
         if (scatterOn && bodyH > 120.0f) {
-            const float sx = W - pad - scW, sy = bodyTop, sw = scW;
+            DrawRun(W - pad - scW, bodyTop, scW, runH, haveRun ? &run : nullptr, runAt, runCount, k);
+            const float sx = W - pad - scW, sy = bodyTop + runH + sh * 0.6f, sw = scW;
             Text(L"FOCUS vs FOCUSER TEMP", m_small, m_text, sx, sy, sw, sh);
             Text(modelLabel.empty() ? L"no target yet" : modelLabel, m_small, m_dim, sx, sy + sh, sw, sh);
             const float px = sx + TextW(L"000000", m_small) + ss * 0.5f, py = sy + 2 * sh + 4.0f;
@@ -545,6 +824,8 @@ private:
                                                              (p.paired ? 4.5f : 3.5f) * k, (p.paired ? 4.5f : 3.5f) * k);
                         if (p.latest) m_rt->FillEllipse(e, m_accent);
                         else m_rt->DrawEllipse(e, p.paired ? m_text : m_dim, 1.4f * k);
+                        if (haveRun && !p.id.empty() && p.id == run.id)
+                            m_rt->DrawEllipse(D2D1::Ellipse(e.point, 9.0f * k, 9.0f * k), m_text, 1.8f * k);
                     }
                     if (nowOn) {
                         const float cx = X(n.focC), cy = Y(n.focPos);
@@ -600,12 +881,25 @@ private:
                 return 0;
             case WM_KEYDOWN:
                 if (wp == VK_F11) { self->ToggleFullscreen(); return 0; }
+                // 174.6: older and newer autofocus runs.
+                if (wp == VK_LEFT || wp == VK_PRIOR)  { self->StepRun(-1); return 0; }
+                if (wp == VK_RIGHT || wp == VK_NEXT)  { self->StepRun(+1); return 0; }
+                if (wp == VK_HOME) { self->StepRun(-100000); return 0; }
+                if (wp == VK_END)  { self->StepRun(+100000); return 0; }
                 if (wp == VK_ESCAPE) {
                     if (self->m_fullscreen) self->ToggleFullscreen();
                     else                    self->Hide();
                     return 0;
                 }
                 break;
+            case WM_LBUTTONDOWN: {
+                const float x = (float)(short)LOWORD(lp), y = (float)(short)HIWORD(lp);
+                auto in = [&](const D2D1_RECT_F& r) { return r.right > r.left && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+                if (in(self->m_prevHit)) { self->StepRun(-1); return 0; }
+                if (in(self->m_nextHit)) { self->StepRun(+1); return 0; }
+                if (self->PickRunAt(x, y)) return 0;
+                break;
+            }
             case WM_ERASEBKGND:
                 return 1;
             case WM_CLOSE:
@@ -644,6 +938,15 @@ private:
     core::focustemp::Fit             m_fit;
     bool                             m_hasFit = false;
     std::wstring                     m_modelLabel;
+    std::vector<core::afrun::Run>    m_runs;        // 174.6, oldest first
+    int                              m_sel = -1;    // the run on view
+    bool                             m_followNewest = true;
+    double                           m_slope = NAN; // the model's steps per C, for the run's details
+
+    // Hit areas from the last paint (the UI thread's own).
+    D2D1_RECT_F m_prevHit = {}, m_nextHit = {};
+    float m_laneX = 0, m_laneW = 0, m_laneTop = 0, m_laneBot = 0;
+    int64_t m_laneT0 = 0, m_laneT1 = 0;
 };
 
 } // namespace raduk::gui
