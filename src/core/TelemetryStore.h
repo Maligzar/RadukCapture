@@ -20,6 +20,7 @@
 // loaded at run time like ObjectKnowledgeDB).
 // ============================================================
 
+#include "SerRecord.h"
 #include "Telemetry.h"
 
 #include <atomic>
@@ -183,8 +184,10 @@ private:
 public:
     // A record's SQL; a frame_file is read here, on the writer thread. A
     // quality file that is gone (or empty) is nothing to insert, not an
-    // error: the run row still stands.
+    // error: the run row still stands. Phase 203: a ser_file is the SER's
+    // header and trailer, read here too (core/SerRecord.h).
     static std::string SqlFor(const Record& r) {
+        if (r.table == "ser_file") return SqlForSerFile(r);
         if (r.table != "frame_file") return RecordSql(r);
         std::string run, path;
         for (auto& c : r.cols) {
