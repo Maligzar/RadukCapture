@@ -22,6 +22,27 @@ test.describe('Dash: nothing made up in the page', () => {
     expect(errors, 'script errors').toEqual([]);
   });
 
+  // Roadmap C.0: Dash opens with no console errors, and the made-up parts
+  // it took out stay out (the 10-day forecast, the sky map, the deep-sky
+  // list, the Bortle panel, the four frame-bar buttons the app refused).
+  test('opens with no console errors and none of the removed parts', async ({ page }) => {
+    const errors = [];
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', e => errors.push(String(e)));
+    const tried = await blockInternet(page);
+    await page.goto(dashUrl(''));
+    await expect(page.locator('#rcHeaderStatus')).toHaveText('DISCONNECTED');
+    for (const tab of ['fc', 'cmd']) await page.evaluate(t => switchTab(t), tab);
+    await page.waitForTimeout(1500);
+    expect(errors, 'console errors').toEqual([]);
+    expect(tried, 'nothing asked of the internet with no location set').toEqual([]);
+    for (const gone of ['#content-fcast', '#skyCanvas', '#targetList', '#bortleScale', '#rcFbDebayer',
+                        '#rcFbMap', '#rcFbGoTo', '#rcFbReticle', '#wsBridgeStatus', '#syncStatusDot'])
+      expect(await page.locator(gone).count(), `${gone} is back`).toBe(0);
+    // No reading means no score, not a made-up 50.
+    await expect(page.locator('#overallScore')).toHaveText('--');
+  });
+
   test('the wind score has no focal-length or payload deduction, and no reading means no score', async ({ page }) => {
     await blockInternet(page);
     await page.goto(dashUrl(''));
