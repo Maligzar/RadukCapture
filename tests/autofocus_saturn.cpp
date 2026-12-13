@@ -12,13 +12,28 @@
 //  with seeing noise on every frame. Fed the CAPPED score (as before)
 //  the routine is shown to miss; fed the uncapped score, from near
 //  focus and from 4000 and 8000 steps off, it must land within 400.
+//
+//  2026-12-13: the 22 runs below are independent (each opens its own
+//  emulated focuser and routine, with its own clock, random numbers and
+//  fade), and nearly all of their time is waiting on the emulated motor,
+//  which on a Windows runner moves about 640 steps a second. One after
+//  another they took about 18 minutes on CI. Now they all run at once and
+//  the checks are read afterwards, in the same order and with the same
+//  limits, so the test takes about as long as its longest run. Each run's
+//  log is kept apart and printed with its case, as before.
+//  RADUK_AF_SATURN_JOBS=1 runs them one at a time again.
 // ============================================================
 
 #define RADUK_EMULATOR 1
 #include "core/AutofocusRoutine.h"
 
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
 #include <cmath>
 #include <cstdio>
 #include <random>
@@ -71,16 +86,49 @@ struct RunOpts {
     double edgeFadePerSec = 0.0;   // a fade the edge scores alone see (the fine pass)
 };
 
-static std::atomic<int> g_fadeCorrected{0};
-// Phase 155.4b: the last run's diagnostics, copied in the completion
-// callback (the sweep's thread), as the app reads them.
-static AFDiagnostics g_diag;
+// One run's outcome. Phase 155.4b: its diagnostics are copied in the
+// completion callback (the sweep's thread), as the app reads them.
+struct RunResult {
+    int end = 0;                 // where the mirror ended
+    std::string msg;
+    int measured = -1;           // MeasuredBacklash()
+    AFDiagnostics diag;
+    int fadeCorrected = 0;       // "scores detrended" lines (161.4a's repeat check)
+    bool finished = false;
+    double secs = 0.0;
+    std::string log;             // this run's lines, printed with its case
+};
+
+// Every log line of a run goes to that run's own log. The routine's own
+// lines come through its sink; the lines it and the emulator write through
+// CoreLog are routed by the thread that wrote them, which each of a run's
+// threads names the first time it logs. A line from a thread no run has
+// named yet goes straight to stdout.
+static std::mutex g_logMx;
+static thread_local RunResult* tl_run = nullptr;
+static void AppendLog(RunResult* r, const char* s) {
+    std::lock_guard<std::mutex> lk(g_logMx);
+    if (r) r->log += s;
+    else { std::fputs(s, stdout); std::fflush(stdout); }
+}
 
 // slack > 0: the knob's slack (phase 139). The score follows the MIRROR,
 // and the result is where the mirror ends up, which is what the image
 // shows; autofocus is given the same figure as its backlash.
-static int Run(int start, bool capped, std::string& msg, double fadePerSec = 0.0,
-               int slack = 0, int* measured = nullptr, RunOpts o = {}) {
+struct RunSpec {
+    int start;
+    bool capped = false;
+    double fadePerSec = 0.0;
+    int slack = 0;
+    RunOpts o = {};
+};
+
+static void Run(const RunSpec& s, RunResult& out) {
+    const int start = s.start; const bool capped = s.capped;
+    const double fadePerSec = s.fadePerSec; const int slack = s.slack;
+    const RunOpts o = s.o;
+    tl_run = &out;
+    const auto tRun = std::chrono::steady_clock::now();
     EAFFocuser f;
     f.Open(0);
     f.SetSimulatedSlack(slack);
@@ -95,21 +143,23 @@ static int Run(int start, bool capped, std::string& msg, double fadePerSec = 0.0
     p.fineStage = o.fine;
     p.finalDir = o.dir;
     af.SetParams(p);
-    af.SetLogger([](const char* s) {
-        if (std::strstr(s, "scores detrended")) g_fadeCorrected.fetch_add(1);   // 161.4a's repeat check
+    af.SetLogger([&out](const char* s) {
+        tl_run = &out;   // the sweep's thread
+        if (std::strstr(s, "scores detrended")) ++out.fadeCorrected;   // 161.4a's repeat check
         // Every line, as before phase 155 sent Emit to the sink alone:
         // the V-curve and the A/B are what a CI failure is read from.
-        std::printf("%s", s);
+        AppendLog(&out, s);
     });
     std::atomic<bool> done{false};
     AFResult res;
-    af.SetOnComplete([&](AFResult r) { res = r; g_diag = af.Diagnostics(); done.store(true); });
+    af.SetOnComplete([&](AFResult r) { tl_run = &out; res = r; out.diag = af.Diagnostics(); done.store(true); });
 
     std::mt19937 rng(start * 7 + (capped ? 1 : 0));
     std::mt19937 rngE(start * 13 + 5);
     std::atomic<bool> feed{true};
     const auto t0 = std::chrono::steady_clock::now();
     std::thread feeder([&] {
+        tl_run = &out;
         while (feed.load()) {
             // A target fading as Saturn did on 2026-11-08 (dew or haze):
             // the score falls with time, whatever the focus.
@@ -139,56 +189,138 @@ static int Run(int start, bool capped, std::string& msg, double fadePerSec = 0.0
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     feed.store(false);
     feeder.join();
-    if (!done.load()) { ++g_fail; std::printf("  FAIL the run from %d did not finish in five minutes\n", start); }
-    msg = res.message;
-    if (measured) *measured = af.MeasuredBacklash();
-    return f.GetOpticalPosition();
+    out.finished = done.load();
+    out.msg = res.message;
+    out.measured = af.MeasuredBacklash();
+    out.end = f.GetOpticalPosition();
+    out.secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - tRun).count();
+}
+
+// ── The runs, all at once ────────────────────────────────────
+static std::vector<RunSpec> g_specs;
+static std::vector<std::unique_ptr<RunResult>> g_results;
+static std::vector<bool> g_printed;
+
+static int Add(RunSpec s) { g_specs.push_back(s); return (int)g_specs.size() - 1; }
+
+static void RunAll() {
+    const int n = (int)g_specs.size();
+    g_results.clear();
+    for (int i = 0; i < n; ++i) g_results.push_back(std::make_unique<RunResult>());
+    g_printed.assign(n, false);
+    int jobs = n;
+    if (const char* e = std::getenv("RADUK_AF_SATURN_JOBS")) { const int j = std::atoi(e); if (j > 0) jobs = j; }
+    if (jobs > n) jobs = n;
+    std::printf("running %d autofocus runs, %d at a time\n", n, jobs);
+    std::fflush(stdout);
+    std::atomic<int> next{0}, finished{0};
+    const auto t0 = std::chrono::steady_clock::now();
+    std::vector<std::thread> workers;
+    for (int w = 0; w < jobs; ++w) workers.emplace_back([&] {
+        for (int i; (i = next.fetch_add(1)) < n; ) {
+            Run(g_specs[i], *g_results[i]);
+            tl_run = nullptr;
+            // A line as each run ends, so a run watched from outside
+            // does not look hung (phase 157's note on this test).
+            std::lock_guard<std::mutex> lk(g_logMx);
+            std::printf("  run %2d finished (%d of %d) in %.0f s, from %d\n", i + 1,
+                        finished.fetch_add(1) + 1, n, g_results[i]->secs, g_specs[i].start);
+            std::fflush(stdout);
+        }
+    });
+    for (auto& t : workers) t.join();
+    std::printf("all %d runs took %.0f s\n\n", n,
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+}
+
+// Run i's outcome, its log printed first (once), where its case reads it.
+static const RunResult& R(int i) {
+    const RunResult& r = *g_results[i];
+    if (!g_printed[i]) {
+        g_printed[i] = true;
+        std::printf("%s", r.log.c_str());
+        if (!r.finished) { ++g_fail; std::printf("  FAIL the run from %d did not finish in five minutes\n", g_specs[i].start); }
+    }
+    return r;
 }
 
 int main() {
+    raduk::core::CoreLogHook() = [](const char* line) { AppendLog(tl_run, line); };
+
     struct Case { const char* name; int start; };
     const Case cases[] = { { "near focus", kFocus + 700 },
                            { "4000 steps off", kFocus - 4000 },
                            { "8000 steps off", kFocus + 8000 } };
 
+    // Every run first, in the order the cases read them.
+    const int r1 = Add({ kFocus + 700, true });
+    int r2[3], r4[3], r8[3];
+    for (int k = 0; k < 3; ++k) r2[k] = Add({ cases[k].start });
+    const int r3 = Add({ kFocus - 1500, false, 0.15 });
+    for (int k = 0; k < 3; ++k) r4[k] = Add({ cases[k].start, false, 0.0, 400 });
+    const int starts5[2] = { kFocus + 900, kFocus - 2500 };
+    int r5c[2], r5b[2], r9[2], r9b[2];
+    {
+        RunOpts coarse; coarse.flat = true; coarse.fine = false;
+        RunOpts both;   both.flat = true;
+        for (int k = 0; k < 2; ++k) {
+            r5c[k] = Add({ starts5[k], false, 0.0, 0, coarse });
+            r5b[k] = Add({ starts5[k], false, 0.0, 0, both });
+        }
+    }
+    RunOpts noEdge; noEdge.feedEdge = false;
+    const int r6 = Add({ kFocus + 700, false, 0.0, 0, noEdge });
+    RunOpts moon; moon.fineOnly = true;
+    const int r7 = Add({ kFocus + 800, false, 0.0, 0, moon });
+    RunOpts inward; inward.dir = -1;
+    for (int k = 0; k < 3; ++k) r8[k] = Add({ cases[k].start, false, 0.0, 400, inward });
+    RunOpts flat; flat.flat = true;
+    RunOpts edgeFade; edgeFade.flat = true; edgeFade.edgeFadePerSec = 0.06;
+    for (int k = 0; k < 2; ++k) r9[k]  = Add({ starts5[k], false, 0.02, 0, flat });
+    for (int k = 0; k < 2; ++k) r9b[k] = Add({ starts5[k], false, 0.0, 0, edgeFade });
+    const int r10 = Add({ kFocus + 3000, false, 0.0, 0, moon });
+
+    RunAll();
+
     std::printf("1. the capped score, as fed until now\n");
     {
-        std::string m;
-        const int end = Run(kFocus + 700, true, m);
+        const RunResult& r = R(r1);
+        const int end = r.end;
         std::printf("   from %d ended at %d (%+d from focus) %s\n",
-                    kFocus + 700, end, end - kFocus, m.c_str());
-        CHECK(std::abs(end - kFocus) > 400 || !m.empty(),
+                    kFocus + 700, end, end - kFocus, r.msg.c_str());
+        CHECK(std::abs(end - kFocus) > 400 || !r.msg.empty(),
               "the capped score was expected to struggle (ended %+d)", end - kFocus);
     }
 
     std::printf("2. the uncapped score\n");
-    for (const auto& c : cases) {
-        std::string m;
-        const int end = Run(c.start, false, m);
+    for (int k = 0; k < 3; ++k) {
+        const Case& c = cases[k];
+        const RunResult& r = R(r2[k]);
+        const int end = r.end;
         std::printf("   %-15s from %d ended at %d (%+d from focus) %s\n",
-                    c.name, c.start, end, end - kFocus, m.c_str());
+                    c.name, c.start, end, end - kFocus, r.msg.c_str());
         CHECK(std::abs(end - kFocus) <= 400, "%s: ended %+d steps from focus",
               c.name, end - kFocus);
     }
 
     std::printf("3. the target fades through the sweep\n");
     {
-        std::string m;
-        const int end = Run(kFocus - 1500, false, m, 0.15);
+        const RunResult& r = R(r3);
+        const int end = r.end;
         std::printf("   from %d ended at %d (%+d from focus) %s\n",
-                    kFocus - 1500, end, end - kFocus, m.c_str());
+                    kFocus - 1500, end, end - kFocus, r.msg.c_str());
         CHECK(std::abs(end - kFocus) <= 500, "fading: ended %+d steps from focus",
               end - kFocus);
     }
 
     std::printf("4. the knob's slack (phase 139): 400 steps\n");
     int measSum = 0, measN = 0;
-    for (const auto& c : cases) {
-        std::string m;
-        int meas = -1;
-        const int end = Run(c.start, false, m, 0.0, 400, &meas);
+    for (int k = 0; k < 3; ++k) {
+        const Case& c = cases[k];
+        const RunResult& r = R(r4[k]);
+        const int end = r.end, meas = r.measured;
         std::printf("   %-15s from %d: mirror ended at %d (%+d from focus), backlash measured %d %s\n",
-                    c.name, c.start, end, end - kFocus, meas, m.c_str());
+                    c.name, c.start, end, end - kFocus, meas, r.msg.c_str());
         CHECK(std::abs(end - kFocus) <= 400, "%s with slack: mirror ended %+d from focus",
               c.name, end - kFocus);
         // A diagnostic, not the position: one sweep at 600-step spacing
@@ -211,8 +343,8 @@ int main() {
         // So each sweep: a reading is present (-1 is "none") and inside
         // the sweep's own span; every reading counts toward the mean.
         CHECK(meas != -1 && meas > -1200 && meas < 1200, "%s: the sweep reported a slack (%d)", c.name, meas);
-        CHECK(g_diag.backlashThisSweep == meas, "%s: 155.4b's per-sweep backlash agrees (%d against %d)",
-              c.name, g_diag.backlashThisSweep, meas);
+        CHECK(r.diag.backlashThisSweep == meas, "%s: 155.4b's per-sweep backlash agrees (%d against %d)",
+              c.name, r.diag.backlashThisSweep, meas);
         if (meas != -1) { measSum += meas; ++measN; }
     }
     {
@@ -224,28 +356,28 @@ int main() {
     // ── Phase 145: the fine pass ──────────────────────────────
     std::printf("5. a Jupiter-sized disc: the coarse curve has a flat top\n");
     {
-        RunOpts coarse; coarse.flat = true; coarse.fine = false;
-        RunOpts both;   both.flat = true;
-        std::string m1, m2;
         int worstC = 0, worstF = 0;
-        for (int st : { kFocus + 900, kFocus - 2500 }) {
-            const int c = Run(st, false, m1, 0.0, 0, nullptr, coarse);
-            const int b = Run(st, false, m2, 0.0, 0, nullptr, both);
+        for (int k = 0; k < 2; ++k) {
+            const int st = starts5[k];
+            const int c = R(r5c[k]).end;
+            const RunResult& rb = R(r5b[k]);
+            const int b = rb.end;
+            const AFDiagnostics& d = rb.diag;
             // 155.4b: the fine pass's figures, as the validation log reads them.
-            CHECK(g_diag.coarsePeak >= 0 && g_diag.finePasses >= 1, "from %d: the coarse peak and a fine pass are recorded", st);
-            if (g_diag.fineUsed) {
-                CHECK(g_diag.finePeak >= 0 && g_diag.finePos.size() >= 3 &&
-                      g_diag.finePos.size() == g_diag.fineScore.size() &&
-                      g_diag.fineScore.size() == g_diag.fineSpread.size(),
-                      "from %d: the fine curve recorded whole (%zu points)", st, g_diag.finePos.size());
-                CHECK(!g_diag.fadeAction.empty() && g_diag.fadeRatio > 0.0f,
-                      "from %d: the fade check recorded ('%s', x%.2f)", st, g_diag.fadeAction.c_str(), g_diag.fadeRatio);
+            CHECK(d.coarsePeak >= 0 && d.finePasses >= 1, "from %d: the coarse peak and a fine pass are recorded", st);
+            if (d.fineUsed) {
+                CHECK(d.finePeak >= 0 && d.finePos.size() >= 3 &&
+                      d.finePos.size() == d.fineScore.size() &&
+                      d.fineScore.size() == d.fineSpread.size(),
+                      "from %d: the fine curve recorded whole (%zu points)", st, d.finePos.size());
+                CHECK(!d.fadeAction.empty() && d.fadeRatio > 0.0f,
+                      "from %d: the fade check recorded ('%s', x%.2f)", st, d.fadeAction.c_str(), d.fadeRatio);
                 bool spreadOk = true;
-                for (float sp : g_diag.fineSpread) spreadOk = spreadOk && sp >= 0.0f && sp < 1.0f;
+                for (float sp : d.fineSpread) spreadOk = spreadOk && sp >= 0.0f && sp < 1.0f;
                 CHECK(spreadOk, "from %d: each point's spread is a sane fraction", st);
             }
             std::printf("   from %d: coarse alone %+d, with the fine pass %+d %s\n",
-                        st, c - kFocus, b - kFocus, m2.c_str());
+                        st, c - kFocus, b - kFocus, rb.msg.c_str());
             worstC = (std::max)(worstC, std::abs(c - kFocus));
             worstF = (std::max)(worstF, std::abs(b - kFocus));
         }
@@ -256,84 +388,80 @@ int main() {
 
     std::printf("6. no edge scores arrive: the coarse result stands\n");
     {
-        RunOpts o; o.feedEdge = false;
-        std::string m;
-        const int end = Run(kFocus + 700, false, m, 0.0, 0, nullptr, o);
-        std::printf("   ended %+d from focus %s\n", end - kFocus, m.c_str());
+        const RunResult& r = R(r6);
+        const int end = r.end;
+        std::printf("   ended %+d from focus %s\n", end - kFocus, r.msg.c_str());
         CHECK(std::abs(end - kFocus) <= 400, "fallback: ended %+d steps from focus", end - kFocus);
-        CHECK(!g_diag.fineUsed && g_diag.finePeak == -1 && g_diag.coarsePeak >= 0,
+        CHECK(!r.diag.fineUsed && r.diag.finePeak == -1 && r.diag.coarsePeak >= 0,
               "fallback: recorded as the coarse result, no fine peak");
     }
 
     std::printf("7. the Moon: the fine pass alone\n");
     {
-        RunOpts o; o.fineOnly = true;
-        std::string m;
-        const int end = Run(kFocus + 800, false, m, 0.0, 0, nullptr, o);
-        std::printf("   from %d ended %+d from focus %s\n", kFocus + 800, end - kFocus, m.c_str());
+        const RunResult& r = R(r7);
+        const int end = r.end;
+        std::printf("   from %d ended %+d from focus %s\n", kFocus + 800, end - kFocus, r.msg.c_str());
         CHECK(std::abs(end - kFocus) <= 150, "fine only: ended %+d steps from focus", end - kFocus);
-        CHECK(g_diag.coarsePeak == -1 && g_diag.fineUsed && g_diag.finePeak >= 0,
+        CHECK(r.diag.coarsePeak == -1 && r.diag.fineUsed && r.diag.finePeak >= 0,
               "fine only: no coarse peak recorded, the fine one is");
     }
 
     std::printf("8. finishing inward (FocuserFinalDirection=in), 400 steps of slack\n");
-    for (const auto& c : cases) {
-        RunOpts o; o.dir = -1;
-        std::string m;
-        const int end = Run(c.start, false, m, 0.0, 400, nullptr, o);
-        std::printf("   %-15s from %d: mirror ended %+d from focus %s\n", c.name, c.start, end - kFocus, m.c_str());
+    for (int k = 0; k < 3; ++k) {
+        const Case& c = cases[k];
+        const RunResult& r = R(r8[k]);
+        const int end = r.end;
+        std::printf("   %-15s from %d: mirror ended %+d from focus %s\n", c.name, c.start, end - kFocus, r.msg.c_str());
         CHECK(std::abs(end - kFocus) <= 200, "%s inward: mirror ended %+d from focus", c.name, end - kFocus);
     }
 
     // ── Phase 145.5 ──────────────────────────────────────────
     std::printf("9. the target fades through both stages (2%% a second)\n");
     {
-        RunOpts o; o.flat = true;
-        std::string m;
         int worst = 0;
-        for (int st : { kFocus + 900, kFocus - 2500 }) {
-            const int end = Run(st, false, m, 0.02, 0, nullptr, o);
-            std::printf("   from %d ended %+d from focus %s\n", st, end - kFocus, m.c_str());
+        for (int k = 0; k < 2; ++k) {
+            const RunResult& r = R(r9[k]);
+            const int end = r.end;
+            std::printf("   from %d ended %+d from focus %s\n", starts5[k], end - kFocus, r.msg.c_str());
             worst = (std::max)(worst, std::abs(end - kFocus));
         }
         CHECK(worst <= 150, "fading through the fine pass: worst %d steps from focus", worst);
     }
     std::printf("9b. a fade the fine pass itself sees: 6%% a second on the edge scores\n");
     {
-        RunOpts o; o.flat = true; o.edgeFadePerSec = 0.06;
-        std::string m;
         int worst = 0;
-        g_fadeCorrected.store(0);
-        int diagCorrected = 0;
-        for (int st : { kFocus + 900, kFocus - 2500 }) {
-            const int end = Run(st, false, m, 0.0, 0, nullptr, o);
-            diagCorrected += g_diag.fadesCorrected;
-            std::printf("   from %d ended %+d from focus %s\n", st, end - kFocus, m.c_str());
+        int logged = 0, diagCorrected = 0;
+        for (int k = 0; k < 2; ++k) {
+            const RunResult& r = R(r9b[k]);
+            const int end = r.end;
+            diagCorrected += r.diag.fadesCorrected;
+            logged += r.fadeCorrected;
+            std::printf("   from %d ended %+d from focus %s\n", starts5[k], end - kFocus, r.msg.c_str());
             worst = (std::max)(worst, std::abs(end - kFocus));
         }
         // Phase 161.4: the fine pass visits its points centre-out and
         // detrends a steady change in the logarithm. Whether it had to
         // depends on how long the pass ran on this machine; what is
         // asserted is the result.
-        std::printf("   fine passes detrended for a steady change: %d\n", g_fadeCorrected.load());
-        CHECK(diagCorrected == g_fadeCorrected.load(),
-              "155.4b: every detrended pass is recorded (%d recorded, %d logged)", diagCorrected, g_fadeCorrected.load());
+        std::printf("   fine passes detrended for a steady change: %d\n", logged);
+        CHECK(diagCorrected == logged,
+              "155.4b: every detrended pass is recorded (%d recorded, %d logged)", diagCorrected, logged);
         CHECK(worst <= 150, "a fade inside the fine pass: worst %d steps from focus", worst);
     }
 
     std::printf("10. the Moon from 3000 steps off, beyond the fine span\n");
     {
-        RunOpts o; o.fineOnly = true;
-        std::string m;
+        const RunResult& r = R(r10);
         const int st = kFocus + 3000;
-        const int end = Run(st, false, m, 0.0, 0, nullptr, o);
-        std::printf("   from %d ended %+d from focus %s\n", st, end - kFocus, m.c_str());
+        const int end = r.end;
+        std::printf("   from %d ended %+d from focus %s\n", st, end - kFocus, r.msg.c_str());
         CHECK(std::abs(end - kFocus) <= std::abs(st - kFocus),
               "it never ends further from focus than it began (%+d)", end - kFocus);
-        CHECK(std::abs(end - kFocus) <= 150 || !m.empty(),
-              "either it focused, or it said why not (%+d, '%s')", end - kFocus, m.c_str());
+        CHECK(std::abs(end - kFocus) <= 150 || !r.msg.empty(),
+              "either it focused, or it said why not (%+d, '%s')", end - kFocus, r.msg.c_str());
     }
 
+    raduk::core::CoreLogHook() = nullptr;
     if (g_fail) { std::printf("autofocus_saturn: %d FAILED\n", g_fail); return 1; }
     std::printf("autofocus_saturn: all passed\n");
     return 0;
