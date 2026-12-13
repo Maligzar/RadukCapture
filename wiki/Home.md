@@ -32,10 +32,10 @@ but are untested. The full list, with what has been shown on each, is on
 a source pre-release). It has been out under the sky on five nights
 (2026-11-07, 2026-11-21, 2026-11-23/24, 2026-12-05/06 and 2026-12-11/12),
 on Saturn, Jupiter, Mars, Uranus and Venus. On 2026-12-11/12, RUNS recorded
-about 50 Jupiter runs of 191 s (640x480 16-bit, 215 fps) through a complete
-Great Red Spot transit, with 0 dropped frames by the app's own count. PLANET
-LOCK held a median of 1.2 to 2.5 arcseconds until Jupiter neared 69 degrees,
-where it lost the planet. Locking through the meridian, LOCATE after a slew,
+55 Jupiter runs, 51 of them a full 191 s (640x480 16-bit, 215 fps), through a
+complete Great Red Spot transit, with 0 dropped frames by the app's own count.
+PLANET LOCK held a median of 1.2 to 2.5 arcseconds through run 32 of the last
+sequence, then degraded as Jupiter neared 69 degrees, where it lost the planet. Locking through the meridian, LOCATE after a slew,
 REFINE focus and the sky self-test failed at the scope and are being iterated.
 Each verdict is on [Feature Status](Feature-Status), filed from the owner's
 REPORTs. Nothing is fully sky-proven yet. The indoor measurement of the real

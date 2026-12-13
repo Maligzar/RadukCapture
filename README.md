@@ -239,11 +239,11 @@ after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
 
 - **Confirmed under the sky, in part (3 phases).** Nothing is fully
   sky-proven yet: every confirmation so far is partial.
-  - *RUNS (182).* On Jupiter on 2026-12-12, about 50 runs of 191 s at
-    640x480 16-bit, 215 fps, about 41,180 frames each, with **0 dropped
-    frames in every run**. PLANET LOCK held a median error of 1.2 to
-    2.5 arcseconds for two and a half hours, and the focus checks between
-    runs kept focus.
+  - *RUNS (182).* On Jupiter on 2026-12-12, 55 runs over five sequences,
+    51 of them full 191 s runs at 640x480 16-bit, 215 fps, about 41,180
+    frames each, with **0 dropped frames in every run**. PLANET LOCK held a
+    median error of 1.2 to 2.5 arcseconds through run 32 of the last
+    sequence, and the focus checks between runs kept focus.
   - *Jupiter's events (144).* Each run in the list is labelled with the
     Great Red Spot's minutes past the meridian, through a complete transit.
   - *USB telemetry (197).* It reported on 2026-12-06, but its layout is
