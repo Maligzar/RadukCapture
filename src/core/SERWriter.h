@@ -10,6 +10,10 @@
 //   w.Open("Jupiter_20260314_213045.ser", width, height, bitDepth, true);
 //   w.WriteFrame(data, sizeBytes, timestampUs);   // called per frame
 //   w.Close();  // writes timestamp trailer, finalizes header
+//
+// Roadmap item 1: each frame's stamp also goes to <file>.journal as the
+// frame is written (CaptureJournal.h), so a run the app never closed is
+// finished at the next launch with its timestamps (CaptureRecovery.h).
 // ============================================================
 
 #include <cstdint>
@@ -98,7 +102,9 @@ public:
     bool WriteFrame(const uint8_t* data, size_t sizeBytes,
                     uint64_t timestampUs, float sharpness = 0.0f) override;
 
-    // Finalize: write timestamp trailer, patch frame count, write quality file.
+    // Finalize: write timestamp trailer, patch frame count, write quality
+    // file. False when any of it did not reach the disk; the journal is
+    // then kept, and the next launch finishes the file from it.
     bool Close() override;
 
 private:
@@ -119,6 +125,7 @@ private:
     FrameClock            m_clock;
     std::vector<int64_t>  m_timestamps;
     std::vector<float>    m_sharpnessScores;  // Phase 11: one per frame
+    journal::Writer       m_journal;          // roadmap item 1: the stamps on disk as they come
 
     SkyAccumulator        m_sky;              // for the sidecar
 };

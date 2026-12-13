@@ -23,13 +23,20 @@
 //  apart on the frame clock, so every frame patches the header's count
 //  (phase 135.2), and the reader must find exactly that count of whole
 //  frames and no trailer.
+//
+//  Roadmap item 1: the same crash also kills a SER and a FITS meant for
+//  recovery. `write_recordings <dir> --recover` (run-file-checks.ps1,
+//  next) finishes them from their journals as the app does at launch,
+//  and the manifest lists them as complete: every frame, every stamp.
 // ============================================================
 
 #include "core/FITSWriter.h"
 #include "core/SERWriter.h"
+#include "core/CaptureRecovery.h"
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <vector>
@@ -62,6 +69,15 @@ const Case kCases[] = {
 };
 
 const Case kCrash = { "crash.ser", false, 40, 30, 16, false, 6, 1100000, 1.0, false };
+
+// Roadmap item 1: killed in the same crash, then finished by the app's
+// recovery (`write_recordings <dir> --recover`, the next "launch"), so
+// they must read as complete recordings with every stamp.
+const Case kRecovered[] = {
+    // Distinct base names: a capture's records are named by its base.
+    { "recovered_ser.ser",   false, 45, 31, 16, true,  8, 25000, 10.0, true },
+    { "recovered_fits.fits", true,  45, 31, 16, false, 8, 25000, 10.0, true },
+};
 
 std::vector<uint8_t> Frame(const Case& c, int f) {
     const size_t bpp = c.bits == 16 ? 2 : 1;
@@ -141,6 +157,18 @@ int main(int argc, char** argv) {
     if (!dir.empty() && dir.back() != '\\' && dir.back() != '/') dir += '\\';
     CreateDirectoryA(dir.c_str(), nullptr);
 
+    // Roadmap item 1: the next launch. Recovery runs on the crashed
+    // recordings meant for it; crash.ser stays as the crash left it.
+    if (argc >= 3 && strcmp(argv[2], "--recover") == 0) {
+        int bad = 0;
+        for (const Case& c : kRecovered) {
+            const recovery::Result r = recovery::RecoverCapture(dir + c.file);
+            printf("  %s\n", r.Line().c_str());
+            if (!r.ok || r.frames != (uint32_t)c.frames) ++bad;
+        }
+        return bad ? 1 : 0;
+    }
+
     printf("Writing test recordings to %s\n", dir.c_str());
     int fail = 0;
     for (const Case& c : kCases) {
@@ -161,6 +189,7 @@ int main(int argc, char** argv) {
     fprintf(m, "{\n  \"pixel_formula\": \"n = x*7 + y*13 + f*29; 8-bit n&0xFF; 16-bit (n*257+f)&0xFFFF\",\n");
     fprintf(m, "  \"files\": [\n");
     for (const Case& c : kCases) ManifestEntry(m, c, false);
+    for (const Case& c : kRecovered) ManifestEntry(m, c, false);
     ManifestEntry(m, kCrash, true);
     fprintf(m, "  ]\n}\n");
     fclose(m);
@@ -169,6 +198,18 @@ int main(int argc, char** argv) {
 
     // ── The crash ──────────────────────────────────────────────
     // Leaked on purpose: no destructor may close it.
+    for (const Case& c : kRecovered) {
+        ICaptureWriter* w = WriterFor(c).release();   // leaked: never closed
+        if (!OpenFor(*w, c, dir + c.file) || !WriteFrames(*w, c)) return 1;
+        // What CaptureManager keeps beside a run while it records.
+        ObservationRecord r;
+        r.file = c.file; r.target = "Test pattern"; r.frameType = "Light";
+        r.appVersion = "write_recordings"; r.width = c.width; r.height = c.height;
+        r.bitDepth = c.bits; r.colour = c.bayer ? "RGGB" : "MONO";
+        r.exposureMs = c.exposureMs; r.gain = 100; r.ended = "recording";
+        AtomicWriteText(journal::RecordPathFor(dir + c.file), SerializeObservation(r));
+        printf("  wrote %s and left it open for the crash\n", c.file);
+    }
     SERWriter* crash = new SERWriter();
     if (!OpenFor(*crash, kCrash, dir + kCrash.file) || !WriteFrames(*crash, kCrash)) return 1;
     printf("  wrote %s and ended the process without closing it\n", kCrash.file);

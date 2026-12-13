@@ -165,6 +165,12 @@ struct ObservationRecord {
     double      medianIntervalMs = kObsUnknown;
     double      effectiveFps     = kObsUnknown;
     std::string rateLimit;              // "transfer" or "exposure"
+    // Roadmap item 1 (2026-12-13): how the file came to be finished.
+    // "recording" in the record kept beside a run while it goes on;
+    // "complete" when the app closed the file itself, whatever stopped
+    // the run; "recovered" when the app stopped mid-write and the next
+    // launch rebuilt the file from its journal (CaptureRecovery.h).
+    std::string ended;
 
     bool HasMountPosition() const {
         return ObsKnown(raHours) && ObsKnown(decDeg);
@@ -389,6 +395,7 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Num(o, "median_interval_ms", r.medianIntervalMs, 3);
     Num(o, "effective_fps",      r.effectiveFps, 2);
     Str(o, "rate_limit",         r.rateLimit);
+    Str(o, "ended",              r.ended);
     return o;
 }
 
@@ -610,6 +617,7 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "median_interval_ms")  ToDouble(v, r.medianIntervalMs);
         else if (k == "effective_fps")       ToDouble(v, r.effectiveFps);
         else if (k == "rate_limit")          r.rateLimit = v;
+        else if (k == "ended")               r.ended = v;
         // anything else: a later version's field, ignored
     }
 

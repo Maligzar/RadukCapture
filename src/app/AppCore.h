@@ -137,9 +137,22 @@ public:
     // destroyed manager), then end any run through the one way a run
     // ends. Not a normal finish, so nothing is stacked; the frames so far
     // are drained, the SER header counts them, and the record is written.
-    void StopForExit() {
+    //
+    // Roadmap item 1 (2026-12-13): and it WAITS for that. Since 2026-11-24
+    // a stop with frames still in RAM returns at once and the window loop
+    // finishes it (ServiceStop). On the way out there is no window loop:
+    // the stop was left half done, and the trailer, the record and the
+    // run's telemetry were written by the destructor after the telemetry
+    // store and the log had closed, or not at all. This also finishes a
+    // stop pressed before EXIT (STOP, then EXIT while FLUSHING), which
+    // End() alone does not see, since the run is no longer recording.
+    // Returns how many frames were still in RAM when it began.
+    uint64_t StopForExit() {
         capture.SetFrameSink(nullptr);
         recCtl.End(false, "the app is closing");
+        const uint64_t pending = capturer.FlushPending();
+        capturer.WaitForFlush();
+        return pending;
     }
 
     static FrameView View(const raduk::core::FrameSlot* f) {

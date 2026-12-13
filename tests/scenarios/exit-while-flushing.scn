@@ -1,0 +1,29 @@
+# Roadmap item 1 (2026-12-13): STOP with frames still in RAM, then the app
+# closes. Before this, the window loop that finishes a draining stop was
+# gone by the time the app cleaned up, so the trailer, the observation
+# record and the run's telemetry were written late or not at all.
+#
+# The disk is slowed (200 ms a frame), so STOP leaves frames draining, and
+# the scenario's end closes the app the way EXIT does. The scenario's own
+# report is written before the close, so the proof is in the sandbox after
+# it: the log's "[EXIT] recording finished" line, a whole SER (checked with
+# tools\check_recordings.py --scan <sandbox>\captures), its observation
+# record, and no .journal left beside it.
+name    Exit while the recording drains
+timeout 120
+
+env     RADUK_EMU_FAULT=disk-slow@0
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini capture limit_value=100000
+
+expect 30  [SCENARIO] Exit while
+wait   3
+tab    CAMERA
+press  RECORD
+expect 10  Recording started:
+wait   3
+# STOP: the run ends, and the frames still in RAM keep draining.
+press  RECORD
+expect 10  Flushing the recording

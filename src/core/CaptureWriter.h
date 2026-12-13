@@ -22,6 +22,8 @@
 #include "RigConfig.h"   // phase 149.0: the camera and telescope names
 #include "Timestamp.h"
 #include "CoreLog.h"
+#include "CaptureSidecar.h"
+#include "CaptureJournal.h"
 
 namespace raduk::core {
 
@@ -40,61 +42,8 @@ inline bool HeaderPatchDue(uint64_t lastUs, uint64_t nowUs, bool never) {
     return never || nowUs < lastUs || nowUs - lastUs >= kHeaderPatchIntervalUs;
 }
 
-// The sky figures for the observation record (phase 48).
-// valid=false when nothing was noted -- no mount, or a run too short
-// for a readout tick.
-struct SkySummary {
-    bool   valid = false;
-    double altStart = 0, altEnd = 0, altMin = 0, altMax = 0;
-    double azStart = 0, azEnd = 0;
-    double airmassMean = 0, airmassMax = 0;
-};
-
-// Where the scope was pointing while a run went on. The first and last
-// are kept along with the extremes, which is the right granularity --
-// a planet's altitude moves a quarter of a degree a minute, so
-// per-frame values would be the same number thousands of times.
-struct SkyAccumulator {
-    bool   seen    = false;
-    int    samples = 0;
-    double altStart = 0, altEnd = 0, altMin = 0, altMax = 0;
-    double azStart  = 0, azEnd  = 0;
-    double airmassSum = 0, airmassMax = 0;
-    double seeingEnd  = 1.0, dispersion = 0.0;
-
-    void Note(double altitudeDeg, double azimuthDeg, double airmass,
-              double seeingFactor, double dispersionArcsec) {
-        if (!seen) {
-            altStart = altitudeDeg;
-            altMin = altMax = altitudeDeg;
-            azStart = azimuthDeg;
-            seen = true;
-        }
-        altEnd = altitudeDeg;
-        azEnd  = azimuthDeg;
-        if (altitudeDeg < altMin) altMin = altitudeDeg;
-        if (altitudeDeg > altMax) altMax = altitudeDeg;
-        airmassSum += airmass;
-        airmassMax  = (airmass > airmassMax) ? airmass : airmassMax;
-        seeingEnd   = seeingFactor;
-        dispersion  = dispersionArcsec;
-        samples++;
-    }
-
-    SkySummary Summary() const {
-        SkySummary s;
-        if (!seen) return s;
-        s.valid = true;
-        s.altStart = altStart; s.altEnd = altEnd;
-        s.altMin   = altMin;   s.altMax = altMax;
-        s.azStart  = azStart;  s.azEnd  = azEnd;
-        s.airmassMean = (samples > 0) ? airmassSum / samples : 0.0;
-        s.airmassMax  = airmassMax;
-        return s;
-    }
-
-    void Reset() { *this = SkyAccumulator{}; }
-};
+// SkySummary, SkyAccumulator and the quality sidecar are in CaptureSidecar.h
+// (roadmap item 1), so a crashed run can be rebuilt without Windows.
 
 // A frame's capture stamp as a UTC wall clock, in SER ticks: 100 ns
 // since 0001-01-01. Windows FILETIME counts from 1601-01-01, which is
@@ -136,103 +85,6 @@ private:
     int64_t  m_ftBase    = 0;
 };
 
-// <base>_quality.txt beside any capture. Written by every format.
-inline void WriteQualitySidecar(const std::string& capturePath,
-                                uint32_t frames,
-                                const std::vector<float>& scores,
-                                const SkyAccumulator& sky) {
-    // ── Per-frame quality sidecar ─────────────────────────
-    // One sharpness score per line, frame order.
-    //
-    // AutoStakkert does NOT read this. The claim that it did stood
-    // here since Phase 11 and is false: AS!4 was tested directly
-    // against a recording with this sidecar beside it, and it ran
-    // its own BufferAndAnalyze and never opened the file. No
-    // external-quality import exists anywhere in the binary, and
-    // its accepted inputs are avi/ser/as3/dat and image formats -
-    // no .txt input path at all. A single global score could not
-    // drive its selection regardless, because AS grades quality
-    // per alignment point and each AP stacks a different subset.
-    //
-    // The file is kept because it is useful HERE: it is a record of
-    // how the seeing ran across a capture, and it is what a
-    // morning-after review reads to decide which runs are worth
-    // stacking. Scores are produced per frame on the writer thread
-    // (Phase 76) - before that they were whatever the ~2Hz analyser
-    // last happened to emit, repeated across long runs of frames,
-    // which could not rank anything.
-    // File: same name as SER but with _quality.txt extension.
-    if (!scores.empty()) {
-        std::string qualPath = capturePath;
-        // Replace .ser extension with _quality.txt
-        auto dotPos = qualPath.rfind('.');
-        if (dotPos != std::string::npos)
-            qualPath = qualPath.substr(0, dotPos);
-        qualPath += "_quality.txt";
-
-        FILE* qf = nullptr;
-        if (fopen_s(&qf, qualPath.c_str(), "w") == 0 && qf) {
-            // Header comment. ASCII ONLY: this file is read by text
-            // editors and spreadsheets that assume the system codepage,
-            // and the UTF-8 em-dash that used to be here showed up as
-            // mojibake in every one of them.
-            fprintf(qf, "# RadukCapture quality scores - sharpness, one per frame\n");
-            fprintf(qf, "# Frames: %u\n", frames);
-            fprintf(qf, "# Format: one score per line, frame order\n");
-            // ── Where the scope was pointing ──────────────────
-            //
-            // Altitude decides how much atmosphere every frame in this
-            // file was shot through, which is the biggest thing
-            // separating one run from another on the same night. A
-            // morning-after review comparing two captures of the same
-            // target wants this before it wants anything else.
-            //
-            // In the header rather than per frame, because a planet's
-            // altitude moves about a quarter of a degree a minute: a
-            // per-frame column would be the same number thousands of
-            // times over. Start, end and extremes carry everything a
-            // run-length capture can honestly say.
-            //
-            // Comment lines, so the body stays exactly one score per
-            // line and anything already reading this file keeps working.
-            if (sky.seen) {
-                const double meanAir = (sky.samples > 0)
-                                     ? sky.airmassSum / sky.samples : 0.0;
-                fprintf(qf, "#\n");
-                fprintf(qf, "# Scope position\n");
-                fprintf(qf, "#   Altitude:    %.1f deg at start, %.1f at end (range %.1f to %.1f)\n",
-                        sky.altStart, sky.altEnd, sky.altMin, sky.altMax);
-                fprintf(qf, "#   Azimuth:     %.1f deg at start, %.1f at end\n",
-                        sky.azStart, sky.azEnd);
-                fprintf(qf, "#   Airmass:     %.3f mean, %.3f worst (1.000 = overhead)\n",
-                        meanAir, sky.airmassMax);
-                fprintf(qf, "#   Seeing cost: x%.2f vs the zenith (airmass^0.6)\n",
-                        sky.seeingEnd);
-                fprintf(qf, "#   Dispersion:  %.2f arcsec red-to-blue, uncorrected\n",
-                        sky.dispersion);
-                fprintf(qf, "#   Window:      %s\n",
-                        sky.altMax >= 60.0 ? "PRIME (60 deg or above)"
-                      : sky.altMax >= 45.0 ? "GOOD (45-60 deg)"
-                      : sky.altMax >= 30.0 ? "MARGINAL (30-45 deg)"
-                                            : "POOR (below 30 deg)");
-                fprintf(qf, "#\n");
-            }
-
-            float sum = 0, peak = 0;
-            for (float s : scores) {
-                fprintf(qf, "%.2f\n", s);
-                sum += s;
-                if (s > peak) peak = s;
-            }
-            float mean = frames > 0 ? sum / frames : 0;
-            fprintf(qf, "# Mean: %.2f  Peak: %.2f\n", mean, peak);
-            fclose(qf);
-            raduk::core::CoreLog("[Capture] Quality file: %s  mean=%.1f peak=%.1f\n",
-                   qualPath.c_str(), mean, peak);
-        }
-    }
-}
-
 // What CaptureManager records through. Everything a recording does to a
 // file, and nothing about the file.
 class ICaptureWriter {
@@ -264,6 +116,15 @@ public:
 
     // Read it BEFORE Close(), which resets it.
     virtual SkySummary SkyConditionsSummary() const = 0;
+
+    // Roadmap item 1: the run's journal (CaptureJournal.h). A writer used
+    // on its own removes it when Close() succeeds. CaptureManager asks it
+    // kept, and removes it once the run's records are written too, so a
+    // crash anywhere before that is still rebuilt at the next launch.
+    void KeepJournalAfterClose(bool keep) { m_keepJournal = keep; }
+
+protected:
+    bool m_keepJournal = false;
 };
 
 } // namespace raduk::core

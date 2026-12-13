@@ -22,6 +22,12 @@ bool SERWriter::Open(const std::string& path,
         raduk::core::CoreLog("[SERWriter] Failed to open: %s\n", path.c_str());
         return false;
     }
+    // Roadmap item 1: no CRT buffer. Each frame goes to the OS in its own
+    // write, before its journal entry, so a crash of the app keeps every
+    // frame it stamped; with the default 4 KB buffer a kill lost the last
+    // frame or two. Frames are far larger than the buffer, so the cost is
+    // one extra small write per frame at most, and the header patch's.
+    setvbuf(m_file, nullptr, _IONBF, 0);
 
     m_path         = path;
     m_width        = width;
@@ -60,6 +66,15 @@ bool SERWriter::Open(const std::string& path,
         return false;
     }
     m_bytesWritten += sizeof(hdr);
+    m_timestamps.clear();
+    m_sharpnessScores.clear();
+
+    // Roadmap item 1: the run's journal. A run without one still records;
+    // it only loses the protection, and the log says so.
+    if (!m_journal.Open(path, journal::Format::SER, width, height, bitDepth, bayerRGGB,
+                        (uint32_t)((size_t)width * height * (bitDepth == 16 ? 2 : 1))))
+        raduk::core::CoreLog("[SERWriter] No journal for %s: a crash would lose this run's timestamps\n",
+                             path.c_str());
 
     raduk::core::CoreLog("[SERWriter] Opened: %s  %dx%d  %d-bit\n",
            path.c_str(), width, height, bitDepth);
@@ -79,12 +94,18 @@ bool SERWriter::WriteFrame(const uint8_t* data, size_t sizeBytes,
 
     m_framesWritten++;
     m_bytesWritten += sizeBytes;
-    m_timestamps.push_back(m_clock.TicksFor(timestampUs));
+    const int64_t ticks = m_clock.TicksFor(timestampUs);
+    m_timestamps.push_back(ticks);
     m_sharpnessScores.push_back(sharpness);  // Phase 11
+    // Roadmap item 1: after the pixels, so the journal never stamps a
+    // frame the file was not handed. Said once if it stops working.
+    if (m_journal.IsOpen() && !m_journal.Failed() && !m_journal.Add(ticks, sharpness))
+        raduk::core::CoreLog("[SERWriter] Journal write failed at frame %u: a crash would lose the "
+                             "timestamps from here\n", m_framesWritten);
 
     // Phase 135.2: FrameCount right on disk while the run goes on. The
-    // trailer is still written only at Close: a crash loses timestamps,
-    // not frames.
+    // trailer is still written only at Close; the journal keeps the
+    // stamps until then.
     if (HeaderPatchDue(m_lastPatchUs, timestampUs, !m_patchedOnce)) {
         m_lastPatchUs = timestampUs;
         m_patchedOnce = true;
@@ -107,31 +128,41 @@ void SERWriter::PatchFrameCount() {
 bool SERWriter::Close() {
     if (!m_file) return false;
 
+    // Roadmap item 1: every step checked. Close used to report success
+    // whatever the disk did, so a trailer that never landed was not seen.
+    bool ok = true;
+
     // Write timestamp trailer (one int64 per frame)
     if (!m_timestamps.empty()) {
-        fwrite(m_timestamps.data(),
-               sizeof(int64_t), m_timestamps.size(), m_file);
+        ok = fwrite(m_timestamps.data(), sizeof(int64_t), m_timestamps.size(), m_file)
+                 == m_timestamps.size() && ok;
     }
 
     // Patch frame count in header (offset 38 into the struct)
     static constexpr long long FRAME_COUNT_OFFSET = 38;
-    _fseeki64(m_file, FRAME_COUNT_OFFSET, SEEK_SET);
+    ok = _fseeki64(m_file, FRAME_COUNT_OFFSET, SEEK_SET) == 0 && ok;
     int32_t fc = (int32_t)m_framesWritten;
-    fwrite(&fc, sizeof(fc), 1, m_file);
+    ok = fwrite(&fc, sizeof(fc), 1, m_file) == 1 && ok;
 
-    fclose(m_file);
+    ok = fflush(m_file) == 0 && ok;
+    ok = fclose(m_file) == 0 && ok;
     m_file = nullptr;
 
-    raduk::core::CoreLog("[SERWriter] Closed: %s  %u frames  %.1f MB\n",
+    raduk::core::CoreLog("[SERWriter] Closed: %s  %u frames  %.1f MB%s\n",
            m_path.c_str(), m_framesWritten,
-           m_bytesWritten / (1024.0 * 1024.0));
+           m_bytesWritten / (1024.0 * 1024.0),
+           ok ? "" : "  - CLOSE FAILED: the journal is kept, the next launch finishes the file");
 
-    WriteQualitySidecar(m_path, m_framesWritten, m_sharpnessScores, m_sky);
+    ok = WriteQualitySidecar(m_path, m_framesWritten, m_sharpnessScores, m_sky) && ok;
+
+    // The journal goes only once the file is whole, and not at all when
+    // CaptureManager wants it until the run's records are written.
+    m_journal.Close(/*keep=*/!ok || m_keepJournal);
 
     m_timestamps.clear();
     m_sharpnessScores.clear();
     m_sky.Reset();
-    return true;
+    return ok;
 }
 
 void SERWriter::ZeroFill(char* dst, const char* src, size_t dstSize) {
