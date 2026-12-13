@@ -42,7 +42,9 @@ past it for a fitted full-aperture solar filter.
   a dialog saying why nothing moved. The dialog offers a **solar session**
   (the owner's choice, 2026-12-05): Yes, default No, only if a full-aperture
   solar filter is fitted and the finder capped. It lifts the guard until the
-  app closes, is never saved, and is announced on the notification bar. Only
+  app closes (since debt S4, 2026-12-13: until sunset, 12 h with no site, or
+  `Ctrl+Shift+S`, with SOLAR SESSION on the status bar), is never saved, and
+  is announced on the notification bar. Only
   the GoTo panel offers it; a scenario gets no dialog and is refused.
 - The GoTo panel no longer says "slewing" when the mount refused the command,
   and a mosaic stops at a refused tile instead of recording where it never went.

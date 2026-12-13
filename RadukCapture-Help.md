@@ -317,6 +317,18 @@ v1.1.8 `Space` was listed here but bound to nothing, and `Esc` exited
 fullscreen instead of stopping - so there was no stop key at all while
 fullscreen.
 
+**When the mount stops answering.** If the hand control stops replying (a
+cable pulled, the hand control switched off or restarted), RadukCapture
+notices within about 12 seconds. It stops any move it had started, stops
+showing the last position as if it were current, and locks moves: no GoTo,
+jog, guide pulse or satellite pass goes out, and the notification bar says
+**Mount moves locked** with the reason. The same lock comes on if the app
+itself froze long enough for the mount's watchdog to stop it. Stopping is
+never locked. The lock stays on when the mount starts answering again, so
+nothing moves by surprise: check the cable, then press `Space` or `Esc`, which
+stops everything else first and then unlocks moves. If the mount is still
+silent, the bar says so and moves stay locked.
+
 **One exception: the command palette (`Ctrl+K`).** While it is open, keys
 type into it. `Esc` closes it and does nothing else, because the emergency
 stop also ends a recording, and dismissing the palette mid-run must not do

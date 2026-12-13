@@ -8208,7 +8208,7 @@ static int RunApp(bool useEmulator) {
             } else {
                 Log("[SAFETY] Mount moves stay locked: the mount still does not answer\n");
                 notifBar.NotifyWarn(L"Mount moves stay locked: the mount still does not answer. "
-                                    L"Check its cable and power, then press Esc again.");
+                                    L"Check its cable and power, then press Space or Esc again.");
             }
         }
     };
@@ -13268,7 +13268,7 @@ static int RunApp(bool useEmulator) {
             }
             // Debt S5: the mount driver locks moves when its link is lost or
             // its watchdog fires. Said once when it locks and once when it
-            // lifts; STOP (Esc) lifts it once the mount answers again.
+            // lifts; STOP (Space or Esc) lifts it once the mount answers again.
             {
                 static auto lastLockCheck = std::chrono::steady_clock::time_point{};
                 static std::string lockShown;
@@ -13281,7 +13281,7 @@ static int RunApp(bool useEmulator) {
                             Log("[SAFETY] Mount moves locked: %s\n", lockWhy.c_str());
                             slog.Safety("Mount moves locked: %s", lockWhy.c_str());
                             notifBar.NotifyError(raduk::core::ToWide("Mount moves locked: " + lockWhy +
-                                ". Nothing will GoTo, jog or guide. When the mount answers again, press Esc (STOP) to unlock.").c_str());
+                                ". Nothing will GoTo, jog or guide. When the mount answers again, press Space or Esc (STOP) to unlock.").c_str());
                             std::lock_guard<std::mutex> lk(eventsMutex);
                             pendingEvents.push_back({"Mount moves locked: " + lockWhy, "err"});
                         } else {
