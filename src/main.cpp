@@ -191,10 +191,12 @@
 #include "core/FlushStatus.h"
 #include "core/RunsBaseline.h"
 #include "core/TelemetryRecords.h"   // phase 196.0: telemetry.db rows
+#include "core/SerRecord.h"          // phase 203 A.1: the SER record at the end of a run
 #include "core/TelemetrySqlite.h"    // phase 196.0: the store, sqlite3.dll
 #include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
 #include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
+#include "core/SerDelete.h"           // phase 203.5: compiled here until the delete screen uses it
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
 #include "core/AutoExposureAssistant.h"
@@ -2120,7 +2122,10 @@ static int RunApp(bool useEmulator) {
             if (r.ok && r.wroteRecord) {
                 tel::Emit(tel::RunRow(r.record, r.recordText, tel::SessionId()));
                 tel::Emit(tel::FrameFile(r.record.file, raduk::core::QualitySidecarPathFor(r.capture)));
-                // Phase 203 A.1 hooks here too (SerFileFor), as in CaptureManager.
+                // Phase 203 A.1: the SER's record, as in CaptureManager.
+                if (tel::IsSerPath(r.capture))
+                    tel::Emit(tel::SerFileFor(r.record, r.capture, raduk::core::QualitySidecarPathFor(r.capture),
+                                              tel::MachineName()));
             }
         }
         if (fixed || failed) {

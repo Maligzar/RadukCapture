@@ -21,6 +21,7 @@
 // ============================================================
 
 #include "SerRecord.h"
+#include "SerDeleteGuard.h"
 #include "Telemetry.h"
 
 #include <atomic>
@@ -188,6 +189,7 @@ public:
     // header and trailer, read here too (core/SerRecord.h).
     static std::string SqlFor(const Record& r) {
         if (r.table == "ser_file") return SqlForSerFile(r);
+        if (r.table == "ser_deleted") return SqlForSerDeleted(r);   // phase 203.5
         if (r.table != "frame_file") return RecordSql(r);
         std::string run, path;
         for (auto& c : r.cols) {
