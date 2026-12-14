@@ -286,7 +286,9 @@ inline std::string BuildHeader(const ObservationRecord& r,
     }
     addReal("XPIXSZ", x.pixelUm, 3, "um");
     addReal("YPIXSZ", x.pixelUm, 3, "um");
-    addReal("FOCALLEN", x.focalMm, 1, "mm");
+    // 2026-12-14: the record's own focal length (the one the run used) when
+    // the caller gives none.
+    addReal("FOCALLEN", ObsKnown(x.focalMm) ? x.focalMm : r.focalLengthMm, 1, "mm");
     if (r.roiX >= 0) add(CardInt("XORGSUBF", r.roiX, "ROI start, px"));
     if (r.roiY >= 0) add(CardInt("YORGSUBF", r.roiY, "ROI start, px"));
 

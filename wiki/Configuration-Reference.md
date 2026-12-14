@@ -190,6 +190,25 @@ T-Adapter for 8" SCT (part #93644) replaces the stock visual back. Leave
 stands, and because an SCT's focal length also moves with focus. Typing a
 guessed focal length gains nothing over the nominal one.
 
+**Set once per train (2026-12-14).** The focal length in use is your own
+figure if you gave one, else the one set for this train, else nominal. The
+train is `TelescopeName`, `TrainOptics` (the adapter and anything else
+between scope and camera, default `Celestron T-adapter`), the camera and
+its pixel size, `FocalReducer` and `ADCFitted`. With nothing set for the
+train, the app measures Jupiter's width in the newest earlier night's
+recordings made with it and uses that figure only when it rules nominal out
+by more than two of its uncertainties. The decision is written once and then
+left alone until the train changes or you press **Measure again** in SETUP.
+
+| Key | Meaning |
+|-----|---------|
+| `TrainOptics` | What sits between the telescope and the camera besides a reducer, Barlow or ADC. Part of the train. |
+| `FocalLengthOverrideMm` | Your own focal length in mm; wins over everything. 0 = none. |
+| `FocalLengthSetTrain` | The train the focal length was set for. Written by the app. |
+| `FocalLengthSetAdopted` | 1 when the measured figure is in use, 0 when nominal was kept. Written by the app. |
+| `FocalLengthSetMeasuredMm` / `FocalLengthSetSigmaMm` | What was measured, with its uncertainty; 0 when nothing could be. Written by the app. |
+| `FocalLengthSetWhen` / `FocalLengthSetFrom` | The recordings it came from. Written by the app. |
+
 ### The three values that bias results and cannot be detected
 
 Since Phase 77 these report themselves rather than sitting silent:

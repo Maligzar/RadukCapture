@@ -14,18 +14,20 @@
 //  write it from agreeing solves) overrides the nominal one when set.
 //  The field of view follows from the scale and the sensor.
 //
-//  2026-12-14, auto focal length: an SCT's focal length moves with back
+//  2026-12-14, the focal length is set once per optical train (the
+//  owner's design: "set focal length and leave it to avoid unintended
+//  consequences ... it should never change until more is added to the
+//  train like a Barlow or adc"). An SCT's focal length moves with back
 //  focus, so 2032 mm is the design figure, not this train's. The working
 //  focal length is, in this order:
-//    1. the owner's own figure (FocalLengthOverrideMm), which stands until
-//       he clears it;
-//    2. one implied by a plate scale measured on the sky;
-//    3. one measured on Jupiter's disc (DiscFocalLength.h), when it is
-//       good to 1% and was measured with the same reducer or Barlow;
-//    4. the nominal FocalLengthMm x FocalReducer.
-//  The scale, the field, the focal ratio (and with it the autofocus zone)
-//  and the records all follow the working figure; FocalLine() says which
-//  one it is, so it is never in use without being shown.
+//    1. the owner's own figure (FocalLengthOverrideMm), until he clears it;
+//    2. the one set for this train from a previous session's Jupiter SERs
+//       (FocalLengthCalibration.h), when that measurement differed from
+//       nominal by more than its own uncertainty allows;
+//    3. the nominal FocalLengthMm x FocalReducer.
+//  It is set once and then left: a new measurement is taken only when the
+//  train's key (telescope, camera, adapter and other optics, reducer or
+//  Barlow, ADC) changes. FocalLine() says which figure is in use.
 //
 //  The camera's description is remembered in rig.ini, so start-up and the
 //  emulator have figures with no camera connected. Its first-run default
@@ -51,61 +53,46 @@ struct ImagingTrain {
     double measuredArcsecPx = 0.0; // rig.ini PlateScaleMeasuredArcsecPx; 0 = not measured
 
     // 2026-12-14: the working focal length (see the top).
+    std::string trainKey;          // this train, from RigConfig::TrainKey()
     double overrideFocalMm = 0.0;  // rig.ini FocalLengthOverrideMm; 0 = none
-    double discFocalMm = 0.0;      // rig.ini FocalLengthMeasuredMm; 0 = not measured
-    double discSigmaMm = 0.0;      // FocalLengthMeasuredSigmaMm, 1 sigma
-    double discReducer = 1.0;      // FocalLengthMeasuredReducer: the reducer it was measured with
-    std::string discUtc;           // FocalLengthMeasuredUtc, "2026-12-12 10:36 UTC"
-    std::string discFrom;          // FocalLengthMeasuredFrom, the SER's file name
+    // The focal length set for a train (rig.ini FocalLengthSet*).
+    std::string setKey;            // the train it was set for; empty = never set
+    bool   setAdopted = false;     // true: the measurement is used; false: nominal was kept
+    double setMeasuredMm = 0.0;    // what was measured, 0 = nothing could be
+    double setSigmaMm = 0.0;       // its 1 sigma
+    std::string setWhen;           // "2026-12-12 10:36 UTC", the runs' middle
+    std::string setFrom;           // "3 Jupiter SERs from 2026-12-12"
 
-    enum class FocalFrom { Override, PlateSolve, Jupiter, Nominal, Unknown };
+    enum class FocalFrom { Override, Measured, Nominal, Unknown };
 
-    static constexpr double kDiscMaxRelSigma = 0.01;   // a disc measurement is used when good to 1%
-    static constexpr double kFlagPct = 3.0;            // and flagged when it is this far from nominal
+    static constexpr double kFlagPct = 3.0;   // a figure this far from nominal is flagged
 
     double NominalFocalMm() const { return focalMm * (reducer > 0 ? reducer : 1.0); }
 
-    // Why the Jupiter measurement is not in use, or empty when it can be.
-    std::string DiscUnusedWhy() const {
-        if (!(discFocalMm > 0)) return "not measured";
-        if (!(discSigmaMm > 0) || discSigmaMm > kDiscMaxRelSigma * discFocalMm) {
-            char b[96];
-            snprintf(b, sizeof(b), "too uncertain (+/- %.0f mm, more than 1%%)", discSigmaMm);
-            return b;
-        }
-        const double r = reducer > 0 ? reducer : 1.0, dr = discReducer > 0 ? discReducer : 1.0;
-        if (std::fabs(r / dr - 1.0) > 0.01) {
-            char b[96];
-            snprintf(b, sizeof(b), "measured with reducer %.2f, the rig now has %.2f", dr, r);
-            return b;
-        }
-        return {};
-    }
-    bool DiscUsable() const { return DiscUnusedWhy().empty(); }
+    bool SetForThisTrain() const { return !setKey.empty() && setKey == trainKey; }
+    // No focal length has been set for this train yet.
+    bool CalibrationDue() const { return !SetForThisTrain(); }
 
     FocalFrom FocalSource() const {
         if (overrideFocalMm > 0) return FocalFrom::Override;
-        if (measuredArcsecPx > 0 && pixelUm > 0) return FocalFrom::PlateSolve;
-        if (DiscUsable()) return FocalFrom::Jupiter;
+        if (SetForThisTrain() && setAdopted && setMeasuredMm > 0) return FocalFrom::Measured;
         return NominalFocalMm() > 0 ? FocalFrom::Nominal : FocalFrom::Unknown;
     }
     // The working focal length, mm.
     double EffectiveFocalMm() const {
         switch (FocalSource()) {
-            case FocalFrom::Override:   return overrideFocalMm;
-            case FocalFrom::PlateSolve: return 206.264806 * pixelUm / measuredArcsecPx;
-            case FocalFrom::Jupiter:    return discFocalMm;
-            default:                    return NominalFocalMm();
+            case FocalFrom::Override: return overrideFocalMm;
+            case FocalFrom::Measured: return setMeasuredMm;
+            default:                  return NominalFocalMm();
         }
     }
-    // A word for the log: which focal length a calculation used.
+    // A word for the log and the records: which focal length is in use.
     const char* FocalSourceWord() const {
         switch (FocalSource()) {
-            case FocalFrom::Override:   return "your setting";
-            case FocalFrom::PlateSolve: return "plate solve";
-            case FocalFrom::Jupiter:    return "measured on Jupiter";
-            case FocalFrom::Nominal:    return "nominal";
-            default:                    return "unknown";
+            case FocalFrom::Override: return "your setting";
+            case FocalFrom::Measured: return "measured on Jupiter";
+            case FocalFrom::Nominal:  return "nominal";
+            default:                  return "unknown";
         }
     }
     // Percent from nominal, signed; 0 when either is missing.
@@ -113,28 +100,33 @@ struct ImagingTrain {
         const double n = NominalFocalMm();
         return (n > 0 && f > 0) ? 100.0 * (f / n - 1.0) : 0.0;
     }
-    // The line the rig dialog and the log show:
-    // "2071 mm, measured on Jupiter 2026-12-12 10:36 UTC, +/- 9 mm (nominal 2032 mm, +1.9%)"
+    // The figure in use, and where it came from, in one line:
+    //   "2086 mm, measured on Jupiter (3 Jupiter SERs from 2026-12-12), +/- 20 mm; nominal 2032 mm, +2.7%"
+    //   "2032 mm, nominal; Jupiter measured 2086 +/- 60 mm (3 Jupiter SERs from 2026-12-12), not enough to tell them apart"
+    //   "2032 mm, nominal; set from the next Jupiter session with this train"
     std::string FocalLine() const {
         const double f = EffectiveFocalMm();
         if (!(f > 0)) return "unknown";
-        char b[320];
+        char b[400];
         const double pct = PctFromNominal(f);
-        const char* flag = std::fabs(pct) > kFlagPct ? "; CHECK IT" : "";
+        const char* flag = std::fabs(pct) > kFlagPct ? " CHECK IT." : "";
+        const std::string from = setFrom.empty() ? std::string("a previous session") : setFrom;
         switch (FocalSource()) {
             case FocalFrom::Override:
-                snprintf(b, sizeof(b), "%.0f mm, your setting (nominal %.0f mm, %+.1f%%%s)", f, NominalFocalMm(), pct, flag);
+                snprintf(b, sizeof(b), "%.0f mm, your setting; nominal %.0f mm, %+.1f%%.%s", f, NominalFocalMm(), pct, flag);
                 break;
-            case FocalFrom::PlateSolve:
-                snprintf(b, sizeof(b), "%.0f mm, from the plate scale measured on the sky (nominal %.0f mm, %+.1f%%%s)",
-                         f, NominalFocalMm(), pct, flag);
-                break;
-            case FocalFrom::Jupiter:
-                snprintf(b, sizeof(b), "%.0f mm +/- %.0f, measured on Jupiter %s (nominal %.0f mm, %+.1f%%%s)",
-                         f, discSigmaMm, discUtc.empty() ? "" : discUtc.c_str(), NominalFocalMm(), pct, flag);
+            case FocalFrom::Measured:
+                snprintf(b, sizeof(b), "%.0f mm, measured on Jupiter (%s), +/- %.0f mm; nominal %.0f mm, %+.1f%%.%s",
+                         f, from.c_str(), setSigmaMm, NominalFocalMm(), pct, flag);
                 break;
             default:
-                snprintf(b, sizeof(b), "%.0f mm, nominal (not measured yet)", f);
+                if (SetForThisTrain() && setMeasuredMm > 0)
+                    snprintf(b, sizeof(b), "%.0f mm, nominal; Jupiter measured %.0f +/- %.0f mm (%s), not enough to tell them apart.",
+                             f, setMeasuredMm, setSigmaMm, from.c_str());
+                else if (SetForThisTrain())
+                    snprintf(b, sizeof(b), "%.0f mm, nominal; %s could not be measured.", f, from.c_str());
+                else
+                    snprintf(b, sizeof(b), "%.0f mm, nominal; to be set from the next Jupiter session with this train.", f);
         }
         return b;
     }
@@ -144,16 +136,17 @@ struct ImagingTrain {
         const double f = NominalFocalMm();
         return (pixelUm > 0 && f > 0) ? 206.264806 * pixelUm / f : 0.0;
     }
+    // A plate scale measured on the sky still wins (it measures the scale
+    // itself); otherwise the scale follows the working focal length.
     double ArcsecPx() const {
-        if (overrideFocalMm > 0) return pixelUm > 0 ? 206.264806 * pixelUm / overrideFocalMm : 0.0;
         if (measuredArcsecPx > 0) return measuredArcsecPx;
         const double f = EffectiveFocalMm();
         return (pixelUm > 0 && f > 0) ? 206.264806 * pixelUm / f : 0.0;
     }
     const char* ScaleSource() const {
-        if (overrideFocalMm > 0 && pixelUm > 0) return "from your focal length setting";
         if (measuredArcsecPx > 0) return "measured";
-        if (FocalSource() == FocalFrom::Jupiter && pixelUm > 0) return "from the focal length measured on Jupiter";
+        if (pixelUm > 0 && FocalSource() == FocalFrom::Override) return "from your focal length";
+        if (pixelUm > 0 && FocalSource() == FocalFrom::Measured) return "from the focal length measured on Jupiter";
         return NominalArcsecPx() > 0 ? "derived from the camera and focal length" : "unknown";
     }
 
