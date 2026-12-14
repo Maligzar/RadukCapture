@@ -1961,7 +1961,8 @@ the bench already showed, so the night only has to confirm it. The plan is
     say why. If a run you judge good reads poor, or the other way round,
     say which and send `focus_history.jsonl` and the log's `[AF] Run fit`
     lines: the 0.8 threshold was chosen on recorded and synthetic sweeps,
-    not on a night with the 8SE.
+    not on a night with the 8SE. (The owner has seen the window itself on
+    a Windows build, 2026-12-14; what is left is runs from a real night.)
 103. **Yellow where you focused, green where you recorded** (162h, added
     2026-12-13, not yet tested on the gear). With the site set and the
     mount aligned, open the Moon map (`Y`), GOTO a section near the middle
@@ -2011,6 +2012,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     after a plate solve, at your usual window size and full screen
     (`F11`). (4) `U` hides it. If anything overlaps or reads wrong,
     send a screenshot.
+106. **The focus line under the top-left figures** (phase 174.8, added
+    2026-12-14, not yet seen on the gear). With the camera running for
+    half an hour or more and at least one autofocus run: (1) the small
+    line under the four focus lines has the same shape as the FOCUS lane
+    in `Shift+T`, with a tick where each run was, amber for one not
+    trusted. (2) The numbers beside it match that lane's top and bottom.
+    (3) It covers neither the direction rose nor the histogram panel at
+    your usual window size and full screen (`F11`), and in a small
+    window it is gone while the four lines stay. (4) `U` hides it. Send
+    a screenshot either way.
 107. **The focal length, set once per train** (added 2026-12-14, not
     yet run in the app). (1) Start RadukCapture with the capture folder
     that holds a night of Jupiter recordings (Dec 12's will do). Within a

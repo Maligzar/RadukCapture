@@ -18,8 +18,12 @@
 //  run on record for this rig and train when it is under 12 hours old,
 //  so a restart does not lose it. Each line has a short form for a
 //  narrow window. Pure: built from copies, tested by tests/focus_hud.cpp.
+//
+//  Phase 174.8 adds the window's FOCUS line under the four lines: the
+//  focuser's position through the night with the AF and K marks.
 // ============================================================
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cwchar>
@@ -40,9 +44,79 @@ struct Line {
     Tone tone = Tone::Text;
 };
 
+// Phase 174.8: the window's FOCUS lane, small. The owner, 2026-12-14:
+// "The UI update to include a focus graph line we have in the panel is
+// important." The same line from the same history: the focuser's position
+// on a time axis of what has been collected (at least 15 minutes), its
+// range never narrower than 200 steps, and each autofocus run (AF) and
+// keeper move (K) marked where it happened. Points are 0..1 on both axes,
+// y up; a NaN y is a gap, drawn as one.
+enum class MarkTone { AfGood, AfPoor, Keep };
+struct GraphMark {
+    float x = 0.0f;
+    MarkTone tone = MarkTone::AfGood;
+};
+struct Graph {
+    std::vector<float> x, y;
+    std::vector<GraphMark> marks;
+    double lo = NAN, hi = NAN;        // steps, bottom and top of the lane
+    int64_t spanMs = 0;               // the time axis
+    bool Valid() const {
+        size_t finite = 0;
+        for (float v : y) if (std::isfinite(v)) ++finite;
+        return finite >= 2 && std::isfinite(lo) && std::isfinite(hi) && hi > lo;
+    }
+};
+
 struct Readout {
     std::vector<Line> lines;   // empty: nothing to show yet
+    Graph graph;               // 174.8: !Valid() until two points of focus
 };
+
+// At most maxPts points, picked as the window's lane picks them (every
+// stride-th point, so a gap stays a gap).
+inline Graph BuildGraph(const focusenv::History& hist, size_t maxPts = 200) {
+    Graph g;
+    const auto& pts = hist.Points();
+    if (pts.size() < 2 || maxPts < 2) return g;
+    const int64_t t0 = pts.front().unixMs;
+    const int64_t t1 = (std::max)(pts.back().unixMs, t0 + (int64_t)15 * 60000);
+    std::vector<double> v;
+    for (const auto& p : pts) v.push_back(p.focPos);
+    for (const auto& m : hist.Markers()) { v.push_back(m.from); v.push_back(m.to); }
+    const focusenv::Range r = focusenv::RangeOf(v, 200.0);
+    if (!r.Valid()) return g;
+    g.lo = r.lo; g.hi = r.hi; g.spanMs = t1 - t0;
+    const size_t stride = (std::max)((size_t)1, (pts.size() + maxPts - 1) / maxPts);
+    auto X = [&](int64_t t) { return (float)((double)(t - t0) / (double)(t1 - t0)); };
+    for (size_t i = 0; i < pts.size(); i += stride) {
+        g.x.push_back(X(pts[i].unixMs));
+        g.y.push_back(std::isfinite(pts[i].focPos) ? (float)((pts[i].focPos - r.lo) / (r.hi - r.lo)) : NAN);
+    }
+    // The newest point always, so the line ends at now.
+    if ((pts.size() - 1) % stride) {
+        g.x.push_back(X(pts.back().unixMs));
+        g.y.push_back(std::isfinite(pts.back().focPos) ? (float)((pts.back().focPos - r.lo) / (r.hi - r.lo)) : NAN);
+    }
+    for (const auto& m : hist.Markers()) {
+        if (m.unixMs < t0 || m.unixMs > t1) continue;
+        GraphMark gm;
+        gm.x = X(m.unixMs);
+        gm.tone = m.kind == focusenv::MarkKind::Keep ? MarkTone::Keep
+                : m.ok ? MarkTone::AfGood : MarkTone::AfPoor;
+        g.marks.push_back(gm);
+    }
+    return g;
+}
+
+// "last 2.4 h", "last 25 min" for the axis.
+inline std::wstring SpanText(int64_t spanMs) {
+    wchar_t b[40];
+    const int64_t s = spanMs / 1000;
+    if (s < 90 * 60) std::swprintf(b, 40, L"last %lld min", (long long)((s + 30) / 60));
+    else std::swprintf(b, 40, L"last %.1f h", s / 3600.0);
+    return b;
+}
 
 inline std::wstring AgeText(int64_t ageS) {
     wchar_t b[48];
@@ -147,6 +221,7 @@ inline Readout Build(const focusenv::History& hist, const focustemp::Fit* fit,
         if (l.tone == Tone::Warn) { l.text += L"   DEW RISK"; l.shortText += L"   DEW"; }
         r.lines.push_back(l);
     }
+    r.graph = BuildGraph(hist);
     return r;
 }
 

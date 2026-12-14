@@ -161,7 +161,8 @@ public:
         if (IsVisible()) InvalidateRect(m_hwnd, nullptr, FALSE);
     }
 
-    // Phase 174.7: the window in four lines, for the main view's HUD.
+    // Phase 174.7: the window in four lines, for the main view's HUD;
+    // 174.8: and its FOCUS line, from the same history under the same lock.
     core::focushud::Readout Hud(int64_t nowUnix) {
         std::lock_guard<std::mutex> lk(m_mx);
         return core::focushud::Build(m_hist, m_hasFit ? &m_fit : nullptr,
