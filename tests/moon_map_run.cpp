@@ -477,6 +477,111 @@ int main() {
         Check(n.c.Clear("NW-A1") && !fs::exists(want), "CLEAR takes the picture with the capture");
     }
 
+    printf("\n13. Focused is yellow, recorded is green, and a map comes back from the files (162h)\n");
+    {
+        Night n(dir, true);
+        std::string why;
+        Check(n.c.NewProject("Footprints", 5, why), "a 5-a-side map", why);
+        const auto rig = raduk::sky::FrameFov(3840, 2160, 0.203);
+        auto at = [&](const std::string& id, const raduk::sky::FieldOfView& fov) {
+            const auto* s = n.c.Active().Find(id);
+            const auto v = raduk::sky::LunarViewAt(n.jd, raduk::sky::LunarObserver{});
+            const auto p = raduk::sky::LunarSpotAt(v, s->latDeg, s->lonDeg);
+            return raduk::sky::FootprintAt(n.jd, raduk::sky::LunarObserver{}, p.raHours, p.decDeg, fov, 0.203);
+        };
+        // Two sections near the middle, far apart from each other.
+        std::string a, b;
+        for (const auto& s : n.c.Active().Sections()) {
+            const double r = std::hypot(s.aimX, s.aimY);
+            if (r > 0.5) continue;
+            if (a.empty() && s.aimX > 0.1 && s.aimY > 0.1) a = s.id;
+            if (b.empty() && s.aimX < -0.1 && s.aimY < -0.1) b = s.id;
+        }
+        Check(!a.empty() && !b.empty(), "two sections to point at", a + " " + b);
+
+        const auto fa = at(a, rig);
+        Check(n.c.NoteFocus(fa) && n.c.Active().IsFocused(a) && !n.c.Active().IsCaptured(a),
+              "focused on a section: it is focused, not captured");
+        Check(!n.c.Active().IsFocused(b), "the far side of the disc is not");
+        n.jd += 20.0 / 86400.0;
+        auto fa2 = at(a, rig);
+        n.c.NoteFocus(fa2);
+        Check(n.c.Active().Focus().size() == 1, "focusing again in the same place is one mark, not two");
+        n.c.NoteFocus(at(b, rig));
+        Check(n.c.Active().Focus().size() == 2 && n.c.Active().IsFocused(b), "somewhere else is a second");
+        {
+            Night again(dir, false);
+            Check(again.c.Active().Focus().size() == 2 && again.c.Active().IsFocused(a) && again.c.Active().IsFocused(b),
+                  "the focus marks are kept in the project file");
+        }
+
+        const std::string fileA = (dir / "caps" / "moon_a.ser").string();
+        const size_t tilesBefore = n.tiles.size();
+        const auto got = n.c.NoteRecording(fa, fileA, 500);
+        bool hasA = false;
+        for (const auto& id : got) if (id == a) hasA = true;
+        Check(hasA && n.c.Active().IsCaptured(a), "a recording there credits the section: green", std::to_string(got.size()));
+        Check(n.tiles.size() == tilesBefore + got.size(), "and asks for its tile");
+        Check(n.c.Active().Covers().size() == 1 && n.c.Active().IsCovered(a), "its footprint is kept");
+        Check(n.c.NoteRecording(fa, fileA, 500).empty() && n.c.Active().CaptureCount(a) == 1,
+              "the same recording twice is credited once");
+        Check(n.c.Mark(a, fileA, 500) && n.c.Active().CaptureCount(a) == 1, "and once when MARK files it too");
+
+        const auto wide = at(b, raduk::sky::FieldOfView{60.0, 40.0});
+        Check(n.c.NoteRecording(wide, (dir / "caps" / "wide.ser").string(), 100).empty() && !n.c.Active().IsCaptured(b),
+              "a whole-disc frame credits nothing");
+        auto filed = wide;
+        filed.section = b;
+        const auto gotB = n.c.NoteRecording(filed, (dir / "caps" / "filed.ser").string(), 100);
+        Check(gotB.size() == 1 && gotB[0] == b, "unless it was filed under a section, which it then credits");
+        Check(n.c.Active().Covers().size() == 3, "every recording's footprint is kept", std::to_string(n.c.Active().Covers().size()));
+        Check(n.c.Clear(b) && n.c.Active().Covers().size() == 2, "CLEAR takes the footprint of a recording no other section holds");
+        Check(n.c.Active().IsFocused(b), "and the focus mark stays");
+
+        // A map back from the files.
+        const fs::path caps = dir / "night1";
+        fs::create_directories(caps / "sub");
+        int wrote = 0;
+        for (const std::string& id : {a, b}) {
+            raduk::core::ObservationRecord r;
+            r.file = "Moon_" + id + ".ser";
+            r.target = "Moon";
+            r.frameType = "Light";
+            r.frames = 600;
+            r.moonFootprint = raduk::sky::FootprintLines(at(id, rig));
+            std::ofstream f(caps / (wrote ? "sub" : ".") / ("Moon_" + id + "_observation.txt"));
+            f << raduk::core::SerializeObservation(r);
+            ++wrote;
+        }
+        {
+            raduk::core::ObservationRecord j;
+            j.file = "Jupiter.ser"; j.target = "Jupiter"; j.frames = 9000;
+            std::ofstream f(caps / "Jupiter_observation.txt");
+            f << raduk::core::SerializeObservation(j);
+        }
+        const std::string activeName = n.c.Active().Name();
+        const int activeCaptured = n.c.Active().Captured();
+        MoonMapController::RebuildResult res;
+        Check(n.c.Rebuild(caps.string(), 5, "Rebuilt test", res, why), "REBUILD reads the folder", why);
+        Check(res.files == 3 && res.footprints == 2, "three observation files, two with a footprint",
+              std::to_string(res.files) + "/" + std::to_string(res.footprints));
+        Check(n.c.ViewingArchive() && n.c.Shown().Name() == "Rebuilt test" && n.c.Shown().IsCaptured(a) &&
+              n.c.Shown().IsCaptured(b), "the rebuilt map is shown, with both sections green");
+        Check(n.c.Active().Name() == activeName && n.c.Active().Captured() == activeCaptured,
+              "and the active map is as it was");
+        bool sawFile = false;
+        for (const auto& c : n.c.Shown().Captures())
+            if (c.section == a && c.frames == 600 && fs::path(c.file).filename() == "Moon_" + a + ".ser") sawFile = true;
+        Check(sawFile, "each capture names its SER and frame count");
+        Check(fs::exists(dir / "Rebuilt_test.moonmap"), "and it is saved as a project");
+        n.c.ViewActive();
+        Check(n.c.Rebuild(caps.string(), 5, "Rebuilt test", res, why) && fs::exists(dir / "Rebuilt_test_2.moonmap"),
+              "a second rebuild does not write over the first", why);
+        const fs::path empty = dir / "empty";
+        fs::create_directories(empty);
+        Check(!n.c.Rebuild(empty.string(), 5, "Nothing", res, why), "a folder with no footprints makes no map", why);
+    }
+
     std::error_code ec;
     fs::remove_all(dir, ec);
     printf("\n%s\n", g_fail == 0 ? "ALL PASSED" : "FAILURES");

@@ -36,7 +36,7 @@ inline constexpr Row kRows[] = {
     {"180", "What is proven, by evidence: the generated feature table, and REPORT confirmations", "Emulator-tested", true},
     {"178", "One look, and nothing clipped (UI cleanup)", "Emulator-tested", false},
     {"163", "A night plan for planets and stars", "Emulator-tested", false},
-    {"162", "The Moon map: by quadrant and section, over many nights", "Emulator-tested", false},
+    {"162", "The Moon map: by quadrant and section, over many nights", "Emulator-tested", true},
     {"157", "Reliability qualification", "Emulator-tested", false},
     {"154", "The hand-written network code", "Emulator-tested", false},
     {"146", "The real camera's throughput, measured indoors", "Emulator-tested", true},

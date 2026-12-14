@@ -1930,7 +1930,21 @@ the bench already showed, so the night only has to confirm it. The plan is
     say which and send `focus_history.jsonl` and the log's `[AF] Run fit`
     lines: the 0.8 threshold was chosen on recorded and synthetic sweeps,
     not on a night with the 8SE.
-103. **Closing and crashing mid-recording keep the night** (added
+103. **Yellow where you focused, green where you recorded** (162h, added
+    2026-12-13, not yet tested on the gear). With the site set and the
+    mount aligned, open the Moon map (`Y`), GOTO a section near the middle
+    of the lit part and focus there (by hand or AUTO FOCUS). A yellow ring
+    should appear on that part of the map within a couple of seconds:
+    compare it with where the frame really is in the picture. Record a
+    short run. The ring turns green and the section fills green when the
+    frame held it whole. Open the recording's `_observation.txt` and read
+    `moon_centre_lat_deg` / `moon_centre_lon_deg`: look that place up in an
+    atlas and check it is on the screen. The distance between the two is
+    the mount's pointing error, which these lines carry as they are
+    (`moon_pointing_source = mount`). Then press REBUILD: a new map named
+    `Rebuilt <date>` shows in the archive with the same green. Send the
+    log: the `[MOONMAP] focused at`, `recording at` and `rebuilt` lines.
+104. **Closing and crashing mid-recording keep the night** (added
     2026-12-13, roadmap item 1; proven on the bench and in the emulator
     app, not yet on the real camera). Indoors is fine, hardware build, any
     target, about ten minutes in all.

@@ -24,12 +24,16 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <sstream>
+#include <cmath>
 #include <string>
 #include <system_error>
 #include <vector>
 
 #include "../core/MoonMapProject.h"
+#include "../core/ObservationRecord.h"
 #include "../core/MoonMapRunner.h"
+#include "../sky/LunarFootprint.h"
 #include "../sky/MoonMap.h"
 #include "UiSink.h"
 
@@ -293,6 +297,131 @@ public:
         return true;
     }
 
+    // ── Footprints (phase 162h) ───────────────────────────────
+    // The owner focused with the scope on this part of the Moon: the
+    // sections under it light yellow until something captures them.
+    // Always the ACTIVE project, whatever is on screen.
+    bool NoteFocus(const raduk::sky::LunarFootprint& f) {
+        if (!m_project.Valid() || !f.valid || !f.onDisc) return false;
+        const size_t before = m_project.Focus().size();
+        m_project.AddFocus(raduk::core::MoonMapFootprint::From(f, std::string(), 0));
+        if (m_project.Focus().size() != before) {
+            Line("[MOONMAP] focused at " + raduk::sky::DescribeFootprint(f) + "\n");
+            SaveQuiet();
+        } else if (Jd() - m_focusSavedJd > 30.0 / 86400.0) {
+            SaveQuiet();           // the same focus, moved: on disk every half minute
+        }
+        Changed();
+        return true;
+    }
+
+    // A recording ended with the scope here. Its footprint is kept, and
+    // every section it holds whole is credited (green), as is the section
+    // it was filed under. Returns the sections newly credited.
+    std::vector<std::string> NoteRecording(const raduk::sky::LunarFootprint& f, const std::string& file,
+                                           uint32_t frames) {
+        std::vector<std::string> got;
+        if (!m_project.Valid() || !f.valid) return got;
+        int w = 0, h = 0;
+        if (m_hooks.frameSize) m_hooks.frameSize(w, h);
+        got = m_project.AddRecording(f, file, frames, w, h);
+        std::string list;
+        for (const auto& id : got) list += (list.empty() ? "" : ", ") + id;
+        Line("[MOONMAP] recording at " + raduk::sky::DescribeFootprint(f) +
+             (got.empty() ? std::string(": no further section held whole") : ": credited " + list) +
+             ": " + m_project.Summary() + "\n");
+        for (const auto& id : got) WantTile(id, file);
+        Saved();
+        return got;
+    }
+
+    // ── Rebuild (phase 162h) ──────────────────────────────────
+    // A map put back together from the moon_* lines in the observation
+    // files under a folder: every recording that has a footprint, on a
+    // grid of perSide. It is saved as a new project in the archive and
+    // shown; the active project is not touched. False with a reason.
+    struct RebuildResult { int files = 0, footprints = 0, credited = 0; std::string name; };
+    bool Rebuild(const std::string& scanDir, int perSide, const std::string& name, RebuildResult& out,
+                 std::string& why) {
+        out = RebuildResult{};
+        if (runner.Running()) { why = "a map run is going"; return false; }
+        if (perSide < raduk::sky::MOONMAP_MIN_SIDE || perSide > raduk::sky::MOONMAP_MAX_SIDE) {
+            why = "no section size";
+            return false;
+        }
+        Project p;
+        p.Init(name, perSide, Jd());
+        std::error_code ec;
+        std::filesystem::recursive_directory_iterator it(scanDir, std::filesystem::directory_options::skip_permission_denied, ec);
+        if (ec) { why = "could not read " + scanDir; return false; }
+        static const std::string kSuffix = "_observation.txt";
+        struct Found { double jd; std::string file; raduk::sky::LunarFootprint f; uint32_t frames; int w, h; };
+        std::vector<Found> found;
+        for (; it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+            if (ec) break;
+            if (!it->is_regular_file(ec)) continue;
+            const std::string fn = it->path().filename().string();
+            if (fn.size() <= kSuffix.size() || fn.compare(fn.size() - kSuffix.size(), kSuffix.size(), kSuffix) != 0)
+                continue;
+            ++out.files;
+            std::ifstream in(it->path(), std::ios::binary);
+            std::stringstream ss;
+            ss << in.rdbuf();
+            const std::string text = ss.str();
+            raduk::sky::LunarFootprint f;
+            if (!raduk::sky::ParseFootprintLines(text, f)) continue;
+            Found x{f.jdUt, std::string(), f, 0, 0, 0};
+            raduk::core::ObservationRecord r;
+            const std::string base = fn.substr(0, fn.size() - kSuffix.size());
+            if (raduk::core::ParseObservation(text, r)) {
+                x.frames = r.frames > 0 ? (uint32_t)r.frames : 0;
+                x.file = (it->path().parent_path() / (r.file.empty() ? base + ".ser" : r.file)).string();
+            } else {
+                x.file = (it->path().parent_path() / (base + ".ser")).string();
+            }
+            if (f.plateScaleArcsecPx > 0.0) {
+                x.w = (int)std::lround(f.frameWArcmin * 60.0 / f.plateScaleArcsecPx);
+                x.h = (int)std::lround(f.frameHArcmin * 60.0 / f.plateScaleArcsecPx);
+            }
+            found.push_back(x);
+        }
+        std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) { return a.jd < b.jd; });
+        for (const auto& x : found) {
+            ++out.footprints;
+            out.credited += (int)p.AddRecording(x.f, x.file, x.frames, x.w, x.h).size();
+        }
+        if (out.footprints == 0) {
+            why = std::to_string(out.files) + " observation files, none with a Moon footprint";
+            return false;
+        }
+        std::string path = PathFor(name);
+        for (int n = 2; std::filesystem::exists(path, ec) && n < 100; ++n) path = PathFor(name + " " + std::to_string(n));
+        if (!p.Save(path)) { why = "could not write " + path; return false; }
+        out.name = name;
+        // Into the archive, in its place by date, and on screen.
+        m_files.push_back(path);
+        const std::string active = (m_at >= 0 && m_at < (int)m_files.size() - 1) ? m_files[(size_t)m_at] : std::string();
+        m_at = -1;
+        for (size_t i = 0; i < m_files.size(); ++i) if (m_files[i] == active) m_at = (int)i;
+        if (m_at < 0 && !m_project.Valid()) {
+            // Nothing was active: the rebuilt map is the active one.
+            m_at = (int)m_files.size() - 1;
+            m_project = p;
+            WriteActiveName();
+            RefreshSky();
+        } else {
+            m_archived = p;
+            m_viewing = (int)m_files.size() - 1;
+        }
+        m_selected.clear();
+        char b[200];
+        std::snprintf(b, sizeof(b), "[MOONMAP] rebuilt '%s' from %d footprints in %d observation files: ",
+                      name.c_str(), out.footprints, out.files);
+        Line(std::string(b) + p.Summary() + "\n");
+        Changed();
+        return true;
+    }
+
     // Slew to one section, outside a run. False with a reason.
     bool GoTo(const std::string& id, std::string& why) {
         const int i = IndexOf(id);
@@ -436,11 +565,11 @@ public:
 
     // Where the stitcher's list goes: beside the project file.
     std::string ManifestPath() const {
-        return m_dir + "\\" + Project::SafeName(m_project.Name()) + "_mosaic.txt";
+        return Join(m_dir, Project::SafeName(m_project.Name()) + "_mosaic.txt");
     }
     // Where a project's recordings go, under the output folder.
     std::string CaptureDir(const std::string& outputDir) const {
-        return outputDir + "\\MoonMap_" + Project::SafeName(m_project.Name());
+        return Join(outputDir, "MoonMap_" + Project::SafeName(m_project.Name()));
     }
     // "Moon_NE-A1_": the section is in the file's name.
     static std::string PrefixFor(const std::string& section) { return "Moon_" + section + "_"; }
@@ -449,7 +578,7 @@ public:
     // moonmaps\<project>\tiles\<section>.png. Found by name, so the
     // project file needs nothing new and an older app is not upset.
     std::string TilePath(const Project& p, const std::string& section) const {
-        return m_dir + "\\" + Project::SafeName(p.Name()) + "\\tiles\\" + section + ".png";
+        return Join(Join(Join(m_dir, Project::SafeName(p.Name())), "tiles"), section + ".png");
     }
 
 private:
@@ -474,8 +603,17 @@ private:
         Changed();
     }
 
+    // Save without the completion checks: a focus mark changes nothing
+    // a stitcher reads.
+    void SaveQuiet() {
+        m_focusSavedJd = Jd();
+        if (!m_files.empty() && m_at >= 0 && !m_project.Save(m_files[(size_t)m_at]))
+            Line("[MOONMAP] could not save " + m_files[(size_t)m_at] + "\n");
+    }
+
     // Save, and when that completes the map, write the stitcher's list.
     void Saved() {
+        m_focusSavedJd = Jd();
         if (!m_files.empty() && m_at >= 0 && !m_project.Save(m_files[(size_t)m_at]))
             Line("[MOONMAP] could not save " + m_files[(size_t)m_at] + "\n");
         if (m_project.Complete()) {
@@ -560,9 +698,14 @@ private:
         return i >= 0 ? m_project.Sections()[(size_t)i].id : std::string();
     }
     std::string PathFor(const std::string& name) const {
-        return m_dir + "\\" + Project::SafeName(name) + Project::kExtension;
+        return Join(m_dir, Project::SafeName(name) + Project::kExtension);
     }
     double Jd() const { return m_hooks.jdNow ? m_hooks.jdNow() : 0.0; }
+    // A folder and a name, with the system's separator (a backslash on
+    // Windows, as before), so the bench test runs the same anywhere.
+    static std::string Join(const std::string& dir, const std::string& name) {
+        return (std::filesystem::path(dir) / name).string();
+    }
 
     void Line(const std::string& s)    { m_ui->Line(s); }
     void Session(const std::string& s) { if (m_hooks.session) m_hooks.session(s); }
@@ -587,6 +730,7 @@ private:
     bool         m_shown = false;
     bool         m_pressing = false;
     bool         m_wasComplete = false;
+    double       m_focusSavedJd = 0.0;    // phase 162h: when a focus mark last went to disk
 };
 
 } // namespace raduk::app

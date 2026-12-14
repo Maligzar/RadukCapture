@@ -9,6 +9,7 @@
 // is one square of it:
 //
 //   green          captured; the project has a recording of it
+//   yellow         focused on, not yet captured (162h)
 //   amber, bright  wanted, and all of it is in sunlight now
 //   amber, faint   wanted, with the terminator across it
 //   dark           wanted, and in darkness or past the limb tonight
@@ -32,6 +33,14 @@
 // albedo map lit by tonight's Sun), and a captured section shows the
 // owner's own picture of it (moonmaps\<project>\tiles). The wheel zooms
 // about the pointer, a drag pans, Home puts it back.
+//
+// Phase 162h: where the scope was is drawn too. A section the owner has
+// focused on lights yellow; a recording's footprint, the circle its frame
+// surely covered, is outlined green, and every section it holds whole
+// turns green. Captured wins over focused. In night vision a focused
+// section carries a ring where a captured one carries a dot. REBUILD in
+// the header puts a map back together from the moon_* lines in the
+// recordings' observation files, as a new project in the archive.
 // ============================================================
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -156,8 +165,10 @@ private:
     static constexpr const char* kButtons[] = {"GOTO", "MARK", "CLEAR", "START"};
     static constexpr int kButtonCount = 4;
     // The header strip: the archive arrows, BACK, and NEW PROJECT.
-    static constexpr const char* kTopButtons[] = {"PREV", "NEXT", "BACK", "NEW"};
-    static constexpr int kTopCount = 4;
+    static constexpr const char* kTopButtons[] = {"PREV", "NEXT", "BACK", "NEW", "REBUILD"};
+    static constexpr int kTopCount = 5;
+    // Phase 162h: focused. A lemon yellow, apart from the amber of "ready".
+    static constexpr uint32_t kFocused = 0xFFF2E94E;
 
     void Send(const std::string& cmd, const std::string& arg) { if (m_command) m_command(cmd, arg); }
 
@@ -224,6 +235,31 @@ private:
         m_brush->SetColor(Theme::Color(argb, alpha));
         m_rt->FillRectangle(r, m_brush);
     }
+    // Phase 162h: a footprint's edge, from the surface onto the disc as
+    // drawn; filled when fill > 0.
+    void DrawFootprint(const raduk::core::MoonMapFootprint& f, uint32_t argb, float fill, float line) {
+        if (f.edge.size() < 3 || !m_factory) return;
+        ID2D1PathGeometry* g = nullptr;
+        if (FAILED(m_factory->CreatePathGeometry(&g)) || !g) return;
+        ID2D1GeometrySink* sink = nullptr;
+        if (SUCCEEDED(g->Open(&sink)) && sink) {
+            for (size_t i = 0; i < f.edge.size(); ++i) {
+                double x = 0.0, y = 0.0;
+                raduk::sky::SelenographicToDisc(f.edge[i].first, f.edge[i].second, x, y);
+                const D2D1_POINT_2F p = D2D1::Point2F(m_cx + (float)x * m_r, m_cy - (float)y * m_r);
+                if (i == 0) sink->BeginFigure(p, D2D1_FIGURE_BEGIN_FILLED);
+                else sink->AddLine(p);
+            }
+            sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink->Close();
+            sink->Release();
+            if (fill > 0.0f) { m_brush->SetColor(Theme::Color(argb, fill)); m_rt->FillGeometry(g, m_brush); }
+            m_brush->SetColor(Theme::Color(argb, line));
+            m_rt->DrawGeometry(g, m_brush, (std::max)(1.5f, m_base * 0.12f));
+        }
+        g->Release();
+    }
+
     void Frame(const D2D1_RECT_F& r, uint32_t argb, float alpha, float width) {
         m_brush->SetColor(Theme::Color(argb, alpha));
         m_rt->DrawRectangle(r, m_brush, width);
@@ -373,7 +409,7 @@ private:
         // ── Header strip: the project, the archive arrows, NEW PROJECT ──
         {
             const float rowTop = top + pad * 0.5f, rowH = lineH * 1.3f;
-            const float sbw = m_base * 2.6f, nbw = m_base * 9.0f, bbw = m_base * 5.0f, gap = pad * 0.4f;
+            const float sbw = m_base * 2.6f, nbw = m_base * 9.0f, bbw = m_base * 5.0f, rbw = m_base * 6.4f, gap = pad * 0.4f;
             float x = (float)m_w - pad;
             for (auto& r : m_top) r = D2D1::RectF(0, 0, 0, 0);
             const bool many = m && m->ProjectCount() > 1;
@@ -387,6 +423,7 @@ private:
                 x -= gap;
             };
             button(3, nbw, L"NEW PROJECT", !running && !archive);
+            button(4, rbw, L"REBUILD", !running);
             if (many) {
                 button(1, sbw, L"\x25B8", !running);
                 // Which map of how many, between the arrows.
@@ -472,6 +509,7 @@ private:
                     if (r.right < m_view.left || r.left > m_view.right || r.bottom < m_view.top || r.top > m_view.bottom)
                         continue;
                     const bool done = P.IsCaptured(secs[i].id);
+                    const bool focused = !done && P.IsFocused(secs[i].id);
                     const bool ready = sky && m->Sky((int)i).Capturable();
                     const bool edge = sky && m->Sky((int)i).visible && m->Sky((int)i).litFraction > 0.0;
                     if (done) {
@@ -482,6 +520,8 @@ private:
                         } else {
                             Fill(r, Theme::ACCENT3, picture ? 0.45f : 0.78f);
                         }
+                    } else if (focused) {
+                        Fill(r, kFocused, picture ? 0.30f : 0.62f);
                     } else if (ready) {
                         Fill(r, Theme::ACCENT2, picture ? 0.16f : 0.55f);
                     } else if (edge && !picture) {
@@ -491,8 +531,16 @@ private:
                     // Over the picture the states are also outlined: green
                     // captured, amber wanted and lit now.
                     if (picture && done)  Frame(r, Theme::ACCENT3, 0.9f, 2.0f);
-                    if (picture && ready && !done) Frame(r, Theme::ACCENT2, 0.9f, 2.0f);
+                    if (picture && focused) Frame(r, kFocused, 0.95f, 2.0f);
+                    if (picture && ready && !done && !focused) Frame(r, Theme::ACCENT2, 0.9f, 2.0f);
                 }
+                // Phase 162h: where the scope was. Each recording's sure
+                // circle in green; the focus marks in yellow, the newest
+                // one filled.
+                for (const auto& f : P.Covers()) DrawFootprint(f, Theme::ACCENT3, 0.0f, 0.85f);
+                const auto& foc = P.Focus();
+                for (size_t k = 0; k < foc.size(); ++k)
+                    DrawFootprint(foc[k], kFocused, k + 1 == foc.size() ? 0.25f : 0.0f, 0.9f);
                 m_rt->PopLayer();
             }
 
@@ -514,6 +562,11 @@ private:
                 if (done) {
                     m_brush->SetColor(Theme::Color(picture ? Theme::ACCENT3 : Theme::BG_VOID, 0.9f));
                     m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(ax, ay - cell * 0.22f), cell * 0.07f, cell * 0.07f), m_brush);
+                } else if (P.IsFocused(secs[i].id)) {
+                    // A ring, so focused and captured differ without hue.
+                    m_brush->SetColor(Theme::Color(picture ? kFocused : Theme::BG_VOID, 0.95f));
+                    m_rt->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(ax, ay - cell * 0.22f), cell * 0.07f, cell * 0.07f),
+                                      m_brush, (std::max)(1.0f, cell * 0.02f));
                 }
                 const uint32_t ink = picture ? Theme::TEXT : (done ? Theme::BG_VOID : Theme::TEXT_DIM);
                 if (cell >= m_base * 2.6f) {
@@ -611,7 +664,8 @@ private:
                     swprintf(b, 260, L"%hs  %.0f\x00B0%lc %.0f\x00B0%lc  %ls%ls  %ls",
                              s->id.c_str(), std::fabs(s->latDeg), s->latDeg >= 0 ? L'N' : L'S',
                              std::fabs(s->lonDeg), s->lonDeg >= 0 ? L'E' : L'W', light, sun,
-                             n == 0 ? L"not captured" : n == 1 ? L"captured" : L"captured more than once");
+                             n == 0 ? (P->IsFocused(s->id) ? L"focused on, not captured" : L"not captured")
+                             : n == 1 ? L"captured" : L"captured more than once");
                     Text(b, m_font, D2D1::RectF(pad, footTop, (float)m_w - pad, footTop + lineH), Theme::TEXT);
                 }
             } else if (have) {
@@ -647,7 +701,7 @@ private:
         if (Inside(m_conf[1], x, y)) return Tooltips::TipKey("moon.new_cancel");
         static const char* const kTop[kTopCount] = {
             Tooltips::TipKey("moon.archive"), Tooltips::TipKey("moon.archive"),
-            Tooltips::TipKey("moon.back"), Tooltips::TipKey("moon.new") };
+            Tooltips::TipKey("moon.back"), Tooltips::TipKey("moon.new"), Tooltips::TipKey("moon.rebuild") };
         for (int i = 0; i < kTopCount; ++i) if (Inside(m_top[i], x, y)) return kTop[i];
         static const char* const kBtn[kButtonCount] = {
             Tooltips::TipKey("moon.goto"), Tooltips::TipKey("moon.mark"),
