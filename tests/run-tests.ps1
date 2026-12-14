@@ -153,6 +153,7 @@ $Tests = @(
     @{ Name = "focus_calibration"; Sources = @() }
     @{ Name = "focus_refine";      Sources = @() }
     @{ Name = "focus_refine_routine"; Sources = @() }
+    @{ Name = "focus_approach"; Sources = @() }
     @{ Name = "af_fine_pass";      Sources = @() }
     @{ Name = "af_monte_carlo";    Sources = @() }
     @{ Name = "af_fine_fit";       Sources = @() }
