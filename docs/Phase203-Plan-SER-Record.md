@@ -53,7 +53,11 @@ Asked which pixels should stay when a SER is deleted, he chose a best-frames cli
 
 The machine name now matches in any case in both the tool and the app: the app writes `COMPUTERNAME`, which Windows keeps upper-case, and the tool `platform.node()`, which keeps the name as typed, so before this a record the app wrote was invisible to the tool's list.
 
-Next (203.6): the delete screen in the app (lists only what the guard clears, deletes only on his confirmation, to the Recycle Bin, and refuses a drive with no Recycle Bin unless he confirms a permanent delete).
+## 203.6: the delete screen (2026-12-14)
+
+TOOLS > **DELETE SERS...** opens a window (`app/SerDeleteView.h`, painted by `gui/LinesWindow.h`). REFRESH lists, for this PC, the cleared SERs by drive with where a delete goes, and the held ones counted by reason in the tool's words. DELETE... shows a confirmation naming every SER it will delete, a snapshot taken at that press; only YES, DELETE deletes, to the Recycle Bin, one at a time through `DeleteCleared`. SERs on a drive with no Recycle Bin are never in that delete: they have their own button and a confirmation that says they go for good. A SER held between the list and the delete is kept, and the result says which and why. The work runs on its own thread; the window reads the view at the readout rate. The emulator never deletes. `tests/ser_delete_view.cpp` runs every step on fakes (and clean under ThreadSanitizer on the bench).
+
+Not done on purpose: picking single SERs in the list (the list is every cleared SER; hold one back by tagging it, `--tag RUN keep`), and emptying the Recycle Bin (that stays yours). (lists only what the guard clears, deletes only on his confirmation, to the Recycle Bin, and refuses a drive with no Recycle Bin unless he confirms a permanent delete).
 
 ## Left out, on purpose
 

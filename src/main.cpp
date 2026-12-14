@@ -196,7 +196,8 @@
 #include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
 #include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
-#include "core/SerDelete.h"           // phase 203.5: compiled here until the delete screen uses it
+#include "core/SerDelete.h"           // phase 203.5: the Recycle Bin and the delete
+#include "app/SerDeleteView.h"        // phase 203.6: the SER delete screen
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
 #include "core/AutoExposureAssistant.h"
@@ -3195,6 +3196,39 @@ static int RunApp(bool useEmulator) {
         }
     };
     weatherWindow.SetButtonCallback([&](const std::string& id) { if (id == "REFRESH") refreshWeather("the app"); });
+
+    // Phase 203.6: the SER delete screen (TOOLS > DELETE SERS...). The owner
+    // (2026-12-13): delete SERs only when their data is kept. It lists what
+    // core/SerDeleteGuard.h clears for this PC and deletes only on his
+    // confirmation, to the Recycle Bin; each delete is re-checked first and
+    // recorded. It reads telemetry.db on a read-only connection of its own
+    // (the store's writer keeps its own); the emulator never deletes.
+    raduk::gui::LinesWindow serDeleteWindow;
+    serDeleteWindow.Create(window.Handle(), L"RadukSerDelete", L"Delete SERs", 380, 280, 640, 540);
+    raduk::app::SerDeleteController::Io serDelIo;
+    serDelIo.open = [useEmulator](tel::Query& q, std::string& why) {
+        if (useEmulator) { why = "the emulator never deletes files: start RadukCapture on the rig"; return false; }
+        auto reader = std::make_shared<tel::SqliteReader>(raduk::core::Paths::TelemetryDir() + "\\telemetry.db");
+        if (!reader->Open(why)) return false;
+        q = [reader](const std::string& sql, tel::Rows& out) { return reader->Rows(sql, out); };
+        return true;
+    };
+    serDelIo.machine = tel::MachineName();
+    serDelIo.probe   = tel::ProbeDisk;
+    serDelIo.bin     = tel::RecycleBinFor;
+    serDelIo.remove  = tel::RemoveSerFile;
+    serDelIo.emit    = [](const tel::Record& r) {
+        Log("[SERDEL] deleted %s\n", r.cols.empty() ? "?" : r.cols[0].second.s.c_str());
+        tel::Emit(r);
+    };
+    serDelIo.now     = [] { return tel::UtcMsNow(); };
+    raduk::app::SerDeleteController serDelete(serDelIo);
+    serDeleteWindow.SetButtonCallback([&](const std::string& id) {
+        if (serDelete.Press(id)) {
+            Log("[SERDEL] %s\n", id.c_str());
+            serDeleteWindow.Update(serDelete.View());
+        }
+    });
 
     // Phase 35: the ADC alignment tool. Starts hidden -- it is a job you
     // do once at the start of a session, not something you watch all
@@ -11222,6 +11256,11 @@ static int RunApp(bool useEmulator) {
     });
     toolbar.SetToolsCallback([&]() { toolsWin.Show(window.Handle()); });
     toolsWin.SetSelfTestCallback([&]() { skyRunWindow.Show(); });   // phase 195.0
+    toolsWin.SetDeleteSersCallback([&]() {                           // phase 203.6
+        if (serDelete.State().step == raduk::app::SerDeleteState::Step::Idle) serDelete.Press("REFRESH");
+        serDeleteWindow.Update(serDelete.View());
+        serDeleteWindow.Show();
+    });
     window.SetReportHandler([openReport]() { openReport("Ctrl+Shift+R"); });
 
     window.SetHelpToggleHandler([&]()   { doHelp(); });
@@ -13755,6 +13794,8 @@ static int RunApp(bool useEmulator) {
                         if (warn) notifBar.NotifyWarn(t); else notifBar.NotifyInfo(t);
                     }
                 }
+                // Phase 203.6: the delete screen, while its work runs.
+                if (serDeleteWindow.IsVisible()) serDeleteWindow.Update(serDelete.View());
                 // Phase 166.1: the weather window, from the same reading the
                 // Status row and Dash use.
                 {

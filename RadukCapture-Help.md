@@ -2297,6 +2297,17 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 
 Dash's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
 
+### Deleting SERs safely (TOOLS, DELETE SERS)
+
+TOOLS > **DELETE SERS...** opens a window that frees disk space without losing what a recording held. It lists, for this PC only, the SERs whose data is kept, and deletes them only when you say so.
+
+- **Cleared** means all of these: the SER's record is in `telemetry.db` and complete, it has a sha256 and has not changed since, every frame is scored, its best-frames clip is on disk, a stack is linked (or you tagged it `no_stack`), it was checked for golden moments, it is not a golden candidate waiting for your word, and if golden, its archive copy is on disk. These are the same checks as `tools\ser_record.py --safe-to-delete`, in the same words.
+- **REFRESH** reads the list. Cleared SERs are shown by drive, with where a delete goes; held SERs are counted by reason. To clear more, run the steps the reasons name (`ser_record.py --scan`, `--find-golden`, `--keep-clips`, `--archive`).
+- **DELETE...** shows a confirmation that names every SER it will delete and how many GB. Only **YES, DELETE** deletes; **CANCEL** goes back. They go to the Recycle Bin.
+- A drive with no Recycle Bin (a USB stick, a network share) is never in that delete. Its SERs have their own button, **DELETE ... FOR GOOD...**, and their own confirmation, because there is no undo.
+- Each SER is checked again just before it goes; one that changed or was tagged since the list was drawn is kept, and the result says why. Each delete is recorded in `telemetry.db` (`run.raw_deleted` and a `deleted` tag); the SER's record stays.
+- Not in the emulator: it never deletes files there.
+
 ### The SKY RUN window (`Shift+R`, 3.3.45)
 
 The unattended test night runs from the app's own window, not from Dash. Dash's card below mirrors it, for your phone or tablet.
@@ -3706,6 +3717,7 @@ are drawn rather than made of controls.
 - `tools.options` **Options**: extra settings for the tool, as shown in the hint above. More: Toolbar (top strip)
 - `tools.run` **RUN**: runs the tool inside the app; its output appears below. More: Toolbar (top strip)
 - `tools.output` **Output**: what the tool printed. More: Toolbar (top strip)
+- `tools.deletesers` **DELETE SERS...**: lists the SERs on this PC whose data is kept (record, hash, scores, best-frames clip, stack, golden check) and deletes them to the Recycle Bin, only after you confirm. More: Deleting SERs safely (TOOLS, DELETE SERS)
 - `tools.selftest` **SKY SELF-TEST**: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. If the horizon, slew bounds or park are not set, it says what to do, and LIMITS and PARK HERE set them. More: The sky self-test (TOOLS, 3.3.147)
 
 ### REPORT

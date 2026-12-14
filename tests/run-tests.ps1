@@ -126,6 +126,7 @@ $Tests = @(
     @{ Name = "focus_temp_model"; Sources = @() }
     @{ Name = "af_run"; Sources = @() }   # phase 174.6
     @{ Name = "telemetry"; Sources = @() }
+    @{ Name = "ser_delete_view"; Sources = @() }   # phase 203.6
     @{ Name = "usb_telemetry"; Sources = @() }   # phase 197.0
     @{ Name = "screen_rotation"; Sources = @() }
     @{ Name = "problem_report"; Sources = @() }
