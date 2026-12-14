@@ -1572,7 +1572,9 @@ evidence ahead of new features:
    stacking harness against AutoStakkert, then release 3.4. **MVP2 built
    2026-12-14 as phase 198.5** (Shift+click AUTO FOCUS), bench and
    emulator only, not yet sky tested (clear-night item 108, which can go
-   on item 3's night). Galilean mutual
+   on item 3's night). The owner kept both of its choices on
+   2026-12-14 ("Yes keep both"): exposure held at the focus preset, and
+   LOCATE not run before it. Galilean mutual
    events (141) are bound to the 2026-27 season and may need to jump the
    queue. The 2026-12-10 proposal also listed 196's next stages here; the
    owner's adopted order does not name them, so they are not queued until
