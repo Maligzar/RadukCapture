@@ -259,7 +259,8 @@ PC, and only the finished 10–50 MB stack transfers.
 
 - Record the SERs on disk (StarMachine): `python tools\ser_record.py --db <TelemetryDir>\telemetry.db --scan D:\RadukCapture\captures`
 - From Elminster, which never writes the database: `--scan E:\captures --export ser_records.jsonl`, then on StarMachine `--load ser_records.jsonl`
-- Which SERs could go: `--safe-to-delete --why`. It never deletes anything, and until pixel samples (196.2) exist it holds every SER back.
+- Which SERs could go: `--safe-to-delete --why`. It never deletes anything.
+- A best-frames clip of each SER, so a deleted SER can still be restacked: `--keep-clips S:\SerClips` writes the 200 sharpest frames, cropped round the planet, as a small SER with its sha256 recorded. A SER without its clip is never listed as safe.
 - SERs the database never saw (the portable E: drive): `--scan E:\ --all`. Stacks found beside each SER are linked.
 - Golden SERs (a flash, a satellite or airplane crossing, a Red Spot with a moon transit in the best seeing): `--find-golden` marks candidates, `--review` lists them, `--golden RUN` or `--not-golden RUN` decides, and `--archive S:\GoldenArchive` copies the golden ones, hash-checked. A candidate, or a golden SER not yet archived, is never listed as safe.
 

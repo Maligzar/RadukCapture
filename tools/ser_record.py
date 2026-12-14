@@ -28,6 +28,7 @@ Phase 203.3 (the owner, 2026-12-13), golden SERs and the archive:
       python tools\\ser_record.py --db ... --find-golden           flashes, crossings, Red Spot transits
       python tools\\ser_record.py --db ... --golden RUN | --not-golden RUN
       python tools\\ser_record.py --db ... --archive S:\\GoldenArchive   copies golden SERs, hash-checked
+      python tools\\ser_record.py --db ... --keep-clips S:\\SerClips      the 200 best frames of each, cropped
 
 A SER is summarised only when its run is already in the database (or with
 --all). The run row
@@ -38,8 +39,8 @@ not guessed at.
 "Safe to delete" means all of these hold (docs/Phase203-Plan-SER-Record.md):
   1. its record is complete: header and trailer read, size and sha256 kept;
   2. every frame's score is in the frame table (one per frame);
-  3. its pixel samples are kept (phase 196.2; not built yet, so this holds
-     every SER back until it is, and the list says how many it holds);
+  3. its best-frames clip is kept (--keep-clips, 203.4: the 200 sharpest
+     frames cropped round the planet, restackable);
   4. a stack is linked, or the run is tagged no_stack;
   5. it was checked for golden moments (--find-golden), is not a golden
      candidate waiting for the owner's word, and if golden, its archive copy
@@ -595,6 +596,148 @@ def archive(db, dest, machine=None, say=print, copy=None):
     return counts
 
 
+# ── The best-frames clip (203.4) ────────────────────────────────
+#
+# The owner's choice, 2026-12-13: keep a best-frames clip of each SER, so a
+# deleted SER can still be restacked small. The CLIP_FRAMES sharpest frames
+# (by the frame table's scores), in time order, each cropped to a square
+# around the planet in that frame, written as a small SER with their own
+# timestamps. Bayer phase is kept (crops start on even pixels).
+
+CLIP_FRAMES = 200
+CLIP_MARGIN = 1.6        # crop side = planet's widest extent x this
+CLIP_MIN_SIDE = 64
+
+
+def planet_box(raw, w, h, planes, bps, step=4):
+    """Centre and widest extent (pixels) of the bright disc in one frame:
+    the pixels (first plane, every step-th) above half way between the
+    frame's median and its maximum. 16-bit byte order is the one with the
+    smaller median, as ser_events reads it."""
+    if bps == 2:
+        import ser_events
+        a0, a1 = ser_events._decode16(raw, False), ser_events._decode16(raw, True)
+        sa = sorted(a0[::max(1, len(a0) // 2048)])
+        sb = sorted(a1[::max(1, len(a1) // 2048)])
+        px = a0 if sa[len(sa) // 2] <= sb[len(sb) // 2] else a1
+    else:
+        px = raw
+    row = w * planes
+    pts = []
+    for y in range(0, h, step):
+        r = px[y * row: y * row + row: step * planes]
+        pts.extend((x * step, y, v) for x, v in enumerate(r))
+    if not pts:
+        return w // 2, h // 2, 0
+    vals = sorted(v for _x, _y, v in pts)
+    lo, hi = vals[len(vals) // 2], vals[-1]
+    if hi <= lo:
+        return w // 2, h // 2, 0
+    cut = lo + 0.5 * (hi - lo)
+    sx = sy = n = 0
+    x0, x1, y0, y1 = w, -1, h, -1
+    for x, y, v in pts:
+        if v > cut:
+            sx += x
+            sy += y
+            n += 1
+            x0, x1, y0, y1 = min(x0, x), max(x1, x), min(y0, y), max(y1, y)
+    return sx // n, sy // n, max(x1 - x0, y1 - y0) + step
+
+
+def write_clip(src, out_path, picks, w, h, planes, bps, stamps, side=None):
+    """Write the frames picks (indices) of src, each cropped round its own
+    planet, to out_path as a SER (written to .part, then renamed). Reads
+    one frame at a time, twice: once to find the planet, once to crop.
+    Returns (side, frames written)."""
+    frame_bytes = w * h * planes * bps
+    with open(src, "rb") as f:
+        hdr = bytearray(f.read(SER_HEADER))
+
+        def frame(i):
+            f.seek(SER_HEADER + i * frame_bytes)
+            return f.read(frame_bytes)
+        boxes = [planet_box(frame(i), w, h, planes, bps) for i in picks]
+        if side is None:
+            ext = sorted(b[2] for b in boxes)[len(boxes) // 2] if boxes else 0
+            side = max(CLIP_MIN_SIDE, int(ext * CLIP_MARGIN))
+        side = min(side, w, h)
+        side -= side % 2
+        struct.pack_into("<i", hdr, 26, side)
+        struct.pack_into("<i", hdr, 30, side)
+        struct.pack_into("<i", hdr, 38, len(picks))
+        row = w * planes * bps
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        tmp = out_path + ".part"
+        with open(tmp, "wb") as o:
+            o.write(hdr)
+            for i, (cx, cy, _e) in zip(picks, boxes):
+                fr = frame(i)
+                x0 = min(max(0, cx - side // 2), w - side)
+                y0 = min(max(0, cy - side // 2), h - side)
+                x0 -= x0 % 2
+                y0 -= y0 % 2
+                for y in range(y0, y0 + side):
+                    o.write(fr[y * row + x0 * planes * bps: y * row + (x0 + side) * planes * bps])
+            if stamps:
+                o.write(struct.pack("<%dq" % len(picks), *[stamps[i] for i in picks]))
+    os.replace(tmp, out_path)
+    return side, len(picks)
+
+
+def keep_clips(db, dest, machine=None, n=CLIP_FRAMES, say=print):
+    """A best-frames clip for every SER recorded on this machine that has
+    every frame scored and no clip yet. Records each in the sample table
+    (kind best_clip, with its sha256). Reads the SERs; changes none."""
+    import ser_events
+    machine = machine or platform.node()
+    counts = {}
+
+    def count(k):
+        counts[k] = counts.get(k, 0) + 1
+    rows = db.execute("SELECT run_file, path, frames, header_utc_ms FROM ser_record WHERE machine = ? "
+                      "ORDER BY run_file", (machine,)).fetchall()
+    for run_file, path, frames, hdr_ms in rows:
+        if not path or not os.path.exists(path):
+            continue
+        have = db.execute("SELECT path FROM sample WHERE run_file = ? AND kind = 'best_clip'", (run_file,)).fetchone()
+        if have and have[0] and os.path.exists(have[0]):
+            count("already has a clip")
+            continue
+        scores = db.execute("SELECT idx, sharpness FROM frame WHERE run_file = ? ORDER BY idx", (run_file,)).fetchall()
+        if not frames or len(scores) != frames:
+            count("not every frame scored: no clip")
+            continue
+        g = ser_events.frame_geometry(path)
+        if not g:
+            count("not a readable SER")
+            continue
+        w, h, planes, bps, in_file, _depth = g
+        if scores[-1][0] != frames - 1 or in_file < frames:
+            count("frame scores do not match the file: no clip")
+            continue
+        best = sorted(scores, key=lambda s: (-(s[1] if s[1] is not None else float("-inf")), s[0]))[:n]
+        picks = sorted(s[0] for s in best)
+        ser = read_ser(path)
+        stamps = ser.get("_stamps") or None
+        night = time.strftime("%Y-%m-%d", time.gmtime((hdr_ms or os.path.getmtime(path) * 1000) / 1000.0))
+        stem = os.path.splitext(run_file)[0]
+        out = os.path.join(dest, night, "%s_best%d.ser" % (stem, len(picks)))
+        say("  clip of %s: %d of %d frames" % (run_file, len(picks), frames))
+        try:
+            side, k = write_clip(path, out, picks, w, h, planes, bps, stamps)
+        except OSError as e:
+            count("could not write")
+            say("  could not write %s: %s" % (out, e))
+            continue
+        db.execute("DELETE FROM sample WHERE run_file = ? AND kind = 'best_clip'", (run_file,))
+        db.execute("INSERT INTO sample (run_file, kind, path, sha256) VALUES (?, 'best_clip', ?, ?)",
+                   (run_file, out, sha256_of(out)))
+        db.commit()
+        count("clip kept")
+    return counts
+
+
 # ── Tags and the safe-to-delete list ────────────────────────────
 
 def tag(db, run_file, name, set_by="owner", note=None, remove=False):
@@ -640,8 +783,9 @@ def safe_to_delete(db, machine=None, exists=os.path.exists, stat=os.stat):
         n = db.execute("SELECT COUNT(*) FROM frame WHERE run_file = ?", (run_file,)).fetchone()[0]
         if not frames or n != frames:
             why.append("frame scores: %d of %s" % (n, frames))
-        if not db.execute("SELECT 1 FROM sample WHERE run_file = ?", (run_file,)).fetchone():
-            why.append("no pixel samples kept (phase 196.2 not built yet)")
+        clip = db.execute("SELECT path FROM sample WHERE run_file = ? AND kind = 'best_clip'", (run_file,)).fetchone()
+        if not clip or not clip[0] or not exists(clip[0]):
+            why.append("no best-frames clip kept: run --keep-clips")
         tags = tags_of(db, run_file)
         if not db.execute("SELECT 1 FROM stack WHERE run_file = ?", (run_file,)).fetchone() and "no_stack" not in tags:
             why.append("no stack linked and not tagged no_stack")
@@ -684,9 +828,9 @@ def print_safe_list(items, show_why=False, say=print):
                                             sum(i[2] or 0 for i in held) / 1e9))
     for r, n in sorted(reasons.items(), key=lambda x: -x[1]):
         say("  %4d  %s" % (n, r))
-    only_samples = [i for i in held if i[3] == ["no pixel samples kept (phase 196.2 not built yet)"]]
-    if only_samples:
-        say("  %d of them are held only for want of pixel samples." % len(only_samples))
+    only_clip = [i for i in held if i[3] == ["no best-frames clip kept: run --keep-clips"]]
+    if only_clip:
+        say("  %d of them are held only for want of a best-frames clip." % len(only_clip))
     if show_why:
         for run_file, path, _size, why in held:
             say("  %s: %s" % (path, "; ".join(why)))
@@ -831,10 +975,19 @@ def self_test():
         # The safe-to-delete list. Nothing is deleted by it.
         items = {i[0]: i[3] for i in safe_to_delete(db)}
         check("jup2.ser" not in items, "a SER on another machine is not listed here")
-        check(any("pixel samples" in w for w in items["jup1.ser"]) and
+        check(any("best-frames clip" in w for w in items["jup1.ser"]) and
               any("no stack linked" in w for w in items["jup1.ser"]), "jup1 held: no samples, no stack")
         check(any("not complete" in w for w in items["crash.ser"]), "an unclosed recording is held")
-        db.execute("INSERT INTO sample (run_file, kind, path, sha256) VALUES ('jup1.ser', 'clip', 'x.png', 'ab')")
+        kc = keep_clips(db, os.path.join(tmp, "S", "SerClips"), n=4, say=lambda *a: None)
+        clip = q("SELECT path, sha256 FROM sample WHERE run_file = 'jup1.ser' AND kind = 'best_clip'")
+        check(kc.get("clip kept", 0) >= 1 and clip and os.path.exists(clip[0][0]) and clip[0][1] == sha256_of(clip[0][0]),
+              "a best-frames clip is written beside the archive and recorded with its sha256")
+        cr = read_ser(clip[0][0])
+        check(cr["frames"] == 4 and cr["trailer"] == 1 and (cr["width"], cr["height"]) == (2, 2) and
+              [ticks_to_utc_ms(x) for x in cr["_stamps"]] == [1765584000000 + d for d in (20, 50, 60, 70)],
+              "the clip holds the 4 sharpest frames (2 to 5), in time order, with their own stamps, cropped to the frame")
+        check(keep_clips(db, os.path.join(tmp, "S", "SerClips"), n=4, say=lambda *a: None).get("already has a clip", 0) >= 1,
+              "a SER with a clip is not clipped again")
         tag(db, "jup1.ser", "no_stack")
         check({i[0]: i[3] for i in safe_to_delete(db)}["jup1.ser"] ==
               ["not checked for golden moments yet: run --find-golden"], "not yet checked for golden moments: held")
@@ -928,6 +1081,27 @@ def self_test():
               not red_spot_transit("jupiter_disc = Io shadow transit")[0], "a Red Spot with a moon transit is recognised")
         db.close()
 
+        # The clip crops round the planet in each frame, on even pixels.
+        scene = os.path.join(tmp, "scene.ser")
+        ser_events.write_scene_ser(scene, frames=10, w=64, h=48, jitter=False)
+        g = ser_events.frame_geometry(scene)
+        side, k = write_clip(scene, os.path.join(tmp, "scene_clip.ser"), [2, 5, 7], g[0], g[1], g[2], g[3], None)
+        cr = read_ser(os.path.join(tmp, "scene_clip.ser"))
+        check(k == 3 and cr["frames"] == 3 and cr["width"] == side and side % 2 == 0 and 32 <= side <= 48,
+              "a 64x48 scene with a 24-pixel planet: 3 frames cropped to a %d-pixel square" % side)
+        with open(os.path.join(tmp, "scene_clip.ser"), "rb") as f:
+            f.seek(SER_HEADER + (side // 2) * side + side // 2)
+            centre = f.read(1)[0]
+        check(centre >= 140, "the crop is centred on the planet")
+        scene16 = os.path.join(tmp, "scene16.ser")
+        ser_events.write_scene_ser(scene16, frames=4, w=64, h=48, depth=16, jitter=False)
+        with open(scene16, "rb") as f:
+            f.seek(SER_HEADER)
+            raw16 = f.read(64 * 48 * 2)
+        cx, cy, ext = planet_box(raw16, 64, 48, 1, 2)
+        check(abs(cx - 32) <= 2 and abs(cy - 24) <= 2 and 16 <= ext <= 32,
+              "a 16-bit frame: the planet is found at the centre (%d, %d), %d pixels across" % (cx, cy, ext))
+
         # A version 6 database (today's on StarMachine) takes migration 7 and keeps its rows.
         v6 = os.path.join(tmp, "v6.db")
         old = sqlite3.connect(v6)
@@ -963,6 +1137,8 @@ def main(argv=None):
     ap.add_argument("--review", action="store_true", help="list the golden candidates and why")
     ap.add_argument("--golden", metavar="RUN", help="mark a run golden (kept, archived with --archive)")
     ap.add_argument("--not-golden", metavar="RUN", help="mark a run not golden")
+    ap.add_argument("--keep-clips", metavar="FOLDER",
+                    help="write a best-frames clip of each SER here (the %d sharpest frames, cropped)" % CLIP_FRAMES)
     ap.add_argument("--archive", metavar="FOLDER", help="copy every golden SER here, hash-checked (copies only)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
@@ -1018,6 +1194,10 @@ def main(argv=None):
         for run_file, path, note in c:
             print("  %s  (%s)\n      %s" % (run_file, path or "not on disk", note or ""))
         did = True
+    if a.keep_clips:
+        counts = keep_clips(db, a.keep_clips)
+        print("Best-frames clips in %s: " % a.keep_clips + (", ".join("%s %d" % kv for kv in sorted(counts.items())) or "no SERs"))
+        did = True
     if a.archive:
         counts = archive(db, a.archive)
         print("Archive to %s: " % a.archive + (", ".join("%s %d" % kv for kv in sorted(counts.items())) or "no golden SERs"))
@@ -1027,7 +1207,7 @@ def main(argv=None):
         did = True
     if not did:
         ap.error("nothing to do: give --scan, --load, --tag, --untag, --find-golden, --review, --golden, "
-                 "--not-golden, --archive or --safe-to-delete")
+                 "--not-golden, --keep-clips, --archive or --safe-to-delete")
     db.close()
     return 0
 
