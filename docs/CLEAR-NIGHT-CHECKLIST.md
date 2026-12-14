@@ -2022,3 +2022,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     your usual window size and full screen (`F11`), and in a small
     window it is gone while the four lines stay. (4) `U` hides it. Send
     a screenshot either way.
+108. **Focus from far** (phase 198.5, added 2026-12-14, proven on the
+    bench and the emulated focuser, not yet on the sky). Jupiter or
+    Saturn well up, the planet centred, about ten minutes. Focus with
+    AUTO FOCUS as usual and note the position. Then move the focuser by
+    hand 2,000 steps inward (GO TO), check the disc is still in the
+    frame as a soft blob, and Shift+click AUTO FOCUS. Pass: it walks
+    out, turns if it went the wrong way, and hands over to REFINE
+    within about a zone (70 steps) of the position you noted, and the
+    picture looks as sharp as after the usual AUTO FOCUS. Repeat once
+    from 2,000 steps outward. Then once from 4,000 steps out, where the
+    disc is dim: either it focuses, or it refuses with "the disc has
+    faded" and leaves the focuser where you put it. Send the log: the
+    `[APPROACH]` and `[REFINE]` lines and the time each run took.

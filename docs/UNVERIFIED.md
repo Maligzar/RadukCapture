@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-57 constants across 31 checklist items.
+59 constants across 32 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -219,3 +219,10 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `kMinR2` | `0.80` | `src/core/AfRun.h` | R2 0.8 separates good and poor sweeps on the 8SE (no sky run since 174.6) |
+
+## Item 108: Focus from far
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <algorithm>` |  | `src/core/FocusApproach.h` | from a few thousand steps out on a real planet, HFD falls toward focus and the approach hands REFINE a position within its reach |
+| `fadeFloor` | `12` | `src/core/FocusApproach.h` | a peak under 12 of 255 is where a defocused disc at the focus exposure stops giving a usable HFD |

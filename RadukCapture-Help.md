@@ -1966,6 +1966,24 @@ figure scatters widely. To check it:
 4. Set `FocuserBacklashSteps` in rig.ini a little above it, and leave the
    EAF's own backlash at 0, which the app already does while connected.
 
+**Focus from far: when the planet is a blur.** Hold `Shift` and click
+**AUTO FOCUS**. For a planet the focuser is a long way from, hundreds or
+thousands of steps, where REFINE's small probes cannot reach. The planet
+must be in the frame, even as a soft disc (LOCATE puts it there). It sets
+the target's standard exposure, as AUTO FOCUS does, and holds it. Then it
+measures how big the disc is (its half-flux diameter) and steps the final
+way, in steps that grow while the disc shrinks; if the disc grows it turns
+round once. Once it has passed the smallest disc, it measures a few short
+passes round it, travelling the final way, until it knows where the
+smallest disc is to about one focus zone, then runs REFINE from there.
+The status line says each point, and the log has an `[APPROACH]` line for
+each one. It refuses, and puts the focuser back where it began, when there
+is no disc where the focuser is, when the disc fades to nothing before
+focus is passed, or when focus would be past the focuser's travel limit.
+It is for planets: a star at its standard exposure fades within a few
+hundred steps. Not while recording. Not yet sky tested (clear-night item
+108).
+
 **CALIBRATE FOCUS: measuring what a step does.** Hold `Ctrl` and click
 **AUTO FOCUS** (or send the remote command `calibrate_focus`). Run autofocus
 first: the calibration starts from where the focuser is and takes that as
@@ -3672,7 +3690,7 @@ are drawn rather than made of controls.
 - `panel.focus_stop` **STOP**: stops the focuser. More: FOCUSER
 - `panel.focus_target` **MOVE TO**: a focuser position to go to. Press GO TO to send it. More: FOCUSER
 - `panel.focus_goto` **GO TO**: moves the focuser to the position typed beside it. More: FOCUSER
-- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet, the Moon or a star it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. More: Autofocus Routine
+- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet, the Moon or a star it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. Shift+click: focus from far out, for a planet the focuser is a long way from (it walks on the disc's size, then refines). More: Autofocus Routine
 - `panel.mount_ctrl` **MOUNT CTRL**: opens the floating MOUNT CONTROL window. More: TELESCOPE
 - `panel.cables` **CABLES OK**: press after dressing the cables; the cord-wrap count starts again from here. More: Cord wrap
 - `panel.rig_setup` **SETUP**: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter. More: TELESCOPE

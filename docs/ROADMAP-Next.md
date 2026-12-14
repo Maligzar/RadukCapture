@@ -1569,7 +1569,10 @@ evidence ahead of new features:
    `tools/sky_proof.ps1`; every result filed through REPORT's checklist
    so `docs/sky_confirmations.jsonl` fills itself.
 4. **Then features:** 198's MVP2 (focus a planet from far out), 183.3's
-   stacking harness against AutoStakkert, then release 3.4. Galilean mutual
+   stacking harness against AutoStakkert, then release 3.4. **MVP2 built
+   2026-12-14 as phase 198.5** (Shift+click AUTO FOCUS), bench and
+   emulator only, not yet sky tested (clear-night item 108, which can go
+   on item 3's night). Galilean mutual
    events (141) are bound to the 2026-27 season and may need to jump the
    queue. The 2026-12-10 proposal also listed 196's next stages here; the
    owner's adopted order does not name them, so they are not queued until

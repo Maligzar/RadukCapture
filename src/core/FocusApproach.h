@@ -91,6 +91,7 @@ struct Config {
     double handoverZones = 1.0;     // the fit's 1-sigma must be within this many zones
     double minRelChange = 0.03;     // an HFD change under 3% is never counted as a change
     double changeSigmas = 3.0;      // ... nor one under this many standard errors
+    // UNVERIFIED(item 108): a peak under 12 of 255 is where a defocused disc at the focus exposure stops giving a usable HFD
     int    fadeFloor = 12;          // a peak under this (0-255) is a faded disc
     int    maxPoints = 40;          // every measurement, all passes
     int    finalDir = +1;           // the way every final approach travels

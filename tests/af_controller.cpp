@@ -39,6 +39,9 @@ struct FakeRoutine {
     // Phase 198.1.
     int refineStarts = 0;
     bool StartRefine(int pos) { ++refineStarts; lastPos = pos; running = true; return true; }
+    // Phase 198.5: focus from far.
+    int approachStarts = 0;
+    bool StartApproach(int pos) { ++approachStarts; lastPos = pos; running = true; return true; }
     // 2026-12-12: RUNS' trim, for the AE warning cases.
     bool StartTrim(int pos, int) { lastPos = pos; running = true; return true; }
     raduk::core::FocusCalibration Calibration() const { return cal; }
@@ -462,6 +465,46 @@ int main() {
         for (const auto& st : r.statuses) if (st.find("AE still AUTO") != std::string::npos) warned = true;
         Check(r.ae.autoMode && !warned && !r.ui.Saw("AE is still in AUTO"),
               "preset run back to the owner's AUTO: no AE-still-AUTO warning");
+    }
+    {
+        // Phase 198.5: Shift+click, focus from far. The same way in (the
+        // preset here), then the approach, not REFINE or the sweep, even
+        // in REFINE mode; one run only.
+        Rig r; r.f.pos = 150000;
+        AutofocusHooks h = r.c.Hooks();
+        h.focusExposure = [&](std::string& said) { said = "Jupiter 8 ms, gain 300 (test)"; return true; };
+        r.c.SetHooks(h);
+        r.c.SetRefineMode(true);
+        r.c.StartFromFar();
+        Check(r.c.WaitingForAE() && r.c.FromFar(), "focus from far: the preset first");
+        r.clk.Advance(1.1);
+        Check(r.c.Tick(false, false, true) && r.af.approachStarts == 1 && r.af.refineStarts == 0 &&
+              r.af.starts == 0 && r.af.lastPos == 150000, "then the approach from the focuser's position");
+        Check(r.LastStatus().find("Focusing from far") == 0 && !r.sessions.empty() &&
+              r.sessions.back() == "AutoFocus from far: from pos=150000", "and it says so", r.LastStatus());
+        r.af.running = false;
+        r.c.OnComplete(Result{true, 152500, 80.0f, 5.0f, ""});
+        r.c.Deliver();
+        r.c.Start();
+        r.clk.Advance(1.1);
+        r.c.Tick(false, false, true);
+        Check(r.af.approachStarts == 1 && r.af.refineStarts == 1, "the next press is the usual REFINE again");
+    }
+    {
+        // A target that fills the frame has no disc to walk on.
+        Rig r;
+        r.c.StartFromFar();
+        r.clk.Advance(30.0);
+        Check(!r.c.Tick(false, true, true) && r.af.approachStarts == 0 && r.af.starts == 0,
+              "focus from far on the Moon: not started");
+        Check(r.LastStatus().find("Focus from far needs a planet's disc") == 0, "and says why", r.LastStatus());
+    }
+    {
+        // Aborted while waiting for exposure: the next press is not from far.
+        Rig r;
+        r.c.StartFromFar();
+        r.c.Press(false, true, "");
+        Check(!r.c.FromFar(), "aborted before it began: focus from far is cleared");
     }
     if (g_fail) { printf("af_controller: %d FAILED\n", g_fail); return 1; }
     printf("af_controller: all passed\n");

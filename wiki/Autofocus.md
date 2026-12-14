@@ -182,11 +182,12 @@ seeing, not diffraction, sets its width.
 
 ## 4. The routine at a glance
 
-AUTO FOCUS runs one of five things (rig.ini `AutofocusMode` and the panel):
+AUTO FOCUS runs one of six things (rig.ini `AutofocusMode` and the panel):
 
 | Mode | When | What it does |
 |---|---|---|
 | **REFINE** (default) | a planet already near focus | 5 probes at −2, −1, 0, +1, +2 zones (7 with `AutofocusRefineFit=asymmetric`), each approached the final way; a fit; one capped move only if focus is more than half a zone away (section 9.4) |
+| **focus from far** | `Shift`+click, a planet far from focus (198.5) | walks on HFD in steps of 4 doubling to 16 zones, turns once, pins the minimum with up to three seven-point passes on the final way (HFD² = h0² + (k(x − x0))², plain and lopsided fits, 1σ within a zone), then REFINE from there (`core/FocusApproach.h`) |
 | **sweep** | far from focus, or by choice | a coarse sweep on HFD, then a fine pass on the edge metric (sections 5 to 9) |
 | **fine only** | a frame-filling Moon, where there is no disc for HFD | the fine pass alone, round the start, wider |
 | **CALIBRATE FOCUS** | `Ctrl`+click, after a focus | measures µm per step, the slack and the repeatability (section 13) |
@@ -1305,6 +1306,14 @@ Full descriptions: [Configuration Reference](Configuration-Reference).
   (sections 5 and 12).
 - **Phase 174.6**: every run kept with its settings and a fit of its curve, and shown in `Shift+T` (section 14).
 - **Phase 198**: REFINE as the default, the robust parabola, the keeper.
+- **Phase 198.5** (2026-12-14): focus from far (MVP2). HFD's square is a
+  parabola in defocus, so the approach reuses REFINE's weighted Huber fit
+  on 1/HFD², with a lopsided variant (two slopes, golden-section search on
+  the centre) for a disc that grows faster on one side. Exposure is the
+  target's focus preset, held, not re-chosen per point (the owner's rule of
+  2026-12-12); HFD cancels exposure, and the cost is range, since the
+  disc's peak falls as (h0/HFD)². Simulated: 298 of 300 starts up to 3,500
+  steps out handed over, all within REFINE's reach (`tests/focus_approach.cpp`).
 - **2026-12-13**: one µm-a-step figure (the old 2,000 steps per mm retired),
   the zone-based span, batches, the asymmetric fit with a profiled shape and
   its confidence gate, the three-part error, the A/B option at 0.90, the Monte
