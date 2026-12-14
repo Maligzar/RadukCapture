@@ -1266,8 +1266,17 @@ glance while capturing, in up to four lines at the top left:
 - The focuser's and the air's temperature in °C and °F, and tube minus
   air. It turns amber and says DEW RISK when the weather does.
 
+Under them is the window's **focus line** (174.8): the focuser's
+position through the session, the same line as the FOCUS lane in
+`Shift+T`, with its highest and lowest positions beside it and a tick
+where each autofocus ran (amber if the run was not trusted, dim for a
+keeper move). A line that climbs or falls between ticks is focus
+following the temperature.
+
 It sits right of the direction rose when that is showing, uses shorter
-lines in a narrow window, and `U` hides it with everything else.
+lines in a narrow window, and `U` hides it with everything else. In a
+short window the focus line goes first, so it never covers the
+histogram.
 
 ### Side panels — histogram and temperature (v1.2.4)
 

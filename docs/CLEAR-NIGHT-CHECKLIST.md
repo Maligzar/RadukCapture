@@ -2011,3 +2011,13 @@ the bench already showed, so the night only has to confirm it. The plan is
     after a plate solve, at your usual window size and full screen
     (`F11`). (4) `U` hides it. If anything overlaps or reads wrong,
     send a screenshot.
+106. **The focus line under the top-left figures** (phase 174.8, added
+    2026-12-14, not yet seen on the gear). With the camera running for
+    half an hour or more and at least one autofocus run: (1) the small
+    line under the four focus lines has the same shape as the FOCUS lane
+    in `Shift+T`, with a tick where each run was, amber for one not
+    trusted. (2) The numbers beside it match that lane's top and bottom.
+    (3) It covers neither the direction rose nor the histogram panel at
+    your usual window size and full screen (`F11`), and in a small
+    window it is gone while the four lines stay. (4) `U` hides it. Send
+    a screenshot either way.
