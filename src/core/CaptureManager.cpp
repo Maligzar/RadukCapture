@@ -11,6 +11,7 @@
 #include "DerotationLimit.h"
 #include "DiskGuard.h"
 #include "TelemetryRecords.h"   // phase 196.0
+#include "SerRecord.h"          // phase 203 A.1
 #include "../sky/JupiterEvents.h"   // phase 143: central meridians
 
 #include <cmath>
@@ -460,11 +461,9 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
 
     // Roadmap item 1: the file and its record are both on disk, so the
     // journal has nothing left to rebuild. Any failure above keeps it.
-    // This is the end of the run's own writing. The SER record hook
-    // (phase 203 A.1, SerFileFor in SerRecord.h) posts beside FrameFile in
-    // WriteObservationRecord: the writer is closed by then, and the store
-    // reads the file on its own thread. A run rebuilt at launch posts the
-    // same rows from main.cpp ([RECOVER]), so hook both places.
+    // This is the end of the run's own writing. The SER record (phase 203
+    // A.1) posts beside FrameFile in WriteObservationRecord; a run rebuilt
+    // at launch posts the same rows from main.cpp ([RECOVER]).
     if (fileComplete && recordWritten) journal::Remove(m_lastPath);
 
     uint32_t frames = m_status.framesRecorded.load();
@@ -511,6 +510,12 @@ bool CaptureManager::WriteObservationRecord(bool fileComplete) {
         // Phase 196.1: every frame's sharpness, read from the sidecar on the
         // telemetry thread (the name after any WinJUPOS rename).
         telemetry::Emit(telemetry::FrameFile(m_obs.file, QualitySidecarFor(m_lastPath)));
+        // Phase 203 A.1: the SER's record (header, timing, gaps, sharpness
+        // summary), read by the store on its own thread. The file is closed
+        // and renamed by now; no hash here (the tool adds it later).
+        if (telemetry::IsSerPath(m_lastPath))
+            telemetry::Emit(telemetry::SerFileFor(m_obs, m_lastPath, QualitySidecarFor(m_lastPath),
+                                                  telemetry::MachineName()));
     }
     // Roadmap item 1: written whole or not at all (to .tmp, then renamed
     // over), so a close or crash mid-write never leaves an empty record.

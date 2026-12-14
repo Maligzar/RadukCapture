@@ -28,7 +28,7 @@ Reads only the 178-byte header and the timestamp trailer of each SER, never the 
 
 `core/SerRecord.h` builds the same row in the app: `SerFileFor(observation, serPath, qualityPath, machine)` posts one `ser_file` pseudo-record, and the writer thread (`TelemetryStore::SqlFor`) reads the header and trailer and the `_quality.txt` and writes the row, off the capture and UI threads, through the spool like `frame_file`. The app does not hash (it would reread 20 GB right after a run); the tool adds the hash later and keeps the rest of the app's row.
 
-**Not yet hooked into the end of a run.** The hook goes in `CaptureManager::WriteObservationRecord` beside `FrameFile(...)` after roadmap item 1 (the writer and shutdown fixes) is on master, so the two changes do not collide.
+**Hooked into the end of a run (2026-12-14)**, after roadmap item 1 (the writer and shutdown fixes) reached master: `CaptureManager::WriteObservationRecord` posts it beside `FrameFile(...)` for a `.ser` run, and a run rebuilt at launch from its journal posts it from `main.cpp` ([RECOVER]). A FITS run posts none.
 
 `python tools\ser_record.py --db ... --safe-to-delete [--why]` lists, for this machine only, SERs whose record is complete, hashed and unchanged since it was read, with every frame scored, a best-frames clip kept (203.4), a stack linked or the run tagged `no_stack`, and no other tag (such as `golden`). The list counts what is held only for want of a clip. `--tag RUN no_stack`, `--untag RUN TAG` set tags.
 

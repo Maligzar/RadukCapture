@@ -30,6 +30,7 @@
 //   Phase 203 (core/SerRecord.h):
 //   19. SER ticks, percentiles, gaps and the best second: the same numbers
 //       as tools/ser_record.py --self-test.
+//   19b. The end-of-run hook posts a ser_file only for a .ser.
 //   20. A ser_file record expands on the writer thread from a SER on disk:
 //       a closed one is complete, an unclosed one is not, a gone one is
 //       nothing; the record survives the spool.
@@ -469,6 +470,13 @@ int main() {
         Check(s.medianIntervalMs == 10.0 && std::fabs(s.fps - 100.0) < 1e-9, "median interval 10 ms, 100 fps");
         Check(s.gaps == 1 && s.maxGapMs == 30.0, "one gap of 30 ms");
         Check(s.firstUtcMs == 1765584000000LL && s.lastUtcMs == 1765584000070LL, "first and last frame");
+    }
+
+    // 19b ─ phase 203 A.1: the end-of-run hook posts a ser_file only for a SER
+    {
+        using namespace raduk::core::telemetry;
+        Check(IsSerPath("D:\\caps\\jup.ser") && IsSerPath("x.SER") && !IsSerPath("x.fits") && !IsSerPath("ser") &&
+              !IsSerPath(""), "a SER is known by its name, in any case; a FITS run is not one");
     }
 
     // 20 ─ phase 203: a ser_file record read on the writer thread
