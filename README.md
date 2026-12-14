@@ -155,6 +155,11 @@ processing for each, are in the **[Gallery](gallery)**.
   peak, and gives its result with an error bar (`pos=168214 ±9`).
   Auto-exposure settles before the sweep and again at the coarse focus, and
   an honest report says when focus got worse
+- **Focus from far** (Shift+click AUTO FOCUS): for a planet the focuser is
+  thousands of steps from, it walks on the disc's size in growing steps,
+  turns if it went the wrong way, pins the smallest disc to about one focus
+  zone and hands over to REFINE. It refuses, and puts the focuser back, when
+  there is no disc to walk on. Not yet sky tested (clear-night item 108)
 - **Backlash handled in software**: every focuser move ends one way, set so
   the last travel pushes the SCT's mirror against gravity, going past by an
   overshoot that only has to exceed the slack; the backlash is measured on
@@ -344,7 +349,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 197 | USB telemetry: what is plugged in, where, and whether it causes trouble | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-06 |
 | 182 | RUNS that know when to stop, started from GoTo | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-12 |
 | 144 | Jupiter's events put to work | Partly sky-proven | NEW | written 2; confirmed at the scope 2026-12-12 |
-| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 4; failed at the scope 2026-12-11 |
+| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 5; failed at the scope 2026-12-11 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Failed on the sky | NEW | gated 2; failed at the scope 2026-12-06 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |

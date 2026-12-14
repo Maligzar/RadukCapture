@@ -132,6 +132,7 @@ public:
         if (!m_focuser.PositionTrusted()) {
             const std::string why = m_focuser.TrustProblem();
             m_calibrate = false;
+            m_approach = false;
             Status("Autofocus not started: " + why);
             Session("AutoFocus not started: " + why);
             Line("[AF] Not started: " + why + "\n");
@@ -262,12 +263,24 @@ public:
     void SetRefineMode(bool on) { m_refine = on; }
     bool RefineMode() const { return m_refine; }
 
+    // Phase 198.5 (MVP2): focus a planet from far out (Shift+click AUTO
+    // FOCUS). The same way in as autofocus (the target's standard exposure,
+    // or AE settled, then held); what starts is the approach on HFD, which
+    // hands over to REFINE (core/FocusApproach.h). One run only.
+    void StartFromFar() {
+        m_approach = true;
+        Start();
+        if (!m_waitingForAE) m_approach = false;   // nothing started
+    }
+    bool FromFar() const { return m_approach; }
+
     // The user's abort: the panel says so.
     void Abort() {
         m_waitingForAE = false;
         HandBackAe();
         m_aeTurnedOn = false;
         if (!m_af.IsRunning()) m_calibrate = false;   // aborted while still waiting for AE
+        if (!m_af.IsRunning()) m_approach = false;
         m_af.Abort();
         if (m_hooks.running) m_hooks.running(false);
         Status("Aborted");
@@ -296,6 +309,7 @@ public:
         if (!m_focuser.TryGetPosition(pos)) {
             if (m_hooks.running) m_hooks.running(false);
             m_calibrate = false;
+            m_approach = false;
             Status("The focuser's position could not be read: autofocus not started");
             Session("AutoFocus not started: the focuser's position could not be read");
             Line("[AF] Not started: the focuser's position could not be read\n");
@@ -330,6 +344,31 @@ public:
                 HandBackAe();
                 Status("The focuser calibration could not start");
                 if (m_hooks.failed) m_hooks.failed();
+                return false;
+            }
+            return true;
+        }
+        if (m_approach) {
+            // Phase 198.5: focus from far. It walks on the planet's disc,
+            // so a target that fills the frame has nothing for it.
+            m_approach = false;
+            if (targetFillsFrame) {
+                if (m_hooks.running) m_hooks.running(false);
+                Status("Focus from far needs a planet's disc; the target fills the frame: use AUTO FOCUS");
+                Line("[AF] focus from far not started: the target fills the frame\n");
+                if (m_hooks.failed) m_hooks.failed();
+                NotStarted();
+                return false;
+            }
+            std::snprintf(b, sizeof(b), "AutoFocus from far: from pos=%d", pos);
+            Session(b);
+            Status("Focusing from far (walking on the disc's size), then REFINE; exposure held");
+            if (!m_af.StartApproach(pos)) {
+                if (m_hooks.running) m_hooks.running(false);
+                Status("Autofocus could not start");
+                Line("[AF] Not started: the routine refused (already running, or no focuser)\n");
+                if (m_hooks.failed) m_hooks.failed();
+                NotStarted();
                 return false;
             }
             return true;
@@ -522,6 +561,7 @@ private:
     double                 m_confirmUntil = -1e18;
     int                    m_centreNext = -1;     // 2026-11-24: RUNS baseline centre, one sweep
     bool                   m_calibrate = false;
+    bool                   m_approach = false;   // 198.5: the next run is focus from far
     bool                   m_preset = false;      // 2026-12-12: this run is at the target's standard exposure
     bool                   m_aeWasEnabled = false, m_aeWasAuto = false;   // AE before the press
     bool                   m_aeTurnedOn = false;  // 2026-12-12: Start() set AE to AUTO for this run

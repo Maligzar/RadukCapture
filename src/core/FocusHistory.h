@@ -90,7 +90,7 @@ struct Sweep {
     // Phase 174.6: what kind of run, how long it took, the settings it ran
     // with and the robust fit's summary (core/AfRun.h FitJson), each a
     // ready JSON object; empty or NaN: not written (lines before 174.6).
-    std::string runKind;          // "sweep" | "fine only" | "refine" | "keep" | "trim" | "calibrate"
+    std::string runKind;          // "sweep" | "fine only" | "refine" | "approach" | "keep" | "trim" | "calibrate"
     double durationS = NAN;
     std::string settingsJson;     // {"step":..,"points":..,...}
     std::string fitJson;          // {"method":..,"r2":..,"verdict":..,...}

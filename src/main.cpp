@@ -6811,7 +6811,26 @@ static int RunApp(bool useEmulator) {
             {
                 const auto& rr = autofocus.LastRefine();
                 const auto& kr = autofocus.LastKeep();
+                const auto& ar = autofocus.LastApproach();   // 198.5
                 const long long tMs = (long long)sw.unixSec * 1000;
+                if (ar.ran) {
+                    // Focus from far: one decision row, from where it began
+                    // to where it handed over (its points are in the log).
+                    tel::FocusDecisionIn fd;
+                    fd.refineId = sw.id; fd.target = sw.at.target;
+                    fd.kind = "approach";
+                    fd.posBefore = ar.start; fd.posAfter = ar.handover;
+                    fd.zoneSteps = ar.zone; fd.zoneSource = ar.zoneSource;
+                    fd.fitPos = ar.fitPos; fd.fitSigma = ar.fitSigma;
+                    fd.focuserTempC = sw.at.focuserTempC; fd.cameraTempC = sw.at.sensorTempC;
+                    fd.exposureMs = sw.at.exposureMs; fd.gain = sw.at.gain;
+                    fd.decision = ar.decision;
+                    char hb[96];
+                    std::snprintf(hb, sizeof hb, " (%d points, HFD at the handover %.1f px, the fit said %.1f)",
+                                  (int)ar.points.size(), ar.measuredHfd, ar.predictedHfd);
+                    fd.why = ar.why + hb;
+                    tel::Emit(tel::FocusDecisionRow(fd, tMs, tel::SessionId()));
+                }
                 if (rr.ran) {
                     for (const auto& p : rr.points) {
                         tel::FocusPointIn fp;
@@ -6827,7 +6846,8 @@ static int RunApp(bool useEmulator) {
                     tel::FocusDecisionIn fd;
                     fd.refineId = sw.id; fd.target = sw.at.target;
                     fd.kind = kr.ran ? "keep" : "refine";
-                    fd.posBefore = result.startPosition; fd.posAfter = result.bestPosition;
+                    fd.posBefore = (rr.ran && ar.ran) ? rr.start : result.startPosition;   // 198.5: REFINE began at the handover
+                    fd.posAfter = result.bestPosition;
                     fd.zoneSteps = kr.ran ? kr.zone : rr.zone; fd.zoneSource = rr.zoneSource;
                     fd.fitPos = rr.ran ? rr.fitPos : NAN; fd.fitSigma = rr.ran ? rr.fitSigma : NAN;
                     fd.focuserTempC = (kr.ran && std::isfinite(kr.tempC)) ? kr.tempC : sw.at.focuserTempC;
@@ -6913,6 +6933,17 @@ static int RunApp(bool useEmulator) {
     controls.SetCalibrateFocusCallback([&]() {
         if (!core.afCtl.Busy()) askFocuserTrust();   // 157.0e
         calibrateFocus();
+    });
+    // Phase 198.5: Shift+click on AUTO FOCUS, focus from far out.
+    controls.SetFocusFromFarCallback([&]() {
+        if (core.afCtl.Busy()) return;
+        if (capturer.IsRecording()) {
+            controls.SetAutofocusStatus(L"Not while recording: focus from far moves the focuser a long way");
+            return;
+        }
+        askFocuserTrust();   // 157.0e
+        Log("[AF] Focus from far asked for (Shift+click)\n");
+        core.afCtl.StartFromFar();
     });
 
     // MOUNT CTRL button in panel - shows floating controller at default position

@@ -230,6 +230,7 @@ public:
     // cb(true) = start autofocus; cb(false) = abort
     void SetAutofocusCallback(std::function<void(bool)> cb) { m_onAutofocus = cb; }
     void SetCalibrateFocusCallback(std::function<void()> cb) { m_onCalibrateFocus = cb; }   // 161.3
+    void SetFocusFromFarCallback(std::function<void()> cb) { m_onFocusFromFar = cb; }       // 198.5
     // Phase 157.0e: GO TO refused because the position is in doubt asks the
     // owner (returns whether it is trusted afterwards).
     void SetFocuserTrustPrompt(std::function<bool()> cb) { m_trustPrompt = std::move(cb); }
@@ -1069,6 +1070,7 @@ private:
     std::function<void()>                   m_onSolveSync;
     std::function<void(bool)>               m_onAutofocus;  // Phase 9
     std::function<void()>                   m_onCalibrateFocus;   // phase 161.3
+    std::function<void()>                   m_onFocusFromFar;     // phase 198.5
     std::function<void()>                   m_onMountCtrl;  // floating mount controller toggle
     std::function<void()>                   m_onCablesDressed;  // cord-wrap reset
     std::function<void()>                   m_onRigSetup;

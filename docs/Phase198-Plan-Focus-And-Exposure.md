@@ -1,6 +1,6 @@
 # Phase 198: focus and exposure as one feature
 
-Status: MVP1 in build (2026-12-06). **Not sky tested.** MVP2 is plan only.
+Status: MVP1 in build (2026-12-06). MVP2 built 2026-12-14 (198.5). **Neither sky tested.**
 
 > **2026-12-13.** REFINE's focus zone now comes from `src/core/FocusOptics.h`
 > (66 steps, unchanged in value). A Monte Carlo harness
@@ -60,6 +60,29 @@ These feed back into the temperature model and let a later night judge every mov
 | Keeper | replays 12-06; moves only past half a zone, never reverses, stops on a bad move | that temperature predicts drift on this tube |
 | Telemetry | rows written and migrated | none |
 
-## MVP2 (plan only): focus a disc from far out
+## MVP2: focus a disc from far out (built 2026-12-14, phase 198.5, not sky tested)
 
 Pairs with LOCATE (thread "Fix LOCATE refusing every move"). LOCATE puts the disc in the frame; the coarse stage then steps several zones at a time on HFD (which cancels exposure), with exposure re-chosen at each point (exposure only, gain fixed, so the noise behaves the same), widening only while HFD keeps shrinking and stopping a side when the disc fades below the band. It hands over to REFINE once HFD is within a few zones of its minimum. The 12-06 broad sweep stays only behind the 198.4 guards until then.
+
+### As built (198.5)
+
+`core/FocusApproach.h` plans, `AutofocusRoutine::RunApproach` moves and measures, Shift+click AUTO FOCUS starts it (`AutofocusController::StartFromFar`).
+
+1. **The walk.** The disc's HFD (the analyser's, median of `framesPerStep` frames, its standard error from the MAD) where the focuser is, then steps the final way starting at 4 zones and doubling to 16 while HFD falls. A change counts only above 3% and three standard errors.
+2. **Turning.** If HFD grows before it has fallen, back to the start and the other way, once. If both ways grow, focus is within a step of the start.
+3. **The bracket.** Once HFD has fallen and risen, a fit of HFD against position: HFD² = h0² + (k(x − x0))², a parabola through 1/HFD² with the same weighted Huber fit REFINE uses, and a lopsided version with a different slope each side (needs seven points, two each side). The walk's points are accepted only when travelled the final way; otherwise, or when the fit is not within one zone (1σ), a fine pass.
+4. **Fine passes.** Seven points round the fit, 2 to 6 zones apart, all reached the final way. At most three; a fit landing more than a spacing from a pass's centre gets another pass centred on it.
+5. **Handover.** The minimum reached the final way, its HFD checked against the fit, then REFINE from there (REFINE's start is the handover).
+6. **Refusals**, with the focuser back where it began: no disc measured at the start (put it in the frame, LOCATE), the disc fades below a peak of 12 before focus is passed, focus past the travel limit, 40 measurements or three fine passes without a confident minimum.
+
+**Deviation from the plan above, on purpose.** The plan re-chose exposure at each point. The owner's later rule (2026-12-12, `profiles/FocusPreset.h`): "Exposure should be dialed in first. Not refined." So the approach runs at the target's standard focus exposure, held. HFD cancels exposure, so the walk does not need it re-chosen; the cost is range: a defocused disc's peak falls as (h0/HFD)², so far enough out it fades and the approach refuses rather than guess. On Jupiter (150 px in focus) that is several thousand steps; on a star at its standard exposure it is a few hundred, so focus from far is for planets. If the sky shows the range is too short on Saturn or Mars, per-point exposure is the change to make, and it is the owner's call.
+
+**LOCATE is not chained in.** With no disc at the start the approach refuses and says to use LOCATE first; running LOCATE automatically before it is a later step.
+
+| Simulated (`tests/focus_approach.cpp`, 300 starts up to 3,500 steps out, 0-800 steps slack, 1-4% seeing) | |
+|---|---|
+| handed over | 298 of 300 |
+| within REFINE's reach (133 steps) | all 298 (2,700 starts over nine seeds while tuning: one at 154) |
+| lopsided disc (slopes 25% apart), 100 starts | 100 handed over, all within reach, worst 75 steps |
+| points measured | about 15 a run, 28 at most |
+

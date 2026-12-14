@@ -1055,6 +1055,12 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
                 m_onCalibrateFocus();
                 return true;
             }
+            // Phase 198.5: Shift+click focuses from far out (an HFD walk,
+            // then REFINE), for a planet the focuser is a long way from.
+            if (!m_afRunning && (GetKeyState(VK_SHIFT) & 0x8000) && m_onFocusFromFar) {
+                m_onFocusFromFar();
+                return true;
+            }
             if (m_onAutofocus) m_onAutofocus(!m_afRunning);
             return true;
 

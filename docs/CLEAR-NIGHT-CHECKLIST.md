@@ -2037,3 +2037,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     SETUP or rig.ini. Pass: the log says nothing is set for the new train
     and nominal 4,064 mm is used until a Jupiter night with the Barlow is
     recorded. Send a REPORT with the `[FOCAL]` lines.
+108. **Focus from far** (phase 198.5, added 2026-12-14, proven on the
+    bench and the emulated focuser, not yet on the sky). Jupiter or
+    Saturn well up, the planet centred, about ten minutes. Focus with
+    AUTO FOCUS as usual and note the position. Then move the focuser by
+    hand 2,000 steps inward (GO TO), check the disc is still in the
+    frame as a soft blob, and Shift+click AUTO FOCUS. Pass: it walks
+    out, turns if it went the wrong way, and hands over to REFINE
+    within about a zone (70 steps) of the position you noted, and the
+    picture looks as sharp as after the usual AUTO FOCUS. Repeat once
+    from 2,000 steps outward. Then once from 4,000 steps out, where the
+    disc is dim: either it focuses, or it refuses with "the disc has
+    faded" and leaves the focuser where you put it. Send the log: the
+    `[APPROACH]` and `[REFINE]` lines and the time each run took.
