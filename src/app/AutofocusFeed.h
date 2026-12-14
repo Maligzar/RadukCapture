@@ -7,7 +7,8 @@
 //    - Sharpness: every fresh analysis with a measured half-flux
 //      diameter, as the coarse sweep's score (1000/HFD).
 //    - FastScore: during the fine pass (phase 145.2), the newest raw
-//      frame scored on the edge metric, at most every 33 ms, over a
+//      frame scored on the edge metric, at most every 33 ms and never
+//      the same frame twice (2026-12-14), over a
 //      region whose size is fixed for the run because the score is
 //      normalised by it.
 //    - 2026-12-12, star focus: on a star the edge metric barely moves
@@ -85,8 +86,15 @@ public:
         if (!af.IsRunning()) { m_edgeHalf = -1; m_saidWaiting = false; m_runStar = false; }
         if (!(f.data && af.WantsFastScores() && f.bayerRaw)) return;
         const double now = clock.Now();
+        // 2026-12-14: never the same frame twice. A camera slower than the
+        // 33 ms tick (a full frame at 20 fps, a long exposure) would
+        // otherwise have its newest frame scored again on the next tick: an
+        // exact repeat, counted as a fresh reading, that shrinks the
+        // point's error bar for nothing. 0: the frame's time is unknown.
+        if (f.timeUs != 0 && f.timeUs == m_lastFrameUs) return;
         if (now - m_lastFast < kFastIntervalSec) return;
         m_lastFast = now;
+        m_lastFrameUs = f.timeUs;
         const bool filled = af.FineOnly() || (a.valid && a.surfaceTracked);
         if (m_edgeHalf <= 0) {
             // Phase 161.5b: sized from the target IN FOCUS. The routine
@@ -170,6 +178,7 @@ public:
 
 private:
     int    m_edgeHalf = -1;
+    uint64_t m_lastFrameUs = 0;    // the frame the fine pass last scored
     bool   m_saidWaiting = false;
     bool   m_starTarget = false;   // the caller's word, every frame
     bool   m_runStar = false;      // what this run scores on, set with its region

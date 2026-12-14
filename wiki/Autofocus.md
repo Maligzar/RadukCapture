@@ -17,8 +17,8 @@ Code: [`src/core/AutofocusRoutine.h`](https://github.com/Maligzar/RadukCapture/b
 [`FocusCalibration.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusCalibration.h),
 [`FocusTempModel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusTempModel.h).
 
-**Status, 2026-12-13.** Everything below runs in the emulator and in the
-tests. None of the 2026-12-13 changes has run on the sky yet; the checks
+**Status, 2026-12-14.** Everything below runs in the emulator and in the
+tests. None of the 2026-12-13 or 2026-12-14 changes has run on the sky yet; the checks
 that will settle them are on the
 [clear-night checklist](https://github.com/Maligzar/RadukCapture/blob/master/docs/CLEAR-NIGHT-CHECKLIST.md),
 and each assumption below names its item.
@@ -334,10 +334,26 @@ now measured in zones.
 
 ## 7. One position's score and its standard error
 
-The render loop scores at most **30 frames a second** (`AutofocusFeed.h`,
-`kFastIntervalSec` = 0.033 s), so the old 20-frame burst spanned about
-**0.67 s**. Seeing changes on 10 ms to 1 s timescales, so consecutive scores
-share their seeing.
+**Two rates, not one.** The camera's frame rate and the rate the fine pass
+scores at are different things. The camera runs as fast as the exposure
+allows: Jupiter on a ROI at about 3.3 ms exposures is **about 215 fps**; a full
+frame at 50 ms is 20 fps. The fine pass does not see every frame: the render
+loop scores the **newest** frame when its tick comes round, at most every
+33 ms (`src/app/AutofocusFeed.h`, `kFastIntervalSec` = 0.033 s). So:
+
+| Camera | Frames scored | Δt between scored frames | 20 frames take |
+|---|---|---|---|
+| 215 fps ROI, 3.3 ms | every 8th, **26.9 a second** | 8/215 s = 37.2 ms | 0.74 s |
+| 20 fps full frame, 50 ms | every frame, **20 a second** | 50 ms | 1.0 s |
+
+Before 2026-12-14 a camera slower than the tick had its newest frame scored
+**again** on the next tick: at 20 fps about a third of the "frames" were
+exact repeats, counted as fresh readings, which shrank the point's
+independent-frames error for nothing. The feed now scores a frame at most once
+(by its timestamp; tests/app_feed.cpp).
+
+Seeing changes on 10 ms to 1 s timescales, so consecutive scores share their
+seeing either way.
 
 **The point's score** (`ScorePercentile`) is a percentile of all its frame
 scores, by linear interpolation over the sorted values v₀ ≤ … ≤ v_{n−1}:
@@ -355,12 +371,26 @@ variance of the mean of n samples is about (σ²/n)·(1 + ρ)/(1 − ρ) when
 n·Δt ≫ τ, so the effective number of independent frames is
 
 ```
-n_eff ≈ n (1 − ρ) / (1 + ρ)
+n_eff ≈ n (1 − ρ) / (1 + ρ)        and, for Δt ≪ τ,   n_eff ≈ T / (2τ)   with T = n·Δt the time spanned
 ```
 
-At Δt = 1/30 s and τ = 0.5 s, ρ = 0.936 and the factor is 30: a burst of 20
-frames inside 0.67 s holds only one or two independent looks at the seeing.
-Treating them as 20 makes the error bar several times too small.
+| τ | 215 fps ROI, Δt = 37.2 ms | every frame at 215 fps, Δt = 4.65 ms | 20 fps, Δt = 50 ms |
+|---|---|---|---|
+| 0.05 s | ρ = 0.475, factor 2.8: 9.6 looks a second | ρ = 0.911, factor 21.5: 10.0 a second | ρ = 0.368, factor 2.2: 9.2 a second |
+| 0.5 s | ρ = 0.928, factor 26.9: **1.0** a second | ρ = 0.991, factor 215: **1.0** a second | ρ = 0.905, factor 20: **1.0** a second |
+| 2 s | factor 108: 0.25 a second | factor 860: 0.25 a second | factor 80: 0.25 a second |
+
+(factor = (1 + ρ)/(1 − ρ); looks a second = the scoring rate over the factor;
+arithmetic.) **The seeing, not the frame rate, sets how much a second of
+frames can say**: about 1/(2τ) independent looks a second at any rate fast
+enough to sample it. At τ = 0.5 s a 20-frame burst holds about one
+independent look at 215 fps on the tick (0.74 s) and one at 20 fps (1.0 s).
+Treating them as 20 makes the error bar several times too small. Scoring every
+one of 215 frames a second would multiply the frames by eight and the
+independent looks by almost nothing; it would average down only the frame's
+own noise (photon and read noise, 1 to 5% in the harness), which is not what
+limits a point. A 50 ms exposure averages the seeing inside each frame, which
+helps only against seeing faster than the frame.
 
 **Batches** (`ScoreBatched`, 2026-12-13). The frames come in B = 4 batches
 (rig.ini `AutofocusFineBatches`) with a 0.25 s gap between batches
@@ -378,6 +408,18 @@ their scatter carries the correlation. The floor 0.5% says no reading of a
 seeing-limited planet is better than that. With one burst (B = 1) the burst
 is cut into 4 consecutive blocks, which catches correlation shorter than a
 block and is otherwise a lower bound.
+
+**Does the frame rate change the batches?** The harness (section 15.2) ran
+the pass at the app's 215 fps ROI on the tick, at 215 fps scoring every
+frame (20 frames a point, and 144 so the time matches), and at 20 fps full
+frame with 50 ms exposures: success 96.0, 95.5, 96.3 and 96.2% (600 draws,
+seed 20261213; ±0.8% is one binomial standard error). The rate does not
+matter at the level the harness can see, so the tick stays at 33 ms. Two
+batches lost to four at every spacing and both rates; four batches 0.25 s
+or 0.5 s apart were best (96.0 to 96.5%) and 1 s apart no better and 18 s
+slower a pass. **Four batches 0.25 s apart stays the default**: a point then
+spans 1.5 s at 215 fps and 1.75 s at 20 fps. What decorrelates the points
+from each other is mostly the 2.6 s move and settle between them.
 
 **REFINE's point score** (`ScorePoint`, `FocusRefine.h`) is robust in another
 way:
@@ -477,7 +519,7 @@ at 0.5, 1 and 2. That gives the **profile**
 χ²_p(x₀) = min over w_L, w_R, p of χ²(x₀, w_L, w_R, p)
 x̂ = argmin χ²_p
 interval: { x₀ : χ²_p(x₀) ≤ χ²_min + s² },   s² = max(1, χ²_min / (n − 6))
-σ_stat = half the interval's width
+σ_profile = half the interval's width
 refused if the interval reaches the first or last point (not bracketed)
 ```
 
@@ -488,18 +530,80 @@ the curvature at the minimum, carries the uncertainty of the widths and the
 shape into the bar: an asymmetric curve's centre of mass is not its peak, and
 a fit that fixes the shape cannot see how much the peak depends on it.
 
+#### What the bar covers (2026-12-14)
+
+The bar the app reports is a **68% bar** (one standard deviation), with a
+**95% bar** beside it, for the fit's peak against true focus at the middle of
+the pass:
+
+```
+σ_68 = sqrt( (σ_profile / 2)² + (spacing / 10)² )        (FineBar68)
+σ_95 = 2.2 · σ_68                                          (kFineBar95)
+```
+
+**Why not σ_profile itself.** In theory σ_profile is a 68% bar. Against known
+truth in the harness (1,500 draws, seed 20261213) it held the true error in
+**62% of runs at 1σ and 84% at 2σ**, and the failure was uneven: in the
+quarter of runs with the narrowest bars it covered **37%** at 1σ, in the widest
+quarter 84%. That is the signature of two things the profile cannot see:
+
+1. **Its scale is a guess from one or two degrees of freedom.** Seven points
+   and six fitted parameters (x₀, w_L, w_R, p, f, A) leave n − 6 = 1. The
+   reduced χ² was typically about 12 (s ≈ 3.5): the points scatter about the
+   curve far more than their batch errors say, and a χ² with one degree of
+   freedom is a noisy estimate of that. So s² inflates some bars a lot and
+   others hardly at all, and the bar's size says less about the real error
+   than it should.
+2. **An error that does not shrink with it.** The probes' own landing scatter
+   (the mirror stops a few steps from where it was sent), focus drift during
+   the 33 s pass, and a curve between the three shapes tried all move the
+   peak by a few steps however tight the fit looks.
+
+A floor in quadrature models the second; scaling the profile models the
+first. The two constants were fitted on that seed so that each quarter of the
+profile's range covers about 68% (they came out 0.58 and 0.088 of a spacing;
+0.56 and 0.092 on seed 7; rounded to a half and a tenth), and the 95%
+multiple read off the same runs.
+
+| Harness run | σ_profile at 1σ / 2σ (before) | σ_68 / σ_95 (after) |
+|---|---|---|
+| seed 20261213, 1,500 draws (fitted here) | 61.9 / 83.9% | 69.0 / 94.9% |
+| seed 7, 1,500 draws (fitted too) | 60.5 / 83.8% | 68.7 / 94.7% |
+| seed 99, 600 draws (held out) | 59.9 / 83.6% | 70.2 / 94.7% |
+| seed 20261213 on the Windows build, 600 draws (held out: different draws) | 57.9 / 82.6% | 65.8 / 94.5% |
+| 20 fps full frame, 50 ms, 600 draws (check) | 61.8 / 84.5% | 69.7 / 95.5% |
+| drift and landing scatter off, 600 draws (check) | 72.3 / 93.0% | 84.3 / 98.5% |
+
+Simulated. The last row says the floor stands mostly for the landing scatter
+and the drift: on a focuser that returns to a step better than the harness
+assumes (0 to 10 steps, 1σ) and a steady temperature, the bar is
+conservative. Both constants rest on the harness's sky (section 15.1); the
+nights in section 16 check them (item 58, five runs at one focus).
+
+The **confidence gate** (9.4) still reads σ_profile, so no position moved
+with this change; only what the bar says about it did. The log gives all of
+it:
+
+```
+[AF] Fine fit: 169017 +/- 18 steps (68%; +/- 40 at 95%), asymmetric Lorentzian (7 points; widths 615 below,
+     479 above, shape exponent 2.0, floor 3.396; profile half-width 30, reduced chi-square 2.2)
+```
+
+(from tests/autofocus_saturn, emulator.)
+
 ### 9.4 When the new fit is believed
 
 `FitFineConfident`: the asymmetric fit is **confident** only when
 
 ```
-σ_stat ≤ 0.5 · spacing     and     |x̂ − x_best| ≤ 1.5 · spacing
+σ_profile ≤ 0.5 · spacing     and     |x̂ − x_best| ≤ 1.5 · spacing
 ```
 
 (spacing the larger of the two gaps beside the best point). Otherwise the
 old fit gives the position and the log says `LOWER CONFIDENCE` with the larger
-of its bootstrap bar and the asymmetric fit's σ; with no fit at all, the best
-point, with σ = spacing / √12. The old shape-only test (a three-point
+of its bootstrap bar and the asymmetric fit's σ_68 (and 2.2 times that as the
+95% bar); with no fit at all, the best point, with σ = spacing / √12. Nearly
+every harness run is confident, so the coverage above is the confident fit's. The old shape-only test (a three-point
 parabola that merely opens downward, `a < −1e−12`) no longer decides anything
 on its own.
 
@@ -530,13 +634,13 @@ number that looks like accuracy would hide which one dominates. Each result
 logs them separately (`FocusUncertainty`, `AFResult::uncertainty`):
 
 ```
-[AF] Error, in three parts: statistical ±2 steps; mechanical not measured (rig.ini FocuserRepeatSteps);
-     calibration 4.06 um a step ±17% (mechanical estimate)
+[AF] Error, in three parts: statistical +/-18 steps (68%; +/-40 at 95%); mechanical not measured
+     (rig.ini FocuserRepeatSteps); calibration 4.06 um a step +/-17% (mechanical estimate)
 ```
 
 | Part | Symbol | What it is | Where it comes from |
 |---|---|---|---|
-| Statistical | σ_stat | how well the points pin the peak | the fit's profile interval (9.3), else the fallback's bar |
+| Statistical | σ_stat | how well the points pin the peak, against true focus mid-pass | σ_68 from the profile interval and its floor (9.3), with the 95% bar beside it; else the fallback's bar |
 | Mechanical | σ_mech | how well the focuser returns to a step, mirror included | rig.ini `FocuserRepeatSteps` (−1: not measured); item 58 says how to measure it |
 | Calibration | u_cal | the relative uncertainty of µm per step | ±17% for the mechanical estimate; replaced when CALIBRATE FOCUS supplies a figure |
 
@@ -552,6 +656,10 @@ bars:
 ```
 σ_mech² ≈ var_j(x̂_j) − mean_j(σ_j²)
 ```
+
+Since 2026-12-14 σ_j is the 68% bar, whose floor already stands partly for
+the probes' landing scatter, so this gives the repeatability beyond what the
+bar carries: a lower bound on σ_mech.
 
 ---
 
@@ -745,12 +853,14 @@ runs in CI and its gates fail the build if the fine pass gets worse.
 
 ### 15.1 The simulated sky
 
-Per frame, with t the time into the run and x the mirror's position:
+Per scored frame, with t the time into the run and x the mirror's position:
 
 ```
 true focus      x_f(t) = F₀ + v·t                                  (thermal drift)
-seeing          z: AR(1) at 30 Hz with correlation time τ, unit variance
+seeing          z: AR(1), unit variance, correlation time τ, advanced exactly:
+                z(t+Δt) = ρ z(t) + sqrt(1 − ρ²) N(0,1),  ρ = exp(−Δt/τ)
                 q = q̄ · exp(σ_ln z − σ_ln²/2)                       (blur, in units of the half width², mean q̄)
+                averaged over the exposure in 5 ms slices
 edge score      s = f + (1 − f) · ( (1 + q̄) / (1 + q + u²) )^p · e^(r t) · (1 + σ_n N(0,1))
                 u = (x − x_f) / w_L below focus, / w_R above
 coarse score    1000 / sqrt(h0² + (0.747 · b_px · (x − x_f))²) · e^(r t) · (1 + 0.02 N(0,1)),   h0 = 141 px
@@ -777,40 +887,106 @@ Each trial draws:
 Sweeps start uniformly within ±2,500 steps of focus; REFINE starts within a
 normal spread of 0.75 zones, as it expects to.
 
-### 15.2 What it says (2026-12-13)
+**The camera** (since 2026-12-14). Frames arrive at the camera's rate and the
+routine scores the newest one at most every 33 ms, exactly as the app does
+(section 7). The defaults are the planet crop: 215 frames a second, 3.3 ms
+exposures, scoring tick 33 ms, so about 27 scored frames a second, every 8th
+frame. `AF_MC_FPS`, `AF_MC_EXPOSURE_MS` and `AF_MC_SCORE_CAP` change them
+(section 18); a score cap of 0 scores every frame. Before 2026-12-14 the
+harness drew the seeing at a fixed 30 Hz with no exposure and no camera.
 
-600 trials a row on the same draws, seed 20261213. **Success**: ended within
+### 15.2 What it says (2026-12-14)
+
+600 trials a row on the same draws, seed 20261213 (Linux build), camera at the planet-crop
+defaults (215 frames a second, scored every 33 ms). **Success**: ended within
 half a true zone of true focus. **False success**: claimed a good fit and
 ended more than half a zone off. **Coverage**: the share of runs whose true
-error lies inside the reported 1σ and 2σ bars (an honest bar gives 68% and
-95%). Errors are in true zones. Times include the coarse sweep.
+error lies inside the reported bar. For the new pass the bar is the
+calibrated one (section 9.3) and the columns are its 68% and 95% bars, with
+the raw profile half-width beside them as it was before 2026-12-14; for the
+other rows they are the reported σ and 2σ. An honest bar gives 68% and 95%.
+Errors are in true zones. Times include the coarse sweep.
 
-| Row | Success | Median error | 95th pct | False success | Coverage 1σ / 2σ | Time |
+| Row | Success | Median error | 95th pct | False success | Coverage 68% / 95% bar | Profile alone (before), 1σ / 2σ | Time |
+|---|---|---|---|---|---|---|---|
+| OLD fine pass (161.4: span from the coarse curve, one 20-frame burst, log parabola, bootstrap bar) | 90.8% | 0.20 | 0.58 | 9.2% | 5.7 / 12.8% (σ, 2σ) | | 27 s |
+| OLD fit, span capped at 4 to 8 zones | 91.5% | 0.18 | 0.59 | 8.5% | 7.8 / 19.3% (σ, 2σ) | | 27 s |
+| 198 fit (weighted Huber parabola through 1/score), capped | 69.7% | 0.34 | 0.83 | 30.3% | 18.2 / 33.9% (σ, 2σ) | | 33 s |
+| **NEW** (capped, 4 batches 0.25 s apart, asymmetric fit with profiled shape, confidence gate) | **96.0%** | **0.12** | **0.47** | **3.5%** | **68.6 / 94.7%** | 62.3 / 85.6% | 33 s |
+| NEW, one burst instead of batches | 94.8% | 0.14 | 0.52 | 4.9% | 63.8 / 93.2% | 56.2 / 82.3% | 27 s |
+| NEW, batches 1 s apart | 94.7% | 0.14 | 0.50 | 5.2% | 69.4 / 95.0% | 60.6 / 85.4% | 51 s |
+| NEW, median instead of 75th percentile | 95.5% | 0.13 | 0.49 | 3.8% | 66.9 / 94.3% | 62.1 / 85.5% | 33 s |
+| NEW, 9 points instead of 7 | 97.0% | 0.14 | 0.42 | 3.0% | 57.8 / 89.3% | 49.0 / 79.9% | 41 s |
+| REFINE (default), one burst | 84.5% | 0.24 | 1.04 | 10.9% | 25.0 / 43.7% (σ, 2σ) | | 17 s |
+| REFINE, 4 batches | 81.7% | 0.25 | 1.29 | 12.9% | 24.6 / 38.6% (σ, 2σ) | | 32 s |
+| REFINE, 7 probes, asymmetric fit (`AutofocusRefineFit=asymmetric`) | 86.2% | 0.20 | 0.65 | 13.5% | 56.9 / 81.3% (σ, 2σ) | | 23 s |
+
+The bar's calibration was fitted for the app's 7 points; with 9 it
+under-covers (57.8 / 89.3%). The 9-point row is not an option in the app.
+
+A second seed (7) agrees to within 2 points on success in every row (NEW
+96.5%, OLD 88.8%, 198 fit 69.8%, REFINE 83.3%, REFINE asymmetric 86.7%), and
+the new pass's bars cover 67.2 / 95.0% there (the profile alone 58.8 /
+83.8%). Both seeds went into fitting the bar's two constants, so they are not
+a held-out test. **The Windows build** draws differently on the same seed
+(MSVC's normal distribution is not the Linux library's), so CI is in effect
+another seed: there NEW succeeded 95.8% with bars 65.8 / 94.5% (the profile
+alone 57.9 / 82.6%), and 63.6 to 66.8% and 93.3 to 95.2% across the
+frame-rate rows. **A third seed (99), not used in fitting**: NEW 97.2%
+(OLD 91.5%), bars 70.2 / 94.7% (the profile alone 59.9 / 83.6%), and across
+the frame-rate rows 67.8 to 71.7% and 94.2 to 96.2%.
+
+**The frame rate** (NEW pass, same draws):
+
+| Camera | Scored | Success | Median | 95th pct | Coverage 68% / 95% bar | Time |
 |---|---|---|---|---|---|---|
-| OLD fine pass (161.4: span from the coarse curve, one 20-frame burst, log parabola, bootstrap bar) | 91.0% | 0.20 | 0.63 | 9.0% | 7.8 / 14.3% | 26 s |
-| OLD fit, span capped at 4 to 8 zones | 91.3% | 0.19 | 0.60 | 8.7% | 9.8 / 20.0% | 26 s |
-| 198 fit (weighted Huber parabola through 1/score), capped | 72.2% | 0.34 | 0.87 | 27.8% | 19.7 / 36.8% | 32 s |
-| **NEW** (capped, 4 batches 0.25 s apart, asymmetric fit with profiled shape, confidence gate) | **96.5%** | **0.13** | **0.47** | **3.2%** | **60.3 / 81.7%** | 32 s |
-| NEW, one burst instead of batches | 95.5% | 0.13 | 0.49 | 3.2% | 61.3 / 84.3% | 26 s |
-| NEW, batches 1 s apart | 96.2% | 0.15 | 0.46 | 3.6% | 59.8 / 84.1% | 50 s |
-| NEW, median instead of 75th percentile | 95.8% | 0.13 | 0.47 | 3.4% | 63.2 / 84.2% | 32 s |
-| NEW, 9 points instead of 7 | 95.5% | 0.15 | 0.49 | 4.1% | 52.0 / 76.5% | 40 s |
-| REFINE (default), one burst | 83.2% | 0.23 | 1.25 | 12.1% | 24.3 / 42.6% | 16 s |
-| REFINE, 4 batches | 82.0% | 0.24 | 1.29 | 12.9% | 23.9 / 41.1% | 31 s |
-| REFINE, 7 probes, asymmetric fit (`AutofocusRefineFit=asymmetric`) | 87.5% | 0.20 | 0.66 | 12.2% | 59.0 / 79.4% | 23 s |
+| 215 fps crop, 3.3 ms, scored every 33 ms (the app) | 27 a second | 96.0% | 0.12 | 0.47 | 68.6 / 94.7% | 33 s |
+| 215 fps crop, every frame scored, 20 a point | 215 a second | 95.5% | 0.12 | 0.47 | 69.8 / 93.8% | 28 s |
+| 215 fps crop, every frame scored, 144 a point | 215 a second | 96.3% | 0.13 | 0.47 | 73.5 / 95.2% | 32 s |
+| 20 fps full frame, 50 ms | 20 a second | 96.2% | 0.13 | 0.44 | 69.7 / 95.5% | 35 s |
+| 20 fps full frame, each frame scored about 1.5 times (before the fix) | 20 a second | 96.8% | 0.13 | 0.44 | 71.6 / 94.5% | 32 s |
+| OLD fine pass at 20 fps full frame | 20 a second | 91.2% | 0.20 | 0.58 | 7.0 / 12.2% (σ, 2σ) | 29 s |
 
-A second seed (7) agrees to within 2 points on every row (NEW 95.8%, OLD
-88.8%, 198 fit 69.3%, REFINE 83.3%, REFINE asymmetric 88.0%).
+Every rate lands within a point of the others on this seed, within 2.5
+points on seed 7 (where 144 frames a point did slightly worse, 94.5%) and
+within 1.7 on seed 99 (where it did slightly better, 97.7%). 600 trials carry
+about ±0.8 points of noise each, and no rate wins on every seed, so none of
+these differences is real. Scoring all 215 frames a
+second gains nothing over scoring 27, and 144 frames a point (seven times the
+data) gains 0.3 points: the frames inside one moment of seeing are nearly the
+same frame (section 7). The repeated-frame fault changed nothing in the
+harness either, because a repeat adds no new seeing and the batches still span
+the same time; it is fixed because it made a point's standard error look
+smaller than it was.
+
+**Spacing the batches** (`AF_MC_EXPERIMENT=spacing`, 600 trials each, success
+of the new pass; run before the bar was calibrated, which does not change
+success):
+
+| Gap between batches | 2 batches, 215 fps crop | 4 batches, 215 fps crop | 2 batches, 20 fps full | 4 batches, 20 fps full |
+|---|---|---|---|---|
+| 0 (one burst) | 94.3% | 94.8% | 95.3% | 96.2% |
+| 0.1 s | 93.7% | 95.8% | 95.2% | 95.8% |
+| 0.25 s (the default) | 93.8% | **96.0%** | 94.5% | **96.2%** |
+| 0.5 s | 93.8% | 96.2% | 94.8% | 96.5% |
+| 1 s | 94.3% | 94.7% | 94.7% | 96.2% |
+
+Four batches beat two at every gap and both rates. Gaps of 0.25 and 0.5 s are
+the best and within a point of each other (600 trials give about ±0.8
+points); 1 s is no better and makes a pass about 18 s longer. The default
+stays at 4 batches 0.25 s apart.
 
 **With drift and focuser scatter switched off** (`AF_MC_OFF=drift,rep`), NEW
-succeeds 99.2% of the time with 2σ coverage 90.0%, while OLD reaches 92.0% with
-coverage 12.8%. So most of NEW's remaining misses and most of its coverage gap
-come from the two things its statistical bar does not include: the mirror
-moving during the pass and the focuser not landing where it was told. That is
-why the mechanical part of the error is kept separate (section 10).
+succeeds 99.7% of the time, with its bars holding the truth 84.3 / 98.5% (the
+profile alone 72.2 / 93.0%), while OLD reaches 92.8% with 2σ coverage
+12.3%. So most of NEW's remaining misses come from the mirror moving during
+the pass and the focuser not landing where it was told, and those two are
+most of what the bar's floor stands for: without them the calibrated bar is
+conservative. The focuser's own repeatability between runs is still reported
+apart (section 10).
 
-**With the curve's shape fixed** (`AF_MC_POWER`, 600 trials each, before the
-batch rows were rerun):
+**With the curve's shape fixed** (`AF_MC_POWER`, 600 trials each; run on
+2026-12-13, before the camera model and before the batch rows were rerun):
 
 | Shape exponent p | OLD | OLD capped | 198 fit | NEW (profiled shape) | NEW if it assumed p = 1 | REFINE asymmetric |
 |---|---|---|---|---|---|---|
@@ -827,26 +1003,45 @@ reason the shape is a fitted parameter.
 
 - **Kept:** the zone-based span cap, the asymmetric fit with a floor and a
   profiled shape, the confidence gate, the three-part error. Together they lift
-  success from about 91% to about 96%, halve the 95th-percentile error, cut
-  false successes from about 9% to about 3%, and make the error bar cover the
-  truth six times as often.
-- **Kept, but not earned in this model:** batches. One burst does about as
-  well here (95.5% against 96.5%), because the sky model's correlation times
-  are mostly short against a point's time. Batches cost nothing extra on the
-  sky (the gap is spent waiting for frames that come anyway) and protect
-  against long correlation times, so they stay at 4; item 58 compares.
-- **Not adopted:** the 198 parabola through 1/score for the fine pass (72%:
+  success from about 91% to about 96%, cut the 95th-percentile error from
+  about 0.6 to under 0.5 zones, and cut false successes from about 9% to
+  about 3%.
+- **Calibrated (2026-12-14):** the statistical bar. The profile half-width
+  alone held the true error in about 62% of runs at 1σ and 86% at 2σ, and
+  under-covered worst on the fits that looked most certain. The app now
+  reports a 68% bar, sqrt((σ_profile/2)² + (spacing/10)²), and a 95% bar 2.2
+  times that (section 9.3). They hold 68.6% and 94.7% here, across every
+  frame rate tried.
+- **Kept, and now earned:** 4 batches 0.25 s apart. With the camera's real
+  rates and exact seeing sampling, one burst costs 1.2 to 1.5 points of
+  success on seeds 20261213 and 7 and 2.9 on seed 99, and two batches lose to four at every gap (the
+  spacing table above). Longer gaps buy nothing and cost time.
+- **Unchanged, by evidence:** the 33 ms scoring tick. Scoring every frame at
+  215 a second, or 144 frames a point, does no better (the frame-rate table),
+  because the seeing, not the frame rate, sets how much a point knows
+  (section 7). The tick keeps the autofocus off the capture thread's back.
+- **Fixed:** scoring the same frame twice when the camera is slower than the
+  tick (full frame at 20 frames a second). It did not change success in the
+  harness; it made a point's standard error look smaller than it was.
+- **Not adopted:** the 198 parabola through 1/score for the fine pass (70%:
   the floor and the asymmetry pull its vertex toward the wide side), the median
   in place of the 75th percentile (no better here; the median is logged
-  beside it so the sky can decide), and 9 points (slower, no better).
-- **REFINE** with its default parabola is the weakest row (82 to 83%, a 95th
-  percentile above a zone). Seven probes and the asymmetric fit raise it to
-  about 88%; that is now an option, `AutofocusRefineFit=asymmetric`, off until
-  item 82 compares the two on the sky.
+  beside it so the sky can decide), and 9 points (no better on seed 7,
+  slower, and the bar's calibration is for 7).
+- **REFINE** with its default parabola is the weakest row (82 to 85%, a 95th
+  percentile near or above a zone), and its bar holds the truth only about a
+  quarter of the time. Seven probes and the asymmetric fit raise it to about
+  86 to 87%; that is an option, `AutofocusRefineFit=asymmetric`, off until
+  item 82 compares the two on the sky. REFINE's bar is not calibrated yet
+  (section 17).
 
 The gates the build enforces: NEW succeeds at least as often as OLD; its 95th
 percentile is no worse; under 10% of its confident claims are more than half a
-zone off; its 2σ coverage is at least 60% and at least three times OLD's.
+zone off; its 2σ coverage is at least three times OLD's; and (since
+2026-12-14) its 68% bar holds the true error in 63 to 74% of runs and its 95%
+bar in at least 92% at the default camera, and 60 to 77% and at least 90% at
+each other frame rate in the table (600 runs a row carry about 2 points of
+noise).
 
 **What this cannot show.** The harness draws curves from the family the fit
 assumes (with p between 0.5 and 2). A real planet's curve may not be in that
@@ -868,6 +1063,8 @@ family at all. Agreement here is necessary, not sufficient; the sky decides
 | Edge curve's half width | 0.4 to 1.1 zones (1 to 3 arcsec seeing) | estimated | item 58 (the fit logs both widths) |
 | Curve's shape exponent | 0.5 to 2 | derived (limits), simulated | item 58 (the fit logs the exponent it chose) |
 | Score correlation time | 0.05 to 2 s | estimated | item 58 (one burst against 4 batches) |
+| Camera rate during the fine pass | 215 frames a second on the crop, 20 full frame; scored every 33 ms | measured (the app's settings); simulated both | the log's frames a point |
+| The bar's two constants | 0.5 of the profile half-width, floor 0.1 of the spacing, 95% = 2.2 × 68% | simulated (calibrated on the harness sky, 7 points) | item 58 (five runs: does the scatter of the results match the bars?) |
 | Focuser repeatability | not known | — | item 58 (five runs: σ_mech² ≈ var(x̂) − mean(σ²)) |
 | Knob slack | 3,891 (sweep, 2026-12-05) or about 10,000 (hand count, 2026-12-06) | measured, disagreeing | item 78 |
 | Overshoot exceeds the slack | max(1,500, 3B) | estimated | item 78 |
@@ -891,8 +1088,11 @@ These are the questions we would most like help with.
    differently, and the seeing disc is not a Gaussian. A library of measured
    curves (the fine pass logs every point, section 18) would settle it.
 2. **How correlated are consecutive frames?** n_eff depends on the seeing's
-   correlation time at 30 frames a second, which we have not measured. The
-   batch-means bar assumes batches 0.25 s apart are nearly independent.
+   correlation time τ, which we have not measured; at the camera's 215 frames
+   a second, consecutive frames are nearly the same frame unless τ is under
+   about 5 ms (section 7). The batch-means bar assumes batches 0.25 s apart
+   are nearly independent. A burst of every frame at a fixed focus, logged
+   with its timestamps, would give τ directly from the autocorrelation.
 3. **Is the same-moment A/B worth its time?** Two moves and two readings,
    about 10 s, to catch a fit that was fooled. Off by default; no data yet.
 4. **Median or 75th percentile?** The percentile favours the steady moments,
@@ -914,6 +1114,15 @@ These are the questions we would most like help with.
 9. **REFINE's fit.** The parabola through 1/score is biased by the floor and
    the asymmetry; the asymmetric fit needs 7 probes. Is there a 5-probe fit
    that is not biased?
+10. **Is the calibrated bar right on the sky?** Its two constants were fitted
+   to the harness's sky, which draws curves from the fit's own family. If a
+   real planet's curve or seeing differs, the bar may still under- or
+   over-cover. Five runs at the same focus (item 58) test it: the scatter of
+   their results should match the 68% bar about two times in three.
+11. **REFINE's bar.** REFINE's parabola reports a bar that holds the truth
+   only about a quarter of the time (section 15.2). It feeds the decision to
+   move and the keeper's weights (section 14.2), so it should be calibrated
+   the same way; that is not done yet.
 
 ---
 
@@ -942,6 +1151,12 @@ on an emulated sweep, with the log below), `af_fine_pass`, `autofocus_saturn`,
 | `AF_MC_OFF` | switch effects off: any of `asym,drift,rep,fade,seeing` |
 | `AF_MC_POWER` | fix the curve's shape exponent instead of drawing it |
 | `AF_MC_FITPOWERS` | the exponents the fit may choose, e.g. `1` for a plain Lorentzian |
+| `AF_MC_FPS` | the camera's frame rate (default 215) |
+| `AF_MC_EXPOSURE_MS` | the exposure (default 3.3 ms above 200 frames a second, else one frame time) |
+| `AF_MC_SCORE_CAP` | the most scores a second, the app's tick (default 30, a 33 ms tick; 0 scores every frame) |
+| `AF_MC_QUICK=1` | only the new pass and its one-burst row, for quick checks |
+| `AF_MC_DUMP=file` | write each new-pass run as a row: error, bar, spacing, confident, zone, profile half-width (what the bar was calibrated from) |
+| `AF_MC_EXPERIMENT=spacing` | the batch-spacing sweep of section 15.2 |
 | `AF_FINE_FIT_LOG=1` | `af_fine_fit` prints its whole run log |
 
 **The emulator** (section 20) runs the whole app against a synthetic planet
@@ -956,34 +1171,36 @@ frames abridged):
 
 ```
 [AF] Scan: 163500 → 169500  (6000 steps, 11 positions)
-[AF] Step 1/22 (out)  pos=163500  sharp=48.7%  (4 samples, 4 distinct, centroid 4/4 ok, peak 120-120)
+[AF] Step 1/22 (out)  pos=163500  sharp=48.2%  (4 samples, 4 distinct, centroid 4/4 ok, peak 120-120)
 ...
-[AF] Step 22/22 (back)  pos=163500  sharp=50.3%  (4 samples, 4 distinct, centroid 4/4 ok, peak 120-120)
-[AF] Out-and-back means: 163500=49.47 164100=62.17 164700=82.36 165300=110.37 165900=152.59 166500=200.91 167100=237.78 167700=231.67 168300=184.52 168900=136.72 169500=99.99
-[AF] Direction fits: outward=167315 inward=167314 averaged=167315 (-1: no peak)
-[AF] Backlash measured on this sweep: 2 steps (outward peak minus inward); in use: 0. Set FocuserBacklashSteps in rig.ini once several sweeps agree.
+[AF] Step 22/22 (back)  pos=163500  sharp=49.7%  (5 samples, 5 distinct, centroid 5/5 ok, peak 120-120)
+[AF] Out-and-back means: 163500=48.93 164100=62.59 164700=82.31 165300=110.29 165900=152.21 166500=201.34 167100=236.95 167700=231.88 168300=186.64 168900=138.02 169500=99.23
+[AF] Direction fits: outward=167307 inward=167344 averaged=167325 (-1: no peak)
+[AF] Backlash measured on this sweep: -37 steps (outward peak minus inward); in use: 0. Set FocuserBacklashSteps in rig.ini once several sweeps agree.
 [AF] Sweep check (used only with a faded start): out/back median ratio 1.01, spread 79%
-[AF] Peak-window fit: pos=167315 from samples 166500/167100/167700 (200.9%, 237.8%, 231.7%)
-[AF] Coarse cross-check: HFD^2 over all 11 points puts focus at 167347; the peak-window fit says 167315 (-32)
+[AF] Peak-window fit: pos=167325 from samples 166500/167100/167700 (201.3%, 236.9%, 231.9%)
+[AF] Coarse cross-check: HFD^2 over all 11 points puts focus at 167342; the peak-window fit says 167325 (-17)
 [AF] Fine span 600 steps from the coarse curve, held to 528 (4 to 8 focus zones of 66)
-[AF] Fine pass: 7 points across 528 steps round 167315, visited centre-out, each approached outward, 20 frames a point, edge metric at the 75th percentile
-[AF] Fine 1/7  pos=167315  edge=60.3845  median=58.0739  (25 frames, 4 batches)
-[AF] Fine 2/7  pos=167403  edge=34.2342  median=33.3148  (24 frames, 4 batches)
-[AF] Fine 3/7  pos=167227  edge=32.2154  median=31.2171  (25 frames, 4 batches)
-[AF] Fine 4/7  pos=167139  edge=12.8162  median=12.3641  (25 frames, 4 batches)
-[AF] Fine 5/7  pos=167491  edge=17.4014  median=17.0616  (25 frames, 4 batches)
-[AF] Fine 6/7  pos=167579  edge=10.6136  median=10.2327  (26 frames, 4 batches)
-[AF] Fine 7/7  pos=167051  edge=7.6566  median=7.3921  (25 frames, 4 batches)
-[AF] Fine pass repeat check: centre 60.3845 first, 60.6763 last (x1.00), steady
-[AF] Fine point pos=167315  score=60.3845 +/- 0.5838 (from the batches)  median=58.0739  25 frames
+[AF] Fine pass: 7 points across 528 steps round 167325, visited centre-out, each approached outward, 20 frames a point, edge metric at the 75th percentile
+[AF] Fine 1/7  pos=167325  edge=57.9920  median=56.3243  (25 frames, 4 batches)
+[AF] Fine 2/7  pos=167413  edge=31.4976  median=30.5237  (26 frames, 4 batches)
+[AF] Fine 3/7  pos=167237  edge=36.6580  median=35.3368  (25 frames, 4 batches)
+[AF] Fine 4/7  pos=167149  edge=14.1166  median=13.4761  (25 frames, 4 batches)
+[AF] Fine 5/7  pos=167501  edge=16.3316  median=15.9391  (25 frames, 4 batches)
+[AF] Fine 6/7  pos=167589  edge=10.4694  median=10.1238  (26 frames, 4 batches)
+[AF] Fine 7/7  pos=167061  edge=7.8848  median=7.6562  (25 frames, 4 batches)
+[AF] Fine pass repeat check: centre 57.9920 first, 58.6906 last (x1.01), steady
+[AF] Fine point pos=167325  score=57.9920 +/- 0.4945 (from the batches)  median=56.3243  25 frames
 ...
-[AF] Fine fit: 167301 +/- 6 steps, asymmetric Lorentzian (7 points; widths 78 below, 113 above, shape exponent 1.0, floor 2.464; the +/- is the profile likelihood of the peak, statistical only)
-[AF] Fine pass: 167301 (coarse 167315, -14)
-[AF] Error, in three parts: statistical +/-6 steps; mechanical not measured (rig.ini FocuserRepeatSteps); calibration 4.06 um a step +/-17% (mechanical estimate)
+[AF] Fine fit: 167299 +/- 9 steps (68%; +/- 20 at 95%), asymmetric Lorentzian (7 points; widths 76 below, 114 above, shape exponent 1.0, floor 2.553; profile half-width 4, reduced chi-square 7.9)
+[AF] Fine pass: 167299 (coarse 167325, -26)
+[AF] Error, in three parts: statistical +/-9 steps (68%; +/-20 at 95%); mechanical not measured (rig.ini FocuserRepeatSteps); calibration 4.06 um a step +/-17% (mechanical estimate)
 ```
 
 The emulator's curve is sharper and steadier than the sky's, so this is a
-format example, not a performance claim.
+format example, not a performance claim. Here the profile half-width is only
+4 steps; the 68% bar of 9 steps is mostly the floor, a tenth of the 88-step
+spacing (section 9.3).
 
 ---
 
@@ -1090,6 +1307,12 @@ Full descriptions: [Configuration Reference](Configuration-Reference).
   the zone-based span, batches, the asymmetric fit with a profiled shape and
   its confidence gate, the three-part error, the A/B option at 0.90, the Monte
   Carlo harness, and this page.
+- **2026-12-14**: the frame rate and the interval. The harness now runs the
+  camera at its real rate (215 frames a second on the crop, 20 full frame),
+  scores at the app's 33 ms tick and samples the seeing exactly; the batch
+  spacing was rechecked and kept; a frame is never scored twice when the
+  camera is slower than the tick; and the fine fit's bar is calibrated and
+  reported as a 68% and a 95% bar (section 9.3).
 
 ### What it reports
 
