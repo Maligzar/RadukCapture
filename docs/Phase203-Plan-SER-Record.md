@@ -30,7 +30,7 @@ Reads only the 178-byte header and the timestamp trailer of each SER, never the 
 
 **Not yet hooked into the end of a run.** The hook goes in `CaptureManager::WriteObservationRecord` beside `FrameFile(...)` after roadmap item 1 (the writer and shutdown fixes) is on master, so the two changes do not collide.
 
-`python tools\ser_record.py --db ... --safe-to-delete [--why]` lists, for this machine only, SERs whose record is complete, hashed and unchanged since it was read, with every frame scored, pixel samples kept, a stack linked or the run tagged `no_stack`, and no other tag (such as `golden`). **Today it holds every SER back**, because pixel samples (196.2) are not built yet; the list says so and counts what is held only for that. `--tag RUN no_stack`, `--untag RUN TAG` set tags.
+`python tools\ser_record.py --db ... --safe-to-delete [--why]` lists, for this machine only, SERs whose record is complete, hashed and unchanged since it was read, with every frame scored, a best-frames clip kept (203.4), a stack linked or the run tagged `no_stack`, and no other tag (such as `golden`). The list counts what is held only for want of a clip. `--tag RUN no_stack`, `--untag RUN TAG` set tags.
 
 ## 203.3: golden SERs, the archive, and SERs the database never saw (the owner, 2026-12-13)
 
@@ -42,6 +42,10 @@ His words: "a Golden SER to keep is one that has a flash, moon transits with GRS
 - A candidate holds its SER back until the owner marks it `--golden RUN` or `--not-golden RUN`. These are candidates, not verdicts: a false one only keeps a file.
 - `--archive S:\GoldenArchive` copies each golden SER, its sidecars and its `<name>_AS` folder to `S:\GoldenArchive\<night>\`, reads the copy back and compares its sha256 with the record, and only then tags it `archived`. It copies; it never moves or deletes.
 - The list adds: not checked for golden moments yet; a golden candidate waiting for his word; golden and not yet archived (an archived golden SER's E: copy may then go).
+
+## 203.4: the best-frames clip (the owner's choice, 2026-12-13)
+
+Asked which pixels should stay when a SER is deleted, he chose a best-frames clip. `--keep-clips S:\SerClips` writes, for each SER recorded on this machine with every frame scored, `S:\SerClips\<night>\<name>_best200.ser`: the 200 sharpest frames by the frame table's scores, in time order, with their own timestamps in the trailer, each cropped to a square round the planet in that frame (1.6 times the planet's width, at least 64 pixels, on even pixels so the Bayer pattern is kept). It can be stacked like any SER. The clip's sha256 goes in the `sample` table (kind `best_clip`), and the safe-to-delete list holds a SER back until its clip exists on disk. It reads the SER one frame at a time and never changes it. A 640x480 clip takes under a second; a 200-frame clip of a 300-pixel Jupiter is about 45 MB at 8 bits.
 
 Next: the delete screen in the app (lists only what the guard clears, deletes only on his confirmation, to the Recycle Bin, and refuses a drive with no Recycle Bin unless he confirms a permanent delete).
 
