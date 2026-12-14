@@ -94,8 +94,8 @@ inline LinesView BuildSerDeleteView(const SerDeleteState& s, size_t maxFiles = 1
     using T = ViewLine::Tone;
     using Step = SerDeleteState::Step;
     LinesView v;
-    auto line = [&](const std::string& t, T tone = T::Normal, bool heading = false) { v.lines.push_back({t, tone, heading}); };
-    auto button = [&](const char* id, const std::string& label, bool on, T tone = T::Accent) {
+    auto line = [&](const std::string& t, ViewLine::Tone tone = ViewLine::Tone::Normal, bool heading = false) { v.lines.push_back({t, tone, heading}); };
+    auto button = [&](const char* id, const std::string& label, bool on, ViewLine::Tone tone = ViewLine::Tone::Accent) {
         v.buttons.push_back({id, label, on, tone});
     };
 
