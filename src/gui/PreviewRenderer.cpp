@@ -1535,14 +1535,66 @@ void PreviewRenderer::DrawFocusHud(float px, float pw, float ph) {
         w = (std::max)(w, lw);
     }
     if (rows.empty()) return;
-    const float h = (float)rows.size() * ROW + 2 * PAD;
-    FillPanelBg(left, TOP, w + 2 * PAD, h);
+
+    // Phase 174.8: the window's FOCUS line under the lines, when there is
+    // room for it. It must stay above the left side panel at its lowest
+    // (DrawSidePanels: ph - 108 - 104) and is the first thing to go in a
+    // short or narrow view; the four lines stay.
+    const auto& g = m_focusHud.graph;
+    const float CAP = 15.0f, GH = 56.0f, GAP = 4.0f, LBL = 54.0f;
+    const float textBottom = TOP + (float)rows.size() * ROW + 2 * PAD;
+    const float gw = (std::min)((std::max)(w, 300.0f), avail);
+    const bool graphOn = g.Valid() && m_barFont && gw >= 200.0f &&
+                         textBottom + GAP + CAP + GH + 8.0f <= ph - 108.0f - 104.0f;
+    const float panelW = graphOn ? (std::max)(w, gw) : w;
+    const float h = graphOn ? textBottom - TOP + GAP + CAP + GH : textBottom - TOP;
+    FillPanelBg(left, TOP, panelW + 2 * PAD, h);
     m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
     float y = TOP + PAD;
     for (const auto& r : rows) {
         m_renderTarget->DrawText(r.t->c_str(), (UINT32)r.t->size(), m_hudFont,
                                  D2D1::RectF(left + PAD, y, left + PAD + w + 4.0f, y + ROW), r.br);
         y += ROW;
+    }
+    if (!graphOn) return;
+
+    ID2D1SolidColorBrush* dim = m_dimBrush ? m_dimBrush : m_textBrush;
+    ID2D1SolidColorBrush* acc = m_accentBrush ? m_accentBrush : m_textBrush;
+    ID2D1SolidColorBrush* amb = m_amberBrush ? m_amberBrush : m_textBrush;
+    m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+    const float x0 = left + PAD;
+    float gy = textBottom - PAD + GAP;
+    const std::wstring cap = L"focus, " + raduk::core::focushud::SpanText(g.spanMs);
+    m_renderTarget->DrawText(cap.c_str(), (UINT32)cap.size(), m_barFont,
+                             D2D1::RectF(x0, gy, x0 + gw, gy + CAP), dim);
+    gy += CAP;
+    // The range, as the window's lane gives it, beside the plot.
+    wchar_t b[32];
+    m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+    swprintf(b, 32, L"%.0f", g.hi);
+    m_renderTarget->DrawText(b, (UINT32)wcslen(b), m_barFont, D2D1::RectF(x0, gy - 2.0f, x0 + LBL - 6.0f, gy + 14.0f), dim);
+    swprintf(b, 32, L"%.0f", g.lo);
+    m_renderTarget->DrawText(b, (UINT32)wcslen(b), m_barFont, D2D1::RectF(x0, gy + GH - 14.0f, x0 + LBL - 6.0f, gy + GH + 2.0f), dim);
+    m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+
+    const float lx = x0 + LBL, lw = gw - LBL;
+    m_renderTarget->DrawRectangle(D2D1::RectF(lx, gy, lx + lw, gy + GH), dim, 1.0f);
+    auto X = [&](float f) { return lx + f * lw; };
+    auto Y = [&](float f) { return gy + GH - 2.0f - f * (GH - 4.0f); };
+    // Marks first, so the line reads over them: AF in the signal colour,
+    // a run not trusted in amber, a keeper move dim.
+    for (const auto& m : g.marks) {
+        ID2D1SolidColorBrush* mb = m.tone == raduk::core::focushud::MarkTone::AfGood ? acc
+                                 : m.tone == raduk::core::focushud::MarkTone::AfPoor ? amb : dim;
+        m_renderTarget->DrawLine(D2D1::Point2F(X(m.x), gy + 1.0f), D2D1::Point2F(X(m.x), gy + GH - 1.0f), mb, 1.0f);
+    }
+    bool have = false;
+    D2D1_POINT_2F prev = {};
+    for (size_t i = 0; i < g.x.size() && i < g.y.size(); ++i) {
+        if (!std::isfinite(g.y[i])) { have = false; continue; }
+        const D2D1_POINT_2F p = D2D1::Point2F(X(g.x[i]), Y(g.y[i]));
+        if (have) m_renderTarget->DrawLine(prev, p, acc, 2.0f);
+        prev = p; have = true;
     }
 }
 

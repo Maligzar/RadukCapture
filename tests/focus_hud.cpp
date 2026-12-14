@@ -1,6 +1,8 @@
-// focus_hud: phase 174.7. The Focus and temperature window's four HUD lines.
+// focus_hud: phase 174.7. The Focus and temperature window's four HUD lines;
+// phase 174.8, its FOCUS line under them.
 #include "core/FocusHud.h"
 #include <clocale>
+#include <cmath>
 #include <cstdio>
 
 using namespace raduk::core;
@@ -75,6 +77,71 @@ int main() {
     // 7. No run yet: focus and temperatures only.
     r = focushud::Build(h, &fit, nullptr, t0, "");
     CHECK(r.lines.size() == 3 && Has(r.lines[1].text, L"since AF"));
+
+    // 8. The graph: nothing until two points of focus.
+    {
+        focusenv::History e;
+        CHECK(!focushud::BuildGraph(e).Valid());
+        focusenv::Sample s; s.unixMs = 1000; s.focPos = 100; e.Push(s);
+        CHECK(!focushud::BuildGraph(e).Valid());
+    }
+
+    // 9. A walking focuser over two hours: the line rises left to right,
+    //    ends at now, stays inside 0..1, keeps at most 200 points, and
+    //    marks a good run, a poor one and a keeper move where they were.
+    {
+        focusenv::History w;
+        const int64_t s0 = 1797200000LL * 1000;
+        for (int i = 0; i <= 720; ++i) {              // 2 h at 10 s
+            focusenv::Sample s; s.unixMs = s0 + i * 10000LL;
+            s.focPos = 168000 + i;                    // +720 steps
+            w.Push(s);
+        }
+        focusenv::Marker a; a.unixMs = s0 + 1800000; a.from = 168100; a.to = 168180; w.Mark(a);
+        focusenv::Marker p; p.unixMs = s0 + 3600000; p.ok = false; p.from = 168360; p.to = 168360; w.Mark(p);
+        focusenv::Marker k; k.unixMs = s0 + 5400000; k.kind = focusenv::MarkKind::Keep; k.from = 168540; k.to = 168560; w.Mark(k);
+        const auto g = focushud::BuildGraph(w);
+        CHECK(g.Valid());
+        CHECK(g.x.size() == g.y.size() && g.x.size() <= 201 && g.x.size() >= 100);
+        CHECK(g.lo <= 168000 && g.hi >= 168720);
+        CHECK(std::fabs(g.x.front()) < 1e-6 && std::fabs(g.x.back() - 1.0f) < 1e-6);
+        CHECK(g.y.front() < 0.05f && g.y.back() > 0.95f);
+        bool inside = true, rising = true;
+        for (size_t i = 0; i < g.y.size(); ++i) {
+            inside = inside && g.y[i] >= 0.0f && g.y[i] <= 1.0f && g.x[i] >= 0.0f && g.x[i] <= 1.0f;
+            if (i) rising = rising && g.y[i] >= g.y[i - 1] && g.x[i] > g.x[i - 1];
+        }
+        CHECK(inside && rising);
+        CHECK(g.marks.size() == 3);
+        if (g.marks.size() == 3) {
+            CHECK(g.marks[0].tone == focushud::MarkTone::AfGood && std::fabs(g.marks[0].x - 0.25f) < 0.01f);
+            CHECK(g.marks[1].tone == focushud::MarkTone::AfPoor && std::fabs(g.marks[1].x - 0.5f) < 0.01f);
+            CHECK(g.marks[2].tone == focushud::MarkTone::Keep && std::fabs(g.marks[2].x - 0.75f) < 0.01f);
+        }
+        CHECK(focushud::SpanText(g.spanMs) == L"last 2.0 h");
+        // Build carries the same graph.
+        CHECK(focushud::Build(w, nullptr, nullptr, s0 / 1000 + 7200, "").graph.x.size() == g.x.size());
+    }
+
+    // 10. A short, steady session: the axis is 15 minutes at least, the
+    //     range 200 steps at least (jitter is not a walk), a gap stays a gap.
+    {
+        focusenv::History q;
+        const int64_t s0 = 1797200000LL * 1000;
+        for (int i = 0; i <= 30; ++i) {               // 5 minutes
+            focusenv::Sample s; s.unixMs = s0 + i * 10000LL;
+            s.focPos = (i == 10) ? NAN : 168893 + (i % 2);
+            q.Push(s);
+        }
+        const auto g = focushud::BuildGraph(q);
+        CHECK(g.Valid() && g.spanMs == 15 * 60000LL && g.hi - g.lo >= 200.0);
+        CHECK(g.x.back() < 0.4f);                     // 5 of 15 minutes
+        bool gap = false;
+        for (float v : g.y) gap = gap || !std::isfinite(v);
+        CHECK(gap);
+        for (float v : g.y) if (std::isfinite(v)) CHECK(v > 0.4f && v < 0.6f);
+        CHECK(focushud::SpanText(g.spanMs) == L"last 15 min");
+    }
 
     std::printf(fails ? "focus_hud: %d FAILURE(S)\n" : "focus_hud: PASS (0 failures)\n", fails);
     return fails ? 1 : 0;
