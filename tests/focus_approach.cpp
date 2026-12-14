@@ -291,6 +291,41 @@ int main() {
         Check(wrong == 0, "Monte Carlo: no handover more than 3 zones off", std::to_string(wrong));
     }
 
+    // ── Near focus: starts within 300 steps ─────────────────────────
+    // The flat bottom of the HFD curve, where the fit's error is widest.
+    // With the handover at one zone's 1-sigma, about 1 in 70 of these fell
+    // outside REFINE's reach, and the emulated routine missed on master
+    // (2026-12-14). Half a zone: about 1 in 600, a few more refusals.
+    {
+        std::mt19937 rng(2027);
+        std::uniform_int_distribution<int> off(-300, 300), sl(0, 800), from(0, 1);
+        std::uniform_real_distribution<double> ns(0.01, 0.04);
+        int done = 0, inReach = 0, refused = 0, n = 600;
+        double worst = 0;
+        for (int i = 0; i < n; ++i) {
+            Rig r;
+            r.focus = off(rng);
+            r.slack = sl(rng);
+            r.takeup = r.slack + 300;
+            r.noise = ns(rng);
+            r.seed = 7000 + i;
+            const Outcome o = Run(r, 0, from(rng) ? 1 : -1);
+            if (o.kind == approach::Kind::Done) {
+                ++done;
+                worst = (std::max)(worst, std::fabs(o.err));
+                if (std::fabs(o.err) <= reach) ++inReach;
+                else std::printf("    near, out of reach: focus %d slack %d noise %.3f -> %s\n", r.focus, r.slack, r.noise, Say(o).c_str());
+            } else {
+                ++refused;
+            }
+        }
+        std::printf("    near focus, %d runs: %d handed over (%d within %.0f steps, worst %.0f), %d refused\n",
+                    n, done, inReach, reach, worst, refused);
+        Check(refused <= n * 2 / 100, "near focus: refuses on at most 2% of starts", std::to_string(refused) + " of " + std::to_string(n));
+        Check(inReach >= done * 995 / 1000, "near focus: at least 99.5% of handovers within REFINE's reach",
+              std::to_string(inReach) + " of " + std::to_string(done));
+    }
+
     // ── Lopsided: the defocused image grows faster on one side ─────
     // An SCT's inside and outside of focus are not mirror images
     // (spherical aberration). A 25% difference in slope bends the HFD^2
