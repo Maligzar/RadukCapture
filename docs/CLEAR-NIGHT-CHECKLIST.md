@@ -8,6 +8,9 @@ Everything here already works in the emulator. That is the problem — the
 emulator is where these numbers came from, so it agrees with them by
 construction.
 
+**For 2026-12-17:** [`Sky-Night-2026-12-17.md`](Sky-Night-2026-12-17.md) puts
+every item merged since the 2026-12-11/12 night in the order the sky allows.
+
 **Order matters.** Items 1–3 should be settled before a serious capture,
 because each one can silently bias everything recorded afterwards.
 Items 4–9 can be checked whenever there is a spare minute.
