@@ -1477,6 +1477,7 @@ the ranking below it is what to pick up next.
 | Moon map footprints, yellow and green (162h) | #359; clear-night item 103 |
 | Autofocus maths: review fixes, Monte Carlo harness, wiki rewrite | #360; bench only |
 | Writers and shutdown survive close, crash and STOP | #356; clear-night item 104 |
+| SER record written at every run's end, best-frames clips, the safe-to-delete guard (203.1, 203.4, 203.5) | #365, #361, #366 |
 
 ---
 
@@ -1484,8 +1485,8 @@ the ranking below it is what to pick up next.
 <a name="open-pull-requests"></a>
 ### Open pull requests
 
-**Checked again 2026-12-14: three open**, #361, #362 (draft) and #363.
-#356, #357, #359 and #360 merged since the last check; see [Next, in
+**Checked again 2026-12-14: three open**, #362 (draft), #363 and #367.
+#356, #357, #359 to #361, #365 and #366 merged since the last check; see [Next, in
 order](#next-in-order) for both lists.
 
 **Checked 2026-12-13: two open**, #356 (draft) and #357. #349 to #355
@@ -1596,25 +1597,26 @@ the order above either.
 | [#359](https://github.com/Maligzar/RadukCapture/pull/359) | Phase 162h: the Moon map turns yellow where you focused and green where you recorded; every Moon recording's sidecar says where on the Moon it was; REBUILD remakes a map from them. Clear-night item 103 |
 | [#360](https://github.com/Maligzar/RadukCapture/pull/360) | Autofocus review fixes: one derived figure of 4.06 um a step, a fine pass of four batches with a confident asymmetric fit, the error in three parts, a Monte Carlo harness (`af_monte_carlo`), and the wiki's Autofocus page rewritten as the maths for collaborators. Bench only |
 | [#356](https://github.com/Maligzar/RadukCapture/pull/356) | Writers and shutdown survive close, crash and STOP mid-write (item 1 of the 2026-12-10 slate), with recovery at the next launch. Clear-night item 104, indoors |
+| [#361](https://github.com/Maligzar/RadukCapture/pull/361) | Phase 203.4: a best-frames clip of each SER (its 200 sharpest frames, cropped and stackable), kept when the SER goes; a SER is safe to delete only once its clip is on disk |
+| [#365](https://github.com/Maligzar/RadukCapture/pull/365) | Phase 203.1: every SER run writes its record to `telemetry.db` when it ends, and so does a run finished at launch |
+| [#366](https://github.com/Maligzar/RadukCapture/pull/366) | Phase 203.5: the safe-to-delete guard in the app, and a re-checked delete to the Recycle Bin. No screen yet |
 
-**Open or in progress, checked 2026-12-14.**
+**Open or in progress, checked 2026-12-14 at 06:10 UTC.**
 
+- **[#367](https://github.com/Maligzar/RadukCapture/pull/367), phase
+  203.6: the SER delete screen (TOOLS, DELETE SERS).** Open. Lists only
+  the SERs the guard clears, re-checks each one, and sends it to the
+  Recycle Bin.
 - **[#362](https://github.com/Maligzar/RadukCapture/pull/362), autofocus at
   real frame rates, no frame scored twice, a calibrated 68% and 95% error
-  bar.** Draft, building.
-- **[#361](https://github.com/Maligzar/RadukCapture/pull/361), phase
-  203.4: a best-frames clip of each SER (its 200 sharpest frames, cropped
-  and stackable), kept when the SER goes.** Open. A SER is listed as safe
-  to delete only once its clip is on disk.
-- **The SER delete screen in the app.** Follows #361; no branch or pull
-  request on GitHub yet.
+  bar.** Draft.
 - **[#363](https://github.com/Maligzar/RadukCapture/pull/363), phase
   174.7: the last autofocus run, focus and temperatures at the top left of
   the main view.** Open. **It numbers its checklist item 104, which master
-  gave to #356**, so it takes the next free number when it merges.
+  gave to #356**, so it takes 105, the next free number, when it merges.
 - **The focal length measured from Jupiter's disc, shown, with a manual
-  override.** In progress on branch `claude/auto-focal-length` (one commit,
-  `tools/disc_focal_length.py`); no pull request yet.
+  override.** In progress on branch `claude/auto-focal-length`; no pull
+  request yet.
 
 **Versioning, from 2026-11-12 (the owner's rule), changed 2026-12-05
 (#297).** No pull request writes a version any more:
