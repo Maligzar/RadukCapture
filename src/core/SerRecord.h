@@ -32,6 +32,7 @@
 #include "Telemetry.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -260,6 +261,15 @@ inline std::string SqlForSerFile(const Record& rec) {
     const SerSummary s = Summarise(in, ticks, scores);
     const std::string sql = InsertSql(SerRecordRow(run, path, machine, s, mtimeUtcMs, cm[0], cm[1], cm[2], UtcMsNow()));
     return sql.empty() ? "SELECT 1;" : sql;
+}
+
+// A SER by its name (".ser", any case). The end-of-run hook posts a
+// ser_file only for these: a FITS run has no SER header or trailer.
+inline bool IsSerPath(const std::string& p) {
+    if (p.size() < 4) return false;
+    std::string e = p.substr(p.size() - 4);
+    for (char& c : e) c = (char)std::tolower((unsigned char)c);
+    return e == ".ser";
 }
 
 // This PC's name, for the machine column ("" if not known).

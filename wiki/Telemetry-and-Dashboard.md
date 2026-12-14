@@ -264,7 +264,7 @@ PC, and only the finished 10–50 MB stack transfers.
 - SERs the database never saw (the portable E: drive): `--scan E:\ --all`. Stacks found beside each SER are linked.
 - Golden SERs (a flash, a satellite or airplane crossing, a Red Spot with a moon transit in the best seeing): `--find-golden` marks candidates, `--review` lists them, `--golden RUN` or `--not-golden RUN` decides, and `--archive S:\GoldenArchive` copies the golden ones, hash-checked. A candidate, or a golden SER not yet archived, is never listed as safe.
 
-The app builds the same row on its writer thread (`core/SerRecord.h`) but does not post it at the end of a run yet. Plan: `docs/Phase203-Plan-SER-Record.md`.
+The app writes the same row at the end of every SER run, and for a run it finishes at launch, on its telemetry thread (`core/SerRecord.h`); the tool adds the hash later. Plan: `docs/Phase203-Plan-SER-Record.md`.
 
 ## Privacy and network posture
 
