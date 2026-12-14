@@ -55,6 +55,7 @@
 #include "Theme.h"
 #include "../core/FocusEnv.h"
 #include "../core/AfRun.h"
+#include "../core/FocusHud.h"
 
 #pragma comment(lib, "d2d1.lib")
 #pragma comment(lib, "dwrite.lib")
@@ -158,6 +159,13 @@ public:
                     if (m_runs[i].id == keep) m_sel = (int)i;
         }
         if (IsVisible()) InvalidateRect(m_hwnd, nullptr, FALSE);
+    }
+
+    // Phase 174.7: the window in four lines, for the main view's HUD.
+    core::focushud::Readout Hud(int64_t nowUnix) {
+        std::lock_guard<std::mutex> lk(m_mx);
+        return core::focushud::Build(m_hist, m_hasFit ? &m_fit : nullptr,
+                                     m_runs.empty() ? nullptr : &m_runs.back(), nowUnix, m_dewRisk);
     }
 
     // The focuser's trend over the last hour, C per hour (NaN until half

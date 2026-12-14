@@ -26,6 +26,7 @@
 #include "../core/DetailMeter.h"   // phase 185.1
 #include "../core/LiveStack.h"
 #include "Tooltips.h"   // phase 181.3b
+#include "../core/FocusHud.h"   // phase 174.7
 
 namespace raduk::gui {
 
@@ -562,6 +563,9 @@ public:
     const raduk::core::DetailResult& QuickLookDetail() const { return m_detail; }
     // Phase 188.1: the seeing figure line, empty to hide.
     void SetSeeingText(const wchar_t* s) { m_seeingText = s ? s : L""; }
+    // Phase 174.7: the Focus and temperature window's figures, top left.
+    // Measured here, at the readout's 2 Hz, not on every frame.
+    void SetFocusHud(raduk::core::focushud::Readout r);
 
     // Phase 183.1b: the live stack's sharpening (Shift+B) and SAVE.
     void CycleSharpen() { m_sharpen = (m_sharpen + 1) % 4; m_liveSharpenedAt = 0; }
@@ -782,6 +786,9 @@ private:
     const char*             m_qlReason      = "";          // why a frame was skipped
     raduk::core::DetailResult m_detail;                     // phase 185.1
     std::wstring            m_seeingText;                   // phase 188.1
+    raduk::core::focushud::Readout m_focusHud;              // phase 174.7
+    std::vector<std::pair<float, float>> m_focusHudW;       // each line's full and short width
+    void DrawFocusHud(float px, float pw, float ph);
     double                  m_detArcsecPx   = 0.0;
     double                  m_detApertureMm = 0.0;
     std::chrono::steady_clock::time_point m_detLast{};

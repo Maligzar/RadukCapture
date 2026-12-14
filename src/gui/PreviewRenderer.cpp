@@ -1224,6 +1224,9 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
         // there when the cursor is.
         DrawDirectionRose(px, pw, ph);
 
+        // Phase 174.7: the Focus and temperature window's figures, top left.
+        DrawFocusHud(px, pw, ph);
+
         if (hasFrame && frame) {
             // The count is the one thing here the strip does not show,
             // and this line is what you click for the reset popup.
@@ -1461,6 +1464,86 @@ void PreviewRenderer::DrawTempPanel(float x, float y, float w, float h) {
                       m_tempCamC, m_tempFocC,
                       x + PAD, y + PAD, w - PAD * 2.0f, h - PAD * 2.0f,
                       LABELH, 1.0f);
+}
+
+// ── Phase 174.7: the Focus and temperature window, in four lines ──
+//
+// Top left, in the band the side panels never reach (they stop at
+// y=100). The direction rose lives there too when a solve or a jog
+// calibration exists, from y=32, with its warning beside it; the block
+// then starts to the right of both. The right edge stays clear of the
+// zoom, reticle, clip and RGB labels (px+pw-160 and beyond down to
+// y=88). A line too long for the room drops to its short form, and the
+// block is not drawn at all where even that does not fit.
+void PreviewRenderer::SetFocusHud(raduk::core::focushud::Readout r) {
+    m_focusHud = std::move(r);
+    m_focusHudW.clear();
+    auto widthOf = [&](const std::wstring& t) -> float {
+        if (!m_dwriteFactory || !m_hudFont) return 4000.0f;
+        IDWriteTextLayout* lay = nullptr;
+        if (FAILED(m_dwriteFactory->CreateTextLayout(t.c_str(), (UINT32)t.size(), m_hudFont,
+                                                     4000.0f, 18.0f, &lay)) || !lay)
+            return 4000.0f;
+        DWRITE_TEXT_METRICS tm{};
+        lay->GetMetrics(&tm);
+        lay->Release();
+        return tm.widthIncludingTrailingWhitespace;
+    };
+    for (const auto& l : m_focusHud.lines)
+        m_focusHudW.push_back({ widthOf(l.text), widthOf(l.shortText) });
+}
+
+void PreviewRenderer::DrawFocusHud(float px, float pw, float ph) {
+    if (!m_renderTarget || !m_hudFont || !m_dwriteFactory || m_focusHud.lines.empty()) return;
+    const float ROW = 18.0f, PAD = 6.0f, TOP = 8.0f;
+    const float n = (float)m_focusHud.lines.size();
+    if (ph < TOP + n * ROW + 2 * PAD + 120.0f) return;
+
+    // Where the rose is, by the same gates DrawDirectionRose uses.
+    float left = px + 8.0f;
+    if (m_roseOn) {
+        const raduk::sky::DirectionRose rose = BuildRose();
+        const bool any = rose.skyNorth.valid || rose.skyEast.valid ||
+                         rose.jogEast.valid  || rose.jogNorth.valid;
+        const float BOX = 26.0f * 2.0f + 22.0f;
+        if (any && pw >= BOX + 220.0f && ph >= 32.0f + BOX + 20.0f)
+            left += BOX + (pw >= BOX + 150.0f + 220.0f ? 154.0f : 8.0f);
+    }
+    const float right = px + pw - 170.0f;
+    const float avail = right - left - 2 * PAD;
+    if (avail < 180.0f) return;
+
+    if (m_focusHudW.size() != m_focusHud.lines.size()) return;
+    struct Pick { const std::wstring* t; ID2D1SolidColorBrush* br; };
+    std::vector<Pick> rows;
+    float w = 0.0f;
+    for (size_t i = 0; i < m_focusHud.lines.size(); ++i) {
+        const auto& l = m_focusHud.lines[i];
+        ID2D1SolidColorBrush* br = m_textBrush;
+        switch (l.tone) {
+            case raduk::core::focushud::Tone::Accent: br = m_accentBrush; break;
+            case raduk::core::focushud::Tone::Warn:   br = m_amberBrush;  break;
+            case raduk::core::focushud::Tone::Dim:    br = m_dimBrush;    break;
+            default: break;
+        }
+        if (!br) br = m_textBrush;
+        float lw = m_focusHudW[i].first;
+        const std::wstring* t = &l.text;
+        if (lw > avail) { t = &l.shortText; lw = m_focusHudW[i].second; }
+        if (lw > avail) continue;
+        rows.push_back({ t, br });
+        w = (std::max)(w, lw);
+    }
+    if (rows.empty()) return;
+    const float h = (float)rows.size() * ROW + 2 * PAD;
+    FillPanelBg(left, TOP, w + 2 * PAD, h);
+    m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+    float y = TOP + PAD;
+    for (const auto& r : rows) {
+        m_renderTarget->DrawText(r.t->c_str(), (UINT32)r.t->size(), m_hudFont,
+                                 D2D1::RectF(left + PAD, y, left + PAD + w + 4.0f, y + ROW), r.br);
+        y += ROW;
+    }
 }
 
 // ── Phase 47b: how old is the solution, and which way is which ──

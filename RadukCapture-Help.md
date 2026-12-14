@@ -1251,6 +1251,24 @@ you reach for in the dark, and caps lock is not a mode anyone tracks at
 and the sharpness graph, which meant pressing it left the caption and
 HUD line still over the image and the view not actually cleared.
 
+### Focus and temperature, top left (174.7)
+
+The figures from the Focus and temperature window (`Shift+T`) worth a
+glance while capturing, in up to four lines at the top left:
+
+- **FOCUS** and the focuser's trend over the last hour.
+- **AF**: how long ago the last autofocus ran, its best position, R²,
+  and **trusted**, or **POOR** and why in amber (that run is kept out of
+  the temperature model).
+- **since AF**: how far the focuser's temperature has moved since that
+  run, and how many steps the model puts on it, marked "model not
+  trusted yet" until it is.
+- The focuser's and the air's temperature in °C and °F, and tube minus
+  air. It turns amber and says DEW RISK when the weather does.
+
+It sits right of the direction rose when that is showing, uses shorter
+lines in a narrow window, and `U` hides it with everything else.
+
 ### Side panels — histogram and temperature (v1.2.4)
 
 Always on, one either side of the image, low down and sharing a

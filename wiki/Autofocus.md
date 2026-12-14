@@ -708,6 +708,8 @@ Each sweep line in `focus_history.jsonl` carries `run_kind`, `duration_s`, `sett
 
 The Focus and temperature window's **AUTOFOCUS RUN** panel draws the run on view with all of that, for this rig and imaging train. `Left` and `Right` (or `PageUp` and `PageDown`, `Home`, `End`, the panel's arrows, or a click on an AF marker in the FOCUS lane) step through the runs; the run's marker and its point on the focus against temperature chart are ringed.
 
+**On the main view** (174.7): `core/FocusHud.h` builds four lines from the window's own history, model and newest run (focus and trend; the last run's age, best position, R² and verdict; the temperature change since it and the model's steps; focuser and air °C/°F with tube minus air), and `PreviewRenderer::DrawFocusHud` draws them at the top left, right of the direction rose when it shows. "Since AF" is measured from this session's last run, else the newest run on record when it is under 12 hours old.
+
 **What the routine already does** about the usual causes of a spoiled V-curve: the coarse pass visits each position on the way out and again on the way back, which cancels drift and measures the slack on the sky; the first position is approached from below past the overshoot, so every sample is taken moving the same way; it settles 600 ms after each move; it sweeps again when the minimum is not bracketed; the fine step comes from the critical focus zone; and it judges the sky during the run (167.5). Binary, Fibonacci and hill-climb searches, which the papers compare, reverse direction mid-run, which on the EAF and an SCT's mirror brings the backlash back; the one-way sweep and a curve fit stay.
 
 ### 14.2 The keeper: a one-state Kalman filter (`FocusRefine.h`, 198.2)
