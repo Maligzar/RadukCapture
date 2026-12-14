@@ -26,7 +26,16 @@
 #include "../core/DetailMeter.h"   // phase 185.1
 #include "../core/LiveStack.h"
 #include "Tooltips.h"   // phase 181.3b
-#include "../core/FocusHud.h"   // phase 174.7
+// Phase 174.7. The core headers call std::min and std::max bare, and this
+// header is included after <windows.h>, whose min and max macros would
+// rewrite them; set the macros aside for this one include.
+#pragma push_macro("min")
+#pragma push_macro("max")
+#undef min
+#undef max
+#include "../core/FocusHud.h"
+#pragma pop_macro("max")
+#pragma pop_macro("min")
 
 namespace raduk::gui {
 
