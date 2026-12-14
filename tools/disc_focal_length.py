@@ -413,16 +413,24 @@ def measure_stack(img, q=JUPITER_AXIS_RATIO):
     }
 
 
-def stack_frames(path, nframes=300, keep_frac=0.5):
-    """The sharper half of up to nframes frames, each cut out around its
-    disc and centred on it to a fraction of a pixel. Returns (crops, sensor
-    pixels per crop pixel, header, the chosen frames' timestamps)."""
+def stack_frames(path, nframes=2000, keep=400):
+    """The `keep` sharpest of up to nframes frames spread through the file,
+    each cut out around its disc and centred on it to a fraction of a
+    pixel, sharpest first. Returns (crops, sharpness, sensor pixels per crop
+    pixel, header, the crops' timestamps).
+
+    Sharpest first because the limb is what is measured, and averaging
+    frames blurred by seeing softens it: on the owner's Dec 12 SERs the
+    sharper half of 300 frames gave a limb blurred by about 4.5 px (green),
+    where the model's answer and the edge's disagreed by 11%. Only the
+    `keep` best crops are held, so memory stays small."""
+    import heapq
     info = read_header(path)
     n = info["frames"]
     if n <= 0:
         raise ValueError("%s: no frames" % path)
     idx = sorted(set(int(round(i)) for i in np.linspace(0, n - 1, min(n, nframes))))
-    crops, sharp, used = [], [], []
+    heap = []                                 # (sharpness, frame index, crop)
     half = None
     scale = 1
     with open(path, "rb") as f:
@@ -441,26 +449,31 @@ def stack_frames(path, nframes=300, keep_frac=0.5):
             if x0 < 0 or y0 < 0 or x0 + 2 * half + 4 > w or y0 + 2 * half + 4 > h:
                 continue                      # disc too near the frame edge
             win = g[y0: y0 + 2 * half + 4, x0: x0 + 2 * half + 4]
+            gy, gx = np.gradient(win)
+            sh = float(np.mean(gx * gx + gy * gy))
+            if len(heap) >= keep and sh <= heap[0][0]:
+                continue
             # Centre: the disc's centroid lands on the window's middle.
             mid = half + 2.0
-            win = shift(win, mid - (cx - x0), mid - (cy - y0))[2:-2, 2:-2]
-            gy, gx = np.gradient(win)
-            crops.append(win)
-            sharp.append(float(np.mean(gx * gx + gy * gy)))
-            used.append(i)
-    if len(crops) < 5:
+            crop = shift(win, mid - (cx - x0), mid - (cy - y0))[2:-2, 2:-2].astype(np.float32)
+            item = (sh, i, crop)
+            if len(heap) < keep:
+                heapq.heappush(heap, item)
+            else:
+                heapq.heapreplace(heap, item)
+    if len(heap) < 5:
         raise ValueError("%s: planet not found whole in enough frames" % path)
-    order = np.argsort(sharp)[::-1]
-    nk = max(5, int(len(crops) * keep_frac))
-    chosen = sorted(order[:nk])
-    stamps = [info["stamps"][used[j]] for j in chosen] if info["stamps"] else []
-    return [crops[j] for j in chosen], scale, info, stamps
+    heap.sort(key=lambda t: -t[0])
+    crops = [t[2] for t in heap]
+    sharp = [t[0] for t in heap]
+    stamps = [info["stamps"][t[1]] for t in heap] if info["stamps"] else []
+    return crops, sharp, scale, info, stamps
 
 
-def measure_file(path, nframes=300, q=JUPITER_AXIS_RATIO, groups=5):
-    crops, scale, info, stamps = stack_frames(path, nframes)
-    whole = np.mean(crops, axis=0)
-    m = measure_stack(whole, q)
+def measure_crops(crops, q=JUPITER_AXIS_RATIO, groups=5):
+    """R (image px), its statistical and model 1-sigma, and the whole fit,
+    for the average of these crops."""
+    m = measure_stack(np.mean(crops, axis=0), q)
     parts = []
     for gi in range(groups):
         sub = crops[gi::groups]
@@ -469,19 +482,53 @@ def measure_file(path, nframes=300, q=JUPITER_AXIS_RATIO, groups=5):
                 parts.append(measure_stack(np.mean(sub, axis=0), q)["R"])
             except Exception:
                 pass
-    stat = float(np.std(parts, ddof=1) / math.sqrt(len(parts))) if len(parts) >= 3 else float("nan")
+    stat = float(np.std(parts, ddof=1) / math.sqrt(len(parts))) if len(parts) >= 3 else 0.1
     model = abs(m["R"] - m["R_narrow"])
-    tot = math.hypot(stat if stat == stat else 0.0, model)
+    return m, stat, model
+
+
+def measure_file(path, nframes=2000, q=JUPITER_AXIS_RATIO, groups=5, best=40, tiers=(40, 120, 400)):
+    """The disc of the `best` sharpest frames, and, as a check that the
+    answer does not depend on how soft the limb is, the same for wider
+    tiers of frames (sharpest 40, 120, 400). A sound measurement gives
+    the same diameter in every tier while the blur grows; a diameter that
+    grows with the blur means the limb model is off and the number is not
+    to be trusted."""
+    keep = max(max(tiers), best)
+    crops, sharp, scale, info, stamps = stack_frames(path, nframes, keep)
+    use = crops[:best]
+    m, stat, model = measure_crops(use, q, groups)
+    tier_out = []
+    for t in tiers:
+        if t > len(crops) or t == best:
+            continue
+        try:
+            tm, ts, tmod = measure_crops(crops[:t], q, groups)
+            tier_out.append({"frames": t, "diameter_px": 2.0 * tm["R"] * scale,
+                             "steepest_fall_diameter_px": 2.0 * tm["edge_a"] * scale,
+                             "blur_sigma_px": tm["sigma"] * scale})
+        except Exception:
+            pass
+    # The next tier's answer differs from this one's only through the
+    # blur: that difference is charged to the model as well.
+    if tier_out:
+        model = math.hypot(model, abs(tier_out[0]["diameter_px"] / (2.0 * scale) - m["R"]))
+    tot = math.hypot(stat, model)
+    tier_out.insert(0, {"frames": len(use), "diameter_px": 2.0 * m["R"] * scale,
+                        "steepest_fall_diameter_px": 2.0 * m["edge_a"] * scale,
+                        "blur_sigma_px": m["sigma"] * scale})
     mid = ""
-    if stamps:
-        mid = ticks_to_iso(int(np.median(stamps)))
+    st = stamps[:best]
+    if st:
+        mid = ticks_to_iso(int(np.median(st)))
     elif info["utc_ticks"] > 0:
         mid = ticks_to_iso(info["utc_ticks"])
     out = {
         "file": os.path.basename(path), "utc_mid": mid,
-        "timestamps": "per frame" if stamps else ("header start" if mid else "none"),
+        "timestamps": "per frame" if st else ("header start" if mid else "none"),
         "width": info["width"], "height": info["height"], "color_id": info["color"],
-        "depth": info["depth"], "frames_in_file": info["frames"], "frames_used": len(crops),
+        "depth": info["depth"], "frames_in_file": info["frames"], "frames_read": min(info["frames"], nframes),
+        "frames_used": len(use),
         "sensor_px_per_image_px": scale,
         "diameter_px": 2.0 * m["R"] * scale,
         "diameter_sigma_px": 2.0 * tot * scale,
@@ -492,6 +539,7 @@ def measure_file(path, nframes=300, q=JUPITER_AXIS_RATIO, groups=5):
         "blur_sigma_px": m["sigma"] * scale, "limb_darkening_p": m["limb_p"],
         "free_axis_ratio": m["free_axis_ratio"], "axis_ratio_assumed": q,
         "equator_angle_deg": m["phi_deg"], "profile_rms": m["profile_rms"],
+        "tiers": tier_out,
         "instrument": info["instrument"], "telescope": info["telescope"],
     }
     return out
@@ -647,6 +695,39 @@ def self_test():
             os.remove(os.path.join(d, fn))
         os.rmdir(d)
 
+    # Seeing that changes frame to frame, with wings: the sharpest frames
+    # must read the disc, and the average of them all must read it larger
+    # (which is what the owner's Dec 12 SERs did with 150 frames).
+    d = tempfile.mkdtemp(prefix="dfl")
+    try:
+        rng = np.random.default_rng(11)
+        R, frames, stamps = 40.0, [], []
+        for k in range(160):
+            core = float(np.clip(rng.lognormal(math.log(2.6), 0.35), 1.2, 7.0))
+            cx, cy = 100 + rng.normal(0, 3), 80 + rng.normal(0, 3)
+            a = synth_disc(200, 160, cx, cy, R, q, 30, p=1.2, sigma=core, phase_deg=9.77,
+                           peak=900, bg=40, oversample=2)
+            b = synth_disc(200, 160, cx, cy, R, q, 30, p=1.2, sigma=core * 2.5, phase_deg=9.77,
+                           peak=900, bg=40, oversample=2)
+            frames.append(mosaic(0.75 * a + 0.25 * b + rng.normal(0, 15, a.shape), 8) * 60)
+            stamps.append(639000000000000000 + k * 45000)
+        path = os.path.join(d, "seeing.ser")
+        write_ser(path, frames, color=8, depth=16, stamps=stamps)
+        r = measure_file(path, nframes=160, best=30, tiers=(30, 160))
+        want = 4.0 * R
+        check(abs(r["diameter_px"] - want) < 0.008 * want,
+              "changing seeing: the sharpest 30 frames read the disc within 0.8%",
+              "%.2f vs %.2f" % (r["diameter_px"], want))
+        allf = r["tiers"][-1]
+        check(allf["diameter_px"] > r["diameter_px"],
+              "and the average of all of them reads it larger", "%.2f" % allf["diameter_px"])
+        check(r["diameter_sigma_px"] >= abs(allf["diameter_px"] - r["diameter_px"]) * 0.99,
+              "and that difference is in the uncertainty", "+/- %.2f" % r["diameter_sigma_px"])
+    finally:
+        for fn in os.listdir(d):
+            os.remove(os.path.join(d, fn))
+        os.rmdir(d)
+
     print("\n%s" % ("all passed" if not fails else "%d FAILED" % fails))
     return 1 if fails else 0
 
@@ -654,7 +735,8 @@ def self_test():
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("files", nargs="*")
-    ap.add_argument("--frames", type=int, default=300)
+    ap.add_argument("--frames", type=int, default=2000, help="frames read, spread through the file")
+    ap.add_argument("--best", type=int, default=40, help="sharpest frames measured")
     ap.add_argument("--pixel-um", type=float)
     ap.add_argument("--diameter-arcsec", type=float)
     ap.add_argument("--axis-ratio", type=float, default=JUPITER_AXIS_RATIO)
@@ -672,7 +754,7 @@ def main(argv):
     rc = 0
     for path in a.files:
         try:
-            r = measure_file(path, a.frames, a.axis_ratio)
+            r = measure_file(path, a.frames, a.axis_ratio, best=a.best)
         except Exception as e:  # one bad file does not stop the rest
             sys.stderr.write("%s: %s\n" % (path, e))
             rc = 1
@@ -693,6 +775,10 @@ def main(argv):
                   % (r["diameter_px"], r["diameter_sigma_px"], r["diameter_sigma_stat_px"],
                      r["diameter_sigma_model_px"], r["steepest_fall_diameter_px"],
                      r["free_axis_ratio"], r["blur_sigma_px"]))
+            for t in r["tiers"]:
+                print("  sharpest %4d frames: diameter %.2f px, steepest fall %.2f, blur sigma %.2f"
+                      % (t["frames"], t["diameter_px"], t["steepest_fall_diameter_px"],
+                         t["blur_sigma_px"]))
             if "focal_length_mm" in r:
                 print("  %.4f\"/px, focal length %.0f +/- %.0f mm"
                       % (r["arcsec_per_px"], r["focal_length_mm"], r["focal_length_sigma_mm"]))
