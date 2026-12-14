@@ -102,6 +102,14 @@ jobs:
       - name: AstroBin CSV self-test
         run: python tools/astrobin_csv.py --self-test
 
+      # 2026-12-14: the focal length from Jupiter's disc, the Python twin of
+      # src/core/DiscFocalLength.h (synthetic discs; numpy from PyPI here,
+      # the app never needs it).
+      - name: Disc focal length self-test
+        run: |
+          python -m pip install --quiet --disable-pip-version-check numpy
+          python tools/disc_focal_length.py --self-test
+
       # Phase 156.3b: the sky run's checklist marker, and its refusals.
       - name: Sky checklist update self-test
         run: python tools/sky_checklist_update.py --self-test

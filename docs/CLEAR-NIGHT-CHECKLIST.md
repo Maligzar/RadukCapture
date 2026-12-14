@@ -2022,3 +2022,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     your usual window size and full screen (`F11`), and in a small
     window it is gone while the four lines stay. (4) `U` hides it. Send
     a screenshot either way.
+107. **The focal length, set once per train** (added 2026-12-14, not
+    yet run in the app). (1) Start RadukCapture with the capture folder
+    that holds a night of Jupiter recordings (Dec 12's will do). Within a
+    few minutes the log has `[FOCAL]` lines: one per recording with its
+    width in pixels and focal length, then which figure was set and why.
+    Pass: each recording reads within about 5% of 2,032 mm, and SETUP's
+    "Focal length in use" line says the same as the log. (2) Restart.
+    Pass: no new `[FOCAL]` measuring; the figure is the same. (3) In
+    SETUP, type 2100 as your own focal length and Save. Pass: the line
+    says "your setting", and the next recording's `_observation.txt` has
+    `focal_length_mm = 2100.0` and `focal_source = your setting`. Clear
+    it again. (4) Optional, with a Barlow: set `FocalReducer` to 2 in
+    SETUP or rig.ini. Pass: the log says nothing is set for the new train
+    and nominal 4,064 mm is used until a Jupiter night with the Barlow is
+    recorded. Send a REPORT with the `[FOCAL]` lines.

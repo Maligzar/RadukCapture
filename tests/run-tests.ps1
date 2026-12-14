@@ -99,6 +99,8 @@ $Tests = @(
     @{ Name = "fault_injection";   Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
     @{ Name = "app_headless";      Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
     @{ Name = "imaging_train";     Sources = @() }
+    @{ Name = "disc_focal_length"; Sources = @() }   # 2026-12-14: the working focal length, from Jupiter's disc
+    @{ Name = "focal_length_calibration"; Sources = @() }   # 2026-12-14: the focal length, set once per train
     @{ Name = "leoben_weather";    Sources = @() }
     @{ Name = "sky_weather";       Sources = @() }
     @{ Name = "sky_weather_client"; Sources = @() }
