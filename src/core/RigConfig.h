@@ -625,6 +625,29 @@ struct RigConfig {
     // figure, else the mechanical estimate (about 66 steps at f/10).
     //   FocusZoneSteps=0
     int  focusZoneSteps = 0;
+    // 2026-12-13 (wiki/Autofocus.md, tests/af_monte_carlo.cpp): the sweep's
+    // fine pass takes its frames in this many batches, this far apart, so
+    // a point's error comes from readings that do not all share one
+    // stretch of seeing. 1: one burst, as before.
+    //   AutofocusFineBatches=4
+    //   AutofocusFineBatchGapMs=250
+    int  autofocusFineBatches = 4;
+    int  autofocusFineBatchGapMs = 250;
+    // 2026-12-13: 1 runs the same-sky A/B after every sweep, not only when
+    // the result measured a tenth worse than the start.
+    //   AutofocusVerifyAlways=0
+    bool autofocusVerifyAlways = false;
+    // 2026-12-13: REFINE's fit. parabola (the default): the phase-198
+    // weighted parabola through 1/score, five probes. asymmetric: seven
+    // probes and an asymmetric Lorentzian with a floor, which the Monte
+    // Carlo harness preferred (wiki/Autofocus.md); a clear night decides.
+    //   AutofocusRefineFit=parabola
+    std::string autofocusRefineFit = "parabola";
+    // 2026-12-13: how far, in steps (1 sigma), the focuser lands from the
+    // same target when sent there the same way, when it has been measured
+    // (wiki/Autofocus.md, the three-part error). -1: not measured.
+    //   FocuserRepeatSteps=-1
+    int  focuserRepeatSteps = -1;
 
     // Phase 137. The Great Red Spot's System II longitude, measured on a
     // date, and its drift. Published figures disagree (Sky & Telescope
@@ -751,6 +774,11 @@ struct RigConfig {
         ws("AutofocusExposure", autofocusExposure);
         ws("FocusPresets", focusPresets);
         wf("FocusZoneSteps", focusZoneSteps);
+        wf("AutofocusFineBatches", autofocusFineBatches);
+        wf("AutofocusFineBatchGapMs", autofocusFineBatchGapMs);
+        ws("AutofocusVerifyAlways", autofocusVerifyAlways ? "1" : "0");
+        ws("AutofocusRefineFit", autofocusRefineFit);
+        wf("FocuserRepeatSteps", focuserRepeatSteps);
         wf("GrsLonSys2", grsLonSys2);
         ws("GrsEpoch", grsEpoch);
         wf("GrsDriftDegPerMonth", grsDriftDegPerMonth);
@@ -1013,6 +1041,14 @@ private:
         cfg.focusPresets          = rs("FocusPresets", cfg.focusPresets);
         cfg.focusZoneSteps        = (int)rf("FocusZoneSteps", cfg.focusZoneSteps);
         if (cfg.focusZoneSteps < 0 || cfg.focusZoneSteps > 5000) cfg.focusZoneSteps = 0;
+        cfg.autofocusFineBatches  = (int)rf("AutofocusFineBatches", cfg.autofocusFineBatches);
+        if (cfg.autofocusFineBatches < 1 || cfg.autofocusFineBatches > 10) cfg.autofocusFineBatches = 4;
+        cfg.autofocusFineBatchGapMs = (int)rf("AutofocusFineBatchGapMs", cfg.autofocusFineBatchGapMs);
+        if (cfg.autofocusFineBatchGapMs < 0 || cfg.autofocusFineBatchGapMs > 5000) cfg.autofocusFineBatchGapMs = 250;
+        cfg.autofocusVerifyAlways = rs("AutofocusVerifyAlways", cfg.autofocusVerifyAlways ? "1" : "0") == "1";
+        cfg.autofocusRefineFit    = rs("AutofocusRefineFit", cfg.autofocusRefineFit) == "asymmetric" ? "asymmetric" : "parabola";
+        cfg.focuserRepeatSteps    = (int)rf("FocuserRepeatSteps", cfg.focuserRepeatSteps);
+        if (cfg.focuserRepeatSteps < -1 || cfg.focuserRepeatSteps > 5000) cfg.focuserRepeatSteps = -1;
         cfg.grsLonSys2            = rf("GrsLonSys2", cfg.grsLonSys2);
         cfg.grsEpoch              = rs("GrsEpoch", cfg.grsEpoch);
         cfg.grsDriftDegPerMonth   = rf("GrsDriftDegPerMonth", cfg.grsDriftDegPerMonth);

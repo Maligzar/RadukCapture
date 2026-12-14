@@ -611,8 +611,9 @@ The largest debt in the project, and it costs little code. In order:
 4. **Clear-night item 15,** which settles the pixel readout's row order.
 5. **Clear-night item 59, CALIBRATE FOCUS.** Run after an autofocus, on a
    planet above 45 degrees: um per step, the knob's slack, and the focus zone
-   in steps. It settles whether the routine's old "2,000 steps per mm" is
-   seven to ten times off, as the arithmetic says, and unblocks phase 161.4b.
+   in steps. It checks the 4.06 um a step the code has used since 2026-12-13
+   (the old "2,000 steps per mm" was retired as eight times off once the
+   owner confirmed the EAF turns the knob directly), and unblocks 161.4b.
 6. **Clear-night item 18, the first lunar mosaic.**
 7. **Real-camera unknowns from recent work,** checklist 31 to 46: whether
    `ASISetStartPos` applies during capture and how many frames it takes,

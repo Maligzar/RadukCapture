@@ -152,6 +152,8 @@ $Tests = @(
     @{ Name = "focus_refine";      Sources = @() }
     @{ Name = "focus_refine_routine"; Sources = @() }
     @{ Name = "af_fine_pass";      Sources = @() }
+    @{ Name = "af_monte_carlo";    Sources = @() }
+    @{ Name = "af_fine_fit";       Sources = @() }
     @{ Name = "ring_monotonic";    Sources = @() }
     @{ Name = "af_readiness";      Sources = @() }
     @{ Name = "jupiter_events";    Sources = @() }

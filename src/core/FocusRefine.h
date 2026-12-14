@@ -48,7 +48,10 @@
 #include <string>
 #include <vector>
 
+#include "FocusOptics.h"
+
 namespace raduk::core::refine {
+namespace optics = raduk::core::optics;
 
 // ── The critical focus zone ─────────────────────────────────────
 // Full depth 4.88 lambda N^2 (+/-2.44 lambda N^2), lambda 0.55 um, as
@@ -57,8 +60,8 @@ namespace raduk::core::refine {
 // primary's ~26x: about 4 um of focal-plane travel a step. It is an
 // estimate (FocusCalibration.h: the thread is 0.75-1.06 mm); CALIBRATE
 // FOCUS measures it.
-inline constexpr double kMechUmPerStep = 26.0 * 900.0 / 5760.0;   // 4.06
-inline constexpr double kWavelengthUm  = 0.55;
+inline constexpr double kMechUmPerStep = optics::kUmPerStep;   // 4.06 (FocusOptics.h)
+inline constexpr double kWavelengthUm  = optics::kWavelengthUm;
 
 struct Zone {
     double fullUm = 0.0;      // the whole depth, 4.88 lambda N^2
@@ -169,6 +172,43 @@ inline PointScore ScorePoint(const std::vector<double>& frames, double bestFrac 
     p.snr = p.score / se;
     p.weight = 1.0 / (se * se);
     p.ok = p.score > 0;
+    return p;
+}
+
+// 2026-12-13: ScorePoint with the frames taken in batches spread over time
+// (batchOf: each frame's batch, 0, 1, ...). The score is ScorePoint's, over
+// all the frames. Its standard error is the larger of ScorePoint's (which
+// treats every frame as independent) and the scatter of the batches' own
+// scores over the square root of their number: frames a few tens of
+// milliseconds apart share their seeing, so the first alone overstates
+// what 20 frames know (the batch-means estimator for a correlated series).
+// With fewer than two usable batches it is ScorePoint unchanged.
+inline PointScore ScorePointBatched(const std::vector<double>& frames, const std::vector<int>& batchOf,
+                                    double bestFrac = kBestFraction) {
+    PointScore p = ScorePoint(frames, bestFrac);
+    if (!p.ok || batchOf.size() != frames.size()) return p;
+    int nb = 0;
+    for (int b : batchOf) nb = (std::max)(nb, b + 1);
+    if (nb < 2) return p;
+    std::vector<std::vector<double>> g((size_t)nb);
+    for (size_t i = 0; i < frames.size(); ++i) if (batchOf[i] >= 0) g[(size_t)batchOf[i]].push_back(frames[i]);
+    std::vector<double> bs;
+    for (auto& v : g) {
+        const PointScore q = ScorePoint(v, bestFrac);
+        if (q.ok) bs.push_back(q.score);
+    }
+    if (bs.size() < 2) return p;
+    double m = 0;
+    for (double v : bs) m += v;
+    m /= (double)bs.size();
+    double s2 = 0;
+    for (double v : bs) s2 += (v - m) * (v - m);
+    s2 /= (double)(bs.size() - 1);
+    const double seBatch = std::sqrt(s2 / (double)bs.size());
+    const double seIid = 1.0 / std::sqrt(p.weight);
+    const double se = (std::max)(seBatch, seIid);
+    p.snr = p.score / se;
+    p.weight = 1.0 / (se * se);
     return p;
 }
 

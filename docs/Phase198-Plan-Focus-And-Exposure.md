@@ -2,6 +2,14 @@
 
 Status: MVP1 in build (2026-12-06). **Not sky tested.** MVP2 is plan only.
 
+> **2026-12-13.** REFINE's focus zone now comes from `src/core/FocusOptics.h`
+> (66 steps, unchanged in value). A Monte Carlo harness
+> (`tests/af_monte_carlo.cpp`) found REFINE's parabola through 1/score
+> exact on symmetric curves but pulled sideways by a floor and a lopsided
+> curve; `AutofocusRefineFit=asymmetric` (seven probes, the fine pass's
+> asymmetric fit) is there to compare on the sky, off by default (clear-night
+> item 82). The wiki's [Autofocus](../wiki/Autofocus.md) page has the maths.
+
 ## Why
 
 The owner, 2026-12-06: "Right now autofocus does not function because it's not written in a robust way to achieve the 3 part focus (Focuser, Gain, Exposure)." And: "redesign means collapsing AE and Autofocus. MVP1 is for autofocus to refine an already focused object. MVP2 will be to focus a disc which aligns with Locate."
