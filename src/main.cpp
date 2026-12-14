@@ -196,6 +196,7 @@
 #include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
 #include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
+#include "core/SerDelete.h"           // phase 203.5: compiled here until the delete screen uses it
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
 #include "core/AutoExposureAssistant.h"

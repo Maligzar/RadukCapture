@@ -478,7 +478,7 @@ def find_golden(db, machine=None, say=print, rescan=False):
     def count(k):
         counts[k] = counts.get(k, 0) + 1
     rows = db.execute("SELECT s.run_file, s.path, s.fps, s.mtime_utc_ms, r.obs FROM ser_record s "
-                      "LEFT JOIN run r ON r.file = s.run_file WHERE s.machine = ? ORDER BY s.run_file",
+                      "LEFT JOIN run r ON r.file = s.run_file WHERE s.machine = ? COLLATE NOCASE ORDER BY s.run_file",
                       (machine,)).fetchall()
     for run_file, path, fps, mtime, obs in rows:
         if not path or not os.path.exists(path):
@@ -561,7 +561,7 @@ def archive(db, dest, machine=None, say=print, copy=None):
         counts[k] = counts.get(k, 0) + 1
     rows = db.execute("SELECT s.run_file, s.path, s.sha256, s.header_utc_ms FROM ser_record s "
                       "JOIN run_tag t ON t.run_file = s.run_file AND t.tag = 'golden' "
-                      "WHERE s.machine = ? ORDER BY s.run_file", (machine,)).fetchall()
+                      "WHERE s.machine = ? COLLATE NOCASE ORDER BY s.run_file", (machine,)).fetchall()
     for run_file, path, sha, hdr_ms in rows:
         if "archived" in tags_of(db, run_file):
             count("already archived")
@@ -695,7 +695,7 @@ def keep_clips(db, dest, machine=None, n=CLIP_FRAMES, say=print):
 
     def count(k):
         counts[k] = counts.get(k, 0) + 1
-    rows = db.execute("SELECT run_file, path, frames, header_utc_ms FROM ser_record WHERE machine = ? "
+    rows = db.execute("SELECT run_file, path, frames, header_utc_ms FROM ser_record WHERE machine = ? COLLATE NOCASE "
                       "ORDER BY run_file", (machine,)).fetchall()
     for run_file, path, frames, hdr_ms in rows:
         if not path or not os.path.exists(path):
@@ -765,7 +765,7 @@ def safe_to_delete(db, machine=None, exists=os.path.exists, stat=os.stat):
     machine = machine or platform.node()
     out = []
     rows = db.execute("SELECT run_file, path, size_bytes, mtime_utc_ms, sha256, complete, frames FROM ser_record "
-                      "WHERE machine = ? ORDER BY run_file", (machine,)).fetchall()
+                      "WHERE machine = ? COLLATE NOCASE ORDER BY run_file", (machine,)).fetchall()
     for run_file, path, size, mtime, sha, complete, frames in rows:
         if not path or not exists(path):
             continue
@@ -995,6 +995,9 @@ def self_test():
         check(fg.get("checked", 0) >= 1 and "scanned" in tags_of(db, "jup1.ser"), "the golden check reads it and marks it")
         check(safe_to_delete(db)[[i[0] for i in safe_to_delete(db)].index("jup1.ser")][3] == [],
               "with samples kept, no_stack, and nothing golden found, jup1 is safe")
+        check(any(i[0] == "jup1.ser" and i[3] == [] for i in safe_to_delete(db, machine=platform.node().upper())) and
+              any(i[0] == "jup1.ser" for i in safe_to_delete(db, machine=platform.node().lower())),
+              "the machine name matches in any case (the app writes COMPUTERNAME, upper-case)")
         check(find_golden(db, say=lambda *a: None).get("checked", 0) == 0, "a checked SER is not read again")
         mark_golden(db, "jup1.ser", True)
         held = {i[0]: i[3] for i in safe_to_delete(db)}["jup1.ser"]

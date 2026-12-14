@@ -47,7 +47,13 @@ His words: "a Golden SER to keep is one that has a flash, moon transits with GRS
 
 Asked which pixels should stay when a SER is deleted, he chose a best-frames clip. `--keep-clips S:\SerClips` writes, for each SER recorded on this machine with every frame scored, `S:\SerClips\<night>\<name>_best200.ser`: the 200 sharpest frames by the frame table's scores, in time order, with their own timestamps in the trailer, each cropped to a square round the planet in that frame (1.6 times the planet's width, at least 64 pixels, on even pixels so the Bayer pattern is kept). It can be stacked like any SER. The clip's sha256 goes in the `sample` table (kind `best_clip`), and the safe-to-delete list holds a SER back until its clip exists on disk. It reads the SER one frame at a time and never changes it. A 640x480 clip takes under a second; a 200-frame clip of a 300-pixel Jupiter is about 45 MB at 8 bits.
 
-Next: the delete screen in the app (lists only what the guard clears, deletes only on his confirmation, to the Recycle Bin, and refuses a drive with no Recycle Bin unless he confirms a permanent delete).
+## 203.5: the delete guard and the delete, in the app (2026-12-14)
+
+`core/SerDeleteGuard.h` is the app's copy of `safe_to_delete`: the same holds, in the same order and the same words (`tests/telemetry.cpp` 22 runs the tool's cases), read through a read-only connection (`TelemetrySqlite.h` `SqliteReader`) beside the writer. `DeleteCleared` deletes one SER only if, read again from the database and the disk at that moment, it is still cleared; sends it to the Recycle Bin; refuses a drive with no Recycle Bin (a USB stick, a share, or one Windows will not name) unless the owner confirmed a permanent delete of that file; checks the file is gone; and only then posts a `ser_deleted` record, which the store writes as `run.raw_deleted = 1` and a `deleted` tag saying how and when. The `ser_record` row stays. `core/SerDelete.h` is the Windows half (`SHQueryRecycleBinW`, `SHFileOperationW` with `FOF_ALLOWUNDO` and `FOF_WANTNUKEWARNING`, so a file too big for the bin makes Windows ask rather than destroy it).
+
+The machine name now matches in any case in both the tool and the app: the app writes `COMPUTERNAME`, which Windows keeps upper-case, and the tool `platform.node()`, which keeps the name as typed, so before this a record the app wrote was invisible to the tool's list.
+
+Next (203.6): the delete screen in the app (lists only what the guard clears, deletes only on his confirmation, to the Recycle Bin, and refuses a drive with no Recycle Bin unless he confirms a permanent delete).
 
 ## Left out, on purpose
 

@@ -36,9 +36,17 @@
 //       nothing; the record survives the spool.
 //   21. With RADUK_TEST_SQLITE: a version 6 database migrates to 7 and
 //       keeps its rows; a SER's record lands through the store.
+//   Phase 203.5 (core/SerDeleteGuard.h):
+//   22. Why a SER is held, in tools/ser_record.py's words and order; the
+//       delete re-checks first, refuses a drive with no Recycle Bin
+//       without the owner's word, and records only a file that is gone.
+//   23. With RADUK_TEST_SQLITE: the guard reads a real database (machine
+//       name in any case), clears one SER, and its delete lands as
+//       run.raw_deleted and a `deleted` tag.
 // ============================================================
 
 #include "core/SerRecord.h"
+#include "core/SerDeleteGuard.h"
 #include "core/TelemetryRecords.h"
 #include "core/TelemetryStore.h"
 
@@ -518,6 +526,100 @@ int main() {
               bs.find(", 0, ") != std::string::npos, "not a SER: a row with its size, marked not complete");
     }
 
+    // 22 ─ phase 203.5: the delete guard and the delete
+    {
+        std::map<std::string, FileFacts> disk;
+        Probe probe = [&](const std::string& p) { auto it = disk.find(p); return it == disk.end() ? FileFacts{} : it->second; };
+        auto on = [](long long size, long long mt) { FileFacts f; f.exists = f.statOk = true; f.sizeBytes = size; f.mtimeUtcMs = mt; return f; };
+        SerHold h;
+        h.runFile = "jup1.ser"; h.path = "E:\\jup1.ser"; h.sizeBytes = 1000; h.mtimeUtcMs = 5000;
+        h.sha256 = "ab"; h.complete = true; h.frames = 6; h.scored = 6; h.clipPath = "S:\\SerClips\\jup1_best200.ser";
+        h.stackLinked = true; h.tags = {{"scanned", ""}};
+        disk[h.path] = on(1000, 5000);
+        disk[h.clipPath] = on(10, 1);
+        Check(HeldBecause(h, probe).empty(), "a recorded, hashed, scored, clipped, stacked, scanned SER is cleared");
+        disk[h.path] = on(1000, 5001);
+        Check(HeldBecause(h, probe).empty(), "an mtime 1 ms off is the same file (float rounding in the tool)");
+        disk[h.path] = on(1001, 5000);
+        Check(HeldBecause(h, probe) == std::vector<std::string>{"the file changed since it was summarised: run the import again"},
+              "a SER whose size changed is held");
+        disk[h.path] = on(1000, 5000);
+        SerHold b = h;
+        b.complete = false; b.sha256.clear(); b.scored = 4; b.clipPath.clear(); b.stackLinked = false; b.tags.clear();
+        const std::vector<std::string> all = {
+            "record not complete (no trailer, or an unclosed recording)",
+            "no sha256 yet: run the import without --no-hash",
+            "frame scores: 4 of 6",
+            "no best-frames clip kept: run --keep-clips",
+            "no stack linked and not tagged no_stack",
+            "not checked for golden moments yet: run --find-golden"};
+        Check(HeldBecause(b, probe) == all, "every hold, in the tool's words and order");
+        b = h; b.frames = -1; b.scored = 0;
+        Check(HeldBecause(b, probe) == std::vector<std::string>{"frame scores: 0 of None"}, "frames not known reads as the tool's None");
+        b = h; b.stackLinked = false; b.tags["no_stack"] = "";
+        Check(HeldBecause(b, probe).empty(), "no stack but tagged no_stack: cleared");
+        b = h; b.tags["golden_candidate"] = "flash at 00:12";
+        Check(HeldBecause(b, probe) == std::vector<std::string>{"golden candidate, waiting for your word: flash at 00:12"},
+              "a golden candidate is held with its note");
+        b = h; b.tags["golden"] = ""; b.tags["archived"] = "S:\\GoldenArchive\\jup1.ser";
+        Check(HeldBecause(b, probe) == std::vector<std::string>{"golden, and not yet archived: run --archive"},
+              "golden with its archive copy missing: held");
+        disk["S:\\GoldenArchive\\jup1.ser"] = on(999, 1);
+        Check(!HeldBecause(b, probe).empty(), "golden with an archive copy of another size: held");
+        disk["S:\\GoldenArchive\\jup1.ser"] = on(1000, 1);
+        Check(HeldBecause(b, probe).empty(), "golden and archived at the same size: cleared");
+        b = h; b.tags["keep"] = ""; b.tags["aurora"] = ""; b.tags["not_golden"] = "";
+        Check(HeldBecause(b, probe) == std::vector<std::string>{"tagged aurora, keep"}, "the owner's own tags hold it, sorted");
+        Check(SqlForSerDeleted(SerDeleted("a'b.ser", "recycle_bin", 7)).find("'a''b.ser'") != std::string::npos &&
+              SqlForSerDeleted(SerDeleted("a.ser", "shred", 7)).empty(), "the delete record quotes its name and takes only known ways");
+
+        // DeleteCleared over a fake database: canned rows by the table each query reads.
+        auto rowsFor = [&](const SerHold& x) {
+            return [x](const std::string& sql, Rows& out) {
+                out.clear();
+                auto has = [&](const char* s) { return sql.find(s) != std::string::npos; };
+                if (has("SELECT run_file, path, size_bytes")) out.push_back({x.runFile, x.path, std::to_string(x.sizeBytes),
+                    std::to_string(x.mtimeUtcMs), x.sha256, x.complete ? "1" : "0", std::to_string(x.frames)});
+                else if (has("FROM frame ")) out.push_back({x.runFile, std::to_string(x.scored)});
+                else if (has("FROM sample")) out.push_back({x.runFile, x.clipPath});
+                else if (has("FROM stack")) { if (x.stackLinked) out.push_back({x.runFile}); }
+                else if (has("FROM run_tag")) for (auto& t : x.tags) out.push_back({x.runFile, t.first, t.second});
+                return true;
+            };
+        };
+        std::vector<Record> posted;
+        std::vector<std::pair<std::string, bool>> removed;
+        auto emit = [&](const Record& r) { posted.push_back(r); };
+        auto remover = [&](const std::string& p, bool toBin, std::string&) { removed.emplace_back(p, toBin); disk.erase(p); return true; };
+        Bin where = Bin::On;
+        auto bin = [&](const std::string&) { return where; };
+
+        b = h; b.tags["golden_candidate"] = "crossing";
+        DeleteOutcome o = DeleteCleared(rowsFor(b), "StarMachine", "jup1.ser", true, probe, bin, remover, emit, 9);
+        Check(!o.deleted && removed.empty() && posted.empty(), "a SER that became held since the screen was drawn is not deleted");
+        where = Bin::Off;
+        o = DeleteCleared(rowsFor(h), "StarMachine", "jup1.ser", false, probe, bin, remover, emit, 9);
+        Check(!o.deleted && removed.empty() && o.why.size() == 1 && o.why[0].find("no Recycle Bin") != std::string::npos,
+              "no Recycle Bin and no word from the owner: refused");
+        where = Bin::Unknown;
+        o = DeleteCleared(rowsFor(h), "StarMachine", "jup1.ser", false, probe, bin, remover, emit, 9);
+        Check(!o.deleted && removed.empty(), "a Recycle Bin not known: refused too");
+        auto stubborn = [&](const std::string& p, bool toBin, std::string&) { removed.emplace_back(p, toBin); return true; };
+        where = Bin::On;
+        o = DeleteCleared(rowsFor(h), "StarMachine", "jup1.ser", false, probe, bin, stubborn, emit, 9);
+        Check(!o.deleted && posted.empty() && o.why == std::vector<std::string>{"the file is still on disk after the delete"},
+              "a delete that left the file there records nothing");
+        removed.clear();
+        o = DeleteCleared(rowsFor(h), "StarMachine", "jup1.ser", false, probe, bin, remover, emit, 9);
+        Check(o.deleted && o.how == "recycle_bin" && removed.size() == 1 && removed[0].second && posted.size() == 1 &&
+              posted[0].table == "ser_deleted", "a cleared SER goes to the Recycle Bin and its delete is recorded");
+        disk[h.path] = on(1000, 5000);
+        where = Bin::Off; removed.clear(); posted.clear();
+        o = DeleteCleared(rowsFor(h), "StarMachine", "jup1.ser", true, probe, bin, remover, emit, 9);
+        Check(o.deleted && o.how == "permanent" && removed.size() == 1 && !removed[0].second,
+              "no Recycle Bin with the owner's word: deleted for good, and recorded as such");
+    }
+
 #ifdef RADUK_TEST_SQLITE
     {
         struct RealBackend : Backend {
@@ -717,6 +819,43 @@ int main() {
               "real sqlite: best second 80, CM II 41.25, no hash from the app");
         Check(num("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == kSchemaVersion &&
               kSchemaVersion == 7, "real sqlite: version 7");
+
+        // 23 ─ phase 203.5: the guard over this real database, and a delete through the store
+        {
+            const std::string clip = dir + "/jup1_best200.ser";
+            { std::ofstream c(clip, std::ios::binary); c << "clip"; }
+            sqlite3_exec(db, "UPDATE ser_record SET sha256 = 'ab' WHERE run_file = 'jup1.ser';"
+                             "INSERT INTO stack (run_file, tool, path, machine) VALUES ('jup1.ser', 'as', 'x', 'STARMACHINE');"
+                             "INSERT INTO run_tag (run_file, tag) VALUES ('jup1.ser', 'scanned');", nullptr, nullptr, nullptr);
+            sqlite3_exec(db, ("INSERT INTO sample (run_file, kind, path, sha256) VALUES ('jup1.ser', 'best_clip', " +
+                              SqlQuote(clip) + ", 'cd');").c_str(), nullptr, nullptr, nullptr);
+            Query q = [&](const std::string& sql, Rows& out) {
+                out.clear();
+                return sqlite3_exec(db, sql.c_str(), [](void* p, int n, char** v, char**) {
+                    auto& r = *static_cast<Rows*>(p); r.emplace_back();
+                    for (int i = 0; i < n; ++i) r.back().push_back(v[i] ? v[i] : "");
+                    return 0; }, &out, nullptr) == 0;
+            };
+            std::vector<SerHold> holds;
+            std::string why;
+            const bool read = LoadHolds(q, "StarMachine", ProbeDisk, holds, &why);
+            Check(read && holds.size() == 1 && holds[0].scored == 6 && holds[0].stackLinked && holds[0].clipPath == clip,
+                  "real sqlite: the guard reads this machine's SER, its name in any case", why);
+            Check(read && holds.size() == 1 && HeldBecause(holds[0], ProbeDisk).empty(), "real sqlite: that SER is cleared");
+            auto rb2 = std::make_unique<RB>();
+            rb2->path = dbPath;
+            Store st(std::move(rb2), dir + "/spool2", 1);
+            const DeleteOutcome o = DeleteCleared(q, "starmachine", "jup1.ser", false, ProbeDisk,
+                [](const std::string&) { return Bin::On; },
+                [](const std::string& p, bool, std::string&) { return std::remove(p.c_str()) == 0; },
+                [&](const Record& r) { st.Post(Record(r)); }, 1765600000000LL);
+            st.FlushNow();
+            st.Stop();
+            Check(o.deleted && num("SELECT raw_deleted FROM run WHERE file = 'jup1.ser'") == 1 &&
+                  num("SELECT COUNT(*) FROM run_tag WHERE run_file = 'jup1.ser' AND tag = 'deleted' AND note = 'recycle_bin'") == 1 &&
+                  num("SELECT COUNT(*) FROM ser_record WHERE run_file = 'jup1.ser'") == 1,
+                  "real sqlite: the delete lands as raw_deleted and a deleted tag; the record stays");
+        }
         sqlite3_close(db);
     }
 #endif
