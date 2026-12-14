@@ -1395,7 +1395,7 @@ recording Jupiter.
 
 ## Ranked summary
 
-Updated 2026-10-25; the Done table carried to 2026-11-15, plus the merges of 2026-12-13. Everything above the line is finished and pushed;
+Updated 2026-10-25; the Done table carried to 2026-11-15, plus the merges of 2026-12-13 and 14. Everything above the line is finished and pushed;
 the ranking below it is what to pick up next.
 
 ### Done
@@ -1473,6 +1473,11 @@ the ranking below it is what to pick up next.
 | Dash shows only what the app sends (C.0, C.1) | #352; not yet sky tested |
 | `autofocus_saturn` runs its 22 runs at once | #353 |
 | Mount safety S3 to S5 | #354; clear-night items 99 to 101 |
+| Autofocus run history in `Shift+T` (174.6) | #357; clear-night item 102 |
+| Moon map footprints, yellow and green (162h) | #359; clear-night item 103 |
+| Autofocus maths: review fixes, Monte Carlo harness, wiki rewrite | #360; bench only |
+| Writers and shutdown survive close, crash and STOP | #356; clear-night item 104 |
+| SER record written at every run's end, best-frames clips, the safe-to-delete guard (203.1, 203.4, 203.5) | #365, #361, #366 |
 
 ---
 
@@ -1480,9 +1485,12 @@ the ranking below it is what to pick up next.
 <a name="open-pull-requests"></a>
 ### Open pull requests
 
-**Checked again 2026-12-13: two open**, #356 (draft) and #357. #349 to
-#355 merged the same day; see [Next, in order](#next-in-order) for both
-lists.
+**Checked again 2026-12-14: three open**, #362 (draft), #363 and #367.
+#356, #357, #359 to #361, #365 and #366 merged since the last check; see [Next, in
+order](#next-in-order) for both lists.
+
+**Checked 2026-12-13: two open**, #356 (draft) and #357. #349 to #355
+merged the same day.
 
 **Checked 2026-12-10: none open.** All three of 2026-11-29's were
 resolved, and the forty or so pull requests of 2026-12-05 to 2026-12-07
@@ -1551,9 +1559,13 @@ evidence ahead of new features:
    (focuser slack, PLANET LOCK at the meridian and with a lagging tube,
    LOCATE and the sky self-test, REFINE), plus **99 to 101**, the mount
    safety added 2026-12-13 with #354 (a satellite pass the Sun guard
-   refuses, a solar session that ends, the mount's cable pulled), and
-   **102**, closing and crashing mid-recording (#356, still open; it can
-   be done indoors, so it need not wait for the night). Run with
+   refuses, a solar session that ends, the mount's cable pulled). The
+   other items added 2026-12-13 go on the same build: **102**, autofocus
+   runs in the Focus and temperature window (#357); **103**, the Moon map's
+   yellow and green footprints (#359, needs the Moon up); and **104**,
+   closing and crashing mid-recording (#356; indoors is fine, so it need
+   not wait for the night). Numbered in merge order on 2026-12-13 and 14.
+   Run with
    `tools/sky_proof.ps1`; every result filed through REPORT's checklist
    so `docs/sky_confirmations.jsonl` fills itself.
 4. **Then features:** 198's MVP2 (focus a planet from far out), 183.3's
@@ -1576,19 +1588,35 @@ the order above; the four marked as sky work add to item 3 or wait on it.
 | [#353](https://github.com/Maligzar/RadukCapture/pull/353) | The `autofocus_saturn` test runs its 22 focus runs at once, about as long as its longest run (86 s against 16 min 31 s on a Linux bench at the Windows motor pace). Test-only |
 | [#354](https://github.com/Maligzar/RadukCapture/pull/354) | Mount safety, debt S3 to S5: satellite passes obey the Sun guard, solar sessions end, a lost NexStar link locks moves. Clear-night items 99 to 101 |
 
-**Open 2026-12-13.**
+**Merged 2026-12-13 and 14, later the same day.** None of these changes
+the order above either.
 
-- **[#356](https://github.com/Maligzar/RadukCapture/pull/356), writers and
-  shutdown survive close, crash and STOP mid-write.** Draft. Adds
-  clear-night item 104 (indoors is fine). Phase 203's end-of-run hook is
-  marked in it.
-- **[#357](https://github.com/Maligzar/RadukCapture/pull/357), the
-  autofocus run history panel (phase 174.6).** Every autofocus run kept,
-  fitted and shown in `Shift+T`. Open, not draft. **It also numbers its
-  sky test clear-night item 102**, so whichever of #356 and #357 merges
-  second renumbers its item to 103.
-- **The SER delete screen in the app.** #355 says it follows as its own
-  pull request; none is open yet.
+| PR | What it is |
+|---|---|
+| [#357](https://github.com/Maligzar/RadukCapture/pull/357) | Phase 174.6: every autofocus run kept, fitted and shown in `Shift+T`, and a poor run kept out of the temperature model. Clear-night item 102 |
+| [#359](https://github.com/Maligzar/RadukCapture/pull/359) | Phase 162h: the Moon map turns yellow where you focused and green where you recorded; every Moon recording's sidecar says where on the Moon it was; REBUILD remakes a map from them. Clear-night item 103 |
+| [#360](https://github.com/Maligzar/RadukCapture/pull/360) | Autofocus review fixes: one derived figure of 4.06 um a step, a fine pass of four batches with a confident asymmetric fit, the error in three parts, a Monte Carlo harness (`af_monte_carlo`), and the wiki's Autofocus page rewritten as the maths for collaborators. Bench only |
+| [#356](https://github.com/Maligzar/RadukCapture/pull/356) | Writers and shutdown survive close, crash and STOP mid-write (item 1 of the 2026-12-10 slate), with recovery at the next launch. Clear-night item 104, indoors |
+| [#361](https://github.com/Maligzar/RadukCapture/pull/361) | Phase 203.4: a best-frames clip of each SER (its 200 sharpest frames, cropped and stackable), kept when the SER goes; a SER is safe to delete only once its clip is on disk |
+| [#365](https://github.com/Maligzar/RadukCapture/pull/365) | Phase 203.1: every SER run writes its record to `telemetry.db` when it ends, and so does a run finished at launch |
+| [#366](https://github.com/Maligzar/RadukCapture/pull/366) | Phase 203.5: the safe-to-delete guard in the app, and a re-checked delete to the Recycle Bin. No screen yet |
+
+**Open or in progress, checked 2026-12-14 at 06:10 UTC.**
+
+- **[#367](https://github.com/Maligzar/RadukCapture/pull/367), phase
+  203.6: the SER delete screen (TOOLS, DELETE SERS).** Open. Lists only
+  the SERs the guard clears, re-checks each one, and sends it to the
+  Recycle Bin.
+- **[#362](https://github.com/Maligzar/RadukCapture/pull/362), autofocus at
+  real frame rates, no frame scored twice, a calibrated 68% and 95% error
+  bar.** Draft.
+- **[#363](https://github.com/Maligzar/RadukCapture/pull/363), phase
+  174.7: the last autofocus run, focus and temperatures at the top left of
+  the main view.** Open. **It numbers its checklist item 104, which master
+  gave to #356**, so it takes 105, the next free number, when it merges.
+- **The focal length measured from Jupiter's disc, shown, with a manual
+  override.** In progress on branch `claude/auto-focal-length`; no pull
+  request yet.
 
 **Versioning, from 2026-11-12 (the owner's rule), changed 2026-12-05
 (#297).** No pull request writes a version any more:

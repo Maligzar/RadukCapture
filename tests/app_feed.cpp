@@ -108,6 +108,20 @@ int main() {
         a.focusHfdPx = 85.0f;
     }
     {
+        // 2026-12-14: a camera slower than the 33 ms tick (20 fps full
+        // frame): the newest frame is scored once, not again on the next tick.
+        FakeRoutine af; AutofocusFeed feed; ManualClock clk;
+        FrameView slow = f; slow.timeUs = 1000000;
+        feed.FastScore(af, slow, a, clk, nullptr);
+        clk.Advance(0.034); feed.FastScore(af, slow, a, clk, nullptr);
+        Check(af.fast == 1, "a frame already scored is not scored again on the next tick");
+        slow.timeUs += 50000;
+        feed.FastScore(af, slow, a, clk, nullptr);
+        Check(af.fast == 2 && af.lastFastTime == 1050000, "the next frame is, as soon as it comes");
+        clk.Advance(0.010); slow.timeUs += 50000; feed.FastScore(af, slow, a, clk, nullptr);
+        Check(af.fast == 2, "and the 33 ms tick still holds between new frames");
+    }
+    {
         FakeRoutine af; AutofocusFeed feed; ManualClock clk;
         af.wantsFast = false; feed.FastScore(af, f, a, clk, nullptr);
         Check(af.fast == 0, "nothing while the routine does not want fast scores");

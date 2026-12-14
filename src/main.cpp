@@ -14212,6 +14212,8 @@ static int RunApp(bool useEmulator) {
                     wn.state = areaWx.configured ? areaWx.state : "weather off";
                 }
                 tempWindow.PushNow(es, wn, areaWx.dewRisk);
+                // Phase 174.7: the window's figures on the main view too.
+                preview.SetFocusHud(tempWindow.Hud((int64_t)std::time(nullptr)));
                 // The right-hand chart follows the target and filter in use.
                 static std::string modelKey = "\x01";
                 const std::string tgt = targetNow(), flt = raduk::core::RigConfig::Get().filterName;
