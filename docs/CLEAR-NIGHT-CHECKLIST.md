@@ -1390,6 +1390,12 @@ the bench already showed, so the night only has to confirm it. The plan is
     `FocuserRepeatSteps`, so `[AF] Error, in three parts` stops reading
     "not measured". (4) Once, set `AutofocusVerifyAlways=1` and note
     whether the re-measured start ever beats the result.
+    Since 2026-12-14 the `+/-` is a 68% bar with the 95% bar beside it
+    (`+/- N steps (68%; +/- M at 95%)`), calibrated on the simulated sky.
+    With the five runs of (3): about three of the five positions should
+    lie within their own 68% bar of the mean of the five, and all five
+    within the 95% bar; more outside says the bar is too small on the real
+    sky (a finding for the wiki's Open problems, item 10).
 
 59. **The focuser's travel guard, and its calibration** (161, added
     2026-11-14). Phase 161.0a refuses any single focuser command longer

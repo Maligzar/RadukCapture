@@ -131,9 +131,11 @@ When it is done it reports what it found:
   failing.** Read the suggestion and try again.
 - "Focus not bracketed" → true focus is outside the ±3000-step range it
   searched. Focus roughly by hand first, then re-run.
-- `AF done: pos=168214 ±9` → the ±9 is the fine pass's error bar in steps,
-  from resampling its frames; a lower bound, since neighbouring frames share
-  their seeing.
+- `AF done: pos=168214 ±9` → the ±9 is the fine pass's error bar in steps:
+  since 2026-12-14 a 68% bar, with the 95% bar in the log's `[AF] Fine fit`
+  line, calibrated on the simulated sky
+  ([Autofocus](Autofocus), section 9.3). It covers the fit, not the
+  focuser's own repeatability.
 
 On the first clear night, after an autofocus, hold `Ctrl` and click AUTO
 FOCUS to run **CALIBRATE FOCUS**. It takes a few minutes, ends where it

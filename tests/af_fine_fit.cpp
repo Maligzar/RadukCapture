@@ -170,7 +170,7 @@ int main() {
               std::fabs(good.pos - 1270) < 20, "a clean pass: confident, asymmetric fit, on the peak",
               N(good.pos - 1270, 1) + " +/- " + N(good.sigma, 1));
         const FineFit noisy = FitFineConfident(pos, pts(1270, 0.6));
-        Check(noisy.ok && (!noisy.confident || noisy.sigma <= 44), "a hopeless one is not called confident with a wide bar",
+        Check(noisy.ok && (!noisy.confident || noisy.profileSigma <= 44), "a hopeless one is not called confident with a wide bar",
               noisy.confident ? "confident" : noisy.why);
         const FineFit edge = FitFineConfident(pos, pts(900, 0.02));
         Check(!edge.bracketed && edge.bestIndex == 0, "a peak beyond the span: not bracketed, the end point named");
@@ -189,6 +189,30 @@ int main() {
         Check(std::fabs(u.CombinedSteps() - 10.0) < 1e-9, "statistical and mechanical combine in quadrature, 6 and 8 to 10");
         u.umRel = -1;
         Check(u.Text().find("uncertainty not recorded") != std::string::npos, "a calibrated figure with no recorded error says so");
+        u.stat95Steps = 13;
+        Check(u.Text().find("statistical +/-6 steps (68%; +/-13 at 95%)") != std::string::npos,
+              "the bar names what it covers: 68%, and the 95% bar beside it", u.Text());
+    }
+
+    std::printf("\n4b. What the bar covers (2026-12-14)\n");
+    {
+        // sigma = sqrt((profile/2)^2 + (spacing/10)^2), sigma95 = 2.2 sigma.
+        Check(std::fabs(FineBar68(16.0, 60.0) - 10.0) < 1e-9, "a profile of 16 steps at a spacing of 60: 8 and 6 in quadrature, 10");
+        Check(std::fabs(FineBar68(0.5, 88.0) - std::sqrt(0.0625 + 77.44)) < 1e-9,
+              "a profile at its floor still carries a tenth of the spacing");
+        std::vector<int> pos; for (int k = 0; k < 7; ++k) pos.push_back(1000 + 88 * k);
+        std::vector<BatchedPoint> pts;
+        for (int p : pos) {
+            std::vector<float> fr; std::vector<int> b;
+            for (int k = 0; k < 20; ++k) { fr.push_back((float)(Edge(p, 1270, 90, 0.1, 0.05) * (1.0 + 0.02 * g(rng)))); b.push_back(k / 5); }
+            pts.push_back(ScoreBatched(fr, b, 0.75f));
+        }
+        const FineFit f = FitFineConfident(pos, pts);
+        Check(f.confident && std::fabs(f.sigma - FineBar68(f.profileSigma, 88.0)) < 1e-9 &&
+              std::fabs(f.sigma95 - kFineBar95 * f.sigma) < 1e-9 && f.spacing == 88.0,
+              "a confident fit reports the calibrated 68% bar and the 95% one",
+              N(f.profileSigma, 1) + " -> " + N(f.sigma, 1) + ", " + N(f.sigma95, 1));
+        Check(f.profileSigma <= kFineConfidentFrac * 88.0, "and its confidence still reads the profile alone");
     }
 
     std::printf("\n5. REFINE's points from batches\n");

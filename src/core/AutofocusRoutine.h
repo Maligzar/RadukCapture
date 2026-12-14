@@ -242,11 +242,13 @@ struct AFResult {
     int   startPosition = 0;
     float improvement  = 0.0f;  // sharpness gain vs start position sharpness
     std::string message;
-    // Phase 161.4: the fine pass's error bar in steps (a lower bound, from
-    // resampling its frames). Negative: none, the position is a coarse one.
+    // Phase 161.4: the fine pass's error bar in steps. 2026-12-14: a 68%
+    // bar (one standard deviation, FocusFineFit.h point 5); errorSteps95
+    // the 95% one. Negative: none, the position is a coarse one.
     float errorSteps   = -1.0f;
+    float errorSteps95 = -1.0f;
     // 2026-12-13: the error in three parts (FocusFineFit.h): the fit's
-    // statistical 1 sigma is errorSteps; these are the other two and
+    // 68% bar is errorSteps; these are the other two and
     // whether the fit passed its confidence gates.
     bool  fineConfident = false;
     float mechSteps     = -1.0f;   // the focuser's repeatability, < 0: not measured
@@ -377,7 +379,7 @@ public:
 
         m_abortFlag.store(false);
         m_fineRegionHfd.store(0.0f);
-        m_fineError = -1.0f;
+        m_fineError = -1.0f; m_fineError95 = -1.0f;
         m_fineConfident = false;
         m_runCalibration = m_calibrate;   // 161.3: this run's kind
         m_calibrate = false;
@@ -992,7 +994,7 @@ private:
                 return;
             } else {
                 Emit("[AF] Fine pass gave no result; keeping the coarse %d (both passes saw it)\n", bestPos);
-                m_fineError = -1.0f;
+                m_fineError = -1.0f; m_fineError95 = -1.0f;
                 m_fineConfident = false;
             }
         }
@@ -1409,7 +1411,7 @@ private:
     // endBest: when the best point is at an end of the span (focus lies
     // beyond it), that point, so the caller can sweep once more there.
     int FineSweep(int center, int span, float* bestScore, int* endBest = nullptr) {
-        m_fineError = -1.0f;
+        m_fineError = -1.0f; m_fineError95 = -1.0f;
         m_fineConfident = false;
         const int dir = m_params.finalDir < 0 ? -1 : 1;
         std::vector<int> pos = FineSweepPositions(center, span, m_params.finePoints, 1,
@@ -1522,17 +1524,21 @@ private:
         m_fineConfident = ff.confident;
         if (ff.confident) {
             m_fineError = (float)ff.sigma;
-            Emit("[AF] Fine fit: %d +/- %.0f steps, %s (%d points; widths %.0f below, %.0f above, shape "
-                 "exponent %.1f, floor %.3f; the +/- is the profile likelihood of the peak, statistical only)\n",
-                 result, ff.sigma, ff.method, ff.used, ff.wL, ff.wR, ff.power, ff.floor);
+            m_fineError95 = (float)ff.sigma95;
+            // 2026-12-14: the bar's coverage, named (FocusFineFit.h, point 5).
+            Emit("[AF] Fine fit: %d +/- %.0f steps (68%%; +/- %.0f at 95%%), %s (%d points; widths %.0f below, "
+                 "%.0f above, shape exponent %.1f, floor %.3f; profile half-width %.0f, reduced chi-square %.1f)\n",
+                 result, ff.sigma, ff.sigma95, ff.method, ff.used, ff.wL, ff.wR, ff.power, ff.floor,
+                 ff.profileSigma, ff.scale2);
             return result;
         }
         const FineError fe = BootstrapFinePeak(pos, frames, m_params.finePercentile);
         const double bar = (std::max)(fe.ok ? fe.sigma : 0.0, ff.sigma);
         m_fineError = bar > 0.0 ? (float)bar : -1.0f;
+        m_fineError95 = bar > 0.0 ? (float)(kFineBar95 * bar) : -1.0f;
         if (m_fineError >= 0.0f)
-            Emit("[AF] Fine fit: %d +/- %.0f steps, %s, LOWER CONFIDENCE: %s\n",
-                 result, bar, ff.method, ff.why.c_str());
+            Emit("[AF] Fine fit: %d +/- %.0f steps (68%%; +/- %.0f at 95%%), %s, LOWER CONFIDENCE: %s\n",
+                 result, bar, kFineBar95 * bar, ff.method, ff.why.c_str());
         else
             Emit("[AF] Fine fit: %d, %s, LOWER CONFIDENCE and no error bar: %s\n",
                  result, ff.method, ff.why.c_str());
@@ -2292,6 +2298,7 @@ private:
     FocusUncertainty Uncertainty() const {
         FocusUncertainty u;
         u.statSteps = m_fineError;
+        u.stat95Steps = m_fineError95;
         if (m_params.mechRepeatSteps >= 0.0) {
             u.mechSteps = m_params.mechRepeatSteps;
             u.mechSource = "rig.ini FocuserRepeatSteps";
@@ -2517,6 +2524,7 @@ private:
         result.startPosition = m_startPosition;
         result.improvement   = finalSharp - startSharp;
         result.errorSteps    = success ? m_fineError : -1.0f;
+        result.errorSteps95  = success ? m_fineError95 : -1.0f;
         result.message       = msg ? msg : "";
         if (success && m_fineError >= 0.0f) {
             const FocusUncertainty u = Uncertainty();
@@ -2555,7 +2563,8 @@ private:
     AutofocusParams  m_baseParams;   // as set
     std::string      m_moveError;    // scan thread only (and Start, before it)
     unsigned         m_stopGen = 0;  // the focuser's stop generation when this run began
-    float            m_fineError = -1.0f;   // 161.4: the last fine fit's error bar, steps (scan thread)
+    float            m_fineError = -1.0f;   // 161.4: the last fine fit's error bar, steps, 68% (scan thread)
+    float            m_fineError95 = -1.0f; // 2026-12-14: and its 95% bar
     bool             m_fineConfident = false;   // 2026-12-13: that fit passed its gates
     // Phase 161.3.
     bool             m_calibrate = false;       // the next Start() is a calibration

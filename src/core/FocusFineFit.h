@@ -8,8 +8,10 @@
 // sweep's fine pass (phase 145/161.4):
 //
 //  1. Frames are scored in BATCHES spread over time, not one burst. The
-//     render loop scores at most 30 frames a second (AutofocusFeed.h), so
-//     a 20-frame burst spans about 0.67 s, inside one stretch of seeing:
+//     render loop scores the newest frame at most every 33 ms
+//     (app/AutofocusFeed.h): about 27 scores a second from a 215 fps ROI
+//     (every 8th frame), 20 from a 20 fps full frame. A 20-frame burst
+//     spans 0.7 to 1 s, inside one stretch of seeing:
 //     consecutive scores share their seeing and are not 20 independent
 //     readings. ScoreBatched takes the point's score over all its frames
 //     (the configured percentile, unchanged) but its STANDARD ERROR from
@@ -60,6 +62,26 @@
 //     uncertainty of the step-to-micrometre figure. They are different
 //     things and are not added into one number that looks like accuracy.
 //
+//  5. 2026-12-14: the error bar says what it covers. `sigma` is a 68%
+//     bar (one standard deviation) and `sigma95` a 95% one, for the fit's
+//     peak against true focus at the middle of the pass. The profile
+//     interval alone (chi2 + s2) was nominally 68% but held the truth in
+//     62% of runs at 1 sigma and 84% at 2 (1,500 draws, the harness):
+//     too wide where it was wide and far too narrow where it was narrow
+//     (37% at 1 sigma in its narrowest quarter). Its scale comes from a
+//     reduced chi-square with one or two degrees of freedom (typically
+//     about 12, so s about 3.5), and an error the residuals cannot show
+//     (the probes' own landing scatter, focus drift during the pass, a
+//     curve between the shapes tried) does not shrink with it. So
+//         sigma   = sqrt( (profile / 2)^2 + (spacing / 10)^2 )
+//         sigma95 = 2.2 sigma
+//     fitted on two seeds of the harness (1,500 draws each: 0.58 and
+//     0.088, 0.56 and 0.092, rounded) so each quarter of the profile's
+//     range covers about 68%, and checked on a third seed and a 20 fps
+//     full-frame camera (wiki Autofocus, section 15.2). It is calibrated
+//     for the app's 7 points: with 9 it covers about 58/89%. The
+//     confidence gate still reads the profile alone, so no position moves.
+//
 // Gated by tests/af_monte_carlo.cpp and tests/af_fine_fit.cpp.
 // ============================================================
 
@@ -81,6 +103,17 @@ inline constexpr double kFineMaxZones       = 8.0;   // fine span cap, in focus 
 inline constexpr double kFineMinZones       = 4.0;   // and floor
 inline constexpr double kFineMinWidthSpacings = 0.3; // the fit's widths: from 0.3 of the spacing
 inline constexpr double kFineMaxWidthSpacings = 8.0; // to 8 spacings
+// 2026-12-14: the reported bar (point 5 above). Calibrated against known
+// truth in tests/af_monte_carlo.cpp; change them only with a new run there.
+inline constexpr double kFineBarProfileScale  = 0.5;  // the profile's half-width, scaled
+inline constexpr double kFineBarFloorSpacings = 0.1;  // a floor, a tenth of the spacing, in quadrature
+inline constexpr double kFineBar95            = 2.2;  // the 95% bar over the 68% one
+// The 68% bar from the profile's half-width and the points' spacing.
+inline double FineBar68(double profileSigma, double spacing) {
+    const double a = kFineBarProfileScale * (std::max)(0.0, profileSigma);
+    const double b = kFineBarFloorSpacings * (std::max)(0.0, spacing);
+    return std::sqrt(a * a + b * b);
+}
 // The shape exponents the fine fit profiles over (see FitAsymLorentz).
 inline const std::vector<double>& FinePowers() { static const std::vector<double> p{0.5, 1.0, 2.0}; return p; }
 
@@ -163,6 +196,7 @@ struct AsymFit {
     bool ok = false;
     double vertex = 0, sigma = -1, wL = 0, wR = 0, floor = 0, amp = 0, chi2 = 0;
     double power = 1.0;   // the shape exponent the profile chose (1: a Lorentzian)
+    double scale2 = 1.0;  // s2, the reduced chi-square when over 1, else 1 (logged)
     std::string why;
 };
 // powers: the shape exponents p tried, score = f + A (1 + u^2)^-p. {1} is
@@ -257,6 +291,9 @@ inline AsymFit FitAsymLorentz(const std::vector<double>& x, const std::vector<do
         if (prof[k] <= best + s2) { lo = (std::min)(lo, xs[k]); hi = (std::max)(hi, xs[k]); }
     r = bestFit;
     r.chi2 = best;
+    r.scale2 = s2;
+    // The profile interval's half-width: nominally 1 sigma (Wilks), but see
+    // point 5 in the header for what it covers in practice.
     r.sigma = (std::max)(0.5 * (hi - lo), 0.5 * stride);
     // A peak on the first or last point, or an interval reaching an end,
     // is not bracketed by the data.
@@ -271,7 +308,13 @@ struct FineFit {
     bool   bracketed = false;   // the best point is not at an end
     bool   confident = false;   // the asymmetric fit passed its gates
     double pos = 0.0;
-    double sigma = -1.0;        // the vertex's 1-sigma statistical error, steps (< 0: none)
+    // 2026-12-14: the error bar, steps (< 0: none). sigma holds true focus
+    // at the middle of the pass in 68% of runs, sigma95 in 95% (point 5).
+    double sigma = -1.0;
+    double sigma95 = -1.0;
+    double profileSigma = -1.0;  // the profile interval's half-width, which the confidence gate reads
+    double scale2 = 1.0;         // the fit's reduced chi-square when over 1
+    double spacing = 0.0;        // the points' spacing round the best one, steps
     int    bestIndex = 0;
     int    used = 0;
     const char* method = "";    // "asymmetric Lorentzian" | "log parabola" | "three points" | "best point"
@@ -307,8 +350,12 @@ inline FineFit FitFineConfident(const std::vector<int>& pos, const std::vector<B
     const double minSpacing = (std::min)((double)(pos[(size_t)pk] - pos[(size_t)pk - 1]),
                                          (double)(pos[(size_t)pk + 1] - pos[(size_t)pk]));
     const AsymFit f = FitAsymLorentz(x, y, w, kFineMinWidthSpacings * minSpacing, kFineMaxWidthSpacings * spacing, powers);
+    r.spacing = spacing;
     if (f.ok) {
-        r.sigma = f.sigma;
+        r.profileSigma = f.sigma;
+        r.scale2 = f.scale2;
+        r.sigma = FineBar68(f.sigma, spacing);
+        r.sigma95 = kFineBar95 * r.sigma;
         r.wL = f.wL; r.wR = f.wR; r.floor = f.floor; r.power = f.power;
         char b[200];
         if (!(f.sigma <= kFineConfidentFrac * spacing)) {
@@ -334,6 +381,7 @@ inline FineFit FitFineConfident(const std::vector<int>& pos, const std::vector<B
     }
     r.ok = true; r.pos = pos[(size_t)pk]; r.used = 1; r.method = "best point";
     r.sigma = spacing / std::sqrt(12.0);   // the best point stands for a spacing around it
+    r.sigma95 = kFineBar95 * r.sigma;
     return r;
 }
 
@@ -346,14 +394,16 @@ inline int CapFineSpanToZone(int span, int zoneSteps) {
 }
 
 // ── The error, in three parts ───────────────────────────────────
-// statSteps: the fit's statistical error (the vertex's 1 sigma).
+// statSteps: the fit's error bar, 68% (one standard deviation, point 5);
+//   stat95Steps the 95% one.
 // mechSteps: how well the focuser returns to a step (CALIBRATE FOCUS's
 //   repeatability, else unknown, < 0).
 // umPerStep and its relative uncertainty: what a step is in the focal
 //   plane; the calibrated figure when there is one, else the mechanical
 //   estimate's +/-17% (FocusOptics.h).
 struct FocusUncertainty {
-    double statSteps = -1.0;
+    double statSteps = -1.0;    // 68% (one standard deviation)
+    double stat95Steps = -1.0;  // 95%, when known (2026-12-14)
     double mechSteps = -1.0;
     double umPerStep = optics::kUmPerStep;
     double umRel     = optics::kUmPerStepRelSigma;
@@ -369,14 +419,17 @@ struct FocusUncertainty {
     }
     std::string Text() const {
         char b[400];
-        char st[48], me[96];
-        if (statSteps >= 0) std::snprintf(st, sizeof st, "+/-%.0f", statSteps); else std::snprintf(st, sizeof st, "unknown");
+        char st[64], me[96];
+        if (statSteps >= 0 && stat95Steps >= 0)
+            std::snprintf(st, sizeof st, "+/-%.0f steps (68%%; +/-%.0f at 95%%)", statSteps, stat95Steps);
+        else if (statSteps >= 0) std::snprintf(st, sizeof st, "+/-%.0f steps", statSteps);
+        else std::snprintf(st, sizeof st, "unknown");
         if (mechSteps >= 0) std::snprintf(me, sizeof me, "+/-%.0f (%s)", mechSteps, mechSource.c_str());
         else std::snprintf(me, sizeof me, "%s", mechSource.c_str());
         char ca[64];
         if (umRel >= 0) std::snprintf(ca, sizeof ca, "+/-%.0f%%", 100.0 * umRel);
         else std::snprintf(ca, sizeof ca, "uncertainty not recorded");
-        std::snprintf(b, sizeof b, "statistical %s steps; mechanical %s; calibration %.2f um a step %s (%s)",
+        std::snprintf(b, sizeof b, "statistical %s; mechanical %s; calibration %.2f um a step %s (%s)",
                       st, me, umPerStep, ca, umSource.c_str());
         return b;
     }
