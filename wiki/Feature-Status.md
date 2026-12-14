@@ -26,7 +26,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
-| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 2, written 1 |
+| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 5 |
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |

@@ -43,6 +43,7 @@ bool FITSWriter::Open(const std::string& path, int width, int height,
         raduk::core::CoreLog("[FITSWriter] Failed to open: %s\n", path.c_str());
         return false;
     }
+    setvbuf(m_file, nullptr, _IONBF, 0);   // roadmap item 1: see SERWriter::Open
     if (fwrite(header.data(), 1, header.size(), m_file) != header.size()) {
         raduk::core::CoreLog("[FITSWriter] Failed to write header\n");
         fclose(m_file); m_file = nullptr;
@@ -59,6 +60,12 @@ bool FITSWriter::Open(const std::string& path, int width, int height,
     m_sharpnessScores.clear();
     m_clock.Start();
     if (bitDepth == 16) m_swap.resize(m_frameBytes);
+
+    // Roadmap item 1: the run's journal, so a crash keeps the FRAMES table.
+    if (!m_journal.Open(path, journal::Format::FITS, width, height, bitDepth, bayerRGGB,
+                        (uint32_t)m_frameBytes))
+        raduk::core::CoreLog("[FITSWriter] No journal for %s: a crash would lose this run's timestamps\n",
+                             path.c_str());
 
     raduk::core::CoreLog("[FITSWriter] Opened: %s  %dx%d  %d-bit\n",
            path.c_str(), width, height, bitDepth);
@@ -80,8 +87,13 @@ bool FITSWriter::WriteFrame(const uint8_t* data, size_t sizeBytes,
     }
 
     m_framesWritten++;
-    m_timestamps.push_back(m_clock.TicksFor(timestampUs));
+    const int64_t ticks = m_clock.TicksFor(timestampUs);
+    m_timestamps.push_back(ticks);
     m_sharpnessScores.push_back(sharpness);
+    // Roadmap item 1: after the pixels, as SERWriter does.
+    if (m_journal.IsOpen() && !m_journal.Failed() && !m_journal.Add(ticks, sharpness))
+        raduk::core::CoreLog("[FITSWriter] Journal write failed at frame %u: a crash would lose the "
+                             "timestamps from here\n", m_framesWritten - 1);
 
     // Phase 135.2: NAXIS3 right on disk while the run goes on. The header
     // is a fixed size, so it is rebuilt and rewritten in place. A crash
@@ -144,10 +156,11 @@ bool FITSWriter::Close() {
     }
     const std::string header = fits::BuildHeader(
         m_record, ExtrasFor(m_record), t, m_framesWritten);
-    _fseeki64(m_file, 0, SEEK_SET);
+    ok = _fseeki64(m_file, 0, SEEK_SET) == 0 && ok;
     ok = !header.empty() &&
          fwrite(header.data(), 1, header.size(), m_file) == header.size() && ok;
 
+    ok = fflush(m_file) == 0 && ok;
     ok = fclose(m_file) == 0 && ok;
     m_file = nullptr;
 
@@ -155,7 +168,10 @@ bool FITSWriter::Close() {
     raduk::core::CoreLog("[FITSWriter] Closed: %s  %u frames\n",
            m_path.c_str(), m_framesWritten);
 
-    WriteQualitySidecar(m_path, m_framesWritten, m_sharpnessScores, m_sky);
+    ok = WriteQualitySidecar(m_path, m_framesWritten, m_sharpnessScores, m_sky) && ok;
+
+    // The journal goes only once the file is whole (see SERWriter::Close).
+    m_journal.Close(/*keep=*/!ok || m_keepJournal);
 
     m_timestamps.clear();
     m_sharpnessScores.clear();

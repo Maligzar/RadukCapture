@@ -1970,7 +1970,31 @@ the bench already showed, so the night only has to confirm it. The plan is
     (`moon_pointing_source = mount`). Then press REBUILD: a new map named
     `Rebuilt <date>` shows in the archive with the same green. Send the
     log: the `[MOONMAP] focused at`, `recording at` and `rebuilt` lines.
-104. **Focus and temperature at the top left of the main view** (phase
+104. **Closing and crashing mid-recording keep the night** (added
+    2026-12-13, roadmap item 1; proven on the bench and in the emulator
+    app, not yet on the real camera). Indoors is fine, hardware build, any
+    target, about ten minutes in all.
+    a. **The writers' speed.** Each frame now goes to the disk in its own
+       write, with a 16-byte journal entry after it. Record your usual
+       fastest format (1280x960 RAW16 at full rate) for a minute. Pass:
+       the frame rate and BUF/DROPS as on earlier nights, no new drops.
+    b. **EXIT while it drains.** Record full-frame 16-bit for 30 s, press
+       STOP, and while the bar still says FLUSHING press EXIT. Pass: the
+       log has `[EXIT] finishing the recording before closing: N frames
+       still in RAM`, then `[EXIT] recording finished`, then `Goodbye.`;
+       the SER opens in AutoStakkert; its `_observation.txt` says
+       `ended = complete`; no `.journal` file is left in the capture
+       folder.
+    c. **A crash.** Start a recording, then end RadukCapture from Task
+       Manager (End task) a few seconds in. Relaunch. Pass: the bar says
+       it finished 1 recording the app did not close; the log has
+       `[RECOVER] recovered N frames with their timestamps`; the SER opens
+       in AutoStakkert with its frame times (or `python
+       tools\check_recordings.py --scan <capture folder>` passes); its
+       `_observation.txt` says `ended = recovered` with the target and
+       settings of the run. Send a REPORT with the `[EXIT]` and
+       `[RECOVER]` lines.
+105. **Focus and temperature at the top left of the main view** (phase
     174.7, added 2026-12-14, not yet seen on the gear). After an
     autofocus run, look at the top left of the preview: (1) FOCUS
     matches the focuser's position, and the AF line gives the run's age,

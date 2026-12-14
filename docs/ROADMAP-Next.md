@@ -1580,7 +1580,7 @@ the order above; the four marked as sky work add to item 3 or wait on it.
 
 - **[#356](https://github.com/Maligzar/RadukCapture/pull/356), writers and
   shutdown survive close, crash and STOP mid-write.** Draft. Adds
-  clear-night item 102 (indoors is fine). Phase 203's end-of-run hook is
+  clear-night item 104 (indoors is fine). Phase 203's end-of-run hook is
   marked in it.
 - **[#357](https://github.com/Maligzar/RadukCapture/pull/357), the
   autofocus run history panel (phase 174.6).** Every autofocus run kept,

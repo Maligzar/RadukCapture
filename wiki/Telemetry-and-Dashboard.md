@@ -259,11 +259,13 @@ PC, and only the finished 10–50 MB stack transfers.
 
 - Record the SERs on disk (StarMachine): `python tools\ser_record.py --db <TelemetryDir>\telemetry.db --scan D:\RadukCapture\captures`
 - From Elminster, which never writes the database: `--scan E:\captures --export ser_records.jsonl`, then on StarMachine `--load ser_records.jsonl`
-- Which SERs could go: `--safe-to-delete --why`. It never deletes anything, and until pixel samples (196.2) exist it holds every SER back.
+- Which SERs could go: `--safe-to-delete --why`. It never deletes anything.
+- A best-frames clip of each SER, so a deleted SER can still be restacked: `--keep-clips S:\SerClips` writes the 200 sharpest frames, cropped round the planet, as a small SER with its sha256 recorded. A SER without its clip is never listed as safe.
+- The app has the same guard (phase 203.5): it deletes a SER only if it is still cleared at that moment, to the Recycle Bin, and records the delete in `telemetry.db` (`run.raw_deleted`, a `deleted` tag); a drive with no Recycle Bin needs your word for a permanent delete. The screen that lists and deletes them comes next.
 - SERs the database never saw (the portable E: drive): `--scan E:\ --all`. Stacks found beside each SER are linked.
 - Golden SERs (a flash, a satellite or airplane crossing, a Red Spot with a moon transit in the best seeing): `--find-golden` marks candidates, `--review` lists them, `--golden RUN` or `--not-golden RUN` decides, and `--archive S:\GoldenArchive` copies the golden ones, hash-checked. A candidate, or a golden SER not yet archived, is never listed as safe.
 
-The app builds the same row on its writer thread (`core/SerRecord.h`) but does not post it at the end of a run yet. Plan: `docs/Phase203-Plan-SER-Record.md`.
+The app writes the same row at the end of every SER run, and for a run it finishes at launch, on its telemetry thread (`core/SerRecord.h`); the tool adds the hash later. Plan: `docs/Phase203-Plan-SER-Record.md`.
 
 ## Privacy and network posture
 

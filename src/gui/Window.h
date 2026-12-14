@@ -99,6 +99,10 @@ public:
     // Handler should show confirm dialog if needed, then call DestroyWindow(Handle())
     // to proceed. If handler is not set, default WM_CLOSE behaviour (destroy) applies.
     void SetCloseRequestHandler(std::function<void()> h)      { m_onCloseRequest        = h; }
+    // Roadmap item 1: Windows is shutting down or logging off. The process
+    // ends once WM_ENDSESSION returns, past every close path, so whatever
+    // must reach the disk is done inside this call.
+    void SetEndSessionHandler(std::function<void()> h)        { m_onEndSession          = h; }
     // 2026-11-10: files dropped on the window (an HDROP, which the
     // handler owns and must DragFinish). Accepting drops is turned on here.
     void SetDropFilesHandler(std::function<void(WPARAM)> h) {
@@ -316,6 +320,7 @@ private:
     std::function<void()>               m_onAIToggle;
     std::function<void()>               m_onGhostToggle;
     std::function<void()>               m_onCloseRequest;
+    std::function<void()>               m_onEndSession;       // roadmap item 1
     std::function<void(WPARAM)>         m_onDropFiles;
     int                                 m_notifBarH = 0;
     std::function<void(float,float)>    m_onPixelClick;
