@@ -54,6 +54,7 @@
 #include "FocusTrim.h"          // 2026-12-06: RUNS trims, never sweeps
 #include "FocusRefine.h"        // phase 198: REFINE, the keeper, the sweep guards
 #include "FocusFineFit.h"       // 2026-12-13: batches, the asymmetric fit, the three-part error
+#include "FocusApproach.h"       // phase 198.5: focus from far, on HFD, then REFINE
 
 namespace raduk::core {
 
@@ -333,6 +334,21 @@ public:
     }
     bool Refining() const { return m_runRefine && IsRunning(); }
 
+    // Phase 198.5 (MVP2): focus a planet from far out. Walks on the
+    // disc's half-flux diameter until it has the minimum pinned to about
+    // a zone (core/FocusApproach.h), reaches it the final way, then runs
+    // REFINE from there. Exposure is held, as for REFINE: the caller sets
+    // the target's focus exposure first. On a refusal the focuser goes
+    // back to where it began. Completes like a sweep; the result's
+    // startPosition is where the approach began.
+    bool StartApproach(int currentPosition) {
+        m_approachNext = true;
+        const bool ok = Start(currentPosition, false);
+        if (!ok) m_approachNext = false;
+        return ok;
+    }
+    bool Approaching() const { return m_runApproach && IsRunning(); }
+
     // Phase 198.2: RUNS' in-run focus keeper, between runs. `baseline` is
     // the RUNS baseline's focus position; a new one starts a new sequence
     // (the keeper's first look then records the picture to keep).
@@ -363,6 +379,20 @@ public:
         std::string decision, why; std::vector<RefinePointRec> points;
     };
     const RefineRec& LastRefine() const { return m_refineRec; }
+    // The last approach's figures, for telemetry (198.5); read in the
+    // completion callback. When it handed over, LastRefine() is the REFINE
+    // that followed (its start is the handover).
+    struct ApproachPointRec {
+        int pos = 0, dir = 0, pass = 0; bool ok = false; double hfd = 0, sigma = 0, peak = -1;
+        int frames = 0, asked = 0; std::string why;
+    };
+    struct ApproachRec {
+        bool ran = false; int start = 0, handover = 0, zone = 0; std::string zoneSource;
+        double fitPos = NAN, fitSigma = NAN, predictedHfd = NAN, measuredHfd = NAN;
+        int passes = 0, finePasses = 0;
+        std::string decision, why; std::vector<ApproachPointRec> points;
+    };
+    const ApproachRec& LastApproach() const { return m_approachRec; }
 
     bool Start(int currentPosition, bool fineOnly = false) {
         if (m_state.load() == AFState::Scanning ||
@@ -389,6 +419,9 @@ public:
         m_refineNext = false;
         m_runKeep = m_keepNext;            // phase 198.2
         m_keepNext = false;
+        m_runApproach = m_approachNext;    // phase 198.5
+        m_approachNext = false;
+        m_approachFrom = -1;
         m_stopGen = m_focuser->StopGeneration();   // 161.0b: this run's
         m_aeWindow.store(false);
         m_aeSettled.store(false);
@@ -420,10 +453,12 @@ public:
         m_diag = AFDiagnostics{};   // 155.4b: this sweep's figures only, once the last thread is gone
         m_diag.startedMs = (int64_t)std::chrono::duration_cast<std::chrono::milliseconds>(
                                std::chrono::system_clock::now().time_since_epoch()).count();
-        m_diag.runKind = m_runCalibration ? "calibrate" : m_runKeep ? "keep" : m_runRefine ? "refine"
+        m_diag.runKind = m_runCalibration ? "calibrate" : m_runKeep ? "keep" : m_runApproach ? "approach"
+                       : m_runRefine ? "refine"
                        : m_runTrim ? "trim" : fineOnly ? "fine only" : "sweep";
         m_refineRec = RefineRec{};  // 198.3: likewise, so telemetry never repeats an old run's points
         m_keepRec = KeepRec{};
+        m_approachRec = ApproachRec{};
         // Phase 161.1: running from this instant, not from whenever the
         // thread gets to say so. In that gap IsRunning() was false with a
         // sweep on its way: a second Start() would have joined a live
@@ -560,6 +595,7 @@ private:
         m_notBracketed = false;
         if (m_runCalibration) { RunCalibration(); return; }
         if (m_runTrim) { RunTrim(); return; }
+        if (m_runApproach) { RunApproach(); return; }
         if (m_runRefine) { RunRefine(); return; }
         if (m_runKeep) { RunKeep(); return; }
         if (m_fineOnly) { RunFineOnly(); return; }
@@ -1882,6 +1918,142 @@ private:
         finish(true, d.target, "moved", d.why, (float)now.score, (float)ref.score);
     }
 
+    // ── Phase 198.5: focus from far (MVP2) ────────────────────
+    // core/FocusApproach.h plans; this moves the focuser and measures.
+    // Every point is reached travelling the plan's way; a new pass takes
+    // the slack up first (past by `takeup`, then back). A point's frames
+    // are the analyser's (1000/HFD and the frame's peak, as the coarse
+    // sweep's), framesPerStep of them. Exposure is held.
+    void RunApproach() {
+        namespace ap = approach;
+        ApproachRec rec;
+        rec.ran = true;
+        rec.start = m_startPosition;
+        const int finalDir = m_params.finalDir < 0 ? -1 : 1;
+        refine::Zone z = refine::ResolveZone(10.0, 0, m_params.refineZoneSteps);
+        if (m_params.refineZoneSteps > 0 && !m_params.refineZoneSource.empty()) z.source = m_params.refineZoneSource;
+        rec.zone = z.steps;
+        rec.zoneSource = z.source;
+        const int takeup = (std::max)(Over(), 2 * z.steps);
+        ap::Config c;
+        c.zone = z.steps;
+        c.finalDir = finalDir;
+        c.minBound = m_params.minStepBound;
+        c.maxBound = m_params.maxStepBound;
+        const int frames = (std::max)(ap::kMinFramesPerPoint, m_params.framesPerStep);
+        Emit("[APPROACH] start pos=%d, zone %d steps (%s), first step %d, widest %d, %d frames a point, "
+             "%d steps of take-up on each new pass, final way %s, exposure held, bounds %d to %d\n",
+             m_startPosition, z.steps, z.source.c_str(), c.firstStepZones * z.steps, c.maxStepZones * z.steps,
+             frames, takeup, finalDir > 0 ? "outward" : "inward", c.minBound, c.maxBound);
+
+        int at = m_startPosition;
+        int mdir = 0;   // the way the last move travelled with the slack taken up (0: not known)
+        auto reach = [&](int to, int dir) -> bool {
+            if (!(mdir == dir && (to - at) * dir >= 0)) {
+                const int via = (std::max)(m_params.minStepBound, (std::min)(m_params.maxStepBound, to - dir * takeup));
+                if (via != to && !GoDirect(via)) return false;
+            }
+            if (!GoDirect(to)) return false;
+            at = to; mdir = dir;
+            return true;
+        };
+        auto keepPoints = [&](const ap::Planner& pl) {
+            rec.points.clear();
+            for (const ap::Point& q : pl.Points()) {
+                ApproachPointRec r;
+                r.pos = q.pos; r.dir = q.dir; r.pass = q.pass; r.ok = q.ok; r.hfd = q.hfd; r.sigma = q.sigma;
+                r.peak = q.peak; r.frames = q.frames; r.asked = q.asked; r.why = q.why;
+                rec.points.push_back(r);
+            }
+            rec.finePasses = pl.FinePasses();
+            rec.passes = pl.Passes();
+        };
+        auto finishHere = [&](bool ok, int pos, const std::string& decision, const std::string& why) {
+            rec.handover = pos;
+            rec.decision = decision;
+            rec.why = why;
+            m_approachRec = rec;
+            Emit("[APPROACH] %s: %s\n", decision.c_str(), why.c_str());
+            Finish(ok, pos, 0.0f, 0.0f, ("focus from far: " + why).c_str());
+        };
+        auto giveUp = [&](const std::string& why) {
+            if (m_abortFlag.load() || MoveFailed()) { finishHere(false, at, "failed", MoveFailure()); return; }
+            const bool back = reach(m_startPosition, finalDir);
+            finishHere(false, back ? m_startPosition : at, "refused",
+                       why + (back ? "; back where it began" : std::string("; ") + MoveFailure()));
+        };
+
+        ap::Planner plan(c, m_startPosition);
+        std::string lastTurn;
+        while (!plan.Finished()) {
+            if (m_abortFlag.load()) { keepPoints(plan); giveUp("aborted"); return; }
+            const ap::Action a = plan.Next();
+            if (a.newPass && plan.LastTurn() != lastTurn) {
+                lastTurn = plan.LastTurn();
+                if (!lastTurn.empty()) Emit("[APPROACH] %s\n", lastTurn.c_str());
+            }
+            char st[80];
+            std::snprintf(st, sizeof st, "FOCUS FROM FAR %d  pos=%d", (int)plan.Points().size() + 1, a.pos);
+            SetStatus(st);
+            if (!reach(a.pos, a.dir)) { keepPoints(plan); giveUp("a move did not complete"); return; }
+            m_currentStep.store((int)plan.Points().size() + 1);
+            Sleep(m_params.settleMs);
+            ArmSamples(frames);
+            WaitForSamples(frames, 12000);
+            DisarmSamples();
+            std::vector<double> hfds;
+            std::vector<int> peaks;
+            {
+                std::lock_guard<std::mutex> lk(m_sharpnessMutex);
+                for (float sc : m_sharpnessSamples) hfds.push_back(sc > 0.0f ? 1000.0 / (double)sc : 0.0);
+                peaks = m_centPeakSamples;
+            }
+            const ap::Point p = ap::MeasurePoint(a.pos, a.dir, hfds, peaks, c.fadeFloor);
+            Emit("[APPROACH] point pos=%d offset=%+d %s hfd=%.1f px +/- %.2f peak=%.0f frames=%d/%d %s%s\n",
+                 a.pos, a.pos - m_startPosition, a.dir > 0 ? "outward" : "inward", p.hfd, p.sigma, p.peak,
+                 p.frames, p.asked, p.ok ? "measured" : "not measured: ", p.ok ? "" : p.why.c_str());
+            plan.Report(p);
+        }
+        keepPoints(plan);
+        if (plan.HaveFit() && plan.Fit().ok) { rec.fitPos = plan.Fit().vertex; rec.fitSigma = plan.Fit().sigma; }
+        const ap::Action done = plan.Next();
+        if (done.kind != ap::Kind::Done) { giveUp(done.why); return; }
+
+        // Hand over: the minimum reached the final way, the HFD there as a
+        // check on the fit, then REFINE from it.
+        rec.fitPos = done.pos;
+        rec.fitSigma = plan.HandoverSigma();
+        rec.predictedHfd = plan.PredictedHfd();
+        Emit("[APPROACH] handing over: %s\n", done.why.c_str());
+        SetStatus("FOCUS FROM FAR: handing over to REFINE");
+        if (!reach(done.pos, finalDir)) { giveUp("the move to the handover did not complete"); return; }
+        Sleep(m_params.settleMs);
+        ArmSamples(frames);
+        WaitForSamples(frames, 12000);
+        DisarmSamples();
+        {
+            std::vector<double> hfds;
+            std::vector<int> peaks;
+            {
+                std::lock_guard<std::mutex> lk(m_sharpnessMutex);
+                for (float sc : m_sharpnessSamples) hfds.push_back(sc > 0.0f ? 1000.0 / (double)sc : 0.0);
+                peaks = m_centPeakSamples;
+            }
+            const ap::Point p = ap::MeasurePoint(done.pos, finalDir, hfds, peaks, c.fadeFloor);
+            if (p.ok) rec.measuredHfd = p.hfd;
+            Emit("[APPROACH] at the handover pos=%d hfd=%.1f px (the fit said %.1f) peak=%.0f frames=%d/%d%s%s\n",
+                 done.pos, p.hfd, rec.predictedHfd, p.peak, p.frames, p.asked,
+                 p.ok ? "" : ": ", p.ok ? "" : p.why.c_str());
+        }
+        rec.handover = done.pos;
+        rec.decision = "handed over";
+        rec.why = done.why;
+        m_approachRec = rec;
+        m_approachFrom = rec.start;
+        m_startPosition = done.pos;
+        RunRefine();
+    }
+
     // ── Phase 198.2: the in-run keeper ────────────────────────
     // Between RUNS' runs: look at the picture where the focuser is (no
     // move), predict the drift from the focuser's temperature, decide with
@@ -2521,11 +2693,16 @@ private:
         result.success       = success;
         result.bestPosition  = finalPos;
         result.bestSharpness = finalSharp;
-        result.startPosition = m_startPosition;
+        result.startPosition = m_approachFrom >= 0 ? m_approachFrom : m_startPosition;   // 198.5
         result.improvement   = finalSharp - startSharp;
         result.errorSteps    = success ? m_fineError : -1.0f;
         result.errorSteps95  = success ? m_fineError95 : -1.0f;
         result.message       = msg ? msg : "";
+        if (m_approachFrom >= 0) {   // 198.5: REFINE after the approach
+            char b[96];
+            sprintf_s(b, "focus from far (from %d, handed over at %d), then ", m_approachFrom, m_startPosition);
+            result.message = b + result.message;
+        }
         if (success && m_fineError >= 0.0f) {
             const FocusUncertainty u = Uncertainty();
             result.fineConfident = m_fineConfident;
@@ -2575,6 +2752,11 @@ private:
     bool             m_refineNext = false;      // 198.1: the next Start() is a REFINE
     bool             m_runRefine = false;       // this run is one
     RefineRec        m_refineRec;
+    // Phase 198.5: focus from far.
+    bool             m_approachNext = false;
+    bool             m_runApproach = false;
+    int              m_approachFrom = -1;        // where the approach began, once it hands over
+    ApproachRec      m_approachRec;
     // Phase 198.2: the keeper. Its state lives across the runs of one
     // sequence (the scan thread is the only writer; a new Start joins the
     // previous thread first).

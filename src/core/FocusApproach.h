@@ -80,6 +80,10 @@
 
 namespace raduk::core::approach {
 
+// Frames measured at each point at the least (the app's framesPerStep, 8,
+// when larger): the median and its spread need a handful.
+inline constexpr int kMinFramesPerPoint = 5;
+
 struct Config {
     int    zone = 66;               // the critical focus zone in steps (FocusRefine.h ResolveZone)
     int    firstStepZones = 4;      // the walk's first step
