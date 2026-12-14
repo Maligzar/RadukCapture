@@ -175,6 +175,14 @@ struct ObservationRecord {
     // the run; "recovered" when the app stopped mid-write and the next
     // launch rebuilt the file from its journal (CaptureRecovery.h).
     std::string ended;
+    // 2026-12-14: the optics. train: the rig's train key (telescope,
+    // camera, adapter and other optics, reducer or Barlow, ADC), which
+    // FocalLengthCalibration.h matches runs on; the focal length the run
+    // was recorded with and where that figure came from ("nominal",
+    // "measured on Jupiter", "your setting").
+    std::string train;
+    double      focalLengthMm = kObsUnknown;
+    std::string focalSource;
 
     bool HasMountPosition() const {
         return ObsKnown(raHours) && ObsKnown(decDeg);
@@ -415,6 +423,9 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Num(o, "effective_fps",      r.effectiveFps, 2);
     Str(o, "rate_limit",         r.rateLimit);
     Str(o, "ended",              r.ended);
+    Str(o, "train",              r.train);
+    Num(o, "focal_length_mm",    r.focalLengthMm, 1);
+    Str(o, "focal_source",       r.focalSource);
     return o;
 }
 
@@ -638,6 +649,9 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "effective_fps")       ToDouble(v, r.effectiveFps);
         else if (k == "rate_limit")          r.rateLimit = v;
         else if (k == "ended")               r.ended = v;
+        else if (k == "train")               r.train = v;
+        else if (k == "focal_length_mm")     ToDouble(v, r.focalLengthMm);
+        else if (k == "focal_source")        r.focalSource = v;
         // anything else: a later version's field, ignored
     }
 

@@ -3593,6 +3593,37 @@ a SER file cannot change format part-way through. Set the format first.
 - ADC uses cached mount altitude — verify mount is tracking and RA/Dec updating in TELESCOPE section
 - Ensure mount is polar-aligned (single-arm mount errors compound at low altitude)
 
+### Focal length
+
+The focal length sets the image scale, REFINE's focus zone and the focus
+calibration's f-ratio, and is written in every run's record, the FITS header
+and the AstroBin export. Since 2026-12-14 it is set once for each imaging
+train and then left alone, so nothing moves under you mid-session.
+
+- **The train** is the telescope, the adapter and other optics
+  (`TrainOptics`), the camera and its pixel size, the reducer or Barlow
+  (`FocalReducer`) and whether an ADC is fitted. Change any of them and the
+  focal length is set again for the new train.
+- **Until it is set**, the nominal figure is used: `FocalLengthMm` x
+  `FocalReducer`, 2032 mm for the 8SE.
+- **How it is set.** At start-up, if nothing is set for this train, the app
+  finds the newest earlier night's Jupiter recordings made with it (up to
+  three, spread through the night), measures the planet's width on the
+  sharpest frames of each SER, and compares it with Jupiter's size that
+  night from the ephemeris. The measured figure is used only when it rules
+  the nominal one out (more than two of its uncertainties away). Otherwise
+  nominal is kept, and the line in SETUP says what was measured and why it
+  was not used. The log's `[FOCAL]` lines give each recording's figure.
+- **Where to see it.** SETUP shows the focal length in use, its uncertainty,
+  where it came from and how far it is from nominal; it says CHECK IT when
+  that is more than 3%. Every run's observation record carries
+  `focal_length_mm` and `focal_source`.
+- **To fix it**, type your own figure in SETUP (it wins over everything), or
+  press **Measure again**.
+
+Not yet sky tested (clear-night item 107). The Dec 12 recordings measured
+2,086 ± 62 mm, which does not rule out 2,032 mm, so nominal is kept.
+
 ---
 
 ## Every control, in one line
@@ -3794,6 +3825,9 @@ are drawn rather than made of controls.
 - `rig.keepout` **Keep-out sector**: a range of azimuth the scope must not point into, clockwise from start to end. Equal values mean none. More: Keep-out sector
 - `rig.wrap` **Wrap limit**: how far the azimuth may turn in total before the cord-wrap warning. More: Cord wrap
 - `rig.filter` **Filter**: the filter on the camera. The dispersion figures assume it. More: Filters
+- `rig.focal` **Your own focal length**: a focal length in mm that wins over the measured and the nominal one. Blank lets the app set it. More: Focal length
+- `rig.optics` **Adapter and other optics**: what sits between the telescope and the camera besides a reducer, Barlow or ADC. Changing it sets the focal length again. More: Focal length
+- `rig.remeasure` **Measure again**: sets the focal length again from the newest Jupiter session with this train, after Save. More: Focal length
 - `rig.save` **Save**: writes these settings to rig.ini. More: TELESCOPE
 - `rig.cancel` **Cancel**: closes without saving. More: TELESCOPE
 - `site.lat` **Latitude**: your site's latitude in degrees, north positive. More: Observing site wrong or missing
@@ -4140,7 +4174,10 @@ written as found.
 | `MountPort` | Pin a COM port. Empty means auto-detect. |
 | `PlateScaleArcsecPx` | The image scale in use, written for you to read; no longer read back as a setting (phase 149.0). It is derived from the camera's pixel size and `FocalLengthMm` x `FocalReducer`, unless `PlateScaleMeasuredArcsecPx` is set. An older rig.ini whose figure differs from the derived one by more than 1% has that figure kept as the measured one. |
 | `PlateScaleMeasuredArcsecPx` | The scale measured on the sky (clear-night item 3). Overrides the derived one when set; 0 = not measured. |
-| `FocalLengthMm` / `FocalReducer` | The telescope's focal length (default 2032) and what sits in front of the camera: 1 for none, 0.63 for a reducer, 2 for a 2x Barlow. |
+| `FocalLengthMm` / `FocalReducer` | The telescope's focal length (default 2032) and what sits in front of the camera: 1 for none, 0.63 for a reducer, 2 for a 2x Barlow. The nominal figure; the one in use is set once per train, see [Focal length](#focal-length). |
+| `TrainOptics` | The adapter and anything else between telescope and camera besides a reducer, Barlow or ADC (default `Celestron T-adapter`). Part of the train. |
+| `FocalLengthOverrideMm` | Your own focal length in mm (SETUP); wins over everything. 0 = none. |
+| `FocalLengthSet*` | `Train`, `Adopted`, `MeasuredMm`, `SigmaMm`, `When`, `From`: the focal length set for a train and where it came from. Written by the app; see [Focal length](#focal-length). |
 | `TelescopeName` | The telescope as files, records and the audience screen name it. Default `Celestron 8SE`. |
 | `CameraName` / `CameraWidth` / `CameraHeight` / `CameraPixelUm` / `CameraColor` | The last camera that connected, as it described itself. Written for you when a camera connects; they let start-up and the emulator know the sensor before one does. |
 | `GuideRateArcsecPerSec` | Assumed guide rate. Calibration measures the real one and warns if they disagree. |

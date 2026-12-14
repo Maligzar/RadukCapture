@@ -237,10 +237,16 @@ processing for each, are in the **[Gallery](gallery)**.
 The design calculates a plate scale of 0.203 arcseconds per pixel for this
 rig (2032 mm at f/10 with 2.0 um pixels). That is nominal: an SCT focuses by
 moving its primary mirror, so the T-adapter and the camera's position change
-the working focal length a little. Until a plate solve measures it
-(`PlateScaleMeasuredArcsecPx`), every arcsecond figure in the app rests on
-the 2032 mm figure. PLANET LOCK's corrections do not: its calibration
-measures how the image moves in pixels.
+the working focal length a little. Since 2026-12-14 the app sets the focal
+length once for each imaging train (telescope, adapter, camera, Barlow or
+reducer, ADC) from an earlier night's Jupiter recordings, by measuring the
+planet's width against its known size, and then leaves it alone until the
+train changes. It switches from 2032 mm only when the measurement rules 2032
+out; the Dec 12 recordings gave 2,086 ± 62 mm, so 2032 stays. SETUP shows the
+figure in use beside nominal and takes your own. A plate-solved scale
+(`PlateScaleMeasuredArcsecPx`) still wins over both. PLANET LOCK's
+corrections do not depend on any of it: its calibration measures how the
+image moves in pixels.
 
 ## Status
 

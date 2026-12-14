@@ -188,7 +188,7 @@ inline Counts Count(const std::vector<std::string>& gateSuites) {
 // tests/run-tests.ps1 and fails when it no longer matches, so a new suite
 // is sorted (added to Classified, or counted as logic here) on the day it
 // lands.
-constexpr int kBenchSuites = 242;   // 227 sorted on 2026-12-12, rig_check itself, mount_stop_all, pointing_drift, focus_preset and build_freshness (logic); mount_link, af_run, lunar_footprint, af_monte_carlo and capture_recovery (logic, 2026-12-13); af_fine_fit (sky, 2026-12-13); focus_hud and ser_delete_view (logic, 2026-12-14); focus_approach (logic) and focus_approach_routine (sky, 2026-12-14)
+constexpr int kBenchSuites = 244;   // 227 sorted on 2026-12-12, rig_check itself, mount_stop_all, pointing_drift, focus_preset and build_freshness (logic); mount_link, af_run, lunar_footprint, af_monte_carlo and capture_recovery (logic, 2026-12-13); af_fine_fit (sky, 2026-12-13); focus_hud, ser_delete_view, disc_focal_length and focal_length_calibration (logic, 2026-12-14); focus_approach (logic) and focus_approach_routine (sky, 2026-12-14)
 
 // The sort the app reports without reading the gate's list: every suite
 // not in Classified is logic.

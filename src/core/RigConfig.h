@@ -146,6 +146,21 @@ struct RigConfig {
     float  focalReducer  = 1.0f;             // FocalReducer: 0.63 reducer, 2 Barlow
     float  plateScaleMeasuredArcsecPx = 0.0f;// PlateScaleMeasuredArcsecPx; 0 = not measured
     std::string telescopeName = "Celestron 8SE";   // TelescopeName
+    // 2026-12-14: the focal length, set once per optical train.
+    // TrainOptics: what else is in the light path between the telescope
+    // and the camera, in the owner's words (the T-adapter today). With
+    // the telescope, camera, FocalReducer and ADCFitted it makes the
+    // train's key; a change to any of them is a new train, and a new
+    // focal length is set from its next Jupiter session.
+    std::string trainOptics = "Celestron T-adapter";
+    float  focalOverrideMm = 0.0f;           // FocalLengthOverrideMm; 0 = none
+    std::string focalSetTrain;               // FocalLengthSetTrain: the key it was set for
+    bool   focalSetAdopted = false;          // FocalLengthSetAdopted
+    float  focalSetMeasuredMm = 0.0f;        // FocalLengthSetMeasuredMm
+    float  focalSetSigmaMm = 0.0f;           // FocalLengthSetSigmaMm
+    std::string focalSetWhen;                // FocalLengthSetWhen
+    std::string focalSetFrom;                // FocalLengthSetFrom
+    int    focalMeasureRequests = 0;         // not saved: "Measure again" adds one, and the app measures again
     // The last camera seen (CameraName, CameraWidth, CameraHeight,
     // CameraPixelUm, CameraColor). First-run defaults: this rig's camera,
     // until one connects and NoteCamera() replaces them.
@@ -162,7 +177,35 @@ struct RigConfig {
         t.pixelUm = cameraPixelUm; t.color = cameraColor;
         t.focalMm = focalLengthMm; t.reducer = focalReducer;
         t.measuredArcsecPx = plateScaleMeasuredArcsecPx;
+        t.trainKey = TrainKey();
+        t.overrideFocalMm = focalOverrideMm;
+        t.setKey = focalSetTrain;
+        t.setAdopted = focalSetAdopted;
+        t.setMeasuredMm = focalSetMeasuredMm;
+        t.setSigmaMm = focalSetSigmaMm;
+        t.setWhen = focalSetWhen;
+        t.setFrom = focalSetFrom;
         return t;
+    }
+    // "Celestron 8SE | Celestron T-adapter | ZWO ASI678MC 2.00 um | x1.00 | no ADC"
+    std::string TrainKey() const {
+        char b[64];
+        snprintf(b, sizeof(b), " %.2f um | x%.2f | %s", cameraPixelUm, focalReducer, adcFitted ? "ADC" : "no ADC");
+        return telescopeName + " | " + (trainOptics.empty() ? std::string("nothing") : trainOptics) + " | " +
+               cameraName + b;
+    }
+    // The focal length keys, written by the app when it sets them.
+    void SaveFocal() const {
+        const std::string p = IniPath();
+        char buf[64];
+        snprintf(buf, sizeof(buf), "%.1f", focalOverrideMm);   WriteOwn("FocalLengthOverrideMm", buf, p);
+        WriteOwn("FocalLengthSetTrain", focalSetTrain.c_str(), p);
+        WriteOwn("FocalLengthSetAdopted", focalSetAdopted ? "1" : "0", p);
+        snprintf(buf, sizeof(buf), "%.1f", focalSetMeasuredMm); WriteOwn("FocalLengthSetMeasuredMm", buf, p);
+        snprintf(buf, sizeof(buf), "%.1f", focalSetSigmaMm);    WriteOwn("FocalLengthSetSigmaMm", buf, p);
+        WriteOwn("FocalLengthSetWhen", focalSetWhen.c_str(), p);
+        WriteOwn("FocalLengthSetFrom", focalSetFrom.c_str(), p);
+        snprintf(buf, sizeof(buf), "%.4f", plateScaleArcsecPx); WriteOwn("PlateScaleArcsecPx", buf, p);
     }
     // Sets the effective plate scale from the train.
     void ApplyTrain() {
@@ -727,6 +770,14 @@ struct RigConfig {
         wf("FocalReducer", focalReducer);
         wf("PlateScaleMeasuredArcsecPx", plateScaleMeasuredArcsecPx);
         ws("TelescopeName", telescopeName);
+        ws("TrainOptics", trainOptics);
+        wf("FocalLengthOverrideMm", focalOverrideMm);
+        ws("FocalLengthSetTrain", focalSetTrain);
+        ws("FocalLengthSetAdopted", focalSetAdopted ? "1" : "0");
+        wf("FocalLengthSetMeasuredMm", focalSetMeasuredMm);
+        wf("FocalLengthSetSigmaMm", focalSetSigmaMm);
+        ws("FocalLengthSetWhen", focalSetWhen);
+        ws("FocalLengthSetFrom", focalSetFrom);
         ws("FilterName", filterName);
         wf("FilterLowNm",  filterLowNm);
         wf("FilterHighNm", filterHighNm);
@@ -974,6 +1025,21 @@ private:
         }
         if (!(cfg.plateScaleMeasuredArcsecPx > 0.01f && cfg.plateScaleMeasuredArcsecPx < 20.0f))
             cfg.plateScaleMeasuredArcsecPx = 0.0f;
+        // 2026-12-14: the focal length set for a train, and the owner's own.
+        cfg.trainOptics        = rs("TrainOptics", cfg.trainOptics);
+        cfg.focalOverrideMm    = (float)rf("FocalLengthOverrideMm", 0.0);
+        cfg.focalSetTrain      = rs("FocalLengthSetTrain", "");
+        cfg.focalSetAdopted    = rs("FocalLengthSetAdopted", "0") == "1";
+        cfg.focalSetMeasuredMm = (float)rf("FocalLengthSetMeasuredMm", 0.0);
+        cfg.focalSetSigmaMm    = (float)rf("FocalLengthSetSigmaMm", 0.0);
+        cfg.focalSetWhen       = rs("FocalLengthSetWhen", "");
+        cfg.focalSetFrom       = rs("FocalLengthSetFrom", "");
+        if (!(cfg.focalOverrideMm > 50.0f && cfg.focalOverrideMm < 50000.0f)) cfg.focalOverrideMm = 0.0f;
+        if (!(cfg.focalSetMeasuredMm > 50.0f && cfg.focalSetMeasuredMm < 50000.0f)) {
+            cfg.focalSetMeasuredMm = 0.0f;
+            cfg.focalSetAdopted = false;
+        }
+        if (!(cfg.focalSetSigmaMm >= 0.0f && cfg.focalSetSigmaMm < 5000.0f)) cfg.focalSetSigmaMm = 0.0f;
         cfg.ApplyTrain();
         cfg.filterName            = rs("FilterName", cfg.filterName);
         cfg.filterLowNm           = (float)rf("FilterLowNm",  cfg.filterLowNm);

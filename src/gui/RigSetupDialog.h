@@ -34,6 +34,7 @@
 #include <string>
 #include "core/RigConfig.h"
 #include "core/SkyMath.h"
+#include "core/TextConv.h"   // 2026-12-14: the optics name
 #include "Tooltips.h"   // phase 181.2b
 
 namespace raduk::gui {
@@ -52,6 +53,7 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
         double wrapLim  = 360.0;
         std::function<double()>* liveAz = nullptr;
         HWND   canvas   = nullptr;
+        bool   remeasure = false;   // 2026-12-14: "Measure again" pressed
     };
     static State st;              // static: the paint handler needs it
     st = State{};
@@ -183,7 +185,7 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
         registered = true;
     }
 
-    const int DW = 680, DH = 500;
+    const int DW = 680, DH = 610;   // 2026-12-14: taller for the focal length
     RECT wr = {};
     if (owner) GetWindowRect(owner, &wr);
     int dx = wr.left + ((wr.right - wr.left) - DW) / 2;
@@ -197,7 +199,8 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
                                GetModuleHandleW(nullptr), nullptr);
     if (!dlg) return;
 
-    enum { ID_OBS = 5001, ID_KOS, ID_KOE, ID_WRAP, ID_FILTER, ID_SAVE, ID_CANCEL };
+    enum { ID_OBS = 5001, ID_KOS, ID_KOE, ID_WRAP, ID_FILTER, ID_SAVE, ID_CANCEL,
+           ID_FOCAL_LINE, ID_FOCAL_OVR, ID_OPTICS, ID_REMEASURE };
 
     auto mk = [&](const wchar_t* cls, const wchar_t* text, DWORD style,
                   int x, int y, int w, int h, int id) -> HWND {
@@ -284,6 +287,30 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
     }
     fy += 10;
 
+    // 2026-12-14: the focal length (core/FocalLengthCalibration.h). Set
+    // once per train from an earlier session's Jupiter SERs and then left
+    // alone; shown here with nominal beside it so a wrong one is seen, with
+    // the owner's own figure, which wins over everything, and the optics
+    // that are part of the train. Full width, under the drawing.
+    {
+        const int lx = 14, lw = DW - 28;
+        int ly = 388;
+        const auto t = RigConfig::Get().Train();
+        mk(L"STATIC", ToWide("Focal length in use: " + t.FocalLine()).c_str(), SS_LEFT,
+           lx, ly, lw, 36, ID_FOCAL_LINE);
+        ly += 42;
+        mk(L"STATIC", L"Your own focal length, mm (blank: the app sets it):", SS_LEFT, lx, ly + 3, 330, 18, -1);
+        if (rig.focalOverrideMm > 0) swprintf(b, 32, L"%.0f", rig.focalOverrideMm); else b[0] = 0;
+        mk(L"EDIT", b, WS_BORDER | WS_TABSTOP, 346, ly, 80, 22, ID_FOCAL_OVR);
+        ly += 30;
+        mk(L"STATIC", L"Adapter and other optics in the train:", SS_LEFT, lx, ly + 3, 330, 18, -1);
+        mk(L"EDIT", ToWide(rig.trainOptics).c_str(), WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, 346, ly, 220, 22, ID_OPTICS);
+        ly += 32;
+        mk(L"BUTTON", L"Measure again", BS_OWNERDRAW | WS_TABSTOP, lx, ly, 130, 26, ID_REMEASURE);
+        mk(L"STATIC", L"Sets it again from the newest Jupiter session with this train, after Save.",
+           SS_LEFT, lx + 140, ly + 5, lw - 140, 18, -1);
+    }
+
     mk(L"BUTTON", L"Save", BS_OWNERDRAW, DW - 230, DH - 70, 100, 26, ID_SAVE);
     mk(L"BUTTON", L"Cancel", BS_OWNERDRAW,  DW - 122, DH - 70, 100, 26, ID_CANCEL);
 
@@ -321,6 +348,13 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
             if (m == WM_COMMAND) {
                 int id = LOWORD(wp);
                 if (id == ID_CANCEL) { s->done = true; return 0; }
+                if (id == ID_REMEASURE) {
+                    s->remeasure = true;
+                    SetDlgItemTextW(h, ID_FOCAL_LINE,
+                        L"Focal length: measured again from the newest Jupiter session with this "
+                        L"train when you press Save. Nominal is used until then.");
+                    return 0;
+                }
                 if (id == ID_SAVE) {
                     readD(ID_OBS, s->observer);
                     readD(ID_KOS, s->koStart);
@@ -341,6 +375,27 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
                         int pn = 0;
                         const auto* pp = RigConfig::Presets(pn);
                         if (ci >= 0 && ci < pn) r.ApplyFilterPreset(pp[ci].name);
+                    }
+                    // 2026-12-14: the focal length. Blank or 0 is no figure of
+                    // the owner's own; the optics are part of the train, so a
+                    // change there means the focal length is set again.
+                    {
+                        wchar_t fb[64] = {};
+                        GetDlgItemTextW(h, ID_FOCAL_OVR, fb, 63);
+                        wchar_t* e = nullptr;
+                        const double v = fb[0] ? wcstod(fb, &e) : 0.0;
+                        if (!fb[0]) r.focalOverrideMm = 0.0f;
+                        else if (e && e != fb && v >= 100.0 && v <= 20000.0) r.focalOverrideMm = (float)v;
+                        wchar_t ob[128] = {};
+                        GetDlgItemTextW(h, ID_OPTICS, ob, 127);
+                        r.trainOptics = ToUtf8(ob);
+                        if (s->remeasure) {
+                            r.focalSetTrain.clear();
+                            r.focalMeasureRequests++;
+                        }
+                        r.ApplyTrain();
+                        printf("[RigSetup] Focal length: %s%s\n", r.Train().FocalLine().c_str(),
+                               s->remeasure ? " (to be measured again)" : "");
                     }
                     r.Save();
                     printf("[RigSetup] Saved: observer %.0f, keep-out %.0f-%.0f, "
@@ -403,6 +458,7 @@ inline void ShowRigSetupDialog(HWND owner, HWND panel,
             {ID_OBS, "rig.observer"}, {ID_KOS, "rig.keepout"}, {ID_KOE, "rig.keepout"},
             {ID_WRAP, "rig.wrap"}, {ID_FILTER, "rig.filter"},
             {ID_SAVE, "rig.save"}, {ID_CANCEL, "rig.cancel"},
+            {ID_FOCAL_OVR, "rig.focal"}, {ID_OPTICS, "rig.optics"}, {ID_REMEASURE, "rig.remeasure"},
         };
         tips.AddAll(kTips);
     }

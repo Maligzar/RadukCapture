@@ -55,6 +55,7 @@
 #include "core/FrameAnalyzer.h"
 #include "core/CentroidTracker.h"
 #include "core/RigConfig.h"
+#include "core/FocalLengthCalibration.h"   // 2026-12-14: the focal length, set once per train
 #include "core/SerialPortScan.h"
 #include "core/SiteLocator.h"
 #include "core/CordWrap.h"
@@ -242,7 +243,9 @@ static std::atomic<float> g_focusAltDeg{NAN};
 static std::string FocusTrainNow() {
     const auto t = raduk::core::RigConfig::Get().Train();
     char b[48];
-    snprintf(b, sizeof(b), " @ %.0f mm", t.EffectiveFocalMm());
+    // 2026-12-14: the nominal focal length, so setting the measured one
+    // (FocalLengthCalibration.h) does not start a new history.
+    snprintf(b, sizeof(b), " @ %.0f mm", t.NominalFocalMm());
     std::string s = t.telescope;
     if (!t.camera.empty()) s += (s.empty() ? "" : " + ") + t.camera;
     return s + b;
@@ -1340,6 +1343,7 @@ static int RunApp(bool useEmulator) {
         // Phase 198.1: REFINE's critical focus zone, and which AUTO FOCUS runs.
         {
             const double fRatio = rig.Train().FocalRatio(rig.apertureMm);
+            Log("[FOCAL] REFINE's focus zone uses f/%.2f: %s\n", fRatio, rig.Train().FocalLine().c_str());
             double calZone = 0.0;
             const std::string cpath = raduk::core::Paths::Root() + "\\focus_calibration.ini";
             FILE* cf = nullptr;
@@ -6414,6 +6418,12 @@ static int RunApp(bool useEmulator) {
     capturer.SetObservationSource([&](raduk::core::ObservationRecord& r) {
         r.appVersion = RADUK_VERSION_A;
         r.filter = RigConfig::Get().filterName;
+        {   // 2026-12-14: the optics this run was recorded with.
+            const auto t = RigConfig::Get().Train();
+            r.train = t.trainKey;
+            r.focalLengthMm = t.EffectiveFocalMm();
+            r.focalSource = t.FocalSourceWord();
+        }
         r.clockConfirmed = nextRecClock.confirmed;
         if (nextRecClock.confirmed >= 0) {
             r.clockOffsetMs = nextRecClock.offsetMs;
@@ -6614,6 +6624,7 @@ static int RunApp(bool useEmulator) {
         h.calibrated = [&](const raduk::core::FocusCalibration& cal) {
             const auto& rig = raduk::core::RigConfig::Get();
             const double fRatio = rig.Train().FocalRatio(rig.apertureMm);
+            Log("[FOCAL] the focus calibration uses f/%.2f: %s\n", fRatio, rig.Train().FocalLine().c_str());
             const raduk::core::FocusScale sc =
                 raduk::core::ScaleFrom(cal, rig.cameraPixelUm, fRatio, rig.centralObstruction);
             const std::string line = raduk::core::CalibrationSummary(cal, sc);
@@ -9399,6 +9410,7 @@ static int RunApp(bool useEmulator) {
             rig.filter = r.filterName;
             // Phase 149.0: the train as it is, not one camera typed in.
             rig.focalMm   = r.Train().EffectiveFocalMm();
+            Log("[FOCAL] the PHEMU sheet uses %s\n", r.Train().FocalLine().c_str());
             rig.telescope = r.telescopeName;
             rig.camera    = r.cameraName;
             raduk::core::phemu_sheet::Run run;
@@ -11083,6 +11095,123 @@ static int RunApp(bool useEmulator) {
     auto reportNotice = [](bool warn, const std::wstring& t) {
         std::lock_guard<std::mutex> lk(reportNotices.mx);
         reportNotices.q.push_back({warn, t});
+    };
+
+    // 2026-12-14, the owner's design: the focal length starts from what the
+    // rig is (telescope, T-adapter, camera), is set once from an earlier
+    // session's Jupiter SERs taken with the same train, and then never
+    // changes until the train does (a Barlow, a reducer, an ADC) or he
+    // presses "Measure again" in Rig setup. The measuring runs behind; the
+    // answer is put into rig.ini here, on the UI thread, and only if the
+    // train is still the one it was measured for. The measured figure is
+    // used only when it rules nominal out (FocalLengthCalibration.h).
+    struct FocalCal {
+        std::mutex mx;
+        bool running = false;
+        bool done = false;              // a result waits in `result`
+        std::string key;                // the train it was measured for
+        int runsFound = 0;
+        raduk::core::focalcal::Decision result;
+        std::vector<std::string> lines; // per-run log lines
+        std::string triedKey;           // the train last looked for (not saved)
+        int triedRequest = -1;
+    };
+    // Never destroyed: the measuring thread is detached and may still be
+    // reading a SER when the app exits.
+    static FocalCal& focalCal = *new FocalCal;
+    auto startFocalCalibration = [&]() {
+        auto& rig = raduk::core::RigConfig::Get();
+        const raduk::core::ImagingTrain t = rig.Train();
+        if (!t.CalibrationDue() || !(rig.cameraPixelUm > 0)) return;
+        // Reading up to three SERs from the capture drive would compete with
+        // a recording's writes: wait until nothing is being recorded.
+        if (capturer.IsRecording()) return;
+        const std::string key = rig.TrainKey();
+        {
+            std::lock_guard<std::mutex> lk(focalCal.mx);
+            if (focalCal.running || focalCal.done) return;
+            if (focalCal.triedKey == key && focalCal.triedRequest == rig.focalMeasureRequests) return;
+            focalCal.triedKey = key;
+            focalCal.triedRequest = rig.focalMeasureRequests;
+            focalCal.running = true;
+        }
+        raduk::core::focalcal::TrainNow now;
+        now.key = key;
+        now.camera = rig.cameraName;
+        now.pixelUm = rig.cameraPixelUm;
+        now.plain = std::fabs(rig.focalReducer - 1.0f) < 1e-3f && !rig.adcFitted;
+        now.anySetBefore = !rig.focalSetTrain.empty();
+        const double nominal = t.NominalFocalMm();
+        const std::string folder = controls.GetOutputDir();
+        Log("[FOCAL] no focal length set for this train yet (%s); looking for Jupiter runs with it in %s\n",
+            key.c_str(), folder.c_str());
+        std::thread([now, nominal, folder]() {
+            namespace fc = raduk::core::focalcal;
+            std::vector<std::string> lines;
+            const auto picked = fc::PickRuns(fc::FindRuns(folder, now));
+            std::vector<fc::Measured> ms;
+            for (const auto& r : picked) {
+                ms.push_back(fc::MeasureRun(r, now.pixelUm));
+                const auto& m = ms.back();
+                char b[400];
+                if (m.ok)
+                    snprintf(b, sizeof(b), "%s: %.2f px across Jupiter's %.3f\" -> %.0f +/- %.0f mm",
+                             m.file.c_str(), m.diameterPx, m.diameterArcsec, m.mm, m.sigmaMm);
+                else
+                    snprintf(b, sizeof(b), "%s: not measured (%s)", m.file.c_str(), m.why.c_str());
+                lines.push_back(b);
+            }
+            const fc::Decision d = fc::Decide(ms, nominal);
+            std::lock_guard<std::mutex> lk(focalCal.mx);
+            focalCal.running = false;
+            focalCal.done = true;
+            focalCal.key = now.key;
+            focalCal.runsFound = (int)picked.size();
+            focalCal.result = d;
+            focalCal.lines = std::move(lines);
+        }).detach();
+    };
+    // The UI tick: a finished measurement is put in place.
+    auto applyFocalCalibration = [&]() {
+        raduk::core::focalcal::Decision d;
+        std::string key;
+        int runsFound = 0;
+        std::vector<std::string> lines;
+        {
+            std::lock_guard<std::mutex> lk(focalCal.mx);
+            if (!focalCal.done) return;
+            focalCal.done = false;
+            d = focalCal.result; key = focalCal.key; runsFound = focalCal.runsFound;
+            lines.swap(focalCal.lines);
+        }
+        for (const auto& l : lines) Log("[FOCAL]   %s\n", l.c_str());
+        auto& rig = raduk::core::RigConfig::Get();
+        if (key != rig.TrainKey()) {
+            Log("[FOCAL] the train changed while it was measured; measuring again for the new one\n");
+            return;
+        }
+        if (runsFound == 0) {
+            // Nothing to measure yet: nominal stays, and the next start-up
+            // looks again (a session with this train may be recorded tonight).
+            Log("[FOCAL] %s; nominal %.0f mm is used until a Jupiter session with this train is recorded\n",
+                d.why.c_str(), rig.Train().NominalFocalMm());
+            return;
+        }
+        rig.focalSetTrain = key;
+        rig.focalSetAdopted = d.adopted;
+        rig.focalSetMeasuredMm = d.measured ? (float)d.mm : 0.0f;
+        rig.focalSetSigmaMm = d.measured ? (float)d.sigmaMm : 0.0f;
+        rig.focalSetWhen = d.when;
+        rig.focalSetFrom = d.measured ? d.from : std::string("the newest Jupiter session's SERs");
+        rig.ApplyTrain();
+        rig.SaveFocal();
+        const raduk::core::ImagingTrain t = rig.Train();
+        Log("[FOCAL] %s\n", d.why.c_str());
+        Log("[FOCAL] set for this train, and kept until the train changes: %s (%.4f\"/px)\n",
+            t.FocalLine().c_str(), t.ArcsecPx());
+        const std::wstring msg = L"Focal length set for this train: " + raduk::core::ToWide(t.FocalLine());
+        if (d.adopted) notifBar.NotifyWarn(msg); else notifBar.NotifyInfo(msg);
+        window.SetNotifBarHeight(notifBar.Height());
     };
     auto sendReport = [&](const std::wstring& text, bool shots) {
         namespace rep = raduk::core::report;
@@ -13816,6 +13945,15 @@ static int RunApp(bool useEmulator) {
                     skyRunWindow.Update(raduk::app::WithRigCheck(raduk::app::SelfTestLines(raduk::app::BuildSelfTestView(
                         skyRun, selfTestSel, &setup, mount && mount->IsConnected())),
                         rigCheck, core.Clock().Now(), raduk::app::SkyRunActive(skyRun.phase())));
+                }
+                {   // 2026-12-14: the focal length, set once per train (looked at every 2 s)
+                    static auto lastFocal = std::chrono::steady_clock::time_point{};
+                    const auto nowFocal = std::chrono::steady_clock::now();
+                    if (nowFocal - lastFocal > std::chrono::seconds(2)) {
+                        lastFocal = nowFocal;
+                        applyFocalCalibration();
+                        startFocalCalibration();
+                    }
                 }
                 {   // phase 171: how a report's sending went, from its thread
                     std::vector<std::pair<bool, std::wstring>> q;

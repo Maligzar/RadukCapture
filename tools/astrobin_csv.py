@@ -15,8 +15,12 @@ writes it out:
   python tools/astrobin_csv.py --self-test
 
 Options:
-  --focal-length MM   the whole train's focal length, Barlow included
-  --rig PATH          or read it from rig.ini ([Rig] FocalLengthMm x FocalReducer)
+  --focal-length MM   the whole train's focal length, Barlow included; wins
+                      over everything
+  --rig PATH          for records with no focal length of their own, read it
+                      from rig.ini: your own figure (FocalLengthOverrideMm),
+                      else the one set for this train when it was adopted,
+                      else FocalLengthMm x FocalReducer
   --utc-offset H      local time is UTC+H (default: this computer's time zone)
   --time-format F     HH:MM (default) or HH-MM, see below
   --recursive         look in sub-folders of a capture folder too
@@ -24,8 +28,10 @@ Options:
 
 What it will not do:
   - Invent a value. A field the record does not have, or one outside the
-    range AstroBin accepts, is left blank and named on stderr. Focal length
-    is not in the records yet: without --focal-length or --rig it is blank.
+    range AstroBin accepts, is left blank and named on stderr. Since
+    2026-12-14 each record carries the focal length its run used
+    (focal_length_mm); an older record without one, given neither
+    --focal-length nor --rig, gets a blank.
   - Fill seeing or transparency. RadukCapture's seeing score only ranks runs
     of one night against each other; it is not AstroBin's 1-5 scale. Those
     columns and iso are left out; set seeing on AstroBin by hand.
@@ -254,10 +260,25 @@ def csv_text(rows):
     return "".join(",".join(r) + "\n" for r in [COLUMNS] + rows)
 
 
+def _train_key(get):
+    """RigConfig::TrainKey(), from rig.ini's values."""
+    pix = float(get("CameraPixelUm", "2.0"))
+    red = float(get("FocalReducer", "1"))
+    adc = float(get("ADCFitted", "0")) != 0.0
+    optics = get("TrainOptics", "Celestron T-adapter") or "nothing"
+    return "%s | %s | %s %.2f um | x%.2f | %s" % (
+        get("TelescopeName", "Celestron 8SE"), optics, get("CameraName", "ZWO ASI678MC"),
+        pix, red, "ADC" if adc else "no ADC")
+
+
 def focal_from_rig(path):
+    """The focal length the app uses (ImagingTrain::EffectiveFocalMm): your
+    own figure, else the measured one set for this train when it was
+    adopted, else nominal (FocalLengthMm x FocalReducer)."""
     # rig.ini is written by Windows' profile API: duplicate keys and odd
     # lines are possible, so read leniently and take what is there.
     cp = configparser.ConfigParser(strict=False, interpolation=None)
+    cp.optionxform = str
     try:
         with open(path, encoding="utf-8-sig", errors="replace") as f:
             cp.read_string(f.read())
@@ -265,11 +286,24 @@ def focal_from_rig(path):
         return None
     if not cp.has_section("Rig") or not cp.has_option("Rig", "FocalLengthMm"):
         return None
+
+    def get(k, d=""):
+        return cp.get("Rig", k, fallback=d).strip()
     try:
-        fl = float(cp.get("Rig", "FocalLengthMm"))
-        red = float(cp.get("Rig", "FocalReducer", fallback="1"))
+        fl = float(get("FocalLengthMm"))
+        red = float(get("FocalReducer", "1"))
     except ValueError:
         return None
+    try:
+        own = float(get("FocalLengthOverrideMm", "0") or 0)
+        if own > 0:
+            return own
+        if get("FocalLengthSetAdopted", "0") == "1" and get("FocalLengthSetTrain") == _train_key(get):
+            m = float(get("FocalLengthSetMeasuredMm", "0") or 0)
+            if m > 0:
+                return m
+    except ValueError:
+        pass
     return fl * red if fl > 0 and red > 0 else None
 
 
@@ -341,7 +375,9 @@ def run(argv, out=sys.stdout, err=sys.stderr):
             status = 1
             continue
         warn = []
-        row = row_for(rec, focal, a.utc_offset, a.time_format, warn)
+        # The command line wins; then the focal length the run used.
+        f_run = focal if a.focal_length is not None else (num(rec, "focal_length_mm") or focal)
+        row = row_for(rec, f_run, a.utc_offset, a.time_format, warn)
         name = os.path.basename(path)
         for w in warn:
             err.write("astrobin_csv: %s: %s\n" % (name, w))
@@ -479,6 +515,21 @@ def self_test():
             f.write("[Rig]\nFocalLengthMm=2032\nFocalLengthMm=2032\n; a note\n")
         ok(focal_from_rig(odd) == 2032.0, "a rig.ini with a BOM and a repeated key still reads")
         ok(focal_from_rig(os.path.join(d, "none.ini")) is None, "a missing rig.ini gives no focal length")
+        key = "Celestron 8SE | Celestron T-adapter | ZWO ASI678MC 2.00 um | x1.00 | no ADC"
+        set_ = os.path.join(d, "set.ini")
+        with open(set_, "w") as f:
+            f.write("[Rig]\nFocalLengthMm=2032.000000\nFocalReducer=1.000000\nCameraPixelUm=2.000000\n"
+                    "FocalLengthSetTrain=%s\nFocalLengthSetAdopted=1\nFocalLengthSetMeasuredMm=2201.0\n" % key)
+        ok(focal_from_rig(set_) == 2201.0, "a measured focal length adopted for this train is used")
+        with open(set_, "a") as f:
+            f.write("FocalReducer=2.000000\n")
+        ok(focal_from_rig(set_) == 4064.0, "but not once the train has changed (a Barlow): nominal")
+        own = os.path.join(d, "own.ini")
+        with open(own, "w") as f:
+            f.write("[Rig]\nFocalLengthMm=2032\nFocalLengthOverrideMm=2100.0\n")
+        ok(focal_from_rig(own) == 2100.0, "your own figure wins")
+        ok(row_for(dict(rec, focal_length_mm="2032.0"), num(dict(rec, focal_length_mm="2032.0"), "focal_length_mm"),
+                   0.0, "HH:MM", [])[5] == "2032", "a record's own focal length reads")
 
         a = os.path.join(d, "runA" + SUFFIX)
         b = os.path.join(d, "runB" + SUFFIX)
@@ -495,6 +546,16 @@ def self_test():
            "a folder: one CSV per run, and a bad record makes the exit code 1")
         with open(outA) as f:
             ok(f.read() == csv_text([row_for(rec, 4064.0, -7.0, "HH:MM", [])]), "and the file is that row")
+        e = os.path.join(d, "own")
+        os.mkdir(e)
+        with open(os.path.join(e, "runC" + SUFFIX), "w") as f:
+            f.write(SAMPLE + "focal_length_mm = 2086.0\n")
+        run([e, "--rig", rig], out=sink, err=sink)
+        with open(os.path.join(e, "runC" + OUT_SUFFIX)) as f:
+            ok(f.read().splitlines()[1].split(",")[5] == "2086", "the run's own focal length beats rig.ini")
+        run([e, "--focal-length", "1999", "--force"], out=sink, err=sink)
+        with open(os.path.join(e, "runC" + OUT_SUFFIX)) as f:
+            ok(f.read().splitlines()[1].split(",")[5] == "1999", "and --focal-length beats the run's")
         with open(outA, "w") as f:
             f.write("edited\n")
         run([a, "--rig", rig], out=sink, err=sink)
