@@ -218,10 +218,18 @@ int main() {
     std::printf("\n5. REFINE's points from batches\n");
     {
         std::vector<double> fr; std::vector<int> b;
-        for (int bb = 0; bb < 4; ++bb) { const double off = 0.1 * g(rng); for (int k = 0; k < 5; ++k) { fr.push_back(1.0 + off + 0.005 * g(rng)); b.push_back(bb); } }
+        // Fixed batch offsets (2026-12-14). With drawn ones this check was
+        // a coin toss: when the frames cluster by batch, the batch error is
+        // about sqrt(20/4) times the frame-by-frame one, so the weight falls
+        // to about 4/20 = 0.2 of it, which was the threshold itself. It
+        // failed under MSVC's normal distribution once the sections above
+        // took more draws. These offsets give about 0.26; the check asks
+        // for a clear fall, under 0.4.
+        const double offs[4] = {-0.15, 0.05, -0.05, 0.15};
+        for (int bb = 0; bb < 4; ++bb) { const double off = offs[bb]; for (int k = 0; k < 5; ++k) { fr.push_back(1.0 + off + 0.005 * g(rng)); b.push_back(bb); } }
         const refine::PointScore a = refine::ScorePoint(fr), c = refine::ScorePointBatched(fr, b);
         Check(a.ok && c.ok && c.score == a.score, "the score is ScorePoint's");
-        Check(c.weight < 0.2 * a.weight, "the weight falls when the batches disagree", N(c.weight, 0) + " against " + N(a.weight, 0));
+        Check(c.weight < 0.4 * a.weight, "the weight falls when the batches disagree", N(c.weight, 0) + " against " + N(a.weight, 0));
         const std::vector<int> none;
         Check(refine::ScorePointBatched(fr, none).weight == a.weight, "with no batches it is ScorePoint unchanged");
     }

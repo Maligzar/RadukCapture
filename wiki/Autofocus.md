@@ -570,6 +570,7 @@ multiple read off the same runs.
 | seed 20261213, 1,500 draws (fitted here) | 61.9 / 83.9% | 69.0 / 94.9% |
 | seed 7, 1,500 draws (fitted too) | 60.5 / 83.8% | 68.7 / 94.7% |
 | seed 99, 600 draws (held out) | 59.9 / 83.6% | 70.2 / 94.7% |
+| seed 20261213 on the Windows build, 600 draws (held out: different draws) | 57.9 / 82.6% | 65.8 / 94.5% |
 | 20 fps full frame, 50 ms, 600 draws (check) | 61.8 / 84.5% | 69.7 / 95.5% |
 | drift and landing scatter off, 600 draws (check) | 72.3 / 93.0% | 84.3 / 98.5% |
 
@@ -896,7 +897,7 @@ harness drew the seeing at a fixed 30 Hz with no exposure and no camera.
 
 ### 15.2 What it says (2026-12-14)
 
-600 trials a row on the same draws, seed 20261213, camera at the planet-crop
+600 trials a row on the same draws, seed 20261213 (Linux build), camera at the planet-crop
 defaults (215 frames a second, scored every 33 ms). **Success**: ended within
 half a true zone of true focus. **False success**: claimed a good fit and
 ended more than half a zone off. **Coverage**: the share of runs whose true
@@ -927,7 +928,11 @@ A second seed (7) agrees to within 2 points on success in every row (NEW
 96.5%, OLD 88.8%, 198 fit 69.8%, REFINE 83.3%, REFINE asymmetric 86.7%), and
 the new pass's bars cover 67.2 / 95.0% there (the profile alone 58.8 /
 83.8%). Both seeds went into fitting the bar's two constants, so they are not
-a held-out test. **A third seed (99), not used in fitting**: NEW 97.2%
+a held-out test. **The Windows build** draws differently on the same seed
+(MSVC's normal distribution is not the Linux library's), so CI is in effect
+another seed: there NEW succeeded 95.8% with bars 65.8 / 94.5% (the profile
+alone 57.9 / 82.6%), and 63.6 to 66.8% and 93.3 to 95.2% across the
+frame-rate rows. **A third seed (99), not used in fitting**: NEW 97.2%
 (OLD 91.5%), bars 70.2 / 94.7% (the profile alone 59.9 / 83.6%), and across
 the frame-rate rows 67.8 to 71.7% and 94.2 to 96.2%.
 
@@ -1034,8 +1039,9 @@ The gates the build enforces: NEW succeeds at least as often as OLD; its 95th
 percentile is no worse; under 10% of its confident claims are more than half a
 zone off; its 2σ coverage is at least three times OLD's; and (since
 2026-12-14) its 68% bar holds the true error in 63 to 74% of runs and its 95%
-bar in at least 92%, at the default camera and at each other frame rate in
-the table.
+bar in at least 92% at the default camera, and 60 to 77% and at least 90% at
+each other frame rate in the table (600 runs a row carry about 2 points of
+noise).
 
 **What this cannot show.** The harness draws curves from the family the fit
 assumes (with p between 0.5 and 2). A real planet's curve may not be in that

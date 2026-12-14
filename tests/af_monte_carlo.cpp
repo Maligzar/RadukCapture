@@ -649,10 +649,15 @@ int main() {
     Check(Nw.Cov(Nw.in1, Nw.withBar) >= 63.0 && Nw.Cov(Nw.in1, Nw.withBar) <= 74.0,
           "its 68% bar holds the true error in 63 to 74% of runs");
     Check(Nw.Cov(Nw.in95, Nw.with95) >= 92.0, "its 95% bar in at least 92%");
+    // The other frame rates get a wider band: 600 runs a row carry about
+    // 1.9 points of noise at 68%, and the draws differ by compiler (MSVC's
+    // normal distribution is not libstdc++'s: the Windows build read 63.6 to
+    // 66.8% on these rows on 2026-12-14, Linux 68.6 to 73.5%).
     for (const Row& r : fr)
         if (r.st.newFit && !r.st.cam.repeats)
-            Check(r.t.Cov(r.t.in1, r.t.withBar) >= 63.0 && r.t.Cov(r.t.in95, r.t.with95) >= 92.0,
-                  (std::string("and at ") + r.st.name + " too").c_str());
+            Check(r.t.Cov(r.t.in1, r.t.withBar) >= 60.0 && r.t.Cov(r.t.in1, r.t.withBar) <= 77.0 &&
+                  r.t.Cov(r.t.in95, r.t.with95) >= 90.0,
+                  (std::string("and at ") + r.st.name + " too, 60 to 77% and at least 90%").c_str());
     std::printf("af_monte_carlo: %s (%d failure%s)\n", g_fail ? "FAILED" : "all passed", g_fail, g_fail == 1 ? "" : "s");
     return g_fail ? 1 : 0;
 }
