@@ -2,6 +2,16 @@
 
 From the first-principles review of 2026-11-14 (architecture, concurrency, and the autofocus arithmetic). Status: `PARTIAL` (161.0a and AE between the stages written; see [`PHASE-STATUS.md`](PHASE-STATUS.md)). 161.0 to 161.2 belong to release 3.4 (reliability); 161.3 to 161.6 to release 3.5 (planetary), whose acceptance is "autofocus repeatable across sessions" ([`ROADMAP-Next.md`](ROADMAP-Next.md#next-in-order)).
 
+> **2026-12-13.** The owner confirmed that the EAF turns the 8SE's knob
+> directly. With direct drive the chain below has no free factor that
+> could make "2,000 steps per mm" true, so the code now uses one derived
+> figure, 4.06 um a step (`src/core/FocusOptics.h`), and the emulator's
+> blur follows it; CALIBRATE FOCUS (item 59) still has the last word.
+> The same day's review rebuilt 161.4's fine pass (batched frames, an
+> asymmetric fit with a floor, a span in focus zones, a three-part error)
+> and added a Monte Carlo harness. The maths and the results are on the
+> wiki's [Autofocus](../wiki/Autofocus.md) page.
+
 ## Why
 
 The review found three kinds of fault. Each claim carries its evidence.

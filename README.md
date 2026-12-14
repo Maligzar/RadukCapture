@@ -414,7 +414,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 167 | Autofocus that a donut cannot fool | Written, untested |  | written 2 |
 | 166 | The app first, Dash second | Written, untested |  | written 5 |
 | 165 | The sky's weather without Leoben | Written, untested |  | written 3 |
-| 161 | Focus that is safe, calibrated and stated with an error bar | Written, untested |  | written 10 |
+| 161 | Focus that is safe, calibrated and stated with an error bar | Written, untested |  | written 11 |
 | 159 | QHY cameras | Written, untested |  | written 1 |
 | 156 | An unattended live-sky test run, handed to Claude Code | Written, untested |  | written 5 |
 | 155 | Turning "unproven" into a number, and hygiene | Written, untested |  | written 3 |

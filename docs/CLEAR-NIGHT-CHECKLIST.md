@@ -1375,6 +1375,21 @@ the bench already showed, so the night only has to confirm it. The plan is
     drift that is smaller one way confirms the setting. Note the
     `[AF] Fine pass fade check` line: a ratio far from 1 on a clear, steady
     night means the target was not steady in the frame, not a fade.
+    Since 2026-12-13 (the math review, [Autofocus](../wiki/Autofocus.md)):
+    the fine pass takes each point's frames in 4 batches a quarter second
+    apart and fits an asymmetric curve with a floor. Read `[AF] Fine point
+    pos= score= +/- ... median=` (seven lines) and `[AF] Fine fit:` with its
+    method and the two widths: (1) the widths should differ by less than a
+    factor of two on a steady night (a larger lopsidedness is a finding for
+    the wiki's Open problems); (2) the method should read `asymmetric
+    Lorentzian` on a good night and `LOWER CONFIDENCE` on a poor one; (3)
+    run autofocus five times in a row without touching anything and note
+    the five positions and their `+/-`: the scatter of the positions
+    squared, less the mean of the `+/-` squared, is the focuser's own
+    repeatability squared. Put its square root in rig.ini
+    `FocuserRepeatSteps`, so `[AF] Error, in three parts` stops reading
+    "not measured". (4) Once, set `AutofocusVerifyAlways=1` and note
+    whether the re-measured start ever beats the result.
 
 59. **The focuser's travel guard, and its calibration** (161, added
     2026-11-14). Phase 161.0a refuses any single focuser command longer
@@ -1397,7 +1412,11 @@ the bench already showed, so the night only has to confirm it. The plan is
     in `focus_calibration.ini`. Three things to judge: the slack against
     the hand count above (they should agree within a few tens of steps);
     `um_per_step` against the 3.4 to 4.8 expected from the thread and the
-    moving primary, and against the 0.5 the routine's old note implies;
+    moving primary (4.06 is what the code now uses, `src/core/FocusOptics.h`;
+    the old note's 0.5, about 2,000 steps per mm, was retired on 2026-12-13
+    after the owner confirmed the EAF turns the knob directly). A measured
+    figure outside 3.4 to 4.8 means the pitch or the 26x gain is wrong:
+    send the block, it changes `FocusOptics.h` and the wiki's numbers;
     and `return_ratio`, which should be near 1. Run it again at about 30
     degrees and about 70 on another night. Put the slack in
     `FocuserBacklashSteps`, make `FocuserOvershootSteps` larger than it,
@@ -1697,6 +1716,13 @@ the bench already showed, so the night only has to confirm it. The plan is
     `moved` that brings it back within one zone. Send a REPORT either
     way; `focus_point` and `focus_decision` rows in telemetry.db carry
     every probe and the reason for the decision.
+    Then the 2026-12-13 option: set `AutofocusRefineFit=asymmetric`
+    (seven probes, the asymmetric fit with a floor) and repeat both runs.
+    The Monte Carlo harness puts it at about 90% within half a zone
+    against about 80% for the default parabola through 1/score, which a
+    lopsided curve or a floor pulls sideways; the night decides. Note the
+    `[REFINE] asymmetric fit` line's two widths: if they agree within
+    about 20% on this tube, the default is fine as it is.
 83. **The keeper follows focus through a cooling night** (198.2, added
     2026-12-06, not yet sky tested). Set `AutorunRefocusEvery=1` in
     rig.ini so the keeper looks between every run, and leave a RUNS

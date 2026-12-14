@@ -39,6 +39,7 @@
 #include "ASITypeMap.h"
 #include "LunarSurface.h"
 #include "CoreLog.h"
+#include "FocusOptics.h"   // 2026-12-13: one figure for a focuser step
 
 namespace raduk::core {
 
@@ -540,12 +541,23 @@ public:
     void SetTrueFocusPosition(int steps) { m_trueFocus = steps; }
     // ── Defocus blur per focuser step ─────────────────────────
     //
-    // On the real rig: the EAF gives ~2000 steps/mm of focus travel (see
-    // AutofocusParams), the 8SE is f/10 so a defocus of d mm spreads a
-    // point into a disk of d/10 mm at the sensor, and the ASI678MC pixel
-    // is 2.0 um. So one step is 0.0005 mm of travel, 0.00005 mm of blur,
-    // 0.025 real px at the real plate scale of 0.203"/px -- which is an
-    // ANGULAR quantity once multiplied out: 0.005075 arcsec per step.
+    // On the real rig (FocusOptics.h has the whole chain, with what is
+    // sourced, estimated and derived): the EAF turns the 8SE's focus knob
+    // directly, 5,760 steps a turn on a thread of about 0.9 mm, and the
+    // moving primary multiplies that by about m^2 + 1 = 26 at the focal
+    // plane, so one step is about 4.06 um of focus. At f/10 a defocus of
+    // d um spreads a point into a disc d/10 um across, and at the 2,032 mm
+    // focal length that is 0.0412 arcsec of blur a step: an ANGULAR
+    // quantity, divided by the plate scale below.
+    //
+    // 2026-12-13: until then this said ~2,000 steps a mm (0.5 um a step,
+    // 0.005075 arcsec of blur a step), a figure with no derivation behind
+    // it that sat beside FocusRefine.h's 4.06 um. Direct drive (the owner,
+    // 2026-12-13: the EAF "is connected directly to the scope and is
+    // physically turning the nob") makes the 4.06 um chain the right one,
+    // so the emulator's focus curves are now about eight times narrower in
+    // steps than they were, as a real night's should be. CALIBRATE FOCUS
+    // (clear-night item 59) measures the real figure.
     //
     // Getting this wrong matters, and it has been wrong twice in
     // opposite directions. At the un-scaled 0.025 px/step the planet was
@@ -564,8 +576,9 @@ public:
     // which is why the old comment's "~5 px at 600 steps, ~25 px at
     // 3000" went stale the moment the scale moved. Blur and disc are
     // both angular, so they rescale together: at 3000 steps off focus
-    // the blur is 0.34 of Jupiter's disc diameter, and that is true at
-    // 0.61"/px, at 0.223, and at whatever this is set to next.
+    // the blur is 2.7 Jupiter discs across (0.34 under the old 0.5 um
+    // figure), and that is true at 0.61"/px, at 0.223, and at whatever
+    // this is set to next.
     // ── Phase 94.1: the diffraction pattern this rig makes ────
     //
     // A star has no size a telescope can resolve, so the image is the
@@ -647,7 +660,9 @@ public:
         }
     }
 
-    static constexpr float BLUR_ARCSEC_PER_STEP = 0.005075f;
+    // 2026-12-13: derived from FocusOptics.h, the one figure for what a
+    // step does (4.06 um of focal plane, direct drive): 0.0412" a step.
+    static constexpr float BLUR_ARCSEC_PER_STEP = (float)raduk::core::optics::BlurArcsecPerStep();
     static constexpr float DefaultBlurPxPerStep() {
         return BLUR_ARCSEC_PER_STEP / EMU_PLATE_SCALE_AS_PX;
     }

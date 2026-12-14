@@ -1318,6 +1318,16 @@ static int RunApp(bool useEmulator) {
         ap.overshoot = ov;
         ap.finalDir = finalDir;
         ap.fineStage = rig.autofocusFineStage;
+        ap.fineBatches = rig.autofocusFineBatches;          // 2026-12-13
+        ap.fineBatchGapMs = rig.autofocusFineBatchGapMs;
+        ap.verifyAlways = rig.autofocusVerifyAlways;
+        ap.refineAsymFit = rig.autofocusRefineFit == "asymmetric";
+        ap.mechRepeatSteps = rig.focuserRepeatSteps;
+        Log("[FOCUS] fine pass frames in %d batch(es) %d ms apart (AutofocusFineBatches); REFINE fit %s "
+            "(AutofocusRefineFit); verify after every sweep %s (AutofocusVerifyAlways); focuser repeatability %s\n",
+            ap.fineBatches, ap.fineBatchGapMs, rig.autofocusRefineFit.c_str(), ap.verifyAlways ? "ON" : "OFF",
+            rig.focuserRepeatSteps >= 0 ? (std::to_string(rig.focuserRepeatSteps) + " steps (FocuserRepeatSteps)").c_str()
+                                        : "not measured (FocuserRepeatSteps)");
         ap.exposureWindowMs = raduk::core::AF_EXPOSURE_WINDOW_MS;   // phase 161
         // Phase 161.5b: the fine pass's channel, from rig.ini and the camera.
         core.SetAutofocusChannel(rig.autofocusChannel == "green",
@@ -1341,6 +1351,13 @@ static int RunApp(bool useEmulator) {
             const raduk::core::refine::Zone zone = raduk::core::refine::ResolveZone(fRatio, calZone, rig.focusZoneSteps);
             ap.refineZoneSteps = zone.steps;
             ap.refineZoneSource = zone.source;
+            // 2026-12-13: what a step is, for the three-part error: the
+            // calibrated zone when there is one, else the mechanical estimate.
+            if (calZone >= 4) {
+                ap.umPerStep = zone.fullUm / calZone;
+                ap.umPerStepRel = -1.0;   // the calibration records no uncertainty
+                ap.umPerStepSource = "CALIBRATE FOCUS";
+            }
             core.afCtl.SetRefineMode(rig.autofocusMode != "sweep");
             Log("[FOCUS] AUTO FOCUS runs %s (AutofocusMode); critical focus zone %d steps at f/%.1f (%.0f um, %s)\n",
                 rig.autofocusMode != "sweep" ? "REFINE, for a planet already in focus" : "the wide sweep",

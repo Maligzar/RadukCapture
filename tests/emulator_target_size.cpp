@@ -162,11 +162,16 @@ int main() {
         Check(ASICamera::DefaultBlurPxPerStep() > 0.0f,
               "and it is positive");
 
-        // The old literal, and why it was wrong once the scale moved.
-        Near(ASICamera::BLUR_ARCSEC_PER_STEP / 0.61, 0.00832, 1e-5,
-             "at the pre-91 scale of 0.61 the old literal 0.0083 was right");
-        Check(std::fabs(ASICamera::DefaultBlurPxPerStep() - 0.0083f) > 0.01f,
-              "at the current scale it is not, which is the bug this fixes");
+        // 2026-12-13: the blur a step is derived from FocusOptics.h's
+        // chain (direct drive, 4.06 um a step), not restated.
+        Near(ASICamera::BLUR_ARCSEC_PER_STEP,
+             raduk::core::optics::BlurArcsecPerStep(), 1e-6,
+             "the blur a step is FocusOptics.h's, by construction");
+        Near(ASICamera::BLUR_ARCSEC_PER_STEP,
+             4.06 / 10.0 * 1e-3 / 2032.0 * 206264.8, 2e-4,
+             "4.06 um of focus at f/10 over 2,032 mm: 0.0412 arcsec a step");
+        Check(std::fabs(ASICamera::BLUR_ARCSEC_PER_STEP - 0.005075f) > 0.03f,
+              "and not the old 0.005075 from the underived 2,000 steps a mm");
 
         // The invariant: blur and disc are both angular, so their
         // ratio does not depend on the plate scale at all. This is
@@ -181,8 +186,8 @@ int main() {
             if (ratioAt < 0.0) ratioAt = ratio;
             Near(ratio, ratioAt, 1e-12, "blur/disc is the same at every scale");
         }
-        Near(ratioAt, 0.338, 0.001,
-             "and at 3000 steps off focus it is a third of the disc");
+        Near(ratioAt, 2.749, 0.01,
+             "and at 3000 steps off focus it is 2.7 discs across");
     }
 
     if (g_fail == 0) printf("\nPASS\n"); else printf("\nFAIL: %d\n", g_fail);
