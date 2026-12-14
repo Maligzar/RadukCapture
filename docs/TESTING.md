@@ -37,13 +37,14 @@ In practice:
   - the pure headers, from arithmetic to formats;
   - the controllers in `src/app` (autofocus, recording, Autorun);
   - `app_headless`: the application core on the emulators, by group (`connect`, `focus`, `record`);
-  - `fault_injection`: the app's answer to an emulator told to fail (`RADUK_EMU_FAULT`). Its groups are `eaf-stall`, `camera-gone`, `camera-blip`, `slew-stuck`, and from 157.0d `disk-slow-fits`, `disk-slow-overflow` and `quit-mid-run`, and from 157.0e `eaf-drop`.
+  - `fault_injection`: the app's answer to an emulator told to fail (`RADUK_EMU_FAULT`). Its groups are `eaf-stall`, `camera-gone`, `camera-blip`, `slew-stuck`, and from 157.0d `disk-slow-fits`, `disk-slow-overflow` and `quit-mid-run`, from 157.0e `eaf-drop`, and from roadmap item 1 `quit-while-flushing` (STOP with frames in RAM, then the app closes; `quit-mid-run` now also checks the close finishes the run itself, with no window loop).
+  - `capture_recovery` (roadmap item 1): runs that die mid-write. The crashes are real: the test starts itself as a child that writes a SER, a FITS, or a whole recording through `CaptureManager`, and kills it with `TerminateProcess`. The next "launch" (`recovery::RecoverFolder`) must give every frame its stamp, the header its count, the sidecar and the record (`ended = recovered`); a torn half frame is cut; a run closed whole but not tidied up is rebuilt to the same bytes; a journal still open is left alone; a normal run leaves no journal.
   - `focuser_trust`: the focuser's saved position, the verdict on open, and when to try a reconnect (157.0e).
   - Dash `specs/focuser-trust.spec.js` (needs no app): the POSITION IN DOUBT card, fed the app's telemetry; both numbers, and PUT BACK and KEEP sending `focuser_trust restore` and `accept`.
 - **Adding a test.** Write it as `tests\<name>.cpp` and add a line to the `$Tests` list in `run-tests.ps1`. Pure headers are also built with g++ and the sanitizers, off Windows.
 
 ### Independent file checks (157.2)
-`tests\run-file-checks.ps1`, on CI after the bench tests. `tests\write_recordings.cpp` writes SER and FITS files through the app's own writers: mono and RGGB, 8 and 16 bits, odd sizes, pixels from a formula, stamps on a fixed interval, and one SER from a process ended mid-run. `tools\check_recordings.py --manifest` reads them with no code from `src`: a SER reader written from the SER v3 specification, and astropy for FITS. It checks every pixel, the header, the frame count against the file size, the trailer or the FRAMES table, and the FITS time cards. Needs `pip install astropy` (CI's network, never the app's). Results: `tests\_build\file_checks\results.json`.
+`tests\run-file-checks.ps1`, on CI after the bench tests. `tests\write_recordings.cpp` writes SER and FITS files through the app's own writers: mono and RGGB, 8 and 16 bits, odd sizes, pixels from a formula, stamps on a fixed interval, and one SER from a process ended mid-run. The same crash kills a SER and a FITS that `write_recordings <dir> --recover` then finishes from their journals, as the app does at launch (roadmap item 1); the readers must find those two whole, every pixel and stamp. `tools\check_recordings.py --manifest` reads them with no code from `src`: a SER reader written from the SER v3 specification, and astropy for FITS. It checks every pixel, the header, the frame count against the file size, the trailer or the FRAMES table, and the FITS time cards. Needs `pip install astropy` (CI's network, never the app's). Results: `tests\_build\file_checks\results.json`.
 
 `check_recordings.py --scan <folder>` checks any recordings without a manifest (structure and stamps, no pixels). The soak uses it; it works on a night's captures too.
 
@@ -134,6 +135,8 @@ These tests are also how Phase 156's unattended sky run and Claude Code operate 
 `tests\run-scenarios.ps1` runs the emulator build through scripts in `tests\scenarios\*.scn`. Each run is sandboxed, and writes a `report.txt` and screenshots. Scenarios are the before-and-after check for any change to `main.cpp`'s wiring (phase 153).
 
 GitHub's runner cannot drive the window: the exe stalled in early start-up there, twice. So scenarios run on the imaging PC.
+
+`exit-while-flushing.scn` (roadmap item 1) slows the emulated disk, presses STOP with frames still in RAM, and ends, which closes the app. Its report is written before the close, so its proof is in the sandbox: `[EXIT] recording finished` in `raduk_log.txt`, the observation record in `captures`, and no `.journal` left. A scenario's `env` lines now reach `getenv` too (`_putenv_s`), so `RADUK_EMU_FAULT` works from a scenario; before 2026-12-13 it was silently ignored there.
 
 ## 4. The sky
 `docs/CLEAR-NIGHT-CHECKLIST.md` lists what only a real night can settle. `docs/UNVERIFIED.md` lists every constant still waiting on one.

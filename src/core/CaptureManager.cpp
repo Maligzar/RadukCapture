@@ -121,10 +121,20 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     m_writer = m_writerOverride ? m_writerOverride
              : (m_config.format == CaptureFormat::FITS)
              ? static_cast<ICaptureWriter*>(&m_fits) : &m_ser;
+    // Roadmap item 1: the writer's journal stays after Close until this
+    // run's records are written too (FinishStop removes it).
+    m_writer->KeepJournalAfterClose(true);
     if (!m_writer->Open(path, width, height, bitDepth, m_obs.colour != "MONO")) {
         { char b[512]; snprintf(b, sizeof(b), "Failed to open capture file: %s", path.c_str()); Say(b); }
         return false;
     }
+    // Roadmap item 1: the record as it stands at the start, beside the
+    // journal, so a run the app never finishes still has one at the next
+    // launch (CaptureRecovery.h).
+    m_obs.ended = "recording";
+    if (!AtomicWriteText(journal::RecordPathFor(path), SerializeObservation(m_obs)))
+        Say("Could not keep this run's opening record: a crash would leave it without one");
+    m_obs.ended.clear();
 
     // Phase 146.0: this run's ledger, charged only its own SDK drops.
     m_ledger.Begin(m_sdkDropSource ? m_sdkDropSource() : 0);
@@ -334,9 +344,19 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
         }
     }
 
-    // Close the writer (finalizes the file, writes the quality sidecar)
+    // Close the writer (finalizes the file, writes the quality sidecar).
+    // Roadmap item 1: a close that did not reach the disk is said, and
+    // the journal is kept so the next launch finishes the file.
     m_writer->NoteObservation(m_obs);
-    m_writer->Close();
+    const bool fileComplete = m_writer->Close();
+    if (!fileComplete && !m_lastPath.empty()) {
+        const std::string msg = "Could not finish writing " + m_lastPath +
+                                ": the frames are kept, and the next launch completes the file from its journal";
+        Say(msg);
+        if (m_log) m_log->Capture("ERROR: %s", msg.c_str());
+        std::lock_guard<std::mutex> lk(m_mutex);
+        m_status.lastError = msg;
+    }
 
     // Phase 135.4: a run that recorded nothing (a closed gate, an abort
     // before the first frame) leaves no file behind: no header-only SER
@@ -351,6 +371,7 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
         qual += "_quality.txt";
         const bool removed = std::remove(gone.c_str()) == 0;
         std::remove(qual.c_str());   // usually absent: no frames, no scores
+        journal::Remove(gone);       // roadmap item 1: nothing to rebuild
         Say(std::string(removed ? "No frames recorded - removed the empty file " : "No frames recorded - could not remove ") + gone);
         m_lastPath.clear();
         {
@@ -372,6 +393,7 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
         if (renamed == m_lastPath) {
             Say("Could not rename for WinJUPOS, keeping: " + m_lastPath);
         } else {
+            journal::Rename(m_lastPath, renamed);   // roadmap item 1: it follows the file
             m_lastPath = renamed;
             const size_t slash = renamed.find_last_of("\\/");
             m_obs.file = (slash == std::string::npos)
@@ -395,7 +417,7 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
         detectList = m_config.outputDir + name;
     }
 
-    WriteObservationRecord();
+    const bool recordWritten = WriteObservationRecord(fileComplete);
 
     if (!detectList.empty()) {
         FILE* f = nullptr;
@@ -436,6 +458,15 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
         }
     }
 
+    // Roadmap item 1: the file and its record are both on disk, so the
+    // journal has nothing left to rebuild. Any failure above keeps it.
+    // This is the end of the run's own writing. The SER record hook
+    // (phase 203 A.1, SerFileFor in SerRecord.h) posts beside FrameFile in
+    // WriteObservationRecord: the writer is closed by then, and the store
+    // reads the file on its own thread. A run rebuilt at launch posts the
+    // same rows from main.cpp ([RECOVER]), so hook both places.
+    if (fileComplete && recordWritten) journal::Remove(m_lastPath);
+
     uint32_t frames = m_status.framesRecorded.load();
     uint32_t drops  = m_status.framesDropped.load();
     double   mb     = m_status.bytesWritten.load() / (1024.0 * 1024.0);
@@ -457,10 +488,13 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
 // way out of a recording, an emergency stop included -- the frames on
 // disk are the same frames whatever ended the run, and a record that
 // only exists for tidy finishes is one nobody can rely on.
-void CaptureManager::WriteObservationRecord() {
-    if (m_lastPath.empty()) return;
+bool CaptureManager::WriteObservationRecord(bool fileComplete) {
+    if (m_lastPath.empty()) return false;
     m_obs.frames       = (int)m_status.framesRecorded.load();
     m_obs.framesDropped = (int)m_status.framesDropped.load();
+    // Roadmap item 1. "incomplete": the file did not close whole, and the
+    // next launch rebuilds it from the journal and rewrites this record.
+    m_obs.ended = fileComplete ? "complete" : "incomplete";
 
     const std::string obsPath = ObservationPathFor(m_lastPath);
     const std::string text    = SerializeObservation(m_obs);
@@ -478,19 +512,16 @@ void CaptureManager::WriteObservationRecord() {
         // telemetry thread (the name after any WinJUPOS rename).
         telemetry::Emit(telemetry::FrameFile(m_obs.file, QualitySidecarFor(m_lastPath)));
     }
-    FILE* f = nullptr;
-    if (fopen_s(&f, obsPath.c_str(), "w") != 0 || !f) {
-        Say("Could not write the observation record: " + obsPath);
-        return;
-    }
-    const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
-    fclose(f);
-    if (!ok) {
-        Say("Observation record write failed: " + obsPath);
-        return;
+    // Roadmap item 1: written whole or not at all (to .tmp, then renamed
+    // over), so a close or crash mid-write never leaves an empty record.
+    if (!AtomicWriteText(obsPath, text)) {
+        Say("Could not write the observation record: " + obsPath +
+            " (the run's journal is kept; the next launch writes it)");
+        return false;
     }
     m_lastObsPath = obsPath;
     Say("Observation record: " + obsPath);
+    return true;
 }
 
 // Why a Push() failed, said once per recording -- the failing case

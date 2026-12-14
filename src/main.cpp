@@ -95,6 +95,7 @@
 #include "core/SeeingFeed.h"   // phase 188.1
 #include "core/RetroRing.h"    // phase 186.1
 #include "core/SERWriter.h"
+#include "core/CaptureRecovery.h"   // roadmap item 1: runs the app did not finish
 #include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
@@ -2099,6 +2100,37 @@ static int RunApp(bool useEmulator) {
     core.ApplyEmuFaults();   // phase 157.0d: disk-slow; nothing in the hardware build
     Log("[INIT] Capture manager ready\n");
 
+    // Roadmap item 1 (2026-12-13): a run the app did not finish last time
+    // (closed mid-write, a crash, a STOP whose drain never ended) left its
+    // journal beside the file. Finish each one now, before anything records:
+    // the stamps go back into the SER trailer or the FITS table, and the
+    // observation record is written from the one kept at its start. A run
+    // rebuilt here never reached the telemetry database, so it goes in now.
+    std::wstring recoveredNotice;
+    {
+        raduk::core::fits::HeaderExtras ex;
+        ex.instrument = raduk::core::CaptureInstrument();
+        ex.telescope  = raduk::core::CaptureTelescope();
+        const auto found = raduk::core::recovery::RecoverFolder(raduk::core::Paths::Captures(), &ex);
+        int fixed = 0, failed = 0;
+        for (const auto& r : found) {
+            Log("[RECOVER] %s\n", r.Line().c_str());
+            slog.System("Recovery: %s", r.Line().c_str());
+            if (r.ok) ++fixed; else if (!r.skipped) ++failed;
+            if (r.ok && r.wroteRecord) {
+                tel::Emit(tel::RunRow(r.record, r.recordText, tel::SessionId()));
+                tel::Emit(tel::FrameFile(r.record.file, raduk::core::QualitySidecarPathFor(r.capture)));
+                // Phase 203 A.1 hooks here too (SerFileFor), as in CaptureManager.
+            }
+        }
+        if (fixed || failed) {
+            wchar_t b[200];
+            swprintf(b, 200, L"Finished %d recording(s) the app did not close last time%ls (see the log, [RECOVER])",
+                     fixed, failed ? L"; some could not be finished" : L"");
+            recoveredNotice = b;
+        }
+    }
+
     // Recording takes EVERY frame, from the capture thread, rather than
     // one per render pass. See the comment in the render loop for what
     // that was costing. The ring is untouched: it feeds the preview,
@@ -3726,6 +3758,7 @@ static int RunApp(bool useEmulator) {
     // The title bar keeps saying it after this one times out.
     if (buildFresh.state == raduk::core::freshness::State::Stale)
         notifBar.NotifyWarn(raduk::core::freshness::Notice(buildFresh, buildFreshEmuDir));
+    if (!recoveredNotice.empty()) notifBar.NotifyWarn(recoveredNotice);   // roadmap item 1
     // Phase 176.3: the hand control's clock or site disagrees with the PC's
     // (read at connect, aligned mounts only). Said once; never corrected
     // silently, since writing either can upset the alignment (phase 64).
@@ -11226,6 +11259,17 @@ static int RunApp(bool useEmulator) {
         DestroyWindow(window.Handle());
     };
     window.SetCloseRequestHandler([&]() { doGracefulExit(); });
+    // Roadmap item 1: Windows ending the session skips every close path
+    // above; the process is ended once this returns. The recording is
+    // finished (drained, trailer, record) and the telemetry queue written.
+    window.SetEndSessionHandler([&]() {
+        Log("[EXIT] Windows is ending the session: finishing the recording first\n");
+        const uint64_t pending = core.StopForExit();
+        Log("[EXIT] recording finished (%llu frames were waiting): %s\n",
+            (unsigned long long)pending, capturer.LastFilePath().c_str());
+        if (telemetryStore) telemetryStore->Stop();
+        if (g_log) fflush(g_log);
+    });
     toolbar.SetExitCallback([&]()       { doGracefulExit(); });
 
     // Phase 50: AI Chat Panel — / key and [AI] toolbar button
@@ -14889,6 +14933,39 @@ static int RunApp(bool useEmulator) {
     }
     // ── Cleanup ────────────────────────────────────────────────
     Log("\nShutting down...\n");
+    // Roadmap item 1 (2026-12-13): the recording is finished FIRST, while
+    // everything its end writes to is still open: the log, the session log,
+    // the telemetry queue, Dash, and the callbacks that point into this
+    // function. Unhook the recorder from the capture thread, end any run
+    // (not normal: no auto-stack), and wait for the write buffer to reach
+    // the disk, the trailer, the sidecar and the record included. A STOP
+    // pressed just before EXIT is still draining, and is finished here too.
+    // In AppCore since phase 157.0d, so the fault test quits mid-run through
+    // this same code.
+    {
+        const bool runOpen = summaryWasRecording || capturer.IsRecording() || capturer.Flushing();
+        if (capturer.IsRecording() || capturer.Flushing())
+            Log("[EXIT] finishing the recording before closing: %llu frames still in RAM\n",
+                (unsigned long long)(capturer.IsRecording() ? 0 : capturer.FlushPending()));
+        const auto t0 = std::chrono::steady_clock::now();
+        const uint64_t pending = core.StopForExit();
+        const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (runOpen) {
+            Log("[EXIT] recording finished: %u frames in %s (%llu were waiting, %.1f s)\n",
+                capturer.FramesRecorded(), capturer.LastFilePath().c_str(),
+                (unsigned long long)pending, secs);
+            // The render loop counts a run when it sees it end; this one
+            // ended after the loop's last pass.
+            if (summaryWasRecording) {
+                summaryFramesRecorded += capturer.FramesRecorded();
+                summaryFramesDropped  += capturer.FramesDropped();
+                summaryElapsedSec     += capturer.ElapsedSec();
+                summaryBytesWritten   += capturer.BytesWritten();
+                ++summaryRunCount;
+                summaryWasRecording = false;
+            }
+        }
+    }
     usbMonitor.Stop();   // phase 197.0: joins its thread; nothing reads it after this
     gotoPanel.StopSatellite("closing");
     homeAbort("the app is closing");   // phase 199.0: stops the axes before the mount closes
@@ -14897,14 +14974,7 @@ static int RunApp(bool useEmulator) {
     slog.System("Shutdown");
 
     // ── Session summary ────────────────────────────────────────
-    // If a capture was running at exit, snapshot its final state
-    if (capturer.IsRecording()) {
-        summaryFramesRecorded += capturer.FramesRecorded();
-        summaryFramesDropped  += capturer.FramesDropped();
-        summaryElapsedSec     += capturer.ElapsedSec();
-        summaryBytesWritten   += capturer.BytesWritten();
-        ++summaryRunCount;
-    }
+    // A run open at exit was finished and counted at the top of Cleanup.
     {
         float avgSeeing = (summarySeeingCount > 0)
                           ? summarySeeingAcc / (float)summarySeeingCount : 0.0f;
@@ -14949,10 +15019,8 @@ static int RunApp(bool useEmulator) {
     // Shut down Phase 50 AI before hardware teardown
     aiChat.Destroy();
 
-    // Unhook the recorder from the capture thread FIRST, then end any
-    // run (not normal: no auto-stack). In AppCore since phase 157.0d, so
-    // the fault test quits mid-run through this same code.
-    core.StopForExit();
+    // The recording was finished at the top of Cleanup (roadmap item 1);
+    // the capture thread and the hardware go now.
     tracker.Reset();
     analyzer.Stop();
     statusBar.Release();
@@ -15059,8 +15127,14 @@ static int SetUpScenario(const wchar_t* scriptPathW, raduk::core::ScenarioRunner
 
     SetEnvironmentVariableA("RADUK_DATA_ROOT", box.string().c_str());
     SetEnvironmentVariableA("RADUK_RIG_INI", ini.c_str());
-    for (const auto& kv : sc.Env())
+    // _putenv_s as well (2026-12-13): getenv reads the C runtime's own copy,
+    // taken at start-up, which SetEnvironmentVariable does not change, so a
+    // scenario's RADUK_EMU_FAULT (EmuFault.h reads it with getenv) was
+    // silently ignored.
+    for (const auto& kv : sc.Env()) {
         SetEnvironmentVariableA(kv.first.c_str(), kv.second.c_str());
+        _putenv_s(kv.first.c_str(), kv.second.c_str());
+    }
     SetCurrentDirectoryW(box.wstring().c_str());   // workspace.ini is read from here
     // Something reads RigConfig before WinMain, which loaded the owner's
     // rig.ini; the next save then wrote those values over the sandbox's

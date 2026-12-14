@@ -378,7 +378,9 @@ private:
     std::function<std::string(const std::string&)> m_prefixSource;
     ObservationRecord m_obs;         // this run's record, filled at start
     std::string     m_lastObsPath;
-    void WriteObservationRecord();
+    // True when the record reached the disk. `fileComplete`: the writer
+    // closed the file whole (roadmap item 1; the record says so).
+    bool WriteObservationRecord(bool fileComplete);
     std::function<void(const std::string&, bool)> m_onComplete;
     CaptureConfig   m_config;
     WriteBuffer     m_writeBuffer;

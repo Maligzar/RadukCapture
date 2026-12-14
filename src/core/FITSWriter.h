@@ -9,11 +9,13 @@
 // Open() writes a valid header with NAXIS3 = 0, and Close() rewrites
 // it in place with the whole record. A run that dies in between leaves
 // frames after a header that identifies them, as a SER does with its
-// count of 0. Nothing here recovers such a file.
+// count of 0 (NAXIS3 is kept current since phase 135.2).
 //
 // The stamps are held in memory until Close(), as SERWriter holds its
 // trailer: the table has to follow the image, whose size is not known
-// until the run ends.
+// until the run ends. Roadmap item 1: they also go to <file>.journal as
+// each frame is written, and CaptureRecovery.h finishes a run that never
+// reached Close() (padding, FRAMES table, header) at the next launch.
 // ============================================================
 
 #include <cstdint>
@@ -71,6 +73,7 @@ private:
     FrameClock            m_clock;
     std::vector<int64_t>  m_timestamps;
     std::vector<float>    m_sharpnessScores;
+    journal::Writer       m_journal;            // roadmap item 1
     std::vector<uint8_t>  m_swap;               // the slot is const
     SkyAccumulator        m_sky;
 };

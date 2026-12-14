@@ -1062,6 +1062,15 @@ LRESULT Window::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             DestroyWindow(m_hwnd);
             return 0;
 
+        // Roadmap item 1: shutdown or logoff. Not refused (a night's PC
+        // should still shut down), but the recording is finished first,
+        // inside WM_ENDSESSION, because the process ends when it returns.
+        case WM_QUERYENDSESSION:
+            return TRUE;
+        case WM_ENDSESSION:
+            if (wParam && m_onEndSession) m_onEndSession();
+            return 0;
+
         case WM_HOTKEY:
             if (wParam == HOTKEY_GATHER_WINDOWS && m_onGatherWindows) {
                 m_onGatherWindows();

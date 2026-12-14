@@ -19,8 +19,12 @@
 //                                  happens, and the rest reach the file
 //    fault_injection quit-mid-run  157.0d: the app closes while recording:
 //                                  the SER counts its frames, the record is
-//                                  written, nothing is stacked
-//    fault_injection eaf-drop      157.0e: the focuser is unplugged and comes
+//                                  written, nothing is stacked; and it is all
+//                                  done before StopForExit returns (roadmap 1)
+//    fault_injection quit-while-flushing  roadmap item 1: STOP with frames
+//                                  in RAM, then the app closes: the drain,
+//                                  the trailer and the record finish first
+//    fault_injection eaf-drop     157.0e: the focuser is unplugged and comes
 //                                  back at another number: the reconnect
 //                                  moves nothing, the mismatch is caught,
 //                                  and a sweep is refused until the owner
@@ -320,7 +324,10 @@ static void GroupQuitMidRun() {
     Check(p.core.capturer.IsRecording(), "and is recording when the app closes");
     p.core.StopForExit();
     Check(!p.core.capturer.IsRecording(), "closing ends the run");
-    p.WaitComplete();
+    // Roadmap item 1: no ServiceStop here. On the way out the window loop
+    // that finishes a stop is gone, so StopForExit itself must finish it.
+    Check(p.complete.load() && !p.core.capturer.Flushing(),
+          "and finishes it before returning, with no window loop to help");
     Check(p.complete.load() && !p.completeNormal.load(), "as not normal, so nothing is stacked");
     Check(p.ui.Saw("stopped (the app is closing)"), "the log says why");
     const uint32_t n = p.core.capturer.FramesRecorded();
@@ -330,6 +337,41 @@ static void GroupQuitMidRun() {
     Check(n == p.accepted.load(), "every frame taken was drained to it");
     std::error_code ec;
     Check(!p.path.empty() && fs::exists(ObservationPathFor(p.path), ec), "and the observation record is written");
+    Check(!p.path.empty() && !fs::exists(journal::PathFor(p.path), ec) &&
+          !fs::exists(journal::RecordPathFor(p.path), ec), "leaving no journal: nothing to recover");
+    p.Stop();
+}
+
+// Roadmap item 1. STOP pressed with frames still in RAM (the disk is slow),
+// then EXIT while FLUSHING: the drain is finished before the app goes,
+// every frame with its stamp, and the record written.
+static void GroupQuitWhileFlushing() {
+    printf("quit-while-flushing: STOP, then the app closes while the buffer drains\n");
+    SetFault("disk-slow@0");
+    Pipeline p;
+    p.core.ApplyEmuFaults();
+    SetFault(nullptr);
+    Check(p.Start(LimitType::Time), "a run starts; every write takes 200 ms");
+    // Not p.Loop(): it would finish the drain itself, which is the job
+    // under test. Long enough for some tens of frames to queue.
+    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+    p.core.recCtl.End(true, "STOP");
+    Check(p.core.capturer.Flushing() && p.core.capturer.FlushPending() > 0, "STOP leaves frames draining",
+          std::to_string(p.core.capturer.FlushPending()) + " frames in RAM");
+    const auto t0 = std::chrono::steady_clock::now();
+    const uint64_t pending = p.core.StopForExit();
+    Check(pending > 0 && p.complete.load() && !p.core.capturer.Flushing(),
+          "closing waits for the drain and finishes the run",
+          std::to_string(pending) + " were waiting, " + std::to_string((int)Since(t0)) + " s");
+    const uint32_t n = p.core.capturer.FramesRecorded();
+    Check(n == p.accepted.load(), "every frame taken reached the file",
+          std::to_string(n) + " of " + std::to_string(p.accepted.load()));
+    const SerCheck c = ReadSer(p.path);
+    Check(c.ok && c.frames == (int)n && c.sizeMatches, "and the SER is whole, trailer included",
+          std::to_string(c.frames) + " in the header");
+    std::error_code ec;
+    Check(!p.path.empty() && fs::exists(ObservationPathFor(p.path), ec), "the observation record is written");
+    Check(!p.path.empty() && !fs::exists(journal::PathFor(p.path), ec), "and no journal is left");
     p.Stop();
 }
 
@@ -451,6 +493,7 @@ int main(int argc, char** argv) {
     if (g == "all" || g == "disk-slow-fits")     { GroupDiskSlowFits();     ran = true; }
     if (g == "all" || g == "disk-slow-overflow") { GroupDiskSlowOverflow(); ran = true; }
     if (g == "all" || g == "quit-mid-run")       { GroupQuitMidRun();       ran = true; }
+    if (g == "all" || g == "quit-while-flushing") { GroupQuitWhileFlushing(); ran = true; }
     if (g == "all" || g == "eaf-drop")           { GroupEafDrop();          ran = true; }
     if (!ran) { printf("unknown group '%s'\n", g.c_str()); return 2; }
     if (g_fail) { printf("fault_injection: %d FAILED\n", g_fail); return 1; }

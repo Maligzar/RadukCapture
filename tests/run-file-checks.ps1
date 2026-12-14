@@ -39,6 +39,11 @@ if ($LASTEXITCODE -ne 0) {
 & $exe $dir
 if ($LASTEXITCODE -ne 0) { Write-Host "[files] write_recordings failed"; exit 1 }
 
+# Roadmap item 1: the next launch finishes the recordings the crash left
+# for it from their journals; the readers below must find them whole.
+& $exe $dir --recover
+if ($LASTEXITCODE -ne 0) { Write-Host "[files] recovery of the crashed recordings failed"; exit 1 }
+
 $py = if (Get-Command python -ErrorAction SilentlyContinue) { "python" } else { "py" }
 & $py (Join-Path $root "tools\check_recordings.py") --manifest $dir --json (Join-Path $dir "results.json")
 exit $LASTEXITCODE
