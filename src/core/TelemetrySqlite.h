@@ -27,6 +27,7 @@
 #include <windows.h>
 
 #include "TelemetryStore.h"
+#include "SerDeleteGuard.h"
 
 namespace raduk::core::telemetry {
 
@@ -45,6 +46,7 @@ extern "C" {
     typedef int  (*fn_backup_step)(sqlite3_backup*, int);
     typedef int  (*fn_backup_finish)(sqlite3_backup*);
 }
+inline constexpr int OPEN_READONLY  = 0x00000001;
 inline constexpr int OPEN_READWRITE = 0x00000002;
 inline constexpr int OPEN_CREATE    = 0x00000004;
 inline constexpr int OPEN_FULLMUTEX = 0x00010000;
@@ -206,5 +208,49 @@ inline bool BackupDatabase(const std::string& dbPath, const std::string& backupD
     if (ec) { why = "rename: " + ec.message(); return false; }
     return true;
 }
+
+// Phase 203.5: a read-only connection for a screen that reads the
+// database (the SER delete screen) while the store's writer thread owns its
+// own. WAL lets the two run side by side; a 5 s busy wait covers a
+// checkpoint. Rows() is a telemetry::Query (core/SerDeleteGuard.h).
+class SqliteReader {
+public:
+    explicit SqliteReader(std::string dbPath) : m_path(std::move(dbPath)) {}
+    ~SqliteReader() { if (m_db) sq::Load().close(m_db); }
+    SqliteReader(const SqliteReader&) = delete;
+    SqliteReader& operator=(const SqliteReader&) = delete;
+
+    bool Open(std::string& why) {
+        if (m_db) return true;
+        sq::Api& a = sq::Load();
+        if (!a.ok) { why = "sqlite3.dll not found beside the exe"; return false; }
+        if (a.open(m_path.c_str(), &m_db, sq::OPEN_READONLY | sq::OPEN_FULLMUTEX, nullptr) != 0) {
+            why = m_db ? a.errmsg(m_db) : "open failed";
+            if (m_db) { a.close(m_db); m_db = nullptr; }
+            return false;
+        }
+        if (a.busy) a.busy(m_db, 5000);
+        return true;
+    }
+    bool Rows(const std::string& sql, telemetry::Rows& out) {
+        out.clear();
+        if (!m_db) return false;
+        char* err = nullptr;
+        const int rc = sq::Load().exec(m_db, sql.c_str(),
+            [](void* p, int n, char** vals, char**) -> int {
+                auto& rows = *static_cast<telemetry::Rows*>(p);
+                rows.emplace_back();
+                for (int i = 0; i < n; ++i) rows.back().push_back(vals[i] ? vals[i] : "");
+                return 0;
+            }, &out, &err);
+        if (err) sq::Load().free_(err);
+        return rc == 0;
+    }
+    Query AsQuery() { return [this](const std::string& sql, telemetry::Rows& out) { return Rows(sql, out); }; }
+
+private:
+    std::string m_path;
+    sq::sqlite3* m_db = nullptr;
+};
 
 } // namespace raduk::core::telemetry
