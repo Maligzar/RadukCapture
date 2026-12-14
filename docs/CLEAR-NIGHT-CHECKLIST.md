@@ -1961,7 +1961,8 @@ the bench already showed, so the night only has to confirm it. The plan is
     say why. If a run you judge good reads poor, or the other way round,
     say which and send `focus_history.jsonl` and the log's `[AF] Run fit`
     lines: the 0.8 threshold was chosen on recorded and synthetic sweeps,
-    not on a night with the 8SE.
+    not on a night with the 8SE. (The owner has seen the window itself on
+    a Windows build, 2026-12-14; what is left is runs from a real night.)
 103. **Yellow where you focused, green where you recorded** (162h, added
     2026-12-13, not yet tested on the gear). With the site set and the
     mount aligned, open the Moon map (`Y`), GOTO a section near the middle
