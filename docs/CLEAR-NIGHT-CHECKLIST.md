@@ -2000,3 +2000,14 @@ the bench already showed, so the night only has to confirm it. The plan is
        `_observation.txt` says `ended = recovered` with the target and
        settings of the run. Send a REPORT with the `[EXIT]` and
        `[RECOVER]` lines.
+105. **Focus and temperature at the top left of the main view** (phase
+    174.7, added 2026-12-14, not yet seen on the gear). After an
+    autofocus run, look at the top left of the preview: (1) FOCUS
+    matches the focuser's position, and the AF line gives the run's age,
+    best position, R² and trusted or POOR, the same as the run panel in
+    `Shift+T`. (2) Half an hour later, "since AF" shows the focuser's
+    temperature change and, once the model is trusted, a step count.
+    (3) The block covers no other label, including the direction rose
+    after a plate solve, at your usual window size and full screen
+    (`F11`). (4) `U` hides it. If anything overlaps or reads wrong,
+    send a screenshot.
