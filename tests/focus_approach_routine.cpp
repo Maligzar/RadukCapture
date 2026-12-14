@@ -31,6 +31,12 @@ static void Check(bool ok, const char* what, const std::string& detail = "") {
 static void Ms(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
 constexpr int kZone = 66;
+// Where REFINE may leave the focuser. It does not move when its estimate of
+// focus is inside half a zone, and on the emulator that estimate has been off
+// by up to 4 steps (40 runs, 2026-12-14), so a correct run can end a few
+// steps past half a zone: master's check failed at 34 against 33. The bound
+// is half a zone plus twice that error.
+constexpr int kLanded = kZone / 2 + 8;
 
 struct Case {
     int focusOffset = 2500;     // true focus, steps from the start
@@ -132,8 +138,8 @@ int main() {
     {
         Case c; c.focusOffset = 2500; c.seed = 1;
         const Run r = Approach(c);
-        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= kZone / 2,
-              "focus 2,500 steps above the start (the final way): ends within half a zone", Say(r));
+        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= kLanded,
+              "focus 2,500 steps above the start (the final way): ends on focus (half a zone and REFINE's error)", Say(r));
         Check(r.ap.ran && r.ap.decision == "handed over" && r.rf.ran && r.rf.start == r.ap.handover,
               "the approach hands over and REFINE starts where it handed over",
               r.ap.decision + ", handover " + std::to_string(r.ap.handover) + ", refine from " + std::to_string(r.rf.start));
@@ -149,13 +155,13 @@ int main() {
     {
         Case c; c.focusOffset = -2500; c.slack = 300; c.seed = 2;
         const Run r = Approach(c);
-        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= kZone / 2,
-              "focus 2,500 steps below, 300 steps of slack: turns round, ends within half a zone", Say(r));
+        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= kLanded,
+              "focus 2,500 steps below, 300 steps of slack: turns round, ends on focus (half a zone and REFINE's error)", Say(r));
     }
     {
         Case c; c.focusOffset = 60; c.seed = 3;
         const Run r = Approach(c);
-        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= kZone / 2,
+        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= kLanded,
               "already near focus: a short look, then REFINE", Say(r));
     }
     {

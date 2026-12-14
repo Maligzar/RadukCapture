@@ -88,7 +88,13 @@ struct Config {
     int    zone = 66;               // the critical focus zone in steps (FocusRefine.h ResolveZone)
     int    firstStepZones = 4;      // the walk's first step
     int    maxStepZones = 16;       // the widest it doubles to
-    double handoverZones = 1.0;     // the fit's 1-sigma must be within this many zones
+    // The fit's 1-sigma must be within this many zones. Half a zone puts
+    // REFINE's reach (two zones and a bit, 133 steps) at four sigma. One
+    // zone (PR 370) put it at two: in 2,000 simulated starts within 300
+    // steps of focus, 27 handovers fell out of reach (3 at half a zone,
+    // with 10 refusals instead of 4), and the emulated routine missed
+    // about once in twenty near focus.
+    double handoverZones = 0.5;
     double minRelChange = 0.03;     // an HFD change under 3% is never counted as a change
     double changeSigmas = 3.0;      // ... nor one under this many standard errors
     // UNVERIFIED(item 108): a peak under 12 of 255 is where a defocused disc at the focus exposure stops giving a usable HFD
