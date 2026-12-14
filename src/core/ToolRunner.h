@@ -3,7 +3,8 @@
 //
 // The owner: everything is launched from RadukCapture.exe, never a separate
 // executable. fits2ser, ser_drop_audit, phemu_lightcurve and focus_replay
-// (stack_replay joined them in 3.3.148, phase 183.0; tier_move in 3.3.168, 183.7; quick_stack, 183.2a)
+// (stack_replay joined them in 3.3.148, phase 183.0; tier_move in 3.3.168, 183.7; quick_stack, 183.2a;
+// stack_compare and stack_harness, 183.3)
 // were each a main() built beside the app; their code is here unchanged
 // except that output goes to a string rather than the console, so the app's
 // TOOLS window (gui/ToolsWindow.h) runs them and shows what they say.
@@ -18,13 +19,16 @@
 #include "core/MoonPhotometry.h"
 #include "core/SerReader.h"
 #include "core/QuickStack.h"
+#include "core/StackHarness.h"
 #include "core/StackReplay.h"
 #include "core/TierMover.h"
 
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -194,6 +198,100 @@ inline int RunQuickStack(const std::vector<std::string>& args, ToolOut& o) {
         o.put("  wrote %s (16-bit, unsharpened), and .csv, .ppm beside it\n", fits.c_str());
     }
     return 0;
+}
+
+// ── stack_compare and stack_harness (phase 183.3) ──
+// QUICK STACK against AutoStakkert on the same recording (StackHarness.h).
+// Running AutoStakkert needs Windows: the app sets this hook before a
+// tool runs (main.cpp). Empty, the harness uses only output already there.
+inline std::function<bool(const std::string& ser, std::string& err)>& AutoStakkertHook() {
+    static std::function<bool(const std::string&, std::string&)> h;
+    return h;
+}
+
+inline int RunStackCompare(const std::vector<std::string>& args, ToolOut& o) {
+    namespace sh = raduk::core::stackharness;
+    const char* usage = "usage: stack_compare <file.ser> [--as <AutoStakkert image>] [--percent P] [--no-files] [--no-autostakkert]\n";
+    std::string ser, asImage;
+    double percent = 25.0;
+    bool files = true, runAs = true;
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--as" || a == "--percent") {
+            if (i + 1 >= args.size()) { o.put("%s needs a value\n", a.c_str()); return 2; }
+            if (a == "--as") asImage = args[++i]; else percent = std::atof(args[++i].c_str());
+        }
+        else if (a == "--no-files") files = false;
+        else if (a == "--no-autostakkert") runAs = false;
+        else if (!a.empty() && a[0] == '-') { o.put("unknown option %s\n%s", a.c_str(), usage); return 2; }
+        else ser = a;
+    }
+    if (ser.empty()) { o.put("%s", usage); return 2; }
+    if (!(percent >= 1.0 && percent <= 100.0)) { o.put("--percent: 1 to 100\n"); return 2; }
+    sh::Hooks hk;
+    if (runAs) hk.runAutoStakkert = AutoStakkertHook();
+    hk.log = [&](const std::string& s) { o.put("  %s\n", s.c_str()); };
+    const sh::RunRow row = sh::RunOne(ser, "", percent, asImage, files, hk);
+    o.put("stack_compare %s\n", ser.c_str());
+    if (!row.asImage.empty()) o.put("  AutoStakkert: %s%s\n", row.asImage.c_str(), row.ranAs ? " (run now)" : "");
+    if (row.frames) o.put("  QUICK STACK best %d%%: %d of %d frames\n", row.percent, row.used, row.frames);
+    if (!row.error.empty() && !row.cmp.ok && row.cmp.error.empty()) { o.put("  failed: %s\n", row.error.c_str()); return 1; }
+    o.text += sh::Text(row.cmp);
+    if (files && row.cmp.ok) o.put("  wrote %s_harness.txt and .ppm (QUICK STACK left, AutoStakkert right)\n", raduk::core::quickstack::BaseOf(ser).c_str());
+    return row.cmp.ok ? 0 : 1;
+}
+
+inline int RunStackHarness(const std::vector<std::string>& args, ToolOut& o) {
+    namespace sh = raduk::core::stackharness;
+    const char* usage = "usage: stack_harness <captures folder> [more folders] [--only <text>] [--no-files] [--no-autostakkert]\n";
+    std::vector<std::string> roots;
+    std::string only;
+    bool files = true, runAs = true;
+    for (size_t i = 0; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--only") {
+            if (i + 1 >= args.size()) { o.put("--only needs a value\n"); return 2; }
+            only = args[++i];
+        }
+        else if (a == "--no-files") files = false;
+        else if (a == "--no-autostakkert") runAs = false;
+        else if (!a.empty() && a[0] == '-') { o.put("unknown option %s\n%s", a.c_str(), usage); return 2; }
+        else roots.push_back(a);
+    }
+    if (roots.empty()) { o.put("%s", usage); return 2; }
+    sh::Hooks hk;
+    if (runAs) hk.runAutoStakkert = AutoStakkertHook();
+    hk.log = [&](const std::string& s) { o.put("  %s\n", s.c_str()); };
+    o.put("stack_harness: the fixed test set (Phase183-Plan-Stacking.md), QUICK STACK against AutoStakkert\n");
+    std::vector<sh::RunRow> rows;
+    for (const auto& e : sh::FixedSet()) {
+        if (!only.empty() && std::string(e.file).find(only) == std::string::npos) continue;
+        const std::string path = sh::FindRecording(roots, e.file);
+        o.put("\n%s: %s\n", e.target, e.file);
+        if (path.empty()) {
+            sh::RunRow row;
+            row.ser = e.file; row.target = e.target; row.error = "not found under the folders given";
+            o.put("  not found under the folders given\n");
+            rows.push_back(row);
+            continue;
+        }
+        sh::RunRow row = sh::RunOne(path, e.target, 25.0, "", files, hk);
+        if (!row.asImage.empty()) o.put("  AutoStakkert: %s%s\n", row.asImage.c_str(), row.ranAs ? " (run now)" : "");
+        if (row.frames) o.put("  QUICK STACK best %d%%: %d of %d frames\n", row.percent, row.used, row.frames);
+        if (row.cmp.ok || !row.cmp.error.empty()) o.text += sh::Text(row.cmp);
+        else o.put("  not compared: %s\n", row.error.c_str());
+        rows.push_back(row);
+    }
+    o.put("\n%s\n", sh::GateText(rows).c_str());
+    if (files) {
+        const std::string csv = (std::filesystem::path(roots.front()) / ("stack-harness-" + sh::StampNow() + ".csv")).string();
+        std::ofstream f(csv);
+        if (f << sh::Csv(rows)) o.put("results: %s\n", csv.c_str());
+        else o.put("could not write %s\n", csv.c_str());
+    }
+    int compared = 0;
+    for (const auto& r : rows) compared += r.cmp.ok ? 1 : 0;
+    return compared > 0 ? 0 : 1;
 }
 
 // ── tier_move (phase 183.7) ──

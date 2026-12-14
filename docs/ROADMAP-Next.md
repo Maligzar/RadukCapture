@@ -1572,7 +1572,10 @@ evidence ahead of new features:
    stacking harness against AutoStakkert, then release 3.4. **MVP2 built
    2026-12-14 as phase 198.5** (Shift+click AUTO FOCUS), bench and
    emulator only, not yet sky tested (clear-night item 108, which can go
-   on item 3's night). Galilean mutual
+   on item 3's night). **183.3's harness built 2026-12-14**, bench only:
+   `--tool stack_harness` on the fixed test set needs StarMachine and
+   AutoStakkert (clear-night item 109, indoors), and its result is Gate
+   G1. Galilean mutual
    events (141) are bound to the 2026-27 season and may need to jump the
    queue. The 2026-12-10 proposal also listed 196's next stages here; the
    owner's adopted order does not name them, so they are not queued until

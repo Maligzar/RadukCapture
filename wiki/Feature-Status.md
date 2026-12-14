@@ -43,7 +43,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 186 | Retro-record: the last minutes kept in RAM | Emulator-tested |  | gated 1, written 1 |
 | 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested |  | gated 1, written 1 |
 | 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested |  | gated 3 |
-| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested |  | gated 3, written 4 |
+| 183 | Stacking: the live stack finished, QUICK STACK, then multi-point | Emulator-tested | NEW | gated 4, written 4 |
 | 181 | A tooltip on every control, from the Help | Emulator-tested |  | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
 | 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested |  | gated 1, written 5 |
