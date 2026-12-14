@@ -261,7 +261,7 @@ PC, and only the finished 10–50 MB stack transfers.
 - From Elminster, which never writes the database: `--scan E:\captures --export ser_records.jsonl`, then on StarMachine `--load ser_records.jsonl`
 - Which SERs could go: `--safe-to-delete --why`. It never deletes anything.
 - A best-frames clip of each SER, so a deleted SER can still be restacked: `--keep-clips S:\SerClips` writes the 200 sharpest frames, cropped round the planet, as a small SER with its sha256 recorded. A SER without its clip is never listed as safe.
-- The app has the same guard (phase 203.5): it deletes a SER only if it is still cleared at that moment, to the Recycle Bin, and records the delete in `telemetry.db` (`run.raw_deleted`, a `deleted` tag); a drive with no Recycle Bin needs your word for a permanent delete. The screen that lists and deletes them comes next.
+- The app has the same guard (phase 203.5): it deletes a SER only if it is still cleared at that moment, to the Recycle Bin, and records the delete in `telemetry.db` (`run.raw_deleted`, a `deleted` tag); a drive with no Recycle Bin needs your word for a permanent delete. In the app: TOOLS > DELETE SERS... lists what is cleared and deletes it after you confirm.
 - SERs the database never saw (the portable E: drive): `--scan E:\ --all`. Stacks found beside each SER are linked.
 - Golden SERs (a flash, a satellite or airplane crossing, a Red Spot with a moon transit in the best seeing): `--find-golden` marks candidates, `--review` lists them, `--golden RUN` or `--not-golden RUN` decides, and `--archive S:\GoldenArchive` copies the golden ones, hash-checked. A candidate, or a golden SER not yet archived, is never listed as safe.
 
