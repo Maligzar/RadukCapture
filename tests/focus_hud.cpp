@@ -44,9 +44,9 @@ int main() {
         CHECK(Has(r.lines[1].text, L"AF 42 min ago") && Has(r.lines[1].text, L"best 168880") &&
               Has(r.lines[1].text, L"R² 0.98") && Has(r.lines[1].text, L"trusted"));
         CHECK(r.lines[1].tone == focushud::Tone::Text);
-        CHECK(Has(r.lines[2].text, L"since AF -1.0°C (-1.8°F), about +120 steps"));
-        CHECK(Has(r.lines[3].text, L"Focuser 9°C 48°F") && Has(r.lines[3].text, L"Air 7.0°C") &&
-              Has(r.lines[3].text, L"Tube-air +2.0°C (+3.6°F)"));
+        CHECK(Has(r.lines[2].text, L"since AF -1.8°F, about +120 steps"));
+        CHECK(Has(r.lines[3].text, L"Focuser 48°F") && Has(r.lines[3].text, L"Air 44.6°F") &&
+              Has(r.lines[3].text, L"Tube-air +3.6°F"));
         for (const auto& l : r.lines) CHECK(!l.shortText.empty() && l.shortText.size() <= l.text.size());
         std::printf("  HUD:\n");
         for (const auto& l : r.lines) std::printf("    %ls\n", l.text.c_str());
@@ -69,7 +69,7 @@ int main() {
     CHECK(r.lines.size() == 3);   // no "since AF" line
     focusenv::Marker m; m.unixMs = (t0 - 600) * 1000; m.focC = 9.0; h.Mark(m);
     r = focushud::Build(h, &fit, &old, t0, "");
-    CHECK(r.lines.size() == 4 && Has(r.lines[2].text, L"since AF +0.0°C") && Has(r.lines[1].text, L"20.0 h ago"));
+    CHECK(r.lines.size() == 4 && Has(r.lines[2].text, L"since AF +0.0°F") && Has(r.lines[1].text, L"20.0 h ago"));
 
     // 6. Dew risk turns the temperature line amber and says so.
     r = focushud::Build(h, &fit, &good, t0, "elevated");
@@ -144,13 +144,16 @@ int main() {
         CHECK(focushud::SpanText(g.spanMs) == L"last 15 min");
     }
 
-    // 11. The pair of units reads as one number, and never "-0".
-    CHECK(focusenv::DeltaCF(0.04) == L"+0.0°C (+0.0°F)");
-    CHECK(focusenv::DeltaCF(-0.04) == L"+0.0°C (+0.0°F)");
-    CHECK(focusenv::DeltaCF(0.06) == L"+0.1°C (+0.2°F)");
-    CHECK(focusenv::DeltaCF(8.85) == L"+8.9°C (+16.0°F)" || focusenv::DeltaCF(8.85) == L"+8.8°C (+15.8°F)");
-    CHECK(focusenv::DeltaCF(-1.0) == L"-1.0°C (-1.8°F)");
-    CHECK(focusenv::RateCF(-0.02) == L"+0.0°C/h (+0.0°F/h)");
+    // 11. A change reads as one number in the chosen unit, and never "-0".
+    {
+        using raduk::core::TempDelta; using raduk::core::TempRate; using raduk::core::TempUnit;
+        CHECK(TempDelta(0.04, 1, TempUnit::C) == L"+0.0°C");
+        CHECK(TempDelta(-0.04, 1, TempUnit::C) == L"+0.0°C");
+        CHECK(TempDelta(-0.02, 1, TempUnit::F) == L"+0.0°F");
+        CHECK(TempDelta(0.1, 1, TempUnit::F) == L"+0.2°F");
+        CHECK(TempDelta(-1.0, 1, TempUnit::C) == L"-1.0°C" && TempDelta(-1.0, 1, TempUnit::F) == L"-1.8°F");
+        CHECK(TempRate(-0.02, 1, TempUnit::C) == L"+0.0°C/h");
+    }
     CHECK(focusenv::StepsText(0.0) == L"0 steps" && focusenv::StepsText(-33) == L"-33 steps");
 
     // 12. A focuser 0.04 C off its autofocus reading, a steep model: the
@@ -169,7 +172,7 @@ int main() {
             e.Push(s);
             const auto hud = focushud::Build(e, &steep, nullptr, tick / 1000, "");
             const std::wstring head = focusenv::HeaderFocus(e, &steep);
-            const wchar_t* want = off < 0.05 ? L"+0.0°C (+0.0°F), about 0 steps" : L"+0.1°C (+0.2°F), about -70 steps";
+            const wchar_t* want = off < 0.05 ? L"+0.0°F, about 0 steps" : L"+0.2°F, about -70 steps";
             bool hudHas = false;
             for (const auto& l : hud.lines) hudHas = hudHas || Has(l.text, want);
             CHECK(hudHas);
@@ -189,10 +192,10 @@ int main() {
         afrun::Run recent = RunAt(now - 3600, "good", 0.95);   // focC 10.0
         const double base = focushud::RunBaseC(&recent, now);
         CHECK(base == 10.0);
-        CHECK(Has(focusenv::HeaderFocus(e, &f, base), L"Since autofocus -1.0°C (-1.8°F), about +120 steps"));
+        CHECK(Has(focusenv::HeaderFocus(e, &f, base), L"Since autofocus -1.8°F, about +120 steps"));
         const auto hud = focushud::Build(e, &f, &recent, now, "");
         bool hudHas = false;
-        for (const auto& l : hud.lines) hudHas = hudHas || Has(l.text, L"since AF -1.0°C (-1.8°F), about +120 steps");
+        for (const auto& l : hud.lines) hudHas = hudHas || Has(l.text, L"since AF -1.8°F, about +120 steps");
         CHECK(hudHas);
         afrun::Run stale = RunAt(now - 13 * 3600, "good", 0.95);
         CHECK(!std::isfinite(focushud::RunBaseC(&stale, now)));

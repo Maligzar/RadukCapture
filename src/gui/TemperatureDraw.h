@@ -115,14 +115,16 @@ inline void Draw(ID2D1RenderTarget* rt, IDWriteTextFormat* font,
 
     font->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
     if (br.dim) {
-        swprintf(buf, 64, L"%.0f-%.0f\u00B0C", tMin, tMin + tRange);
+        const raduk::core::TempUnit u = raduk::core::CurrentTempUnit();   // the Settings choice
+        swprintf(buf, 64, L"%.0f-%.0f%ls", raduk::core::TempIn(tMin, u), raduk::core::TempIn(tMin + tRange, u),
+                 raduk::core::TempUnitSymbol(u));
         rt->DrawText(buf, (UINT32)wcslen(buf), font,
                      D2D1::RectF(x, labY, x + fs * 7.0f, labY + labelH), br.dim);
     }
     if (br.cam) {
         (void)camNow; (void)focNow;   // shown in the status bar now
         // 2026-11-24: a key, not a readout. The values are in the status
-        // bar (both units); repeated here they ran into each other.
+        // bar; repeated here they ran into each other.
         rt->DrawText(L"CAM", 3, font,
                      D2D1::RectF(x + w - fs * 7.0f, labY, x + w - fs * 3.6f, labY + labelH), br.cam,
                      D2D1_DRAW_TEXT_OPTIONS_CLIP);

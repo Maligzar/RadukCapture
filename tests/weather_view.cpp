@@ -54,7 +54,14 @@ int main() {
         w.pressureMslHpa = 1016; w.dewRisk = "elevated"; w.seeing7Timer = 3; w.verdict = "GO"; w.imagingScore = 82;
         const auto v = BuildWeatherView(w, wx::WeatherMode::Internal, false, 1000 + 7 * 60);
         Check(v.headline == "WEATHER: GO" && ToneOf(v, "Imaging score 82") == ViewLine::Tone::Good, "the verdict, in its tone");
-        Check(v.Has("Temperature  50 F (10.0 C)") && v.Has("Dew point    28 F (-2.5 C)"), "temperatures in F with C beside");
+        // 2026-12-15: one unit, chosen in Settings; Fahrenheit unless he picks Celsius.
+        Check(v.Has("Temperature  50 F") && v.Has("Dew point    28 F") && !v.Has("(10.0 C)"),
+              "temperatures in Fahrenheit by default, with no Celsius beside them");
+        raduk::core::SetTempUnit(raduk::core::TempUnit::C);
+        const auto vc = BuildWeatherView(w, wx::WeatherMode::Internal, false, 1000 + 7 * 60);
+        raduk::core::SetTempUnit(raduk::core::TempUnit::F);
+        Check(vc.Has("Temperature  10.0 C") && vc.Has("Dew point    -2.5 C") && !vc.Has(" F"),
+              "Celsius chosen: Celsius alone");
         Check(v.Has("Wind         10 mph (4.5 m/s)"), "wind in mph with m/s beside");
         Check(v.Has("Gusts        --"), "a value not given is --, never a guess");
         Check(v.Has("Cloud        12%") && v.Has("Humidity     40%") && v.Has("Pressure     1016 hPa"), "cloud, humidity, pressure");

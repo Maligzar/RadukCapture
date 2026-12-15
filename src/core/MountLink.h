@@ -69,14 +69,15 @@ public:
         return Edge::Restored;
     }
 
-    // The poll's position read got no reply.
+    // The poll's position read got no reply, or one that was not a
+    // position (phase 157.0: a garbled reply counts the same).
     Edge PollFailed(long long nowMs) {
         std::lock_guard<std::mutex> lk(m_mutex);
         (void)nowMs;
         if (++m_fails < kFailLimit || m_lost) return Edge::None;
         m_lost = true;
         char b[96];
-        std::snprintf(b, sizeof(b), "no answer to %d position reads in a row", m_fails);
+        std::snprintf(b, sizeof(b), "no usable answer to %d position reads in a row", m_fails);
         m_why = b;
         return Edge::Lost;
     }

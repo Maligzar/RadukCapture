@@ -740,18 +740,26 @@ void CaptureManager::WriterLoop() {
             if (t >= m_slowStartSec && (m_slowDurSec < 0.0 || t < m_slowStartSec + m_slowDurSec))
                 Sleep((DWORD)slowMs);
         }
+        // Debt C7 (2026-12-15): Pop() hands the slot back to the capture
+        // thread, which may refill it at once. Everything read from the
+        // slot after the write is copied here first; until now the byte
+        // count and the drop ledger read it after Pop, so they could take
+        // the next frame's size and stamp when the disk was the bottleneck.
+        const size_t   slotBytes = slot->dataSize;
+        const auto     slotStamp = slot->timestampUs;
         const auto tw0 = std::chrono::steady_clock::now();
-        bool ok = m_writer->WriteFrame(slot->data, slot->dataSize,
-                                      slot->timestampUs, realSharp);
+        bool ok = m_writer->WriteFrame(slot->data, slotBytes,
+                                      slotStamp, realSharp);
         // 2026-11-22: the disk's own speed, from the time spent writing.
-        m_speed.Add((double)slot->dataSize,
+        m_speed.Add((double)slotBytes,
                     std::chrono::duration<double>(std::chrono::steady_clock::now() - tw0).count());
         m_writeBuffer.Pop();
+        slot = nullptr;   // the capture thread owns it again
 
         if (ok) {
             m_status.framesRecorded.fetch_add(1);
-            m_status.bytesWritten.fetch_add(slot->dataSize);
-            m_ledger.OnWritten(slot->timestampUs);   // phase 146.0
+            m_status.bytesWritten.fetch_add(slotBytes);
+            m_ledger.OnWritten(slotStamp);   // phase 146.0
         } else {
             // Phase 135.1: raise the flag before leaving, so the capture
             // thread stops submitting and the render loop ends the run.

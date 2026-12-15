@@ -10,6 +10,7 @@
 #include "CoreLog.h"
 #include "RigConfig.h"
 #include "TelemetryRecords.h"   // phase 196.1: mount commands
+#include "NexStarReply.h"       // phase 157.0: garbled replies refused
 #include <chrono>
 #include <ctime>
 #include <cstdio>
@@ -387,12 +388,14 @@ bool NexStarMount::GetAltAz(double& altDegrees, double& azDegrees) {
     char resp[20] = {};
     int len = 0;
     if (!SendCommand("z", 1, resp, 18, len)) return false;
-    if (len < 17) return false;
-    char azHex[9] = {}, altHex[9] = {};
-    memcpy(azHex,  resp,     8);
-    memcpy(altHex, resp + 9, 8);
-    azDegrees  = DecodePosition(azHex)  * 360.0;
-    altDegrees = DecodePosition(altHex) * 360.0;
+    // Phase 157.0: a garbled reply is refused, never read as a position.
+    double azFrac = 0.0, altFrac = 0.0;
+    if (!ParseNexStarPositionPair(resp, len, azFrac, altFrac)) {
+        CoreLog("[NexStarMount] Alt-az read: garbled reply (%d bytes), refused\n", len);
+        return false;
+    }
+    azDegrees  = azFrac  * 360.0;
+    altDegrees = altFrac * 360.0;
     if (altDegrees > 180.0) altDegrees -= 360.0;
     return true;
 }
@@ -1058,12 +1061,6 @@ void NexStarMount::EncodePosition(double fraction, char* out) {
     sprintf(out, "%08X", val);
 }
 
-double NexStarMount::DecodePosition(const char* hex) {
-    uint32_t val = 0;
-    sscanf(hex, "%8X", &val);
-    return static_cast<double>(val) / 4294967296.0;
-}
-
 // ── Guide pulses (Phase 5 fallback path) ──────────────────────
 // The NexStar 'P' passthrough has no portable timed-pulse form: the AUX
 // guide command (msgId 0x26) only exists on newer MC firmware, and the
@@ -1180,15 +1177,19 @@ void NexStarMount::PollLoop() {
         }
 
         // Debt S5: the poll's position read is what judges the link.
-        if (ok && len >= 17) NoteGoodReply();
+        // Phase 157.0: a garbled reply counts as a miss, like no reply at
+        // all, and is never cached as a position. The next poll is the
+        // retry; three misses in a row lock moves (MountLink.h).
+        double raFrac = 0.0, decFrac = 0.0;
+        const bool parsed = ok && ParseNexStarPositionPair(resp, len, raFrac, decFrac);
+        if (ok && !parsed)
+            CoreLog("[NexStarMount] Position read: garbled reply (%d bytes), refused\n", len);
+        if (parsed) NoteGoodReply();
         else NoteLinkEdge(m_link.PollFailed(SteadyMs()));
 
-        if (ok && len >= 17) {
-            char raHex[9] = {}, decHex[9] = {};
-            memcpy(raHex, resp, 8);
-            memcpy(decHex, resp + 9, 8);
-            double ra  = DecodePosition(raHex) * 24.0;
-            double dec = DecodePosition(decHex) * 360.0;
+        if (parsed) {
+            double ra  = raFrac * 24.0;
+            double dec = decFrac * 360.0;
             if (dec > 180.0) dec -= 360.0;
 
             // Read tracking mode.
@@ -1262,7 +1263,7 @@ void NexStarMount::PollLoop() {
             m_cacheValid     = true;
             consecutiveFailures = 0;
         }
-        if (ok && len >= 17) {
+        if (parsed) {
             // Alignment rarely changes; one 'J' a cycle keeps the cached
             // answer honest without the UI ever asking. Outside the
             // cache lock above, so the two mutexes are never nested.
@@ -1271,7 +1272,10 @@ void NexStarMount::PollLoop() {
             if (answered) m_alignedCache.store(aligned);
         } else {
             consecutiveFailures++;
-            if (consecutiveFailures == 1)
+            // Phase 157.0: only after a good position read. A 'J' answered
+            // between garbled ones counted as a good reply and reset the
+            // link watch every cycle, so garbage never locked moves.
+            if (consecutiveFailures == 1 && !ok)
                 CoreLog("[NexStarMount] Poll: no response from HC (mount off or busy)\n");
             else if (consecutiveFailures % 15 == 0)
                 CoreLog("[NexStarMount] Poll: still no response (%d failures)\n",

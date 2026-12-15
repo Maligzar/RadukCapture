@@ -33,6 +33,7 @@
 #include <string>
 
 #include "SkyWeatherClient.h"
+#include "TempText.h"   // 2026-12-15: the AIR value in the unit chosen in Settings
 #include "../net/LeobenWeather.h"
 
 namespace raduk::core::sky {
@@ -171,7 +172,8 @@ inline std::string FmtOpt(Opt v, const char* fmt, const char* none = "?") {
 }
 
 // The status window's WX row: the bar text and the AIR value. Miles per
-// hour and Fahrenheit, as the row always showed.
+// hour, and the air in the unit chosen in Settings (2026-12-15; it was
+// always Fahrenheit).
 struct StatusRowText { std::string bar, air; };
 inline StatusRowText StatusRow(const SiteWeather& w, int64_t now) {
     StatusRowText t;
@@ -183,13 +185,12 @@ inline StatusRowText StatusRow(const SiteWeather& w, int64_t now) {
     }
     const int age = (int)((now - w.fetchedUnix) / 60);
     const Opt windMph = w.windMs ? Opt(*w.windMs / kMphToMs) : std::nullopt;
-    const Opt tempF = w.tempC ? Opt(*w.tempC * 9.0 / 5.0 + 32.0) : std::nullopt;
     t.bar = (w.verdict.empty() ? std::string("--") : w.verdict) +
             "  cloud " + FmtOpt(w.cloudPct, "%.0f%%") +
             "  wind " + FmtOpt(windMph, "%.0f mph") +
             "  dew " + (w.dewRisk.empty() ? "?" : w.dewRisk) +
             "  " + std::to_string(age) + " min, " + w.source;
-    t.air = FmtOpt(tempF, "%.0fF", "--");
+    t.air = w.tempC ? TempPlain(*w.tempC, 0, CurrentTempUnit(), "") : std::string("--");
     return t;
 }
 

@@ -218,8 +218,8 @@ public:
             f.push_back({ buf, m_eafMoving ? m_amberBrush : m_textBrush, 4, false, Tooltips::TipKey("status.focuser") });
         }
         {
-            std::wstring t = L"CAM " + raduk::core::TempCFShort(m_sensorTemp);
-            if (m_eafPos >= 0) t += L"   FOC " + raduk::core::TempCFShort(m_eafTemp);
+            std::wstring t = L"CAM " + raduk::core::Temp(m_sensorTemp);   // 2026-12-15: the unit in Settings
+            if (m_eafPos >= 0) t += L"   FOC " + raduk::core::Temp(m_eafTemp);
             f.push_back({ t, m_dimBrush, 5, false, Tooltips::TipKey("status.temps") });
         }
         f.push_back({ raduk::core::ClockLine(), m_textBrush, 2, true, Tooltips::TipKey("status.clock") });

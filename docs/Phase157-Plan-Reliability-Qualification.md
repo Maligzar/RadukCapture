@@ -82,10 +82,15 @@ These are left to the phases that own them, not duplicated here:
   - `src/core/SlewWatch.h` (pure, tested by `tests/slew_watch.cpp`) gives the panel a 180 s limit, tagged UNVERIFIED against item 53. Past it, the mount is stopped, the panel says so, and acquisition does not start.
   - A survey slew that does not finish ends the survey with the mount stopped.
   - The fault test's `slew-stuck` group drives the watch against the stuck emulated mount.
-- **Not injected yet:**
+- **Not injected yet** (as written 2026-11-14; see the update below):
   - a mount that stops answering, which needs the real NexStar transport's timeouts and has no comms layer in the emulator to fake;
   - a disk filling, already covered by `tests/capture_write_fail.cpp` through its seams;
   - Leoben dropping off.
+- **Update 2026-12-15 (157.0f, release 3.4 prep): every row of the table now has a check.**
+  - A mount that stops answering: debt S5 (#354) gave the real NexStar driver a test port, and `tests/mount_link.cpp` sections 2 to 5 pull the cable on it: the link is called lost within three polls, a running jog is stopped, and every move is refused until the mount answers and STOP is pressed.
+  - A reply lost or garbled: **157.0f**. Found by reading the poll: any 17 characters ending in `#` were taken as RA and Dec, `sscanf("%8X")` read non-hex as 0, and the reply counted as a good answer. Now `core/NexStarReply.h` takes exactly `XXXXXXXX,XXXXXXXX#` and nothing else, for the poll and the alt-az read. A garbled read is counted as a miss: the next poll (every 4 s) is the retry, and three in a row lock moves as silence does. Found on the way: the alignment query ran after every read, good or bad, and its own good answer reset the count, so garbage could never lock moves. It now runs only after a good read. Gated by `mount_link` sections 8 (the parser) and 9 (the driver over a port that answers garbage). The plan's "retried once" reads as: the next poll retries; no move is ever started from a bad read.
+  - The disk filling: `tests/capture_write_fail.cpp` (135.1).
+  - Leoben dropping off: `tests/site_weather.cpp` (165.2). A Leoben reading past its age is "last reading is stale" with no values, never clear, and in `both` the internal fetch stands in. Not driven mid-run by `fault_injection`; the weather is read, never waited on.
 
 ## 157.1 and 157.2, as built (2026-11-15, 3.3.19)
 - **157.2, on CI** (`tests/run-file-checks.ps1`, after the bench tests):
