@@ -10,6 +10,7 @@
 //    app_headless connect    the camera opens and frames reach the analyzer
 //    app_headless focus      autofocus, fed through AppCore, finds focus
 //    app_headless record     60 frames to SER, the record beside it, no drops
+//    app_headless sink       the frame sink is swapped safely while frames flow
 //
 //  Real time for now (about a minute a group): the core's clock reaches
 //  each subsystem as its controller is extracted (153.1 on), and the run
@@ -220,6 +221,40 @@ static void GroupRecord() {
     fs::remove_all(dir, ec);
 }
 
+// Debt C3 (2026-12-15): the frame sink may be swapped while frames flow,
+// and once SetFrameSink returns the old sink is not running and is never
+// called again, so what it captured by reference may go. A sink that
+// takes 40 ms makes the overlap certain: before the fix, clearing it
+// returned while the call was still inside.
+static void GroupSink() {
+    printf("sink: the frame sink can be cleared while the camera runs\n");
+    AppCore core; RecordingUiSink ui; core.SetUi(&ui);
+    Check(StartPipeline(core), "the pipeline starts");
+    std::atomic<int>  calls{0};
+    std::atomic<bool> inside{false};
+    core.capture.SetFrameSink([&](const FrameSlot*) {
+        inside.store(true);
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        calls.fetch_add(1);
+        inside.store(false);
+    });
+    const auto t0 = std::chrono::steady_clock::now();
+    while (!(calls.load() >= 2 && inside.load()) &&
+           std::chrono::steady_clock::now() - t0 < std::chrono::seconds(15))
+        std::this_thread::yield();
+    const bool wasInside = inside.load();
+    Check(calls.load() >= 2 && wasInside, "frames reach a sink installed after Start",
+          std::to_string(calls.load()) + " calls");
+    core.capture.SetFrameSink(nullptr);
+    Check(!inside.load(), "clearing it waits for the call already inside");
+    const int after = calls.load();
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    Check(calls.load() == after, "and the old sink is never called again",
+          std::to_string(calls.load() - after) + " late calls");
+    Check(core.capture.IsRunning(), "while the camera keeps running");
+    StopPipeline(core);
+}
+
 int main(int argc, char** argv) {
     _putenv("RADUK_EMU_NEXSTAR=1");
     const std::string g = argc > 1 ? argv[1] : "all";
@@ -228,7 +263,8 @@ int main(int argc, char** argv) {
     if (g == "all" || g == "connect") { GroupConnect(); ran = true; }
     if (g == "all" || g == "focus")   { GroupFocus();   ran = true; }
     if (g == "all" || g == "record")  { GroupRecord();  ran = true; }
-    if (!ran) { printf("unknown group '%s': connect, focus, record or all\n", g.c_str()); return 2; }
+    if (g == "all" || g == "sink")    { GroupSink();    ran = true; }
+    if (!ran) { printf("unknown group '%s': connect, focus, record, sink or all\n", g.c_str()); return 2; }
     if (g_fail) { printf("app_headless: %d FAILED\n", g_fail); return 1; }
     printf("app_headless: all passed\n");
     return 0;

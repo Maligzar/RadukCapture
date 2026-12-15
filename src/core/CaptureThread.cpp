@@ -175,7 +175,11 @@ void CaptureThread::Run() {
             // per pass, which is right for a preview and wrong for a
             // recording -- it capped recorded fps at the loop rate and
             // silently dropped everything in between.
-            if (m_frameSink) m_frameSink(slot);
+            {
+                // Debt C3: uncontended except while SetFrameSink swaps.
+                std::lock_guard<std::mutex> lk(m_sinkMutex);
+                if (m_frameSink) m_frameSink(slot);
+            }
 
             // Commit the frame to the ring buffer
             m_ringBuffer->CommitWrite(slot);
