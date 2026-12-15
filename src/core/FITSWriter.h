@@ -25,6 +25,7 @@
 
 #include "CaptureWriter.h"
 #include "FITSFormat.h"
+#include "FileTail.h"
 
 namespace raduk::core {
 
@@ -43,10 +44,14 @@ public:
     bool Open(const std::string& path, int width, int height,
               int bitDepth, bool bayerRGGB) override;
 
-    // Refuses a frame of the wrong size. A SER tolerates one until
-    // something reads it; here NAXIS would describe a different file.
+    // Refuses a frame of the wrong size: NAXIS would describe a different
+    // file (SERWriter refuses one too since debt C5). A write that comes
+    // up short is cut back to the last whole frame (debt C5).
     bool WriteFrame(const uint8_t* data, size_t sizeBytes,
                     uint64_t timestampUs, float sharpness = 0.0f) override;
+
+    // Tests only: replaces fwrite for frame pixels (see SERWriter).
+    void SetFrameWriteForTest(FrameWriteFn fn) { m_frameWrite = std::move(fn); }
 
     bool Close() override;
 
@@ -65,6 +70,9 @@ private:
     FILE*                 m_file = nullptr;
     std::string           m_path;
     size_t                m_frameBytes    = 0;
+    int64_t               m_goodEnd       = 0;       // debt C5: header plus whole frames
+    bool                  m_tailBad       = false;
+    FrameWriteFn          m_frameWrite;              // tests only
     uint32_t              m_framesWritten = 0;
     uint64_t              m_lastPatchUs   = 0;       // phase 135.2
     bool                  m_patchedOnce   = false;
