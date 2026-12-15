@@ -233,10 +233,15 @@ int main() {
         a.unixMs = 600000; a.focC = 9.0; hh.Push(a);
         const std::wstring air = fe::HeaderAir(hh.Now(), {"internal", 240, ""});
         const std::wstring foc = fe::HeaderFocus(hh, &mf);
-        CHECK(air.find(L"Tube-air +0.5") != std::wstring::npos && air.find(L"internal, 4 min") != std::wstring::npos);
+        CHECK(air.find(L"Tube-air +0.9°F") != std::wstring::npos && air.find(L"internal, 4 min") != std::wstring::npos);
         CHECK(air.find(L"RH 64%") != std::wstring::npos && air.find(L"°F") != std::wstring::npos);
-        CHECK(foc.find(L"Since autofocus -1.0") != std::wstring::npos && foc.find(L"+100 steps") != std::wstring::npos);
+        CHECK(foc.find(L"Since autofocus -1.8°F") != std::wstring::npos && foc.find(L"+100 steps") != std::wstring::npos);
         CHECK(foc.find(L"not trusted") == std::wstring::npos);   // mf is confident
+        raduk::core::SetTempUnit(raduk::core::TempUnit::C);     // the Settings choice
+        CHECK(fe::HeaderAir(hh.Now(), {"internal", 240, ""}).find(L"Tube-air +0.5°C") != std::wstring::npos);
+        CHECK(fe::HeaderFocus(hh, &mf).find(L"Since autofocus -1.0°C") != std::wstring::npos);
+        CHECK(fe::HeaderAir(hh.Now(), {"internal", 240, ""}).find(L"°F") == std::wstring::npos);
+        raduk::core::SetTempUnit(raduk::core::TempUnit::F);
         std::vector<Point> onePts;                // the first night alone: a slope, not trusted
         for (const auto& p : mp) if (p.night == mp.front().night) onePts.push_back(p);
         const Fit oneFit = FitPoints(KeyOf("Mars", "UV/IR cut"), onePts);

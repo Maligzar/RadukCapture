@@ -23,7 +23,8 @@
 //
 //  The sensor is not the mirror. The EAF reads the air at the back of the
 //  tube, in whole degrees, and the mirror follows the air some time later.
-//  So the window shows the focuser's trend (C per hour) and how far the
+//  So the window shows the focuser's trend (degrees per hour, in the unit
+//  chosen in Settings) and how far the
 //  tube is from the air: a tube still well above the air, or a fast
 //  trend, is a tube still settling, and a focus set then will walk.
 //
@@ -211,24 +212,43 @@ inline std::string NightText(int night) {
     return b;
 }
 
+// The chart's caption: the model's slope and what it rests on, or why
+// there is no line. In the unit chosen in Settings (2026-12-15), worked out
+// when it is drawn so a change of unit shows at once. anyPoints: the
+// target and filter have at least one point.
+inline std::wstring ScatterCaption(const focustemp::Fit& f, bool anyPoints, const focustemp::Minimums& m = {},
+                                   TempUnit u = CurrentTempUnit()) {
+    if (!anyPoints) return L"No autofocus runs for this target and filter yet";
+    const std::string why = focustemp::WhyText(f, m, u);
+    wchar_t b[256];
+    if (!f.ok) {
+        std::swprintf(b, 256, L"No line yet: %hs", why.c_str());
+        return b;
+    }
+    // Steps per degree: per degree F is per degree C over 1.8.
+    const double perDeg = f.slope / TempDeltaIn(1.0, u);
+    if (f.confident)
+        std::swprintf(b, 256, L"%+.0f steps/%ls, scatter %.0f; %d points, %d nights",
+                      perDeg, TempUnitSymbol(u), f.scatter, f.points, f.nights);
+    else
+        std::swprintf(b, 256, L"%+.0f steps/%ls, not trusted yet: %hs",
+                      perDeg, TempUnitSymbol(u), why.c_str());
+    return b;
+}
+
 inline Scatter BuildScatter(const std::vector<focustemp::Point>& all, const focustemp::Fit& f,
                             const focustemp::Minimums& m = {}) {
     Scatter s;
     std::map<int, std::vector<const focustemp::Point*>> byNight;
     for (const auto& p : all)
         if (p.key == f.key && std::isfinite(p.tempC)) byNight[p.night].push_back(&p);
-    if (byNight.empty()) {
-        s.caption = L"No autofocus runs for this target and filter yet";
-        return s;
-    }
-    wchar_t b[256];
+    s.caption = ScatterCaption(f, !byNight.empty(), m);
+    if (byNight.empty()) return s;
     if (!f.ok) {
         // No slope: the latest night as it was, nothing shifted.
         const auto& [night, mine] = *byNight.rbegin();
         s.night = night;
         for (const auto* p : mine) s.pts.push_back({p->tempC, (double)p->settled, false, true, p->sweepId});
-        std::swprintf(b, 256, L"No line yet: %hs", f.why.c_str());
-        s.caption = b;
         return s;
     }
     s.night = f.latestNight;
@@ -249,25 +269,10 @@ inline Scatter BuildScatter(const std::vector<focustemp::Point>& all, const focu
     s.line = true;
     s.slope = f.slope; s.intercept = f.intercept;
     s.tLo = f.tMin - 0.5; s.tHi = f.tMax + 0.5;
-    if (f.confident)
-        std::swprintf(b, 256, L"%+.0f steps/°C (%+.0f/°F), scatter %.0f; %d points, %d nights",
-                      f.slope, f.slope / 1.8, f.scatter, f.points, f.nights);
-    else
-        std::swprintf(b, 256, L"%+.0f steps/°C, not trusted yet: %hs",
-                      f.slope, f.why.c_str());
-    s.caption = b;
     return s;
 }
 
 // ── the header line ────────────────────────────────────────
-
-// A temperature difference in both units: "+2.0°C (+3.6°F)".
-inline std::wstring DeltaCF(double dC) {
-    if (!std::isfinite(dC)) return L"--";
-    wchar_t b[48];
-    std::swprintf(b, 48, L"%+.1f°C (%+.1f°F)", dC, dC * 1.8);
-    return b;
-}
 
 struct WeatherNote {
     std::string source;     // "internal" | "leoben", empty when no fresh reading
@@ -277,19 +282,20 @@ struct WeatherNote {
 
 // Two lines. The first is the air at the scope; the second is focus.
 inline std::wstring HeaderAir(const Sample& n, const WeatherNote& wx) {
-    std::wstring s = L"Focuser " + TempCFShort(n.focC, 0);
+    // 2026-12-15: in the one unit chosen in Settings (it was both).
+    std::wstring s = L"Focuser " + Temp(n.focC, 0);
     s += L"   Air ";
     if (std::isfinite(n.airC)) {
         wchar_t b[64];
         std::swprintf(b, 64, L" (%hs, %lld min)", wx.source.c_str(), (long long)(std::max<int64_t>(wx.ageS, 0) / 60));
-        s += TempCFShort(n.airC, 1) + b;
-        s += L"   Tube-air " + DeltaCF(n.focC - n.airC);
+        s += Temp(n.airC, 1) + b;
+        s += L"   Tube-air " + TempDelta(n.focC - n.airC);
     } else {
         s += L"-- (" + std::wstring(wx.state.empty() ? L"no weather" : std::wstring(wx.state.begin(), wx.state.end())) + L")";
     }
     if (std::isfinite(n.dewC)) {
-        s += L"   Dew point " + TempCFShort(n.dewC, 1);
-        if (std::isfinite(n.airC)) s += L", " + DeltaCF(n.airC - n.dewC) + L" below air";
+        s += L"   Dew point " + Temp(n.dewC, 1);
+        if (std::isfinite(n.airC)) s += L", " + TempDelta(n.airC - n.dewC) + L" below air";
     }
     wchar_t b[64];
     if (std::isfinite(n.humPct)) { std::swprintf(b, 64, L"   RH %.0f%%", n.humPct); s += b; }
@@ -305,14 +311,13 @@ inline std::wstring HeaderFocus(const History& h, const focustemp::Fit* fit) {
     else s += L"Focus --";
     const double rate = RateCPerHour(h.Points(), &Sample::focC);
     if (std::isfinite(rate)) {
-        std::swprintf(b, 160, L"   Trend %+.1f°C/h (%+.1f°F/h)", rate, rate * 1.8);
-        s += b;
+        s += L"   Trend " + TempRate(rate);
     } else {
         s += L"   Trend: under 15 min of readings";
     }
     if (const Marker* m = h.LastSweep(); m && std::isfinite(m->focC) && std::isfinite(n.focC)) {
         const double dT = n.focC - m->focC;
-        s += L"   Since autofocus " + DeltaCF(dT);
+        s += L"   Since autofocus " + TempDelta(dT);
         if (fit && fit->ok) {
             std::swprintf(b, 160, L", about %+.0f steps%ls", fit->Shift(m->focC, n.focC),
                           fit->confident ? L"" : L" (model not trusted yet)");

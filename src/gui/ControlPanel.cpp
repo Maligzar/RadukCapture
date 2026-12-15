@@ -1511,7 +1511,7 @@ void ControlPanel::UpdateReadouts() {
         if (m_lblFocusState)
             SetWindowTextW(m_lblFocusState, raduk::core::FocusStateLine(
                 true, m_focuser->PositionTrusted(), m_focuser->IsMoving()).c_str());
-        SetWindowTextW(m_lblFocusTemp, raduk::core::TempCF(m_focuser->GetTemperature()).c_str());   // 2026-11-24: C and F
+        SetWindowTextW(m_lblFocusTemp, raduk::core::Temp(m_focuser->GetTemperature()).c_str());   // 2026-12-15: the unit in Settings
     }
     // Mount — NexStar returns from cache (instant)
     if (m_mount) {
@@ -2557,7 +2557,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     TagControl(m_lblFocusLast, Section::EAF);
     y += SH + 2;
     TagControl(MakeLabel(L"TEMP:", x, y, 46, SH), Section::EAF);
-    m_lblFocusTemp = MakeValueLabel(L"--", x+48, y, 150, SH, ID_LBL_FOCUS_TEMP);   // "17.0°C / 62.6°F"
+    m_lblFocusTemp = MakeValueLabel(L"--", x+48, y, 150, SH, ID_LBL_FOCUS_TEMP);   // "62.6°F" (or °C, Settings)
     y += SH + 4;
 
     m_btnAutofocus = MakeButton(L"AUTO FOCUS", x, y, w, BH+2, ID_BTN_AUTOFOCUS);

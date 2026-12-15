@@ -64,6 +64,7 @@
 #include "core/AltAzPointingModel.h"   // phase 176.2
 #include "core/TrackLearn.h"           // 2026-12-06: learn along a held lock
 #include "gui/ToolsWindow.h"           // 2026-11-28: the tools, inside the app
+#include "gui/SettingsWindow.h"        // 2026-12-15: Settings (the temperature unit)
 #include "gui/TextFitCheck.h"          // phase 178.1: the scenario step `fit`
 #include "gui/FlatControls.h"          // phase 178.3b
 #include "core/SkyMath.h"
@@ -1024,6 +1025,17 @@ static int RunApp(bool useEmulator) {
             buildFresh.state == raduk::core::freshness::State::Stale   ? "OUT OF DATE" :
             buildFresh.state == raduk::core::freshness::State::Current ? "current" : "not checked",
             buildFresh.why.c_str());
+    }
+
+    // 2026-12-15: the temperature unit chosen in Settings, before any window
+    // shows a temperature. Fahrenheit unless rig.ini [Rig] TempUnit says C.
+    {
+        char tu[8] = {};
+        GetPrivateProfileStringA("Rig", "TempUnit", "F", tu, sizeof(tu),
+                                 raduk::core::RigConfig::PublicIniPath().c_str());
+        raduk::core::SetTempUnit(raduk::core::ParseTempUnit(tu));
+        Log("[SETTINGS] temperature unit: %s\n",
+            raduk::core::TempUnitKey(raduk::core::CurrentTempUnit()));
     }
 
     SessionLog slog;
@@ -11415,6 +11427,19 @@ static int RunApp(bool useEmulator) {
         while (std::getline(in, line)) Log("[TOOLS] %s\n", line.c_str());
     });
     toolbar.SetToolsCallback([&]() { toolsWin.Show(window.Handle()); });
+    // 2026-12-15: Settings. One choice for now, the temperature unit, for the
+    // whole app; saved at once, like night vision, and every window repainted.
+    static raduk::gui::SettingsWindow settingsWin;
+    settingsWin.SetUnitCallback([&](raduk::core::TempUnit u) {
+        if (u == raduk::core::CurrentTempUnit()) return;
+        raduk::core::SetTempUnit(u);
+        WritePrivateProfileStringA("Rig", "TempUnit", raduk::core::TempUnitKey(u),
+                                   raduk::core::RigConfig::PublicIniPath().c_str());
+        Log("[SETTINGS] temperature unit: %s\n", raduk::core::TempUnitKey(u));
+        for (HWND hwnd : ourWindows())
+            RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    });
+    toolbar.SetPrefsCallback([&]() { settingsWin.Show(window.Handle()); });
     toolsWin.SetSelfTestCallback([&]() { skyRunWindow.Show(); });   // phase 195.0
     toolsWin.SetDeleteSersCallback([&]() {                           // phase 203.6
         if (serDelete.State().step == raduk::app::SerDeleteState::Step::Idle) serDelete.Press("REFRESH");

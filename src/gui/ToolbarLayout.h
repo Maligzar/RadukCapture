@@ -52,7 +52,8 @@ enum ToolbarCmd : int {
     ID_TB_REPORT    = 3027,   // Phase 171: describe a problem; it goes to Claude Code
     ID_TB_TOOLS     = 3028,   // 2026-11-28: the command-line tools, inside the app
     ID_TB_RES_480   = 3029,   // 2026-12-12: a centre crop tighter than 640
-    ID_TB_LAST      = 3029,
+    ID_TB_PREFS     = 3030,   // 2026-12-15: Settings (the temperature unit, fonts later)
+    ID_TB_LAST      = 3030,
 };
 
 static constexpr int kToolbarButtons = ID_TB_LAST - ID_TB_FIRST + 1;
@@ -102,6 +103,7 @@ static constexpr ToolbarItem kRailItems[] = {
     { ID_TB_HW,    L"HW OFF", L"HW OFF", L'\xE950' },
     { ID_TB_TOOLS, L"TOOLS",  L"TOOLS",  L'\xE90F' },   // the Repair glyph
     { ID_TB_REPORT, L"REPORT", L"REPORT", L'\xE939' },   // phase 171: the Feedback glyph
+    { ID_TB_PREFS, L"PREFS",  L"PREFS",  L'\xE713' },   // Settings; the gear. SETTINGS is too wide for 64 px
     { ID_TB_HELP,  L"HELP",   L"HELP",   L'\xE9CE' },
     { ID_TB_EXIT,  L"EXIT",   L"EXIT",   L'\xE7E8' },   // always last, at the foot
 };
@@ -138,8 +140,8 @@ constexpr int ItemCount(const ToolbarItem (&)[N]) { return N; }
 // 50, not 56, since phase 162b's MOON made eleven: at 56 the tenth met
 // EXIT at the 600 px the layout test holds it to. 44 since phase 171's
 // REPORT made twelve, for the same reason. 42 since TOOLS (2026-11-28)
-// made thirteen.
-static constexpr int kRailBtnH  = 42;
+// made thirteen. 40 since PREFS (Settings, 2026-12-15) made fourteen.
+static constexpr int kRailBtnH  = 40;
 static constexpr int kRailGap   = 2;
 static constexpr int kRailTop   = 6;
 static constexpr int kViewBtnH  = 28;

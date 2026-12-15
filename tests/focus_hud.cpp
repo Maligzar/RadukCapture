@@ -43,9 +43,9 @@ int main() {
         CHECK(Has(r.lines[1].text, L"AF 42 min ago") && Has(r.lines[1].text, L"best 168880") &&
               Has(r.lines[1].text, L"R² 0.98") && Has(r.lines[1].text, L"trusted"));
         CHECK(r.lines[1].tone == focushud::Tone::Text);
-        CHECK(Has(r.lines[2].text, L"since AF -1.0°C (-1.8°F), about +120 steps"));
-        CHECK(Has(r.lines[3].text, L"Focuser 9°C 48°F") && Has(r.lines[3].text, L"Air 7.0°C") &&
-              Has(r.lines[3].text, L"Tube-air +2.0°C (+3.6°F)"));
+        CHECK(Has(r.lines[2].text, L"since AF -1.8°F, about +120 steps"));
+        CHECK(Has(r.lines[3].text, L"Focuser 48°F") && Has(r.lines[3].text, L"Air 44.6°F") &&
+              Has(r.lines[3].text, L"Tube-air +3.6°F"));
         for (const auto& l : r.lines) CHECK(!l.shortText.empty() && l.shortText.size() <= l.text.size());
         std::printf("  HUD:\n");
         for (const auto& l : r.lines) std::printf("    %ls\n", l.text.c_str());
@@ -68,7 +68,7 @@ int main() {
     CHECK(r.lines.size() == 3);   // no "since AF" line
     focusenv::Marker m; m.unixMs = (t0 - 600) * 1000; m.focC = 9.0; h.Mark(m);
     r = focushud::Build(h, &fit, &old, t0, "");
-    CHECK(r.lines.size() == 4 && Has(r.lines[2].text, L"since AF +0.0°C") && Has(r.lines[1].text, L"20.0 h ago"));
+    CHECK(r.lines.size() == 4 && Has(r.lines[2].text, L"since AF +0.0°F") && Has(r.lines[1].text, L"20.0 h ago"));
 
     // 6. Dew risk turns the temperature line amber and says so.
     r = focushud::Build(h, &fit, &good, t0, "elevated");

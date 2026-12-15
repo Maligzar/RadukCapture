@@ -155,7 +155,11 @@ static void Lines() {
     Check(Has(row.bar, "cloud 100%") && Has(row.bar, "dew elevated") && Has(row.bar, "4 min, internal"),
           "status row: readings, age and source", row.bar);
     Check(row.bar.size() < 64, "and it fits the row's 64 characters", std::to_string(row.bar.size()));
-    Check(row.air == "48F", "AIR in Fahrenheit, as always", row.air);
+    Check(row.air == "48F", "AIR in Fahrenheit by default", row.air);
+    raduk::core::SetTempUnit(raduk::core::TempUnit::C);
+    const std::string airC = StatusRow(in, T0 + 240).air;
+    Check(airC == "9C", "AIR in Celsius when Settings says so", airC);
+    raduk::core::SetTempUnit(raduk::core::TempUnit::F);
     const StatusRowText stale = StatusRow(FromSky(Snap(), T0 + 3600), T0 + 3600);
     Check(Has(stale.bar, "stale") && stale.air == "--", "stale: the reason, no AIR", stale.bar);
 

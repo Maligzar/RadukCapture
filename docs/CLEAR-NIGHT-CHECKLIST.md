@@ -2067,3 +2067,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     AutoStakkert right) and say whether the verdict matches what you see:
     that settles the thresholds (detail power 0.80, edges 10% wider) and
     Gate G1. Send the CSV and the `_harness.txt` files.
+111. **One temperature unit, chosen in Settings** (added 2026-12-15,
+    proven on the bench only; indoors, the emulator is enough). Start the
+    app and look at every temperature: the status bar (CAM and FOC), the
+    focus box at the top left, the focus panel's TEMP, the `Shift+T`
+    window (its header lines and the TEMP lane's range), the small graph
+    at the bottom right, the weather window (`Shift+W`), STATUS's AIR row
+    and Dash. Pass: each shows °F only, with no °C beside it. Press
+    **PREFS** on the rail, choose **Celsius (°C)**: each of them changes
+    to °C at once without a restart, and the check mark moves. Close and
+    reopen the app: still °C. Choose **Fahrenheit (°F)** again to go
+    back. Say whether any reading still shows both units, and whether
+    PREFS sits clear of REPORT and EXIT at your screen's height.
