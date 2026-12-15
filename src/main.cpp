@@ -11591,6 +11591,14 @@ static int RunApp(bool useEmulator) {
         if (!mount) return;
         if (pressed) {
             if (!mount->IsConnected()) return;
+            // Debt M2 (2026-12-15): an arrow-key jog is the person taking
+            // over, as the mount panel's jog already said. Without this,
+            // HOME kept driving under the jog and could read the jog's
+            // motion as its own going the wrong way, and flip an axis.
+            // UNVERIFIED(item 120): press an arrow key while HOME drives and read the [HOME] stopped line
+            homeAbort("an arrow-key jog");
+            rigAbort("an arrow-key jog");
+            { std::lock_guard<std::mutex> lk(homeMx); homeMoves.SetCause("jog"); }
             // Phase 116: a hand on the mount ends a satellite pass.
             gotoPanel.StopSatellite("a jog");
             // Phase 93: a rate, not an index.
@@ -11861,6 +11869,11 @@ static int RunApp(bool useEmulator) {
                     // Short async pulse — 250ms jog without blocking the main thread
                     int axis = (rc.arg == "N" || rc.arg == "S") ? 1 : 0;
                     int dir  = (rc.arg == "S" || rc.arg == "E") ? 1 : 0;
+                    // Debt M2: a remote jog takes over from HOME and RIG
+                    // CHECK as a hand jog does, before the axis moves.
+                    homeAbort("a remote jog");
+                    rigAbort("a remote jog");
+                    { std::lock_guard<std::mutex> lk(homeMx); homeMoves.SetCause("remote jog"); }
                     IMount* mnt = mount;
                     // Like a hand jog: the guider pauses and takes the new
                     // position as its reference (it never did here).

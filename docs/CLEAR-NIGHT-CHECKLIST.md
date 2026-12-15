@@ -2148,3 +2148,11 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
+120. **A jog from the arrow keys or the phone stops HOME** (debt M2, added
+    2026-12-15, proven on the bench only; indoors in daylight with the
+    tube capped is fine, no sky needed). (1) Slew the mount well away from
+    home, press HOME, and while it drives press an arrow key: HOME stops at
+    once, the log shows `[HOME] stopped: an arrow-key jog`, and the mount
+    moves only as the key says. (2) Press HOME again: it goes home
+    normally, with no `reversing its direction` line. (3) Repeat (1) with a
+    jog from Dash or the phone: the line reads `a remote jog`. Send the log.
