@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-62 constants across 34 checklist items.
+63 constants across 35 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -239,3 +239,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `kReconnectAfterRestarts` | `3` | `src/core/CameraRecovery.h` | a camera returning SDK errors re-opens itself after three restarts without a frame |
+
+## Item 115: Record start and format changes no longer freeze the app
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kStopCheckMs` | `250` | `src/core/WedgeBudget.h` | watch frames, timeouts and 'Pipeline wedge' lines at 5 s and 10 ms exposures on the real camera |

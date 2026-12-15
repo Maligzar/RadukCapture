@@ -129,6 +129,11 @@ public:
     // Sized by PlanWriteBufferSlots() below, not by a constant.
     bool Allocate(int numSlots, size_t frameSizeBytes);
 
+    // Debt C8: write one byte in every page so each is faulted in now,
+    // not mid-capture. Public so the bench can check the page walk.
+    static constexpr size_t kPageBytes = 4096;
+    static void TouchPages(uint8_t* data, size_t bytes);
+
     void Deallocate();
 
     bool IsAllocated() const { return m_allocated; }
