@@ -2148,8 +2148,8 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
-121. **A GoTo or focuser move from Dash is refused where it is unsafe, with
-    no dialog** (debt M3, added 2026-12-15, proven on the bench only;
+121. **Unsafe GoTos and focuser moves from Dash are refused, no dialog**
+    (debt M3, added 2026-12-15, proven on the bench only;
     indoors in daylight with the tube capped is fine, no sky needed).
     (1) From Dash, GoTo a target below your horizon limit (or below 10
     degrees if no horizon is set): nothing moves, the notification bar and

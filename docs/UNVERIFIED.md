@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-64 constants across 36 checklist items.
+65 constants across 37 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -251,3 +251,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `if (g_retroSaving.load()) Log("[RETRO] waiting for the save to finish before closing\n");` |  | `src/main.cpp` | close the real app mid retro save and mid hand-off, and read the [SHUTDOWN] and [RETRO] lines |
+
+## Item 121: Unsafe GoTos and focuser moves from Dash are refused, no dialog
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `auto refuseRemote = [&](const std::string& why) {` |  | `src/main.cpp` | send a remote goto_target below the floor, into the keep-out sector and past the wrap limit |
