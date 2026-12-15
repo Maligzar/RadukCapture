@@ -77,11 +77,19 @@ private:
 // Replays a snapshot through the camera's own setters. Returns false if
 // any setting was refused; the rest are still applied, since a camera
 // streaming with one wrong control is better than one not streaming.
+// A refused region is different (debt C6): the frames would no longer be
+// the size the capture loop and the recording expect, so a caller that
+// passes regionRefused can refuse to start streaming on it.
 template <class RegionFn, class StartFn, class ControlFn>
 bool ReplaySettings(const CameraSettingsSnapshot& s, RegionFn region,
-                    StartFn start, ControlFn control) {
+                    StartFn start, ControlFn control,
+                    bool* regionRefused = nullptr) {
     bool ok = true;
-    if (s.haveRegion) ok &= region(s.width, s.height, s.binning, s.imgType);
+    if (regionRefused) *regionRefused = false;
+    if (s.haveRegion && !region(s.width, s.height, s.binning, s.imgType)) {
+        ok = false;
+        if (regionRefused) *regionRefused = true;
+    }
     if (s.haveStart)  ok &= start(s.startX, s.startY);
     for (const auto& c : s.controls) ok &= control(c.id, c.value, c.autoMode);
     return ok;
