@@ -359,7 +359,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
 | 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 2 |
-| 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested |  | gated 2 |
+| 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 3 |
 | 194 | Focus by ear | Emulator-tested |  | gated 1 |
 | 193 | The apparition ledger | Emulator-tested |  | gated 1 |
 | 192 | WinJUPOS-ready packaging | Emulator-tested |  | gated 1 |

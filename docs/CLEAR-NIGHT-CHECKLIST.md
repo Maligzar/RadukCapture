@@ -2053,3 +2053,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     disc is dim: either it focuses, or it refuses with "the disc has
     faded" and leaves the focuser where you put it. Send the log: the
     `[APPROACH]` and `[REFINE]` lines and the time each run took.
+110. **Pixel samples beside each run** (phase 196.2, added 2026-12-15,
+    proven on the bench with made-up SERs, not yet on a real night; any
+    night with a planet recorded will do, so it can ride on another
+    item's night). Record Jupiter (or Saturn) twice, a few minutes
+    apart, at the same exposure and gain, then once more at a different
+    exposure. Then open `<TelemetryDir>\samples\` and the folder named
+    for tonight's UTC date. Pass: one folder per recording, each with
+    `_best1` to `_best5` and `_worst1` to `_worst5` `.fits`, a
+    `_stack.png` that shows the planet, and a `_samples.txt`; the first
+    recording also has a `_clip300.ser` (open it in SER Player: the
+    planet stays in the frame, about 3 seconds of video); the second has
+    a clip only if `keep.tsv` says it was sharper; the third has one
+    (a new exposure counts as a first). The recording itself is
+    untouched. Note how many seconds after STOP the folder appeared, and
+    send a REPORT.

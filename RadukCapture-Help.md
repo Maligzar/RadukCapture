@@ -2342,6 +2342,16 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 
 Dash's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
 
+### Pixel samples beside each recording (phase 196.2)
+
+A few seconds after a SER recording ends, RadukCapture keeps a small sample of it beside `telemetry.db`, in `<TelemetryDir>\samples\<UTC night>\<recording>\`, so real frames are still there for testing stacking and focus after the SER is deleted. Nothing to switch on, and the recording itself is never changed.
+
+- **A clip:** 300 frames in a row round the recording's sharpest second, cropped round the planet, as a small SER with the frames' own timestamps (`_clip300.ser`). Only the first recording of a target each night keeps one, and a later one only when it is sharper at the same exposure and gain; `keep.tsv` in the night's folder says which and why.
+- **Stills:** the 5 sharpest and 5 softest frames, same crop, as 16-bit FITS (`_best1` to `_best5`, `_worst1` to `_worst5`).
+- **A thumbnail:** a quick stack of the clip as PNG (`_stack.png`), and `_samples.txt`, which frames were taken and why.
+
+Each file is listed in `telemetry.db` with its sha256. Samples are about 20 to 40 MB a target a night (inferred). Nothing here deletes anything. The emulator writes no samples. Not yet sky tested.
+
 ### Deleting SERs safely (TOOLS, DELETE SERS)
 
 TOOLS > **DELETE SERS...** opens a window that frees disk space without losing what a recording held. It lists, for this PC only, the SERs whose data is kept, and deletes them only when you say so.

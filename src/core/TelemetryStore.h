@@ -20,6 +20,7 @@
 // loaded at run time like ObjectKnowledgeDB).
 // ============================================================
 
+#include "PixelSamples.h"
 #include "SerRecord.h"
 #include "SerDeleteGuard.h"
 #include "Telemetry.h"
@@ -186,9 +187,12 @@ public:
     // A record's SQL; a frame_file is read here, on the writer thread. A
     // quality file that is gone (or empty) is nothing to insert, not an
     // error: the run row still stands. Phase 203: a ser_file is the SER's
-    // header and trailer, read here too (core/SerRecord.h).
+    // header and trailer, read here too (core/SerRecord.h). Phase 196.2: a
+    // sample_file is the run's pixel samples, cut and written here
+    // (core/PixelSamples.h), with a sample row for each file.
     static std::string SqlFor(const Record& r) {
         if (r.table == "ser_file") return SqlForSerFile(r);
+        if (r.table == "sample_file") return SqlForSampleFile(r);
         if (r.table == "ser_deleted") return SqlForSerDeleted(r);   // phase 203.5
         if (r.table != "frame_file") return RecordSql(r);
         std::string run, path;

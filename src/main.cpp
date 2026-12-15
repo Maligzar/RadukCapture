@@ -193,6 +193,7 @@
 #include "core/RunsBaseline.h"
 #include "core/TelemetryRecords.h"   // phase 196.0: telemetry.db rows
 #include "core/SerRecord.h"          // phase 203 A.1: the SER record at the end of a run
+#include "core/PixelSamples.h"       // phase 196.2: pixel samples at the end of a run
 #include "core/TelemetrySqlite.h"    // phase 196.0: the store, sqlite3.dll
 #include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
 #include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
@@ -1048,6 +1049,8 @@ static int RunApp(bool useEmulator) {
                                                       raduk::core::Paths::TelemetrySpool(), sid);
         telemetryStore->Start();
         tel::InstallSink([st = telemetryStore.get()](tel::Record&& r) { st->Post(std::move(r)); });
+        // Phase 196.2: each run's pixel samples go beside the database.
+        tel::SamplesRootRef() = raduk::core::Paths::TelemetryDir() + "\\samples";
         tel::Emit(tel::SessionStart(sid, RADUK_VERSION_A, "sky"));
         Log("[TELEMETRY] %s, session %lld\n", telDb.c_str(), sid);
         // The second copy (owner-approved): at most once a day, a minute
@@ -2131,6 +2134,10 @@ static int RunApp(bool useEmulator) {
                 if (tel::IsSerPath(r.capture))
                     tel::Emit(tel::SerFileFor(r.record, r.capture, raduk::core::QualitySidecarPathFor(r.capture),
                                               tel::MachineName()));
+                // Phase 196.2: its pixel samples, as at the end of a run.
+                if (tel::IsSerPath(r.capture) && !tel::SamplesRoot().empty())
+                    tel::Emit(tel::SampleFileFor(r.record, r.capture, raduk::core::QualitySidecarPathFor(r.capture),
+                                                 tel::SamplesRoot()));
             }
         }
         if (fixed || failed) {

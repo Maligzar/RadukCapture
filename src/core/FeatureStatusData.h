@@ -19,7 +19,7 @@ inline constexpr Row kRows[] = {
     {"201", "Where the scope points from north and level, and drift since Quick Align", "Emulator-tested", true},
     {"200", "RIG CHECK: the camera, EAF and mount moved and read back, no sky needed", "Emulator-tested", true},
     {"199", "HOME: back to where Quick Align left the mount, the way it came", "Emulator-tested", true},
-    {"196", "One telemetry database every feature learns from, kept after the recordings are deleted", "Emulator-tested", false},
+    {"196", "One telemetry database every feature learns from, kept after the recordings are deleted", "Emulator-tested", true},
     {"194", "Focus by ear", "Emulator-tested", false},
     {"193", "The apparition ledger", "Emulator-tested", false},
     {"192", "WinJUPOS-ready packaging", "Emulator-tested", false},
