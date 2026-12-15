@@ -24,6 +24,7 @@
 #include <ctime>
 #include <windows.h>
 #include "CaptureWriter.h"
+#include "FileTail.h"
 
 namespace raduk::core {
 
@@ -99,8 +100,18 @@ public:
     // timestampUs: the frame's CAPTURE time (QPC microseconds, FrameSlot
     // convention) — converted to wall clock via the Open()-time correlation.
     // sharpness: 0-100 from FrameAnalyzer::sharpnessPct. 0 = unknown.
+    //
+    // Debt C5 (2026-12-15): refuses a frame that is not exactly one
+    // width x height frame at the file's depth, since every frame after
+    // it would be read at the wrong offset. A write that comes up short
+    // is cut back to the last whole frame, so Close() puts the trailer
+    // where readers look for it.
     bool WriteFrame(const uint8_t* data, size_t sizeBytes,
                     uint64_t timestampUs, float sharpness = 0.0f) override;
+
+    // Tests only: replaces fwrite for frame pixels, to make a write come
+    // up short. Empty in the app.
+    void SetFrameWriteForTest(FrameWriteFn fn) { m_frameWrite = std::move(fn); }
 
     // Finalize: write timestamp trailer, patch frame count, write quality
     // file. False when any of it did not reach the disk; the journal is
@@ -122,6 +133,10 @@ private:
     bool                  m_patchedOnce   = false;
     void                  PatchFrameCount();
     uint64_t              m_bytesWritten  = 0;
+    size_t                m_frameBytes    = 0;       // debt C5: one frame, exactly
+    int64_t               m_goodEnd       = 0;       // header plus whole frames
+    bool                  m_tailBad       = false;   // a short write could not be cut back
+    FrameWriteFn          m_frameWrite;              // tests only
     FrameClock            m_clock;
     std::vector<int64_t>  m_timestamps;
     std::vector<float>    m_sharpnessScores;  // Phase 11: one per frame

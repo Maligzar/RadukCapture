@@ -35,6 +35,9 @@ bool SERWriter::Open(const std::string& path,
     m_bitDepth     = bitDepth;
     m_framesWritten = 0;
     m_bytesWritten  = 0;
+    m_frameBytes    = (size_t)width * height * (bitDepth == 16 ? 2 : 1);
+    m_goodEnd       = 0;
+    m_tailBad       = false;
 
     m_clock.Start();
 
@@ -66,6 +69,7 @@ bool SERWriter::Open(const std::string& path,
         return false;
     }
     m_bytesWritten += sizeof(hdr);
+    m_goodEnd       = (int64_t)sizeof(hdr);
     m_timestamps.clear();
     m_sharpnessScores.clear();
 
@@ -84,16 +88,34 @@ bool SERWriter::Open(const std::string& path,
 bool SERWriter::WriteFrame(const uint8_t* data, size_t sizeBytes,
                            uint64_t timestampUs, float sharpness) {
     if (!m_file || !data || sizeBytes == 0) return false;
+    // Debt C5: SER frames are fixed size; one of another size moves every
+    // frame after it, so it is refused (FITSWriter already did this).
+    if (sizeBytes != m_frameBytes) {
+        raduk::core::CoreLog("[SERWriter] Refused a frame of %zu bytes: this file's frames are %zu\n",
+               sizeBytes, m_frameBytes);
+        return false;
+    }
 
-    size_t written = fwrite(data, 1, sizeBytes, m_file);
+    size_t written = WriteFrameBytes(m_frameWrite, data, sizeBytes, m_file);
     if (written != sizeBytes) {
         raduk::core::CoreLog("[SERWriter] Write error: only %zu of %zu bytes written\n",
                written, sizeBytes);
+        // Debt C5: cut the partial frame off, so the trailer Close() writes
+        // starts right after the last whole frame.
+        if (TruncateFileTo(m_file, m_goodEnd)) {
+            raduk::core::CoreLog("[SERWriter] Cut back to the last whole frame (%u frames)\n",
+                                 m_framesWritten);
+        } else {
+            m_tailBad = true;
+            raduk::core::CoreLog("[SERWriter] Could not cut the partial frame off: the journal "
+                                 "is kept, the next launch finishes the file\n");
+        }
         return false;
     }
 
     m_framesWritten++;
     m_bytesWritten += sizeBytes;
+    m_goodEnd      += (int64_t)sizeBytes;
     const int64_t ticks = m_clock.TicksFor(timestampUs);
     m_timestamps.push_back(ticks);
     m_sharpnessScores.push_back(sharpness);  // Phase 11
@@ -132,10 +154,20 @@ bool SERWriter::Close() {
     // whatever the disk did, so a trailer that never landed was not seen.
     bool ok = true;
 
+    // Debt C5: the trailer goes right after the last whole frame. After a
+    // partial frame that could not be cut off, it is written over it and
+    // the file cut after the trailer; the close still counts as failed,
+    // so the journal stays.
+    ok = _fseeki64(m_file, m_goodEnd, SEEK_SET) == 0 && ok;
+
     // Write timestamp trailer (one int64 per frame)
     if (!m_timestamps.empty()) {
         ok = fwrite(m_timestamps.data(), sizeof(int64_t), m_timestamps.size(), m_file)
                  == m_timestamps.size() && ok;
+    }
+    if (m_tailBad) {
+        TruncateFileTo(m_file, m_goodEnd + (int64_t)(m_timestamps.size() * sizeof(int64_t)));
+        ok = false;
     }
 
     // Patch frame count in header (offset 38 into the struct)
