@@ -12,6 +12,7 @@
 #include "DiskGuard.h"
 #include "TelemetryRecords.h"   // phase 196.0
 #include "SerRecord.h"          // phase 203 A.1
+#include "PixelSamples.h"       // phase 196.2
 #include "../sky/JupiterEvents.h"   // phase 143: central meridians
 
 #include <cmath>
@@ -516,6 +517,12 @@ bool CaptureManager::WriteObservationRecord(bool fileComplete) {
         if (telemetry::IsSerPath(m_lastPath))
             telemetry::Emit(telemetry::SerFileFor(m_obs, m_lastPath, QualitySidecarFor(m_lastPath),
                                                   telemetry::MachineName()));
+        // Phase 196.2: the run's pixel samples (a 300-frame clip round its
+        // best second, its best and worst five frames, a stack thumbnail),
+        // cut from the closed SER on the telemetry thread. No root: none.
+        if (telemetry::IsSerPath(m_lastPath) && !telemetry::SamplesRoot().empty())
+            telemetry::Emit(telemetry::SampleFileFor(m_obs, m_lastPath, QualitySidecarFor(m_lastPath),
+                                                     telemetry::SamplesRoot()));
     }
     // Roadmap item 1: written whole or not at all (to .tmp, then renamed
     // over), so a close or crash mid-write never leaves an empty record.

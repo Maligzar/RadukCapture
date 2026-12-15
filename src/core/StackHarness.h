@@ -666,6 +666,53 @@ inline std::string FindRecording(const std::vector<std::string>& roots, const st
     return "";
 }
 
+// ── Pixel sample clips (phase 196.2) ───────────────────────
+// The test set's second source: every clip the app kept beside
+// telemetry.db (<TelemetryDir>\samples\<night>\<run>\<run>_clipN.ser),
+// so the harness runs on real frames after the SERs are deleted. The
+// target is the `target = ` line of <run>_samples.txt beside the clip.
+
+struct SampleClip { std::string ser, target; };
+
+// "<run>_clip300.ser" -> "<run>"; "" when the name is not a clip's.
+inline std::string ClipStem(const std::string& filename) {
+    const std::string low = Lower(filename);
+    if (low.size() < 10 || low.compare(low.size() - 4, 4, ".ser") != 0) return "";
+    const size_t at = low.rfind("_clip");
+    if (at == std::string::npos || at == 0) return "";
+    const size_t digits = at + 5, end = low.size() - 4;
+    if (digits >= end) return "";
+    for (size_t i = digits; i < end; ++i) if (low[i] < '0' || low[i] > '9') return "";
+    return filename.substr(0, at);
+}
+
+inline std::vector<SampleClip> FindSampleClips(const std::string& root) {
+    namespace fs = std::filesystem;
+    std::vector<SampleClip> out;
+    std::error_code ec;
+    fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+    for (; !ec && it != end; it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        const std::string name = it->path().filename().string();
+        const std::string stem = ClipStem(name);
+        if (stem.empty()) continue;
+        SampleClip c;
+        c.ser = it->path().string();
+        c.target = "(not known)";
+        std::ifstream f(it->path().parent_path() / (stem + "_samples.txt"));
+        for (std::string line; f && std::getline(f, line);) {
+            if (line.rfind("target = ", 0) != 0) continue;
+            std::string t = line.substr(9);
+            while (!t.empty() && (t.back() == '\r' || t.back() == ' ')) t.pop_back();
+            if (!t.empty()) c.target = t;
+            break;
+        }
+        out.push_back(c);
+    }
+    std::sort(out.begin(), out.end(), [](const SampleClip& a, const SampleClip& b) { return a.ser < b.ser; });
+    return out;
+}
+
 // ── One recording, start to finish ─────────────────────────
 
 struct Hooks {
@@ -796,6 +843,17 @@ inline std::string GateText(const std::vector<RunRow>& rows) {
     else
         std::snprintf(b, sizeof b, "Gate G1 (proposed): QUICK STACK holds on %d of %d, so 183.4 can wait for the planetary release's other work. The owner decides.",
                       compared - lost, compared);
+    return b;
+}
+
+// The clips' line, apart from gate G1 (which is the fixed set's).
+inline std::string ClipsText(const std::vector<RunRow>& rows) {
+    int compared = 0, lost = 0;
+    for (const auto& r : rows) if (r.cmp.ok) { ++compared; lost += r.cmp.loses ? 1 : 0; }
+    char b[300];
+    if (rows.empty()) std::snprintf(b, sizeof b, "Pixel sample clips: none found.");
+    else std::snprintf(b, sizeof b, "Pixel sample clips: %d of %zu compared; QUICK STACK holds on %d, loses on %d.",
+                       compared, rows.size(), compared - lost, lost);
     return b;
 }
 

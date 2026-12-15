@@ -664,6 +664,44 @@ static int Body() {
         o = tools::ToolOut();
         rc = tools::RunStackHarness({(dir / "captures").string(), "--only", "Saturn_20261123_204423", "--no-files"}, o);
         CHECK(rc == 0 && ran == 1 && o.text.find("(run now)") == std::string::npos);
+        // Phase 196.2: the clips kept beside telemetry.db, found by name, the
+        // target read from the samples.txt beside each; other files ignored.
+        {
+            CHECK(sh::ClipStem("Saturn_0001_clip300.ser") == "Saturn_0001");
+            CHECK(sh::ClipStem("Moon_0002_CLIP120.SER") == "Moon_0002");
+            CHECK(sh::ClipStem("Saturn_0001_clip.ser").empty() && sh::ClipStem("Saturn_0001_clip3x.ser").empty());
+            CHECK(sh::ClipStem("Saturn_0001.ser").empty() && sh::ClipStem("_clip300.ser").empty());
+            const fs::path night = dir / "samples" / "2026-12-17";
+            const fs::path a = night / "Saturn_0001", b = night / "Jupiter_0002";
+            fs::create_directories(a); fs::create_directories(b);
+            fs::copy_file(ser, a / "Saturn_0001_clip300.ser");
+            std::ofstream(a / "Saturn_0001_samples.txt") << "# RadukCapture phase 196.2 pixel samples\ntarget = Saturn\r\n";
+            fs::copy_file(ser, b / "Jupiter_0002_clip300.ser");   // no samples.txt
+            WriteFile(b / "Jupiter_0002_best1.fits", {0});
+            const auto clips = sh::FindSampleClips((dir / "samples").string());
+            CHECK(clips.size() == 2);
+            CHECK(clips.size() == 2 && clips[0].target == "(not known)" && clips[1].target == "Saturn");
+            const int before = ran;
+            o = tools::ToolOut();
+            rc = tools::RunStackHarness({"--samples", (dir / "samples").string(), "--no-files"}, o);
+            std::printf("%s", o.text.c_str());
+            CHECK(rc == 0 && ran == before + 2);
+            CHECK(o.text.find("fixed test set") == std::string::npos);
+            CHECK(o.text.find("Pixel sample clips: 2 of 2 compared") != std::string::npos);
+            o = tools::ToolOut();
+            rc = tools::RunStackHarness({"--samples", (dir / "samples").string(), "--only", "Saturn_0001"}, o);
+            CHECK(rc == 0 && ran == before + 2);   // AutoStakkert's output found, not run again
+            CHECK(o.text.find("Pixel sample clips: 1 of 1 compared") != std::string::npos);
+            int csvs = 0;
+            for (const auto& e : fs::directory_iterator(dir / "samples"))
+                csvs += e.path().filename().string().rfind("stack-harness-", 0) == 0;
+            CHECK(csvs == 1);
+            o = tools::ToolOut();
+            CHECK(tools::RunStackHarness({"--samples"}, o) == 2);
+            o = tools::ToolOut();
+            CHECK(tools::RunStackHarness({"--samples", (dir / "none").string(), "--no-files"}, o) == 1);
+            CHECK(o.text.find("Pixel sample clips: none found.") != std::string::npos);
+        }
         tools::AutoStakkertHook() = nullptr;
         o = tools::ToolOut();
         CHECK(tools::RunStackHarness({}, o) == 2);
