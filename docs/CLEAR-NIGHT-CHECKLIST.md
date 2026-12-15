@@ -2127,3 +2127,13 @@ the bench already showed, so the night only has to confirm it. The plan is
     is refused and nothing moves (the words may be the Sun guard's "could
     not be read" or the lost link's). Plug the cable back in and press
     Space. Send the log: the `[SUNGUARD]` lines.
+116. **Closing the app waits for its side jobs** (debt C4, added
+    2026-12-15, proven on the bench only; indoors, no sky needed). (1) With
+    RetroSeconds set and the camera running for a minute, press
+    Ctrl+Shift+K and close the app straight away: the window waits for the
+    save, the log shows `[RETRO] waiting for the save to finish` and then
+    `[SHUTDOWN] waited ... ms for 1 side job(s)`, and the retro SER opens
+    whole in SER Player (its frame count matches the `saving N frames`
+    line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
+    and the app closes within a second. (3) Close a few seconds after a
+    GoTo completes: the app closes at once, not after 3 s. Send the log.

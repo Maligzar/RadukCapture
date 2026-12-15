@@ -96,6 +96,7 @@
 #include "core/SunGuard.h"     // phase 184: no slew ends at, or passes, the Sun
 #include "core/SeeingFeed.h"   // phase 188.1
 #include "core/RetroRing.h"    // phase 186.1
+#include "core/WorkerSet.h"    // debt C4: side jobs joined at close
 #include "core/SERWriter.h"
 #include "core/CaptureRecovery.h"   // roadmap item 1: runs the app did not finish
 #include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
@@ -997,6 +998,11 @@ static void ApplyProfile(const TargetProfile& p,
 
 // ── Application core ───────────────────────────────────────────
 static int RunApp(bool useEmulator) {
+    // Debt C4 (core/WorkerSet.h): every side job of the window runs here
+    // and is joined in Cleanup before any device closes. Declared first,
+    // so its destructor (a backstop) runs last.
+    raduk::core::WorkerSet workers;
+
     // Window covers the full screen. The control panel is a WS_CHILD
     // positioned at the right edge (clientW - PANEL_WIDTH).
     // Preview renders to (0, 0, clientW - PANEL_WIDTH, clientH).
@@ -2813,10 +2819,10 @@ static int RunApp(bool useEmulator) {
         tracker.Reset();
         controls.SetSkyMapLocked(false);  // clear stale lock from previous target
 
-        std::thread([&, target]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+        workers.Spawn([&, target]() {
+            if (!workers.SleepFor(3000)) return;
             PostMessage(window.Handle(), WM_USER + 10, 0, 0);
-        }).detach();
+        });
     });
 
     // Auto-load matching camera profile when GoTo is issued
@@ -3074,7 +3080,7 @@ static int RunApp(bool useEmulator) {
     // no solution to invalidate before there is anything to draw it.
     auto invalidateWcs = std::make_shared<std::function<void()>>([]{});
 
-    auto suspendTrackerForJog = [&tracker, invalidateWcs, jogGeneration](bool start) {
+    auto suspendTrackerForJog = [&tracker, &workers, invalidateWcs, jogGeneration](bool start) {
         // Phase 47b. Every manual jog and every recentre pulse passes
         // through here, so it is where a solve-derived readout stops
         // being true. A GoTo is covered inside GoToPanel instead,
@@ -3092,10 +3098,10 @@ static int RunApp(bool useEmulator) {
             if (tracker.IsRunning()) tracker.SuspendCorrections();
         } else {
             int gen = jogGeneration->fetch_add(1) + 1;
-            std::thread([&tracker, jogGeneration, gen]() {
-                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+            workers.Spawn([&tracker, &workers, jogGeneration, gen]() {
+                if (!workers.SleepFor(500)) return;
                 if (jogGeneration->load() == gen) tracker.ResumeCorrections();
-            }).detach();
+            });
         }
     };
 
@@ -4914,7 +4920,7 @@ static int RunApp(bool useEmulator) {
         // calibration's px/ms belong to. A plain PulseGuide replaces the
         // axis's tracking on this mount and moves by a different amount.
         auto* trk = &tracker;
-        std::thread([mnt, trk, eMs, nMs, suspendTrackerForJog]() {
+        workers.Spawn([mnt, trk, eMs, nMs, suspendTrackerForJog]() {
             using raduk::core::GuideDirection;
             if (eMs != 0) {
                 trk->RatePulse(mnt, eMs > 0 ? GuideDirection::East
@@ -4929,7 +4935,7 @@ static int RunApp(bool useEmulator) {
             }
             Log("[RECENTRE] pulses done\n");
             suspendTrackerForJog(false);
-        }).detach();
+        });
     };
 
     auto doRecentreClick = [&](float sxD2D, float syD2D) {
@@ -5645,10 +5651,10 @@ static int RunApp(bool useEmulator) {
             framing.savedGain, framing.savedExpUs / 1000.0);
         slog.Camera("Framing shot (5s boost)");
 
-        std::thread([&]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5000));
+        workers.Spawn([&]() {
+            if (!workers.SleepFor(5000)) return;
             PostMessage(window.Handle(), WM_USER + 11, 0, 0);
-        }).detach();
+        });
     };
     window.SetFramingShotHandler([&]() { doFramingShot(); });
     // Debt S4: the person ends a solar session (Ctrl+Shift+S, or the
@@ -6276,7 +6282,7 @@ static int RunApp(bool useEmulator) {
         Log("[RETRO] saving %zu frames (%.1f s) to %s\n", view.size(),
             view.size() > 1 ? view.back().timestamp - view.front().timestamp : 0.0, path.c_str());
         notifBar.NotifyInfo(L"RETRO: saving the last seconds...");
-        std::thread([view = std::move(view), bytes, path, fmt]() {
+        workers.Spawn([view = std::move(view), bytes, path, fmt]() {
             raduk::core::SERWriter w;
             bool ok = w.Open(path, fmt.w, fmt.h, fmt.bits, fmt.bayer);
             for (size_t i = 0; ok && i < view.size(); ++i)
@@ -6292,7 +6298,7 @@ static int RunApp(bool useEmulator) {
             }
             retroResult.store(ok ? 1 : -1);
             g_retroSaving.store(false);
-        }).detach();
+        });
     };
     window.SetRetroHandler(saveRetro);
 
@@ -8056,7 +8062,7 @@ static int RunApp(bool useEmulator) {
             if (skyReplay.running) { why = "a replay is already running"; return false; }
             skyReplay.running = true; skyReplay.done = false; skyReplay.out = {};
         }
-        std::thread([ser] {
+        workers.Spawn([ser] {
             namespace sr = raduk::core::stackreplay;
             const sr::Options opt;
             const sr::Result r = sr::Run(ser, opt);
@@ -8074,7 +8080,7 @@ static int RunApp(bool useEmulator) {
             }
             std::lock_guard<std::mutex> lk(skyReplay.mx);
             skyReplay.out = o; skyReplay.done = true; skyReplay.running = false;
-        }).detach();
+        });
         return true;
     };
     skyHooks.stackReplayResult = [&](bool& done, raduk::app::StackReplayOutcome& out) {
@@ -11164,7 +11170,7 @@ static int RunApp(bool useEmulator) {
         const std::string folder = controls.GetOutputDir();
         Log("[FOCAL] no focal length set for this train yet (%s); looking for Jupiter runs with it in %s\n",
             key.c_str(), folder.c_str());
-        std::thread([now, nominal, folder]() {
+        workers.Spawn([now, nominal, folder]() {
             namespace fc = raduk::core::focalcal;
             std::vector<std::string> lines;
             const auto picked = fc::PickRuns(fc::FindRuns(folder, now));
@@ -11188,7 +11194,7 @@ static int RunApp(bool useEmulator) {
             focalCal.runsFound = (int)picked.size();
             focalCal.result = d;
             focalCal.lines = std::move(lines);
-        }).detach();
+        });
     };
     // The UI tick: a finished measurement is put in place.
     auto applyFocalCalibration = [&]() {
@@ -11308,7 +11314,7 @@ static int RunApp(bool useEmulator) {
         const std::string logsDir = raduk::core::Paths::Logs();
         const std::string iniPath = raduk::core::RigConfig::PublicIniPath();
         const std::string capDir = controls.GetOutputDir();   // 2026-12-06: tonight's autorun_*.txt
-        std::thread([st, desc, dir, logPath, logsDir, iniPath, capDir, reportNotice, runClaude]() mutable {
+        workers.Spawn([st, desc, dir, logPath, logsDir, iniPath, capDir, reportNotice, runClaude, &workers]() mutable {
             auto readAll = [](const std::string& p) {
                 std::string out;
                 if (FILE* f = fopen(p.c_str(), "rb")) {
@@ -11387,7 +11393,15 @@ static int RunApp(bool useEmulator) {
                              L", but Python would not start: run tools\\sky_handoff.py on it by hand");
                 return;
             }
-            WaitForSingleObject(pi.hProcess, INFINITE);
+            // Debt C4: the hand-off can run for minutes; at close, leave it
+            // running on its own rather than hold the window open for it.
+            while (WaitForSingleObject(pi.hProcess, 250) == WAIT_TIMEOUT) {
+                if (workers.Stopping()) {
+                    Log("[REPORT] closing while the hand-off runs; it carries on by itself (see handoff.log)\n");
+                    CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+                    return;
+                }
+            }
             DWORD code = 1;
             GetExitCodeProcess(pi.hProcess, &code);
             CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
@@ -11401,7 +11415,7 @@ static int RunApp(bool useEmulator) {
             if (!last.empty() && last.back() == '\r') last.pop_back();
             reportNotice(code != 0, (code == 0 ? L"Report on GitHub: " : L"Report saved here, pushing failed: ") +
                          raduk::core::ToWide(last.empty() ? std::string("see handoff.log in the report folder") : last));
-        }).detach();
+        });
     };
     reportDialog.SetSendCallback([&](const std::wstring& text, bool shots) { sendReport(text, shots); });
     // 2026-11-22: REPORT pressed at the scope and nothing was seen. Each
@@ -11852,12 +11866,14 @@ static int RunApp(bool useEmulator) {
                     // position as its reference (it never did here).
                     const bool guiding = tracker.IsRunning();
                     if (guiding) tracker.SuspendCorrections();
-                    std::thread([mnt, axis, dir, guiding, &tracker]() {
+                    // Debt C4: the stop after the jog always runs (no early
+                    // wake), so a close mid-jog waits at most 750 ms.
+                    workers.Spawn([mnt, axis, dir, guiding, &tracker]() {
                         mnt->SlewFixed(axis, dir, 5);
                         Sleep(250);
                         mnt->StopSlew(axis);
                         if (guiding) { Sleep(500); tracker.ResumeCorrections(); }
-                    }).detach();
+                    });
                     Log("[WS] Remote jog %s\n", rc.arg.c_str());
                 }
             } else if (rc.cmd == "load_profile") {
@@ -14245,7 +14261,7 @@ static int RunApp(bool useEmulator) {
                     static std::atomic<bool>  altPending{false};
                     if (!altPending.load()) {
                         altPending.store(true);
-                        std::thread([&]() {
+                        const bool started = workers.Spawn([&]() {
                             double alt = 0, az = 0;
                             const bool zOk = mount && mount->IsConnected() && mount->GetAltAz(alt, az);
                             if (zOk) {
@@ -14262,7 +14278,8 @@ static int RunApp(bool useEmulator) {
                                 homeFeed.eOk = eOk; homeFeed.eAz = eAz; homeFeed.eAlt = eAlt;
                             }
                             altPending.store(false);
-                        }).detach();
+                        });
+                        if (!started) altPending.store(false);
                     }
                     float alt = cachedAlt.load();
                     float az  = cachedAz.load();
@@ -15215,6 +15232,21 @@ static int RunApp(bool useEmulator) {
             }
         }
     }
+    // Debt C4: the side jobs next, while everything they touch (the mount,
+    // the tracker, the window, the notification bar) is still here. A
+    // retro save still writing is waited for whole: its SER used to be
+    // cut short after two minutes.
+    // UNVERIFIED(item 116): close the real app mid retro save and mid hand-off, and read the [SHUTDOWN] and [RETRO] lines
+    if (g_retroSaving.load()) Log("[RETRO] waiting for the save to finish before closing\n");
+    {
+        const auto t0 = std::chrono::steady_clock::now();
+        const size_t waited = workers.StopAndJoin();
+        if (waited)
+            Log("[SHUTDOWN] waited %.0f ms for %zu side job(s) to finish\n",
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+                waited);
+    }
+
     usbMonitor.Stop();   // phase 197.0: joins its thread; nothing reads it after this
     gotoPanel.StopSatellite("closing");
     homeAbort("the app is closing");   // phase 199.0: stops the axes before the mount closes
@@ -15299,14 +15331,6 @@ static int RunApp(bool useEmulator) {
     }
     telemetryQuit = true;
     if (telemetryBackup.joinable()) telemetryBackup.join();
-
-    // Phase 186.1: a retro save still writing finishes before the ring it
-    // reads is torn down (at most two minutes; it says so if it gives up).
-    if (g_retroSaving.load()) {
-        Log("[RETRO] waiting for the save to finish before closing\n");
-        for (int i = 0; i < 1200 && g_retroSaving.load(); ++i) Sleep(100);
-        if (g_retroSaving.load()) Log("[RETRO] the save did not finish in 2 minutes; closing anyway\n");
-    }
 
     slog.System("Done");
     Log("Goodbye.\n");
