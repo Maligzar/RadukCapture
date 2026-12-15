@@ -1,0 +1,26 @@
+# Phase 186.1b: the retro record. The camera runs, nothing is recording,
+# and the ring keeps the last 5 seconds in RAM. RETRO SAVE (the scenario's
+# stand-in for Ctrl+Shift+K) writes them to a SER with an observation
+# record marked `capture = retro`, then reads the SER back through the
+# drop audit (phase 146.1): its timestamps must run without a gap.
+# Proof in the log: "[RETRO] saved:", the record line, and the audit line
+# with "implying 0 missing, 0 unexplained".
+name    Retro record: save the last seconds
+timeout 120
+
+rig     RetroSeconds=5
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+
+expect 30  [SCENARIO] Retro record
+expect 30  [RETRO] ring
+# Let the ring fill (5 s asked, a little more for the camera to settle).
+wait   8
+shot   status-retro-row
+press  RETRO SAVE
+expect 10  [RETRO] saving
+expect 60  (capture = retro)
+expect 5   implying 0 missing, 0 unexplained
+absent 2   [RETRO] FAILED
+absent 1   saved in part
