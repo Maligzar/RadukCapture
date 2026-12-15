@@ -1859,6 +1859,12 @@ their numbers; a milestone is cut only when its acceptance holds.
 Acceptance: no unexplained drops in the qualification runs, the safety
 paths pass fault injection, and one unattended sky run completes.
 
+**Where it stands, 2026-12-15:** [Release-3.4-Readiness.md](Release-3.4-Readiness.md).
+The code is written and every fault in 157's table has a check (#384, 157.0f).
+Not cut: the full-sensor throughput run (146.2, StarMachine indoors) and the
+first unattended sky run (156) are owed, and the owner put the regression
+soak off on 2026-12-14.
+
 16b. **Phase 165 (row 65), the weather without Leoben**: 165.0 and
     165.1 take a second PC out of the night; 165.2's parity nights
     decide when Leoben stops being needed.
