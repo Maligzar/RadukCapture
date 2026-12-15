@@ -15,6 +15,8 @@
 //       lost target, clouds held and re-tried, a stall that stops and
 //       parks, the dark window closing, the park at the end.
 //    6. results.json, read back, with emulator runs marked.
+//    7. Debt M3: a GoTo from afar gets the horizon (or the 10 degree flat
+//       floor with none set) and the slew bounds.
 // ============================================================
 
 #include "core/SkyRun.h"
@@ -245,6 +247,19 @@ int main() {
     const std::string ej = ResultsJson(em, "20261121", "x");   // the reader keeps a reference: not a temporary
     raduk::json::JsonReader rd2(ej);
     Check(rd2.Parse(er) && er.Get("emulator")->b, "an emulator run says so");
+
+    printf("-- a GoTo from afar (debt M3) --\n");
+    {
+        Limits none;                                   // nothing set
+        std::string w;
+        Check(!RemoteGoToAllowed(none, 5, 120, &w), "no horizon set: 5 deg is under the 10 deg floor", w);
+        Check(RemoteGoToAllowed(none, 30, 120), "no horizon set: 30 deg goes");
+        Check(!RemoteGoToAllowed(none, -20, 120), "below the ground never goes");
+        const Limits l = Lim();                        // horizon 15-25, alt max 85
+        Check(!RemoteGoToAllowed(l, 18, 90, &w), "the horizon set: 18 deg at az 90 is under its 25", w);
+        Check(RemoteGoToAllowed(l, 30, 90), "and 30 deg there goes");
+        Check(!RemoteGoToAllowed(l, 88, 90, &w), "the slew bound's 85 deg still holds", w);
+    }
 
     printf("\n%s\n", g_fail ? "SOME CHECKS FAILED" : "ALL CHECKS PASSED");
     return g_fail ? 1 : 0;

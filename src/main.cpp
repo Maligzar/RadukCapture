@@ -4209,6 +4209,30 @@ static int RunApp(bool useEmulator) {
         }
         double alt = 0.0, az = 0.0;
         raduk::core::RADecToAltAzNow(raH, decDeg, alt, az);
+        // Debt M3 (2026-12-15): a GoTo from Dash or the phone may have
+        // nobody at this PC. It gets an altitude floor, and where a
+        // person would be asked (keep-out sector, cord wrap) it is
+        // refused instead: a dialog left open on an unattended PC also
+        // stops the main loop. Refused like the Sun guard's remote case.
+        // UNVERIFIED(item 121): send a remote goto_target below the floor, into the keep-out sector and past the wrap limit
+        auto refuseRemote = [&](const std::string& why) {
+            Log("[WS] Remote GoTo refused: %s\n", why.c_str());
+            slog.Mount("Remote GoTo refused: %s", why.c_str());
+            notifBar.NotifyError(raduk::core::ToWide("Remote GoTo refused: " + why).c_str());
+            std::lock_guard<std::mutex> lk(eventsMutex);
+            pendingEvents.push_back({"Remote GoTo refused - " + why, "err"});
+            return false;
+        };
+        if (g_remoteGoTo) {
+            namespace srr = raduk::core::skyrun;
+            const auto& rcfg = raduk::core::RigConfig::Get();
+            srr::Limits lim;
+            std::string w;
+            srr::ParseHorizon(rcfg.skyHorizon, lim.horizon, w);
+            if (!srr::ParseSlewBounds(rcfg.skySlewAltMax, rcfg.skySlewAz, lim, w)) lim.slewSet = false;
+            std::string why;
+            if (!srr::RemoteGoToAllowed(lim, alt, az, &why)) return refuseRemote("the target is " + why);
+        }
         // Phase 67 step 6: an obstruction sector, if one is configured.
         // Checked first because pointing into a wall is a harder stop
         // than wrapping a cable, and the two warnings should not stack
@@ -4227,6 +4251,7 @@ static int RunApp(bool useEmulator) {
                 az, rigc.keepOutStartDeg, rigc.keepOutEndDeg);
             Log("[KEEPOUT] Target az %.0f is inside the sector %.0f-%.0f\n",
                 az, rigc.keepOutStartDeg, rigc.keepOutEndDeg);
+            if (g_remoteGoTo) return refuseRemote("the target is inside the keep-out sector");
             if (MessageBoxW(window.Handle(), kmsg, L"Keep-out sector",
                             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
                 Log("[KEEPOUT] Slew cancelled\n");
@@ -4254,6 +4279,12 @@ static int RunApp(bool useEmulator) {
             cordWrap.CumulativeDeg(), f.turnDeg, f.predictedDeg,
             cordWrap.Limit(), jog);
 
+        if (g_remoteGoTo) {
+            char cw[120];
+            std::snprintf(cw, sizeof cw, "the cables would wrap to %+.0f deg (limit %.0f)",
+                          f.predictedDeg, cordWrap.Limit());
+            return refuseRemote(cw);
+        }
         Log("[CORDWRAP] Slew would reach %+.0f deg (limit %.0f) - asking\n",
             f.predictedDeg, cordWrap.Limit());
         int r = MessageBoxW(window.Handle(), msg, L"Cord wrap warning",
@@ -11781,7 +11812,12 @@ static int RunApp(bool useEmulator) {
             } else if (rc.cmd == "move_eaf_rel") {
                 int steps = 0;
                 try { if (!rc.arg.empty()) steps = std::stoi(rc.arg); } catch (...) {}
-                if (steps != 0 && focuser.IsOpen()) {
+                if (steps != 0 && focuser.IsOpen() && core.afCtl.Busy()) {
+                    // Debt M3: autofocus owns the focuser; a move from
+                    // afar would land between its samples.
+                    Log("[WS] move_eaf_rel refused: autofocus is running\n");
+                    slog.Focuser("APEX: move_eaf_rel %d refused: autofocus is running", steps);
+                } else if (steps != 0 && focuser.IsOpen()) {
                     Log("[WS] Remote move_eaf_rel: %d\n", steps);
                     if (!focuser.MoveRelative(steps))   // 161.0a
                         Log("[WS] move_eaf_rel refused: %s\n", focuser.LastRefusal().c_str());
@@ -11905,7 +11941,10 @@ static int RunApp(bool useEmulator) {
                 int pos = 0;
                 try { pos = std::stoi(rc.arg); } catch (...) { continue; }
                 pos = std::max(0, std::min(pos, 600000));
-                if (focuser.IsOpen()) {
+                if (focuser.IsOpen() && core.afCtl.Busy()) {
+                    Log("[WS] move_eaf refused: autofocus is running\n");   // debt M3
+                    slog.Focuser("APEX: move_eaf %d refused: autofocus is running", pos);
+                } else if (focuser.IsOpen()) {
                     Log("[WS] Remote move_eaf: %d\n", pos);
                     // Phase 161.0a: guarded like any other move. A remote
                     // command cannot be asked twice, so it never overrides.
