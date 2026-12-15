@@ -87,10 +87,25 @@ int main() {
         CHECK(!v.allowed && v.routeChecked && v.routeMinSepDeg < 1.0);
         CHECK(v.why.find("on the way") != std::string::npos);
     }
-    // The same slew with no current position: only the end can be judged.
+    // The same slew with no current position. Until 2026-12-15 only the
+    // end was judged and it went; the route through the Sun was never seen.
+    // Now the Sun is up and the way cannot be checked, so it is refused.
     {
         const auto v = CheckSunGuard(Horiz(30.0, 180.0, 30.0, 210.0, false));
-        CHECK(v.allowed && !v.routeChecked);
+        CHECK(!v.allowed && !v.routeChecked && v.sunUp);
+        CHECK(v.why.find("could not be read") != std::string::npos);
+        // Not only the hidden-route case: any slew, however clear its end.
+        const auto far = CheckSunGuard(Horiz(30.0, 180.0, 40.0, 0.0, false));
+        CHECK(far.endSepDeg > 100.0 && !far.allowed);
+        // With the Sun down the Earth is in the way: allowed with no position.
+        const auto night = CheckSunGuard(Horiz(-5.0, 300.0, 30.0, 210.0, false));
+        CHECK(night.allowed && !night.sunUp);
+        // Sun exactly at the threshold (-1.0) is not up; a hair above is.
+        CHECK(CheckSunGuard(Horiz(-1.0, 300.0, 30.0, 210.0, false)).allowed);
+        CHECK(!CheckSunGuard(Horiz(-0.99, 300.0, 30.0, 210.0, false)).allowed);
+        // A position known: the route is checked and this one is clear.
+        const auto known = CheckSunGuard(Horiz(30.0, 180.0, 40.0, 0.0, true, 40.0, 20.0));
+        CHECK(known.allowed && known.routeChecked);
     }
     // 5. Short way round in azimuth: 330 -> 30 crosses north, not south.
     {

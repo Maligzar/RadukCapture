@@ -24,8 +24,13 @@
 //     degree, and any sample inside the keep-out refuses the slew. A
 //     target well clear of the Sun on the far side of it is exactly the
 //     case the end check alone misses. Needs the site and the mount's
-//     current position; without them only the end is checked, and the
-//     verdict says so.
+//     current position. Without a site the Sun's height is unknown, so
+//     only the end is checked, and the verdict says so. With a site and
+//     the Sun up but no position from the mount (just after connecting,
+//     before its first reading, or a mount that will not answer), the
+//     route cannot be checked, so the slew is refused: until 2026-12-15
+//     it was allowed on the end alone, and that is the case a route
+//     through the Sun hides in.
 //
 // A solar session (a full-aperture filter fitted, confirmed by the person
 // at the GoTo panel) lifts the guard. Debt S4: it used to last until the
@@ -153,6 +158,14 @@ inline SunGuardVerdict CheckSunGuard(const SunGuardInput& in,
                       v.endSepDeg, cfg.keepOutDeg,
                       in.horizKnown ? "" : " (no site set, so the Sun is taken as up)");
         v.why = b;
+        return v;
+    }
+    if (in.horizKnown && !in.fromKnown) {
+        // The Sun is up and the way there cannot be judged: refuse rather
+        // than guess that it is clear.
+        v.allowed = false;
+        v.why = "the mount's position could not be read, so the way there cannot be checked - "
+                "no slew while the Sun is up without it";
         return v;
     }
     if (in.horizKnown && in.fromKnown) {

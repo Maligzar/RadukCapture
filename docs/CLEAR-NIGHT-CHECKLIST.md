@@ -2114,3 +2114,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     without a frame — re-opening the camera` is followed by frames again
     (or, if the camera will not take the frame size back, `Re-open
     refused` and another try a few seconds later). Send that log.
+114. **The Sun guard with no mount position, and the hand control's Cord
+    Wrap** (184.0 follow-up, added 2026-12-15, proven on the bench only).
+    Daylight, telescope capped, the real mount. (1) On the hand control,
+    open Scope Setup, Cord Wrap, and note whether it reads On or Off: the
+    route check assumes the mount goes the short way round, which is what
+    Off means. If it reads On, say so before anything else. (2) With the
+    mount connected and its position showing, GoTo a target well clear of
+    the Sun on the far side of the sky from it: it must go as before, with
+    no "could not be read" refusal. (3) Pull the hand control's cable, and
+    while the notification bar says the link is lost, GoTo any target: it
+    is refused and nothing moves (the words may be the Sun guard's "could
+    not be read" or the lost link's). Plug the cable back in and press
+    Space. Send the log: the `[SUNGUARD]` lines.
