@@ -147,6 +147,31 @@ int main() {
         }
     }
 
+    // Debt S2 (2026-12-15): the jog and stop bytes CommandBlind sends.
+    // sprintf and strlen used to cut them at the first zero byte, so a
+    // jog went out as 5 bytes and a STOP as 4. All 8, every time.
+    {
+        const NexStarCommand stopAz = NexStarFixedSlew(0, 0, 0);
+        const NexStarCommand wantStop = { 'P', 2, 16, 36, 0, 0, 0, 0 };
+        Check(stopAz == wantStop, "a stop on the Az/RA axis is P 2 16 36 0 0 0 0");
+        const std::wstring t = NexStarCommandText(stopAz);
+        Check(t.size() == 8, "a STOP is 8 characters long, not 4");
+        bool same = t.size() == 8;
+        for (size_t i = 0; same && i < 8; ++i) same = (unsigned)t[i] == stopAz[i];
+        Check(same, "each character of the STOP is its byte, zeros included");
+
+        const NexStarCommand jog = NexStarFixedSlew(1, 1, 9);
+        const NexStarCommand wantJog = { 'P', 2, 17, 37, 9, 0, 0, 0 };
+        Check(jog == wantJog, "a rate-9 negative jog on Alt/Dec is P 2 17 37 9 0 0 0");
+        Check(NexStarCommandText(jog).size() == 8, "a jog is 8 characters long, not 5");
+
+        Check(NexStarFixedSlew(0, 1, 0)[3] == 36,
+              "a stop uses the positive direction byte, as the serial driver sends");
+        Check(NexStarFixedSlew(0, 0, 42)[4] == 9 && NexStarFixedSlew(0, 0, -3)[4] == 0,
+              "the rate is held to 0-9");
+        Check(NexStarFixedSlew(1, 0, 0)[2] == 17, "axis 1 is the Alt/Dec motor (17)");
+    }
+
     if (g_fail == 0) printf("PASS\n"); else printf("FAIL: %d\n", g_fail);
     return g_fail == 0 ? 0 : 1;
 }

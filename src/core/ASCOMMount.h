@@ -38,6 +38,7 @@
 #include "IMount.h"
 #include "RigConfig.h"
 #include "CoreLog.h"
+#include "NexStarPassthrough.h"
 
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
@@ -742,23 +743,15 @@ private:
     //   dir:  36=positive, 37=negative (ignored when rate=0)
     //   rate: 0-9 (0=stop)
     bool SlewAxisLocked(int axis, int direction, int rate) {
-        // Build the 8-byte NexStar P command as a hex string for CommandBlind
-        // CommandBlind sends an opaque string to the mount; CPWI passes it through
-        int nexAxis = (axis == 0) ? 16 : 17;
-        int nexDir  = (direction != 0) ? 37 : 36;
-        int nexRate = (rate < 0) ? 0 : (rate > 9) ? 9 : rate;
+        // Debt S2: the 8 bytes are built one by one in NexStarPassthrough.h.
+        // Until 2026-12-15 they went through sprintf and strlen, which
+        // stopped at the first zero byte: a jog went out as 5 bytes and a
+        // STOP (rate 0) as 4.
+        const NexStarCommand cmd = NexStarFixedSlew(axis, direction, rate);
+        const int nexAxis = cmd[2], nexDir = cmd[3], nexRate = cmd[4];
 
-        // Format as ":P\x02\xAA\xBB\xCC\x00\x00\x00#" — NexStar serial passthrough
-        // CommandBlind accepts a string; we encode the binary as a formatted command
-        // CPWI's ASCOM driver accepts CommandBlind with the raw bytes as a string
-        char cmd[32];
-        // The NexStar P command: P len destId msgId data1 data2 data3 data4
-        // We send as a byte string — each char is one byte of the serial command
-        sprintf_s(cmd, sizeof(cmd), "P\x02%c%c%c\x00\x00\x00",
-                  (char)nexAxis, (char)nexDir, (char)nexRate);
-
-        raduk::core::CoreLog("[ASCOMMount] CommandBlind slew: axis=%d dir=%d rate=%d\n",
-               nexAxis, nexDir, nexRate);
+        raduk::core::CoreLog("[ASCOMMount] CommandBlind slew: axis=%d dir=%d rate=%d (%u bytes)\n",
+               nexAxis, nexDir, nexRate, (unsigned)cmd.size());
 
         DISPID did = GetDispId(L"CommandBlind");
         if (did == DISPID_UNKNOWN) {
@@ -767,8 +760,10 @@ private:
         }
 
         // CommandBlind(Command As String, Raw As Boolean)
-        // Raw=True means pass bytes directly without protocol wrapping
-        std::wstring wcmd(cmd, cmd + strlen(cmd));
+        // Raw=True means pass bytes directly without protocol wrapping.
+        // One character per byte, zeros included; SysAllocStringLen keeps
+        // all 8.
+        const std::wstring wcmd = NexStarCommandText(cmd);
 
         VARIANT args[2];
         VariantInit(&args[0]); args[0].vt = VT_BOOL; args[0].boolVal = VARIANT_TRUE; // Raw

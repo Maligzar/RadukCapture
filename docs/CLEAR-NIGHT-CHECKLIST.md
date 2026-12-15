@@ -2079,6 +2079,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     reopen the app: still °C. Choose **Fahrenheit (°F)** again to go
     back. Say whether any reading still shows both units, and whether
     PREFS sits clear of REPORT and EXIT at your screen's height.
+112. **Jog and STOP through CPWI send all 8 bytes** (debt S2, added
+    2026-12-15, proven on the bench only; indoors, no sky needed, and only
+    if you ever drive the mount through CPWI rather than the hand
+    control's own serial port). Start CPWI, connect RadukCapture to it
+    (ASCOM), and jog each axis with the arrow keys for a second or two,
+    then press Space mid-jog. Pass: each jog moves the axis it names and
+    Space stops it at once. The log shows `[ASCOMMount] CommandBlind slew:
+    ... (8 bytes)` for each jog and stop. Send the log.
 113. **A camera stuck on SDK errors re-opens itself** (debt C6, added
     2026-12-15, proven on the bench only with a stand-in camera; indoors,
     no sky needed, and only if it happens on its own). Nothing to set up:
