@@ -3180,6 +3180,18 @@ side by side) beside each one, and `stack-harness-<date>.csv` in the first
 folder. `--only Jupiter` runs just the recordings whose name contains that
 text. A recording AutoStakkert has already stacked is not stacked again.
 
+The clips the app keeps beside each recording (pixel samples, phase 196.2)
+work the same way, so the harness still has real frames after the SERs are
+deleted:
+
+```
+RadukCapture.exe --tool stack_harness --samples "<TelemetryDir>\samples"
+```
+
+It runs every `_clip300.ser` under that folder, reads each one's target from
+the `_samples.txt` beside it, and ends with a line of its own for the clips;
+Gate G1 stays the fixed set's. Give a captures folder as well to run both.
+
 The last line, **Gate G1**, is a proposal, not a decision: QUICK STACK
 "loses" on a recording when its detail power is under 0.80 of
 AutoStakkert's or its edges are more than 10% wider, and G1 reads "loses"

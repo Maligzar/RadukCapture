@@ -2080,5 +2080,8 @@ the bench already showed, so the night only has to confirm it. The plan is
     planet stays in the frame, about 3 seconds of video); the second has
     a clip only if `keep.tsv` says it was sharper; the third has one
     (a new exposure counts as a first). The recording itself is
-    untouched. Note how many seconds after STOP the folder appeared, and
-    send a REPORT.
+    untouched. Note how many seconds after STOP the folder appeared.
+    Optional, on StarMachine with AutoStakkert: paste
+    `start /wait build\Release\RadukCapture.exe --tool stack_harness --samples <TelemetryDir>\samples`
+    (your TelemetryDir from SETUP). Pass: each kept clip is compared and
+    the last line counts them. Send a REPORT.
