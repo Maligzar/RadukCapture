@@ -2148,3 +2148,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
+119. **The cord-wrap figure counts GoTos, including the long way round**
+    (debt M4, added 2026-12-15, proven on the bench only; indoors in
+    daylight with the tube capped is fine, no sky needed). (1) Press
+    CABLES OK, then GoTo a target about 150 degrees of azimuth away and
+    watch the wrap figure beside Az: when the GoTo ends it reads close to
+    the turn the mount made, where it could read near zero before if a
+    poll was missed. (2) GoTo back: the figure falls back toward zero.
+    (3) If the hand control's cord-wrap setting is on, GoTo a target that
+    makes the mount go the long way round (it turns away from the target
+    at first): the figure grows by the long turn, near 360 minus the short
+    one. Send the log: the `[CordWrap]` and `[CORDWRAP]` lines.

@@ -4238,7 +4238,16 @@ static int RunApp(bool useEmulator) {
         }
 
         auto f = cordWrap.ForecastSlewTo(az);
-        if (!f.usable || !f.wouldExceed) return true;   // nothing to say
+        if (!f.usable || !f.wouldExceed) {               // nothing to say
+            // Debt M4: the mount may take the long way, which the
+            // warning does not assume; the log says when that matters.
+            if (f.usable && f.longWouldExceed)
+                Log("[CORDWRAP] Short way is fine (%+.0f deg); the long way round would reach %+.0f deg\n",
+                    f.predictedDeg, f.longPredictedDeg);
+            // UNVERIFIED(item 119): watch the wrap figure across real GoTos, including one the mount takes the long way
+            cordWrap.NoteSlewTo(az);   // so a GoTo seen across a gap is still counted
+            return true;
+        }
 
         const wchar_t* jog = (f.predictedDeg > 0) ? L"west (anticlockwise)"
                                                   : L"east (clockwise)";
@@ -4261,6 +4270,7 @@ static int RunApp(bool useEmulator) {
         if (r == IDYES) {
             Log("[CORDWRAP] User chose to slew anyway\n");
             slog.Mount("Cord wrap warning overridden (%+.0f deg)", f.predictedDeg);
+            cordWrap.NoteSlewTo(az);
             return true;
         }
         Log("[CORDWRAP] Slew cancelled\n");
@@ -8521,6 +8531,7 @@ static int RunApp(bool useEmulator) {
         double ra = 0, dec = 0;
         raduk::core::AltAzToRADecNow(alt, az, ra, dec);
         if (!mount->GoToRADec(ra, dec)) { locateRefusal = "the mount did not take the GoTo"; return false; }
+        cordWrap.NoteSlewTo(az);   // debt M4
         return true;
     };
     locate.moveDone = [&]() { return !mount || !mount->IsSlewing(); };
