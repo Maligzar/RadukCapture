@@ -83,6 +83,16 @@ void CaptureThread::Stop() {
            m_stats.bufferOverruns.load());
 }
 
+// Debt C8: the one-second pause after a USB drop, in kStopCheckMs steps,
+// so a Stop() during it waits a step and not the whole second.
+void CaptureThread::SleepUnlessStopped(int totalMs) {
+    for (int slept = 0; slept < totalMs && m_running.load(std::memory_order_relaxed);
+         slept += kStopCheckMs) {
+        const int step = (totalMs - slept) < kStopCheckMs ? (totalMs - slept) : kStopCheckMs;
+        std::this_thread::sleep_for(std::chrono::milliseconds(step));
+    }
+}
+
 void CaptureThread::Run() {
     // Pin to dedicated CPU core for consistent latency
     if (m_cpuCore >= 0) {
@@ -145,11 +155,27 @@ void CaptureThread::Run() {
             continue;
         }
 
-        // Pull a frame from the SDK
+        // Pull a frame from the SDK, in slices so that Stop() is seen
+        // within kStopCheckMs (debt C8). A slice that times out is not a
+        // timeout of the frame: only the whole timeoutMs is.
         CaptureError frameErr = CaptureError::Success;
-        bool gotFrame = m_camera->GetFrame(slot->data,
-                                           static_cast<int>(slot->bufferCapacity),
-                                           timeoutMs, frameErr);
+        bool gotFrame = false;
+        int waitedMs = 0;
+        for (;;) {
+            const int sliceMs = WaitSliceMs(timeoutMs - waitedMs);
+            gotFrame = m_camera->GetFrame(slot->data,
+                                          static_cast<int>(slot->bufferCapacity),
+                                          sliceMs, frameErr);
+            if (gotFrame || frameErr != CaptureError::Timeout) break;
+            waitedMs += sliceMs;
+            if (waitedMs >= timeoutMs) break;
+            if (!m_running.load(std::memory_order_relaxed)) break;
+        }
+        if (!gotFrame && !m_running.load(std::memory_order_relaxed)) {
+            // Stopped mid-wait: give the slot back and leave, counting nothing.
+            m_ringBuffer->ReleaseWrite(slot);
+            break;
+        }
 
         if (gotFrame) {
             wedge.OnFrame(Timestamp::Now());
@@ -221,7 +247,7 @@ void CaptureThread::Run() {
                            "recovery every 1s ***\n",
                            Describe(frameErr));
                 }
-                std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+                SleepUnlessStopped(1000);
                 // A restart on the same handle first: cheap, and enough
                 // when the handle survived. A real unplug kills the
                 // handle, and then only closing, finding and re-opening

@@ -88,9 +88,17 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
         Say(b);
     }
 
-    if (!m_writeBuffer.IsAllocated() ||
-        m_writeBuffer.NumSlots() != slots ||
-        m_writeBuffer.SlotCapacity() < frameBytes) {
+    // Debt C8: keep a buffer that is already big enough. The plan moves
+    // with free RAM, so it differed by a few slots almost every run, and
+    // each difference meant freeing and re-touching gigabytes on the UI
+    // thread. A bigger buffer costs nothing more -- it is already
+    // committed -- unless a cap now forbids its size.
+    const bool reuse = m_writeBuffer.IsAllocated() &&
+                       m_writeBuffer.NumSlots() >= slots &&
+                       m_writeBuffer.SlotCapacity() >= frameBytes &&
+                       (m_config.writeBufferCap <= 0 ||
+                        m_writeBuffer.NumSlots() <= m_config.writeBufferCap);
+    if (!reuse) {
         if (!m_writeBuffer.Allocate(slots, frameBytes)) {
             raduk::core::CoreLog("[CaptureManager] Write buffer allocation FAILED "
                    "(%d x %zu bytes) — recording not started\n",

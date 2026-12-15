@@ -6,9 +6,16 @@
 #include "WriteBuffer.h"
 #include <cstring>
 #include <new>
+#include <chrono>
 #include "CoreLog.h"
 
 namespace raduk::core {
+
+void WriteBuffer::TouchPages(uint8_t* data, size_t bytes) {
+    volatile uint8_t* p = data;
+    for (size_t off = 0; off < bytes; off += kPageBytes) p[off] = 0;
+    if (bytes > 0) p[bytes - 1] = 0;
+}
 
 bool WriteBuffer::Allocate(int numSlots, size_t frameSizeBytes) {
     Deallocate();
@@ -37,8 +44,15 @@ bool WriteBuffer::Allocate(int numSlots, size_t frameSizeBytes) {
     // middle of the capture they are supposed to be protecting. Paying
     // it here costs a fraction of a second at a moment when nothing is
     // waiting on us.
+    //
+    // Debt C8: one byte a page, not memset of every byte. A fresh commit
+    // is zero already, so the fault is the whole cost; writing all of it
+    // again added gigabytes of memory traffic on the UI thread.
+    const auto t0 = std::chrono::steady_clock::now();
     for (int i = 0; i < numSlots; i++)
-        memset(m_slots[i].data, 0, frameSizeBytes);
+        TouchPages(m_slots[i].data, frameSizeBytes);
+    const double touchMs = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - t0).count();
 
     m_writePos.store(0, std::memory_order_relaxed);
     m_readPos.store(0, std::memory_order_relaxed);
@@ -46,8 +60,8 @@ bool WriteBuffer::Allocate(int numSlots, size_t frameSizeBytes) {
     m_allocated = true;
 
     double mb = (numSlots * frameSizeBytes) / (1024.0 * 1024.0);
-    raduk::core::CoreLog("[WriteBuffer] Allocated %d slots x %zu bytes = %.0f MB\n",
-           numSlots, frameSizeBytes, mb);
+    raduk::core::CoreLog("[WriteBuffer] Allocated %d slots x %zu bytes = %.0f MB "
+           "(pages touched in %.0f ms)\n", numSlots, frameSizeBytes, mb, touchMs);
     return true;
 }
 

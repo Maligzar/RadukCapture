@@ -82,6 +82,7 @@ public:
 
 private:
     void Run();
+    void SleepUnlessStopped(int totalMs);   // debt C8
 
     ICamera*                m_camera = nullptr;
     RingBuffer*             m_ringBuffer = nullptr;

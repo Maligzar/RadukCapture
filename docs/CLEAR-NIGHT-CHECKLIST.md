@@ -2127,3 +2127,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     is refused and nothing moves (the words may be the Sun guard's "could
     not be read" or the lost link's). Plug the cable back in and press
     Space. Send the log: the `[SUNGUARD]` lines.
+115. **Record start and format changes no longer freeze the app** (debt
+    C8, added 2026-12-15, proven on the bench only with a stand-in camera;
+    indoors, camera capped, no sky needed). (1) Set the exposure to 5 s and
+    let a frame or two arrive, then change the frame size (or press
+    Record): the window keeps redrawing and answers clicks within about a
+    quarter of a second, where it used to hang for up to 10 s. (2) Back at
+    a normal planetary exposure (about 10 ms), watch the fps for a minute:
+    it reads the same as before, and the log shows no `Pipeline wedge`
+    lines while frames flow. (3) Record twice in a row: the second start
+    is quicker, and the log's `[WriteBuffer] Allocated ... (pages touched
+    in N ms)` line appears only when the buffer had to grow. Send the log.
