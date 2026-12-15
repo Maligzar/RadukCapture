@@ -585,7 +585,8 @@ struct RigConfig {
     std::string skyParkAltAz;
 
     // Phase 141.1, the PHEMU event recording. The time server the PC
-    // clock is checked against before and after an event (UDP 123), and
+    // clock is checked against before and after an event (UDP 123, or
+    // the port after a colon, Sntp.h SplitHostPort), and
     // the name IMCCE's observation sheet gives this site and telescope:
     // no spaces, and a different name for a different telescope.
     //   TimeServer=pool.ntp.org

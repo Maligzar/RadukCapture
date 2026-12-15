@@ -1,0 +1,62 @@
+# Phase 141.1b (2026-12-15): a Galilean mutual event, end to end, on the
+# emulator. J lists it, Shift+J arms it, Shift+J again cancels and puts
+# the settings back, Shift+J arms it once more, the PC clock is checked
+# against a time server before and after, the recording opens and closes
+# on the event's window, and IMCCE's observation sheet is written.
+#
+# The event is the emulator's stand-in (RADUK_EMU_PHEMU_IN, made up, not
+# IMCCE's: its predictions may not be committed): a one-minute window
+# opening 100 s after start, judged visible at any hour. The time server is
+# the loopback stand-in (RADUK_EMU_SNTP), its clock 0.25 s ahead of the
+# PC's, so the clock check's real socket code runs and its answer is known.
+# Neither proves anything about the sky or a real server: a real event and
+# a reply from a real time server at StarMachine are clear-night items.
+
+name    Mutual event: J, Shift+J and the recording window
+timeout 300
+
+env     RADUK_EMU_PHEMU_IN=100
+env     RADUK_EMU_SNTP=0.25
+# A minute at 10 fps keeps the SER small on CI (the runner deletes it).
+env     RADUK_EMU_FPS=10
+rig     SiteLatDeg=33.86
+rig     SiteLonDeg=-112.15
+rig     DerotationStop=0
+
+expect 30  [SCENARIO] Mutual event
+expect 10  [PHEMU] emulator stand-in event
+expect 10  [PHEMU] emulator time server on 127.0.0.1:
+wait   3
+
+# J: the coming events at this site.
+key    J
+expect 10  [PHEMU] Mutual events in the next 7 days visible from this site
+expect 10  Io occults Europa (partial)
+expect 10  Mutual events: 1 in 7 days
+
+# Shift+J arms; the clock is checked at once.
+key    SHIFT+J
+expect 10  [PHEMU] armed:
+expect 10  Armed: Io occults Europa (partial)
+expect 20  [PHEMU] clock before: PC clock 0.25
+absent 3   Recording started
+
+# Shift+J again cancels and puts AE and FOLLOW back.
+key    SHIFT+J
+expect 10  [PHEMU] settings restored (cancelled)
+expect 10  Mutual event recording cancelled
+
+# Armed once more, it waits for the window, records it, checks the clock
+# again and writes the sheet.
+key    SHIFT+J
+expect 10  [PHEMU] armed:
+expect 20  [PHEMU] clock before: PC clock 0.25
+expect 90  [PHEMU] recording Io occults Europa (partial)
+expect 10  PHEMU_Io_occults_Europa
+shot   recording-the-event
+expect 120 Recording stopped:
+expect 30  [PHEMU] clock after: PC clock 0.25
+expect 10  [PHEMU] observation sheet written
+expect 10  [PHEMU] settings restored (event recorded)
+expect 10  Mutual event recorded. IMCCE sheet:
+absent 5   NOT written

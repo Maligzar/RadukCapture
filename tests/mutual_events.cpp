@@ -17,6 +17,10 @@
 //       long event's own length.
 //    6. Tonight: overlap with the night, visibility at the site from an
 //       injected sky, and IMCCE's cautions and preferences.
+//    7. The Opale request path.
+//    8. (2026-12-15) The emulator's stand-in event: its window opens when
+//       asked and lasts a minute, and its own margin never leaks into a
+//       real event (a cache line carries none).
 // ============================================================
 
 #include "sky/MutualEvents.h"
@@ -230,6 +234,30 @@ int main() {
     const std::string path = OpalePath(2026, 12, 1, 31);
     Check(path == "/api/v1/phenomena/satellites/599?date=2026-12-01T00:00:00.000&timescale=UTC&nbd=31",
           "the Opale path for a month from 2026-12-01", path);
+
+    printf("\n8. The emulator's stand-in event\n");
+    {
+        const double now = JdFromIsoUtc("2026-12-15T22:00:00.000");
+        const Event e = StandInEvent(now, 40.0);
+        const double opens = (RecordStartJd(e) - now) * 86400.0;
+        const double lasts = (RecordEndJd(e) - RecordStartJd(e)) * 86400.0;
+        Check(std::fabs(opens - 40.0) < 0.01, "its recording window opens when asked", F(opens, 2) + " s");
+        Check(std::fabs(lasts - 60.0) < 0.01, "and lasts a minute", F(lasts, 2) + " s");
+        Check(e.beginJd < e.greatestJd && e.greatestJd < e.endJd, "begin, greatest, end in order");
+        Check(e.Describe() == "Io occults Europa (partial)", "and reads as a mutual event", e.Describe());
+        SkyFn always = [&](double) { SkyAt s; s.ok = true; s.jupiterAltDeg = 40; s.sunAltDeg = -20; return s; };
+        auto p = Tonight({e}, now, now + 0.75, always);
+        Check(p.size() == 1 && p[0].greatestVisible && p[0].wholeVisible, "Tonight picks it when the sky allows");
+        // Its margin is its own: the same event read back from a cache line
+        // has none, so the rule's 10 minutes return.
+        Event back;
+        Check(ParseCacheLine(CacheLine(e), back) && std::isnan(back.marginMin) &&
+              std::fabs(MarginMinutes(back) - 10.0) < 1e-9,
+              "a cache line carries no margin: a real event keeps the 10-minute rule",
+              F(MarginMinutes(back), 2) + " min");
+        Event real = e; real.marginMin = NAN; real.durationMin = 25.0;
+        Check(std::fabs(MarginMinutes(real) - 25.0) < 1e-9, "and a long real event its own length");
+    }
 
     printf("\n%s\n", g_fail == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
     return g_fail == 0 ? 0 : 1;

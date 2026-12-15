@@ -2148,3 +2148,29 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
+117. **A real time server answers the clock check** (phase 141.1b, added
+    2026-12-15, proven on the bench only against a stand-in server on the
+    loopback; indoors, no sky needed, StarMachine on its usual network).
+    Start the hardware build and wait a minute. Pass: the log has a
+    `[CLOCK] PC clock ... s behind UTC` (or `ahead of UTC`) line `against
+    pool.ntp.org`, with `+/-` under 0.050 s and no `NOT confirmed`. A line
+    that says `clock not checked` instead means no reply came: send it,
+    because the mutual events depend on this. If your network has its own
+    time server, `TimeServer=` in rig.ini may now name it with a port, as
+    `192.168.1.5:123`. Send the log.
+118. **One Galilean mutual event, recorded** (phase 141, added 2026-12-15;
+    J, Shift+J and the recording window proven in the emulator only, with
+    a made-up event). A clear night with Jupiter well up, at the scope.
+    Press J: the log lists the coming events at this site. Pick one whose
+    recording window is in the dark with Jupiter above about 30 degrees,
+    GoTo Jupiter, frame it so the two moons named stay in the picture for
+    the whole window, and set gain and exposure so neither moon clips.
+    At least a few minutes before the window opens, press Shift+J. Pass:
+    `[PHEMU] armed`, a `[PHEMU] clock before: PC clock ...` line (as in
+    item 117), the recording starting and stopping by itself on the
+    window, `[PHEMU] clock after`, and `[PHEMU] observation sheet written`,
+    with a `PHEMU_...` SER and its `<ID>.txt` sheet side by side in the
+    captures folder. Do not touch exposure or gain while it waits or
+    records. Send the log and the sheet; the light curve is then made on
+    StarMachine with `phemu_lightcurve` (141.2), which has never seen a
+    real event.

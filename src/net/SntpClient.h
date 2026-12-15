@@ -76,9 +76,15 @@ private:
         // Phase 151.0: an internet time server is not tried while offline
         // (rig.ini Offline=1, or no network a moment ago). The record then
         // says the clock was not confirmed, and why. A LAN server is.
+        // 2026-12-15: "host:port" (Sntp.h, SplitHostPort).
+        std::string host, port;
+        if (!sntp::SplitHostPort(server, host, port)) {
+            fail.why = "TimeServer '" + server + "' is not a host or host:port";
+            return fail;
+        }
         auto& net = raduk::core::NetPolicy::Get();
         net.SetConfigured(raduk::core::RigConfig::Get().offline != 0);
-        const bool local = raduk::core::NetPolicy::IsLocalHost(server);
+        const bool local = raduk::core::NetPolicy::IsLocalHost(host);
         const int64_t now = (int64_t)GetTickCount64();
         if (!local && !net.AllowInternet(now)) {
             fail.why = net.Why(now);
@@ -93,7 +99,7 @@ private:
         hints.ai_socktype = SOCK_DGRAM;
         hints.ai_protocol = IPPROTO_UDP;
         addrinfo* res = nullptr;
-        if (getaddrinfo(server.c_str(), "123", &hints, &res) != 0 || !res) {
+        if (getaddrinfo(host.c_str(), port.c_str(), &hints, &res) != 0 || !res) {
             WSACleanup();
             fail.why = "could not find " + server;
             if (!local) {

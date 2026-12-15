@@ -14,9 +14,21 @@
 //    7. (2026-12-11) What a recording carries from the session's last
 //       check: confirmed, measured, or not checked when there is none,
 //       it failed, or it is too old.
+//    8. (2026-12-15) TimeServer as host or host:port, and the typos
+//       refused rather than sent to UDP 123 of a nonsense host.
+//    9. (2026-12-15, Windows only) The real client, ClockCheck, against a
+//       time server on the loopback (net/SntpStandIn.h): the first SNTP
+//       reply this code has ever received. A known offset comes back,
+//       a reply that does not echo the request is refused, and a port
+//       nobody answers on says so. Proves the socket code, not the PC's
+//       clock: a real server's reply is a clear-night item.
 // ============================================================
 
 #include "net/Sntp.h"
+#ifdef _WIN32
+#include "net/SntpClient.h"
+#include "net/SntpStandIn.h"
+#endif
 
 #include <cmath>
 #include <cstdio>
@@ -173,6 +185,96 @@ int main() {
         Check(kSessionCheckEverySec < kSessionCheckMaxAgeSec && kSessionCheckRetrySec < kSessionCheckEverySec,
               "a check is due well before the last one goes stale, and sooner after a failure");
     }
+
+    printf("\n8. TimeServer as host or host:port\n");
+    {
+        struct Case { const char* in; bool ok; const char* host; const char* port; };
+        const Case cases[] = {
+            {"pool.ntp.org",        true,  "pool.ntp.org", "123"},
+            {"192.168.1.5",         true,  "192.168.1.5",  "123"},
+            {"192.168.1.5:1123",    true,  "192.168.1.5",  "1123"},
+            {"time.local:123",      true,  "time.local",   "123"},
+            {"::1",                 true,  "::1",          "123"},
+            {"fe80::1",             true,  "fe80::1",      "123"},
+            {"[::1]",               true,  "::1",          "123"},
+            {"[::1]:50123",         true,  "::1",          "50123"},
+            {"127.0.0.1:65535",     true,  "127.0.0.1",    "65535"},
+            {"",                    false, "",             "123"},
+            {"host:",               false, "",             ""},
+            {":123",                false, "",             ""},
+            {"host:12x",            false, "",             ""},
+            {"host:0",              false, "",             ""},
+            {"host:65536",          false, "",             ""},
+            {"host:123456",         false, "",             ""},
+            {"[::1]x",              false, "",             ""},
+            {"[]:123",              false, "",             ""},
+            {"[::1",                false, "",             ""},
+        };
+        for (const Case& c : cases) {
+            std::string h, p;
+            const bool ok = SplitHostPort(c.in, h, p);
+            const bool right = ok == c.ok && (!ok || (h == c.host && p == c.port));
+            Check(right, std::string("'") + c.in + "' " + (c.ok ? "reads" : "is refused"),
+                  ok ? h + " port " + p : std::string("refused"));
+        }
+    }
+
+#ifdef _WIN32
+    printf("\n9. The client against a server on the loopback\n");
+    {
+        using raduk::net::ClockCheck;
+        using raduk::net::SntpStandIn;
+        auto run = [](const std::string& server) {
+            ClockCheck cc;
+            if (!cc.Start(server)) return Sample{};
+            for (int i = 0; i < 400 && !cc.Done(); ++i) Sleep(50);   // 20 s at most
+            return cc.Done() ? cc.Result() : Sample{};
+        };
+        SntpStandIn good;
+        SntpStandIn::Options o; o.offsetSec = 0.250;
+        const int port = good.Start(o);
+        Check(port > 0, "a stand-in server listens on 127.0.0.1", "port " + std::to_string(port));
+        const std::string at = "127.0.0.1:" + std::to_string(port);
+        const Sample s = run(at);
+        Check(s.ok, "the client gets a reply", s.ok ? Describe(s) : s.why);
+        Check(s.ok && std::fabs(s.offsetSec - 0.250) < 0.010, "and finds the server's 0.250 s offset to 10 ms",
+              F(s.offsetSec, 4));
+        Check(s.ok && s.delaySec >= 0.0 && s.delaySec < 0.050, "over a loopback round trip under 50 ms",
+              F(s.delaySec, 4));
+        Check(Confirmed(s), "which counts as confirmed");
+        Check(s.stratum == 2, "carrying the server's stratum", std::to_string(s.stratum));
+        Check(good.Answered() >= 4, "having asked four times, keeping the shortest round trip",
+              std::to_string(good.Answered()) + " answered");
+        good.Stop();
+
+        SntpStandIn forged;
+        SntpStandIn::Options f; f.badEcho = true;
+        const int fport = forged.Start(f);
+        const Sample b = run("127.0.0.1:" + std::to_string(fport));
+        Check(fport > 0 && forged.Answered() >= 1, "a server that does not echo the request answers",
+              std::to_string(forged.Answered()) + " answered");
+        Check(!b.ok && b.why == "the reply does not answer this request", "and its replies are refused", b.why);
+        forged.Stop();
+
+        SntpStandIn unsync;
+        SntpStandIn::Options u; u.stratum = 16;
+        const int uport = unsync.Start(u);
+        const Sample un = run("127.0.0.1:" + std::to_string(uport));
+        Check(uport > 0 && !un.ok && un.why == "the server is not synchronised",
+              "an unsynchronised server is refused", un.why);
+        unsync.Stop();
+
+        // The port the first server had is closed now: nobody answers.
+        const Sample none = run(at);
+        Check(!none.ok && none.why.find("did not answer") != std::string::npos,
+              "a port nobody answers on says the server did not answer", none.why);
+        const Sample typo = run("127.0.0.1:12x");
+        Check(!typo.ok && typo.why.find("is not a host or host:port") != std::string::npos,
+              "a TimeServer typo is reported, not sent", typo.why);
+    }
+#else
+    printf("\n9. (the loopback client test runs on Windows only)\n");
+#endif
 
     printf("\n%s\n", g_fail == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
     return g_fail == 0 ? 0 : 1;

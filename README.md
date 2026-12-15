@@ -340,8 +340,8 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 59 |
-| Written, untested | 31 |
+| Emulator-tested | 60 |
+| Written, untested | 30 |
 | Planned | 13 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
@@ -382,6 +382,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 157 | Reliability qualification | Emulator-tested | NEW | gated 3, written 5 |
 | 154 | The hand-written network code | Emulator-tested |  | gated 1 |
 | 146 | The real camera's throughput, measured indoors | Emulator-tested | NEW | gated 1, written 1 |
+| 141 | Galilean mutual events, the 2026-27 season | Emulator-tested | NEW | gated 1, written 3 |
 | 132 | The instrument UI | Emulator-tested |  | gated 1, written 16 |
 | 114 | Seeing-aware runs | Emulator-tested |  | gated 1 |
 | 113 | Autorun | Emulator-tested |  | gated 1 |
@@ -437,7 +438,6 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 145 | Autofocus in two stages | Written, untested |  | written 2 |
 | 143 | Records good enough to submit | Written, untested |  | written 1 |
 | 142 | Jupiter impact flashes through DeTeCt | Written, untested |  | written 1 |
-| 141 | Galilean mutual events, the 2026-27 season | Written, untested |  | written 3 |
 | 140 | Exposure set by the planet, and a view bright enough to use | Written, untested |  | written 4 |
 | 139 | Focus that respects backlash, and says when it can work | Written, untested |  | written 2 |
 | 138 | Seeing forecast against the measured sky | Written, untested |  | written 1 |

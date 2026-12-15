@@ -128,6 +128,9 @@
 #include "core/PhemuSheet.h"      // phase 141.1: IMCCE's observation sheet
 #include "core/DisplayStretch.h"  // phase 140.3: the stretch chosen from the target
 #include "net/SntpClient.h"       // phase 141.1: the PC clock against UTC
+#ifdef RADUK_EMULATOR
+#include "net/SntpStandIn.h"      // 2026-12-15: the mutual-event scenario's time server
+#endif
 #include <shlwapi.h>               // AssocQueryStringW: which browser [DASH] uses
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "advapi32.lib")   // RegGetValueW: finding Edge for [DASH]
@@ -9152,6 +9155,37 @@ static int RunApp(bool useEmulator) {
     // adds the recording itself.
     raduk::core::PhemuDesk phemuDesk;
     phemuDesk.Load();
+#ifdef RADUK_EMULATOR
+    // 2026-12-15 (141.1b): the mutual-event scenario. RADUK_EMU_PHEMU_IN=S
+    // puts a made-up event in place of IMCCE's, its one-minute recording
+    // window opening S seconds after start and judged visible at any hour,
+    // so J, Shift+J and the window can run on CI. RADUK_EMU_SNTP=OFFSET
+    // answers the clock check from a time server on the loopback whose
+    // clock is the PC's plus OFFSET seconds (net/SntpStandIn.h), so the
+    // client's socket code runs too. Neither touches rig.ini.
+    static raduk::net::SntpStandIn emuSntp;
+    {
+        char ev[32] = {};
+        if (GetEnvironmentVariableA("RADUK_EMU_PHEMU_IN", ev, sizeof(ev))) {
+            const double in = (std::max)(0.0, atof(ev));
+            phemuDesk.UseStandIn({raduk::sky::phemu::StandInEvent(raduk::sky::PreciseJdNow(), in)});
+            Log("[PHEMU] emulator stand-in event: its recording window opens in %.0f s (RADUK_EMU_PHEMU_IN)\n", in);
+        }
+        char off[32] = {};
+        if (GetEnvironmentVariableA("RADUK_EMU_SNTP", off, sizeof(off))) {
+            raduk::net::SntpStandIn::Options o;
+            o.offsetSec = atof(off);
+            const int port = emuSntp.Start(o);
+            if (port > 0) {
+                raduk::core::RigConfig::Get().timeServer = "127.0.0.1:" + std::to_string(port);   // not saved
+                Log("[PHEMU] emulator time server on %s, %+.3f s from the PC clock (RADUK_EMU_SNTP)\n",
+                    raduk::core::RigConfig::Get().timeServer.c_str(), o.offsetSec);
+            } else {
+                Log("[PHEMU] emulator time server could not start (RADUK_EMU_SNTP)\n");
+            }
+        }
+    }
+#endif
     phemuDesk.Refresh(false);
     auto lastPhemuTick = std::chrono::steady_clock::now() - std::chrono::seconds(120);
     std::vector<double> phemuReminded;   // greatest JDs already announced
@@ -9377,8 +9411,27 @@ static int RunApp(bool useEmulator) {
                 return;
             }
             const double endJd = raduk::sky::phemu::RecordEndJd(phemuRun.ev);
+            // 2026-12-15 (141.1b): what was locked at arming may have been
+            // turned back on while waiting -- the AE buttons, FOLLOW, a
+            // profile applied on a GoTo. Lock it again as the window opens,
+            // and say so, because a changing exposure ruins the light curve.
+            {
+                auto& rg = raduk::core::RigConfig::Get();
+                const bool aeBack = ae.IsEnabled(), followBack = rg.roiFollow;
+                if (aeBack || followBack)
+                    Log("[PHEMU] %s%s%s turned back on while waiting: off again for the recording\n",
+                        aeBack ? "auto-exposure" : "", aeBack && followBack ? " and " : "",
+                        followBack ? "ROI-following" : "");
+                if (core.afCtl.Busy()) abortAutofocus();
+                ae.SetEnabled(false);
+                controls.SetAEState(0);
+                controls.SetAEStatus(L"AE: off for the mutual event");
+                rg.roiFollow = false;
+                toolbar.SetFollowOn(false);
+            }
             CaptureConfig cfg = capturer.Config();
             cfg.filePrefix = "PHEMU_" + raduk::core::phemu_sheet::SafeName(phemuRun.ev.Describe());
+            cfg.winJuposNames = false;   // 2026-12-15: an IMCCE run, named for the event, not for WinJUPOS
             cfg.outputDir  = controls.GetOutputDir();
             cfg.frameType  = "Light";
             cfg.format     = CaptureFormat::SER;
@@ -9387,6 +9440,10 @@ static int RunApp(bool useEmulator) {
             cfg.derotationStopSec = 0.0;   // photometry, not surface detail
             capturer.SetConfig(cfg);
             CreateDirectoryA(cfg.outputDir.c_str(), nullptr);
+            // 2026-12-15: RUN DARKS covers this folder too (phase 173); the
+            // light curve's photometry wants the darks as much as a planet.
+            if (std::find(recordedDirs.begin(), recordedDirs.end(), cfg.outputDir) == recordedDirs.end())
+                recordedDirs.push_back(cfg.outputDir);
             phemuRun.expMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
             phemuRun.gain  = (double)cam.GetControlValue(ControlId::Gain);
             if (phemuRun.haveBefore) {   // phase 143: into the observation record too
@@ -12131,11 +12188,27 @@ static int RunApp(bool useEmulator) {
                 {"ESC", VK_ESCAPE}, {"ESCAPE", VK_ESCAPE}, {"SPACE", VK_SPACE},
                 {"ENTER", VK_RETURN}, {"F1", VK_F1}, {"F5", VK_F5}, {"F11", VK_F11},
                 {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}, {"UP", VK_UP}, {"DOWN", VK_DOWN} };
+            // 2026-12-15: "SHIFT+J", "CTRL+K", "CTRL+SHIFT+X". A modified key
+            // is pressed through Window::RunKey, the command palette's path,
+            // because a posted WM_KEYDOWN carries no Shift state and the key
+            // handler reads the keyboard's. A press only, no hold.
+            std::string bare = keyName;
+            bool kShift = false, kCtrl = false;
+            for (;;) {
+                if (_strnicmp(bare.c_str(), "SHIFT+", 6) == 0) { kShift = true; bare = bare.substr(6); continue; }
+                if (_strnicmp(bare.c_str(), "CTRL+", 5) == 0)  { kCtrl = true;  bare = bare.substr(5); continue; }
+                break;
+            }
             UINT vk = 0;
-            for (const KN& k : kKeys) if (_stricmp(k.n, keyName.c_str()) == 0) vk = k.vk;
-            if (!vk && keyName.size() == 1 && isalnum((unsigned char)keyName[0]))
-                vk = (UINT)toupper((unsigned char)keyName[0]);
+            for (const KN& k : kKeys) if (_stricmp(k.n, bare.c_str()) == 0) vk = k.vk;
+            if (!vk && bare.size() == 1 && isalnum((unsigned char)bare[0]))
+                vk = (UINT)toupper((unsigned char)bare[0]);
             if (!vk) { g_scenario->ActionFailed("no key called '" + keyName + "'"); break; }
+            if (kShift || kCtrl) {
+                if (downOnly || upOnly) { g_scenario->ActionFailed("a modified key cannot be held: " + keyName); break; }
+                if (!window.RunKey(vk, kShift, kCtrl)) g_scenario->ActionFailed("nothing answers " + keyName);
+                break;
+            }
             if (!upOnly)   PostMessageW(window.Handle(), WM_KEYDOWN, vk, 1);
             if (!downOnly) PostMessageW(window.Handle(), WM_KEYUP, vk, 0xC0000001);
             break;

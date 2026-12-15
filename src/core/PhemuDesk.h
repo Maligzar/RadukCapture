@@ -69,6 +69,7 @@ public:
     // Starts a fetch if the cache is missing or a month old, or always
     // when forced. Past the end of the season it does nothing.
     void Refresh(bool force) {
+        if (m_standIn) return;   // the emulator's scenario: never IMCCE
         const double now = raduk::sky::PreciseJdNow();
         if (now > SeasonEndJd()) return;
         {
@@ -107,6 +108,8 @@ public:
         }
         if (siteKnown) *siteKnown = site.set;
         raduk::sky::phemu::SkyFn sky = [site](double jd) { return SkyAtSite(jd, site); };
+        if (m_standIn)   // the emulator's stand-in: Jupiter high in a dark sky, whatever the hour
+            sky = [](double) { raduk::sky::phemu::SkyAt s; s.ok = true; s.jupiterAltDeg = 50; s.sunAltDeg = -30; return s; };
         return raduk::sky::phemu::Tonight(evs, fromJd, toJd, sky, {}, !site.set);
     }
 
@@ -132,6 +135,16 @@ public:
         s.ok = true;
         return s;
     }
+
+    // 2026-12-15, emulator scenarios only (main.cpp, RADUK_EMU_PHEMU_IN):
+    // these events in place of IMCCE's, judged visible at any hour, and
+    // no fetch. Never written to the cache.
+    void UseStandIn(const std::vector<raduk::sky::phemu::Event>& evs) {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        m_events = evs;
+        m_standIn = true;
+    }
+    bool StandIn() const { return m_standIn; }
 
 private:
     static double SeasonEndJd() {
@@ -200,6 +213,7 @@ private:
             uniq.push_back(e);
         }
 
+        if (m_standIn) return;   // a scenario switched to its stand-in meanwhile
         std::ofstream out(CachePath(), std::ios::trunc);
         if (out) {
             out << "# Galilean mutual events, 2026-27 season (IMCCE PHEMU)\n"
@@ -231,6 +245,7 @@ private:
     double m_retryAfterJd = 0;     // no unforced fetch before this (a failure's back-off)
     double m_backoffMin = 0;       // the last wait, doubled each failure, reset on success
     std::atomic<bool> m_busy{false};
+    std::atomic<bool> m_standIn{false};
     std::thread m_thread;
 };
 

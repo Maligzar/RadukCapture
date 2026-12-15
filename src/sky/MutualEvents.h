@@ -118,6 +118,11 @@ struct Event {
     double impact  = NAN;      // 0 central, 1 grazing
     double limbRadii = NAN;    // dimmed moon's distance from Jupiter's limb, in radii
     double sepArcsec = NAN;    // separation of the pair at the start
+    // 2026-12-15: the recording margin, when not this file's rule. Only
+    // the emulator's stand-in event sets it (a one-minute window a
+    // scenario can wait for); a prediction from IMCCE or the cache never
+    // does, so a real event always gets MarginMinutes' rule.
+    double marginMin = NAN;
 
     // "Io eclipses Europa (partial)" -- the sentence an observer reads.
     std::string Describe() const {
@@ -244,10 +249,33 @@ inline bool ParseCacheLine(const std::string& line, Event& e) {
 // at least 10 minutes outside the predicted event, and for a long event
 // by its own length, so the baseline on each side is as long as the dip.
 inline double MarginMinutes(const Event& e) {
+    if (!std::isnan(e.marginMin) && e.marginMin >= 0.0) return e.marginMin;
     return (std::max)(10.0, e.durationMin);
 }
 inline double RecordStartJd(const Event& e) { return e.beginJd - MarginMinutes(e) / 1440.0; }
 inline double RecordEndJd(const Event& e)   { return e.endJd   + MarginMinutes(e) / 1440.0; }
+
+// 2026-12-15: the emulator's stand-in event, for the mutual-event
+// scenario (RADUK_EMU_PHEMU_IN). Real predictions put a window at least
+// 20 minutes long hours away; a scenario needs one that opens in
+// `opensInSec` and lasts a minute: 15 s of baseline, a 30 s dip, 15 s of
+// baseline. Not IMCCE's: made up here, so it may be committed and run.
+inline Event StandInEvent(double nowJd, double opensInSec) {
+    Event e;
+    e.kind = "Occultation";
+    e.sub = "Partial";
+    e.by = 501; e.of = 502;                 // Io occults Europa
+    e.durationMin = 0.5;
+    e.marginMin = 0.25;
+    e.beginJd = nowJd + (opensInSec + 15.0) / 86400.0;
+    e.greatestJd = e.beginJd + 15.0 / 86400.0;
+    e.endJd = e.beginJd + 30.0 / 86400.0;
+    e.dropPct = 40.0;
+    e.impact = 0.5;
+    e.limbRadii = 6.0;
+    e.sepArcsec = 2.0;
+    return e;
+}
 
 // ── Tonight: what the site can see, and what IMCCE would pick ─
 
