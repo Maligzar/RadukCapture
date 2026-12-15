@@ -1579,9 +1579,13 @@ evidence ahead of new features:
    and AutoStakkert (clear-night item 109, indoors), and its result is
    Gate G1. Galilean mutual
    events (141) are bound to the 2026-27 season and may need to jump the
-   queue. The 2026-12-10 proposal also listed 196's next stages here; the
-   owner's adopted order does not name them, so they are not queued until
-   the owner places them.
+   queue. The 2026-12-10 proposal also listed 196's next stages here.
+   **The owner queued 196.2 next on 2026-12-14** ("Queue 196.2 next"):
+   pixel samples per run, a 300-frame clip, best and worst five frames
+   and a stack thumbnail kept beside `telemetry.db`, so the stacking
+   harness can test on real frames after the SERs are deleted. **Built
+   2026-12-15**, bench only, not yet sky tested (clear-night item 110).
+   196.3 and 196.4 are not queued until the owner places them.
 
 **Merged 2026-12-13, after the order was proposed.** None of these changes
 the order above; the four marked as sky work add to item 3 or wait on it.

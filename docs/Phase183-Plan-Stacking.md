@@ -93,6 +93,12 @@ G1 as losing on most of at least three recordings; both are proposals until
 the real run (clear-night item 109) and the owner's look at the side-by-side
 pictures. How to run it: the Help, "QUICK STACK against AutoStakkert".
 
+**The test set also reads pixel samples (196.2, 2026-12-15).** `--samples
+<TelemetryDir>\samples` runs every clip the app kept (300 frames round each
+run's best second, one per target per night) the same way, so the set keeps
+growing with real frames after the SERs are deleted. Their results get a
+line of their own; G1 stays the five fixed recordings'.
+
 **Gate G1 now sets the order, not whether.** Stacking is a goal, so 183.4 is
 built either way. G1 decides whether it comes straight after 183.3 (QUICK
 STACK loses visibly to AutoStakkert) or after the planetary release's other

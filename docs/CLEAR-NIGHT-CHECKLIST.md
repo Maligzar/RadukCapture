@@ -2067,6 +2067,24 @@ the bench already showed, so the night only has to confirm it. The plan is
     AutoStakkert right) and say whether the verdict matches what you see:
     that settles the thresholds (detail power 0.80, edges 10% wider) and
     Gate G1. Send the CSV and the `_harness.txt` files.
+110. **Pixel samples beside each run** (phase 196.2, added 2026-12-15,
+    proven on the bench with made-up SERs, not yet on a real night; any
+    night with a planet recorded will do, so it can ride on another
+    item's night). Record Jupiter (or Saturn) twice, a few minutes
+    apart, at the same exposure and gain, then once more at a different
+    exposure. Then open `<TelemetryDir>\samples\` and the folder named
+    for tonight's UTC date. Pass: one folder per recording, each with
+    `_best1` to `_best5` and `_worst1` to `_worst5` `.fits`, a
+    `_stack.png` that shows the planet, and a `_samples.txt`; the first
+    recording also has a `_clip300.ser` (open it in SER Player: the
+    planet stays in the frame, about 3 seconds of video); the second has
+    a clip only if `keep.tsv` says it was sharper; the third has one
+    (a new exposure counts as a first). The recording itself is
+    untouched. Note how many seconds after STOP the folder appeared.
+    Optional, on StarMachine with AutoStakkert: paste
+    `start /wait build\Release\RadukCapture.exe --tool stack_harness --samples <TelemetryDir>\samples`
+    (your TelemetryDir from SETUP). Pass: each kept clip is compared and
+    the last line counts them. Send a REPORT.
 111. **One temperature unit, chosen in Settings** (added 2026-12-15,
     proven on the bench only; indoors, the emulator is enough). Start the
     app and look at every temperature: the status bar (CAM and FOC), the
