@@ -2148,3 +2148,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
+117. **The CPWI path stops the mount if the app freezes or crashes**
+    (debt S2, added 2026-12-15, proven on the bench only; indoors with
+    CPWI running and the mount powered). (1) Start the app with CPWI
+    connected: the log shows `[SAFETY] Heartbeat watchdog armed on the
+    ASCOM path (timeout=8000ms)`. (2) With nothing moving, leave a message
+    box open for 15 s (say the Recall framing question): the log shows
+    `nothing this app started is moving; mount left alone`, and a GoTo
+    afterwards is not refused. (3) Use the app normally for half an hour
+    (GoTo, jog, guiding): no `WATCHDOG FIRED` line appears. (4) If the
+    window ever hangs for more than 8 s during a jog or a GoTo, the mount
+    stops and the log shows `[ASCOMMount] *** WATCHDOG FIRED` and
+    `Watchdog stopped both axes`; GoTo and jog are then refused until STOP
+    is pressed. A crash shows `[CRASH] Sending
+    emergency mount stop` and `[ASCOMMount] Emergency stop (crash path)
+    sent`. Send the log.
