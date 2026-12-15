@@ -145,6 +145,8 @@ plan in [`docs/`](https://github.com/Maligzar/RadukCapture/blob/master/docs/):
 | 159, 160 | QHY and Player One cameras | Release 3.6 |
 | 161 | Focus that is safe, calibrated and stated with an error bar | From the 2026-11-14 review. 161.0 to 161.3 merged (#160); 161.4a and 161.5b in #162; 161.4b waits on a calibration run on the sky |
 
+Release 3.4's acceptance, item by item, and what is left before it is cut: [docs/Release-3.4-Readiness.md](https://github.com/Maligzar/RadukCapture/blob/master/docs/Release-3.4-Readiness.md).
+
 **Rules for every phase from 146 on** (from the
 [Phase 149 plan](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase149-Plan-Any-ZWO-Camera.md#rules-for-every-phase-from-146-on)):
 1. No camera model, resolution, pixel size or plate scale in code.

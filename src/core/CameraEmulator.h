@@ -963,12 +963,19 @@ public:
         const EmuFault drop    = m_drop;
         Close();
         if (!Open(0)) return false;
+        bool regionRefused = false;
         const bool restored = ReplaySettings(s,
             [this](int w, int h, int b, int t) { return SetROI(w, h, b, (ASI_IMG_TYPE)t); },
             [this](int x, int y)               { return SetStartPos(x, y); },
-            [this](int id, long v, bool a)     { return SetControl((ASI_CONTROL_TYPE)id, v, a); });
+            [this](int id, long v, bool a)     { return SetControl((ASI_CONTROL_TYPE)id, v, a); },
+            &regionRefused);
         raduk::core::CoreLog("[CameraEmulator] Re-opened after a USB drop, %zu settings "
                              "restored%s\n", s.controls.size(), restored ? "" : ", some refused");
+        if (regionRefused) {   // debt C6, as ASICamera::Reconnect
+            raduk::core::CoreLog("[CameraEmulator] Re-open refused: the camera would not "
+                                 "take the frame size back\n");
+            return false;
+        }
         if (!wasCapturing) return true;
         if (!StartVideoCapture()) return false;
         m_captureStart = start; m_removeAfterS = removeAt;

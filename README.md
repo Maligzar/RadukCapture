@@ -317,6 +317,8 @@ mutual event recorded this winter (141), then the clear-night list. After
 that, by release: 3.4 reliability, 3.5 planetary, 3.6 hardware (any ZWO
 camera, then QHY and Player One), 3.7 science, then 4.0, with deep sky (150)
 after 4.0 and the AI assistant (152) last.
+Where release 3.4 stands, and what is left before it is cut, is in
+[docs/Release-3.4-Readiness.md](docs/Release-3.4-Readiness.md).
 
 Not built: AVI and TIFF output, deep-sky sequences, multi-star FWHM, a Bahtinov
 focus aid, deep-sky annotation and stellar photometry. Polar alignment is

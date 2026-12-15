@@ -12,6 +12,7 @@
 // ============================================================
 
 #include "core/CameraSettingsCache.h"
+#include "core/CameraRecovery.h"
 
 #include <cstdio>
 #include <string>
@@ -114,6 +115,65 @@ int main() {
         Check(ra.calls.empty(), "a closed camera forgets what it was told");
         Check(rb.calls.size() == 2 && rb.calls[0] == "region 640x480 bin2 type1",
               "a moved camera keeps it");
+    }
+
+    printf("\n6. A refused frame size is told apart from a refused control (debt C6)\n");
+    {
+        CameraSettingsCache c;
+        c.Region(640, 480, 1, 0);
+        c.Control(1, 200, false);
+        bool regionRefused = true;
+        std::vector<std::string> calls;
+        bool ok = ReplaySettings(c.Get(),
+            [&](int, int, int, int) { calls.push_back("region"); return true; },
+            [&](int, int) { calls.push_back("start"); return true; },
+            [&](int, long, bool) { calls.push_back("control"); return false; },
+            &regionRefused);
+        Check(!ok && !regionRefused, "a refused control is not a refused frame size");
+        ok = ReplaySettings(c.Get(),
+            [&](int, int, int, int) { return false; },
+            [&](int, int) { return true; },
+            [&](int, long, bool) { calls.push_back("control after"); return true; },
+            &regionRefused);
+        Check(!ok && regionRefused, "a refused frame size is reported as such");
+        Check(!calls.empty() && calls.back() == "control after",
+              "the controls are still replayed after it");
+        CameraSettingsCache empty;
+        regionRefused = true;
+        ReplaySettings(empty.Get(), [](int, int, int, int) { return false; },
+                       [](int, int) { return true; }, [](int, long, bool) { return true; },
+                       &regionRefused);
+        Check(!regionRefused, "no frame size to replay, nothing refused");
+    }
+
+    printf("\n7. Other SDK errors back off, and restarts without a frame escalate\n");
+    {
+        OtherErrorBackoff b;
+        std::vector<int> waits;
+        for (int i = 0; i < 12; ++i) waits.push_back(b.NextSleepMs());
+        const std::vector<int> want = {1, 2, 4, 8, 16, 32, 64, 128, 200, 200, 200, 200};
+        Check(waits == want, "1, 2, 4 ... ms, capped at 200 ms",
+              std::to_string(waits[8]) + " ms at the ninth");
+        b.Reset();
+        Check(b.NextSleepMs() == 1, "a frame starts the pauses over");
+
+        // At 200 ms a pause, a stuck camera costs the thread about 5
+        // calls a second instead of spinning.
+        OtherErrorBackoff spin;
+        int msInFirstSecond = 0, calls = 0;
+        while (msInFirstSecond < 1000) { msInFirstSecond += spin.NextSleepMs(); ++calls; }
+        Check(calls <= 12, "at most about a dozen SDK calls in the first second",
+              std::to_string(calls) + " calls");
+
+        RestartEscalation e;
+        Check(!e.OnRestart() && !e.OnRestart(), "the first two restarts do not re-open");
+        Check(e.OnRestart(), "the third restart without a frame re-opens the camera");
+        Check(!e.OnRestart() && !e.OnRestart() && e.OnRestart(),
+              "and every third one after that while frames stay away");
+        e.OnRestart(); e.OnRestart();
+        e.Reset();
+        Check(!e.OnRestart() && !e.OnRestart(), "a frame clears the count");
+        Check(kReconnectAfterRestarts == 3, "three restarts, as the clear-night item says");
     }
 
     printf("\n%s\n", g_fail ? "FAILED" : "ALL PASSED");

@@ -95,7 +95,7 @@ The route is the short way round in azimuth, both axes at one rate. A
 NexStar hand control with **Cord Wrap** turned on (Scope Setup menu) may
 take the long way instead, and the route check would then have judged the
 wrong path. Celestron's default for an alt-az mount is off (recalled from
-the manuals, not checked on this hand control). Clear-night item 113 reads
+the manuals, not checked on this hand control). Clear-night item 114 reads
 the setting; if it is on, the route check must judge both ways round.
 
 ## Versioning
