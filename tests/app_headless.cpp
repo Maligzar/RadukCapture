@@ -13,6 +13,7 @@
 //    app_headless sink       the frame sink is swapped safely while frames flow
 //    app_headless sdkerror   a camera stuck on SDK errors backs off, then re-opens
 //    app_headless stop       stopping at a 5 s exposure returns within 250 ms
+//    app_headless workers    the window's side jobs are joined at close
 //
 //  Real time for now (about a minute a group): the core's clock reaches
 //  each subsystem as its controller is extracted (153.1 on), and the run
@@ -25,6 +26,7 @@
 // build's definitions, as tracking_emulator does. The writers do not
 // depend on it and come in through run-tests.ps1's Sources.
 #include "core/CaptureThread.cpp"
+#include "core/WorkerSet.h"
 #include "core/FrameAnalyzer.cpp"
 #include "core/CentroidTracker.cpp"
 
@@ -389,6 +391,43 @@ static void GroupStop() {
           "the write buffer touches one byte a page and the last byte");
 }
 
+// Debt C4: the window's side jobs (core/WorkerSet.h) are joined at close,
+// and a job asleep before posting a message wakes and leaves at once.
+static void GroupWorkers() {
+    printf("workers: the window's side jobs are joined at close, sleepers wake\n");
+    std::atomic<int> posted{0}, finished{0};
+    auto t0 = std::chrono::steady_clock::now();
+    double joinMs = 0;
+    size_t waited = 0;
+    {
+        WorkerSet w;
+        // Two "wait, then post" jobs, as after a GoTo (3 s) or a framing shot (5 s).
+        Check(w.Spawn([&] { if (w.SleepFor(3000)) posted++; }), "a 3 s wait-then-post job starts");
+        Check(w.Spawn([&] { if (w.SleepFor(5000)) posted++; }), "a 5 s wait-then-post job starts");
+        // A job doing real work, as the retro save does: it must finish whole.
+        Check(w.Spawn([&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+            finished++;
+        }), "a 400 ms job that must finish starts");
+        // Finished jobs are reaped as new ones start, not kept forever.
+        for (int i = 0; i < 50; ++i) w.Spawn([&] { finished++; });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        w.Spawn([] {});
+        Check(w.Running() <= 4, "finished jobs do not pile up",
+              std::to_string(w.Running()) + " still running");
+        t0 = std::chrono::steady_clock::now();
+        waited = w.StopAndJoin();
+        joinMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        Check(!w.Spawn([&] { posted++; }), "nothing new starts once closing");
+        Check(w.StopAndJoin() == 0, "closing twice is harmless");
+    }
+    char b[64]; snprintf(b, sizeof(b), "%.0f ms, %zu waited for", joinMs, waited);
+    Check(joinMs < 1000, "close waits for the working job, not the sleepers", b);
+    Check(posted.load() == 0, "the sleepers left without posting");
+    Check(finished.load() == 51, "every working job ran to the end",
+          std::to_string(finished.load()) + " of 51");
+}
+
 int main(int argc, char** argv) {
     _putenv("RADUK_EMU_NEXSTAR=1");
     const std::string g = argc > 1 ? argv[1] : "all";
@@ -400,7 +439,8 @@ int main(int argc, char** argv) {
     if (g == "all" || g == "sink")    { GroupSink();    ran = true; }
     if (g == "all" || g == "sdkerror") { GroupSdkError(); ran = true; }
     if (g == "all" || g == "stop")    { GroupStop();    ran = true; }
-    if (!ran) { printf("unknown group '%s': connect, focus, record, sink, sdkerror, stop or all\n", g.c_str()); return 2; }
+    if (g == "all" || g == "workers") { GroupWorkers(); ran = true; }
+    if (!ran) { printf("unknown group '%s': connect, focus, record, sink, sdkerror, stop, workers or all\n", g.c_str()); return 2; }
     if (g_fail) { printf("app_headless: %d FAILED\n", g_fail); return 1; }
     printf("app_headless: all passed\n");
     return 0;
