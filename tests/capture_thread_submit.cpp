@@ -221,6 +221,50 @@ int main() {
         cm.StopRecording();
     }
 
+    // ── Debt C7: a full 4-slot buffer still counts what it wrote ──
+    // The writer used to read the slot's size and stamp after handing it
+    // back, so a capture thread refilling it at once could change the
+    // byte count and the drop ledger's stamps. The window is too narrow
+    // to hit on demand; this keeps the buffer full (4 slots, frames
+    // submitted as fast as the loop goes) and checks the accounting
+    // holds for every frame.
+    printf("\n5. A full 4-slot buffer counts every frame it wrote\n");
+    {
+        CaptureManager cm;
+        CaptureConfig cfg;
+        cfg.outputDir      = dir;
+        cfg.filePrefix     = "submit_full";
+        cfg.limitType      = LimitType::Frames;
+        cfg.limitFrames    = 100000;
+        cfg.writeBufferCap = 4;
+        cm.SetConfig(cfg);
+        Check(cm.StartRecording(W, H, 8), "recording starts with a 4-slot buffer", "");
+        cm.SetGateOpen(true);
+
+        const int N = 2000;
+        int accepted = 0;
+        for (int i = 0; i < N; i++) {
+            fx.slot.timestamp = (uint64_t)(i + 1) * 10000;   // 100 fps in us
+            if (cm.SubmitFromCaptureThread(&fx.slot)) accepted++;
+        }
+        cm.StopRecording();
+
+        const uint64_t recorded = cm.FramesRecorded();
+        const uint64_t dropped  = cm.FramesDropped();
+        char d[160];
+        snprintf(d, sizeof(d), "%d accepted, %llu written, %llu dropped of %d", accepted,
+                 (unsigned long long)recorded, (unsigned long long)dropped, N);
+        Check(recorded == (uint64_t)accepted && recorded + dropped == (uint64_t)N,
+              "every accepted frame was written, and the rest counted dropped", d);
+        snprintf(d, sizeof(d), "%llu bytes", (unsigned long long)cm.BytesWritten());
+        Check(cm.BytesWritten() == recorded * (uint64_t)W * H,
+              "the byte count is exactly the frames written times the frame size", d);
+        const DropReport r = cm.LastDropReport();
+        snprintf(d, sizeof(d), "ledger %llu", (unsigned long long)r.framesWritten);
+        Check(r.framesWritten == recorded,
+              "the drop ledger saw each written frame once", d);
+    }
+
     printf("\n");
     if (g_fail == 0)
         printf("=== recording no longer rides the render loop ===\n\n");
