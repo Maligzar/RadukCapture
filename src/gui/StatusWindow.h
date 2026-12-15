@@ -555,8 +555,8 @@ private:
                          w.verdict[0] ? w.verdict : "--", w.cloudPct, w.windMph,
                          w.dewRisk[0] ? w.dewRisk : "?", w.ageMin);
                 strcpy_s(r.rightLabel, "AIR");
-                snprintf(r.rightValue, sizeof(r.rightValue), "%.0fF %.0fC", w.tempF,
-                         raduk::core::FToC(w.tempF));   // 2026-11-24: both units
+                strncpy_s(r.rightValue, raduk::core::TempPlain(raduk::core::FToC(w.tempF), 0,
+                          raduk::core::CurrentTempUnit(), "").c_str(), _TRUNCATE);   // 2026-12-15: the unit in Settings
                 r.rightClr = strcmp(w.dewRisk, "warning") == 0 ? Theme::NV(Theme::Rgb::ACCENT4)
                            : strcmp(w.dewRisk, "elevated") == 0 ? Theme::NV(Theme::Rgb::ACCENT2)
                                                                 : Theme::NV(Theme::Rgb::TEXT);  // 132.3c: no dew risk is a plain reading

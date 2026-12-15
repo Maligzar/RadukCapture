@@ -6,7 +6,7 @@
 //
 // JSON fields match exactly what the APEX RC tab expects:
 //   rc_running, fps, exposure_ms, gain, gamma, wb_red, wb_blue,
-//   usb_bw, sensor_temp, width, height, bit_depth,
+//   usb_bw, sensor_temp, temp_unit, width, height, bit_depth,
 //   eaf_position, eaf_temp, eaf_moving,
 //   mount_ra, mount_dec, mount_tracking,
 //   recording, frames_recorded, frames_dropped, limit_frames,

@@ -1345,7 +1345,7 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
           <th onclick="skySort('cloud')">CLOUD % <span class="sort-arrow" id="sky-sort-cloud"></span></th>
           <th onclick="skySort('humidity')">HUMID % <span class="sort-arrow" id="sky-sort-humidity"></span></th>
           <th onclick="skySort('wind')">WIND mph <span class="sort-arrow" id="sky-sort-wind"></span></th>
-          <th onclick="skySort('temp')">TEMP °F <span class="sort-arrow" id="sky-sort-temp"></span></th>
+          <th onclick="skySort('temp')">TEMP <span class="sort-arrow" id="sky-sort-temp"></span></th>
           <th onclick="skySort('moon')">MOON % <span class="sort-arrow" id="sky-sort-moon"></span></th>
           <th>CONDITIONS</th>
           <th onclick="skySort('seeing')">SEEING <span class="sort-arrow" id="sky-sort-seeing"></span></th>
@@ -2263,6 +2263,7 @@ function rcApplyNight(on) {
 function rcHandleData(data) {
   if (!data) return;
   if (typeof data.night_vision === 'boolean') rcApplyNight(data.night_vision);
+  if (data.temp_unit === 'C' || data.temp_unit === 'F') rcTempUnit = data.temp_unit;   // Settings
   rcRunning = !!data.rc_running;
   rcSetStatus(true, rcRunning, data.camera || null);
   rcShowFocuserTrust(data);   // 157.0e: hidden unless the focuser's number is in doubt
@@ -2276,7 +2277,7 @@ function rcHandleData(data) {
     rcSetVal('rcGamma',  data.gamma ?? '--');
     rcSetVal('rcWB',     (data.wb_red != null && data.wb_blue != null) ? `R:${data.wb_red} B:${data.wb_blue}` : '--');
     rcSetVal('rcUSB',    data.usb_bw != null ? data.usb_bw+'%' : '--');
-    rcSetVal('rcTemp',   rcTempCF(data.sensor_temp));   // 2026-11-24: C and F
+    rcSetVal('rcTemp',   rcTempCF(data.sensor_temp));   // one unit, from Settings
     // Phase 157.0c: WIDE while an auto-acquire has widened the frame to
     // find and calibrate; it goes back to the profile's frame on its own.
     {
@@ -2366,10 +2367,19 @@ function rcHandleData(data) {
   }
 }
 
-// 2026-11-24: a temperature in both units, "17.0°C / 62.6°F".
-// 2026-11-24: the weather arrives in Fahrenheit; shown in both units, "62°F / 17°C".
-function wxFC(f) { return f == null || !isFinite(f) ? '—' : Math.round(f) + '°F / ' + Math.round((f - 32) * 5 / 9) + '°C'; }
-function rcTempCF(c) { return c == null || !isFinite(c) ? '--' : c.toFixed(1) + '°C / ' + (c * 9 / 5 + 32).toFixed(1) + '°F'; }
+// 2026-12-15: one temperature unit, the one chosen in the app's Settings
+// (Fahrenheit unless he picks Celsius). The app sends it as temp_unit.
+let rcTempUnit = 'F';
+// The weather arrives in Fahrenheit: "62°F", or "17°C" when Settings says Celsius.
+function wxFC(f) {
+  if (f == null || !isFinite(f)) return '—';
+  return rcTempUnit === 'C' ? Math.round((f - 32) * 5 / 9) + '°C' : Math.round(f) + '°F';
+}
+// The camera and focuser arrive in Celsius: "62.6°F", or "17.0°C".
+function rcTempCF(c) {
+  if (c == null || !isFinite(c)) return '--';
+  return rcTempUnit === 'C' ? c.toFixed(1) + '°C' : (c * 9 / 5 + 32).toFixed(1) + '°F';
+}
 function rcSetVal(id, val, color) {
   const el = document.getElementById(id);
   if (el) { el.textContent = val; if (color) el.style.color = color; }
@@ -3217,8 +3227,8 @@ function renderConditions(r){
   wxSetText('val-cloud', cloud, x => Math.round(x) + '%');
   wxSetText('val-hum', hum, x => Math.round(x) + '%');
   wxSetText('val-wind', wind, x => Math.round(x) + ' mph');
-  wxSetText('val-temp', temp, x => wxFC(x));   // 2026-11-24: F and C
-  wxSetText('val-dew', dew, x => Math.round(x) + '°F');
+  wxSetText('val-temp', temp, x => wxFC(x));   // one unit, from Settings
+  wxSetText('val-dew', dew, x => wxFC(x));
   // C.1: seeing is 7Timer's class from the app (1 best, 8 worst); none, "--".
   const seeing = n('seeing');
   wxSetText('val-see', seeing, x => Math.round(x) + ' of 8');
