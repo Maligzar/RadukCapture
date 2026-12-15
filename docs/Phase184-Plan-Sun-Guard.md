@@ -30,8 +30,13 @@ past it for a fitted full-aperture solar filter.
   - **The way there.** A NexStar slew drives both axes at once at one rate, the
     short way round in azimuth (CordWrapTracker's assumption), so the tube
     moves diagonally and then along the longer axis. That route is sampled
-    every 0.5 degrees. It needs the site and the mount's position; without them
-    only the end is judged, and the verdict says so.
+    every 0.5 degrees. It needs the site and the mount's position. With no
+    site only the end is judged, and the verdict says so. **Since
+    2026-12-15:** with a site set and the Sun up, a slew whose route cannot
+    be checked because the mount's position could not be read is refused.
+    It used to go on the end alone, which is exactly the case where a
+    route through the Sun hides (a GoTo sent just after connecting, before
+    the first reading).
   - The Sun counts as up above -1 degree.
 - `MountProxy::SetGoToGuard`: asked before every `GoToRADec`, before the
   tracker yields the mount, so a refused GoTo changes nothing. Refusals are
@@ -75,13 +80,23 @@ past it for a fitted full-aperture solar filter.
   the margin, and is quiet with the Sun down or in a solar session.
 - Bench (184.0): `tests/sun_guard.cpp` covers an unknown Sun, the threshold
   (19.9 refused, 20.1 allowed), the Sun below the horizon, a route through the
-  Sun between two clear ends, the short-way azimuth, the dog-leg against the
+  Sun between two clear ends, a daylight slew with no mount position (refused
+  since 2026-12-15; allowed with the Sun down), the short-way azimuth, the dog-leg against the
   great circle, and the proxy refusing without reaching the backend or making
   the tracker yield.
 - Emulator, on the owner's machine in daylight: GoTo Venus or Mercury when
   within 20 degrees of the Sun, and see the dialog; GoTo a target whose route
   crosses the Sun, and see the refusal on the notification bar.
 - No sky needed.
+
+## Assumption the route check rests on
+
+The route is the short way round in azimuth, both axes at one rate. A
+NexStar hand control with **Cord Wrap** turned on (Scope Setup menu) may
+take the long way instead, and the route check would then have judged the
+wrong path. Celestron's default for an alt-az mount is off (recalled from
+the manuals, not checked on this hand control). Clear-night item 113 reads
+the setting; if it is on, the route check must judge both ways round.
 
 ## Versioning
 

@@ -2105,3 +2105,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     then press Space mid-jog. Pass: each jog moves the axis it names and
     Space stops it at once. The log shows `[ASCOMMount] CommandBlind slew:
     ... (8 bytes)` for each jog and stop. Send the log.
+113. **The Sun guard with no mount position, and the hand control's Cord
+    Wrap** (184.0 follow-up, added 2026-12-15, proven on the bench only).
+    Daylight, telescope capped, the real mount. (1) On the hand control,
+    open Scope Setup, Cord Wrap, and note whether it reads On or Off: the
+    route check assumes the mount goes the short way round, which is what
+    Off means. If it reads On, say so before anything else. (2) With the
+    mount connected and its position showing, GoTo a target well clear of
+    the Sun on the far side of the sky from it: it must go as before, with
+    no "could not be read" refusal. (3) Pull the hand control's cable, and
+    while the notification bar says the link is lost, GoTo any target: it
+    is refused and nothing moves (the words may be the Sun guard's "could
+    not be read" or the lost link's). Plug the cable back in and press
+    Space. Send the log: the `[SUNGUARD]` lines.
