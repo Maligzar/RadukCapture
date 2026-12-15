@@ -226,7 +226,11 @@ int main() {
             if (r.res.errorSteps >= 0.0f) { ++bars; worstBar = (std::max)(worstBar, (double)r.res.errorSteps); }
         }
         Check(bars == 3, "three runs: each result carries an error bar", N(bars));
-        Check(worst <= 40, "each lands on focus", "worst " + N(worst) + " steps");
+        // Within 60 steps, under the 66-step critical focus zone (FocusOptics.h),
+        // as the fade check below.
+        // It was 40, under two of the error bars these runs report (up to
+        // 23 steps), and master failed it at 41 (2026-12-14).
+        Check(worst <= 60, "each lands on focus", "worst " + N(worst) + " steps");
         Check(worstBar > 0 && worstBar < 60, "and the bar is a sane number of steps", "largest " + N(worstBar, 1));
     }
     {
