@@ -8,9 +8,10 @@
 //  whole reading in the app's own window, from the same core/SiteWeather.h
 //  the row and Dash use, with the refresh as its button.
 //
-//  Units as Dash shows them, Fahrenheit and mph, with Celsius and m/s
-//  beside them, so the two read the same. A value the reading did not give
-//  is "--", never a guess. Pure, tested by tests/weather_view.cpp.
+//  Wind in mph with m/s beside it, as Dash shows it. Temperatures in the
+//  one unit chosen in Settings (2026-12-15: Fahrenheit by default; they
+//  were Fahrenheit with Celsius beside them). A value the reading did not
+//  give is "--", never a guess. Pure, tested by tests/weather_view.cpp.
 // ============================================================
 
 #include <cstdint>
@@ -19,6 +20,7 @@
 
 #include "LinesView.h"
 #include "../core/SiteWeather.h"
+#include "../core/TempText.h"
 
 namespace raduk::app {
 
@@ -29,7 +31,10 @@ using Opt = std::optional<double>;
 inline std::string Fmt(const char* f, double a) { char b[64]; std::snprintf(b, sizeof b, f, a); return b; }
 inline std::string Fmt2(const char* f, double a, double c) { char b[64]; std::snprintf(b, sizeof b, f, a, c); return b; }
 
-inline std::string Temp(const Opt& c) { return c ? Fmt2("%.0f F (%.1f C)", *c * 9.0 / 5.0 + 32.0, *c) : "--"; }
+// Whole degrees in Fahrenheit, a tenth in Celsius, as each was shown before.
+inline std::string Temp(const Opt& c, raduk::core::TempUnit u = raduk::core::CurrentTempUnit()) {
+    return c ? raduk::core::TempPlain(*c, u == raduk::core::TempUnit::C ? 1 : 0, u) : "--";
+}
 inline std::string Speed(const Opt& ms) { return ms ? Fmt2("%.0f mph (%.1f m/s)", *ms * 2.2369363, *ms) : "--"; }
 inline std::string Pct(const Opt& p) { return p ? Fmt("%.0f%%", *p) : "--"; }
 inline std::string Hpa(const Opt& p) { return p ? Fmt("%.0f hPa", *p) : "--"; }

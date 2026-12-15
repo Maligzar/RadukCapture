@@ -620,10 +620,10 @@ recording runs.
 - **Step row** — `−5000 −1000 −100 −10 STOP +10 +100 +1000 +5000`, in order, each labelled with the steps it moves. Minus is IN (lower numbers), plus is OUT (higher numbers). A press while the focuser is still moving adds to that move. Every move ends travelling OUT (`FocuserFinalDirection`), so an IN step goes a little past and comes back: that is the backlash being taken up, not an extra move.
 - **MOVE TO / GO TO** — Type a position in MOVE TO and press GO TO. The box stays as you typed it; it is not the position readout, and an empty box sends nothing. A move past `FocuserMaxTravelSteps` asks for a second press.
 - **Last** — What the last press did: `Last: −10 from 170933 to 170923`, or why it did not move.
-- **TEMP** — Current EAF temperature in °C.
+- **TEMP** — Current EAF temperature, in the unit chosen in Settings (°F unless you pick °C).
 - **`<< < STOP > >>`** — Step buttons: 1K / 10 / manual / 10 / 1K steps.
 - **Input box** — Type a target position and click `GO TO` for a direct move.
-- **TEMP** — Current EAF temperature, in °C and °F.
+- **TEMP** — Current EAF temperature, in °F, or °C if you chose Celsius in Settings (PREFS on the rail).
 - **AUTO FOCUS** — Runs the built-in V-curve autofocus routine. Steps outward, measures sharpness at each position, fits a parabola, moves to the computed best focus. Abortable mid-run.
 - **ADC: severity (N.N")** — Live atmospheric dispersion measurement. Computed from mount altitude using the Edlen 1966 model, with air pressure derived from your site elevation (T=288K). Shows NONE / MINOR / MODERATE / SIGNIFICANT / SEVERE. Use as a guide for when to apply an ADC or use RGB Align.
 - **Filter: name (low–high nm)** — The filter the line above assumes is on the camera, and the wavelength band it computed the dispersion across. This is **configured, not detected** — the app has no way to see what is screwed onto the camera. If it is wrong, the ADC figure above is wrong with it, by up to 4×. Change it in **SETUP**. See [Filters](#filters).
@@ -1263,8 +1263,8 @@ glance while capturing, in up to four lines at the top left:
 - **since AF**: how far the focuser's temperature has moved since that
   run, and how many steps the model puts on it, marked "model not
   trusted yet" until it is.
-- The focuser's and the air's temperature in °C and °F, and tube minus
-  air. It turns amber and says DEW RISK when the weather does.
+- The focuser's and the air's temperature, and tube minus air, in the
+  unit chosen in Settings (°F unless you pick °C). It turns amber and says DEW RISK when the weather does.
 
 Under them is the window's **focus line** (174.8): the focuser's
 position through the session, the same line as the FOCUS lane in
@@ -1315,8 +1315,8 @@ Jupiter, R reaches furthest and B stops soonest.
 
 **Right — temperature.** Camera and focuser temperature over the last
 120 samples, about a minute: camera in green, focuser in amber. The
-range in use is printed bottom-left of the panel and the current
-readings bottom-right. The vertical range never shrinks below 2°C, so
+range in use is printed bottom-left of the panel, in the unit chosen in
+Settings, with the CAM and FOC colour key bottom-right. The vertical range never shrinks below 2°C, so
 a steady night reads as a flat line rather than being magnified into
 apparent swings. A device that is closed, or the EAF while its
 knob is turned by hand, leaves a gap rather than a line at 0°C. The
@@ -2299,13 +2299,23 @@ Two tools make a night outside a working session with Claude, on master for ever
 ### The weather window (`Shift+W`, 3.3.45)
 
 The whole weather reading the app holds: cloud, temperature, humidity, wind and gusts, dew point and dew risk, sea-level pressure, 7Timer's seeing (1 is best of 8), and, from Leoben, the verdict and imaging score.
-- **Units:** temperatures in °F with °C beside them, wind in mph with m/s, the same as Dash.
+- **Units:** temperatures in the unit chosen in Settings (°F unless you pick °C), wind in mph with m/s, the same as Dash.
 - **A missing value** shows as `--`, never a guess.
 - **The last line** says where the reading came from (this PC, or Leoben) and how old it is.
 - **With no reading,** the window says why: offline, not configured, or the last reading is stale.
 - **↻ REFRESH** asks the app's own sources for a new reading. It's off when `WeatherSource` is `leoben` or `off`, or with `Offline=1`, because then the app fetches nothing.
 
 The Status window keeps its one-line WX row, and Dash's weather card mirrors this window.
+
+### Settings (PREFS on the rail)
+
+**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. For now there is one, the temperature unit.
+
+- **Fahrenheit (°F)** or **Celsius (°C)**. The one in use has a check mark. **Fahrenheit is the default.**
+- Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus box at the top left, the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the small temperature graph, the weather window, STATUS's AIR row and Dash.
+- It takes effect at once and is saved in `rig.ini` as `TempUnit` under `[Rig]` (`F` or `C`).
+- Logs, `telemetry.db`, the focus history, sidecars and reports stay in Celsius, so changing it never changes what was recorded.
+- Font, font size and font colour will live here later; they are not here yet.
 
 ### The sky self-test (TOOLS, 3.3.147)
 
@@ -3728,6 +3738,7 @@ are drawn rather than made of controls.
 - `tb.ai` **AI**: shows or hides the AI assistant. More: Advice from the AI (`W`)
 - `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
 - `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
+- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app. More: Settings (PREFS on the rail)
 - `tb.report` **REPORT**: describe a problem or mark what worked tonight; it is saved to GitHub for Claude to read later. Ctrl+Shift+R. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
 - `tb.help` **HELP**: shows or hides this Help. Key ?. F1 over a tooltip opens it at that control's section. More: Toolbar (top strip)
 - `tb.exit` **EXIT**: closes the app safely; asks first if a recording is running. More: Toolbar (top strip)
@@ -3853,6 +3864,11 @@ are drawn rather than made of controls.
 - `tools.output` **Output**: what the tool printed. More: Toolbar (top strip)
 - `tools.deletesers` **DELETE SERS...**: lists the SERs on this PC whose data is kept (record, hash, scores, best-frames clip, stack, golden check) and deletes them to the Recycle Bin, only after you confirm. More: Deleting SERs safely (TOOLS, DELETE SERS)
 - `tools.selftest` **SKY SELF-TEST**: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. If the horizon, slew bounds or park are not set, it says what to do, and LIMITS and PARK HERE set them. More: The sky self-test (TOOLS, 3.3.147)
+
+### SETTINGS
+
+- `settings.fahrenheit` **Fahrenheit (°F)**: shows every temperature in the app in Fahrenheit (the default). More: Settings (PREFS on the rail)
+- `settings.celsius` **Celsius (°C)**: shows every temperature in the app in Celsius. Recorded data stays in Celsius either way. More: Settings (PREFS on the rail)
 
 ### REPORT
 

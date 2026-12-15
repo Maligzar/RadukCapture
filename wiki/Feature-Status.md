@@ -49,7 +49,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested |  | gated 1, written 5 |
 | 163 | A night plan for planets and stars | Emulator-tested |  | gated 1, wired 1 |
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested | NEW | gated 1, wired 6 |
-| 157 | Reliability qualification | Emulator-tested |  | gated 2, written 5 |
+| 157 | Reliability qualification | Emulator-tested | NEW | gated 3, written 5 |
 | 154 | The hand-written network code | Emulator-tested |  | gated 1 |
 | 146 | The real camera's throughput, measured indoors | Emulator-tested | NEW | gated 1, written 1 |
 | 132 | The instrument UI | Emulator-tested |  | gated 1, written 16 |

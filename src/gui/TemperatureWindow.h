@@ -382,10 +382,9 @@ private:
         return b;
     }
 
+    // A lane or axis range in the unit chosen in Settings (Celsius underneath).
     static std::wstring CF(double lo, double hi) {
-        wchar_t b[64];
-        swprintf(b, 64, L"%.0f…%.0f°C %.0f…%.0f°F", lo, hi, lo * 1.8 + 32.0, hi * 1.8 + 32.0);
-        return b;
+        return core::TempRange(lo, hi);
     }
 
     // ── the run on view (phase 174.6) ──
@@ -430,9 +429,7 @@ private:
     }
     static std::wstring Deg(double c) {
         if (!std::isfinite(c)) return L"—";
-        wchar_t b[40];
-        swprintf(b, 40, L"%.1f°C %.0f°F", c, c * 1.8 + 32.0);
-        return b;
+        return core::Temp(c, 1);   // one unit, the one chosen in Settings
     }
 
     // The run: title and picker, its verdict, the V-curve, the details.
@@ -682,7 +679,7 @@ private:
         // ── layout ──
         const float bodyTop = top + headLines * fh + fs * 0.6f;
         const float bodyBot = H - pad - sh;            // the time axis below
-        const float labW = TextW(L"-15…25°C 5…77°F", m_small) + ss;   // widest lane label
+        const float labW = TextW(L"-15…105°F", m_small) + ss;   // widest lane label
         // The focus-vs-temperature chart takes a fixed share of a wide window,
         // so its plot grows with the window instead of stopping at a cap.
         const bool scatterOn = W >= labW + 640.0f;
@@ -857,6 +854,9 @@ private:
                 }
                 // The model's own words, wrapped: what it says, or why it says nothing.
                 m_small->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                // Worded at paint time, so a change of unit in Settings shows at once.
+                if (hasFit && !sc.caption.empty())
+                    sc.caption = core::focusenv::ScatterCaption(fit, !sc.pts.empty());
                 Text(sc.caption.empty() ? L"No model yet" : sc.caption, m_small,
                      fit.confident ? m_text : m_dim, sx, py + ph + sh, sw, 2 * sh);
                 m_small->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);

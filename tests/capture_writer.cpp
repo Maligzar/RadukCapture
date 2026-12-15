@@ -9,6 +9,7 @@
 // ============================================================
 
 #include "core/SERWriter.h"
+#include "core/FITSWriter.h"
 
 #include <cstdio>
 #include <cstdint>
@@ -161,6 +162,76 @@ int main() {
         const std::string text(q.begin(), q.end());
         Check(text.find("Scope position") == std::string::npos,
               "the previous run's sky does not leak into this one");
+    }
+    // ── Debt C5: a short write is cut back, a wrong size refused ──
+    // A frame write that comes up short (a USB disk dropping out) used to
+    // leave its partial bytes in the file, and Close() then wrote the SER
+    // trailer after them, so every stamp was read from the wrong offset.
+    {
+        const std::string sp = base + "_short.ser";
+        SERWriter w;
+        Check(w.Open(sp, 4, 2, 8, false), "short write: opens");
+        const uint8_t f[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+        const uint64_t t0 = Timestamp::Now();
+        Check(w.WriteFrame(f, 8, t0, 1.0f) && w.WriteFrame(f, 8, t0 + 10000, 2.0f),
+              "short write: two whole frames");
+        w.SetFrameWriteForTest([](const void* d, size_t n, FILE* fp) {
+            return fwrite(d, 1, n / 2, fp);   // the disk takes half, then fails
+        });
+        Check(!w.WriteFrame(f, 8, t0 + 20000, 3.0f), "the short third frame is refused");
+        w.SetFrameWriteForTest(nullptr);
+        Check(!w.WriteFrame(f, 7, t0 + 30000, 4.0f), "a frame of the wrong size is refused");
+        Check(w.FramesWritten() == 2, "two frames counted");
+        w.Close();
+        const std::vector<uint8_t> b = ReadAll(sp);
+        char d[96];
+        snprintf(d, sizeof(d), "the file is header, two frames, two stamps (%zu bytes)", b.size());
+        Check(b.size() == 178 + 16 + 16, d);
+        if (b.size() == 210)
+            Check(At<int32_t>(b, 38) == 2 &&
+                  At<int64_t>(b, 202) - At<int64_t>(b, 194) == 100000,
+                  "the trailer sits right after frame 2, 10 ms apart");
+        remove(sp.c_str());
+        remove((base + "_short_quality.txt").c_str());
+    }
+    {
+        // The same for FITS: a clean two-frame file and one whose third
+        // frame came up short must come out the same size, data identical.
+        const std::string a = base + "_clean.fits", c = base + "_short.fits";
+        const uint8_t f1[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+        const uint8_t f2[8] = { 9, 8, 7, 6, 5, 4, 3, 2 };
+        const uint64_t t0 = Timestamp::Now();
+        {
+            FITSWriter w;
+            w.Open(a, 4, 2, 8, false);
+            w.WriteFrame(f1, 8, t0, 1.0f);
+            w.WriteFrame(f2, 8, t0 + 10000, 2.0f);
+            w.Close();
+        }
+        {
+            FITSWriter w;
+            w.Open(c, 4, 2, 8, false);
+            w.WriteFrame(f1, 8, t0, 1.0f);
+            w.WriteFrame(f2, 8, t0 + 10000, 2.0f);
+            w.SetFrameWriteForTest([](const void* d, size_t n, FILE* fp) {
+                return fwrite(d, 1, n / 2, fp);
+            });
+            Check(!w.WriteFrame(f1, 8, t0 + 20000, 3.0f), "FITS: the short third frame is refused");
+            w.Close();
+        }
+        const std::vector<uint8_t> ba = ReadAll(a), bc = ReadAll(c);
+        char d[96];
+        snprintf(d, sizeof(d), "FITS: the same size as a clean two-frame file (%zu, %zu)",
+                 ba.size(), bc.size());
+        Check(!ba.empty() && ba.size() == bc.size(), d);
+        const size_t h = fits::kHeaderBytes, pad = fits::kBlockBytes - 16;
+        Check(ba.size() > h + fits::kBlockBytes && bc.size() == ba.size() &&
+              memcmp(ba.data() + h, bc.data() + h, 16) == 0 &&
+              memcmp(bc.data() + h + 16, std::vector<uint8_t>(pad, 0).data(), pad) == 0,
+              "FITS: the frames, then zeros where the partial frame was");
+        remove(a.c_str()); remove(c.c_str());
+        remove((base + "_clean_quality.txt").c_str());
+        remove((base + "_short_quality.txt").c_str());
     }
     remove(path.c_str());
     remove(qual.c_str());

@@ -4,6 +4,7 @@
 // ============================================================
 
 #include "APEXTelemetry.h"
+#include "core/TempText.h"
 
 namespace raduk::net {
 
@@ -25,6 +26,8 @@ std::string APEXTelemetry::ToJSON() const {
     j << "\"wb_blue\":"     << wb_blue       << ",";
     j << "\"usb_bw\":"      << usb_bw        << ",";
     j << "\"sensor_temp\":" << sensor_temp   << ",";
+    // Temperatures above are Celsius; the Dash shows them in the unit chosen in Settings.
+    j << "\"temp_unit\":"   << jsonStr(raduk::core::TempUnitKey(raduk::core::CurrentTempUnit())) << ",";
     j << "\"width\":"       << width         << ",";
     j << "\"height\":"      << height        << ",";
     j << "\"bit_depth\":"   << bit_depth     << ",";

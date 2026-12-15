@@ -53,6 +53,8 @@ bool FITSWriter::Open(const std::string& path, int width, int height,
     m_path          = path;
     m_record        = r;
     m_frameBytes    = (size_t)width * height * (bitDepth / 8);
+    m_goodEnd       = (int64_t)header.size();
+    m_tailBad       = false;
     m_framesWritten = 0;
     m_lastPatchUs   = 0;
     m_patchedOnce   = false;
@@ -81,12 +83,19 @@ bool FITSWriter::WriteFrame(const uint8_t* data, size_t sizeBytes,
         fits::ToFits16(data, m_swap.data(), sizeBytes);
         out = m_swap.data();
     }
-    if (fwrite(out, 1, sizeBytes, m_file) != sizeBytes) {
+    if (WriteFrameBytes(m_frameWrite, out, sizeBytes, m_file) != sizeBytes) {
         raduk::core::CoreLog("[FITSWriter] Write error on frame %u\n", m_framesWritten);
+        // Debt C5: cut the partial frame off before Close() pads the data.
+        if (!TruncateFileTo(m_file, m_goodEnd)) {
+            m_tailBad = true;
+            raduk::core::CoreLog("[FITSWriter] Could not cut the partial frame off: the journal "
+                                 "is kept, the next launch finishes the file\n");
+        }
         return false;
     }
 
     m_framesWritten++;
+    m_goodEnd += (int64_t)sizeBytes;
     const int64_t ticks = m_clock.TicksFor(timestampUs);
     m_timestamps.push_back(ticks);
     m_sharpnessScores.push_back(sharpness);
@@ -132,6 +141,8 @@ bool FITSWriter::Close() {
         ok = (n == 0 || fwrite(block, 1, n, m_file) == n) && ok;
     };
 
+    // Debt C5: the padding starts right after the last whole frame.
+    ok = _fseeki64(m_file, m_goodEnd, SEEK_SET) == 0 && ok;
     zeros(fits::PaddingFor((uint64_t)m_framesWritten * m_frameBytes));
 
     const std::string tableHeader = fits::BuildTableHeader(m_framesWritten);
@@ -146,6 +157,12 @@ bool FITSWriter::Close() {
     if (!rows.empty())
         ok = fwrite(rows.data(), 1, rows.size(), m_file) == rows.size() && ok;
     zeros(fits::PaddingFor(rows.size()));
+    if (m_tailBad) {
+        // Written over the partial frame; cut whatever of it is left.
+        const long long end = _ftelli64(m_file);
+        if (end > 0) TruncateFileTo(m_file, end);
+        ok = false;
+    }
 
     // The whole record, in the space Open() reserved.
     fits::RunTimes t;

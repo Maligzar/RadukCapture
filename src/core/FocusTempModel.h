@@ -48,6 +48,7 @@
 
 #include "FocusReplay.h"
 #include "AfRun.h"
+#include "TempText.h"
 
 namespace raduk::core::focustemp {
 
@@ -160,6 +161,31 @@ struct Fit {
     double Shift(double fromC, double toC) const { return ok ? slope * (toC - fromC) : NAN; }
 };
 
+// What a fit lacks, in a unit; empty when it is confident. FitPoints keeps
+// it in Celsius in Fit::why (the log reads that); a window shows it in the
+// unit chosen in Settings (2026-12-15), from the same rule.
+inline std::string WhyText(const Fit& f, const Minimums& m, TempUnit u) {
+    char b[160];
+    const char* unit = TempUnitKey(u);
+    if (!f.ok) {
+        if (u == TempUnit::C)
+            snprintf(b, sizeof(b), "%d point(s), no night with %.0f C between two of them", f.points, m.pairC);
+        else
+            snprintf(b, sizeof(b), "%d point(s), no night with %.1f F between two of them", f.points,
+                     TempDeltaIn(m.pairC, u));
+    } else if (f.points < m.points) {
+        snprintf(b, sizeof(b), "%d of %d points", f.points, m.points);
+    } else if (f.nights < m.nights) {
+        snprintf(b, sizeof(b), "%d of %d nights with a temperature change", f.nights, m.nights);
+    } else if (f.nightSpanC < m.spanC) {
+        snprintf(b, sizeof(b), "%.1f of %.1f %s inside one night", TempDeltaIn(f.nightSpanC, u),
+                 TempDeltaIn(m.spanC, u), unit);
+    } else {
+        return {};
+    }
+    return b;
+}
+
 inline Fit FitPoints(const std::string& key, const std::vector<Point>& pts, const Minimums& m = {}) {
     Fit f;
     f.key = key;
@@ -209,19 +235,8 @@ inline Fit FitPoints(const std::string& key, const std::vector<Point>& pts, cons
         f.ok = std::isfinite(f.slope) && std::isfinite(f.intercept);
     }
 
-    char b[160];
-    if (!f.ok) {
-        snprintf(b, sizeof(b), "%d point(s), no night with %.0f C between two of them", f.points, m.pairC);
-        f.why = b;
-    } else if (f.points < m.points) {
-        snprintf(b, sizeof(b), "%d of %d points", f.points, m.points); f.why = b;
-    } else if (f.nights < m.nights) {
-        snprintf(b, sizeof(b), "%d of %d nights with a temperature change", f.nights, m.nights); f.why = b;
-    } else if (f.nightSpanC < m.spanC) {
-        snprintf(b, sizeof(b), "%.1f of %.1f C inside one night", f.nightSpanC, m.spanC); f.why = b;
-    } else {
-        f.confident = true;
-    }
+    f.why = WhyText(f, m, TempUnit::C);   // the history and the log keep Celsius
+    f.confident = f.ok && f.why.empty();
     return f;
 }
 

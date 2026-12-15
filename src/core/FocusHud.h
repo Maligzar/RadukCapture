@@ -7,10 +7,13 @@
 //  HUD. There is room in the upper left." The window (Shift+T) keeps the
 //  whole night; this is what is worth a glance while capturing:
 //
-//    FOCUS 168893   trend -1.2°C/h (-2.2°F/h)
+//    FOCUS 168893   trend -2.2°F/h
 //    AF 42 min ago   best 168880   R² 0.98   trusted
-//    since AF -1.0°C (-1.8°F), about +120 steps
-//    Focuser 9°C 48°F   Air 7.0°C 44.6°F   Tube-air +2.0°C (+3.6°F)
+//    since AF -1.8°F, about +120 steps
+//    Focuser 48°F   Air 44.6°F   Tube-air +3.6°F
+//
+//  Temperatures in the one unit chosen in Settings, Fahrenheit by default
+//  (2026-12-15; until then each showed both units).
 //
 //  A poor or failed run says so and why, in the warning colour, because
 //  that run taught the temperature model nothing. "since AF" uses the
@@ -154,7 +157,7 @@ inline Readout Build(const focusenv::History& hist, const focustemp::Fit* fit,
         l.shortText = b;
         const double rate = focusenv::RateCPerHour(hist.Points(), &focusenv::Sample::focC);
         l.text = b;
-        if (std::isfinite(rate)) l.text += L"   trend " + focusenv::RateCF(rate);
+        if (std::isfinite(rate)) l.text += L"   trend " + TempRate(rate);
         r.lines.push_back(l);
     }
 
@@ -194,7 +197,7 @@ inline Readout Build(const focusenv::History& hist, const focustemp::Fit* fit,
     //    The same calculation as the window's header (focusenv::SinceAutofocus).
     if (const focusenv::SinceAf sa = focusenv::SinceAutofocus(hist, fit, RunBaseC(last, nowUnix)); sa.ok) {
         Line l; l.tone = Tone::Accent;
-        l.text = L"since AF " + focusenv::DeltaCF(sa.dC);
+        l.text = L"since AF " + TempDelta(sa.dC);
         l.shortText = l.text;
         if (sa.haveSteps) {
             const std::wstring st = focusenv::StepsText(sa.steps);
@@ -208,12 +211,12 @@ inline Readout Build(const focusenv::History& hist, const focustemp::Fit* fit,
     if (hasNow && (std::isfinite(now.focC) || std::isfinite(now.airC))) {
         Line l;
         l.tone = (dewRisk == "warning" || dewRisk == "elevated") ? Tone::Warn : Tone::Text;
-        l.text = L"Focuser " + TempCFShort(now.focC, 0);
+        l.text = L"Focuser " + Temp(now.focC, 0);
         l.shortText = l.text;
         if (std::isfinite(now.airC)) {
-            l.text += L"   Air " + TempCFShort(now.airC, 1);
-            if (std::isfinite(now.focC)) l.text += L"   Tube-air " + focusenv::DeltaCF(now.focC - now.airC);
-            l.shortText += L"   Air " + TempCFShort(now.airC, 0);
+            l.text += L"   Air " + Temp(now.airC, 1);
+            if (std::isfinite(now.focC)) l.text += L"   Tube-air " + TempDelta(now.focC - now.airC);
+            l.shortText += L"   Air " + Temp(now.airC, 0);
         }
         if (l.tone == Tone::Warn) { l.text += L"   DEW RISK"; l.shortText += L"   DEW"; }
         r.lines.push_back(l);

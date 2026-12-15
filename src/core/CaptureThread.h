@@ -10,6 +10,7 @@
 #include "RingBuffer.h"
 #include "Timestamp.h"
 #include <thread>
+#include <mutex>
 #include <atomic>
 #include <cstdint>
 
@@ -52,9 +53,20 @@ public:
     // for the preview, which is allowed to skip frames.
     //
     // Must not block -- anything slow here stalls frame acquisition and
-    // overflows the camera's own buffer.
+    // overflows the camera's own buffer. Must not call SetFrameSink.
+    //
+    // Debt C3 (2026-12-15): safe while the thread runs. main.cpp installs
+    // the sink after Start and AppCore clears it before Stop, and both
+    // used to write the std::function while the capture thread might be
+    // calling it. Now the call and the swap share a lock, so when
+    // SetFrameSink returns, the old sink has finished its last call and
+    // is never called again: what it captured by reference may go.
     void SetFrameSink(std::function<void(const FrameSlot*)> sink) {
-        m_frameSink = std::move(sink);
+        {
+            std::lock_guard<std::mutex> lk(m_sinkMutex);
+            m_frameSink.swap(sink);
+        }
+        // The old sink (now in `sink`) is destroyed here, outside the lock.
     }
 
     // True if the capture thread is running.
@@ -78,7 +90,8 @@ private:
 
     std::thread             m_thread;
 
-    std::function<void(const FrameSlot*)> m_frameSink;
+    std::function<void(const FrameSlot*)> m_frameSink;   // under m_sinkMutex
+    std::mutex              m_sinkMutex;
     std::atomic<bool>       m_running{false};
     CaptureStats            m_stats;
 

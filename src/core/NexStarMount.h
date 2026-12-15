@@ -29,7 +29,8 @@
 //
 // SAFETY — A LOST LINK (debt S5, 2026-12-13):
 // The poll's position read and every reply feed a link watch
-// (core/MountLink.h). Three unanswered position reads in a row, or
+// (core/MountLink.h). Three unanswered or garbled position reads in a
+// row (a garbled one is never cached: core/NexStarReply.h, 157.0f), or
 // 20 s with no reply of any kind, and the link is lost: the cached
 // position stops being reported, an axis this app was moving is
 // emergency-stopped, and a latched move lock refuses every GoTo, jog
@@ -287,7 +288,6 @@ private:
     void DrainPendingAcks(); // call with m_serialMutex held
 
     static void   EncodePosition(double fraction, char* out);
-    static double DecodePosition(const char* hex);
 
     void PollLoop();
     void WatchdogLoop();
