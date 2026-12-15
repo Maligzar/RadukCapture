@@ -561,7 +561,8 @@ public:
     const raduk::core::DetailResult& QuickLookDetail() const { return m_detail; }
     // Phase 188.1: the seeing figure line, empty to hide.
     void SetSeeingText(const wchar_t* s) { m_seeingText = s ? s : L""; }
-    // Phase 174.7: the Focus and temperature window's figures, top left.
+    // Phase 174.7, moved by 174.10: the Focus and temperature window's figures,
+    // drawn in the lower-right panel.
     // Measured here, at the readout's 2 Hz, not on every frame.
     void SetFocusHud(raduk::core::focushud::Readout r);
 
@@ -783,7 +784,7 @@ private:
     const char*             m_qlReason      = "";          // why a frame was skipped
     raduk::core::DetailResult m_detail;                     // phase 185.1
     std::wstring            m_seeingText;                   // phase 188.1
-    raduk::core::focushud::Readout m_focusHud;              // phase 174.7
+    raduk::core::focushud::Readout m_focusHud;              // phase 174.7, 174.10
     // Phase 174.10: widths measured once per update, not once per frame.
     struct PanelWidths {
         std::vector<std::pair<float, float>> lines;          // each line's full and short width
