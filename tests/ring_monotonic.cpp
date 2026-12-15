@@ -13,6 +13,10 @@
 //     frame the reader is given is newer than the one before.
 //  3. A capture restart (frame numbers begin again at 0) does not freeze
 //     the reader, and a re-allocation starts clean.
+//  4. C2 (debt backlog): a re-allocation while the reader still holds a
+//     frame -- LOCATE changing the format inside the render pass -- keeps
+//     that frame readable until ReleaseRead(), then frees it. Under ASan
+//     the old ring read freed memory here.
 // ============================================================
 
 #include "core/RingBuffer.h"
@@ -129,6 +133,47 @@ int main() {
         f = ring.GetLatestFrame();
         Check(f && f->frameNumber == 7, "a re-allocated ring starts clean");
         ring.ReleaseRead(f);
+    }
+
+    std::printf("\n4. A re-allocation while the reader holds a frame (C2)\n");
+    {
+        RingBuffer ring;
+        ring.Allocate(4, 64);
+        Write(ring, 41);
+        FrameSlot* held = ring.GetLatestFrame();
+        Check(held && held->frameNumber == 41, "the reader holds a frame");
+        if (held) for (size_t i = 0; i < 64; i++) held->data[i] = (uint8_t)(i + 1);
+
+        ring.Allocate(8, 4096);          // LOCATE full, from inside the pass
+        Check(ring.RetiredCount() == 1, "the old frames are set aside, not freed",
+              N((long long)ring.RetiredCount()));
+        bool intact = held != nullptr;
+        for (size_t i = 0; intact && i < 64; i++) intact = held->data[i] == (uint8_t)(i + 1);
+        Check(intact && held->frameNumber == 41 && held->bufferCapacity == 64,
+              "  and the held frame is still whole and still its old size");
+
+        Write(ring, 1);                  // the capture thread restarts on the new ring
+        ring.Allocate(4, 64);            // and LOCATE ends in the same pass
+        Check(ring.RetiredCount() == 1,
+              "a second change with nothing of its own held frees at once",
+              N((long long)ring.RetiredCount()));
+
+        ring.ReleaseRead(held);          // the end of the pass
+        Check(ring.RetiredCount() == 0, "handing the frame back frees the old frames");
+
+        Write(ring, 2);
+        FrameSlot* f = ring.GetLatestFrame();
+        Check(f && f->frameNumber == 2 && f->bufferCapacity == 64,
+              "the new ring works as before");
+        ring.ReleaseRead(f);
+        Check(ring.RetiredCount() == 0, "  and a normal hand-back frees nothing");
+
+        // The pass still holding a frame when the app closes: the ring's
+        // destructor frees the set-aside frames too (LeakSanitizer).
+        Write(ring, 3);
+        FrameSlot* g = ring.GetLatestFrame();
+        ring.Allocate(4, 128);
+        Check(g && ring.RetiredCount() == 1, "frames set aside at exit are freed with the ring");
     }
 
     std::printf("\n%s\n", g_fail ? "FAILED" : "ring_monotonic: all passed");

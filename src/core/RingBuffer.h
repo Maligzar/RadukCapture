@@ -13,6 +13,7 @@
 #include "FrameSlot.h"
 #include <cstdint>
 #include <cstdio>
+#include <vector>
 #include <windows.h>
 #include "CoreLog.h"
 
@@ -25,7 +26,11 @@ static constexpr int DEFAULT_RING_SIZE = 64;
 class RingBuffer {
 public:
     RingBuffer() = default;
-    ~RingBuffer() { Deallocate(); }
+    ~RingBuffer() {
+        Deallocate();
+        for (auto& r : m_retired) FreeSlots(r.slots, r.numSlots);
+        m_retired.clear();
+    }
 
     // Non-copyable
     RingBuffer(const RingBuffer&) = delete;
@@ -75,20 +80,38 @@ public:
     }
 
     // Free all frame buffers.
+    //
+    // C2 (debt backlog): unless the reader still holds one. The render
+    // pass takes a FrameSlot* from GetLatestFrame() and keeps it to the
+    // end of the pass, and LOCATE's start and end, darks and the other
+    // format changes reach Allocate() from inside that pass. Freeing then
+    // left the pass reading freed memory and ReleaseRead() writing to it
+    // -- the access violation at LOCATE's end. The old slots are now set
+    // aside, frame and all, and freed when ReleaseRead() hands that slot
+    // back. The capture thread never sees them: it is stopped before any
+    // re-allocation and restarts on the new slots.
     void Deallocate() {
         if (m_slots) {
-            for (int i = 0; i < m_numSlots; i++) {
-                if (m_slots[i].data) {
-                    VirtualFree(m_slots[i].data, 0, MEM_RELEASE);
-                    m_slots[i].data = nullptr;
-                }
+            bool held = false;
+            for (int i = 0; i < m_numSlots && !held; i++)
+                held = m_slots[i].state.load(std::memory_order_acquire) == FrameState::READING;
+            if (held) {
+                m_retired.push_back({ m_slots, m_numSlots });
+                raduk::core::CoreLog("[RingBuffer] Keeping the old frames until the preview "
+                                     "lets go of the one it is drawing\n");
+            } else {
+                FreeSlots(m_slots, m_numSlots);
             }
-            delete[] m_slots;
             m_slots = nullptr;
         }
         m_numSlots = 0;
         m_allocated = false;
     }
+
+    // Old slot arrays still waiting for the reader to let go (C2). Zero
+    // except between a re-allocation inside a render pass and that
+    // pass's ReleaseRead().
+    size_t RetiredCount() const { return m_retired.size(); }
 
     bool IsAllocated() const { return m_allocated; }
     int NumSlots() const { return m_numSlots; }
@@ -190,9 +213,23 @@ public:
 
     // Release a slot previously returned by GetLatestFrame() back to FREE.
     // Must be called after the caller is done reading the frame data.
+    //
+    // C2: a slot from before a re-allocation belongs to a set-aside array
+    // (see Deallocate); handing it back frees that whole array. Reader
+    // thread only, like Allocate(), so m_retired needs no lock.
     void ReleaseRead(FrameSlot* slot) {
-        if (slot) {
+        if (!slot) return;
+        if (m_slots && slot >= m_slots && slot < m_slots + m_numSlots) {
             slot->state.store(FrameState::FREE, std::memory_order_release);
+            return;
+        }
+        for (size_t i = 0; i < m_retired.size(); i++) {
+            const RetiredSlots& r = m_retired[i];
+            if (slot >= r.slots && slot < r.slots + r.numSlots) {
+                FreeSlots(r.slots, r.numSlots);
+                m_retired.erase(m_retired.begin() + (std::ptrdiff_t)i);
+                return;
+            }
         }
     }
 
@@ -202,6 +239,20 @@ public:
     uint64_t Overruns() const { return m_overruns.load(std::memory_order_relaxed); }
 
 private:
+    static void FreeSlots(FrameSlot* slots, int numSlots) {
+        if (!slots) return;
+        for (int i = 0; i < numSlots; i++) {
+            if (slots[i].data) {
+                VirtualFree(slots[i].data, 0, MEM_RELEASE);
+                slots[i].data = nullptr;
+            }
+        }
+        delete[] slots;
+    }
+
+    struct RetiredSlots { FrameSlot* slots; int numSlots; };
+    std::vector<RetiredSlots> m_retired;   // reader thread only (C2)
+
     FrameSlot*              m_slots = nullptr;
     int                     m_numSlots = 0;
     bool                    m_allocated = false;
