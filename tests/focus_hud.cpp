@@ -1,5 +1,6 @@
 // focus_hud: phase 174.7. The Focus and temperature window's four HUD lines;
-// phase 174.8, its FOCUS line under them.
+// phase 174.8, its FOCUS line under them; and the window's header and the
+// HUD agreeing on "since AF" (2026-12-14 screenshot: -33 steps against -0).
 #include "core/FocusHud.h"
 #include <clocale>
 #include <cmath>
@@ -141,6 +142,61 @@ int main() {
         CHECK(gap);
         for (float v : g.y) if (std::isfinite(v)) CHECK(v > 0.4f && v < 0.6f);
         CHECK(focushud::SpanText(g.spanMs) == L"last 15 min");
+    }
+
+    // 11. The pair of units reads as one number, and never "-0".
+    CHECK(focusenv::DeltaCF(0.04) == L"+0.0°C (+0.0°F)");
+    CHECK(focusenv::DeltaCF(-0.04) == L"+0.0°C (+0.0°F)");
+    CHECK(focusenv::DeltaCF(0.06) == L"+0.1°C (+0.2°F)");
+    CHECK(focusenv::DeltaCF(8.85) == L"+8.9°C (+16.0°F)" || focusenv::DeltaCF(8.85) == L"+8.8°C (+15.8°F)");
+    CHECK(focusenv::DeltaCF(-1.0) == L"-1.0°C (-1.8°F)");
+    CHECK(focusenv::RateCF(-0.02) == L"+0.0°C/h (+0.0°F/h)");
+    CHECK(focusenv::StepsText(0.0) == L"0 steps" && focusenv::StepsText(-33) == L"-33 steps");
+
+    // 12. A focuser 0.04 C off its autofocus reading, a steep model: the
+    //     window and the HUD both say +0.0 and 0 steps; at 0.06 both say
+    //     +0.1 and the same step count.
+    {
+        focusenv::History e;
+        const int64_t s0 = 1797200000LL * 1000;
+        { focusenv::Sample s; s.unixMs = s0 - 60000; s.focPos = 168000; s.focC = 18.0; e.Push(s); }
+        focusenv::Marker m; m.unixMs = s0; m.focC = 18.00; e.Mark(m);
+        focustemp::Fit steep; steep.ok = true; steep.confident = false; steep.slope = -700.0;
+        int64_t tick = s0;
+        for (double off : {0.04, -0.04, 0.06}) {
+            tick += 20000;
+            focusenv::Sample s; s.unixMs = tick; s.focPos = 168000; s.focC = 18.0 + off; s.airC = 9.5;
+            e.Push(s);
+            const auto hud = focushud::Build(e, &steep, nullptr, tick / 1000, "");
+            const std::wstring head = focusenv::HeaderFocus(e, &steep);
+            const wchar_t* want = off < 0.05 ? L"+0.0°C (+0.0°F), about 0 steps" : L"+0.1°C (+0.2°F), about -70 steps";
+            bool hudHas = false;
+            for (const auto& l : hud.lines) hudHas = hudHas || Has(l.text, want);
+            CHECK(hudHas);
+            CHECK(Has(head, want));
+            if (!Has(head, want)) std::printf("    off %.2f: %ls\n", off, head.c_str());
+            CHECK(!Has(head, L"-0 ") && !Has(head, L"-0.0"));
+        }
+    }
+
+    // 13. After a restart (no run this session), the window's header uses
+    //     the same recent run as the HUD; a run over 12 h old is neither's.
+    {
+        focusenv::History e;
+        const int64_t now = 1797200000LL;
+        focusenv::Sample s; s.unixMs = now * 1000; s.focPos = 168000; s.focC = 9.0; e.Push(s);
+        focustemp::Fit f; f.ok = true; f.confident = true; f.slope = -120.0;
+        afrun::Run recent = RunAt(now - 3600, "good", 0.95);   // focC 10.0
+        const double base = focushud::RunBaseC(&recent, now);
+        CHECK(base == 10.0);
+        CHECK(Has(focusenv::HeaderFocus(e, &f, base), L"Since autofocus -1.0°C (-1.8°F), about +120 steps"));
+        const auto hud = focushud::Build(e, &f, &recent, now, "");
+        bool hudHas = false;
+        for (const auto& l : hud.lines) hudHas = hudHas || Has(l.text, L"since AF -1.0°C (-1.8°F), about +120 steps");
+        CHECK(hudHas);
+        afrun::Run stale = RunAt(now - 13 * 3600, "good", 0.95);
+        CHECK(!std::isfinite(focushud::RunBaseC(&stale, now)));
+        CHECK(!Has(focusenv::HeaderFocus(e, &f, focushud::RunBaseC(&stale, now)), L"Since autofocus"));
     }
 
     std::printf(fails ? "focus_hud: %d FAILURE(S)\n" : "focus_hud: PASS (0 failures)\n", fails);

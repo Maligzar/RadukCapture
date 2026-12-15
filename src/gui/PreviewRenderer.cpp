@@ -1541,7 +1541,10 @@ void PreviewRenderer::DrawFocusHud(float px, float pw, float ph) {
     // (DrawSidePanels: ph - 108 - 104) and is the first thing to go in a
     // short or narrow view; the four lines stay.
     const auto& g = m_focusHud.graph;
-    const float CAP = 15.0f, GH = 56.0f, GAP = 4.0f, LBL = 54.0f;
+    // CAP is the caption's whole line, descenders included: at 15 the plot's
+    // top edge ran through "focus, last 19 min" (the owner's screenshot,
+    // 2026-12-14).
+    const float CAP = 20.0f, GH = 56.0f, GAP = 6.0f, LBL = 54.0f;
     const float textBottom = TOP + (float)rows.size() * ROW + 2 * PAD;
     const float gw = (std::min)((std::max)(w, 300.0f), avail);
     const bool graphOn = g.Valid() && m_barFont && gw >= 200.0f &&
@@ -1566,15 +1569,15 @@ void PreviewRenderer::DrawFocusHud(float px, float pw, float ph) {
     float gy = textBottom - PAD + GAP;
     const std::wstring cap = L"focus, " + raduk::core::focushud::SpanText(g.spanMs);
     m_renderTarget->DrawText(cap.c_str(), (UINT32)cap.size(), m_barFont,
-                             D2D1::RectF(x0, gy, x0 + gw, gy + CAP), dim);
+                             D2D1::RectF(x0, gy, x0 + gw, gy + CAP), dim, D2D1_DRAW_TEXT_OPTIONS_CLIP);
     gy += CAP;
     // The range, as the window's lane gives it, beside the plot.
     wchar_t b[32];
     m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
     swprintf(b, 32, L"%.0f", g.hi);
-    m_renderTarget->DrawText(b, (UINT32)wcslen(b), m_barFont, D2D1::RectF(x0, gy - 2.0f, x0 + LBL - 6.0f, gy + 14.0f), dim);
+    m_renderTarget->DrawText(b, (UINT32)wcslen(b), m_barFont, D2D1::RectF(x0, gy + 1.0f, x0 + LBL - 6.0f, gy + 19.0f), dim);
     swprintf(b, 32, L"%.0f", g.lo);
-    m_renderTarget->DrawText(b, (UINT32)wcslen(b), m_barFont, D2D1::RectF(x0, gy + GH - 14.0f, x0 + LBL - 6.0f, gy + GH + 2.0f), dim);
+    m_renderTarget->DrawText(b, (UINT32)wcslen(b), m_barFont, D2D1::RectF(x0, gy + GH - 18.0f, x0 + LBL - 6.0f, gy + GH), dim);
     m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
 
     const float lx = x0 + LBL, lw = gw - LBL;

@@ -545,7 +545,12 @@ private:
         if (ph < 30.0f || pw < 60.0f) return;
         m_rt->DrawRectangle(D2D1::RectF(px, py, px + pw, py + ph), m_line, 1.0f);
         if (r->curve.empty()) {
-            Text(L"No curve: this kind of run moves without sweeping", m_small, m_dim, px + ss * 0.5f, py, pw - ss, sh);
+            // Wrapped inside the box: a narrow column cut it off mid-sentence
+            // (the owner's screenshot, 2026-12-14).
+            m_small->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+            Text(L"No curve: this kind of run moves without sweeping", m_small, m_dim,
+                 px + ss * 0.5f, py + ss * 0.2f, pw - ss, ph - ss * 0.2f);
+            m_small->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
             return;
         }
         double xlo = INFINITY, xhi = -INFINITY, ylo = INFINITY, yhi = -INFINITY;
@@ -635,8 +640,10 @@ private:
         core::afrun::Run run;           // the run on view (174.6)
         bool haveRun = false;
         int runAt = -1, runCount = 0;
+        double sinceBaseC = NAN;        // the HUD's fallback baseline too
         {
             std::lock_guard<std::mutex> lk(m_mx);
+            if (!m_runs.empty()) sinceBaseC = core::focushud::RunBaseC(&m_runs.back(), (int64_t)std::time(nullptr));
             hist = m_hist;
             wx = m_wx; sc = m_scatter; fit = m_fit; hasFit = m_hasFit;
             dewRisk = m_dewRisk; modelLabel = m_modelLabel;
@@ -666,7 +673,7 @@ private:
             const bool dew = dewRisk == "warning" || dewRisk == "elevated";
             headLines = Flow(core::focusenv::HeaderAir(hist.Now(), wx), m_font, dew ? m_warn : m_text,
                              pad, top, W - 2 * pad, fh);
-            headLines += Flow(core::focusenv::HeaderFocus(hist, hasFit ? &fit : nullptr), m_font, m_accent,
+            headLines += Flow(core::focusenv::HeaderFocus(hist, hasFit ? &fit : nullptr, sinceBaseC), m_font, m_accent,
                               pad, top + headLines * fh, W - 2 * pad, fh);
         } else {
             Text(L"Waiting for the first reading", m_font, m_dim, pad, top, W - 2 * pad, fh);

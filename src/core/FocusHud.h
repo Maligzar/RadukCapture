@@ -128,6 +128,14 @@ inline std::wstring AgeText(int64_t ageS) {
     return b;
 }
 
+// The newest run on record as a "since AF" baseline when this session has
+// none: its focuser temperature, if it is under 12 hours old. The window
+// and the HUD both use it.
+inline double RunBaseC(const afrun::Run* last, int64_t nowUnix) {
+    if (last && std::isfinite(last->focC) && nowUnix - last->unixSec < 12 * 3600) return last->focC;
+    return NAN;
+}
+
 // hist: the window's history (may be empty); fit: the model for the
 // target and filter in use, or null; last: the newest run on record for
 // this rig and train, or null; nowUnix: seconds; dewRisk as the weather
@@ -146,10 +154,7 @@ inline Readout Build(const focusenv::History& hist, const focustemp::Fit* fit,
         l.shortText = b;
         const double rate = focusenv::RateCPerHour(hist.Points(), &focusenv::Sample::focC);
         l.text = b;
-        if (std::isfinite(rate)) {
-            std::swprintf(b, 200, L"   trend %+.1f°C/h (%+.1f°F/h)", rate, rate * 1.8);
-            l.text += b;
-        }
+        if (std::isfinite(rate)) l.text += L"   trend " + focusenv::RateCF(rate);
         r.lines.push_back(l);
     }
 
@@ -186,23 +191,15 @@ inline Readout Build(const focusenv::History& hist, const focustemp::Fit* fit,
 
     // 3. How far the temperature has moved since then, and what the model
     //    puts on it.
-    double baseC = NAN;
-    if (const focusenv::Marker* m = hist.LastSweep(); m && std::isfinite(m->focC)) baseC = m->focC;
-    else if (last && std::isfinite(last->focC) && nowUnix - last->unixSec < 12 * 3600) baseC = last->focC;
-    if (hasNow && std::isfinite(baseC) && std::isfinite(now.focC)) {
+    //    The same calculation as the window's header (focusenv::SinceAutofocus).
+    if (const focusenv::SinceAf sa = focusenv::SinceAutofocus(hist, fit, RunBaseC(last, nowUnix)); sa.ok) {
         Line l; l.tone = Tone::Accent;
-        const double dT = now.focC - baseC;
-        l.text = L"since AF " + focusenv::DeltaCF(dT);
+        l.text = L"since AF " + focusenv::DeltaCF(sa.dC);
         l.shortText = l.text;
-        if (fit && fit->ok) {
-            const double steps = fit->Shift(baseC, now.focC);
-            if (std::isfinite(steps)) {
-                std::swprintf(b, 200, L", about %+.0f steps%ls", steps,
-                              fit->confident ? L"" : L" (model not trusted yet)");
-                l.text += b;
-                std::swprintf(b, 200, L", %+.0f steps%ls", steps, fit->confident ? L"" : L"?");
-                l.shortText += b;
-            }
+        if (sa.haveSteps) {
+            const std::wstring st = focusenv::StepsText(sa.steps);
+            l.text += L", about " + st + (sa.confident ? L"" : L" (model not trusted yet)");
+            l.shortText += L", " + st + (sa.confident ? L"" : L"?");
         }
         r.lines.push_back(l);
     }
