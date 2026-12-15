@@ -98,6 +98,8 @@ struct LogRecording {
     double      altDeg  = kObsUnknown;
     double      exposureMs = kObsUnknown;
     double      gain    = kObsUnknown;
+    double      detailArcsec   = kObsUnknown;   // phase 185.1b, from the record
+    double      detailFraction = kObsUnknown;
     bool        satellite = false;
 };
 
@@ -288,6 +290,11 @@ struct TargetStats {
     std::set<std::string> nights;
     double altMin = 1e9, altMax = -1e9;
     std::vector<double> exposures, gains;
+    // Phase 185.1b: the finest run by the Detail meter, and that run's
+    // fraction of the optical limit and night. 0 = no run was measured.
+    double detailBest = 0, detailBestFraction = kObsUnknown;
+    std::string detailBestNight;
+    int    detailRuns = 0;
 };
 
 struct RigStats {
@@ -364,6 +371,7 @@ inline SessionStats BuildSessionStats(std::vector<LogSession> logs,
                 if (!o.target.empty()) r.target = o.target;
                 if (ObsKnown(o.durationSec) && o.durationSec > 0) r.sec = o.durationSec;
                 r.altDeg = o.altDeg; r.exposureMs = o.exposureMs; r.gain = o.gain;
+                r.detailArcsec = o.detailArcsec; r.detailFraction = o.detailFraction;
             }
             if (r.target.empty()) r.target = TargetFromName(r.base);
             if (r.target.empty()) r.target = lastTarget;
@@ -389,6 +397,14 @@ inline SessionStats BuildSessionStats(std::vector<LogSession> logs,
             }
             if (ObsKnown(r.exposureMs)) T.exposures.push_back(r.exposureMs);
             if (ObsKnown(r.gain)) T.gains.push_back(r.gain);
+            if (ObsKnown(r.detailArcsec) && r.detailArcsec > 0) {
+                ++T.detailRuns;
+                if (T.detailBest == 0 || r.detailArcsec < T.detailBest) {
+                    T.detailBest = r.detailArcsec;
+                    T.detailBestFraction = r.detailFraction;
+                    T.detailBestNight = N.date;
+                }
+            }
         }
     }
     st.recordsMatched = (int)matched.size();
@@ -518,7 +534,8 @@ inline void RenderRig(std::string& o, const RigStats& R, const char* title, cons
         std::sort(ts.begin(), ts.end(), [](const TargetStats* a, const TargetStats* b) {
             return a->recSec != b->recSec ? a->recSec > b->recSec : a->runs > b->runs; });
         o += "<h3>By target</h3><table><tr><th>Target</th><th class=\"w\">Time recorded</th><th>Runs</th>"
-             "<th>Nights</th><th>Frames</th><th>Data</th><th>Altitude</th><th>Exposure</th><th>Gain</th></tr>";
+             "<th>Nights</th><th>Frames</th><th>Data</th><th>Altitude</th><th>Exposure</th><th>Gain</th>"
+             "<th>Best detail</th></tr>";
         for (const TargetStats* t : ts) {
             o += "<tr><td>" + Esc(t->name) + "</td><td class=\"w\">" + Bar(t->recSec, maxSec, "c") +
                  "<span class=\"bv\">" + Hours(t->recSec) + "</span></td><td>" + std::to_string(t->runs) +
@@ -526,7 +543,12 @@ inline void RenderRig(std::string& o, const RigStats& R, const char* title, cons
                  "</td><td>" + Fmt("%.1f GB", t->gb) + "</td><td>" +
                  (t->altMax > -1e8 ? Fmt("%.0f", t->altMin) + "&ndash;" + Fmt("%.0f&deg;", t->altMax) : "&ndash;") +
                  "</td><td>" + (t->exposures.empty() ? "&ndash;" : Fmt("%.1f ms", Median(t->exposures))) +
-                 "</td><td>" + (t->gains.empty() ? "&ndash;" : Fmt("%.0f", Median(t->gains))) + "</td></tr>";
+                 "</td><td>" + (t->gains.empty() ? "&ndash;" : Fmt("%.0f", Median(t->gains))) +
+                 "</td><td>" + (t->detailBest > 0
+                     ? Fmt("%.2f&Prime;", t->detailBest) +
+                       (ObsKnown(t->detailBestFraction) ? Fmt(" (%.0f%%)", 100.0 * t->detailBestFraction) : std::string()) +
+                       " <span class=\"dim\">" + t->detailBestNight + ", " + std::to_string(t->detailRuns) + " measured</span>"
+                     : std::string("&ndash;")) + "</td></tr>";
         }
         o += "</table>";
     }

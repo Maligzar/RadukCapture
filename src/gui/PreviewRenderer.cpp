@@ -802,14 +802,17 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
                         // Phase 185.1: the Detail meter on the same unsharpened
                         // stack the score uses (sharpening would inflate it),
                         // around the same reference, every 2 s at most
-                        // (a 256 px 2-D FFT is a few ms; not every frame).
+                        // (a 2-D FFT is a few ms; not every frame). Since
+                        // 185.1b it reads the 16-bit mean on its own
+                        // superpixel grid, not the 8-bit preview made from it.
                         {
                             const auto dnow = std::chrono::steady_clock::now();
                             if (!m_ql.Learning() &&
                                 dnow - m_detLast >= std::chrono::seconds(2)) {
                                 m_detLast = dnow;
-                                m_detail = raduk::core::MeasureDetailRgb8(
-                                    m_liveMean8.data(), fw, fh, m_ql.RefX(), m_ql.RefY(),
+                                m_detail = raduk::core::MeasureDetailSuper(
+                                    m_live.Mean().data(), m_live.Width(), m_live.Height(),
+                                    m_ql.RefX() / 2, m_ql.RefY() / 2,
                                     m_detArcsecPx, m_detApertureMm);
                             }
                         }
@@ -834,6 +837,16 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
                 // redraws, so the display does not flicker back to raw.
                 if (m_fxFilled > 0 && m_fxStackBuf.size() == n * 3)
                     fxSrc = m_fxStackBuf.data();
+            }
+            // Phase 185.1b: the Detail meter's own small stack while a run
+            // records, whatever the FX shows, so every run gets a figure
+            // measured the same way (core/DetailRunStack.h). New frames
+            // only, from the same raw frame the debayer used.
+            if (isNewFrame && m_runDetailWanted) {
+                const double nowSec = std::chrono::duration<double>(
+                    std::chrono::steady_clock::now().time_since_epoch()).count();
+                m_detailRun.Offer(m_rgbBuffer, rawSrc, (int)frame->width, (int)frame->height,
+                                  (int)frame->bitDepth, nowSec, m_detArcsecPx, m_detApertureMm);
             }
             // ── Phase 29: Ghost Frame Overlay ─────────────────
             // Blend stored ghost at 50% over fxSrc into a temp buffer.

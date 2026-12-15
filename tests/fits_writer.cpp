@@ -152,6 +152,10 @@ static Run Record(const std::string& dir, const char* prefix, int bits,
         r.siteLatDeg = 47.60621234;
     });
 
+    // Phase 185.1b: a reading before the run is not the run's.
+    DetailResult before; before.valid = true; before.finestPeriodArcsec = 0.40; before.fractionOfLimit = 1.0;
+    cm.NoteDetail(before);
+
     Run run;
     if (!cm.StartRecording(W, H, bits)) return run;
     cm.NoteSky(45.0, 180.0, 1.414, 1.2, 0.5);
@@ -178,6 +182,11 @@ static Run Record(const std::string& dir, const char* prefix, int bits,
         slot.timestamp   = t0 + f * 10000ULL;
         run.stamps.push_back(slot.timestamp);
         cm.SubmitFromCaptureThread(&slot);
+        if (f == 0) {   // phase 185.1b: two readings; the finer one is the run's
+            DetailResult a; a.valid = true; a.finestPeriodArcsec = 0.95; a.fractionOfLimit = 0.587;
+            DetailResult b = a; b.finestPeriodArcsec = 0.88; b.fractionOfLimit = 0.634;
+            cm.NoteDetail(a); cm.NoteDetail(b); cm.NoteDetail(a);
+        }
         while (cm.FramesRecorded() < (uint32_t)f + 1 &&
                cm.FramesDropped() == 0)
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -273,6 +282,16 @@ int main() {
         Check(Str(h, "BAYERPAT") == "RGGB", "BAYERPAT");
         Check(Int(h, "BZERO") == 32768, "BZERO");
         Check(!Card(h, "XPIXSZ").empty(), "the pixel size reached it");
+        // Phase 185.1b: the run's best Detail reading, in the header and the record.
+        const std::string dc = Card(h, "DETAIL"), fc = Card(h, "DETAILFR");
+        Check(dc.size() > 10 && std::fabs(atof(dc.c_str() + 10) - 0.88) < 1e-9 &&
+              fc.size() > 10 && std::fabs(atof(fc.c_str() + 10) - 0.634) < 1e-9,
+              "phase 185.1b: DETAIL and DETAILFR carry the run's finest reading, not the one before it");
+        ObservationRecord rec; std::string why;
+        const std::vector<uint8_t> ob = ReadAll(ObservationPathFor(r.path));
+        Check(ParseObservation(std::string(ob.begin(), ob.end()), rec, &why) &&
+              std::fabs(rec.detailArcsec - 0.88) < 1e-9 && std::fabs(rec.detailFraction - 0.634) < 1e-9,
+              "phase 185.1b: and the observation record has detail_arcsec and detail_fraction");
     }
 
     printf("\n2. A RAW8 cube\n");

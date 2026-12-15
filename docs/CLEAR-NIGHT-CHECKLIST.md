@@ -2300,3 +2300,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     records. Send the log and the sheet; the light curve is then made on
     StarMachine with `phemu_lightcurve` (141.2), which has never seen a
     real event.
+129. **Every recording's finest detail on record** (185.1b, added
+    2026-12-15, proven on the bench only). Indoors first, with the
+    emulator: record a 30 s run on the emulated Jupiter with no STACK mode
+    on; the log shows `[DETAIL] run` lines every 2 s and `[DETAIL] run
+    best ... on record` at the stop, and the run's `_observation.txt` has
+    `detail_arcsec` and `detail_fraction`. Move the focuser a few steps off
+    focus and record again: the figure must get larger. Then on a planet,
+    colour preview, any STACK setting: record two 60 s runs, one sharp and
+    one defocused by a few EAF steps. Pass: both records have the lines,
+    the defocused run's `detail_arcsec` is larger, and a FITS run's header
+    has `DETAIL` and `DETAILFR`. Expect nothing finer than about 0.8" at
+    0.2"/px (the colour sensor's 2x2 grid). Send the log and the two
+    records.

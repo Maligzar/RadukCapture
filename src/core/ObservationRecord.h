@@ -190,6 +190,13 @@ struct ObservationRecord {
     // disk had no room for them (phase 135.1's floor); -1 not a retro save.
     std::string capture;
     int         retroFramesCut = -1;
+    // Phase 185.1b: the Detail meter's best reading of the run (core/
+    // DetailRunStack.h): the finest period above the noise, in arcseconds,
+    // and that reading's fraction of the optical limit (lambda/D, 1 = all
+    // the optics pass). Unknown when the run gave no reading (too short,
+    // no target, no plate scale). Inferred method until 185.2 calibrates it.
+    double      detailArcsec   = kObsUnknown;
+    double      detailFraction = kObsUnknown;
 
     bool HasMountPosition() const {
         return ObsKnown(raHours) && ObsKnown(decDeg);
@@ -437,6 +444,8 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Str(o, "focal_source",       r.focalSource);
     Str(o, "capture",            r.capture);
     Int(o, "retro_frames_cut",   r.retroFramesCut, r.retroFramesCut >= 0);
+    Num(o, "detail_arcsec",      r.detailArcsec, 2);
+    Num(o, "detail_fraction",    r.detailFraction, 3);
     return o;
 }
 
@@ -665,6 +674,8 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "focal_source")        r.focalSource = v;
         else if (k == "capture")             r.capture = v;
         else if (k == "retro_frames_cut")    ToInt(v, r.retroFramesCut);
+        else if (k == "detail_arcsec")       ToDouble(v, r.detailArcsec);
+        else if (k == "detail_fraction")     ToDouble(v, r.detailFraction);
         // anything else: a later version's field, ignored
     }
 
