@@ -2148,3 +2148,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
+122. **STOP reaches the mount ahead of the position reads** (debt M1,
+    added 2026-12-15, proven on the bench only with a stand-in hand
+    control; indoors in daylight with the tube capped is fine, no sky
+    needed). (1) Jog an axis at rate 9 and press Space after a second or
+    two, five times: the axis stops at once each time, and each
+    `[MOUNT-IO] axis N stop ... acked in N ms` line reads well under
+    300 ms. (2) Start a GoTo far across the sky and press Space mid-slew:
+    it stops at once. (3) Unplug the hand control's cable and press
+    CONNECT on a port that is not the mount (any spare COM port): the log
+    says what failed, rather than carrying on silently. Plug back in and
+    connect normally. Send the log.
