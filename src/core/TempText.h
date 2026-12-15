@@ -78,11 +78,16 @@ inline std::wstring Temp(double c, int decimals = 1, TempUnit u = CurrentTempUni
     return b;
 }
 
-// A change, always signed: "+3.6°F" or "+2.0°C".
+// A change, always signed: "+3.6°F" or "+2.0°C". Rounded to what is shown
+// first, so a change too small to show reads "+0.0", never "-0.0" (phase
+// 174.9's fix, kept in the one unit).
 inline std::wstring TempDelta(double dC, int decimals = 1, TempUnit u = CurrentTempUnit()) {
     if (!std::isfinite(dC)) return L"--";
+    const double p = std::pow(10.0, decimals);
+    double v = std::round(TempDeltaIn(dC, u) * p) / p;
+    if (v == 0.0) v = 0.0;   // -0 becomes +0
     wchar_t b[32];
-    std::swprintf(b, 32, L"%+.*f%ls", decimals, TempDeltaIn(dC, u), TempUnitSymbol(u));
+    std::swprintf(b, 32, L"%+.*f%ls", decimals, v, TempUnitSymbol(u));
     return b;
 }
 

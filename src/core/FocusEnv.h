@@ -274,6 +274,56 @@ inline Scatter BuildScatter(const std::vector<focustemp::Point>& all, const focu
 
 // ── the header line ────────────────────────────────────────
 
+// A temperature difference to the tenth of a degree, and never "-0.0":
+// a 0.04 C change printed "+0.0°C (+0.1°F)" before (the owner's
+// screenshot, 2026-12-14). Shown since 2026-12-15 in the one unit chosen
+// in Settings (TempDelta), from this rounded value.
+inline double Tenth(double c) {
+    if (!std::isfinite(c)) return c;
+    const double r = std::round(c * 10.0) / 10.0;
+    return r == 0.0 ? 0.0 : r;
+}
+
+// How far the focuser's temperature has moved since the last autofocus,
+// and what the model puts on it. One calculation for the window's header
+// and the main view's HUD, which disagreed (-33 steps against -0) on the
+// owner's screenshot, 2026-12-14. The baseline is this session's last
+// run, else baseFallbackC (the newest run on record, when recent). The
+// steps come from the change as shown, so "+0.0" is always 0 steps.
+struct SinceAf {
+    bool ok = false;           // a baseline and a reading
+    double dC = NAN;           // to a tenth of a degree
+    bool haveSteps = false;    // the model gives a number
+    double steps = NAN;        // whole steps, never -0
+    bool confident = false;
+};
+inline SinceAf SinceAutofocus(const History& h, const focustemp::Fit* fit, double baseFallbackC = NAN) {
+    SinceAf r;
+    if (!h.HasNow() || !std::isfinite(h.Now().focC)) return r;
+    double base = baseFallbackC;
+    if (const Marker* m = h.LastSweep(); m && std::isfinite(m->focC)) base = m->focC;
+    if (!std::isfinite(base)) return r;
+    r.ok = true;
+    r.dC = Tenth(h.Now().focC - base);
+    if (fit && fit->ok) {
+        const double s = std::round(fit->Shift(0.0, r.dC));
+        if (std::isfinite(s)) {
+            r.haveSteps = true;
+            r.steps = s == 0.0 ? 0.0 : s;
+            r.confident = fit->confident;
+        }
+    }
+    return r;
+}
+
+// "+120 steps", "0 steps".
+inline std::wstring StepsText(double steps) {
+    wchar_t b[40];
+    if (steps == 0.0) return L"0 steps";
+    std::swprintf(b, 40, L"%+.0f steps", steps);
+    return b;
+}
+
 struct WeatherNote {
     std::string source;     // "internal" | "leoben", empty when no fresh reading
     int64_t ageS = -1;
@@ -303,26 +353,19 @@ inline std::wstring HeaderAir(const Sample& n, const WeatherNote& wx) {
     return s;
 }
 
-inline std::wstring HeaderFocus(const History& h, const focustemp::Fit* fit) {
+inline std::wstring HeaderFocus(const History& h, const focustemp::Fit* fit, double baseFallbackC = NAN) {
     const Sample& n = h.Now();
     std::wstring s;
     wchar_t b[160];
     if (std::isfinite(n.focPos)) { std::swprintf(b, 160, L"Focus %.0f", n.focPos); s += b; }
     else s += L"Focus --";
     const double rate = RateCPerHour(h.Points(), &Sample::focC);
-    if (std::isfinite(rate)) {
-        s += L"   Trend " + TempRate(rate);
-    } else {
-        s += L"   Trend: under 15 min of readings";
-    }
-    if (const Marker* m = h.LastSweep(); m && std::isfinite(m->focC) && std::isfinite(n.focC)) {
-        const double dT = n.focC - m->focC;
-        s += L"   Since autofocus " + TempDelta(dT);
-        if (fit && fit->ok) {
-            std::swprintf(b, 160, L", about %+.0f steps%ls", fit->Shift(m->focC, n.focC),
-                          fit->confident ? L"" : L" (model not trusted yet)");
-            s += b;
-        }
+    if (std::isfinite(rate)) s += L"   Trend " + TempRate(rate);
+    else s += L"   Trend: under 15 min of readings";
+    if (const SinceAf sa = SinceAutofocus(h, fit, baseFallbackC); sa.ok) {
+        s += L"   Since autofocus " + TempDelta(sa.dC);
+        if (sa.haveSteps)
+            s += L", about " + StepsText(sa.steps) + (sa.confident ? L"" : L" (model not trusted yet)");
     }
     return s;
 }
