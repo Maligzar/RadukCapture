@@ -12,6 +12,7 @@
 //    app_headless record     60 frames to SER, the record beside it, no drops
 //    app_headless sink       the frame sink is swapped safely while frames flow
 //    app_headless sdkerror   a camera stuck on SDK errors backs off, then re-opens
+//    app_headless stop       stopping at a 5 s exposure returns within 250 ms
 //    app_headless workers    the window's side jobs are joined at close
 //
 //  Real time for now (about a minute a group): the core's clock reaches
@@ -38,6 +39,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 using namespace raduk::app;
 using namespace raduk::core;
@@ -329,6 +331,66 @@ static void GroupSdkError() {
     ct.Stop();
 }
 
+// Debt C8: Stop() used to wait out the SDK call in progress -- the whole
+// per-call timeout, 10.5 s at a 5 s exposure -- on the UI thread, at every
+// record start and format change. A fake camera stands in for a 5 s
+// exposure: a frame every 5 s, each GetFrame waiting as long as it is told.
+namespace {
+struct SlowCamera : StuckCamera {
+    std::atomic<int> longestAskMs{0};
+    std::chrono::steady_clock::time_point next = std::chrono::steady_clock::now()
+                                               + std::chrono::milliseconds(5000);
+    bool GetFrame(uint8_t*, int, int timeoutMs, CaptureError& e) override {
+        calls++;
+        if (timeoutMs > longestAskMs.load()) longestAskMs = timeoutMs;
+        const auto deadline = std::chrono::steady_clock::now()
+                            + std::chrono::milliseconds(timeoutMs);
+        if (next <= deadline) {
+            std::this_thread::sleep_until(next);
+            next += std::chrono::milliseconds(5000);
+            e = CaptureError::Success; return true;
+        }
+        std::this_thread::sleep_until(deadline);
+        e = CaptureError::Timeout; return false;
+    }
+};
+} // namespace
+
+static void GroupStop() {
+    printf("stop: stopping the capture loop at a 5 s exposure does not wait out the frame\n");
+    SlowCamera cam;
+    RingBuffer ring;
+    Check(ring.Allocate(4, 32), "a small ring");
+    CaptureThread ct;
+    Check(ct.Start(cam, ring, 5000.0), "the capture loop starts at a 5 s exposure");
+    const auto t0 = std::chrono::steady_clock::now();
+    while (ct.Stats().framesCaptured.load() == 0 &&
+           std::chrono::steady_clock::now() - t0 < std::chrono::seconds(8))
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    Check(ct.Stats().framesCaptured.load() == 1, "the 5 s frame still arrives, in slices",
+          std::to_string(ct.Stats().framesCaptured.load()) + " frames");
+    Check(ct.Stats().timeouts.load() == 0, "a slice that times out is not a frame timeout",
+          std::to_string(ct.Stats().timeouts.load()) + " timeouts");
+    Check(cam.longestAskMs.load() <= kStopCheckMs, "no SDK wait longer than the stop check",
+          std::to_string(cam.longestAskMs.load()) + " ms");
+    std::this_thread::sleep_for(std::chrono::milliseconds(1500));   // mid-wait for the next frame
+    const auto s0 = std::chrono::steady_clock::now();
+    ct.Stop();
+    const double stopMs = std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - s0).count();
+    char b[64]; snprintf(b, sizeof(b), "%.0f ms", stopMs);
+    Check(stopMs < kStopCheckMs + 150, "Stop returns within the stop check", b);
+
+    // The write buffer's page walk reaches every page and the last byte.
+    std::vector<uint8_t> buf(3 * WriteBuffer::kPageBytes + 17, 0xAB);
+    WriteBuffer::TouchPages(buf.data(), buf.size());
+    bool pagesZero = true;
+    for (size_t off = 0; off < buf.size(); off += WriteBuffer::kPageBytes)
+        pagesZero = pagesZero && buf[off] == 0;
+    Check(pagesZero && buf.back() == 0 && buf[1] == 0xAB,
+          "the write buffer touches one byte a page and the last byte");
+}
+
 // Debt C4: the window's side jobs (core/WorkerSet.h) are joined at close,
 // and a job asleep before posting a message wakes and leaves at once.
 static void GroupWorkers() {
@@ -376,8 +438,9 @@ int main(int argc, char** argv) {
     if (g == "all" || g == "record")  { GroupRecord();  ran = true; }
     if (g == "all" || g == "sink")    { GroupSink();    ran = true; }
     if (g == "all" || g == "sdkerror") { GroupSdkError(); ran = true; }
+    if (g == "all" || g == "stop")    { GroupStop();    ran = true; }
     if (g == "all" || g == "workers") { GroupWorkers(); ran = true; }
-    if (!ran) { printf("unknown group '%s': connect, focus, record, sink, sdkerror, workers or all\n", g.c_str()); return 2; }
+    if (!ran) { printf("unknown group '%s': connect, focus, record, sink, sdkerror, stop, workers or all\n", g.c_str()); return 2; }
     if (g_fail) { printf("app_headless: %d FAILED\n", g_fail); return 1; }
     printf("app_headless: all passed\n");
     return 0;

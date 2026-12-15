@@ -43,6 +43,22 @@ inline int CallTimeoutMs(double exposureMs, double budgetMs) {
     return (int)(std::min)(zwo, budgetMs);
 }
 
+// Debt C8: Stop() sets the run flag and joins the loop, and the loop only
+// sees the flag between SDK calls. One call could wait the whole per-call
+// timeout -- 10.5 s at a 5 s exposure -- and the UI thread waited with it
+// at every record start and format change. So each wait is asked for in
+// slices of at most this long; a frame still arriving mid-wait is simply
+// collected by the next slice, as the SDK buffers it.
+// UNVERIFIED(item 115): watch frames, timeouts and 'Pipeline wedge' lines at 5 s and 10 ms exposures on the real camera
+inline constexpr int kStopCheckMs = 250;
+
+// The next slice of a wait that has remainingMs left: never more than
+// kStopCheckMs, never less than 1 ms, so a wait always moves forward.
+inline int WaitSliceMs(int remainingMs) {
+    if (remainingMs < 1) return 1;
+    return remainingMs < kStopCheckMs ? remainingMs : kStopCheckMs;
+}
+
 // The time since the last good frame, in microseconds of whatever clock
 // the caller uses. OnTimeout says whether this one completes a wedge; if
 // so the clock restarts, so the next restart needs a full budget more.
