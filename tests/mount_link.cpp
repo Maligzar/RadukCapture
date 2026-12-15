@@ -19,10 +19,14 @@
 //  5. The link comes back: still locked until STOP; then it moves
 //  6. The watchdog latches the same lock
 //  7. The crash path does not wait for ever on a held serial lock
+//  8. Phase 157.0: a garbled position reply, read on its own
+//  9. Phase 157.0: garbled replies through the driver: refused, never
+//     cached as a position; three in a row lock moves like silence
 // ============================================================
 
 #include "core/NexStarMount.h"
 #include "core/MountLink.h"
+#include "core/NexStarReply.h"
 
 #include <algorithm>
 #include <atomic>
@@ -71,6 +75,10 @@ class FakePort : public NexStarTestPort {
 public:
     std::atomic<bool> dead{false};
     std::atomic<int>  hangMs{0};
+    // Phase 157.0: 'e' and 'z' are answered with 18 bytes ending in '#'
+    // that are not a position (a non-hex digit, then a missing comma,
+    // in turn). Everything else is answered as normal.
+    std::atomic<bool> garble{false};
 
     bool Write(const void* data, DWORD len, DWORD* written) override {
         std::lock_guard<std::mutex> lk(m_mutex);
@@ -100,6 +108,11 @@ public:
 private:
     void Say(const char* s, size_t n) { for (size_t i = 0; i < n; ++i) m_rx.push_back(s[i]); }
     void Answer(const std::string& c) {
+        if (garble.load() && (c[0] == 'e' || c[0] == 'z')) {
+            if ((m_garbled++ & 1) == 0) Say("4000ZZ00,1000000G#", 18);
+            else                        Say("40000000;10000000#", 18);
+            return;
+        }
         switch (c[0]) {
             case 'e': Say("40000000,10000000#", 18); break;   // RA 6 h, Dec 22.5 deg
             case 'z': Say("10000000,08000000#", 18); break;
@@ -111,6 +124,7 @@ private:
         }
     }
     mutable std::mutex m_mutex;
+    int m_garbled = 0;
     std::deque<char> m_rx;
     std::vector<std::string> m_writes;
 };
@@ -299,6 +313,62 @@ int main() {
 
     mount.Disconnect();
     beating = false; heart.join();
+
+    // ── 8 ────────────────────────────────────────────────────
+    printf("\n8. Phase 157.0: a garbled position reply, read on its own\n");
+    {
+        double a = -1, b = -1;
+        Check(ParseNexStarPositionPair("40000000,10000000#", 18, a, b) && a == 0.25 && b == 0.0625,
+              "a good reply: 6 h and 22.5 deg as fractions of a turn");
+        Check(ParseNexStarPositionPair("4000abcd,FFFFFFFF#", 18, a, b), "lower-case hex is hex");
+        a = 7; b = 7;
+        Check(!ParseNexStarPositionPair("4000ZZ00,10000000#", 18, a, b) && a == 7 && b == 7,
+              "a non-hex digit is refused, outputs untouched (sscanf read this as 0x4000)");
+        Check(!ParseNexStarPositionPair("ZZZZZZZZ,ZZZZZZZZ#", 18, a, b), "all junk is refused (it used to read as RA 0, Dec 0)");
+        Check(!ParseNexStarPositionPair("40000000;10000000#", 18, a, b), "a missing comma is refused");
+        Check(!ParseNexStarPositionPair("40000000,10000000X", 18, a, b), "no '#' is refused");
+        Check(!ParseNexStarPositionPair("4000000,10000000#", 17, a, b), "one digit short is refused");
+        Check(!ParseNexStarPositionPair("40000000,100000000#", 19, a, b), "one digit long is refused");
+        Check(!ParseNexStarPositionPair(nullptr, 18, a, b), "no reply is refused");
+    }
+
+    // ── 9 ────────────────────────────────────────────────────
+    printf("\n9. Phase 157.0: garbled replies through the driver\n");
+    {
+        FakePort p3;
+        NexStarMount m3;
+        std::atomic<bool> b3{true};
+        std::thread h3([&] { while (b3) { m3.Heartbeat(); std::this_thread::sleep_for(std::chrono::milliseconds(100)); } });
+        Check(m3.ConnectForTest(&p3, 2, 8000), "a third driver over its own fake port");
+        double ra = 0, dec = 0;
+        const bool first = WaitFor([&] { return m3.GetRADec(ra, dec); }, 3000);
+        Check(first && ra > 5.9 && ra < 6.1, "the good position first", std::to_string(ra) + " h");
+
+        p3.garble = true;
+        double alt = 0, az = 0;
+        Check(!m3.GetAltAz(alt, az), "a garbled alt-az reply is refused, not read as a position");
+        // Two polls' worth of garbage: noise, not a lost link, and the
+        // cached position is still the last good one, never the garbage.
+        std::this_thread::sleep_for(std::chrono::milliseconds(450));
+        bool sane = !m3.GetRADec(ra, dec) || (ra > 5.9 && ra < 6.1 && dec > 22.0 && dec < 23.0);
+        Check(sane, "no garbled reply became the position", std::to_string(ra) + " h, " + std::to_string(dec) + " deg");
+        const bool locked = WaitFor([&] { return !m3.MoveLockReason().empty(); }, 5000);
+        Check(locked && m3.LinkLost(), "garbage in a row is treated as silence: link lost, moves locked", m3.MoveLockReason());
+        sane = !m3.GetRADec(ra, dec);
+        Check(sane, "and no position is reported while it lasts");
+        const size_t from = p3.Count();
+        Check(!m3.GoToRADec(7.0, 10.0) && !m3.SlewFixed(0, 0, 5), "GoTo and jog refused: no move starts from a bad read");
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        Check(CountFrom(p3.Writes(), from, IsMove) == 0, "no move reached the port");
+
+        p3.garble = false;
+        Check(WaitFor([&] { return !m3.LinkLost(); }, 5000), "good replies again: the link is back");
+        Check(WaitFor([&] { return m3.GetRADec(ra, dec); }, 2000) && ra > 5.9 && ra < 6.1, "the real position is reported again");
+        Check(!m3.MoveLockReason().empty(), "moves stay locked until a person presses STOP, as for silence");
+        Check(m3.ClearMoveLock() && m3.MoveLockReason().empty(), "STOP lifts it");
+        m3.Disconnect();
+        b3 = false; h3.join();
+    }
 
     printf("\n%s (%d failure%s)\n", g_fail ? "FAILED" : "all passed", g_fail, g_fail == 1 ? "" : "s");
     return g_fail ? 1 : 0;
