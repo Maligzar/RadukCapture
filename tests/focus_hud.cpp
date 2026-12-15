@@ -1,10 +1,13 @@
 // focus_hud: phase 174.7. The Focus and temperature window's four HUD lines;
 // phase 174.8, its FOCUS line under them; and the window's header and the
-// HUD agreeing on "since AF" (2026-12-14 screenshot: -33 steps against -0).
+// HUD agreeing on "since AF" (2026-12-14 screenshot: -33 steps against -0);
+// phase 174.10, the one lower-right panel those and the old CAM/FOC chart
+// became, with every line of telemetry in its own colour.
 #include "core/FocusHud.h"
 #include <clocale>
 #include <cmath>
 #include <cstdio>
+#include <set>
 
 using namespace raduk::core;
 static int fails = 0;
@@ -200,6 +203,106 @@ int main() {
         afrun::Run stale = RunAt(now - 13 * 3600, "good", 0.95);
         CHECK(!std::isfinite(focushud::RunBaseC(&stale, now)));
         CHECK(!Has(focusenv::HeaderFocus(e, &f, focushud::RunBaseC(&stale, now)), L"Since autofocus"));
+    }
+
+    // 14. The lower-right panel (174.10): nothing to draw from nothing.
+    {
+        focusenv::History e;
+        const auto p = focushud::BuildPanel(e);
+        CHECK(!p.Any() && p.x.empty() && !p.focus.Valid() && !p.temp.Valid() && !p.air.Valid());
+    }
+
+    // 15. A night with every reading: three lanes on one axis, each line
+    //     in a colour of its own, its reading in its key, the ranges in the
+    //     Settings unit, the marks where they were.
+    {
+        focusenv::History w;
+        w.auxName[0] = "dew_controller_air";
+        const int64_t s0 = 1797200000LL * 1000;
+        for (int i = 0; i <= 720; ++i) {              // 2 h at 10 s
+            focusenv::Sample s; s.unixMs = s0 + i * 10000LL;
+            s.focPos = 168000 + i; s.sharpPct = 40 + (i % 20);
+            s.focC = 10.0 - i / 720.0; s.camC = 20.0; s.airC = 8.0; s.dewC = 2.0;
+            s.humPct = 60; s.cloudPct = 10; s.aux[0] = 9.0;
+            w.Push(s);
+        }
+        focusenv::Marker a; a.unixMs = s0 + 1800000; a.from = 168100; a.to = 168180; w.Mark(a);
+        SetTempUnit(TempUnit::F);
+        const auto p = focushud::BuildPanel(w);
+        CHECK(p.focus.Valid() && p.temp.Valid() && p.air.Valid());
+        CHECK(p.x.size() >= 100 && p.x.size() <= 241);
+        CHECK(std::fabs(p.x.front()) < 1e-6 && std::fabs(p.x.back() - 1.0f) < 1e-6);
+        std::set<uint32_t> colours;
+        size_t n = 0;
+        for (const auto* lane : { &p.focus, &p.temp, &p.air })
+            for (const auto& s : lane->series) {
+                CHECK(s.y.size() == p.x.size());
+                for (float v : s.y) if (std::isfinite(v)) CHECK(v >= 0.0f && v <= 1.0f);
+                colours.insert(s.rgb); ++n;
+                std::printf("    %ls %ls %ls\n", lane->name.c_str(), s.key.c_str(), s.now.c_str());
+            }
+        CHECK(n == 9 && colours.size() == n);          // FOCUS SHARP | FOC AIR CAM DEW AUX1 | RH CLOUD
+        CHECK(p.focus.series.size() == 2 && p.focus.series[0].key == L"FOCUS" && p.focus.series[0].now == L"168720");
+        CHECK(p.focus.series[1].key == L"SHARP" && p.focus.series[1].stroke == focushud::Stroke::Dot);
+        CHECK(p.temp.series.size() == 5);
+        if (p.temp.series.size() == 5) {
+            CHECK(p.temp.series[0].key == L"FOC" && p.temp.series[0].now == L"48°F");
+            CHECK(p.temp.series[1].key == L"AIR" && p.temp.series[1].now == L"46.4°F");
+            CHECK(p.temp.series[2].key == L"CAM" && p.temp.series[2].now == L"68°F");
+            CHECK(p.temp.series[3].key == L"DEW" && p.temp.series[3].stroke == focushud::Stroke::Dash);
+            CHECK(p.temp.series[4].key == L"AUX1" && p.temp.series[4].stroke == focushud::Stroke::Dot);
+        }
+        CHECK(Has(p.temp.range, L"°F") && Has(p.focus.range, L"-") && p.air.range == L"0-100%");
+        CHECK(p.air.series.size() == 2 && p.air.series[0].now == L"60%" && p.air.series[1].key == L"CLOUD");
+        CHECK(p.marks.size() == 1 && std::fabs(p.marks[0].x - 0.25f) < 0.01f);
+        // The camera's line sits highest, the dew point lowest.
+        CHECK(p.temp.series[2].y.back() > p.temp.series[0].y.back() &&
+              p.temp.series[3].y.back() < p.temp.series[1].y.back());
+        CHECK(focushud::TempSpan(-20.0, -10.0, TempUnit::C) == L"-20…-10°C" &&
+              focushud::TempSpan(18.0, 22.0, TempUnit::C) == L"18-22°C");
+        SetTempUnit(TempUnit::C);
+        const auto pc = focushud::BuildPanel(w);
+        CHECK(Has(pc.temp.range, L"°C") && pc.temp.series[0].now == L"9°C");
+        SetTempUnit(TempUnit::F);
+        // Build carries the panel; an unnamed aux slot draws nothing.
+        w.auxName[0].clear();
+        CHECK(focushud::Build(w, nullptr, nullptr, s0 / 1000 + 7200, "").panel.temp.series.size() == 4);
+    }
+
+    // 16. Only a camera (no focuser, no weather): the TEMP lane alone,
+    //     CAM in it, and no line left over from a sensor that never read.
+    {
+        focusenv::History c;
+        const int64_t s0 = 1797200000LL * 1000;
+        for (int i = 0; i <= 30; ++i) {
+            focusenv::Sample s; s.unixMs = s0 + i * 10000LL; s.camC = 21.0 + 0.01 * i;
+            c.Push(s);
+        }
+        const auto p = focushud::BuildPanel(c);
+        CHECK(!p.focus.Valid() && p.temp.Valid() && !p.air.Valid());
+        CHECK(p.temp.series.size() == 1 && p.temp.series[0].key == L"CAM");
+        CHECK(p.focus.series.empty() && p.air.series.empty());
+        CHECK(p.spanMs == 15 * 60000LL && p.x.back() < 0.4f);
+    }
+
+    // 17. The panel's lines: the run and since-AF as the HUD has them, then
+    //     the trend and tube minus air; nothing the keys already say.
+    {
+        focustemp::Fit f; f.ok = true; f.confident = true; f.slope = -120.0;
+        afrun::Run good2 = RunAt(t0 - 42 * 60, "good", 0.981);
+        const auto rr = focushud::Build(h, &f, &good2, t0, "");
+        const auto& L = rr.panel.lines;
+        CHECK(L.size() == 3);
+        if (L.size() == 3) {
+            CHECK(L[0].kind == focushud::Kind::Af && Has(L[0].text, L"AF 42 min ago"));
+            CHECK(L[1].kind == focushud::Kind::SinceAf);
+            CHECK(L[2].kind == focushud::Kind::Tube && Has(L[2].text, L"trend") &&
+                  Has(L[2].text, L"Tube-air +3.6°F") && L[2].tone == focushud::Tone::Text);
+            for (const auto& l : L) CHECK(!Has(l.text, L"FOCUS ") && !Has(l.text, L"Focuser "));
+        }
+        const auto dew = focushud::Build(h, &f, &good2, t0, "warning");
+        CHECK(!dew.panel.lines.empty() && dew.panel.lines.back().tone == focushud::Tone::Warn &&
+              Has(dew.panel.lines.back().text, L"DEW RISK"));
     }
 
     std::printf(fails ? "focus_hud: %d FAILURE(S)\n" : "focus_hud: PASS (0 failures)\n", fails);
