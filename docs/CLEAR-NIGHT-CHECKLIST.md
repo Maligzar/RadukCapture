@@ -2148,3 +2148,11 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
+118. **STOP on the focuser is not held up by a replaced move** (debt M5,
+    added 2026-12-15, proven on the bench only for the backlash leg;
+    indoors, no sky needed). Start a long focuser move (a few thousand
+    steps), type a new target while it runs, and press STOP straight
+    after: the focuser stops within a fraction of a second, and the log
+    shows `dropped: STOP was pressed while the move in flight stopped`
+    (or the new move starting, if the first had already stopped). Send
+    the log.
