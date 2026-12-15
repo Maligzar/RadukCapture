@@ -2067,3 +2067,11 @@ the bench already showed, so the night only has to confirm it. The plan is
     AutoStakkert right) and say whether the verdict matches what you see:
     that settles the thresholds (detail power 0.80, edges 10% wider) and
     Gate G1. Send the CSV and the `_harness.txt` files.
+110. **Jog and STOP through CPWI send all 8 bytes** (debt S2, added
+    2026-12-15, proven on the bench only; indoors, no sky needed, and only
+    if you ever drive the mount through CPWI rather than the hand
+    control's own serial port). Start CPWI, connect RadukCapture to it
+    (ASCOM), and jog each axis with the arrow keys for a second or two,
+    then press Space mid-jog. Pass: each jog moves the axis it names and
+    Space stops it at once. The log shows `[ASCOMMount] CommandBlind slew:
+    ... (8 bytes)` for each jog and stop. Send the log.
