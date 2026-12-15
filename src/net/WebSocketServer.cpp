@@ -176,6 +176,8 @@ bool WebSocketServer::Start(uint16_t port, bool bindAny) {
 
     listen(m_listenSock, SOMAXCONN);
     m_port    = port;
+    if (!OpenWakeSockets())
+        printf("[WSServer] Could not open the wake socket; sending every 20 ms instead\n");
     m_running.store(true);
     m_thread  = std::thread(&WebSocketServer::Run, this);
     printf("[WSServer] Listening on %s:%d\n",
@@ -187,112 +189,191 @@ void WebSocketServer::Stop() {
     if (!m_running.load()) return;
     m_running.store(false);
 
-    // Unblock accept() by closing the listen socket
+    // Nudge the thread out of select() and wait for it. The listen socket
+    // is closed only after the join: closing it first, as this used to,
+    // changed a handle the server thread was still reading (C9 found it
+    // under ThreadSanitizer). The thread never blocks in accept() -- it
+    // only accepts what select() said is ready -- so nothing needed it.
+    {
+        std::lock_guard<std::mutex> lk(m_clientMutex);
+        m_wakePending.store(false);
+        Wake();
+    }
+    if (m_thread.joinable()) m_thread.join();
+
     if (m_listenSock != INVALID_SOCKET) {
         closesocket(m_listenSock);
         m_listenSock = INVALID_SOCKET;
     }
 
-    if (m_thread.joinable()) m_thread.join();
-
-    // Close all clients
+    // Close all clients, and the wake pair under the same lock, so a
+    // Broadcast() racing this cannot send on a closed socket.
     {
         std::lock_guard<std::mutex> lk(m_clientMutex);
         for (auto& c : m_clients) {
             if (c.sock != INVALID_SOCKET) closesocket(c.sock);
         }
         m_clients.clear();
+        CloseWakeSockets();
     }
 
     WSACleanup();
     printf("[WSServer] Stopped\n");
 }
 
+// C9: queue only. The server thread sends (FlushClient), so this costs
+// the caller a lock and a pointer copy per client, never a socket wait.
 void WebSocketServer::Broadcast(const std::string& json) {
     if (!m_running.load() || json.empty()) return;
-    auto frame = buildTextFrame(json);
+    auto frame = std::make_shared<const std::vector<uint8_t>>(buildTextFrame(json));
 
     std::lock_guard<std::mutex> lk(m_clientMutex);
+    bool queued = false;
     for (auto& c : m_clients) {
-        if (!c.upgraded || c.closed) continue;
-        int sent = send(c.sock, (char*)frame.data(), (int)frame.size(), 0);
-        // Short, not just failed: with SO_SNDTIMEO a timed-out send can
-        // leave part of a frame on the wire, and that stream is broken.
-        if (sent != (int)frame.size()) {
-            c.closed = true;
-        }
+        if (!c.upgraded || c.closed || c.closing) continue;
+        queued |= Enqueue(c, frame);
     }
+    if (queued) Wake();
 }
 
 int WebSocketServer::ClientCount() const {
     std::lock_guard<std::mutex> lk(m_clientMutex);
     int n = 0;
-    for (const auto& c : m_clients) if (!c.closed && c.upgraded) n++;
+    for (const auto& c : m_clients) if (!c.closed && !c.closing && c.upgraded) n++;
     return n;
 }
 
 int WebSocketServer::PreviewSubscriberCount() const {
     std::lock_guard<std::mutex> lk(m_clientMutex);
     int n = 0;
-    for (const auto& c : m_clients) if (!c.closed && c.upgraded && c.wantsPreview) n++;
+    for (const auto& c : m_clients)
+        if (!c.closed && !c.closing && c.upgraded && c.wantsPreview) n++;
     return n;
 }
 
-namespace {
-// Room in the socket's send buffer right now, without waiting. Not a
-// promise that a whole frame fits -- the send timeout covers the rest --
-// but it is what keeps a client that has stopped reading from costing
-// a timeout on every picture.
-bool WritableNow(SOCKET s) {
-    fd_set w; FD_ZERO(&w); FD_SET(s, &w);
-    timeval tv{0, 0};
-    return select(0, nullptr, &w, nullptr, &tv) == 1;
-}
-} // namespace
-
+// B3, kept: a client that is behind skips this picture rather than
+// queueing it behind the last. C9: "behind" is now its own queue, which
+// replaces the zero-wait select() on its socket.
 int WebSocketServer::BroadcastPreview(const std::vector<uint8_t>& jpeg) {
     if (!m_running.load() || jpeg.empty()) return 0;
-    const auto frame = buildBinaryFrame(jpeg);
+    auto frame = std::make_shared<const std::vector<uint8_t>>(buildBinaryFrame(jpeg));
 
     std::lock_guard<std::mutex> lk(m_clientMutex);
     int sentTo = 0;
     for (auto& c : m_clients) {
-        if (!c.upgraded || c.closed || !c.wantsPreview) continue;
-        if (!WritableNow(c.sock)) continue;          // busy: skip this picture
-        const int sent = send(c.sock, (const char*)frame.data(), (int)frame.size(), 0);
-        if (sent != (int)frame.size()) { c.closed = true; continue; }
-        ++sentTo;
+        if (!c.upgraded || c.closed || c.closing || !c.wantsPreview) continue;
+        if (c.outBytes > PREVIEW_BACKLOG_BYTES) continue;   // busy: skip this picture
+        if (Enqueue(c, frame)) ++sentTo;
     }
+    if (sentTo > 0) Wake();
     return sentTo;
+}
+
+bool WebSocketServer::Enqueue(WsClient& c, std::shared_ptr<const std::vector<uint8_t>> frame) {
+    if (c.closed || !frame || frame->empty()) return false;
+    if (c.outBytes + frame->size() > MAX_SEND_QUEUE) {
+        printf("[WSServer] A client fell %zu bytes behind -- dropping it\n", c.outBytes);
+        c.closed = true;
+        return false;
+    }
+    if (c.outBytes == 0) c.lastSendProgressMs = GetTickCount64();
+    c.outBytes += frame->size();
+    c.outQ.push_back(std::move(frame));
+    return true;
+}
+
+// Only the server thread calls this, so only one thread ever writes a
+// client socket. Non-blocking: it sends what the socket takes now and
+// leaves the rest, mid-frame if need be, for the next pass.
+void WebSocketServer::FlushClient(WsClient& c, ULONGLONG now) {
+    while (!c.closed && !c.outQ.empty()) {
+        const auto& f = *c.outQ.front();
+        const int want = (int)(f.size() - c.outOff);
+        const int n = send(c.sock, (const char*)f.data() + c.outOff, want, 0);
+        if (n == SOCKET_ERROR) {
+            if (WSAGetLastError() != WSAEWOULDBLOCK) c.closed = true;
+            break;
+        }
+        if (n <= 0) break;
+        c.outOff   += (size_t)n;
+        c.outBytes -= (size_t)n;
+        c.lastSendProgressMs = now;
+        if (c.outOff == f.size()) { c.outQ.pop_front(); c.outOff = 0; }
+    }
+    if (c.closing && c.outQ.empty()) c.closed = true;
+}
+
+void WebSocketServer::Wake() {
+    if (m_wakeSend == INVALID_SOCKET) return;      // the 20 ms poll covers it
+    if (m_wakePending.exchange(true)) return;      // a nudge is already on its way
+    const char b = 1;
+    send(m_wakeSend, &b, 1, 0);
+}
+
+bool WebSocketServer::OpenWakeSockets() {
+    m_wakeRecv = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    m_wakeSend = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    bool ok = m_wakeRecv != INVALID_SOCKET && m_wakeSend != INVALID_SOCKET;
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    a.sin_port = 0;
+    int len = sizeof(a);
+    ok = ok && bind(m_wakeRecv, (sockaddr*)&a, sizeof(a)) == 0
+            && getsockname(m_wakeRecv, (sockaddr*)&a, &len) == 0
+            && connect(m_wakeSend, (sockaddr*)&a, sizeof(a)) == 0;
+    u_long nb = 1;
+    ok = ok && ioctlsocket(m_wakeRecv, FIONBIO, &nb) == 0
+            && ioctlsocket(m_wakeSend, FIONBIO, &nb) == 0;
+    if (!ok) CloseWakeSockets();
+    return ok;
+}
+
+void WebSocketServer::CloseWakeSockets() {
+    if (m_wakeRecv != INVALID_SOCKET) { closesocket(m_wakeRecv); m_wakeRecv = INVALID_SOCKET; }
+    if (m_wakeSend != INVALID_SOCKET) { closesocket(m_wakeSend); m_wakeSend = INVALID_SOCKET; }
 }
 
 void WebSocketServer::Run() {
     raduk::core::NameThisThread(L"Raduk WebSocket");   // 135.5
     while (m_running.load()) {
-        // Build fd_set from listen socket + all client sockets
-        fd_set readSet;
+        // C9: clear the nudge flag BEFORE looking at the queues. A caller
+        // that queues after this point sends a fresh nudge, which select()
+        // sees; one that queued before it is in the write set below.
+        m_wakePending.store(false);
+
+        // Build fd_sets from the listen socket, the wake socket and the
+        // clients: read for all, write for those with frames waiting.
+        fd_set readSet, writeSet;
         FD_ZERO(&readSet);
+        FD_ZERO(&writeSet);
 
         if (m_listenSock != INVALID_SOCKET)
             FD_SET(m_listenSock, &readSet);
+        if (m_wakeRecv != INVALID_SOCKET)
+            FD_SET(m_wakeRecv, &readSet);
 
         {
             std::lock_guard<std::mutex> lk(m_clientMutex);
-            for (auto& c : m_clients)
-                if (!c.closed && c.sock != INVALID_SOCKET)
-                    FD_SET(c.sock, &readSet);
+            for (auto& c : m_clients) {
+                if (c.closed || c.sock == INVALID_SOCKET) continue;
+                FD_SET(c.sock, &readSet);
+                if (c.outBytes > 0) FD_SET(c.sock, &writeSet);
+            }
         }
 
-        timeval tv{1, 0}; // 1 second timeout — lets us check m_running
-        int sel = select(0, &readSet, nullptr, nullptr, &tv);
+        // 1 s lets us check m_running; with no wake socket, poll the queues.
+        timeval tv = (m_wakeRecv != INVALID_SOCKET) ? timeval{1, 0} : timeval{0, 20000};
+        int sel = select(0, &readSet, &writeSet, nullptr, &tv);
         if (sel == SOCKET_ERROR) break;
-        if (sel == 0) {
-            PurgeClosedClients();
-            continue;
+
+        if (sel > 0 && m_wakeRecv != INVALID_SOCKET && FD_ISSET(m_wakeRecv, &readSet)) {
+            char drain[64];
+            while (recv(m_wakeRecv, drain, sizeof(drain), 0) > 0) {}
         }
 
         // New connection?
-        if (m_listenSock != INVALID_SOCKET &&
+        if (sel > 0 && m_listenSock != INVALID_SOCKET &&
             FD_ISSET(m_listenSock, &readSet)) {
             sockaddr_in peer{};
             int peerLen = sizeof(peer);
@@ -305,9 +386,9 @@ void WebSocketServer::Run() {
                     printf("[WSServer] Refused a connection: %zu clients already\n",
                            m_clients.size());
                 } else {
-                    const DWORD sendTimeout = SEND_TIMEOUT_MS;
-                    setsockopt(cs, SOL_SOCKET, SO_SNDTIMEO,
-                               (const char*)&sendTimeout, sizeof(sendTimeout));
+                    // C9: non-blocking, so no send on it can ever wait.
+                    u_long nb = 1;
+                    ioctlsocket(cs, FIONBIO, &nb);
                     WsClient wc; wc.sock = cs; wc.acceptedMs = GetTickCount64();
                     wc.peerIpv4 = (peer.sin_family == AF_INET)
                                 ? ntohl(peer.sin_addr.s_addr) : 0;
@@ -318,15 +399,19 @@ void WebSocketServer::Run() {
             }
         }
 
-        // Data on client sockets
+        // Data on client sockets, then send whatever is queued. Commands
+        // are collected here and run after the lock is released (C9), so
+        // the app's callback never runs while a broadcast waits on it.
+        std::vector<std::string> commands;
         {
             std::lock_guard<std::mutex> lk(m_clientMutex);
             for (auto& c : m_clients) {
                 if (c.closed || c.sock == INVALID_SOCKET) continue;
-                if (!FD_ISSET(c.sock, &readSet)) continue;
+                if (sel <= 0 || !FD_ISSET(c.sock, &readSet)) continue;
 
                 char buf[4096];
                 int n = recv(c.sock, buf, sizeof(buf)-1, 0);
+                if (n == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK) continue;
                 if (n <= 0) { c.closed = true; continue; }
                 buf[n] = 0;
                 // Phase 57 (S1): cap buffered bytes per client — a header
@@ -340,12 +425,19 @@ void WebSocketServer::Run() {
                 c.recvBuf.append(buf, n);
 
                 if (!c.upgraded) {
-                    HandleHandshake(c);
+                    HandleHandshake(c, commands);
                 } else {
-                    HandleWsData(c);
+                    HandleWsData(c, commands);
                 }
             }
+            const ULONGLONG now = GetTickCount64();
+            for (auto& c : m_clients)
+                if (!c.closed && c.sock != INVALID_SOCKET && c.outBytes > 0)
+                    FlushClient(c, now);
         }
+
+        if (m_onCommand)
+            for (const auto& m : commands) m_onCommand(m);
 
         PurgeClosedClients();
     }
@@ -354,7 +446,7 @@ void WebSocketServer::Run() {
 // P5.6: the parsing is ws::ParseHandshake's; this decides and answers.
 // Never print the request line or the token -- the console is the
 // session log, and the session log is read by the AI assistant.
-void WebSocketServer::HandleHandshake(WsClient& c) {
+void WebSocketServer::HandleHandshake(WsClient& c, std::vector<std::string>& commands) {
     const ws::Handshake h = ws::ParseHandshake(c.recvBuf);
     if (h.state == ws::Handshake::State::Incomplete) return;
     if (h.state == ws::Handshake::State::Bad) {
@@ -409,24 +501,22 @@ void WebSocketServer::HandleHandshake(WsClient& c) {
         "Sec-WebSocket-Accept: " + accept + "\r\n"
         "\r\n";
 
-    send(c.sock, response.data(), (int)response.size(), 0);
+    Enqueue(c, std::make_shared<const std::vector<uint8_t>>(response.begin(), response.end()));
     c.upgraded = true;
     // Only the request. A client may send its first frame in the same
     // packet; the old code cleared the whole buffer and lost it.
     c.recvBuf.erase(0, h.consumed);
     printf("[WSServer] Client upgraded to WebSocket\n");
-    if (!c.recvBuf.empty()) HandleWsData(c);
+    if (!c.recvBuf.empty()) HandleWsData(c, commands);
 }
 
-void WebSocketServer::HandleWsData(WsClient& c) {
+void WebSocketServer::HandleWsData(WsClient& c, std::vector<std::string>& commands) {
     ws::FeedResult r = c.parser.Feed(c.recvBuf);
 
     // Pongs first: they answer frames that arrived before anything the
     // parser may have refused after them.
-    for (const auto& p : r.pings) {
-        auto f = buildPongFrame(p);
-        send(c.sock, (char*)f.data(), (int)f.size(), 0);
-    }
+    for (const auto& p : r.pings)
+        Enqueue(c, std::make_shared<const std::vector<uint8_t>>(buildPongFrame(p)));
     for (const auto& m : r.messages) {
         // B3: the preview subscription is the server's own business --
         // per client, and not a rig command.
@@ -446,12 +536,12 @@ void WebSocketServer::HandleWsData(WsClient& c) {
                        parsed ? ws::SafeCommandName(cmd.cmd).c_str() : "(not a command)",
                        c.peerIpv4 >> 24, (c.peerIpv4 >> 16) & 0xFF,
                        (c.peerIpv4 >> 8) & 0xFF, c.peerIpv4 & 0xFF);
-                const auto f = buildTextFrame(ws::RefusalMessage(parsed ? cmd.cmd : std::string()));
-                send(c.sock, (const char*)f.data(), (int)f.size(), 0);
+                Enqueue(c, std::make_shared<const std::vector<uint8_t>>(
+                               buildTextFrame(ws::RefusalMessage(parsed ? cmd.cmd : std::string()))));
                 continue;
             }
         }
-        if (m_onCommand) m_onCommand(m);
+        commands.push_back(m);   // run by Run() once the lock is released (C9)
     }
     if (r.fail) {
         // r.why is one of the parser's own fixed strings, never peer text.
@@ -460,9 +550,10 @@ void WebSocketServer::HandleWsData(WsClient& c) {
         return;
     }
     if (r.close) {
-        auto f = buildCloseFrame();
-        send(c.sock, (char*)f.data(), (int)f.size(), 0);
-        c.closed = true;
+        // Sent after whatever is already queued; the client is dropped
+        // once it has gone (FlushClient), or by the stall check.
+        Enqueue(c, std::make_shared<const std::vector<uint8_t>>(buildCloseFrame()));
+        c.closing = true;
     }
 }
 
@@ -472,6 +563,15 @@ void WebSocketServer::PurgeClosedClients() {
     for (auto& c : m_clients) {
         if (!c.closed && !c.upgraded && now - c.acceptedMs > HANDSHAKE_DEADLINE_MS) {
             printf("[WSServer] Dropping a client that never finished its upgrade\n");
+            c.closed = true;
+        }
+        // C9: frames waiting and none of it moving -- the client has
+        // stopped reading. GetTickCount64 is read after the last flush,
+        // so a client that just took bytes is never caught here.
+        if (!c.closed && c.outBytes > 0 && now > c.lastSendProgressMs &&
+            now - c.lastSendProgressMs > SEND_STALL_MS) {
+            printf("[WSServer] Dropping a client that stopped reading (%zu bytes waiting)\n",
+                   c.outBytes);
             c.closed = true;
         }
     }

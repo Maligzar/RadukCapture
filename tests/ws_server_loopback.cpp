@@ -15,6 +15,7 @@
 #include "net/WebSocketServer.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <mutex>
@@ -348,6 +349,132 @@ int main() {
             lan.Stop();
         }
         WSACleanup();
+    }
+
+    // C9 (debt backlog). Broadcast() used to send on the caller's thread,
+    // with a 500 ms timeout per client, under the lock the server thread
+    // reads commands with. A dashboard that stopped reading cost the render
+    // loop -- and the mount heartbeat it carries -- half a second, and the
+    // command callback ran with that lock held, so it could not call back
+    // into the server. Now callers only queue and the server thread sends.
+    printf("\n7. C9: a dashboard that stops reading never holds up the caller\n");
+    {
+        WebSocketServer srv7;
+        std::atomic<int> countSeenInCallback{-1};
+        srv7.SetRequiredToken(token);
+        srv7.SetCommandCallback([&](const std::string&) {
+            countSeenInCallback = srv7.ClientCount();   // the old server deadlocked here
+        });
+        if (!srv7.Start(kPort, false)) {
+            Check(false, "the server starts again on the test port");
+        } else {
+            auto open = [&](int rcvBuf) {
+                SOCKET c = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+                if (rcvBuf > 0)   // before connect, so the window stays small
+                    setsockopt(c, SOL_SOCKET, SO_RCVBUF, (const char*)&rcvBuf, sizeof(rcvBuf));
+                sockaddr_in a{};
+                a.sin_family = AF_INET;
+                a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+                a.sin_port = htons(kPort);
+                connect(c, (sockaddr*)&a, sizeof(a));
+                DWORD tmo = 3000;
+                setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tmo, sizeof(tmo));
+                SendAll(c, Request("/?token=" + token));
+                ReadResponse(c);
+                return c;
+            };
+            SOCKET stuck = open(4096);
+            SOCKET good  = open(0);
+            SendAll(stuck, Frame(true, 1, R"({"cmd":"preview","arg":"on"})"));
+            for (int i = 0; i < 80 && (srv7.ClientCount() != 2 || srv7.PreviewSubscriberCount() != 1); i++)
+                std::this_thread::sleep_for(std::chrono::milliseconds(25));
+            Check(srv7.ClientCount() == 2 && srv7.PreviewSubscriberCount() == 1,
+                  "two dashboards, one asking for the preview");
+
+            SendAll(good, Frame(true, 1, R"({"cmd":"hello"})"));
+            for (int i = 0; i < 80 && countSeenInCallback.load() < 0; i++)
+                std::this_thread::sleep_for(std::chrono::milliseconds(25));
+            Check(countSeenInCallback.load() == 2,
+                  "the command callback can call back into the server",
+                  std::to_string(countSeenInCallback.load()));
+
+            // The healthy dashboard reads every frame and keeps the last
+            // sequence number it saw.
+            std::atomic<int> goodFrames{0}, lastSeq{-1};
+            std::atomic<bool> inOrder{true};
+            std::thread reader([&]() {
+                std::string b;
+                char buf[16384];
+                for (;;) {
+                    const int n = recv(good, buf, sizeof(buf), 0);
+                    if (n <= 0) break;
+                    b.append(buf, n);
+                    for (;;) {
+                        if (b.size() < 2) break;
+                        size_t len = (unsigned char)b[1] & 0x7F, hdr = 2;
+                        if (len == 126) {
+                            if (b.size() < 4) break;
+                            len = ((unsigned char)b[2] << 8) | (unsigned char)b[3]; hdr = 4;
+                        } else if (len == 127) {
+                            if (b.size() < 10) break;
+                            len = 0;
+                            for (int k = 2; k < 10; k++) len = (len << 8) | (unsigned char)b[k];
+                            hdr = 10;
+                        }
+                        if (b.size() < hdr + len) break;
+                        if ((unsigned char)b[0] == 0x81) {
+                            const std::string p = b.substr(hdr, len);
+                            const size_t at = p.find("\"seq\":");
+                            if (at != std::string::npos) {
+                                const int seq = atoi(p.c_str() + at + 6);
+                                if (seq != lastSeq.load() + 1) inOrder = false;
+                                lastSeq = seq;
+                                goodFrames++;
+                            }
+                        }
+                        b.erase(0, hdr + len);
+                    }
+                }
+            });
+
+            const int kMessages = 150;
+            const std::string pad(32 * 1024, 'x');
+            std::vector<uint8_t> picture(100 * 1024, 0x5A);
+            double worstMs = 0;
+            int picturesQueued = 0;
+            for (int i = 0; i < kMessages; i++) {
+                const std::string json = "{\"seq\":" + std::to_string(i) + ",\"pad\":\"" + pad + "\"}";
+                const auto t0 = std::chrono::steady_clock::now();
+                srv7.Broadcast(json);
+                picturesQueued += srv7.BroadcastPreview(picture);
+                const double ms = std::chrono::duration<double, std::milli>(
+                                      std::chrono::steady_clock::now() - t0).count();
+                worstMs = std::max(worstMs, ms);
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            char worst[32];
+            snprintf(worst, sizeof(worst), "worst %.1f ms", worstMs);
+            Check(worstMs < 100.0, "no broadcast call waits on the stuck dashboard", worst);
+            Check(picturesQueued < kMessages / 2, "  which skips pictures while it is behind",
+                  std::to_string(picturesQueued) + " queued");
+
+            for (int i = 0; i < 100 && goodFrames.load() < kMessages; i++)
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            Check(goodFrames.load() == kMessages && inOrder.load(),
+                  "the healthy dashboard gets every message, in order",
+                  std::to_string(goodFrames.load()) + " of " + std::to_string(kMessages));
+
+            const int waitMs = (int)WebSocketServer::SEND_STALL_MS + 3000;
+            for (int i = 0; i < waitMs / 50 && srv7.ClientCount() != 1; i++)
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            Check(srv7.ClientCount() == 1, "the stuck dashboard is dropped, the healthy one kept");
+
+            shutdown(good, 2);     // SD_BOTH: wakes the reader's recv
+            reader.join();
+            closesocket(good);
+            closesocket(stuck);
+            srv7.Stop();
+        }
     }
 
     printf("\n%s\n", g_fail == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");

@@ -23,6 +23,8 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <deque>
+#include <memory>
 #include <thread>
 #include <mutex>
 #include <atomic>
@@ -70,6 +72,17 @@ struct WsClient {
     // WsLanOpen peer) may watch and stop, nothing else
     // (ws::CommandAllowedWithoutToken).
     bool    hasToken = false;
+
+    // C9: frames waiting to go out, oldest first. Broadcast() and
+    // BroadcastPreview() only queue; the server thread does the sending
+    // on a non-blocking socket, so a client that stops reading can never
+    // hold up the caller -- the render loop, which carries the mount
+    // heartbeat. Shared, because one broadcast frame goes to every client.
+    std::deque<std::shared_ptr<const std::vector<uint8_t>>> outQ;
+    size_t    outOff   = 0;        // bytes of outQ.front() already sent
+    size_t    outBytes = 0;        // unsent bytes across the whole queue
+    ULONGLONG lastSendProgressMs = 0;  // last time a send moved bytes
+    bool      closing  = false;    // close once the queue is sent (a close frame)
 };
 
 // ── WebSocketServer ───────────────────────────────────────────
@@ -82,7 +95,9 @@ public:
     WebSocketServer(const WebSocketServer&) = delete;
     WebSocketServer& operator=(const WebSocketServer&) = delete;
 
-    // Called with JSON string for each incoming command from a client
+    // Called with JSON string for each incoming command from a client,
+    // on the server thread and with no lock of the server's held (C9), so
+    // the callback may call back into the server (ClientCount, Broadcast).
     void SetCommandCallback(std::function<void(const std::string&)> cb) {
         m_onCommand = cb;
     }
@@ -161,17 +176,24 @@ public:
     int ClientCount() const;
     int PreviewSubscriberCount() const;
 
-    // Every send() on a client socket gives up after this long, and a
-    // client whose send times out is dropped: a half-sent frame has
-    // broken its stream. Before B3 a client that stopped reading could
-    // block Broadcast() -- and the render loop that calls it -- for good.
-    //
-    // Sends happen under m_clientMutex, which also serialises them --
-    // two threads writing one socket at once would interleave frames --
-    // so this is also the most a stalled client can delay the server
-    // thread reading commands, STOP included. Short on purpose; the
-    // mount's own watchdog allows 8 s.
-    static constexpr DWORD SEND_TIMEOUT_MS = 500;
+    // C9 (debt backlog). Before this, Broadcast() sent on the caller's
+    // thread under m_clientMutex with a 500 ms send timeout, so one slow
+    // dashboard could stall the render loop by half a second per frame,
+    // and the server thread -- STOP included -- waited behind it. Now the
+    // caller only queues, and only the server thread ever writes a
+    // client socket, so frames cannot interleave either.
+    //   MAX_SEND_QUEUE        a client this far behind is dropped; it is
+    //                         not reading, and the queue must not grow
+    //                         without bound.
+    //   SEND_STALL_MS         a client whose queue has not moved a byte in
+    //                         this long is dropped too, however small the
+    //                         queue is.
+    //   PREVIEW_BACKLOG_BYTES a preview client with more than this still
+    //                         waiting skips the next picture rather than
+    //                         queueing it behind the last one.
+    static constexpr size_t    MAX_SEND_QUEUE        = 4 * 1024 * 1024;
+    static constexpr ULONGLONG SEND_STALL_MS         = 3000;
+    static constexpr size_t    PREVIEW_BACKLOG_BYTES = 64 * 1024;
 
     bool IsRunning() const { return m_running.load(); }
 
@@ -179,12 +201,24 @@ private:
     void Run();
 
     // ── HTTP upgrade handshake (RFC 6455 §4.2) ────────────────
-    void HandleHandshake(WsClient& c);
+    void HandleHandshake(WsClient& c, std::vector<std::string>& commands);
 
     // ── WebSocket frame parser (client→server, masked per RFC 6455) ──
-    void HandleWsData(WsClient& c);
+    void HandleWsData(WsClient& c, std::vector<std::string>& commands);
 
     void PurgeClosedClients();
+
+    // C9: queue one frame for a client (false, and the client is dropped,
+    // if that would put it more than MAX_SEND_QUEUE behind); send what a
+    // client's socket will take now without waiting; nudge the server
+    // thread out of select() after a caller queued something. The first
+    // two need m_clientMutex held; Wake() is called with it held too, so
+    // Stop() cannot close the wake socket underneath it.
+    bool Enqueue(WsClient& c, std::shared_ptr<const std::vector<uint8_t>> frame);
+    void FlushClient(WsClient& c, ULONGLONG now);
+    void Wake();
+    bool OpenWakeSockets();
+    void CloseWakeSockets();
 
     SOCKET                              m_listenSock = INVALID_SOCKET;
     uint16_t                            m_port       = 8765;
@@ -195,6 +229,13 @@ private:
     std::function<void(const std::string&)> m_onCommand;
     std::string                         m_token;
     bool                                m_lanOpen = false;
+    // C9: a loopback UDP pair. A caller that queues a frame sends one byte
+    // to m_wakeRecv so select() returns at once instead of at its 1 s
+    // timeout. Without it (it failed to open) the thread polls every
+    // 20 ms instead.
+    SOCKET                              m_wakeRecv = INVALID_SOCKET;
+    SOCKET                              m_wakeSend = INVALID_SOCKET;
+    std::atomic<bool>                   m_wakePending{false};
 };
 
 } // namespace raduk::net
