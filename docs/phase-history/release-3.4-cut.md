@@ -1,0 +1,1 @@
+| next | 3.4 cut | **Release 3.4, reliability and validation.** The version moves to 3.4; every fault in the reliability table has a checked safe outcome, and the 4-hour soak passes. Release notes in `docs/releases/v3.4.1-alpha.1.md`. |
