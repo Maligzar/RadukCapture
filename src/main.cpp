@@ -15386,6 +15386,28 @@ static int RunToolFromCommandLine() {
     namespace tl = raduk::core::tools;
     tl::ToolOut o;
     int rc = 2;
+    // Phase 183.3: the harness runs AutoStakkert where its output is
+    // missing, exactly as AutoStackOnStop does (AutoStakkertRunner.h),
+    // and waits for it. AutoStakkertPath in rig.ini, else the usual places.
+    tl::AutoStakkertHook() = [](const std::string& ser, std::string& err) {
+        raduk::core::AutoStakkertRunner as;
+        const std::string& p = raduk::core::RigConfig::Get().autoStakkertPath;
+        auto wide = [](const std::string& u) {
+            const int n = MultiByteToWideChar(CP_UTF8, 0, u.c_str(), -1, nullptr, 0);
+            std::wstring w(n > 0 ? (size_t)n - 1 : 0, L'\0');
+            if (n > 1) MultiByteToWideChar(CP_UTF8, 0, u.c_str(), -1, w.data(), n);
+            return w;
+        };
+        if (!p.empty()) as.SetPath(wide(p));
+        if (!as.IsAvailable()) { err = "AutoStakkert not found: set AutoStakkertPath in rig.ini"; return false; }
+        HANDLE done = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        raduk::core::StackResult res;
+        as.StackAsync(wide(ser), [&](raduk::core::StackResult r) { res = r; SetEvent(done); });
+        WaitForSingleObject(done, INFINITE);   // the runner has its own timeout
+        CloseHandle(done);
+        if (!res.ok) err = res.error;
+        return res.ok;
+    };
     if      (name == "fits2ser")         rc = tl::RunFits2Ser(args, o);
     else if (name == "ser_drop_audit")   rc = tl::RunSerDropAudit(args, o);
     else if (name == "phemu_lightcurve") rc = tl::RunPhemuLightcurve(args, o);
@@ -15393,7 +15415,9 @@ static int RunToolFromCommandLine() {
     else if (name == "stack_replay")     rc = tl::RunStackReplay(args, o);
     else if (name == "tier_move")        rc = tl::RunTierMove(args, o);
     else if (name == "quick_stack")      rc = tl::RunQuickStack(args, o);
-    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay, stack_replay, tier_move or quick_stack\n";
+    else if (name == "stack_compare")    rc = tl::RunStackCompare(args, o);
+    else if (name == "stack_harness")    rc = tl::RunStackHarness(args, o);
+    else o.text = "unknown tool " + name + ": fits2ser, ser_drop_audit, phemu_lightcurve, focus_replay, stack_replay, tier_move, quick_stack, stack_compare or stack_harness\n";
     // A GUI program has no console of its own: write to the inherited
     // handle when there is one, else to the console it was started from.
     HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);

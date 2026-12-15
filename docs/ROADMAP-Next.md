@@ -1574,7 +1574,10 @@ evidence ahead of new features:
    emulator only, not yet sky tested (clear-night item 108, which can go
    on item 3's night). The owner kept both of its choices on
    2026-12-14 ("Yes keep both"): exposure held at the focus preset, and
-   LOCATE not run before it. Galilean mutual
+   LOCATE not run before it. **183.3's harness built 2026-12-14**, bench
+   only: `--tool stack_harness` on the fixed test set needs StarMachine
+   and AutoStakkert (clear-night item 109, indoors), and its result is
+   Gate G1. Galilean mutual
    events (141) are bound to the 2026-27 season and may need to jump the
    queue. The 2026-12-10 proposal also listed 196's next stages here; the
    owner's adopted order does not name them, so they are not queued until

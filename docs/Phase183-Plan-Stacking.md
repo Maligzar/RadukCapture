@@ -83,6 +83,16 @@ were deleted for space (the owner, 2026-12-05), so the second night comes from
 the next session's captures. That loss is the case for 183.7's rule: the test
 set is protected before anything else is moved or freed.
 
+**183.3 built 2026-12-14, bench only.** `--tool stack_harness
+<captures folder>` runs the set above through QUICK STACK and AutoStakkert
+(headless, where its output is missing) and scores each pair on
+noise-corrected detail power (0.08 to 0.35 cycles/px) and the blur width of
+clean steps (limb, ring edges, crater shadows). "Loses visibly" is proposed
+as detail power under 0.80 of AutoStakkert's or edges more than 10% wider,
+G1 as losing on most of at least three recordings; both are proposals until
+the real run (clear-night item 109) and the owner's look at the side-by-side
+pictures. How to run it: the Help, "QUICK STACK against AutoStakkert".
+
 **Gate G1 now sets the order, not whether.** Stacking is a goal, so 183.4 is
 built either way. G1 decides whether it comes straight after 183.3 (QUICK
 STACK loses visibly to AutoStakkert) or after the planetary release's other

@@ -2053,3 +2053,17 @@ the bench already showed, so the night only has to confirm it. The plan is
     disc is dim: either it focuses, or it refuses with "the disc has
     faded" and leaves the focuser where you put it. Send the log: the
     `[APPROACH]` and `[REFINE]` lines and the time each run took.
+109. **QUICK STACK against AutoStakkert** (phase 183.3, added 2026-12-14,
+    proven on the bench only; indoors, no sky needed, on StarMachine with
+    AutoStakkert installed). Leave it running: AutoStakkert stacks each of
+    the five test recordings it has not stacked before, which can take
+    hours for the 40 GB Saturn file. In `D:\RadukCapture` paste
+    `start /wait build\Release\RadukCapture.exe --tool stack_harness D:\RadukCapture\captures`
+    (if the recordings now live on the archive drive, add that folder after
+    the first). Pass: each recording found prints a block ending in
+    "QUICK STACK loses" or "QUICK STACK holds", the last line is "Gate G1
+    (proposed)", and `stack-harness-<date>.csv` is in the captures folder.
+    Open two or three `<file>_harness.ppm` pictures (QUICK STACK left,
+    AutoStakkert right) and say whether the verdict matches what you see:
+    that settles the thresholds (detail power 0.80, edges 10% wider) and
+    Gate G1. Send the CSV and the `_harness.txt` files.
