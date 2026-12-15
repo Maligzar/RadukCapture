@@ -190,14 +190,28 @@ bool ASICamera::Reconnect() {
     m_cameraId = newId;
     m_info.CameraID = newId;
     const CameraSettingsSnapshot s = m_settings.Get();
+    bool regionRefused = false;
     const bool restored = ReplaySettings(s,
         [this](int w, int h, int b, int t) { return SetROI(w, h, b, (ASI_IMG_TYPE)t); },
         [this](int x, int y)               { return SetStartPos(x, y); },
-        [this](int id, long v, bool a)     { return SetControl((ASI_CONTROL_TYPE)id, v, a); });
+        [this](int id, long v, bool a)     { return SetControl((ASI_CONTROL_TYPE)id, v, a); },
+        &regionRefused);
     raduk::core::CoreLog("[ASICamera] Re-opened %s after a USB drop (ID %d -> %d), "
                          "%zu settings restored%s\n",
                          m_info.Name, oldId, newId, s.controls.size(),
                          restored ? "" : ", some refused");
+    // Debt C6: frames of another size would not fit the run in progress.
+    // Close the new handle and keep the old, dead one, so a restart keeps
+    // failing and the capture loop tries the whole re-open again a little
+    // later, rather than streaming at the camera's default size.
+    if (regionRefused) {
+        raduk::core::CoreLog("[ASICamera] Re-open refused: the camera would not take "
+                             "the frame size back\n");
+        ASICloseCamera(newId);
+        m_cameraId = oldId;
+        m_info.CameraID = oldId;
+        return false;
+    }
     if (!m_isCapturing) return true;
     return ASIStartVideoCapture(newId) == ASI_SUCCESS;
 }

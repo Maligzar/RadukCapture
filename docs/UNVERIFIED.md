@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-61 constants across 33 checklist items.
+62 constants across 34 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -233,3 +233,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `kLoseHf` | `0.80` | `src/core/StackHarness.h` | is a 20% shortfall in detail power where QUICK STACK starts to look worse by eye? |
 | `kLoseEdge` | `0.90` | `src/core/StackHarness.h` | is a 10% wider edge where QUICK STACK starts to look worse by eye? |
+
+## Item 113: A camera stuck on SDK errors re-opens itself
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kReconnectAfterRestarts` | `3` | `src/core/CameraRecovery.h` | a camera returning SDK errors re-opens itself after three restarts without a frame |

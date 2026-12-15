@@ -6,6 +6,7 @@
 #include "CaptureThread.h"
 #include "ThreadName.h"
 #include "WedgeBudget.h"
+#include "CameraRecovery.h"
 #include <cstdio>
 #include <thread>
 #include <chrono>
@@ -121,6 +122,11 @@ void CaptureThread::Run() {
     WedgeClock wedge;
     wedge.Reset(Timestamp::Now());
     bool faultLogged = false;
+    // Debt C6 (CameraRecovery.h): other SDK errors back off, and restarts
+    // that bring no frame escalate to a full re-open.
+    OtherErrorBackoff otherBackoff;
+    RestartEscalation escalation;
+    bool otherLogged = false;
 
     while (m_running.load(std::memory_order_relaxed)) {
         // ZWO's per-call timeout, 2x exposure + 500ms, capped at the wedge
@@ -150,6 +156,9 @@ void CaptureThread::Run() {
             if (m_stats.cameraFault.exchange(false))
                 raduk::core::CoreLog("[CaptureThread] Camera recovered — frames flowing again\n");
             faultLogged = false;
+            otherLogged = false;
+            otherBackoff.Reset();
+            escalation.Reset();
 
             // Fill metadata
             slot->dataSize = frameSizeBytes;
@@ -230,14 +239,40 @@ void CaptureThread::Run() {
                 }
                 wedge.Reset(Timestamp::Now());   // a fault is not also a wedge
             } else {
-                // Timeout — §6.3 pipeline-wedge detection, in time
-                m_stats.timeouts.fetch_add(1, std::memory_order_relaxed);
+                if (frameErr == CaptureError::Other) {
+                    // Debt C6: an SDK error other than a timeout returns at
+                    // once, so pause instead of spinning this TIME_CRITICAL
+                    // thread. The wedge clock below still runs.
+                    m_stats.errors.fetch_add(1, std::memory_order_relaxed);
+                    if (!otherLogged) {
+                        otherLogged = true;
+                        raduk::core::CoreLog("[CaptureThread] Camera SDK error (%s) — "
+                               "backing off, restart after %.0f ms without a frame\n",
+                               Describe(frameErr), budgetMs);
+                    }
+                    std::this_thread::sleep_for(
+                        std::chrono::milliseconds(otherBackoff.NextSleepMs()));
+                } else {
+                    m_stats.timeouts.fetch_add(1, std::memory_order_relaxed);
+                }
+                // §6.3 pipeline-wedge detection, in time
                 if (wedge.OnTimeout(Timestamp::Now(), budgetMs)) {
                     raduk::core::CoreLog("[CaptureThread] Pipeline wedge (no frame for %.0f ms) "
                            "— RestartCapture\n", budgetMs);
                     m_stats.restarts.fetch_add(1, std::memory_order_relaxed);
-                    if (!m_camera->RestartCapture())
+                    const bool restarted = m_camera->RestartCapture();
+                    if (!restarted)
                         m_stats.cameraFault.store(true, std::memory_order_relaxed);
+                    if (escalation.OnRestart() &&
+                        m_running.load(std::memory_order_relaxed)) {
+                        raduk::core::CoreLog("[CaptureThread] %d restarts without a frame "
+                               "— re-opening the camera\n", kReconnectAfterRestarts);
+                        if (m_camera->Reconnect()) {
+                            raduk::core::CoreLog("[CaptureThread] Camera re-opened, "
+                                   "settings restored\n");
+                            m_stats.reconnects.fetch_add(1, std::memory_order_relaxed);
+                        }
+                    }
                 }
             }
         }

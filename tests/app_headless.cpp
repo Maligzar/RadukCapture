@@ -11,6 +11,7 @@
 //    app_headless focus      autofocus, fed through AppCore, finds focus
 //    app_headless record     60 frames to SER, the record beside it, no drops
 //    app_headless sink       the frame sink is swapped safely while frames flow
+//    app_headless sdkerror   a camera stuck on SDK errors backs off, then re-opens
 //
 //  Real time for now (about a minute a group): the core's clock reaches
 //  each subsystem as its controller is extracted (153.1 on), and the run
@@ -255,6 +256,77 @@ static void GroupSink() {
     StopPipeline(core);
 }
 
+// Debt C6: a camera whose SDK keeps returning an error that is neither a
+// timeout nor a removal. Such calls return at once; the loop used to spin
+// on them flat out and, when the wedge restart "succeeded" without frames,
+// never re-opened the camera. A fake camera stands in for the SDK: every
+// GetFrame fails at once until Reconnect is called, then frames flow.
+namespace {
+struct StuckCamera : ICamera {
+    std::atomic<int>  calls{0}, restarts{0}, reconnects{0};
+    std::atomic<bool> healthy{false};
+    bool Open(int) override { return true; }
+    void Close() override {}
+    bool IsOpen() const override { return true; }
+    bool SetRegion(int, int, int, ImageType) override { return true; }
+    bool GetRegion(int& w, int& h, int& b, ImageType& t) const override {
+        w = 8; h = 4; b = 1; t = ImageType::Raw8; return true; }
+    bool SetStartPos(int, int) override { return true; }
+    bool GetStartPos(int&, int&) const override { return true; }
+    bool SetControlValue(ControlId, long, bool) override { return true; }
+    long GetControlValue(ControlId) const override { return 0; }
+    bool GetControlRange(ControlId, ControlRange&) const override { return false; }
+    void SetGain(int) override {}
+    void SetExposure(double) override {}
+    bool StartVideoCapture() override { return true; }
+    void StopVideoCapture() override {}
+    bool RestartCapture() override { restarts++; return true; }   // says yes, errors go on
+    bool IsCapturing() const override { return true; }
+    bool Reconnect() override { reconnects++; healthy = true; return true; }
+    bool GetFrame(uint8_t*, int, int, CaptureError& e) override {
+        calls++;
+        if (healthy) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            e = CaptureError::Success; return true;
+        }
+        e = CaptureError::Other; return false;
+    }
+    CameraInfo Describe() const override { return {}; }
+    int   GetDroppedFrames() const override { return 0; }
+    float GetTemperatureC() const override { return 0.0f; }
+    int   CameraId() const override { return 0; }
+};
+} // namespace
+
+static void GroupSdkError() {
+    printf("sdkerror: a camera stuck on SDK errors backs off, then is re-opened\n");
+    StuckCamera cam;
+    RingBuffer ring;
+    Check(ring.Allocate(4, 32), "a small ring");
+    CaptureThread ct;
+    Check(ct.Start(cam, ring, 5.0), "the capture loop starts");
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    const int firstSecond = cam.calls.load();
+    // Before the fix: millions of calls a second. Now a growing pause,
+    // capped at 200 ms; Windows rounds the short ones up to its tick.
+    Check(firstSecond > 0 && firstSecond <= 60, "the loop pauses instead of spinning",
+          std::to_string(firstSecond) + " SDK calls in the first second");
+    const auto t0 = std::chrono::steady_clock::now();
+    while ((cam.reconnects.load() == 0 || ct.Stats().framesCaptured.load() == 0) &&
+           std::chrono::steady_clock::now() - t0 < std::chrono::seconds(12))
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    Check(cam.restarts.load() >= kReconnectAfterRestarts,
+          "restarts come first, on the wedge clock",
+          std::to_string(cam.restarts.load()) + " restarts");
+    Check(cam.reconnects.load() == 1 && ct.Stats().reconnects.load() == 1,
+          "then the camera is re-opened, once",
+          std::to_string(cam.reconnects.load()) + " re-opens");
+    Check(ct.Stats().framesCaptured.load() > 0, "and frames flow again",
+          std::to_string(ct.Stats().framesCaptured.load()) + " frames");
+    Check(ct.Stats().errors.load() > 0, "the errors are counted as errors, not timeouts");
+    ct.Stop();
+}
+
 int main(int argc, char** argv) {
     _putenv("RADUK_EMU_NEXSTAR=1");
     const std::string g = argc > 1 ? argv[1] : "all";
@@ -264,7 +336,8 @@ int main(int argc, char** argv) {
     if (g == "all" || g == "focus")   { GroupFocus();   ran = true; }
     if (g == "all" || g == "record")  { GroupRecord();  ran = true; }
     if (g == "all" || g == "sink")    { GroupSink();    ran = true; }
-    if (!ran) { printf("unknown group '%s': connect, focus, record, sink or all\n", g.c_str()); return 2; }
+    if (g == "all" || g == "sdkerror") { GroupSdkError(); ran = true; }
+    if (!ran) { printf("unknown group '%s': connect, focus, record, sink, sdkerror or all\n", g.c_str()); return 2; }
     if (g_fail) { printf("app_headless: %d FAILED\n", g_fail); return 1; }
     printf("app_headless: all passed\n");
     return 0;

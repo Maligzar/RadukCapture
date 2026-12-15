@@ -2105,3 +2105,12 @@ the bench already showed, so the night only has to confirm it. The plan is
     then press Space mid-jog. Pass: each jog moves the axis it names and
     Space stops it at once. The log shows `[ASCOMMount] CommandBlind slew:
     ... (8 bytes)` for each jog and stop. Send the log.
+113. **A camera stuck on SDK errors re-opens itself** (debt C6, added
+    2026-12-15, proven on the bench only with a stand-in camera; indoors,
+    no sky needed, and only if it happens on its own). Nothing to set up:
+    if a night's log ever shows `[CaptureThread] Camera SDK error`, look
+    a few lines further. Pass: the app stays responsive, `Pipeline wedge`
+    lines come about every 1.5 s, and after three of them `3 restarts
+    without a frame — re-opening the camera` is followed by frames again
+    (or, if the camera will not take the frame size back, `Re-open
+    refused` and another try a few seconds later). Send that log.
