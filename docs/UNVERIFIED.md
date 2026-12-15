@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-59 constants across 32 checklist items.
+61 constants across 33 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -226,3 +226,10 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `#include <algorithm>` |  | `src/core/FocusApproach.h` | from a few thousand steps out on a real planet, HFD falls toward focus and the approach hands REFINE a position within its reach |
 | `fadeFloor` | `12` | `src/core/FocusApproach.h` | a peak under 12 of 255 is where a defocused disc at the focus exposure stops giving a usable HFD |
+
+## Item 109: QUICK STACK against AutoStakkert
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kLoseHf` | `0.80` | `src/core/StackHarness.h` | is a 20% shortfall in detail power where QUICK STACK starts to look worse by eye? |
+| `kLoseEdge` | `0.90` | `src/core/StackHarness.h` | is a 10% wider edge where QUICK STACK starts to look worse by eye? |

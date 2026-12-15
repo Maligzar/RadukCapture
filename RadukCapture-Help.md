@@ -3131,6 +3131,64 @@ preview, beside the recording. Bench tests line frames up to about 0.03 px.
 Pixels near the edge are averaged over the frames that reach them. Not yet
 run on a real recording.
 
+### QUICK STACK against AutoStakkert (phase 183.3)
+
+Is QUICK STACK good enough, or does it lose visibly to AutoStakkert? The
+harness answers that on your own recordings. It stacks the same SER both
+ways, at the same share of frames, and scores the two results on two
+things:
+
+- **Detail power:** how much fine detail each stack holds, measured over the
+  scale where seeing-limited detail lives, with each stack's own noise taken
+  out first so a noisier stack is not rewarded. A figure of 0.80 means QUICK
+  STACK holds 80% of AutoStakkert's detail.
+- **Edge width:** how blurred the sharp steps are (the planet's limb, ring
+  edges, crater shadows), read at the same places in both stacks. Soft
+  shading such as belts is left out. A figure under 1 means QUICK STACK's
+  edges are wider.
+
+Before scoring, AutoStakkert's image is brought onto QUICK STACK's grid
+(half the recording's width for a colour camera), lined up to a fraction of
+a pixel, and matched in brightness, so a dimmer or shifted image is not
+counted against either. Two recordings that do not line up are refused
+rather than scored.
+
+One recording:
+
+```
+RadukCapture.exe --tool stack_compare "<file>.ser"
+```
+
+It looks for AutoStakkert's result in `<file>_AS\AS_Pnn\` (the folder
+AutoStakkert's headless run writes; it picks the percentage nearest 25 and
+skips sharpened copies) and runs AutoStakkert where there is none, using
+`AutoStakkertPath` in `rig.ini` or the usual install folders. `--as
+"<image>"` names a result you stacked yourself; `--percent P` sets the share;
+`--no-autostakkert` never starts AutoStakkert. It reads AutoStakkert's TIFF
+(uncompressed or Deflate, not LZW), PNG and FITS.
+
+The fixed test set (five recordings from the night of 2026-11-23/24, listed
+in the stacking plan) in one go:
+
+```
+RadukCapture.exe --tool stack_harness "<captures folder>"
+```
+
+It finds each recording under the folders given, writes
+`<file>_harness.txt` (every figure) and `<file>_harness.ppm` (the two stacks
+side by side) beside each one, and `stack-harness-<date>.csv` in the first
+folder. `--only Jupiter` runs just the recordings whose name contains that
+text. A recording AutoStakkert has already stacked is not stacked again.
+
+The last line, **Gate G1**, is a proposal, not a decision: QUICK STACK
+"loses" on a recording when its detail power is under 0.80 of
+AutoStakkert's or its edges are more than 10% wider, and G1 reads "loses"
+when it loses on most of at least three recordings. Those thresholds are
+guesses until the real results have been looked at (clear-night item 109);
+the call is yours. Bench tests only so far: on synthetic stacks it ranks a
+sharper, a blurrier and a noisier AutoStakkert correctly. Not yet run on a
+real recording or with AutoStakkert itself.
+
 
 If it ever does misbehave, AutoStakkert's own log at `debug_data\log.txt`
 tells you which kind of failure you have, and the two look identical from
