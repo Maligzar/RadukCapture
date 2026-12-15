@@ -34,7 +34,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 3 |
 | 194 | Focus by ear | Emulator-tested |  | gated 1 |
 | 193 | The apparition ledger | Emulator-tested |  | gated 1 |
-| 192 | WinJUPOS-ready packaging | Emulator-tested |  | gated 1 |
+| 192 | WinJUPOS-ready packaging | Emulator-tested | NEW | gated 1, wired 1 |
 | 191 | TIMING CHECK: the stamps measured against GPS | Emulator-tested |  | gated 1 |
 | 190 | The transit planner | Emulator-tested |  | gated 1 |
 | 189 | Thermal readiness | Emulator-tested |  | gated 1 |

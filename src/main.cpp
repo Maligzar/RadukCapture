@@ -5952,6 +5952,11 @@ static int RunApp(bool useEmulator) {
                 }
             }
             cfg.winJuposNames     = rig.winJuposNames;
+            // Phase 192.1: WinJUPOS-ready packaging, off unless rig.ini asks.
+            cfg.nameConvention       = raduk::core::ParseNameConvention(rig.nameConvention);
+            cfg.packageRename        = rig.packageRename;
+            cfg.observerCode         = rig.observerCode;
+            cfg.derotationAllowedSec = core.recCtl.DerotWindowSec();
             capturer.SetConfig(cfg);
             CreateDirectoryA(cfg.outputDir.c_str(), nullptr);
             // Phase 173: RUN DARKS reads every folder recorded to tonight.

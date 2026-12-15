@@ -26,7 +26,8 @@
 // span allows (phase 108's limit, passed in).
 //
 // tests/winjupos_package.cpp pins the names, the rounding and its
-// carries, and the sidecar.
+// carries, and the sidecar; and (192.1) the setting, the name a run's
+// close picks, and the sidecar's path.
 // ============================================================
 
 #include <cctype>
@@ -109,6 +110,12 @@ inline std::string PvolName(const std::string& planet, double jdMidUt, const std
 
 struct WinJuposRun {
     std::string planet, filter, telescope, camera, observer;
+    // 192.1: the Info field of the WinJUPOS name (empty: the filter, as
+    // 192.0 wrote it), and what the run's close did, for the sidecar.
+    std::string info;
+    std::string convention;                 // "WinJUPOS", "PVOL"; empty: 192.0's sidecar
+    std::string fileName;                   // the capture's name as it is on disk
+    std::string packagedName;               // the convention's name ("" none could be made)
     double firstJd = 0.0, lastJd = 0.0;     // first frame's start, last frame's end, UT
     bool   haveMeridians = false;
     double cmI = 0, cmII = 0, cmIII = 0;    // degrees, at the midpoint
@@ -138,8 +145,90 @@ inline std::string WinJuposSidecar(const WinJuposRun& r) {
                       span > r.allowedSec ? "yes" : "no");
         s += b;
     }
-    s += "WinJUPOSName=" + WinJuposName(mid, r.observer, r.filter, "ser") + "\n";
+    s += "WinJUPOSName=" + WinJuposName(mid, r.observer, r.info.empty() ? r.filter : r.info, "ser") + "\n";
+    if (!r.convention.empty()) {
+        s += "Convention=" + r.convention + "\n";
+        s += "PackagedName=" + r.packagedName + "\n";
+        s += "FileName=" + r.fileName + "\n";
+        s += std::string("Renamed=") + (!r.packagedName.empty() && r.fileName == r.packagedName ? "yes" : "no") + "\n";
+    }
     return s;
+}
+
+// ── 192.1: the setting, and what a run's close does with it ──
+//
+// rig.ini NameConvention=WinJUPOS|PVOL|off, default off, so nothing
+// changes for anyone who has not asked: with it off, phase 108's
+// WinJuposNames rename (the stamp in front of the plain name) goes on
+// exactly as before. With it on, a finished Light is renamed to the
+// convention's own name (PackageRename=1, the default) or keeps its
+// plain name with the convention's name written into the sidecar
+// (PackageRename=0), and <base>_winjupos.txt is written beside it.
+
+enum class NameConvention { Off, WinJupos, Pvol };
+
+inline NameConvention ParseNameConvention(const std::string& v) {
+    std::string l;
+    for (unsigned char c : v)
+        if (!std::isspace(c)) l += (char)std::tolower(c);
+    if (l == "winjupos") return NameConvention::WinJupos;
+    if (l == "pvol")     return NameConvention::Pvol;
+    return NameConvention::Off;   // "off", empty, or anything unknown
+}
+
+inline const char* NameConventionText(NameConvention c) {
+    switch (c) {
+        case NameConvention::WinJupos: return "WinJUPOS";
+        case NameConvention::Pvol:     return "PVOL";
+        default:                       return "off";
+    }
+}
+
+// PVOL's object letter, only where it is sourced. PVOL's help page gives
+// the form oYYYY-MM-DD_hh-mm(-ss)_filter_obs, o the object, and PVOL2's
+// paper (Hueso et al., arXiv 1701.01977) shows Jupiter images named
+// j2016-05-03_11-09_ch4_cg (both read 2026-12-15). No other planet's
+// letter was found in a source, and Mercury and Mars cannot both be m,
+// so for anything but Jupiter this says 0 and no PVOL name is made.
+inline char PvolObjectLetterSourced(const std::string& planet) {
+    std::string l;
+    for (unsigned char c : planet) l += (char)std::tolower(c);
+    return l == "jupiter" ? 'j' : 0;
+}
+
+// <base>.ser -> <base>_winjupos.txt, beside the quality and observation
+// sidecars, so anything that moves a run with its sidecars moves it too.
+inline std::string WinJuposSidecarFor(const std::string& capturePath) {
+    const size_t dot = capturePath.find_last_of('.');
+    const size_t slash = capturePath.find_last_of("\\/");
+    const bool hasExt = dot != std::string::npos && (slash == std::string::npos || dot > slash);
+    return (hasExt ? capturePath.substr(0, dot) : capturePath) + "_winjupos.txt";
+}
+
+// The capture's extension in lower case, without the dot ("ser", "fits").
+inline std::string CaptureExtension(const std::string& capturePath) {
+    const size_t dot = capturePath.find_last_of('.');
+    const size_t slash = capturePath.find_last_of("\\/");
+    if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return "";
+    std::string e;
+    for (size_t i = dot + 1; i < capturePath.size(); ++i) e += (char)std::tolower((unsigned char)capturePath[i]);
+    return e;
+}
+
+// The name the convention gives this run, or "" with *why said when it
+// cannot give one (off, no midpoint, PVOL for an unsourced object).
+// info is WinJUPOS's free field: the target, cleaned by WinJuposName.
+inline std::string PackagedName(NameConvention c, const WinJuposRun& r, const std::string& info,
+                                const std::string& ext, std::string* why = nullptr) {
+    auto no = [&](const char* w) { if (why) *why = w; return std::string(); };
+    if (c == NameConvention::Off) return no("the naming convention is off");
+    if (r.firstJd <= 0.0 || r.lastJd < r.firstJd) return no("the run has no midpoint");
+    if (ext.empty()) return no("the file has no extension");
+    const double mid = MidJd(r);
+    if (c == NameConvention::WinJupos) return WinJuposName(mid, r.observer, info, ext);
+    if (!PvolObjectLetterSourced(r.planet))
+        return no("PVOL names are made for Jupiter only; no source gives the other planets' letters");
+    return PvolName(r.planet, mid, r.filter, r.observer, "", ext);
 }
 
 } // namespace raduk::core
