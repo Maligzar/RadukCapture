@@ -311,6 +311,30 @@ private:
     MoveLock          m_moveLock;
     std::atomic<bool> m_refusalLogged{false};
 
+    // Debt M1 (2026-12-15): stops go ahead of everything else at the
+    // serial lock. std::mutex is not first come, first served: a stop
+    // waiting behind the poll could lose the lock to the poll's next
+    // command again and again (about a second with 150 ms replies in
+    // tests/mount_link.cpp group 10). A thread sending a stop counts
+    // itself in m_stopsWaiting for as long as it waits and sends; every
+    // other command waits for that count to reach zero before it asks for
+    // the lock, for at most kYieldMaxMs, so a stop waits for at most the
+    // one transaction already on the wire.
+    // UNVERIFIED(item 122): time STOP during a GoTo and a fast jog on the real hand control, from the [MOUNT-IO] lines
+    std::atomic<int> m_stopsWaiting{0};
+    static constexpr int kYieldMaxMs = 1500;
+    void YieldToStops();
+    class StopPriority {
+    public:
+        explicit StopPriority(NexStarMount& m);
+        ~StopPriority();
+        StopPriority(const StopPriority&) = delete;
+        StopPriority& operator=(const StopPriority&) = delete;
+    private:
+        NexStarMount& m_m;
+        bool m_outer;
+    };
+
     HANDLE       m_serial    = INVALID_HANDLE_VALUE;
     bool         m_connected = false;
     std::string  m_comPort;

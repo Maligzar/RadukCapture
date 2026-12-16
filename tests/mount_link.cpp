@@ -22,6 +22,8 @@
 //  8. Phase 157.0: a garbled position reply, read on its own
 //  9. Phase 157.0: garbled replies through the driver: refused, never
 //     cached as a position; three in a row lock moves like silence
+// 10. Debt M1: a stop does not queue behind the poll. With every reply
+//     slowed, the stop is written within about one reply of the request.
 // ============================================================
 
 #include "core/NexStarMount.h"
@@ -79,11 +81,19 @@ public:
     // that are not a position (a non-hex digit, then a missing comma,
     // in turn). Everything else is answered as normal.
     std::atomic<bool> garble{false};
+    // Debt M1: the first byte of every reply comes this long after the
+    // command, as a slow hand control's would, so each transaction holds
+    // the driver's serial lock that long.
+    std::atomic<int>  slowMs{0};
+    std::atomic<bool> m_fresh{false};
 
     bool Write(const void* data, DWORD len, DWORD* written) override {
         std::lock_guard<std::mutex> lk(m_mutex);
         const std::string cmd((const char*)data, (size_t)len);
         m_writes.push_back(cmd);
+        m_fresh = true;
+        m_writeMs.push_back(std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
         *written = len;
         if (!dead.load()) Answer(cmd);
         return true;
@@ -97,6 +107,9 @@ public:
             while (n < len && !m_rx.empty()) { ((char*)data)[n++] = m_rx.front(); m_rx.pop_front(); }
         }
         if (n == 0) std::this_thread::sleep_for(std::chrono::milliseconds(20));   // the timeout
+        else if (m_fresh.exchange(false)) {
+            if (const int sl = slowMs.load()) std::this_thread::sleep_for(std::chrono::milliseconds(sl));
+        }
         *got = n;
         return true;
     }
@@ -104,6 +117,12 @@ public:
 
     std::vector<std::string> Writes() const { std::lock_guard<std::mutex> lk(m_mutex); return m_writes; }
     size_t Count() const { std::lock_guard<std::mutex> lk(m_mutex); return m_writes.size(); }
+    // When the first write at or after index from matching f was made; -1 if none.
+    long long FirstMs(size_t from, const std::function<bool(const std::string&)>& f) const {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        for (size_t i = from; i < m_writes.size(); ++i) if (f(m_writes[i])) return m_writeMs[i];
+        return -1;
+    }
 
 private:
     void Say(const char* s, size_t n) { for (size_t i = 0; i < n; ++i) m_rx.push_back(s[i]); }
@@ -127,6 +146,7 @@ private:
     int m_garbled = 0;
     std::deque<char> m_rx;
     std::vector<std::string> m_writes;
+    std::vector<long long> m_writeMs;
 };
 
 static bool IsMove(const std::string& w) {   // a 'P' with a non-zero rate
@@ -368,6 +388,49 @@ int main() {
         Check(m3.ClearMoveLock() && m3.MoveLockReason().empty(), "STOP lifts it");
         m3.Disconnect();
         b3 = false; h3.join();
+    }
+
+    // ── 10 ───────────────────────────────────────────────────
+    printf("\n10. Debt M1: a stop does not wait behind the poll\n");
+    {
+        FakePort p4;
+        NexStarMount m4;
+        std::atomic<bool> b4{true};
+        std::thread h4([&] { while (b4) { m4.Heartbeat(); std::this_thread::sleep_for(std::chrono::milliseconds(100)); } });
+        Check(m4.ConnectForTest(&p4, 1, 8000), "a fourth driver, polling as fast as it can");
+        double ra = 0, dec = 0;
+        WaitFor([&] { return m4.GetRADec(ra, dec); }, 3000);
+        p4.slowMs = 150;                    // each reply takes 150 ms
+        long long worst = 0, total = 0;
+        int n = 0, lost = 0;
+        auto isStop0 = [](const std::string& w) { return IsStop(w, 16); };
+        for (int i = 0; i < 15; ++i) {
+            // A jog that has reached the mount, then a stop at a varied
+            // point in the poll's cycle.
+            size_t from = p4.Count();
+            m4.SlewFixed(0, 0, 5);
+            if (!WaitFor([&] { return CountFrom(p4.Writes(), from, IsMove) >= 1; }, 3000)) { lost++; continue; }
+            std::this_thread::sleep_for(std::chrono::milliseconds(170 + 23 * (i % 7)));
+            from = p4.Count();
+            const long long t0 = NowMs();
+            m4.StopSlew(0);
+            if (!WaitFor([&] { return p4.FirstMs(from, isStop0) >= 0; }, 3000)) { lost++; continue; }
+            const long long dt = p4.FirstMs(from, isStop0) - t0;
+            worst = std::max(worst, dt); total += dt; n++;
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));   // its ack and tracking re-assert
+        }
+        p4.slowMs = 0;
+        char d[96];
+        std::snprintf(d, sizeof d, "worst %lld ms, mean %lld ms over %d", worst, n ? total / n : 0, n);
+        Check(lost == 0, "every stop was written");
+        // One reply already on the wire (150 ms) is the most a stop should
+        // wait, so the mean is about half that. Before the fix the stop
+        // lost the lock to the poll's next command again: mean about
+        // 350 ms, worst over 400, on the same bench.
+        Check(n > 0 && total / n < 200, "a stop waits for at most the reply already on the wire", d);
+        Check(worst < 450, "and none waits more than about three replies", d);
+        b4 = false; h4.join();
+        m4.Disconnect();
     }
 
     printf("\n%s (%d failure%s)\n", g_fail ? "FAILED" : "all passed", g_fail, g_fail == 1 ? "" : "s");

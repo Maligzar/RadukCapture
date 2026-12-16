@@ -2175,6 +2175,17 @@ the bench already showed, so the night only has to confirm it. The plan is
     shows `dropped: STOP was pressed while the move in flight stopped`
     (or the new move starting, if the first had already stopped). Send
     the log.
+119. **The cord-wrap figure counts GoTos, including the long way round**
+    (debt M4, added 2026-12-15, proven on the bench only; indoors in
+    daylight with the tube capped is fine, no sky needed). (1) Press
+    CABLES OK, then GoTo a target about 150 degrees of azimuth away and
+    watch the wrap figure beside Az: when the GoTo ends it reads close to
+    the turn the mount made, where it could read near zero before if a
+    poll was missed. (2) GoTo back: the figure falls back toward zero.
+    (3) If the hand control's cord-wrap setting is on, GoTo a target that
+    makes the mount go the long way round (it turns away from the target
+    at first): the figure grows by the long turn, near 360 minus the short
+    one. Send the log: the `[CordWrap]` and `[CORDWRAP]` lines.
 120. **A jog from the arrow keys or the phone stops HOME** (debt M2, added
     2026-12-15, proven on the bench only; indoors in daylight with the
     tube capped is fine, no sky needed). (1) Slew the mount well away from
@@ -2194,3 +2205,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     log shows `move_eaf refused: autofocus is running` and the sweep goes
     on. (4) A GoTo from Dash to a target well up in the sky goes as
     before. Send the log.
+122. **STOP reaches the mount ahead of the position reads** (debt M1,
+    added 2026-12-15, proven on the bench only with a stand-in hand
+    control; indoors in daylight with the tube capped is fine, no sky
+    needed). (1) Jog an axis at rate 9 and press Space after a second or
+    two, five times: the axis stops at once each time, and each
+    `[MOUNT-IO] axis N stop ... acked in N ms` line reads well under
+    300 ms. (2) Start a GoTo far across the sky and press Space mid-slew:
+    it stops at once. (3) Unplug the hand control's cable and press
+    CONNECT on a port that is not the mount (any spare COM port): the log
+    says what failed, rather than carrying on silently. Plug back in and
+    connect normally. Send the log.

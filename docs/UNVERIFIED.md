@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-68 constants across 40 checklist items.
+70 constants across 42 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -264,6 +264,12 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `if (m_stopAsked.load() != asked) {` |  | `src/core/EAFFocuser.cpp` | STOP pressed during a replaced move takes effect at once on the real EAF |
 
+## Item 119: The cord-wrap figure counts GoTos, including the long way round
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `cordWrap.NoteSlewTo(az);` |  | `src/main.cpp` | watch the wrap figure across real GoTos, including one the mount takes the long way |
+
 ## Item 120: A jog from the arrow keys or the phone stops HOME
 
 | Constant | Value | File | What verifies it |
@@ -275,3 +281,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `auto refuseRemote = [&](const std::string& why) {` |  | `src/main.cpp` | send a remote goto_target below the floor, into the keep-out sector and past the wrap limit |
+
+## Item 122: STOP reaches the mount ahead of the position reads
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `std::atomic<int> m_stopsWaiting{0};` |  | `src/core/NexStarMount.h` | time STOP during a GoTo and a fast jog on the real hand control, from the [MOUNT-IO] lines |
