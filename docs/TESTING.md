@@ -138,6 +138,8 @@ GitHub's runner cannot drive the window: the exe stalled in early start-up there
 
 `exit-while-flushing.scn` (roadmap item 1) slows the emulated disk, presses STOP with frames still in RAM, and ends, which closes the app. Its report is written before the close, so its proof is in the sandbox: `[EXIT] recording finished` in `raduk_log.txt`, the observation record in `captures`, and no `.journal` left. A scenario's `env` lines now reach `getenv` too (`_putenv_s`), so `RADUK_EMU_FAULT` works from a scenario; before 2026-12-13 it was silently ignored there.
 
+`retro-record.scn` and `retro-low-ram.scn` (phase 186.1b) keep the last seconds in RAM with the camera running and nothing recording, then press `RETRO SAVE` (the stand-in for `Ctrl+Shift+K`, which a posted key cannot carry). Each passes on `[RETRO] saved:` with its record (`capture = retro`) and the drop audit's `implying 0 missing, 0 unexplained`; the second asks for an hour in 1% of the RAM, so the ring is cut to fit and says so. CI runs both after the UI tour and prints their reports, but they do not gate the build: a hosted runner's timing is not the rig's.
+
 ## 4. The sky
 `docs/CLEAR-NIGHT-CHECKLIST.md` lists what only a real night can settle. `docs/UNVERIFIED.md` lists every constant still waiting on one.
 

@@ -256,7 +256,7 @@ public:
     // up to a second (a crashed thread may hold it for ever), and the
     // stops are written without it if it never comes free. A stop that
     // collides with a half-read reply is better than no stop.
-    void EmergencyStopFromCrash();
+    void EmergencyStopFromCrash() override;
 
     // ── SAFETY: the link and the move lock (debt S5) ──────────
     std::string MoveLockReason() const override { return m_moveLock.Why(); }
