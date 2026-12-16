@@ -1630,14 +1630,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     The HUD shows `SEEING x" DIMM`. Pass: steadier than planet mode from
     one reading to the next, and `SHAKE` appears when you tap the tube.
     Send the log: the `[SEEING]` lines carry both.
-77. **Retro-record keeps the last seconds** (186.1a, added 2026-12-05).
-    Set `RetroSeconds=30` in rig.ini. With the camera running (not
-    recording), the log says `[RETRO] ring N frames ... GB`. Wait a
-    minute, press `Ctrl+Shift+K`: the log says `[RETRO] saved: N of N
-    frames to ...\<target>_retro_<time>.ser`. Pass: the SER opens in
-    AutoStakkert, holds about 30 s of frames, and `ser_drop_audit` on it
-    shows no gaps. Then press it once while RECORDING: the recording must
-    show no extra drops in its own drop ledger.
+77. **Retro-record keeps the last seconds** (186.1a, added 2026-12-05;
+    186.1b, updated 2026-12-15). Set `RetroSeconds=30` in rig.ini. With
+    the camera running (not recording), the log says `[RETRO] ring N
+    frames ... GB` and the status window (`Shift+D`) shows a `RETRO` row,
+    `30 s held of 30 s`. Wait a minute, press `Ctrl+Shift+K`: the log says
+    `[RETRO] saved: N frames, 30.0 s, to ...\<target>_retro_<time>.ser;
+    record ..._observation.txt (capture = retro)`, then `[RETRO] audit:`
+    with `implying 0 missing, 0 unexplained`. Pass: the SER opens in
+    AutoStakkert, holds about 30 s of frames, and its observation record
+    says `capture = retro` with the right target, gain and exposure. Then
+    press it once while RECORDING: the recording must show no extra drops
+    in its own drop ledger.
 78. **The focuser's slack, measured** (added 2026-12-06). On 2026-12-06
     at 04:25-04:28 the same focus on Jupiter sat near 173,500 approached
     from above and near 183,600 approached from below: about 10,000 steps

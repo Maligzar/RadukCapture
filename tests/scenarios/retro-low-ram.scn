@@ -1,0 +1,23 @@
+# Phase 186.1b: the retro ring when RAM is short. An hour is asked for and
+# only 1% of the free RAM is allowed, so the ring is cut to fit and says
+# so in the log, the notification bar and the status window's RETRO row
+# ("RAM caps it at ..."). A save from the smaller ring still works and
+# still audits clean.
+name    Retro record: ring cut to fit the RAM
+timeout 120
+
+rig     RetroSeconds=3600
+rig     RetroRamPercent=1
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+
+expect 30  [SCENARIO] Retro record: ring cut
+expect 30  cut to fit RetroRamPercent
+wait   5
+shot   status-retro-ram-capped
+press  RETRO SAVE
+expect 10  [RETRO] saving
+expect 60  (capture = retro)
+expect 5   implying 0 missing, 0 unexplained
+absent 2   [RETRO] FAILED
