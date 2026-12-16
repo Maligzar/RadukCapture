@@ -731,6 +731,33 @@ public:
     // subtraction is sound could not be answered on the bench at all.
     void SetPeakTargetDn(int dn) { m_peakTargetDn = dn < 0 ? 0 : dn; }
 
+    // Phase 187.1: a miscollimated scope for the COLLIMATE tool. The
+    // shadow in a defocused star's doughnut sits off centre by (hx, hy)
+    // times the ring's outer radius. Three hidden screws move it, each its
+    // own way and by about 0.05 of the radius an eighth of a turn, and a
+    // hand turns each a little more or less than it is asked. The coach is
+    // not told any of this: it learns the screws the way it would on the
+    // scope. RADUK_EMU_COLLIMATION="hx,hy" sets the start.
+    void SetCollimation(float hx, float hy) {
+        m_collHx.store(hx); m_collHy.store(hy);
+    }
+    void TurnCollimationScrew(int screw, double eighths) {
+        static const double kAngDeg[3] = {78.0, 203.0, 322.0};
+        static const double kMag[3]    = {0.046, 0.054, 0.050};
+        static const double kHand[3]   = {0.10, -0.08, 0.06};
+        if (screw < 0 || screw > 2) return;
+        const double e = eighths * (1.0 + kHand[screw]);
+        const double a = kAngDeg[screw] * 3.14159265358979323846 / 180.0;
+        float hx = m_collHx.load() + (float)(kMag[screw] * e * std::cos(a));
+        float hy = m_collHy.load() + (float)(kMag[screw] * e * std::sin(a));
+        // The shadow cannot leave the ring.
+        const float lim = 0.6f, n = std::sqrt(hx * hx + hy * hy);
+        if (n > lim) { hx *= lim / n; hy *= lim / n; }
+        m_collHx.store(hx); m_collHy.store(hy);
+        raduk::core::CoreLog("[EMU] collimation: screw %c %+.1f eighths, shadow now %.3f,%.3f of the radius\n",
+                             'A' + screw, eighths, hx, hy);
+    }
+
     // Render the named target instead of always Jupiter. Matched on a
     // leading substring so profile names like "Jupiter" and target
     // names like "Jupiter (Io transit)" both resolve. Anything
@@ -1801,6 +1828,11 @@ private:
                 const float Ro = defocusDiaPx * 0.5f;
                 if (Ro > 3.0f * airyPx) {
                     const float Ri = Ro * SCT_OBSTRUCTION;
+                    // Phase 187.1: the shadow's centre, off by the scope's
+                    // miscollimation (0 unless RADUK_EMU_COLLIMATION or the
+                    // COLLIMATE tool's hands moved it).
+                    const float HCX = PCX + m_collHx.load() * Ro;
+                    const float HCY = PCY + m_collHy.load() * Ro;
                     float peak = (m_peakTargetDn > 0) ? (float)m_peakTargetDn
                                                       : 220.0f * brightness;
                     if (peak > 255.0f) peak = 255.0f;
@@ -1816,8 +1848,9 @@ private:
                         for (int px = x0; px <= x1; px++) {
                             const float sdx = px - PCX;
                             const float r = sqrtf(sdx * sdx + sdy * sdy);
+                            const float rh = sqrtf((px - HCX) * (px - HCX) + (py - HCY) * (py - HCY));
                             // One-pixel ramps at both edges, not a stair.
-                            float w = (std::min)(Ro + 0.5f - r, r - (Ri - 0.5f));
+                            float w = (std::min)(Ro + 0.5f - r, rh - (Ri - 0.5f));
                             if (w <= 0.0f) continue;
                             if (w > 1.0f) w = 1.0f;
                             const bool eR = (py % 2 == 0), eC = (px % 2 == 0);
@@ -1993,6 +2026,7 @@ private:
     std::atomic<double>         m_genRenderMs{0.0};       // P4.3
     std::chrono::steady_clock::time_point m_genLast{};    // generator only
     int                         m_peakTargetDn  = 0;
+    std::atomic<float>          m_collHx{0.0f}, m_collHy{0.0f};   // phase 187.1
     int                         m_target        = 0;   // index into EMU_TARGETS
     // Phase 94.2: live apparent radius, 0 = use the table.
     float                       m_radiusOverrideAs = 0.0f;

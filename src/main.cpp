@@ -207,6 +207,7 @@
 #include "core/RecordingCap.h"
 #include "core/SerDelete.h"           // phase 203.5: the Recycle Bin and the delete
 #include "app/SerDeleteView.h"        // phase 203.6: the SER delete screen
+#include "app/CollimationView.h"      // phase 187.1: the COLLIMATE tool
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
 #include "core/AutoExposureAssistant.h"
@@ -6719,6 +6720,7 @@ static int RunApp(bool useEmulator) {
     // Phase 156.2b: each autofocus result, numbered, for the sky run.
     std::atomic<int> skyAfSeq{0};
     std::atomic<bool> skyAfOk{false};
+    std::atomic<int>  collimateAfPos{0};   // phase 187.1: the last good sweep's best position
     {
         raduk::app::AutofocusHooks h;
         h.running = [&](bool r) { controls.SetAutofocusRunning(r); };
@@ -6763,7 +6765,10 @@ static int RunApp(bool useEmulator) {
         h.session = [&](const std::string& t) { slog.Focuser("%s", t.c_str()); };
         h.failed  = [&]() { core.arCtl.NoteFocusFailed(); skyAfOk = false; ++skyAfSeq; };
         // 2026-11-24: every sweep's ending, judged against the RUNS baseline.
-        h.outcome = [&](bool ok, int pos) { core.arCtl.NoteFocusResult(ok, pos); };
+        h.outcome = [&](bool ok, int pos) {
+            core.arCtl.NoteFocusResult(ok, pos);
+            if (ok && pos > 0) collimateAfPos = pos;   // phase 187.1: COLLIMATE defocuses from here
+        };
         h.succeeded = [&]() {
             skyAfOk = true; ++skyAfSeq;   // phase 156.2b: the sky run reads each sweep's result
             // Phase 167.5 (2026-11-22): a sweep that kept its fit after the
@@ -8224,6 +8229,69 @@ static int RunApp(bool useEmulator) {
         done = skyReplay.done; out = skyReplay.out;
     };
     skyRun.SetHooks(skyHooks);
+
+    // Phase 187.1: the COLLIMATE tool (TOOLS > COLLIMATE...). The focuser
+    // goes out from the last autofocus so a star is a ring, the shadow's
+    // offset is measured live and drawn on the image, three eighth turns
+    // teach the coach this scope's screws, then it says which to turn and
+    // by how much until the shadow is within 0.05 of the radius. STOP or
+    // DONE puts the focuser back. A ring off the middle is brought back by
+    // PLANET LOCK's calibrated move, else by a GoTo back to the profile's
+    // star through the sky run's guarded GoTo (limits and the Sun guard).
+    raduk::gui::LinesWindow collimateWindow;
+    collimateWindow.Create(window.Handle(), L"RadukCollimate", L"Collimate", 400, 300, 620, 380);
+    raduk::app::CollimationHooks collHooks;
+    collHooks.focuserPosition = [&](int& p) { return focuser.IsOpen() && focuser.TryGetPosition(p); };
+    collHooks.moveFocuser = [&](int t) {
+        if (!focuser.IsOpen()) return false;
+        if (focuser.MoveTo(t)) return true;   // the travel guard (161.0a) and the trust check (157.0e)
+        Log("[COLLIMATE] focuser move to %d refused: %s\n", t, focuser.LastRefusal().c_str());
+        return false;
+    };
+    collHooks.focuserMoving = [&] { return focuser.IsOpen() && focuser.IsMoving(); };
+    collHooks.lastFocus = [&](int& p) { p = collimateAfPos.load(); return p > 0; };
+    collHooks.recentre = [&](double dx, double dy) -> std::string {
+        if (skyJogPx(dx, dy)) return {};
+        const auto* ap = profiles.Active();
+        if (!ap || !TargetIsStar(ap->name) || !mount || !mount->IsConnected())
+            return "no PLANET LOCK calibration and no star profile to GoTo";
+        sr::Target t; t.name = ap->name; t.type = "star";
+        std::string why;
+        if (skyHooks.gotoTarget && skyHooks.gotoTarget(t, why)) return {};
+        return why.empty() ? "the GoTo was refused" : why;
+    };
+    collHooks.log = [](const std::string& s) { Log("%s\n", s.c_str()); };
+#ifdef RADUK_EMULATOR
+    // The emulator's scope has three hidden screws; NEXT turns them as asked
+    // (with a hand's error), and RADUK_EMU_COLLIMATION="hx,hy" sets the start.
+    {
+        char fb[48];
+        float hx = 0.0f, hy = 0.0f;
+        if (GetEnvironmentVariableA("RADUK_EMU_COLLIMATION", fb, sizeof(fb)) &&
+            sscanf_s(fb, "%f,%f", &hx, &hy) == 2) {
+            core.cam.SetCollimation(hx, hy);
+            Log("[EMU] collimation: shadow starts %.3f,%.3f of the radius (RADUK_EMU_COLLIMATION)\n", hx, hy);
+        }
+        collHooks.hands = [&](int screw, double eighths) { core.cam.TurnCollimationScrew(screw, eighths); };
+    }
+#endif
+    raduk::app::CollimationController collimate(collHooks);
+    auto collimateSettings = [] {
+        raduk::app::CollimationSettings s;
+        s.defocusSteps = raduk::core::RigConfig::Get().collimateDefocusSteps;
+        return s;
+    };
+    collimateWindow.SetButtonCallback([&](const std::string& id) {
+        const double now = core.Clock().Now();
+        Log("[COLLIMATE] %s\n", id.c_str());
+        if (id == "START") { collimate.SetSettings(collimateSettings()); collimate.Start(now); }
+        else if (id == "NEXT") collimate.Next(now);
+        else if (id == "LEARN") collimate.LearnAgain(now);
+        else if (id == "RECENTRE") collimate.Recentre(preview.FrameWidthPx(), preview.FrameHeightPx(), now);
+        else if (id == "STOP") collimate.Stop(now);
+        collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
+    });
+    collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
     // Phase 195.0: the sky self-test is the same run with a shape
     // (core/SelfTest.h): "hour", "night" or "one:<test>" from the window or
     // Dash. "all" or a group list is the sky run as before.
@@ -11767,6 +11835,10 @@ static int RunApp(bool useEmulator) {
     });
     toolbar.SetPrefsCallback([&]() { settingsWin.Show(window.Handle()); });
     toolsWin.SetSelfTestCallback([&]() { skyRunWindow.Show(); });   // phase 195.0
+    toolsWin.SetCollimateCallback([&]() {                            // phase 187.1
+        collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
+        collimateWindow.Show();
+    });
     toolsWin.SetDeleteSersCallback([&]() {                           // phase 203.6
         if (serDelete.State().step == raduk::app::SerDeleteState::Step::Idle) serDelete.Press("REFRESH");
         serDeleteWindow.Update(serDelete.View());
@@ -12395,6 +12467,16 @@ static int RunApp(bool useEmulator) {
                 break;
             }
             if (a.arg == "SKYRUN:SHOW") { skyRunWindow.Show(); break; }
+            if (a.arg == "COLLIMATE:SHOW") {                                     // phase 187.1
+                collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
+                collimateWindow.Show();
+                break;
+            }
+            if (a.arg.rfind("COLLIMATE:", 0) == 0) {
+                if (!collimateWindow.ScenarioPress(a.arg.substr(10)))
+                    g_scenario->ActionFailed("the COLLIMATE window's '" + a.arg.substr(10) + "' is not available now");
+                break;
+            }
             if (a.arg == "WEATHER:SHOW") { weatherWindow.Show(); break; }
             if (a.arg == "TEMPERATURE:SHOW") { tempWindow.Show(); break; }   // phase 174.4
             if (a.arg.rfind("WEATHER:", 0) == 0) {
@@ -12830,6 +12912,49 @@ static int RunApp(bool useEmulator) {
                 previewStreamer.SubmitRaw(frame->data, (int)frame->width,
                                           (int)frame->height, frame->bitDepth, bayer);
             }
+        }
+
+        // ── COLLIMATE (phase 187.1) ───────────────────────────
+        // While the tool runs: its clock, and the doughnut measured in the
+        // newest frame five times a second, then drawn on the image. The
+        // measure crops around the ring, so it costs little at any frame size.
+        {
+            static std::chrono::steady_clock::time_point lastCollimate{};
+            const double nowS = core.Clock().Now();
+            collimate.Tick(nowS);
+            if (collimate.Active() && frame && frame->data && frame->width >= 64 && frame->height >= 64 &&
+                std::chrono::steady_clock::now() - lastCollimate >= std::chrono::milliseconds(200)) {
+                lastCollimate = std::chrono::steady_clock::now();
+                raduk::core::CollimationFrameView cv;
+                cv.data = frame->data;
+                cv.width = (int)frame->width; cv.height = (int)frame->height;
+                cv.bitDepth = frame->bitDepth;
+                cv.rgb24 = frame->imgType == raduk::core::ImageType::Rgb24;
+                double hx = 0, hy = 0, hr = 0;
+                const bool hint = collimate.Hint(hx, hy, hr);
+                collimate.Feed(raduk::core::MeasureDonutInFrame(cv, hx, hy, hint ? hr : 0),
+                               (int)frame->width, (int)frame->height, nowS);
+            }
+            // A new step's buttons at once, not on the next readout tick, so
+            // NEXT is live the moment the window asks for it.
+            static int lastCollimateKey = -1;
+            const int collimateKey = (int)collimate.GetStage() * 1000 + (int)collimate.GetPurpose() * 100 +
+                                     collimate.Screw() * 10 + collimate.Round();
+            if (collimateKey != lastCollimateKey) {
+                lastCollimateKey = collimateKey;
+                collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
+            }
+            raduk::gui::PreviewRenderer::CollimationFigure cf;
+            const auto& live = collimate.Live();
+            if (collimate.Active() && live.d.valid) {
+                cf.valid = true;
+                cf.ringX = (float)live.d.ringX; cf.ringY = (float)live.d.ringY;
+                cf.radius = (float)live.d.radiusPx;
+                cf.holeX = (float)live.d.holeX; cf.holeY = (float)live.d.holeY;
+                cf.fraction = (float)live.d.offsetFraction;
+                cf.goal = (float)collimate.Settings().goal;
+            }
+            preview.SetCollimationFigure(cf);
         }
 
         // ── ADC alignment (Phase 35) ──────────────────────────
@@ -14382,6 +14507,7 @@ static int RunApp(bool useEmulator) {
                 }
                 // Phase 203.6: the delete screen, while its work runs.
                 if (serDeleteWindow.IsVisible()) serDeleteWindow.Update(serDelete.View());
+                if (collimateWindow.IsVisible()) collimateWindow.Update(raduk::app::BuildCollimationView(collimate));   // phase 187.1
                 // Phase 166.1: the weather window, from the same reading the
                 // Status row and Dash use.
                 {

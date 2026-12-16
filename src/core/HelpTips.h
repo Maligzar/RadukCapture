@@ -219,6 +219,7 @@ inline constexpr Tip kTips[] = {
     {"tb.stats", "STATS: every session at once, on one page in the browser.", "Toolbar (top strip)"},
     {"tb.tools", "TOOLS: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit.", "Toolbar (top strip)"},
     {"tools.browse", "Browse: choose the file.", "Toolbar (top strip)"},
+    {"tools.collimate", "COLLIMATE...: coaches the three collimation screws with a defocused star: it defocuses, measures the shadow in the doughnut, learns each screw from an eighth of a turn, then says which to turn until the shadow is within 0.05 of the radius.", "Collimating the scope (TOOLS, COLLIMATE)"},
     {"tools.deletesers", "DELETE SERS...: lists the SERs on this PC whose data is kept (record, hash, scores, best-frames clip, stack, golden check) and deletes them to the Recycle Bin, only after you confirm.", "Deleting SERs safely (TOOLS, DELETE SERS)"},
     {"tools.file", "File: the file the tool works on.", "Toolbar (top strip)"},
     {"tools.options", "Options: extra settings for the tool, as shown in the hint above.", "Toolbar (top strip)"},

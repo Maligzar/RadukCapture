@@ -508,6 +508,17 @@ public:
     void SetStarFigure(const sharpness::StarFigure& f) { m_starFigure = f; }
     const sharpness::StarFigure& StarFigure() const { return m_starFigure; }
     void SetFocusFigure(const sharpness::FocusFigure& f) { m_focusFigure = f; }
+    // ── Phase 187.1: the COLLIMATE tool's doughnut ──────────
+    // Frame pixels. Drawn while the tool runs, overlays on or off, since
+    // the drawing is the tool; cleared by an invalid figure.
+    struct CollimationFigure {
+        bool  valid = false;
+        float ringX = 0, ringY = 0, radius = 0;   // the ring
+        float holeX = 0, holeY = 0;                // the shadow's centre
+        float fraction = 0;                        // offset / radius
+        float goal = 0.05f;
+    };
+    void SetCollimationFigure(const CollimationFigure& f) { m_collimation = f; }
 
     void SetRoseEnabled(bool e) { m_roseOn = e; }
     bool RoseEnabled()    const { return m_roseOn; }
@@ -660,6 +671,7 @@ private:
 
     void DrawReticle(float cx, float cy, float rw, float rh);
     void DrawADCOverlay(float previewW, float previewH);
+    void DrawCollimationOverlay();   // phase 187.1
     void DrawQualityGraph(float px, float pw, float ph);
     void DrawHistogramPanel(const raduk::core::AnalysisResult& a, bool valid,
                             float x, float y, float w, float h);
@@ -757,6 +769,7 @@ private:
     double                  m_fieldRotRate  =
         raduk::sky::DefaultFieldRotationDegPerHour();
     sharpness::StarFigure   m_starFigure{};   // phase 95
+    CollimationFigure       m_collimation{};  // phase 187.1
     sharpness::FocusFigure  m_focusFigure{};  // 2026-11-15
     bool                    m_roseOn        = true;
     bool                    m_hasJog        = false;

@@ -156,6 +156,7 @@ The full list, with every key, is the help file's
 | `CentralObstruction` | `0.34` | Obstruction as a fraction of the aperture's diameter, for CALIBRATE FOCUS (161.3) |
 | `FocuserOvershootSteps` | `-1` | How far a one-sided move goes past before coming back; `-1` is three times the backlash figure, at least 1500 (161.2) |
 | `FocuserMaxTravelSteps` | `12000` | The furthest one focuser command may travel; a longer one is refused, and GO TO asks twice. `0` off (161.0a) |
+| `CollimateDefocusSteps` | `400` | How far COLLIMATE takes the focuser out from the last autofocus so a star is a ring; it goes back when the tool stops (187.1) |
 | `FocuserFinalDirection` | `out` | `out` (rising numbers) or `in`; set so the last travel pushes the SCT's primary toward the corrector (145) |
 | `AutofocusFineStage` | `1` | The edge-contrast fine pass after the coarse sweep, and alone on the Moon (145) |
 | `AutofocusChannel` | `luminance` | What the fine pass scores: `luminance` or `green` (the two green Bayer sites) (161.5b) |

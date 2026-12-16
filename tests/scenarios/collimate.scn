@@ -1,0 +1,54 @@
+# Phase 187.1: the COLLIMATE tool end to end on the emulator.
+#
+# Kochab is found and locked as in acquire-wide.scn, so the star sits in
+# the middle of the profile's frame and PLANET LOCK's calibration can move
+# it back if it wanders. The emulator's scope starts miscollimated
+# (RADUK_EMU_COLLIMATION: the shadow 0.20 of the radius right and 0.12 up)
+# and has three hidden screws the coach is not told about; in this build
+# NEXT turns them as the coach asked, each a little more or less, the way
+# a hand would.
+#
+# COLLIMATE from TOOLS: START takes the focuser 400 steps out, the ring is
+# measured, three eighth turns teach the coach the screws, one round of the
+# coach's turns brings the shadow under 0.05 of the radius, and the focuser
+# goes back to 168000. This proves the wiring and the coach against a
+# synthetic scope; a real star and real screws are a clear-night item.
+
+name    Collimate: defocus, learn three screws, coach, focuser back
+timeout 420
+
+env     RADUK_EMU_COLLIMATION=0.20,-0.12
+profile star.ini focuser position=168000
+
+expect 30  [SCENARIO] Collimate
+wait   3
+goto   Kochab
+expect 30  [PROFILE] Created 'kochab.ini' for 'Kochab' from the Star profile
+expect 120 SEARCHING
+wait   3
+press  PLANET LOCK
+expect 90  Acquisition: Locked
+wait   3
+
+press  COLLIMATE:SHOW
+press  COLLIMATE:START
+expect 10  [COLLIMATE] start: Defocusing: the focuser goes to 168400
+expect 60  [COLLIMATE] measure: offset
+expect 5   [COLLIMATE] Learning 1 of 3: turn screw A
+shot   collimate-ring
+press  COLLIMATE:NEXT
+expect 5   [EMU] collimation: screw A +1.0 eighths
+expect 30  [COLLIMATE] Learning 2 of 3: turn screw B
+press  COLLIMATE:NEXT
+expect 5   [EMU] collimation: screw B +1.0 eighths
+expect 30  [COLLIMATE] Learning 3 of 3: turn screw C
+press  COLLIMATE:NEXT
+expect 5   [EMU] collimation: screw C +1.0 eighths
+expect 30  [COLLIMATE] learned all three screws
+expect 5   [COLLIMATE] round 1: Round 1: turn screw
+shot   collimate-coach
+press  COLLIMATE:NEXT
+expect 30  [COLLIMATE] done: Collimated
+expect 5   [COLLIMATE] focuser back to 168000
+absent 3   [COLLIMATE] failed
+shot   collimate-done

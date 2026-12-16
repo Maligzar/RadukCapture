@@ -2332,3 +2332,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     if it does, the probe reads the motor and the forecast is too
     pessimistic. Send the log (the `[THERMAL]` lines) and the times you
     wrote down.
+
+131. **COLLIMATE brings a real star's shadow to the middle** (phase 187.1,
+    added 2026-12-16, proven in the emulator only). Indoors first, with the
+    emulator: TOOLS > COLLIMATE..., START on a locked star; the image shows
+    the ring, its centre, the shadow's dot and the arrow, and the window
+    walks through three eighth turns and a coach round to "Collimated",
+    with the focuser back where it was. Then on a bright star near the
+    zenith, cooled down, PLANET LOCK holding it: START, and note whether
+    400 steps (`CollimateDefocusSteps`) make a ring big enough to read (the
+    window says the ring's size; aim for 60 to 120 px across). Do the three
+    learning turns, then the coach's rounds, with NEXT after each. Pass: the
+    first and the last offset are in the log (`[COLLIMATE] measure:`), the
+    last is under 0.05 of the radius within three rounds, a sharp image of
+    a planet afterwards looks at least as good as before, and the focuser
+    went back. Send the log, and a note of which screw is A.
