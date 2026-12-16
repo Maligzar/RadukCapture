@@ -36,7 +36,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 193 | The apparition ledger | Emulator-tested |  | gated 1 |
 | 192 | WinJUPOS-ready packaging | Emulator-tested | NEW | gated 1, wired 1 |
 | 191 | TIMING CHECK: the stamps measured against GPS | Emulator-tested |  | gated 1 |
-| 190 | The transit planner | Emulator-tested |  | gated 1 |
+| 190 | The transit planner | Emulator-tested | NEW | gated 2 |
 | 189 | Thermal readiness | Emulator-tested | NEW | gated 2 |
 | 188 | Seeing in arcseconds, and a shake detector | Emulator-tested | NEW | gated 3, written 1 |
 | 187 | The collimation coach | Emulator-tested | NEW | gated 1, wired 1 |

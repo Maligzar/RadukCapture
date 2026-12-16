@@ -1244,6 +1244,7 @@ is off, and is exactly what tracking exists to cancel.
 - **Plate Solve → Sync** — Runs ASTAP on the current frame, computes actual pointing, syncs mount.
 - Objects below the horizon are shown greyed out.
 - **Tonight tab** — Objects by imaging time left tonight. Tick planets and stars, then PLAN TONIGHT and RUN TONIGHT: see *A night of planets and stars*.
+- **Transits tab** (phase 190.1) — Satellites crossing the Moon, Sun and planets from your site, the drive to each band, and a countdown that points, locks exposure and saves the retro clip: see *Satellite transits*. Not yet tried on the sky.
 - **GOTO + RUNS** (3.3.128) — On the GoTo tab, below GOTO SELECTED. Pick an object, choose how the session ends on the RUNS row, and press GOTO + RUNS: the mount slews, the target's profile loads, PLANET LOCK runs its full acquisition, and a RUNS sequence starts and waits for the lock. The session ends by the rule you picked:
   - **N runs**: as the rail's RUNS, with your count instead of `AutorunRuns`.
   - **for minutes**: after that many minutes from the start.
@@ -3927,7 +3928,7 @@ are drawn rather than made of controls.
 
 ### GOTO
 
-- `goto.tabs` **Tabs**: GoTo for a single target, Tonight for a night plan of planets and stars, Passes for satellites. More: GoTo Panel (`G` key)
+- `goto.tabs` **Tabs**: GoTo for a single target, Tonight for a night plan of planets and stars, Passes for satellites, Transits for satellites crossing the Moon, Sun and planets. More: GoTo Panel (`G` key)
 - `goto.search` **Search**: type part of a name to narrow the object list. More: GoTo Panel (`G` key)
 - `goto.objects` **Object list**: Messier objects and planets, highest first; greyed ones are below the horizon. Pick one, then GOTO SELECTED. More: GoTo Panel (`G` key)
 - `goto.goto` **GOTO SELECTED**: slews to the object picked in the list. More: GoTo Panel (`G` key)
@@ -3960,6 +3961,10 @@ are drawn rather than made of controls.
 - `goto.pass_track` **TRACK SELECTED PASS**: slews to where the pass begins, waits, then follows the satellite and records. More: GoTo Panel (`G` key)
 - `goto.pass_plan` **PLAN THE NIGHT**: ticks the best set of passes from now that the mount can reach in time. More: GoTo Panel (`G` key)
 - `goto.pass_run` **RUN THE PLAN**: flies the ticked passes in turn; a missed pass is skipped. More: GoTo Panel (`G` key)
+- `goto.transits` **Transits list**: satellites crossing the Moon, Sun and planets from your site, with the drive to the centre of each band. More: GoTo Panel (`G` key)
+- `goto.transit_find` **FIND TRANSITS**: searches the cached elements again for the next few days. More: GoTo Panel (`G` key)
+- `goto.transit_arm` **ARM SELECTED TRANSIT**: a minute before, points at the body; locks exposure, then saves the retro clip after. Again disarms. More: GoTo Panel (`G` key)
+- `goto.transit_map` **OPEN THE LINE ON A MAP**: opens the centre of the selected transit's band on OpenStreetMap. More: GoTo Panel (`G` key)
 
 ### TOOLS
 
@@ -4242,6 +4247,31 @@ tick the best set from now on: it leaves out any it cannot slew to in time, and
 prefers more targets, then higher and sunlit ones. RUN THE PLAN then flies them
 in turn. A missed pass is skipped. A fault in the mount, or Escape, ends the
 whole plan. Every target uses the same camera settings.
+
+**Satellite transits (phase 190.1).** The Transits tab, next to Passes, lists
+the times a satellite crosses the Moon, the Sun, Venus, Mars, Jupiter or Saturn
+as seen from your site, and the near misses, over the next 3 days (rig.ini
+`TransitDays`, up to 7). It searches the satellites in `TransitSatellites`, by
+NORAD catalog number (ISS, Tianhe and Hubble by default: `25544,48274,20580`),
+in the elements the Passes tab keeps; UPDATE ELEMENTS there first, because a
+transit's timing is only as good as the elements, and the list says which
+satellites it could not find. Each row gives the local time, the satellite,
+what it does, how long it is on the disc (or how far it misses), and the drive:
+how far, and which way, to the centre of the band where it crosses, with the
+band's half-width. OPEN THE LINE ON A MAP opens that spot on OpenStreetMap.
+ARM SELECTED TRANSIT (with none selected, the next one) arms a countdown: a
+minute before, the mount goes to the body; 15 seconds before, auto-exposure is
+locked; and from the slew on, retro-record keeps at least the last 20 seconds
+(more if `RetroSeconds` asks for more). Five seconds after the crossing it
+saves them, as Ctrl+Shift+K would, and puts auto-exposure back. ARM again
+disarms. Set the exposure short before you arm: a transit lasts about a second.
+The slew is made the way a GoTo from Dash is, so anything that would ask you
+something (the Sun guard, the keep-out sector, cord wrap) refuses instead, and
+the target must clear the altitude floor. A Sun transit can be armed only
+inside a solar session, and a planet or the Moon only if it is more than 20
+degrees from a risen Sun; both are checked again at the slew. Check times and
+the band against transit-finder.com before you drive anywhere. Not yet tried on
+the sky.
 
 **A night of planets and stars.** On the Tonight tab, tick the planets and
 stars you want and press PLAN TONIGHT. Each gets one visit while it is in GOOD

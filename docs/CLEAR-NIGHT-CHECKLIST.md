@@ -2361,3 +2361,20 @@ the bench already showed, so the night only has to confirm it. The plan is
     cause. Pass: all four places agree on the figure, and the shake notice
     appears on a tap but not on a still night. Send the log, the record and
     the report.
+133. **A satellite transit, predicted and recorded** (phase 190.1, added
+    2026-12-16; the list, arming and the countdown proven on the bench and
+    in the emulator with a made-up transit that slews nowhere). First,
+    indoors: UPDATE ELEMENTS on the Passes tab, open the Transits tab and
+    press FIND TRANSITS. Pick two rows and look the same satellite and
+    body up on transit-finder.com for your site. Pass: the times agree to
+    within about 2 s and the drive (distance and direction to the centre
+    of the band) roughly matches its map; OPEN THE LINE ON A MAP lands on
+    that line. Then, on a night with a Moon (or planet) transit or a close
+    miss well up and no Sun near it: frame the body, set a short exposure
+    (a transit lasts about a second), and arm it from the list a few
+    minutes before. Pass: `[TRANSIT] armed`, the mount slewing to the body
+    a minute before (`[TRANSIT] point: GoTo ...`), `[TRANSIT] lock` at
+    15 s, and `[TRANSIT] save` 5 s after, with a `_retro_` SER in the
+    captures folder that shows the satellite crossing (or passing close).
+    Never try a Sun transit without a full-aperture filter and a solar
+    session. Send the log and the SER.

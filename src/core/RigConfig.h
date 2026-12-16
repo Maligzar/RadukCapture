@@ -620,6 +620,15 @@ struct RigConfig {
     int         offline = 0;
     std::string phemuSite  = "RadukCapture_8SE";
 
+    // Phase 190.1: the TRANSITS tab. How many days ahead it searches
+    // (up to 7: the elements are stale long before), and which
+    // satellites, by NORAD catalog number, from the cached elements
+    // (satellites.tle). The default is ISS, Tianhe and Hubble.
+    //   TransitDays=3
+    //   TransitSatellites=25544,48274,20580
+    double      transitDays = 3.0;
+    std::string transitSatellites = "25544,48274,20580";
+
     // Phase 139. The focuser's backlash in steps: the knob's slack plus
     // the mirror's shift, which autofocus's final approach and every
     // one-sided move go past by. -1 (the default) uses the EAF's own
@@ -1195,6 +1204,9 @@ private:
         if (cfg.timeServer.empty()) cfg.timeServer = "pool.ntp.org";
         cfg.phemuSite   = rs("PhemuSite", cfg.phemuSite);
         if (cfg.phemuSite.empty()) cfg.phemuSite = "RadukCapture_8SE";
+        cfg.transitDays       = rf("TransitDays", cfg.transitDays);
+        cfg.transitSatellites = rs("TransitSatellites", cfg.transitSatellites);
+        if (cfg.transitSatellites.empty()) cfg.transitSatellites = "25544,48274,20580";
 
         // Sanity clamps — a corrupted INI must not produce absurd pulse
         // sizing or site math

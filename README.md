@@ -125,6 +125,9 @@ processing for each, are in the **[Gallery](gallery)**.
   against Vallado's test output) and flown at up to 3 deg/s, with an image
   lock that corrects the prediction once the satellite is on the sensor
 - **Satellite night plan**: queue passes, pick the best set, fly them in turn
+- **Satellite transits** across the Moon, Sun and planets from your site,
+  with the drive to the band and a countdown that points, locks exposure
+  and saves the retro clip (phase 190.1; not yet sky tested)
 - **Satellites and rocket bodies on the sky map**, each clickable to FOLLOW
 - **Near-Earth objects** from JPL's close-approach list, positioned through
   JPL Horizons and followed from the map
@@ -371,7 +374,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 193 | The apparition ledger | Emulator-tested |  | gated 1 |
 | 192 | WinJUPOS-ready packaging | Emulator-tested | NEW | gated 1, wired 1 |
 | 191 | TIMING CHECK: the stamps measured against GPS | Emulator-tested |  | gated 1 |
-| 190 | The transit planner | Emulator-tested |  | gated 1 |
+| 190 | The transit planner | Emulator-tested | NEW | gated 2 |
 | 189 | Thermal readiness | Emulator-tested | NEW | gated 2 |
 | 188 | Seeing in arcseconds, and a shake detector | Emulator-tested | NEW | gated 3, written 1 |
 | 187 | The collimation coach | Emulator-tested | NEW | gated 1, wired 1 |

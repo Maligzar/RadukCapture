@@ -292,6 +292,22 @@ jobs:
               Select-String -Pattern '\[RETRO\]' | ForEach-Object { $_.Line }
           }
 
+      # Phase 190.1: the transit countdown on the emulator's stand-in
+      # transit. Not a gate yet: it ends in a retro save, and the retro
+      # scenarios above have hung on hosted runners. Its report is printed.
+      - name: Transit scenario (not a gate)
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          ./tests/run-scenarios.ps1 transit
+          Get-ChildItem test_runs -Directory -Filter "transit*" | ForEach-Object {
+            Write-Host "== $($_.Name)"
+            $rep = Join-Path $_.FullName "report.txt"
+            if (Test-Path $rep) { Get-Content $rep }
+            Get-ChildItem $_.FullName -Recurse -Filter *.log -ErrorAction SilentlyContinue |
+              Select-String -Pattern '\[TRANSIT\]|\[RETRO\]' | ForEach-Object { $_.Line }
+          }
       - name: Upload the UI tour
         if: always()
         continue-on-error: true
