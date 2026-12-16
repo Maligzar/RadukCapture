@@ -175,8 +175,8 @@ static void GroupRefusals() {
     {
         AVIWriter w;
         Check(w.Open((d / "b.avi").string(), 64, 48, 8, true), "8-bit opens");
-        std::vector<uint8_t> small(100);
-        Check(!w.WriteFrame(small.data(), small.size(), Timestamp::Now(), 0.0f), "a frame of the wrong size is refused");
+        std::vector<uint8_t> tooShort(100);
+        Check(!w.WriteFrame(tooShort.data(), tooShort.size(), Timestamp::Now(), 0.0f), "a frame of the wrong size is refused");
         Check(w.FramesWritten() == 0, "and not counted");
         w.Close();
         const Walk k = WalkFile(ReadAll((d / "b.avi").string()));
