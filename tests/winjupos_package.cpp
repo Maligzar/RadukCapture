@@ -52,6 +52,72 @@ int main() {
         CHECK(s.find("NeedsDerotation=yes") != std::string::npos);
         CHECK(s.find("WinJUPOSName=2026-12-05-0411_5-Obs-RGB.ser") != std::string::npos);
     }
+    // ── 192.1: the setting ──
+    CHECK(ParseNameConvention("WinJUPOS") == NameConvention::WinJupos);
+    CHECK(ParseNameConvention(" winjupos ") == NameConvention::WinJupos);
+    CHECK(ParseNameConvention("PVOL") == NameConvention::Pvol);
+    CHECK(ParseNameConvention("off") == NameConvention::Off);
+    CHECK(ParseNameConvention("") == NameConvention::Off);
+    CHECK(ParseNameConvention("WinJupos2") == NameConvention::Off);   // unknown: off, never a guess
+    EQ(NameConventionText(NameConvention::WinJupos), "WinJUPOS");
+    EQ(NameConventionText(NameConvention::Pvol), "PVOL");
+    EQ(NameConventionText(NameConvention::Off), "off");
+    // PVOL's letter only where it is sourced.
+    CHECK(PvolObjectLetterSourced("Jupiter") == 'j');
+    CHECK(PvolObjectLetterSourced("jupiter") == 'j');
+    CHECK(PvolObjectLetterSourced("Saturn") == 0);
+    CHECK(PvolObjectLetterSourced("Mars") == 0);
+    CHECK(PvolObjectLetterSourced("") == 0);
+    // Paths beside the run.
+    EQ(WinJuposSidecarFor("D:\\c\\Jupiter_0001.ser"), "D:\\c\\Jupiter_0001_winjupos.txt");
+    EQ(WinJuposSidecarFor("D:\\c.d\\noext"), "D:\\c.d\\noext_winjupos.txt");
+    EQ(CaptureExtension("D:\\c\\Jupiter_0001.SER"), "ser");
+    EQ(CaptureExtension("/x/run.fits"), "fits");
+    EQ(CaptureExtension("D:\\c.d\\noext"), "");
+    // The name a run's close picks.
+    {
+        WinJuposRun r;
+        r.planet = "Jupiter"; r.filter = "IR685"; r.observer = "RW";
+        r.firstJd = Jd(2026, 12, 15, 4, 10, 0.0);
+        r.lastJd  = Jd(2026, 12, 15, 4, 12, 0.0);   // midpoint 04:11:00
+        std::string why;
+        EQ(PackagedName(NameConvention::WinJupos, r, "Jupiter", "ser", &why), "2026-12-15-0411_0-RW-Jupiter.ser");
+        EQ(PackagedName(NameConvention::Pvol, r, "Jupiter", "ser", &why), "j2026-12-15_04-11-00_IR685_RW.ser");
+        EQ(PackagedName(NameConvention::Off, r, "Jupiter", "ser", &why), "");
+        CHECK(!why.empty());
+        r.planet = "Saturn"; why.clear();
+        EQ(PackagedName(NameConvention::Pvol, r, "Saturn", "ser", &why), "");   // no sourced letter
+        CHECK(why.find("Jupiter only") != std::string::npos);
+        EQ(PackagedName(NameConvention::WinJupos, r, "Saturn", "fits", &why), "2026-12-15-0411_0-RW-Saturn.fits");
+        WinJuposRun none;   // no midpoint
+        EQ(PackagedName(NameConvention::WinJupos, none, "x", "ser", &why), "");
+        EQ(PackagedName(NameConvention::WinJupos, r, "x", "", &why), "");   // no extension
+    }
+    // The sidecar says what the close did.
+    {
+        WinJuposRun r;
+        r.planet = "Jupiter"; r.filter = "RGB"; r.observer = "RW"; r.info = "Jupiter";
+        r.firstJd = Jd(2026, 12, 15, 4, 10, 0.0);
+        r.lastJd  = Jd(2026, 12, 15, 4, 12, 0.0);
+        r.convention = "WinJUPOS";
+        r.packagedName = "2026-12-15-0411_0-RW-Jupiter.ser";
+        r.fileName = r.packagedName;
+        std::string s = WinJuposSidecar(r);
+        CHECK(s.find("WinJUPOSName=2026-12-15-0411_0-RW-Jupiter.ser") != std::string::npos);   // info, not filter
+        CHECK(s.find("Convention=WinJUPOS\n") != std::string::npos);
+        CHECK(s.find("Renamed=yes\n") != std::string::npos);
+        r.fileName = "Jupiter_20261215_041000.ser";   // PackageRename=0, or the rename failed
+        s = WinJuposSidecar(r);
+        CHECK(s.find("FileName=Jupiter_20261215_041000.ser\n") != std::string::npos);
+        CHECK(s.find("Renamed=no\n") != std::string::npos);
+        r.packagedName.clear(); r.fileName = "Saturn_x.ser"; r.convention = "PVOL";
+        s = WinJuposSidecar(r);
+        CHECK(s.find("PackagedName=\n") != std::string::npos && s.find("Renamed=no\n") != std::string::npos);
+        WinJuposRun old;   // 192.0's sidecar is unchanged when no convention is named
+        old.firstJd = old.lastJd = Jd(2026, 12, 15, 4, 10, 0.0);
+        CHECK(WinJuposSidecar(old).find("Convention=") == std::string::npos);
+    }
+
     if (fails) { std::printf("winjupos_package: %d failure(s)\n", fails); return 1; }
     std::printf("winjupos_package: all passed\n");
     return 0;

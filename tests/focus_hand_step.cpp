@@ -106,11 +106,18 @@ int main() {
         f.SetApproachBacklash(1500);
         f.SetApproachDirection(+1);
         const int start = Pos(f);
+        f.ResetExcursion();
         CHECK(f.MoveTo(start - 500));
         const Travel t = Watch(f);
-        std::printf("4. GO TO -500: ended %d, lowest %d\n", t.end, t.lo);
+        std::printf("4. GO TO -500: ended %d, lowest seen %d, furthest %d steps from the start\n",
+                    t.end, t.lo, f.MaxExcursion());
         CHECK(t.end == start - 500);
-        CHECK(t.lo <= start - 500 - 1500 + 5);  // it went past and came back
+        // It went past and came back. Measured by the emulator's own motor
+        // thread, not by Watch: Watch samples between Windows sleeps (about
+        // 15.6 ms, 10 steps a tick), and the second leg is commanded inside
+        // IsMoving, so the lowest point can fall between two samples. On PR
+        // 396's run the lowest sample was 164510 against a true 164500.
+        CHECK(f.MaxExcursion() == 500 + 1500);
     }
 
     std::printf("focus_hand_step: %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
