@@ -41,14 +41,24 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
     }
 
     // Configure serial: 9600 8N1
+    // Debt M1: each step is checked. A port that would not take 9600 8N1
+    // or the timeouts used to carry on as if it had, and every command
+    // then failed or hung with nothing in the log to say why.
+    auto failSetup = [&](const char* step) {
+        CoreLog("[NexStarMount] %s failed on %s: %lu - not connecting\n",
+                step, comPort.c_str(), (unsigned long)GetLastError());
+        CloseHandle(m_serial);
+        m_serial = INVALID_HANDLE_VALUE;
+        return false;
+    };
     DCB dcb = {};
     dcb.DCBlength = sizeof(dcb);
-    GetCommState(m_serial, &dcb);
+    if (!GetCommState(m_serial, &dcb)) return failSetup("GetCommState");
     dcb.BaudRate = baudRate;
     dcb.ByteSize = 8;
     dcb.Parity = NOPARITY;
     dcb.StopBits = ONESTOPBIT;
-    SetCommState(m_serial, &dcb);
+    if (!SetCommState(m_serial, &dcb)) return failSetup("SetCommState (9600 8N1)");
 
     // Timeouts — tuned for NexStar HC at 9600 baud
     // At 9600 baud, one byte takes ~1ms. We allow 50ms per byte (generous)
@@ -59,7 +69,7 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
     timeouts.ReadTotalTimeoutMultiplier  = 5;    // ms per byte
     timeouts.ReadTotalTimeoutConstant    = 500;  // ms base overhead per read call
     timeouts.WriteTotalTimeoutConstant   = 500;
-    SetCommTimeouts(m_serial, &timeouts);
+    if (!SetCommTimeouts(m_serial, &timeouts)) return failSetup("SetCommTimeouts");
 
     m_comPort = comPort;
     m_connected = true;
@@ -162,6 +172,27 @@ bool NexStarMount::ConnectForTest(NexStarTestPort* port, int pollTicks, int watc
     return true;
 }
 
+// ── Stops first at the serial lock (debt M1) ──────────────────
+
+namespace { thread_local int t_stopDepth = 0; }   // this thread is sending a stop
+
+NexStarMount::StopPriority::StopPriority(NexStarMount& m) : m_m(m), m_outer(t_stopDepth == 0) {
+    if (m_outer) m_m.m_stopsWaiting.fetch_add(1);
+    ++t_stopDepth;
+}
+NexStarMount::StopPriority::~StopPriority() {
+    --t_stopDepth;
+    if (m_outer) m_m.m_stopsWaiting.fetch_sub(1);
+}
+
+// Everything but a stop calls this before it asks for m_serialMutex.
+void NexStarMount::YieldToStops() {
+    if (t_stopDepth > 0 || m_stopsWaiting.load() == 0) return;
+    const long long until = SteadyMs() + kYieldMaxMs;
+    while (m_stopsWaiting.load() > 0 && SteadyMs() < until)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
+
 // ── The serial seam (debt S5) ──────────────────────────────────
 
 bool NexStarMount::PortWrite(const void* data, DWORD len, DWORD* written) {
@@ -257,6 +288,7 @@ bool NexStarMount::SendCommand(const char* cmd, int cmdLen,
 
 bool NexStarMount::SendCommandLocked(const char* cmd, int cmdLen,
                                      char* response, int maxResponseLen, int& bytesRead) {
+    YieldToStops();   // debt M1
     std::lock_guard<std::mutex> lock(m_serialMutex);
     if (!m_connected) return false;
 
@@ -304,6 +336,7 @@ bool NexStarMount::SendCommandNoWait(const char* cmd, int cmdLen) {
 }
 
 bool NexStarMount::SendCommandNoWaitLocked(const char* cmd, int cmdLen) {
+    YieldToStops();   // debt M1
     std::lock_guard<std::mutex> lock(m_serialMutex);
     if (!m_connected) {
         CoreLog("[NexStarMount] SendCommandNoWait: not connected\n");
@@ -476,6 +509,7 @@ bool NexStarMount::QuerySlewing(bool& slewing) {
 void NexStarMount::CancelGoTo() {
     char resp[4] = {};
     int len = 0;
+    StopPriority first(*this);   // debt M1: a GoTo cancel is a stop
     SendCommand("M", 1, resp, 2, len);
 }
 
@@ -634,7 +668,13 @@ void NexStarMount::CommandLoop() {
 
         char resp[4] = {}; int len = 0;
         const long long t0 = SteadyMs();
-        const bool ok = SendCommand(cmd, 8, resp, 2, len);   // waits for '#'
+        bool ok = false;
+        if (isStop) {
+            StopPriority first(*this);   // debt M1: ahead of the poll
+            ok = SendCommand(cmd, 8, resp, 2, len);
+        } else {
+            ok = SendCommand(cmd, 8, resp, 2, len);   // waits for '#'
+        }
         // Every motion command and how long the hand control took to
         // acknowledge it: the record that was missing on 2026-11-07.
         CoreLog("[MOUNT-IO] axis %d %s (P %d %d %d %d) %s in %lld ms\n",
@@ -689,6 +729,9 @@ void NexStarMount::CommandLoop() {
                 const char t[2] = { 'T', (char)mode };
                 char r[4] = {}; int rl = 0;
                 const long long t1 = SteadyMs();
+                // Debt M1: part of the stop, so it goes ahead of the poll
+                // too; the sender's next stop waits behind it otherwise.
+                StopPriority first(*this);
                 const bool tok = SendCommand(t, 2, r, 2, rl);
                 CoreLog("[MOUNT-IO] tracking %s re-asserted after axis %d stop: %s in %lld ms\n",
                         TrackingModeName(mode), axis, tok ? "acked" : "NO ACK",
@@ -801,6 +844,7 @@ bool NexStarMount::GetVersion(int& major, int& minor) {
 
 bool NexStarMount::SendCommandFixed(const char* cmd, int cmdLen,
                                     unsigned char* response, int expectBytes) {
+    YieldToStops();   // debt M1
     std::lock_guard<std::mutex> lock(m_serialMutex);
     if (!m_connected) return false;
 
@@ -1158,6 +1202,7 @@ void NexStarMount::PollLoop() {
         int len = 0;
         bool ok = false;
         {
+            YieldToStops();   // debt M1
             std::lock_guard<std::mutex> lk(m_serialMutex);
             if (!m_connected) break;
             DrainPendingAcks();
@@ -1206,6 +1251,7 @@ void NexStarMount::PollLoop() {
             TrackingMode mode = OFF;
             bool modeRead = false;
             {
+                YieldToStops();   // debt M1
                 std::lock_guard<std::mutex> lk(m_serialMutex);
                 if (m_connected) {
                     char tcmd = 't';
@@ -1308,6 +1354,7 @@ void NexStarMount::EmergencyStop() {
     // three times, and a command from another thread could land between
     // the stops.
     {
+        StopPriority first(*this);   // debt M1
         std::lock_guard<std::mutex> lk(m_serialMutex);
         WriteStopsLocked();
     }

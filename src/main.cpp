@@ -97,6 +97,7 @@
 #include "core/SeeingFeed.h"   // phase 188.1
 #include "core/RetroRing.h"    // phase 186.1
 #include "core/WorkerSet.h"    // debt C4: side jobs joined at close
+#include "core/RetroSave.h"    // phase 186.1b: the save, by phase 135's rules
 #include "core/SERWriter.h"
 #include "core/CaptureRecovery.h"   // roadmap item 1: runs the app did not finish
 #include "app/ThroughputTestController.h"   // phase 146.4: the indoor throughput test as a button
@@ -263,6 +264,9 @@ static raduk::core::SolarSession solarSession;
 // is on; the window thread sizes it and saves it (Ctrl+Shift+K).
 static raduk::core::RetroRing g_retro;
 static std::atomic<bool> g_retroOn{false};
+// Phase 186.1b: what the ring was sized to hold, for the status window.
+static std::atomic<float> g_retroCapSec{0.0f};
+static std::atomic<bool>  g_retroRamLimited{false};
 // Phase 200.0: every frame the camera delivers, for RIG CHECK's "frames arrived" checks.
 static std::atomic<uint64_t> g_rigFramesSeen{0};
 static std::atomic<bool> g_retroSaving{false};
@@ -306,11 +310,9 @@ static void Log(const char* fmt, ...) {
 // ── Global mount pointer for crash/exit emergency stop ────────
 // Set after mount connects, cleared on disconnect.
 // Used by CrashHandler and atexit to stop mount on fatal exit.
-#ifdef RADUK_EMULATOR
-static raduk::core::MountEmulator* g_mountForCrash = nullptr;
-#else
-static raduk::core::NexStarMount* g_mountForCrash = nullptr;
-#endif
+// Debt S2: any backend (EmergencyStopFromCrash is on IMount), so the
+// CPWI/ASCOM path is stopped at a crash too.
+static raduk::core::IMount* g_mountForCrash = nullptr;
 
 // ── What the telescope is on (2026-11-08) ─────────────────────
 // The info panel and the share caption each named the target their own
@@ -359,6 +361,18 @@ static void EmergencyStopOnExit() {
     if (g_mountForCrash && g_mountForCrash->IsConnected()) {
         printf("[SAFETY] atexit: sending emergency mount stop\n");
         g_mountForCrash->EmergencyStopFromCrash();   // debt S5: never waits for ever on a lock
+    }
+}
+
+// Once per process, not once per connect. atexit handlers accumulate,
+// and a mount can connect several times a session -- the standard only
+// guarantees 32 slots, and registering the same stop thirty times would
+// also run it thirty times. Debt S2: shared by the NexStar and ASCOM paths.
+static void ArmExitStop() {
+    static bool s_exitStopArmed = false;
+    if (!s_exitStopArmed) {
+        std::atexit(EmergencyStopOnExit);
+        s_exitStopArmed = true;
     }
 }
 
@@ -1523,6 +1537,12 @@ static int RunApp(bool useEmulator) {
                 // firmware (GetVersion here is a fixed 3.0), so only the
                 // driver is named.
                 logIdentity('M', {"ASCOM " + ascomProgId, "", "", ""});
+                // Debt S2: the CPWI path gets the crash stop and the
+                // heartbeat watchdog the NexStar path has always had.
+                g_mountForCrash = am;
+                ArmExitStop();
+                Log("[SAFETY] Heartbeat watchdog armed on the ASCOM path (timeout=%dms)\n",
+                    raduk::core::HeartbeatWatchdog::kDefaultTimeoutMs);
             } else {
                 if (am->IsSimulator())
                     Log("[INIT] ASCOM → simulator discovered, not named; ignoring. "
@@ -1558,16 +1578,7 @@ static int RunApp(bool useEmulator) {
                     logIdentity('M', mid);
                 }
                 g_mountForCrash = nm;
-                // Once per process, not once per connect. atexit
-                // handlers accumulate, and this lambda can now run
-                // several times a session -- the standard only
-                // guarantees 32 slots, and registering the same stop
-                // thirty times would also run it thirty times.
-                static bool s_exitStopArmed = false;
-                if (!s_exitStopArmed) {
-                    std::atexit(EmergencyStopOnExit);
-                    s_exitStopArmed = true;
-                }
+                ArmExitStop();
                 Log("[SAFETY] Heartbeat watchdog armed (timeout=%dms)\n",
                     raduk::core::NexStarMount::WATCHDOG_TIMEOUT_MS);
             } else {
@@ -4209,6 +4220,30 @@ static int RunApp(bool useEmulator) {
         }
         double alt = 0.0, az = 0.0;
         raduk::core::RADecToAltAzNow(raH, decDeg, alt, az);
+        // Debt M3 (2026-12-15): a GoTo from Dash or the phone may have
+        // nobody at this PC. It gets an altitude floor, and where a
+        // person would be asked (keep-out sector, cord wrap) it is
+        // refused instead: a dialog left open on an unattended PC also
+        // stops the main loop. Refused like the Sun guard's remote case.
+        // UNVERIFIED(item 121): send a remote goto_target below the floor, into the keep-out sector and past the wrap limit
+        auto refuseRemote = [&](const std::string& why) {
+            Log("[WS] Remote GoTo refused: %s\n", why.c_str());
+            slog.Mount("Remote GoTo refused: %s", why.c_str());
+            notifBar.NotifyError(raduk::core::ToWide("Remote GoTo refused: " + why).c_str());
+            std::lock_guard<std::mutex> lk(eventsMutex);
+            pendingEvents.push_back({"Remote GoTo refused - " + why, "err"});
+            return false;
+        };
+        if (g_remoteGoTo) {
+            namespace srr = raduk::core::skyrun;
+            const auto& rcfg = raduk::core::RigConfig::Get();
+            srr::Limits lim;
+            std::string w;
+            srr::ParseHorizon(rcfg.skyHorizon, lim.horizon, w);
+            if (!srr::ParseSlewBounds(rcfg.skySlewAltMax, rcfg.skySlewAz, lim, w)) lim.slewSet = false;
+            std::string why;
+            if (!srr::RemoteGoToAllowed(lim, alt, az, &why)) return refuseRemote("the target is " + why);
+        }
         // Phase 67 step 6: an obstruction sector, if one is configured.
         // Checked first because pointing into a wall is a harder stop
         // than wrapping a cable, and the two warnings should not stack
@@ -4227,6 +4262,7 @@ static int RunApp(bool useEmulator) {
                 az, rigc.keepOutStartDeg, rigc.keepOutEndDeg);
             Log("[KEEPOUT] Target az %.0f is inside the sector %.0f-%.0f\n",
                 az, rigc.keepOutStartDeg, rigc.keepOutEndDeg);
+            if (g_remoteGoTo) return refuseRemote("the target is inside the keep-out sector");
             if (MessageBoxW(window.Handle(), kmsg, L"Keep-out sector",
                             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) {
                 Log("[KEEPOUT] Slew cancelled\n");
@@ -4263,6 +4299,12 @@ static int RunApp(bool useEmulator) {
             cordWrap.CumulativeDeg(), f.turnDeg, f.predictedDeg,
             cordWrap.Limit(), jog);
 
+        if (g_remoteGoTo) {
+            char cw[120];
+            std::snprintf(cw, sizeof cw, "the cables would wrap to %+.0f deg (limit %.0f)",
+                          f.predictedDeg, cordWrap.Limit());
+            return refuseRemote(cw);
+        }
         Log("[CORDWRAP] Slew would reach %+.0f deg (limit %.0f) - asking\n",
             f.predictedDeg, cordWrap.Limit());
         int r = MessageBoxW(window.Handle(), msg, L"Cord wrap warning",
@@ -6260,10 +6302,17 @@ static int RunApp(bool useEmulator) {
     // of its own. While it saves, the ring holds still (no copy of several
     // GB): frames arriving meanwhile are not kept, and recording is not
     // touched at all.
+    // Phase 186.1b: the save keeps phase 135's disk rules and writes an
+    // observation record marked `capture = retro` (core/RetroSave.h), then
+    // reads its own SER back through the drop audit and logs the result.
     static struct { int w = 0, h = 0, bits = 8; bool bayer = false; } retroFmt;
-    static std::atomic<int> retroResult{0};          // 1 saved, -1 failed
+    static std::atomic<int> retroResult{0};          // 1 saved, -1 failed or in part
     static std::string retroResultText;
+    static std::string retroAuditText;
     static std::mutex retroResultMx;
+    // The rig's record, filled the way a recording's is (set below, once
+    // the observation source exists).
+    std::function<void(raduk::core::ObservationRecord&)> retroObsSource;
     auto saveRetro = [&]() {
         if (!g_retroOn.load() || g_retro.Count() == 0) {
             notifBar.NotifyInfo(raduk::core::RigConfig::Get().retroSeconds > 0
@@ -6273,6 +6322,7 @@ static int RunApp(bool useEmulator) {
         }
         if (g_retroSaving.exchange(true)) { notifBar.NotifyInfo(L"RETRO: still saving the last one"); return; }
         auto view = g_retro.Freeze(0.0, 0.0);
+        const int64_t unixAtFreeze = (int64_t)std::time(nullptr);
         const size_t bytes = g_retro.FrameBytes();
         const TargetProfile* rap = profiles.Active();
         std::string tgt = CurrentTargetName(gotoPanel.CurrentTarget(),
@@ -6288,27 +6338,62 @@ static int RunApp(bool useEmulator) {
         if (dir.empty()) dir = raduk::core::Paths::Captures();
         CreateDirectoryA(dir.c_str(), nullptr);
         const std::string path = dir + "\\" + nm;
-        const auto fmt = retroFmt;
+        raduk::core::RetroSaveRequest rq;
+        rq.path = path;
+        rq.width = retroFmt.w; rq.height = retroFmt.h; rq.bitDepth = retroFmt.bits; rq.bayer = retroFmt.bayer;
+        rq.frameBytes = bytes;
+        rq.record.frameType = "Light";
+        if (retroObsSource) retroObsSource(rq.record);
+        rq.unixAtFreeze = unixAtFreeze;
+        rq.stampAtFreeze = view.empty() ? 0.0 : view.back().timestamp;
         Log("[RETRO] saving %zu frames (%.1f s) to %s\n", view.size(),
             view.size() > 1 ? view.back().timestamp - view.front().timestamp : 0.0, path.c_str());
         notifBar.NotifyInfo(L"RETRO: saving the last seconds...");
-        workers.Spawn([view = std::move(view), bytes, path, fmt]() {
-            raduk::core::SERWriter w;
-            bool ok = w.Open(path, fmt.w, fmt.h, fmt.bits, fmt.bayer);
-            for (size_t i = 0; ok && i < view.size(); ++i)
-                ok = w.WriteFrame(view[i].data, bytes, (uint64_t)(view[i].timestamp * 1e6));
-            const uint32_t n = w.FramesWritten();
-            if (w.IsOpen()) ok = w.Close() && ok;
+        const bool spawned = workers.Spawn([view = std::move(view), rq = std::move(rq), dir]() {   // debt C4: joined at close
+            raduk::core::NameThisThread(L"Raduk retro save");   // phase 135.5
+            struct SerSink : raduk::core::RetroSink {
+                raduk::core::SERWriter w;
+                bool Open(const std::string& p, int wd, int ht, int bits, bool bayer) override {
+                    return w.Open(p, wd, ht, bits, bayer);
+                }
+                bool Write(const uint8_t* d, size_t n, uint64_t us) override { return w.WriteFrame(d, n, us); }
+                bool Close() override { return w.IsOpen() ? w.Close() : false; }
+            } sink;
+            raduk::core::RetroSaveEnv env;
+            env.freeBytes = [dir]() -> uint64_t {   // phase 135.1: the volume, as the writer asks it
+                ULARGE_INTEGER avail{};
+                if (!GetDiskFreeSpaceExA((dir + "\\").c_str(), &avail, nullptr, nullptr)) return UINT64_MAX;
+                return avail.QuadPart;
+            };
+            const auto t0 = std::chrono::steady_clock::now();
+            env.nowSec = [t0]() {
+                return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            };
+            env.removeFile = [](const std::string& p) { return DeleteFileA(p.c_str()) != 0; };
+            env.writeText = [](const std::string& p, const std::string& t) { return raduk::core::AtomicWriteText(p, t); };
+            const raduk::core::RetroSaveResult res = raduk::core::SaveRetroWindow(view, rq, sink, env);
             g_retro.Thaw();
             {
                 std::lock_guard<std::mutex> lk(retroResultMx);
-                char b[400];
-                snprintf(b, sizeof b, "%s: %u of %zu frames to %s", ok ? "saved" : "FAILED", n, view.size(), path.c_str());
-                retroResultText = b;
+                retroResultText = raduk::core::RetroSaveSummary(res, rq.path);
+                if (res.framesWritten > 0) {
+                    retroResultText += res.recordWritten ? "; record " + res.recordPath + " (capture = retro)"
+                                                         : std::string("; no observation record");
+                    retroAuditText = res.audit.ok
+                        ? raduk::core::DropLine(res.audit.report, res.audit.camera)
+                        : "cannot audit: " + res.audit.error;
+                } else {
+                    retroAuditText.clear();
+                }
             }
-            retroResult.store(ok ? 1 : -1);
+            retroResult.store(res.ok ? 1 : -1);
             g_retroSaving.store(false);
         });
+        if (!spawned) {   // the app is closing: nothing saved, the ring let go
+            g_retro.Thaw();
+            g_retroSaving.store(false);
+            Log("[RETRO] not saved: the app is closing\n");
+        }
     };
     window.SetRetroHandler(saveRetro);
 
@@ -6450,7 +6535,10 @@ static int RunApp(bool useEmulator) {
     // Phase 146.0: the SDK's cumulative dropped-frame count, so each run
     // is charged its own share in the drop ledger.
     capturer.SetSdkDropSource([&]() { return capture.Stats().droppedFrames.load(); });
-    capturer.SetObservationSource([&](raduk::core::ObservationRecord& r) {
+    // Phase 186.1b: one filler for a recording's record and a retro save's.
+    // A retro save leaves the next recording's clock check and the Moon
+    // map's pending footprint alone: they belong to the next recording.
+    auto fillObservation = [&](raduk::core::ObservationRecord& r, bool retro) {
         r.appVersion = RADUK_VERSION_A;
         r.filter = RigConfig::Get().filterName;
         {   // 2026-12-14: the optics this run was recorded with.
@@ -6459,8 +6547,8 @@ static int RunApp(bool useEmulator) {
             r.focalLengthMm = t.EffectiveFocalMm();
             r.focalSource = t.FocalSourceWord();
         }
-        r.clockConfirmed = nextRecClock.confirmed;
-        if (nextRecClock.confirmed >= 0) {
+        r.clockConfirmed = retro ? -1 : nextRecClock.confirmed;
+        if (r.clockConfirmed >= 0) {
             r.clockOffsetMs = nextRecClock.offsetMs;
         } else {
             raduk::net::sntp::LastCheck last;
@@ -6470,7 +6558,7 @@ static int RunApp(bool useEmulator) {
                                                          raduk::net::sntp::kSessionCheckMaxAgeSec, off);
             if (r.clockConfirmed >= 0) r.clockOffsetMs = off;
         }
-        nextRecClock.confirmed = -1;
+        if (!retro) nextRecClock.confirmed = -1;
         r.target = outputTarget();
         if (const TargetProfile* ap = profiles.Active()) r.profile = ap->name;
         // Phase 146.0: the camera's own name, so each camera keeps its own
@@ -6521,8 +6609,10 @@ static int RunApp(bool useEmulator) {
         // the mount's own position, and the record says so.
         {
             std::lock_guard<std::mutex> lk(moonFp.mx);
-            moonFp.have = false;
-            moonFp.donePending = false;
+            if (!retro) {
+                moonFp.have = false;
+                moonFp.donePending = false;
+            }
             if (moonFootprintNow && r.frameType == "Light" &&
                 raduk::core::ObsKnown(r.raHours) && raduk::core::ObsKnown(r.decDeg)) {
                 int fw = roiWidth, fh = roiHeight, bin = 1;
@@ -6540,9 +6630,12 @@ static int RunApp(bool useEmulator) {
                         f.section.clear();
                     }
                     r.moonFootprint = raduk::sky::FootprintLines(f);
-                    moonFp.fp = f;
-                    moonFp.have = true;
-                    Log("[MOONMAP] this recording is at %s\n", raduk::sky::DescribeFootprint(f).c_str());
+                    if (!retro) {
+                        moonFp.fp = f;
+                        moonFp.have = true;
+                    }
+                    Log("[MOONMAP] this %s is at %s\n", retro ? "retro save" : "recording",
+                        raduk::sky::DescribeFootprint(f).c_str());
                 }
             }
         }
@@ -6579,7 +6672,9 @@ static int RunApp(bool useEmulator) {
                 r.wxVerdict = w.verdict;
             }
         }
-    });
+    };
+    capturer.SetObservationSource([&](raduk::core::ObservationRecord& r) { fillObservation(r, false); });
+    retroObsSource = [&](raduk::core::ObservationRecord& r) { fillObservation(r, true); };
 
     // 2026-11-15: is it in focus? Judged against the live sharpness just
     // after the last good autofocus on this target (core/FocusVerdict.h).
@@ -11602,6 +11697,14 @@ static int RunApp(bool useEmulator) {
         if (!mount) return;
         if (pressed) {
             if (!mount->IsConnected()) return;
+            // Debt M2 (2026-12-15): an arrow-key jog is the person taking
+            // over, as the mount panel's jog already said. Without this,
+            // HOME kept driving under the jog and could read the jog's
+            // motion as its own going the wrong way, and flip an axis.
+            // UNVERIFIED(item 120): press an arrow key while HOME drives and read the [HOME] stopped line
+            homeAbort("an arrow-key jog");
+            rigAbort("an arrow-key jog");
+            { std::lock_guard<std::mutex> lk(homeMx); homeMoves.SetCause("jog"); }
             // Phase 116: a hand on the mount ends a satellite pass.
             gotoPanel.StopSatellite("a jog");
             // Phase 93: a rate, not an index.
@@ -11792,7 +11895,12 @@ static int RunApp(bool useEmulator) {
             } else if (rc.cmd == "move_eaf_rel") {
                 int steps = 0;
                 try { if (!rc.arg.empty()) steps = std::stoi(rc.arg); } catch (...) {}
-                if (steps != 0 && focuser.IsOpen()) {
+                if (steps != 0 && focuser.IsOpen() && core.afCtl.Busy()) {
+                    // Debt M3: autofocus owns the focuser; a move from
+                    // afar would land between its samples.
+                    Log("[WS] move_eaf_rel refused: autofocus is running\n");
+                    slog.Focuser("APEX: move_eaf_rel %d refused: autofocus is running", steps);
+                } else if (steps != 0 && focuser.IsOpen()) {
                     Log("[WS] Remote move_eaf_rel: %d\n", steps);
                     if (!focuser.MoveRelative(steps))   // 161.0a
                         Log("[WS] move_eaf_rel refused: %s\n", focuser.LastRefusal().c_str());
@@ -11872,6 +11980,11 @@ static int RunApp(bool useEmulator) {
                     // Short async pulse — 250ms jog without blocking the main thread
                     int axis = (rc.arg == "N" || rc.arg == "S") ? 1 : 0;
                     int dir  = (rc.arg == "S" || rc.arg == "E") ? 1 : 0;
+                    // Debt M2: a remote jog takes over from HOME and RIG
+                    // CHECK as a hand jog does, before the axis moves.
+                    homeAbort("a remote jog");
+                    rigAbort("a remote jog");
+                    { std::lock_guard<std::mutex> lk(homeMx); homeMoves.SetCause("remote jog"); }
                     IMount* mnt = mount;
                     // Like a hand jog: the guider pauses and takes the new
                     // position as its reference (it never did here).
@@ -11916,7 +12029,10 @@ static int RunApp(bool useEmulator) {
                 int pos = 0;
                 try { pos = std::stoi(rc.arg); } catch (...) { continue; }
                 pos = std::max(0, std::min(pos, 600000));
-                if (focuser.IsOpen()) {
+                if (focuser.IsOpen() && core.afCtl.Busy()) {
+                    Log("[WS] move_eaf refused: autofocus is running\n");   // debt M3
+                    slog.Focuser("APEX: move_eaf %d refused: autofocus is running", pos);
+                } else if (focuser.IsOpen()) {
                     Log("[WS] Remote move_eaf: %d\n", pos);
                     // Phase 161.0a: guarded like any other move. A remote
                     // command cannot be asked twice, so it never overrides.
@@ -12012,6 +12128,8 @@ static int RunApp(bool useEmulator) {
                 Log("[SHARE] view %s\n", shareView.IsVisible() ? "on" : "off");
                 break;
             }
+            // Phase 186.1b: Ctrl+Shift+K, which a posted key cannot carry.
+            if (a.arg == "RETRO SAVE") { saveRetro(); break; }
             // Phase 128: LOAD on a named profile, as the panel does it.
             if (a.arg.rfind("LOAD PROFILE ", 0) == 0) {
                 const std::string want = a.arg.substr(13);
@@ -12581,6 +12699,7 @@ static int RunApp(bool useEmulator) {
                     if (g_retroOn.exchange(false) && !g_retroSaving.load()) {
                         g_retro.Configure(0, 0);
                         retroBytes = 0;
+                        g_retroCapSec.store(0.0f); g_retroRamLimited.store(false);
                         Log("[RETRO] off\n");
                     }
                 } else if (frame && frame->dataSize && !g_retroSaving.load() &&
@@ -12599,6 +12718,8 @@ static int RunApp(bool useEmulator) {
                         retroFmt.bayer = rc.cameraColor && raduk::core::IsBayerRaw(frame->imgType);
                         retroBytes = frame->dataSize;
                         retroSecs = rc.retroSeconds;
+                        g_retroCapSec.store((float)sz.seconds);       // 186.1b: the status window's row
+                        g_retroRamLimited.store(sz.ramLimited);
                         g_retroOn.store(true);
                         Log("[RETRO] ring %zu frames of %ux%u (%.1f s at %.0f fps, %.2f GB)%s\n",
                             sz.frames, frame->width, frame->height, sz.seconds, fpsNow,
@@ -12608,6 +12729,7 @@ static int RunApp(bool useEmulator) {
                             notifBar.NotifyWarn(L"RETRO: fewer seconds kept than asked - RAM limit (RetroRamPercent)");
                     } else {
                         retroBytes = frame->dataSize; retroSecs = rc.retroSeconds;   // do not retry every second
+                        g_retroCapSec.store(0.0f); g_retroRamLimited.store(false);
                         Log("[RETRO] could not set up the ring (%zu frames of %zu bytes)\n", sz.frames, frame->dataSize);
                         notifBar.NotifyError(L"RETRO: could not reserve the RAM - lower RetroSeconds");
                     }
@@ -12615,11 +12737,14 @@ static int RunApp(bool useEmulator) {
             }
             const int rr = retroResult.exchange(0);
             if (rr) {
-                std::string t;
-                { std::lock_guard<std::mutex> lk(retroResultMx); t = retroResultText; }
+                std::string t, audit;
+                { std::lock_guard<std::mutex> lk(retroResultMx); t = retroResultText; audit = retroAuditText; }
                 Log("[RETRO] %s\n", t.c_str());
-                if (rr > 0) notifBar.NotifyInfo(L"RETRO: saved - see the log for the file");
-                else        notifBar.NotifyError(L"RETRO: the save failed - see the log");
+                // Phase 186.1b: the saved SER read back (phase 146.1's audit).
+                if (!audit.empty()) Log("[RETRO] audit: %s\n", audit.c_str());
+                if (rr > 0)                              notifBar.NotifyInfo(L"RETRO: saved - see the log for the file");
+                else if (t.rfind("saved in part", 0) == 0) notifBar.NotifyWarn(L"RETRO: saved in part - see the log for why");
+                else                                     notifBar.NotifyError(L"RETRO: the save failed - see the log");
             }
         }
 
@@ -14644,6 +14769,20 @@ static int RunApp(bool useEmulator) {
                     capturer.NoteSky(sd.sky.altitudeDeg, sd.sky.azimuthDeg,
                                      sd.sky.airmass, sd.sky.seeingFactor,
                                      adc.separationArcsec);
+                }
+                // Phase 186.1b: how many seconds retro-record holds now.
+                {
+                    const double ringBytes = (double)g_retro.Capacity() * (double)g_retro.FrameBytes();
+                    const raduk::core::RetroStatus rs = raduk::core::RetroStatusFor(
+                        RigConfig::Get().retroSeconds,
+                        g_retroOn.load() ? g_retro.SpanSeconds() : 0.0,
+                        g_retroOn.load() ? g_retroCapSec.load() : 0.0,
+                        ringBytes, g_retroSaving.load(), g_retroRamLimited.load());
+                    sd.retro.show = rs.show;
+                    sd.retro.pct  = rs.pct;
+                    sd.retro.warn = rs.warn;
+                    strncpy_s(sd.retro.bar, rs.bar.c_str(), _TRUNCATE);
+                    strncpy_s(sd.retro.ram, rs.ram.c_str(), _TRUNCATE);
                 }
                 statusWindow.Update(sd);
 
