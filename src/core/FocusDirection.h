@@ -116,12 +116,17 @@ struct OneSidedApproach {
     int  dir      = 1;        // +1 finish outward, -1 finish inward
     bool loadedUp = false;    // the slack is taken up the final way right now
 
-    // The first leg's target, or `to` when one leg will do.
-    int ViaFor(int from, int to) const {
+    // The first leg's target, or `to` when one leg will do. maxPos, when
+    // above 0, is the focuser's last step: an inward finish near the top
+    // goes past only as far as it (debt M5; it asked the EAF for a step
+    // beyond its range, which the firmware refuses).
+    int ViaFor(int from, int to, int maxPos = 0) const {
         if (backlash <= 0 || to == from) return to;
         const int d = (to - from) * (dir < 0 ? -1 : 1);
         if (d > 0 && (loadedUp || d >= backlash)) return to;
-        return dir < 0 ? to + backlash : (std::max)(0, to - backlash);
+        if (dir >= 0) return (std::max)(0, to - backlash);
+        const int via = to + backlash;
+        return (maxPos > 0 && via > maxPos) ? (std::max)(to, maxPos) : via;
     }
     // Record a leg that was commanded and completed.
     void Moved(int from, int to) {
@@ -146,9 +151,9 @@ public:
     int  Direction() const  { std::lock_guard<std::mutex> lk(m_mx); return m_a.dir; }
 
     // A one-sided move from `from` to `to`: returns the leg to command now.
-    int Begin(int from, int to) {
+    int Begin(int from, int to, int maxPos = 0) {
         std::lock_guard<std::mutex> lk(m_mx);
-        const int via = m_a.ViaFor(from, to);
+        const int via = m_a.ViaFor(from, to, maxPos);
         m_pending = (via != to) ? to : -1;
         m_a.Moved(from, via);
         return via;

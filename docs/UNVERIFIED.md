@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-65 constants across 37 checklist items.
+66 constants across 38 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -257,3 +257,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `void EmergencyStopFromCrash() override {` |  | `src/core/ASCOMMount.h` | a crash or a frozen window on the CPWI path stops a jog and a GoTo |
+
+## Item 118: STOP on the focuser is not held up by a replaced move
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `if (m_stopAsked.load() != asked) {` |  | `src/core/EAFFocuser.cpp` | STOP pressed during a replaced move takes effect at once on the real EAF |
