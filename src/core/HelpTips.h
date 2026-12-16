@@ -139,7 +139,7 @@ inline constexpr Tip kTips[] = {
     {"panel.white", "White: the display's white point. Display only; recordings are untouched.", "Display stretch"},
     {"panel.zoom", "ZOOM: fit the preview to the window, or show it at full size.", "IMAGE"},
     {"preview.histogram", "Histogram: how bright the frame's pixels are, one row per colour, on a log scale, with the share that is clipped.", "Reading the histogram (v1.2.7)"},
-    {"preview.temps", "Temperatures: the camera sensor's and the focuser's temperature over the session.", "Side panels — histogram and temperature (v1.2.4)"},
+    {"preview.temps", "Focus and temperature: the last autofocus, the change since it, and the focus, temperature, humidity and cloud lines, each in its own colour with its reading.", "Focus and temperature, lower right (174.10)"},
     {"ready.adc", "ADC fitted: tick if an ADC is in the imaging train. It turns on the ADC arrow, the FOCUSER readout and the alignment window, and is remembered.", "Before you start (readiness check)"},
     {"ready.continue", "Continue: closes the check and carries on.", "Before you start (readiness check)"},
     {"ready.explain", "Explain this: opens the Help at the first failing check.", "Before you start (readiness check)"},

@@ -14689,11 +14689,11 @@ static int RunApp(bool useEmulator) {
                 }
             }
 
-            // ── FC-style temperature chart sample ─────────────
+            // ── The Focus and temperature window's reading ─────
             // Phase 174.4: a closed device (and the EAF's -273 while its motor
-            // is turned by hand) is a gap now; it plotted as 0 C. The Focus and
-            // temperature window gets the whole reading.
-            preview.PushTempSample((float)camCNow, (float)focCNow);
+            // is turned by hand) is a gap now; it plotted as 0 C. 174.10: the
+            // preview's lower-right panel draws from this same history (the
+            // old 120-sample CAM/FOC chart beside it is gone).
             {
                 fe::Sample es;
                 es.unixMs = (int64_t)std::time(nullptr) * 1000;

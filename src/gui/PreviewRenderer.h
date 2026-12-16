@@ -102,17 +102,6 @@ public:
                         int previewX, int previewWidth, int windowHeight,
                         int statusBarHeight);
 
-    struct TempSample { float camC; float focC; };
-    static constexpr int TEMP_HISTORY = 120;
-
-    // Temperature sample, from the readout loop (~500ms) -- the same
-    // source that used to feed the control panel's chart.
-    void PushTempSample(float camC, float focC) {
-        m_tempCamC = camC; m_tempFocC = focC; m_hasTempData = true;
-        m_tempHistory.push_back({camC, focC});
-        if ((int)m_tempHistory.size() > TEMP_HISTORY)
-            m_tempHistory.pop_front();
-    }
 
     void EndFrame();
 
@@ -572,7 +561,8 @@ public:
     const raduk::core::DetailResult& QuickLookDetail() const { return m_detail; }
     // Phase 188.1: the seeing figure line, empty to hide.
     void SetSeeingText(const wchar_t* s) { m_seeingText = s ? s : L""; }
-    // Phase 174.7: the Focus and temperature window's figures, top left.
+    // Phase 174.7, moved by 174.10: the Focus and temperature window's figures,
+    // drawn in the lower-right panel.
     // Measured here, at the readout's 2 Hz, not on every frame.
     void SetFocusHud(raduk::core::focushud::Readout r);
 
@@ -661,7 +651,10 @@ private:
     void DrawQualityGraph(float px, float pw, float ph);
     void DrawHistogramPanel(const raduk::core::AnalysisResult& a, bool valid,
                             float x, float y, float w, float h);
-    void DrawTempPanel(float x, float y, float w, float h);
+    // Phase 174.10: the focus figures and the temperature chart, one
+    // readout in the lower right. right/bottom: its corner; w: its width;
+    // topLimit: how high it may reach. Sets m_tempRect.
+    void DrawTelemetryPanel(float right, float bottom, float w, float topLimit);
     void FillPanelBg(float x, float y, float w, float h);
     void DrawPixelReadout(float px, float pw, float ph);
     void DrawDirectionRose(float px, float pw, float ph);
@@ -706,10 +699,6 @@ private:
     IDWriteTextFormat*      m_titleFont     = nullptr;
     IDWriteTextFormat*      m_barFont       = nullptr;   // smaller font for frame bar
 
-    std::deque<TempSample> m_tempHistory;
-    float m_tempCamC    = 0.0f;
-    float m_tempFocC    = 0.0f;
-    bool  m_hasTempData = false;
 
     uint8_t*                m_rgbBuffer     = nullptr;
     size_t                  m_rgbBufferSize = 0;
@@ -795,9 +784,16 @@ private:
     const char*             m_qlReason      = "";          // why a frame was skipped
     raduk::core::DetailResult m_detail;                     // phase 185.1
     std::wstring            m_seeingText;                   // phase 188.1
-    raduk::core::focushud::Readout m_focusHud;              // phase 174.7
-    std::vector<std::pair<float, float>> m_focusHudW;       // each line's full and short width
-    void DrawFocusHud(float px, float pw, float ph);
+    raduk::core::focushud::Readout m_focusHud;              // phase 174.7, 174.10
+    // Phase 174.10: widths measured once per update, not once per frame.
+    struct PanelWidths {
+        std::vector<std::pair<float, float>> lines;          // each line's full and short width
+        std::vector<std::pair<float, float>> keys[3];        // per lane: "KEY reading" and "KEY"
+        float range[3] = {0, 0, 0};                          // per lane: the range label
+        float span = 0;                                      // "last 25 min"
+        std::wstring spanText;
+    } m_panelW;
+    ID2D1SolidColorBrush*   m_seriesBrush   = nullptr;     // 174.10: recoloured per line
     double                  m_detArcsecPx   = 0.0;
     double                  m_detApertureMm = 0.0;
     std::chrono::steady_clock::time_point m_detLast{};

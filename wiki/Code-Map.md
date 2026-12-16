@@ -198,7 +198,6 @@ See [Configuration Reference](Configuration-Reference).
 | [`TemperatureWindow.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/TemperatureWindow.h) | 268 | Camera and focuser temperature over time |
 | [`HistogramDraw.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/HistogramDraw.h) | 325 | The shared painter behind both the panel section and the window — one histogram, drawn in two places |
 | [`SharpnessDraw.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/SharpnessDraw.h) | 127 | Shared sharpness painter, same reason |
-| [`TemperatureDraw.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/TemperatureDraw.h) | 123 | Shared temperature painter, same reason |
 | [`ConfirmToast.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/ConfirmToast.h) | 182 | A large, self-dismissing confirmation for actions whose whole point is to change a file — read from across a room, at night |
 | [`gui/AudienceLayout.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/AudienceLayout.h) | 420 | Phases 96, 103, 104. Geometry and text fitting for the object panel and share view, pure |
 | [`gui/ToolbarLayout.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/ToolbarLayout.h) | 183 | Phase 111. Where every toolbar button goes, and the one height constant |
