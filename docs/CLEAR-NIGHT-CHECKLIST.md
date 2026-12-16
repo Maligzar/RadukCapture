@@ -2152,7 +2152,22 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
-117. **A real time server answers the clock check** (phase 141.1b, added
+117. **The CPWI path stops the mount if the app freezes or crashes**
+    (debt S2, added 2026-12-15, proven on the bench only; indoors with
+    CPWI running and the mount powered). (1) Start the app with CPWI
+    connected: the log shows `[SAFETY] Heartbeat watchdog armed on the
+    ASCOM path (timeout=8000ms)`. (2) With nothing moving, leave a message
+    box open for 15 s (say the Recall framing question): the log shows
+    `nothing this app started is moving; mount left alone`, and a GoTo
+    afterwards is not refused. (3) Use the app normally for half an hour
+    (GoTo, jog, guiding): no `WATCHDOG FIRED` line appears. (4) If the
+    window ever hangs for more than 8 s during a jog or a GoTo, the mount
+    stops and the log shows `[ASCOMMount] *** WATCHDOG FIRED` and
+    `Watchdog stopped both axes`; GoTo and jog are then refused until STOP
+    is pressed. A crash shows `[CRASH] Sending
+    emergency mount stop` and `[ASCOMMount] Emergency stop (crash path)
+    sent`. Send the log.
+118. **A real time server answers the clock check** (phase 141.1b, added
     2026-12-15, proven on the bench only against a stand-in server on the
     loopback; indoors, no sky needed, StarMachine on its usual network).
     Start the hardware build and wait a minute. Pass: the log has a
@@ -2162,7 +2177,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     because the mutual events depend on this. If your network has its own
     time server, `TimeServer=` in rig.ini may now name it with a port, as
     `192.168.1.5:123`. Send the log.
-118. **One Galilean mutual event, recorded** (phase 141, added 2026-12-15;
+119. **One Galilean mutual event, recorded** (phase 141, added 2026-12-15;
     J, Shift+J and the recording window proven in the emulator only, with
     a made-up event). A clear night with Jupiter well up, at the scope.
     Press J: the log lists the coming events at this site. Pick one whose
@@ -2171,7 +2186,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     the whole window, and set gain and exposure so neither moon clips.
     At least a few minutes before the window opens, press Shift+J. Pass:
     `[PHEMU] armed`, a `[PHEMU] clock before: PC clock ...` line (as in
-    item 117), the recording starting and stopping by itself on the
+    item 118), the recording starting and stopping by itself on the
     window, `[PHEMU] clock after`, and `[PHEMU] observation sheet written`,
     with a `PHEMU_...` SER and its `<ID>.txt` sheet side by side in the
     captures folder. Do not touch exposure or gain while it waits or
