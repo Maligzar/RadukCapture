@@ -200,9 +200,11 @@ static void GroupLiveHeader() {
         const auto px = Pixels(40, 30, f);
         w.WriteFrame(px.data(), px.size(), t0 + (uint64_t)f * 10000, 1.0f);
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+    // The patch runs once a second of frame time, as SER's does (the
+    // frames' own stamps, not the wall clock), so the seventh frame comes
+    // 1.2 s after the first.
     const auto px = Pixels(40, 30, 6);
-    w.WriteFrame(px.data(), px.size(), t0 + 60000, 1.0f);
+    w.WriteFrame(px.data(), px.size(), t0 + 1200000, 1.0f);
     const std::string b = ReadAll(p);
     const Walk k = WalkFile(b);
     Check(k.ok, "the open file walks as a valid AVI mid-run");
