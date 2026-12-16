@@ -211,6 +211,11 @@ public:
     // callers never need to downcast (a static_cast to NexStarMount here
     // previously corrupted ASCOMMount instances on the CPWI path).
     virtual void Heartbeat() {}
+    // Debt S2: the stops sent from the crash handler and atexit. Must not
+    // wait for ever on a lock the crashed thread may hold. Virtual so the
+    // handler reaches every backend (it held a NexStarMount* only, so the
+    // ASCOM path had no stop at a crash).
+    virtual void EmergencyStopFromCrash() {}
 
     // ── Info ───────────────────────────────────────────────────
     virtual bool GetVersion(int& major, int& minor) = 0;
