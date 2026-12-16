@@ -2175,3 +2175,22 @@ the bench already showed, so the night only has to confirm it. The plan is
     shows `dropped: STOP was pressed while the move in flight stopped`
     (or the new move starting, if the first had already stopped). Send
     the log.
+120. **A jog from the arrow keys or the phone stops HOME** (debt M2, added
+    2026-12-15, proven on the bench only; indoors in daylight with the
+    tube capped is fine, no sky needed). (1) Slew the mount well away from
+    home, press HOME, and while it drives press an arrow key: HOME stops at
+    once, the log shows `[HOME] stopped: an arrow-key jog`, and the mount
+    moves only as the key says. (2) Press HOME again: it goes home
+    normally, with no `reversing its direction` line. (3) Repeat (1) with a
+    jog from Dash or the phone: the line reads `a remote jog`. Send the log.
+121. **Unsafe GoTos and focuser moves from Dash are refused, no dialog**
+    (debt M3, added 2026-12-15, proven on the bench only;
+    indoors in daylight with the tube capped is fine, no sky needed).
+    (1) From Dash, GoTo a target below your horizon limit (or below 10
+    degrees if no horizon is set): nothing moves, the notification bar and
+    Dash say `Remote GoTo refused`, and no dialog opens on the PC. (2) If a
+    keep-out sector is set, GoTo a target inside it from Dash: refused the
+    same way. (3) Start AUTO FOCUS, then send a focuser move from Dash: the
+    log shows `move_eaf refused: autofocus is running` and the sweep goes
+    on. (4) A GoTo from Dash to a target well up in the sky goes as
+    before. Send the log.

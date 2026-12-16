@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-66 constants across 38 checklist items.
+68 constants across 40 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -263,3 +263,15 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `if (m_stopAsked.load() != asked) {` |  | `src/core/EAFFocuser.cpp` | STOP pressed during a replaced move takes effect at once on the real EAF |
+
+## Item 120: A jog from the arrow keys or the phone stops HOME
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `homeAbort("an arrow-key jog");` |  | `src/main.cpp` | press an arrow key while HOME drives and read the [HOME] stopped line |
+
+## Item 121: Unsafe GoTos and focuser moves from Dash are refused, no dialog
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `auto refuseRemote = [&](const std::string& why) {` |  | `src/main.cpp` | send a remote goto_target below the floor, into the keep-out sector and past the wrap limit |
