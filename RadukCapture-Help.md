@@ -1251,38 +1251,57 @@ you reach for in the dark, and caps lock is not a mode anyone tracks at
 and the sharpness graph, which meant pressing it left the caption and
 HUD line still over the image and the view not actually cleared.
 
-### Focus and temperature, top left (174.7)
+### Focus and temperature, lower right (174.10)
 
-The figures from the Focus and temperature window (`Shift+T`) worth a
-glance while capturing, in up to four lines at the top left:
+Since 174.10 the focus figures that sat at the top left (174.7) and the
+small temperature chart at the lower right are **one panel in the
+lower right**, drawn the way the temperature chart was: each plot in a
+thin frame with a label row under it, the range dim on the left and a
+key for every line on the right, in that line's own colour, with its
+reading now beside it. It uses the corner's room: up to 520 wide, and
+down to just above the FRAMES line when no ADC box is showing.
 
-- **FOCUS** and the focuser's trend over the last hour.
+At the top, in words:
+
 - **AF**: how long ago the last autofocus ran, its best position, R²,
   and **trusted**, or **POOR** and why in amber (that run is kept out of
   the temperature model).
 - **since AF**: how far the focuser's temperature has moved since that
   run, and how many steps the model puts on it, marked "model not
   trusted yet" until it is.
-- The focuser's and the air's temperature, and tube minus air, in the
-  unit chosen in Settings (°F unless you pick °C). It turns amber and says DEW RISK when the weather does.
+- The focuser's **trend** over the last hour and **Tube-air**, how far
+  the tube is from the air. It turns amber and says DEW RISK when the
+  weather does.
+- At the right of the first line, how much time the plots cover.
 
-Under them is the window's **focus line** (174.8): the focuser's
-position through the session, the same line as the FOCUS lane in
-`Shift+T`, with its highest and lowest positions beside it and a tick
-where each autofocus ran (amber if the run was not trusted, dim for a
-keeper move). A line that climbs or falls between ticks is focus
-following the temperature.
+Then three plots on one time axis, the same lines as the `Shift+T`
+window's lanes, from the same history (a point every 10 s, the whole
+night):
 
-It sits right of the direction rose when that is showing, uses shorter
-lines in a narrow window, and `U` hides it with everything else. In a
-short window the focus line goes first, so it never covers the
-histogram.
+| Plot | Lines | Range on the left |
+|---|---|---|
+| Focus | **FOCUS** (blue), the focuser's position; **SHARP** (violet, dotted), the live sharpness on its own scale | Lowest to highest position, never narrower than 200 steps |
+| Temperature | **FOC** focuser (amber), **AIR** (white), **CAM** camera sensor (green), **DEW** dew point (blue, dashed), and a plugged-in sensor (pink, dotted) when one is set up | Lowest to highest, in the unit chosen in Settings, never narrower than 2°C so a steady night reads flat |
+| Air | **RH** humidity (cyan), **CLOUD** (grey, dashed) | 0-100% |
+
+A tick runs down each plot where an autofocus ran (amber if the run was
+not trusted, dim for a keeper move), so a FOCUS line that climbs or
+falls between ticks is focus following the temperature. A line with no
+reading at all (no weather source, no focuser) is left out, and so is a
+plot with nothing to draw; a device that is closed, or the EAF while its
+knob is turned by hand, leaves a gap. Night vision turns every colour
+red; the dashed and dotted lines stay dashed and dotted.
+
+In a short window the Air plot goes first, then the words from the
+bottom up, then the Focus plot; the Temperature plot stays. In a
+narrow one the keys drop their readings, then the range. `U` hides the
+panel with everything else.
 
 ### Side panels — histogram and temperature (v1.2.4)
 
-Always on, one either side of the image, low down and sharing a
-bottom edge — just above the sharpness graph on the left and the ADC
-readout on the right. `U` hides them along with the rest.
+Always on, one either side of the image, low down — the histogram just
+above the sharpness graph on the left, and on the right the focus and
+temperature panel (174.10, above). `U` hides them along with the rest.
 
 They were vertically centred until v1.2.6, which put them level with
 the target: a planet is centred too, so at any real zoom the two panels
@@ -1313,14 +1332,13 @@ Because the three channels share a scale you can read the **colour
 balance** straight off how far each row extends to the right — on
 Jupiter, R reaches furthest and B stops soonest.
 
-**Right — temperature.** Camera and focuser temperature over the last
-120 samples, about a minute: camera in green, focuser in amber. The
-range in use is printed bottom-left of the panel, in the unit chosen in
-Settings, with the CAM and FOC colour key bottom-right. The vertical range never shrinks below 2°C, so
-a steady night reads as a flat line rather than being magnified into
-apparent swings. A device that is closed, or the EAF while its
-knob is turned by hand, leaves a gap rather than a line at 0°C. The
-whole night is in the **Focus and temperature window** (`Shift+T`).
+**Right — focus and temperature.** Until 174.10 this was a small chart
+of the camera's and the focuser's temperature over the last minute
+(camera green, focuser amber, the range bottom-left and the CAM and FOC
+key bottom-right). It is now the focus and temperature panel described
+above, in the same design with every line of telemetry in it. The whole
+night, with the autofocus runs and the temperature model, is in the
+**Focus and temperature window** (`Shift+T`).
 
 Both panels hide themselves if the window is too narrow to hold them
 without covering the target.
@@ -2068,6 +2086,8 @@ compare.**
 
 When a Light finishes, the middle of the run in UT goes on the front so WinJUPOS can read it: `2026-03-22-2130_4-Jupiter_20260322_213045_Light_3840x2160_8bit_0001.ser`. The last digit is tenths of a minute. `WinJuposNames=0` in `rig.ini` turns this off.
 
+**WinJUPOS-ready names and sidecar (phase 192.1, off by default).** Set `NameConvention=WinJUPOS` in `rig.ini` and a finished Light is named exactly the way WinJUPOS reads it, `yyyy-mm-dd-hhmm_t-Observer-Info.ser`, from the middle of the run in UT rounded to the tenth of a minute: `2026-12-15-0411_0-RW-Jupiter.ser`. The observer is `ObserverCode`, the info is the file prefix from CAPTURE (the target's name), with spaces, dashes and underscores taken out. A small `_winjupos.txt` is written beside it with the midpoint, the span, Jupiter's central meridians (Systems I, II and III), the filter, telescope and camera, and whether the run was long enough to need derotation. `PackageRename=0` keeps the plain name and puts the WinJUPOS name in that file instead. `NameConvention=PVOL` uses PVOL's `jyyyy-mm-dd_hh-mm-ss_Filter_Observer` form, for Jupiter only for now (no source found for the other planets' letters; other targets keep the plain name and still get the file). With a convention set, it takes the place of the stamp-in-front rename above. Darks, flats and bias frames are never renamed. Not yet checked by opening a packaged night in WinJUPOS (clear-night checklist).
+
 A `_quality.txt` file is written alongside each SER with per-frame sharpness scores, mean, and peak.
 
 ### What protects a recording (phase 135)
@@ -2315,7 +2335,7 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 **PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. For now there is one, the temperature unit.
 
 - **Fahrenheit (°F)** or **Celsius (°C)**. The one in use has a check mark. **Fahrenheit is the default.**
-- Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus box at the top left, the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the small temperature graph, the weather window, STATUS's AIR row and Dash.
+- Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus and temperature panel at the lower right (its words, the temperature range and each line's reading), the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the weather window, STATUS's AIR row and Dash.
 - It takes effect at once and is saved in `rig.ini` as `TempUnit` under `[Rig]` (`F` or `C`).
 - Logs, `telemetry.db`, the focus history, sidecars and reports stay in Celsius, so changing it never changes what was recorded.
 - Font, font size and font colour will live here later; they are not here yet.
@@ -3985,7 +4005,7 @@ are drawn rather than made of controls.
 ### PREVIEW
 
 - `preview.histogram` **Histogram**: how bright the frame's pixels are, one row per colour, on a log scale, with the share that is clipped. More: Reading the histogram (v1.2.7)
-- `preview.temps` **Temperatures**: the camera sensor's and the focuser's temperature over the session. More: Side panels — histogram and temperature (v1.2.4)
+- `preview.temps` **Focus and temperature**: the last autofocus, the change since it, and the focus, temperature, humidity and cloud lines, each in its own colour with its reading. More: Focus and temperature, lower right (174.10)
 
 ## What is not built yet
 
@@ -4288,6 +4308,9 @@ written as found.
 | `ShowAlignHelper` | `0` suppresses the align helper. |
 | `ShowReadinessCheck` | `0` suppresses the readiness dialog (the log line remains). |
 | `FilterName` | Filter fitted to the camera. One of the presets, or your own label. |
+| `NameConvention` | Phase 192.1: `WinJUPOS`, `PVOL` or `off` (default). On, a finished Light gets that convention's name from the run's midpoint and a `_winjupos.txt` sidecar, in place of `WinJuposNames`' stamp. PVOL names are made for Jupiter only. |
+| `PackageRename` | `1` (default) renames the file to the convention's name; `0` keeps the plain name and writes the convention's name into the sidecar. |
+| `ObserverCode` | Your observer code, the name's observer field (letters, digits and dots are kept). Empty: left out. |
 | `ArchiveFolder` | Phase 183.7: a folder on your big, slower drive. Finished recordings move there from the capture folder, verified before the original is deleted (see *Moving recordings to the archive drive*). Empty (default): off. |
 | `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
 | `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |

@@ -111,15 +111,15 @@ inline std::string QualitySidecarFor(const std::string& path) {
     return (hasExt ? path.substr(0, dot) : path) + "_quality.txt";
 }
 
-// Renames the capture and its sidecar together, and returns the new
-// path. On any failure both keep their old names and the old path comes
-// back, because a good capture with a plain name beats a capture
-// separated from its scores.
-inline std::string RenameForWinJupos(const std::string& path,
-                                     int64_t midUnix) {
+// Renames the capture and its sidecar together to the path `to`, and
+// returns the new path. On any failure both keep their old names and
+// the old path comes back, because a good capture with a plain name
+// beats a capture separated from its scores. Phase 192.1 renames with
+// it too.
+inline std::string RenameCaptureTo(const std::string& path, const std::string& to) {
     namespace fs = std::filesystem;
-    const std::string to = WinJuposPath(path, midUnix);
     std::error_code ec;
+    if (to == path) return path;
     if (fs::exists(to, ec)) return path;   // rename would overwrite it
     fs::rename(path, to, ec);
     if (ec) return path;
@@ -135,6 +135,18 @@ inline std::string RenameForWinJupos(const std::string& path,
         }
     }
     return to;
+}
+
+// The same, to a new file name in the same folder.
+inline std::string RenameCaptureAs(const std::string& path, const std::string& newFileName) {
+    const size_t slash = path.find_last_of("\\/");
+    const size_t at = (slash == std::string::npos) ? 0 : slash + 1;
+    return RenameCaptureTo(path, path.substr(0, at) + newFileName);
+}
+
+inline std::string RenameForWinJupos(const std::string& path,
+                                     int64_t midUnix) {
+    return RenameCaptureTo(path, WinJuposPath(path, midUnix));
 }
 
 } // namespace raduk::core

@@ -2020,7 +2020,8 @@ the bench already showed, so the night only has to confirm it. The plan is
     (`F11`). (4) `U` hides it. If anything overlaps or reads wrong,
     send a screenshot.
 106. **The focus line under the top-left figures** (phase 174.8, added
-    2026-12-14, not yet seen on the gear). With the camera running for
+    2026-12-14, not yet seen on the gear; superseded 2026-12-15 by item
+    124, which moved the figures and this line into the lower right). With the camera running for
     half an hour or more and at least one autofocus run: (1) the small
     line under the four focus lines has the same shape as the FOCUS lane
     in `Shift+T`, with a tick where each run was, amber for one not
@@ -2167,7 +2168,86 @@ the bench already showed, so the night only has to confirm it. The plan is
     is pressed. A crash shows `[CRASH] Sending
     emergency mount stop` and `[ASCOMMount] Emergency stop (crash path)
     sent`. Send the log.
-118. **A real time server answers the clock check** (phase 141.1b, added
+118. **STOP on the focuser is not held up by a replaced move** (debt M5,
+    added 2026-12-15, proven on the bench only for the backlash leg;
+    indoors, no sky needed). Start a long focuser move (a few thousand
+    steps), type a new target while it runs, and press STOP straight
+    after: the focuser stops within a fraction of a second, and the log
+    shows `dropped: STOP was pressed while the move in flight stopped`
+    (or the new move starting, if the first had already stopped). Send
+    the log.
+119. **The cord-wrap figure counts GoTos, including the long way round**
+    (debt M4, added 2026-12-15, proven on the bench only; indoors in
+    daylight with the tube capped is fine, no sky needed). (1) Press
+    CABLES OK, then GoTo a target about 150 degrees of azimuth away and
+    watch the wrap figure beside Az: when the GoTo ends it reads close to
+    the turn the mount made, where it could read near zero before if a
+    poll was missed. (2) GoTo back: the figure falls back toward zero.
+    (3) If the hand control's cord-wrap setting is on, GoTo a target that
+    makes the mount go the long way round (it turns away from the target
+    at first): the figure grows by the long turn, near 360 minus the short
+    one. Send the log: the `[CordWrap]` and `[CORDWRAP]` lines.
+120. **A jog from the arrow keys or the phone stops HOME** (debt M2, added
+    2026-12-15, proven on the bench only; indoors in daylight with the
+    tube capped is fine, no sky needed). (1) Slew the mount well away from
+    home, press HOME, and while it drives press an arrow key: HOME stops at
+    once, the log shows `[HOME] stopped: an arrow-key jog`, and the mount
+    moves only as the key says. (2) Press HOME again: it goes home
+    normally, with no `reversing its direction` line. (3) Repeat (1) with a
+    jog from Dash or the phone: the line reads `a remote jog`. Send the log.
+121. **Unsafe GoTos and focuser moves from Dash are refused, no dialog**
+    (debt M3, added 2026-12-15, proven on the bench only;
+    indoors in daylight with the tube capped is fine, no sky needed).
+    (1) From Dash, GoTo a target below your horizon limit (or below 10
+    degrees if no horizon is set): nothing moves, the notification bar and
+    Dash say `Remote GoTo refused`, and no dialog opens on the PC. (2) If a
+    keep-out sector is set, GoTo a target inside it from Dash: refused the
+    same way. (3) Start AUTO FOCUS, then send a focuser move from Dash: the
+    log shows `move_eaf refused: autofocus is running` and the sweep goes
+    on. (4) A GoTo from Dash to a target well up in the sky goes as
+    before. Send the log.
+122. **STOP reaches the mount ahead of the position reads** (debt M1,
+    added 2026-12-15, proven on the bench only with a stand-in hand
+    control; indoors in daylight with the tube capped is fine, no sky
+    needed). (1) Jog an axis at rate 9 and press Space after a second or
+    two, five times: the axis stops at once each time, and each
+    `[MOUNT-IO] axis N stop ... acked in N ms` line reads well under
+    300 ms. (2) Start a GoTo far across the sky and press Space mid-slew:
+    it stops at once. (3) Unplug the hand control's cable and press
+    CONNECT on a port that is not the mount (any spare COM port): the log
+    says what failed, rather than carrying on silently. Plug back in and
+    connect normally. Send the log.
+123. **WinJUPOS opens a packaged night with no hand edits** (phase 192.1,
+    added 2026-12-15, proven on the bench and in the emulator test only;
+    indoors at StarMachine, no sky needed, or on the next Jupiter night).
+    (1) In `rig.ini` set `NameConvention=WinJUPOS` and `ObserverCode=` your
+    WinJUPOS observer code, then record two or three short Jupiter Lights.
+    Each finished file is named like `2026-12-17-0411_0-RW-Jupiter.ser`
+    and has a `_winjupos.txt` beside it; the log says `Renamed for
+    WinJUPOS:`. (2) Open them in WinJUPOS (Image measurement, or derotation
+    of a stack named the same way): it reads every date and time from the
+    name with nothing typed, and the time matches `MidUT` in the
+    sidecar. (3) Check `CM_II` in the sidecar against WinJUPOS's own
+    System II figure for that time (within 0.1 degree). (4) Set
+    `PackageRename=0`, record once: the plain name stays and the sidecar
+    says `Renamed=no` with the WinJUPOS name in it. Send the log and one
+    sidecar.
+124. **One focus and temperature panel in the lower right** (phase
+    174.10, added 2026-12-15, built on the bench; indoors with the camera
+    and focuser connected, no sky needed, weather on if you have it). (1)
+    The top left no longer shows the focus lines, and the lower right
+    shows one panel where the small CAM/FOC chart was: the AF and since-AF
+    lines and the trend with Tube-air at the top, then the focus,
+    temperature and humidity plots. (2) Each line has its own colour and
+    its key under its plot names it with a reading that matches the status
+    bar and `Shift+T` (FOC, CAM, AIR in the unit chosen in Settings). (3)
+    Switch Settings to °C and back: the temperature range and readings
+    follow at once. (4) It covers neither the histogram nor the FRAMES line
+    at your usual window size and in full screen (`F11`); in a smaller
+    window it gives up the humidity plot first. (5) Night vision turns it
+    red and the dew point and cloud lines stay dashed. (6) `U` hides it.
+    Send a screenshot either way.
+125. **A real time server answers the clock check** (phase 141.1b, added
     2026-12-15, proven on the bench only against a stand-in server on the
     loopback; indoors, no sky needed, StarMachine on its usual network).
     Start the hardware build and wait a minute. Pass: the log has a
@@ -2177,7 +2257,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     because the mutual events depend on this. If your network has its own
     time server, `TimeServer=` in rig.ini may now name it with a port, as
     `192.168.1.5:123`. Send the log.
-119. **One Galilean mutual event, recorded** (phase 141, added 2026-12-15;
+126. **One Galilean mutual event, recorded** (phase 141, added 2026-12-15;
     J, Shift+J and the recording window proven in the emulator only, with
     a made-up event). A clear night with Jupiter well up, at the scope.
     Press J: the log lists the coming events at this site. Pick one whose
@@ -2186,7 +2266,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     the whole window, and set gain and exposure so neither moon clips.
     At least a few minutes before the window opens, press Shift+J. Pass:
     `[PHEMU] armed`, a `[PHEMU] clock before: PC clock ...` line (as in
-    item 118), the recording starting and stopping by itself on the
+    item 125), the recording starting and stopping by itself on the
     window, `[PHEMU] clock after`, and `[PHEMU] observation sheet written`,
     with a `PHEMU_...` SER and its `<ID>.txt` sheet side by side in the
     captures folder. Do not touch exposure or gain while it waits or

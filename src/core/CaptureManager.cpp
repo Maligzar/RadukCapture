@@ -396,7 +396,11 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
 
     // Phase 108: here, because the middle of the run is known only now,
     // and ahead of the observation record, which names the file.
-    if (m_config.winJuposNames && m_config.frameType == "Light") {
+    // Phase 192.1: a naming convention, when one is set, takes the place
+    // of phase 108's stamp-in-front rename.
+    if (m_config.nameConvention != NameConvention::Off && m_config.frameType == "Light") {
+        PackageForMeasurers();
+    } else if (m_config.winJuposNames && m_config.frameType == "Light") {
         const int64_t mid = m_obs.startUnix +
                             (int64_t)std::llround(m_obs.durationSec / 2.0);
         const std::string renamed = RenameForWinJupos(m_lastPath, mid);
@@ -490,6 +494,74 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
     // limit inside SubmitFrame - which is how a planned capture
     // normally ends. Callers distinguish by the flag.
     if (m_onComplete) m_onComplete(m_lastPath, normal);
+}
+
+// Phase 192.1: WinJUPOS-ready packaging. The run's midpoint is the
+// start plus half the duration, as phase 108's rename has it; the
+// meridians are phase 143's, worked out above for a Jupiter run. A name
+// that cannot be made (PVOL for an object no source gives a letter for)
+// or a rename that fails leaves the plain name, and the sidecar is
+// written either way, because it is what tells a measurer the midpoint.
+void CaptureManager::PackageForMeasurers() {
+    if (m_lastPath.empty()) return;
+    const NameConvention conv = m_config.nameConvention;
+
+    WinJuposRun r;
+    const RotatingBody* body = FindRotatingBody(m_obs.target);
+    if (!body) body = FindRotatingBody(m_obs.profile);
+    r.planet    = body ? body->name : m_obs.target;
+    r.filter    = m_obs.filter;
+    r.telescope = CaptureTelescope();
+    r.camera    = m_obs.camera.empty() ? CaptureInstrument() : m_obs.camera;
+    r.observer  = m_config.observerCode;
+    if (m_obs.startUnix > 0) {
+        const double dur = std::isnan(m_obs.durationSec) || m_obs.durationSec < 0 ? 0.0 : m_obs.durationSec;
+        r.firstJd = (double)m_obs.startUnix / 86400.0 + 2440587.5;
+        r.lastJd  = r.firstJd + dur / 86400.0;
+    }
+    if (ObsKnown(m_obs.cmSysIDeg) && ObsKnown(m_obs.cmSysIIDeg) && ObsKnown(m_obs.cmSysIIIDeg)) {
+        r.haveMeridians = true;
+        r.cmI = m_obs.cmSysIDeg; r.cmII = m_obs.cmSysIIDeg; r.cmIII = m_obs.cmSysIIIDeg;
+    }
+    r.allowedSec = m_config.derotationAllowedSec;
+    // WinJUPOS's free field: the file's prefix (the target's name in
+    // CAPTURE, "Moon", a mutual event's PHEMU_ name), so runs keep what
+    // they were called; failing that the target, failing that the planet.
+    r.info = !m_config.filePrefix.empty() ? m_config.filePrefix
+           : !m_obs.target.empty()       ? m_obs.target : r.planet;
+    r.convention = NameConventionText(conv);
+
+    std::string why;
+    r.packagedName = PackagedName(conv, r, r.info, CaptureExtension(m_lastPath), &why);
+    if (r.packagedName.empty()) {
+        Say(std::string("No ") + NameConventionText(conv) + " name for this run (" + why + "), keeping: " + m_lastPath);
+    } else if (m_config.packageRename) {
+        const std::string renamed = RenameCaptureAs(m_lastPath, r.packagedName);
+        if (renamed == m_lastPath) {
+            Say(std::string("Could not rename for ") + NameConventionText(conv) + ", keeping: " + m_lastPath);
+        } else {
+            journal::Rename(m_lastPath, renamed);   // roadmap item 1: it follows the file
+            m_lastPath = renamed;
+            m_obs.file = r.packagedName;
+            {
+                std::lock_guard<std::mutex> lk(m_mutex);
+                m_status.currentFile = renamed;
+            }
+            Say(std::string("Renamed for ") + NameConventionText(conv) + ": " + renamed);
+        }
+    }
+
+    {
+        const size_t slash = m_lastPath.find_last_of("\\/");
+        r.fileName = (slash == std::string::npos) ? m_lastPath : m_lastPath.substr(slash + 1);
+    }
+    const std::string side = WinJuposSidecarFor(m_lastPath);
+    if (AtomicWriteText(side, WinJuposSidecar(r))) {
+        Say("WinJUPOS sidecar: " + side);
+    } else {
+        Say("Could not write the WinJUPOS sidecar: " + side);
+        if (m_log) m_log->Capture("ERROR: could not write %s", side.c_str());
+    }
 }
 
 // Phase 48: <base>_observation.txt beside <base>.ser. Written on every

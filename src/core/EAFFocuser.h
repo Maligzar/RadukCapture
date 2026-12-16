@@ -101,6 +101,9 @@ private:
     // time. Recursive: a move reads the position under it.
     mutable std::recursive_mutex m_cmd;
     std::atomic<unsigned> m_stopGen{0};
+    // Debt M5: counted before Stop takes m_cmd, so a replace wait that
+    // holds m_cmd sees the STOP and lets it through.
+    std::atomic<unsigned> m_stopAsked{0};
     mutable MoveLedger  m_ledger;
     std::atomic<int>    m_maxTravel{kDefaultMaxTravelSteps};
     // The firmware's backlash when opened, put back on Close so other

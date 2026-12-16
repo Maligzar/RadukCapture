@@ -114,6 +114,14 @@ inline Limits ForAttendedSearch(Limits l, double floorDeg = kAttendedFloorDeg) {
     return l;
 }
 
+// Debt M3 (2026-12-15): a GoTo sent from Dash or the phone. Nobody may be
+// at the scope to see the tube head for the ground, the pier or a wall,
+// and it used to have no altitude limit at all. It gets the floor an
+// attended search has (the horizon if one is set, else a flat
+// kAttendedFloorDeg) and the slew bounds when they are set. Defined after
+// WithinLimits below.
+inline bool RemoteGoToAllowed(const Limits& l, double altDeg, double azDeg, std::string* why = nullptr);
+
 // rig.ini SkySlewAltMax=<deg> and SkySlewAz=<min>..<max> ("0..360" for
 // no azimuth limit, set on purpose). Both must be set.
 inline bool ParseSlewBounds(const std::string& altMax, const std::string& azRange, Limits& l, std::string& why) {
@@ -161,6 +169,10 @@ inline bool WithinLimits(const Limits& l, double altDeg, double azDeg, std::stri
         return false;
     }
     return true;
+}
+
+inline bool RemoteGoToAllowed(const Limits& l, double altDeg, double azDeg, std::string* why) {
+    return WithinLimits(ForAttendedSearch(l), altDeg, azDeg, why);
 }
 
 // rig.ini SkyStars=Vega,Arcturus,Capella  -- the star-field group's
