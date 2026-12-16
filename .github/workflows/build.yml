@@ -216,6 +216,23 @@ jobs:
         shell: pwsh
         run: ./tests/ui-tour.ps1
 
+      # Phase 186.1b: the retro record on the emulator, its saved SER read
+      # back through the drop audit. Not a gate, like the tour (a hosted
+      # runner's timing is not the rig's); the reports are printed here.
+      - name: Retro record scenarios (not a gate)
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          ./tests/run-scenarios.ps1 retro
+          Get-ChildItem test_runs -Directory -Filter "retro-*" | ForEach-Object {
+            Write-Host "== $($_.Name)"
+            $rep = Join-Path $_.FullName "report.txt"
+            if (Test-Path $rep) { Get-Content $rep }
+            Get-ChildItem $_.FullName -Recurse -Filter *.log -ErrorAction SilentlyContinue |
+              Select-String -Pattern '\[RETRO\]' | ForEach-Object { $_.Line }
+          }
+
       - name: Upload the UI tour
         if: always()
         continue-on-error: true

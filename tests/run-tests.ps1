@@ -211,6 +211,7 @@ $Tests = @(
     @{ Name = "throughput_test"; Sources = @() }
     @{ Name = "detail_meter"; Sources = @() }
     @{ Name = "retro_ring"; Sources = @() }
+    @{ Name = "retro_save"; Sources = @() }   # phase 186.1b
     @{ Name = "collimation_donut"; Sources = @() }
     @{ Name = "seeing_arcsec"; Sources = @() }
     @{ Name = "seeing_feed"; Sources = @() }

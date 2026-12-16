@@ -183,6 +183,13 @@ struct ObservationRecord {
     std::string train;
     double      focalLengthMm = kObsUnknown;
     std::string focalSource;
+    // Phase 186.1b: "retro" for a retro-record save (Ctrl+Shift+K, the
+    // last seconds kept in RAM); empty for an ordinary recording. Its
+    // settings are those at the save, the end of the window.
+    // retroFramesCut: the oldest frames of the window left out because the
+    // disk had no room for them (phase 135.1's floor); -1 not a retro save.
+    std::string capture;
+    int         retroFramesCut = -1;
 
     bool HasMountPosition() const {
         return ObsKnown(raHours) && ObsKnown(decDeg);
@@ -337,6 +344,8 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     o += "#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK\n";
     o += "#       jupiter_disc=JUPDISC\n";
     o += "# moon_*: where on the Moon the frame was (Moon map, phase 162h)\n";
+    o += "# capture = retro: the last seconds kept in RAM, saved on a key\n";
+    o += "#   (phase 186); its settings are those at the save\n";
     o += "#\n";
 
     char fv[48];
@@ -426,6 +435,8 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Str(o, "train",              r.train);
     Num(o, "focal_length_mm",    r.focalLengthMm, 1);
     Str(o, "focal_source",       r.focalSource);
+    Str(o, "capture",            r.capture);
+    Int(o, "retro_frames_cut",   r.retroFramesCut, r.retroFramesCut >= 0);
     return o;
 }
 
@@ -652,6 +663,8 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "train")               r.train = v;
         else if (k == "focal_length_mm")     ToDouble(v, r.focalLengthMm);
         else if (k == "focal_source")        r.focalSource = v;
+        else if (k == "capture")             r.capture = v;
+        else if (k == "retro_frames_cut")    ToInt(v, r.retroFramesCut);
         // anything else: a later version's field, ignored
     }
 
