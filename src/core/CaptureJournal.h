@@ -39,7 +39,8 @@
 
 namespace raduk::core::journal {
 
-enum class Format : uint32_t { SER = 0, FITS = 1 };
+// Phase 147: AVI = 2 (AVIFormat.h's fixed layout lets recovery rebuild it).
+enum class Format : uint32_t { SER = 0, FITS = 1, AVI = 2 };
 
 #pragma pack(push, 1)
 struct Header {
@@ -191,7 +192,7 @@ inline Contents Read(const std::string& journalPath) {
         return c;
     }
     if (c.header.width <= 0 || c.header.height <= 0 || c.header.frameBytes == 0 ||
-        (c.header.bitDepth != 8 && c.header.bitDepth != 16) || c.header.format > 1) {
+        (c.header.bitDepth != 8 && c.header.bitDepth != 16) || c.header.format > 2) {
         std::fclose(f);
         c.why = "the journal's header is not valid";
         return c;

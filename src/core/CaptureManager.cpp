@@ -31,6 +31,19 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
         return false;
     }
 
+    // Phase 147: a format that cannot hold this depth says so now, before
+    // any buffer or file, whatever route asked for the run.
+    {
+        const std::string no = CaptureFormatRefusal(m_config.format, bitDepth);
+        if (!no.empty()) {
+            Say(no);
+            std::lock_guard<std::mutex> lk(m_mutex);
+            m_status.lastError = no;
+            if (m_log) m_log->Capture("ERROR: %s", no.c_str());
+            return false;
+        }
+    }
+
     // Ensure output directory exists
     CreateDirectoryA(m_config.outputDir.c_str(), nullptr);
 
@@ -129,8 +142,9 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     if (m_obsSource) m_obsSource(m_obs);
 
     m_writer = m_writerOverride ? m_writerOverride
-             : (m_config.format == CaptureFormat::FITS)
-             ? static_cast<ICaptureWriter*>(&m_fits) : &m_ser;
+             : (m_config.format == CaptureFormat::FITS) ? static_cast<ICaptureWriter*>(&m_fits)
+             : (m_config.format == CaptureFormat::AVI)  ? static_cast<ICaptureWriter*>(&m_avi)
+             : &m_ser;
     // Roadmap item 1: the writer's journal stays after Close until this
     // run's records are written too (FinishStop removes it).
     m_writer->KeepJournalAfterClose(true);
@@ -798,7 +812,7 @@ std::string CaptureManager::BuildFilePath(const std::string& prefix,
             prefix.c_str(), timebuf,
             m_config.frameType.c_str(),
             width, height, bitDepth, run,
-            m_config.format == CaptureFormat::FITS ? "fits" : "ser");
+            CaptureFormatName(m_config.format));
         std::string path = m_config.outputDir + "\\" + name;
         FILE* f = nullptr;
         if (fopen_s(&f, path.c_str(), "rb") != 0) return path; // doesn't exist

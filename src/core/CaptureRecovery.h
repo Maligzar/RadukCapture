@@ -13,7 +13,11 @@
 //         header's FrameCount is set to match.
 //   FITS  the same cut, then the padding, the FRAMES table and its
 //         padding, and the header rebuilt with NAXIS3 and the run's times.
-//   both  the quality sidecar from the journal's scores when it is
+//   AVI   the same cut, by AVIFormat.h's fixed layout, then every RIFF's
+//         index and size and the header rebuilt, exactly as Close() writes
+//         them, with the nominal rate from the journal's first and last
+//         stamps (phase 147).
+//   all   the quality sidecar from the journal's scores when it is
 //         missing, and the observation record when it is missing: the
 //         one kept at the start of the run, with the frames, the end and
 //         the duration from the journal, and `ended = recovered`.
@@ -41,6 +45,7 @@
 #include <vector>
 
 #include "CaptureJournal.h"
+#include "AVIFormat.h"
 #include "CaptureSidecar.h"
 #include "FITSFormat.h"
 #include "ObservationRecord.h"
@@ -154,6 +159,42 @@ inline Result RecoverCapture(const std::string& capture, const fits::HeaderExtra
     }
     const uint64_t size = (uint64_t)fs::file_size(capture, ec);
     if (ec) { res.why = "cannot read the file's size"; return res; }
+    uint64_t n = 0;
+    ObservationRecord rec = StartRecord(capture, jc.header);
+    if (jc.header.format == (uint32_t)journal::Format::AVI) {
+        // Phase 147: an AVI's frames sit at places its frame size fixes.
+        const avi::Geometry g = avi::MakeGeometry(jc.header.width, jc.header.height);
+        if (!g.ok || jc.header.bitDepth != 8 || g.frameBytes != jc.header.frameBytes) {
+            res.why = "the AVI's journal does not describe an 8-bit frame this app writes";
+            return res;
+        }
+        {
+            unsigned char h[12] = {};
+            FILE* f = std::fopen(capture.c_str(), "rb");
+            const bool got = f && std::fread(h, 1, sizeof(h), f) == sizeof(h);
+            if (f) std::fclose(f);
+            if (!got || std::memcmp(h, "RIFF", 4) != 0 || std::memcmp(h + 8, "AVI ", 4) != 0) {
+                res.why = "not an AVI file"; return res;
+            }
+        }
+        const uint64_t onDisk = avi::FramesOnDisk(g, size);
+        n = std::min<uint64_t>(onDisk, jc.entries.size());
+        res.framesCut = (uint32_t)(onDisk > n ? onDisk - n : 0);
+        avi::Rate rate;
+        if (n) rate = avi::RateFromTicks(jc.entries[0].ticks, jc.entries[n - 1].ticks, n);
+        // Cut to the last stamped frame first, so nothing past it is read
+        // as a frame; Finish() then writes the indexes after it.
+        std::string why;
+        FILE* f = detail::CutAndOpen(capture, avi::FramesEnd(g, n), why);
+        if (!f) { res.why = why; return res; }
+        bool ok = avi::Finish(f, g, n, rate);
+        ok = std::fclose(f) == 0 && ok;
+        if (ok) {
+            std::filesystem::resize_file(capture, avi::FileBytes(g, n), ec);
+            ok = !ec;
+        }
+        if (!ok) { res.why = "writing the finished file failed (disk full?); the journal is kept"; return res; }
+    } else {
     const uint64_t fb = jc.header.frameBytes;
     const bool isFits = jc.header.format == (uint32_t)journal::Format::FITS;
     const uint64_t headerBytes = isFits ? (uint64_t)fits::kHeaderBytes : kSerHeaderBytes;
@@ -174,7 +215,7 @@ inline Result RecoverCapture(const std::string& capture, const fits::HeaderExtra
     }
 
     const uint64_t onDisk = (size - headerBytes) / fb;
-    const uint64_t n = std::min<uint64_t>(onDisk, jc.entries.size());
+    n = std::min<uint64_t>(onDisk, jc.entries.size());
     res.framesCut = (uint32_t)(onDisk > n ? onDisk - n : 0);
     // A run that was closed but not tidied up (a crash after Close and
     // before its records) is exactly its frames plus the trailer or the
@@ -192,9 +233,6 @@ inline Result RecoverCapture(const std::string& capture, const fits::HeaderExtra
     FILE* f = detail::CutAndOpen(capture, headerBytes + n * fb, why);
     if (!f) { res.why = why; return res; }
     bool ok = true;
-
-    ObservationRecord rec = StartRecord(capture, jc.header);
-
     if (!isFits) {
         std::vector<int64_t> stamps(n);
         for (uint64_t i = 0; i < n; ++i) stamps[i] = jc.entries[i].ticks;
@@ -228,6 +266,7 @@ inline Result RecoverCapture(const std::string& capture, const fits::HeaderExtra
     ok = std::fflush(f) == 0 && ok;
     ok = std::fclose(f) == 0 && ok;
     if (!ok) { res.why = "writing the finished file failed (disk full?); the journal is kept"; return res; }
+    }   // SER and FITS
     res.frames = (uint32_t)n;
 
     // The quality sidecar, unless the run got as far as writing its own.

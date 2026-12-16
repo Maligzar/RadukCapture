@@ -2152,3 +2152,30 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
+117. **AVI recordings open in the stacking tools** (phase 147, added
+    2026-12-16, proven on the bench only; indoors, camera capped is fine
+    for steps 1 to 3). (1) With the camera at RAW8, set CAPTURE's Format
+    to AVI and record 30 seconds: the file ends in `.avi` and its frame
+    count in the log matches the status. (2) Open it in AutoStakkert, PIPP
+    and VirtualDub (or any player): each opens it, shows the right size
+    and frame count, and the Bayer pattern debayers to colour in
+    AutoStakkert. (3) Record 2 minutes at full sensor so the file passes
+    1 GB, and open it again in all three. (4) Set the camera to RAW16 with
+    AVI chosen: a warning shows at once, and RECORD says AVI holds 8-bit
+    and does not start. (5) Under the sky, record Jupiter as AVI and stack
+    it in AutoStakkert by hand, then with the app's [STACK] if it accepts
+    the file. Send the log and the AutoStakkert result.
+118. **TAKE TIFF saves a still, and greys out while recording** (phase
+    148.1, added 2026-12-16, proven on the bench only; indoors, no sky
+    needed for steps 1 to 4). (1) On the camera panel's tab 3, check the
+    STILL IMAGE (TIFF) section sits between CAPTURE and NOTES and nothing
+    is clipped. (2) With Data on RAW, press TAKE TIFF: a `_Still_..._RAW_`
+    `.tif` appears in the output folder within about a frame, and the
+    section shows its name. Open it in Siril or Photoshop: grey Bayer
+    mosaic at the camera's depth (16-bit files read as 16-bit). (3) Switch
+    Data to RGB and press again: the file is colour and the colours are
+    right (red planet stays red, not blue). (4) Press RECORD: TAKE TIFF and
+    the Data choice grey out at once and ignore clicks; press STOP and
+    they come back. (5) Under the sky, take a RAW TIFF of the Moon at 16
+    bit and check its description (File info in Photoshop, or `exiftool`)
+    shows the target, exposure, gain and UTC. Send the log and one file.

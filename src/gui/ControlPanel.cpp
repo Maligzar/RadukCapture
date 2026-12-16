@@ -769,6 +769,7 @@ bool ControlPanel::Create(HWND mainHwnd,
             {ID_COMBO_FRAME_TYPE, "panel.frame_type"}, {ID_COMBO_CAPTURE_FORMAT, "panel.format"},
             {ID_EDIT_OUTPUT_DIR, "panel.output_dir"},
             {ID_BTN_PLAY, "panel.play"}, {ID_BTN_TO_SER, "panel.to_ser"},
+            {ID_COMBO_TIFF_MODE, "panel.tiff_mode"}, {ID_BTN_TAKE_TIFF, "panel.take_tiff"},
             {ID_EDIT_RUN_COUNT, "panel.runs_count"}, {ID_BTN_RUNS_GO, "panel.runs_go"},
             {ID_RADIO_FRAMES, "panel.limit_frames"}, {ID_EDIT_LIMIT_FRAMES, "panel.limit_frames"},
             {ID_RADIO_TIME, "panel.limit_time"}, {ID_EDIT_LIMIT_TIME, "panel.limit_time"},
@@ -902,9 +903,18 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
     if (id == ID_COMBO_PROFILE && notifyCode == CBN_SELCHANGE) return true;
 
     if (id == ID_COMBO_CAPTURE_FORMAT && notifyCode == CBN_SELCHANGE) {
-        m_ui.captureFits =
-            SendMessage(m_comboCaptureFormat, CB_GETCURSEL, 0, 0) == 1;
-        if (m_onCaptureFormat) m_onCaptureFormat(m_ui.captureFits);
+        {
+            const LRESULT sel = SendMessage(m_comboCaptureFormat, CB_GETCURSEL, 0, 0);
+            m_ui.captureFormat = (sel >= 0 && sel <= 2) ? (int)sel : 0;
+        }
+        if (m_onCaptureFormat) m_onCaptureFormat(m_ui.captureFormat);
+        return true;
+    }
+
+    if (id == ID_COMBO_TIFF_MODE && notifyCode == CBN_SELCHANGE) {   // phase 148
+        const LRESULT sel = SendMessage(m_comboTiffMode, CB_GETCURSEL, 0, 0);
+        m_ui.tiffMode = sel == 1 ? 1 : 0;
+        if (m_onTiffMode) m_onTiffMode(m_ui.tiffMode);
         return true;
     }
 
@@ -949,6 +959,9 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
             return true;
         case ID_BTN_TO_SER:
             if (m_onToSer) m_onToSer();
+            return true;
+        case ID_BTN_TAKE_TIFF:   // phase 148
+            if (m_takeTiffEnabled && m_onTakeTiff) m_onTakeTiff();
             return true;
 
         case ID_BTN_PLAY:
@@ -1612,6 +1625,7 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
     // updates m_status on a ~500ms timer, so without this sync the button
     // stays stale on the first click and gets one frame behind from then on.
     m_status.recording = recording;
+    SetTakeTiffEnabled(!recording);   // phase 148: any route into a recording
 
     // Disk space — query once, cache for paint
     {
@@ -1750,10 +1764,32 @@ std::string ControlPanel::GetFilePrefix() const {
     return s.empty() ? "Capture" : s;
 }
 
-void ControlPanel::SetCaptureFits(bool fits) {
-    m_ui.captureFits = fits;
+void ControlPanel::SetTiffMode(int mode) {
+    m_ui.tiffMode = mode == 1 ? 1 : 0;
+    if (m_comboTiffMode) SendMessage(m_comboTiffMode, CB_SETCURSEL, m_ui.tiffMode, 0);
+}
+
+void ControlPanel::SetTiffLast(const std::wstring& text) {
+    m_tiffLast = text;
+    if (m_lblTiffLast) SetWindowTextW(m_lblTiffLast, m_tiffLast.c_str());
+}
+
+// The owner, 2026-12-15: "TIFF can only run when Video is not running.
+// So TIFF greys out and disables while any video is running".
+void ControlPanel::SetTakeTiffEnabled(bool on) {
+    m_takeTiffEnabled = on;
+    if (m_btnTakeTiff && (IsWindowEnabled(m_btnTakeTiff) != FALSE) != on) {
+        EnableWindow(m_btnTakeTiff, on ? TRUE : FALSE);
+        InvalidateRect(m_btnTakeTiff, nullptr, TRUE);
+    }
+    if (m_comboTiffMode && (IsWindowEnabled(m_comboTiffMode) != FALSE) != on)
+        EnableWindow(m_comboTiffMode, on ? TRUE : FALSE);
+}
+
+void ControlPanel::SetCaptureFormatIndex(int index) {
+    m_ui.captureFormat = (index >= 0 && index <= 2) ? index : 0;
     if (m_comboCaptureFormat)
-        SendMessage(m_comboCaptureFormat, CB_SETCURSEL, fits ? 1 : 0, 0);
+        SendMessage(m_comboCaptureFormat, CB_SETCURSEL, m_ui.captureFormat, 0);
 }
 
 std::string ControlPanel::GetFrameType() const {
@@ -2217,6 +2253,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_editRunCount = m_btnRunsGo = nullptr;
     m_comboFrameType = nullptr;
     m_comboCaptureFormat = nullptr;
+    m_comboTiffMode = m_btnTakeTiff = m_lblTiffLast = nullptr;   // phase 148
     m_btnRGBAlign = m_sliderRGBManual = m_lblRGBAlign = nullptr;
     m_btnFX = nullptr;
     m_btnNight = nullptr;
@@ -2772,7 +2809,8 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
             if (hf) SendMessage(m_comboCaptureFormat, WM_SETFONT, (WPARAM)hf, FALSE);
             SendMessageW(m_comboCaptureFormat, CB_ADDSTRING, 0, (LPARAM)L"SER");
             SendMessageW(m_comboCaptureFormat, CB_ADDSTRING, 0, (LPARAM)L"FITS");
-            SendMessage(m_comboCaptureFormat, CB_SETCURSEL, m_ui.captureFits ? 1 : 0, 0);
+            SendMessageW(m_comboCaptureFormat, CB_ADDSTRING, 0, (LPARAM)L"AVI");   // phase 147
+            SendMessage(m_comboCaptureFormat, CB_SETCURSEL, m_ui.captureFormat, 0);
         }
         TagControl(m_comboCaptureFormat, Section::Capture);
         y += BH + 1;
@@ -2866,6 +2904,37 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     TagControl(m_lblRecBuffer, Section::Capture);
     y += SH + 3;
     } // end Capture
+
+    // ── STILL IMAGE (TIFF) ───────────────────────────────────────
+    // Phase 148. The owner, 2026-12-15: "TIFF should be a separate button
+    // where you click it and it takes the picture ... because it is an
+    // image and not a video it should be an entirely separate part of the
+    // panel. Move Notes lower to make room". Its own section, under
+    // CAPTURE and above NOTES, on the same tab.
+    secC("STILL IMAGE (TIFF)", Section::Still);
+    if (InTab(Section::Still)) {
+        const int lblW = 58, btnW = 96;
+        TagControl(MakeLabel(L"Data:", x, y, lblW, SH), Section::Still);
+        m_comboTiffMode = CreateWindowExW(0, L"COMBOBOX", L"",
+            WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_VSCROLL,
+            x + lblW + 2, y - 2, w - lblW - 2 - btnW - 4, 80, m_panelHwnd,
+            (HMENU)(INT_PTR)ID_COMBO_TIFF_MODE, GetModuleHandle(nullptr), nullptr);
+        if (m_comboTiffMode) {
+            HFONT hf = (HFONT)SendMessage(m_panelHwnd, WM_GETFONT, 0, 0);
+            if (hf) SendMessage(m_comboTiffMode, WM_SETFONT, (WPARAM)hf, FALSE);
+            SendMessageW(m_comboTiffMode, CB_ADDSTRING, 0, (LPARAM)L"RAW (as sent)");
+            SendMessageW(m_comboTiffMode, CB_ADDSTRING, 0, (LPARAM)L"RGB (debayered)");
+            SendMessage(m_comboTiffMode, CB_SETCURSEL, m_ui.tiffMode, 0);
+        }
+        TagControl(m_comboTiffMode, Section::Still);
+        m_btnTakeTiff = MakeButton(L"TAKE TIFF", x + w - btnW, y - 2, btnW, BH, ID_BTN_TAKE_TIFF);
+        TagControl(m_btnTakeTiff, Section::Still);
+        y += BH + 1;
+        m_lblTiffLast = MakeValueLabel(m_tiffLast.c_str(), x, y, w, SH, ID_LBL_TIFF_LAST);
+        TagControl(m_lblTiffLast, Section::Still);
+        y += SH + 3;
+        SetTakeTiffEnabled(!m_status.recording);   // greyed if a video is already running
+    } // end Still
 
     // ── NOTES ────────────────────────────────────────────────────
     secC("NOTES  (saved with profile)", Section::Notes);

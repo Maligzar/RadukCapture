@@ -140,7 +140,8 @@ The full list, with every key, is the help file's
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `CaptureFormat` | `ser` | `ser` or `fits`, as the toolbar's selector leaves it |
+| `CaptureFormat` | `ser` | `ser`, `fits` or `avi`, as CAPTURE's Format dropdown leaves it |
+| `StillMode` | `raw` | `raw` or `rgb`, the data TAKE TIFF writes |
 | `PanelSnap` | `1` | Panels snap together and to the screen edges (134); Shift does it per drag |
 | `DashboardAppWindow` | `1` | The dashboard opens as an app window; `0` uses the default browser |
 | `FocuserBacklashSteps` | `-1` | The focuser's backlash; `-1` uses the EAF's own figure, else 200 (139) |

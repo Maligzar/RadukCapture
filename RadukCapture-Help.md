@@ -671,8 +671,16 @@ boxes, the boxes silently won every time. One section, one set of values.
 - **Prefix** — Base name for output files (e.g. `Jupiter_`). Filled in by a
   profile load, and read back by `SAVE`.
 - **Type dropdown** — Frame type: `Light` / `Dark` / `Flat` / `Bias`. Inserted in filename.
-- **Format dropdown** — Beside Type: `SER` or `FITS`. SER is the default and is
-  what AutoStakkert stacks. FITS writes one cube per recording, with the
+- **Format dropdown** — Beside Type: `SER`, `FITS` or `AVI`. SER is the default and is
+  what AutoStakkert stacks. AVI (3.3, phase 147) is for programs that want a
+  video file: it holds 8-bit frames only, uncompressed and untouched (Y800
+  grey, the colour camera's Bayer mosaic as it came off the sensor), so set
+  the camera to RAW8. With the camera in 16-bit, choosing AVI warns at once
+  and RECORD says why it did not start. Past 1 GB the file goes on in
+  OpenDML parts, which every current player and stacker reads. The frame
+  rate in the file is the run's measured mean; each frame's own time is in
+  the observation record and quality file beside it. PLAY, QUICK STACK and
+  auto-stack read SER; open an AVI in AutoStakkert or PIPP yourself. FITS writes one cube per recording, with the
   observation details in its header and each frame's time and sharpness in a
   table after the image. The choice is saved, and a recording already running
   keeps the format it started with. `K` and `[STACK]` open a FITS file in
@@ -727,6 +735,30 @@ boxes, the boxes silently won every time. One section, one set of values.
 - **MIN SEEING / GATE** — Quality gate: only record frames where seeing score ≥ threshold. Enable with the GATE checkbox. The setting survives collapsing the section — until v1.2.3 it did not, and collapsing CAPTURE silently switched the gate off.
 - **▶ RECORD** — Start recording. Button turns red while recording. Press again to stop.
   - Press `P` while recording to **pause** (amber `⏸ PAUSED` state). Press `P` again to resume.
+
+### STILL IMAGE (TIFF)
+Its own section under CAPTURE (3.3, phase 148): one picture, not a video.
+
+- **Data dropdown** — What the picture holds. `RAW (as sent)`: the frame
+  exactly as the camera sent it, one grey channel, a colour camera's Bayer
+  mosaic untouched, 8-bit or 16-bit as the camera is set, nothing stretched.
+  A raw processor (Siril, PixInsight) debayers it its own way; the pattern
+  is written in the file's description. `RGB (debayered)`: a colour camera's
+  mosaic made into colour here by plain bilinear interpolation, the same
+  depth, still linear. Quick to look at, not a stacker's debayer. A mono
+  camera always gives RAW. The choice is saved.
+- **TAKE TIFF** — Takes the first frame the camera delivers after the press
+  and saves it in the output directory as
+  `<Prefix>_<date>_<time>_Still_<width>x<height>_<bits>bit_<RAW|RGB>_0001.tif`.
+  The line under it and the notification bar say what was saved. The file
+  is baseline TIFF, uncompressed, which every image program opens; its
+  description records the target, exposure, gain, Bayer pattern, camera,
+  sensor temperature and UTC time.
+  - TAKE TIFF is greyed out while any video records (a recording, RUNS, an
+    autorun, a moon map), and a press still waiting for its frame is
+    dropped if a recording starts.
+  - At a long exposure it waits for the next whole frame; if none comes
+    within 5 seconds plus three exposures it says so.
 
 ### STATUS
 - **HDD** — Free disk space in GB.
@@ -3831,12 +3863,14 @@ are drawn rather than made of controls.
 - `panel.prefix` **Prefix**: the start of each recording's file name. More: CAPTURE
 - `panel.browse` **...**: choose the folder recordings are saved in. More: CAPTURE
 - `panel.frame_type` **Type**: Light, Dark, Flat or Bias; it goes into the file name. More: CAPTURE
-- `panel.format` **Format**: SER, which AutoStakkert stacks, or FITS. More: CAPTURE
+- `panel.format` **Format**: SER, which AutoStakkert stacks, FITS, or AVI (8-bit only). More: CAPTURE
 - `panel.output_dir` **Output folder**: where recordings are saved. More: CAPTURE
 - `panel.play` **PLAY**: opens a SER recording in the PLAY window, with a quality trace, to look through it before stacking. More: CAPTURE
 - `panel.runs_count` **RUNS**: how many runs RUN records. Each run is as long as the Frames or Sec limit above. More: CAPTURE
 - `panel.runs_go` **RUN**: records the runs, one after another, on what is in the frame now with the focus and exposure it has. No GoTo or lock needed. Press again to stop. More: CAPTURE
 - `panel.to_ser` **TO SER**: converts FITS recordings to SER. Press again to stop. More: CAPTURE
+- `panel.tiff_mode` **Data**: what TAKE TIFF writes, RAW (the frame as sent) or RGB (debayered). More: STILL IMAGE (TIFF)
+- `panel.take_tiff` **TAKE TIFF**: saves the next frame as a TIFF picture. Greyed out while a video records. More: STILL IMAGE (TIFF)
 - `panel.limit_frames` **Frames**: stop the recording after a number of frames, set in the box. More: CAPTURE
 - `panel.limit_time` **Sec**: stop the recording after a number of seconds, set in the box. More: CAPTURE
 - `panel.gate_threshold` **MIN SEEING**: the seeing score a frame needs to be recorded, when GATE is on. More: CAPTURE

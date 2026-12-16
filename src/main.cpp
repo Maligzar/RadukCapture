@@ -51,6 +51,7 @@
 #include "core/FocusVerdict.h"
 #include "core/CaptureThread.h"
 #include "core/CaptureManager.h"
+#include "core/TiffWriter.h"     // phase 148: TAKE TIFF
 #include "core/USBTrafficManager.h"
 #include "core/FrameAnalyzer.h"
 #include "core/CentroidTracker.h"
@@ -5924,8 +5925,7 @@ static int RunApp(bool useEmulator) {
                 cfg.outputDir  = moonRec.dir;
             }
             cfg.frameType     = controls.GetFrameType();  // Phase 44
-            cfg.format        = controls.GetCaptureFits()
-                                    ? CaptureFormat::FITS : CaptureFormat::SER;
+            cfg.format        = (CaptureFormat)controls.GetCaptureFormatIndex();
             cfg.limitFrames   = controls.GetLimitFrames();
             cfg.limitTimeSec  = controls.GetLimitTimeSec();
             cfg.limitType     = controls.GetLimitByFrames()
@@ -5980,6 +5980,15 @@ static int RunApp(bool useEmulator) {
             core.recCtl.SetExpectedFrameSec(
                 cam.GetControlValue(ControlId::ExposureUs) / 1.0e6);
             restoreBeforeRecording();   // phase 157.0c
+            // Phase 147: AVI holds 8-bit frames only. Say why nothing
+            // started rather than leave RECORD looking dead.
+            {
+                const std::string no = raduk::core::CaptureFormatRefusal(cfg.format, roiBits);
+                if (!no.empty()) {
+                    Log("[REC] Not started: %s\n", no.c_str());
+                    notifBar.NotifyError(raduk::core::ToWide(no));
+                }
+            }
             core.recCtl.Begin(roiWidth, roiHeight, roiBits, stopAtWindow);   // phase 153.2
             // 2026-11-22 (core/DiskBudget.h): this run against what its disk
             // has shown it can write. 1280x960 16-bit at 114 fps (280 MB/s)
@@ -8902,9 +8911,16 @@ static int RunApp(bool useEmulator) {
             cam.GetControlValue(ControlId::ExposureUs) / 1000.0);
         calStatus();
     };
-    controls.SetCaptureFits(capturer.Config().format == CaptureFormat::FITS);
-    controls.SetCaptureFormatCallback([&](bool fits) {
-        const CaptureFormat f = fits ? CaptureFormat::FITS : CaptureFormat::SER;
+    controls.SetCaptureFormatIndex((int)capturer.Config().format);
+    controls.SetCaptureFormatCallback([&](int index) {
+        const CaptureFormat f = (index == 1) ? CaptureFormat::FITS
+                              : (index == 2) ? CaptureFormat::AVI : CaptureFormat::SER;
+        // Phase 147: say it now, not at RECORD, when the camera is in
+        // 16-bit and AVI cannot hold it.
+        {
+            const std::string no = raduk::core::CaptureFormatRefusal(f, roiBits);
+            if (!no.empty()) notifBar.NotifyWarn(raduk::core::ToWide(no));
+        }
         auto& rig = raduk::core::RigConfig::Get();
         rig.captureFormat = raduk::core::CaptureFormatName(f);
         rig.SaveCaptureFormat();
@@ -8916,6 +8932,113 @@ static int RunApp(bool useEmulator) {
             capturer.SetConfig(cfg);
         }
     });
+
+    // ── Phase 148: TAKE TIFF ─────────────────────────────────────
+    // One picture: the first frame whose exposure midpoint is after the
+    // press, written by core/TiffWriter.h when the main loop sees it.
+    // Never while a video records (the owner, 2026-12-15): the button
+    // greys out, and a request still waiting when a recording starts
+    // is dropped. Written on this thread: a still is a few MB, taken
+    // with no recording running, so the cost is one late preview frame.
+    struct TiffRequest {
+        bool      pending = false;
+        uint64_t  afterUs = 0;       // the press, on the frames' clock
+        ULONGLONG askedAt = 0;
+        ULONGLONG waitMs  = 0;
+    } tiffReq;
+    controls.SetTiffMode(raduk::core::RigConfig::Get().stillMode == "rgb" ? 1 : 0);
+    controls.SetTiffModeCallback([&](int mode) {
+        auto& rig = raduk::core::RigConfig::Get();
+        rig.stillMode = mode == 1 ? "rgb" : "raw";
+        rig.SaveStillMode();
+    });
+    controls.SetTakeTiffCallback([&]() {
+        if (capturer.IsRecording()) {
+            notifBar.NotifyWarn(L"TAKE TIFF waits until the recording ends");
+            return;
+        }
+        if (!cam.IsOpen()) {
+            notifBar.NotifyWarn(L"TAKE TIFF needs the camera running");
+            return;
+        }
+        const double expMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+        tiffReq.pending = true;
+        tiffReq.afterUs = Timestamp::Now();
+        tiffReq.askedAt = GetTickCount64();
+        tiffReq.waitMs  = 5000 + (ULONGLONG)(3.0 * (expMs > 0 ? expMs : 0));
+        controls.SetTiffLast(L"Taking the next frame...");
+        Log("[TIFF] Taking the next frame (exposure %.2f ms)\n", expMs);
+    });
+    auto takeTiffFrom = [&](const FrameSlot& fr) {
+        namespace tf = raduk::core::tiff;
+        tf::Picture raw;
+        const bool rgb24 = fr.imgType == ImageType::Rgb24;
+        raw.width = (int)fr.width; raw.height = (int)fr.height;
+        raw.bits = (!rgb24 && fr.bitDepth == 16) ? 16 : 8;
+        raw.channels = rgb24 ? 3 : 1;
+        if (!fr.data || fr.dataSize < raw.Bytes()) {
+            notifBar.NotifyError(L"\u2716 TAKE TIFF: the frame was incomplete, nothing saved");
+            controls.SetTiffLast(L"Not saved: the frame was incomplete");
+            Log("[TIFF] Frame of %zu bytes is short of %zu, nothing saved\n", fr.dataSize, raw.Bytes());
+            return;
+        }
+        raw.data.assign(fr.data, fr.data + raw.Bytes());
+        if (rgb24)   // the camera sends B, G, R
+            for (size_t i = 0; i + 2 < raw.data.size(); i += 3) std::swap(raw.data[i], raw.data[i + 2]);
+        const CameraInfo ci = cam.Describe();
+        tf::StillMode mode = controls.GetTiffMode() == 1 ? tf::StillMode::Rgb : tf::StillMode::Raw;
+        tf::Picture pic;
+        if (rgb24) {
+            mode = tf::StillMode::Rgb;
+            pic = std::move(raw);
+        } else if (mode == tf::StillMode::Rgb && ci.bayer != BayerPattern::None) {
+            pic = tf::DebayerBilinear(raw, ci.bayer);
+        } else {
+            if (mode == tf::StillMode::Rgb)
+                notifBar.NotifyInfo(L"A mono camera has no colour to debayer: the TIFF is RAW");
+            mode = tf::StillMode::Raw;
+            pic = std::move(raw);
+        }
+        tf::StillInfo si;
+        si.target     = outputTarget();
+        si.exposureMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+        si.gain       = (double)cam.GetControlValue(ControlId::Gain);
+        si.bayer      = BayerName(ci.bayer);
+        si.mode       = mode;
+        si.camera     = ci.name;
+        si.utc        = time(nullptr);
+        {
+            const float t = cam.GetTemperatureC();
+            if (std::isfinite(t) && t > -100.0f && t < 100.0f) si.sensorTempC = t;
+        }
+        std::string outDir = controls.GetOutputDir();
+        std::string prefix = controls.GetFilePrefix();
+        if (outDir.empty()) outDir = raduk::core::Paths::Captures();
+        CreateDirectoryA(outDir.c_str(), nullptr);
+        std::tm lt{};
+        const time_t nowT = time(nullptr);
+        localtime_s(&lt, &nowT);
+        const std::string name = tf::StillFileName(prefix, lt, pic.width, pic.height, pic.bits, mode,
+            [&](const std::string& n) {
+                return GetFileAttributesA((outDir + "\\" + n).c_str()) != INVALID_FILE_ATTRIBUTES;
+            });
+        const std::string path = outDir + "\\" + name;
+        std::string why;
+        if (!name.empty() && tf::WriteFile(path, tf::Build(pic, si), why)) {
+            const std::wstring wname = raduk::core::ToWide(name);
+            notifBar.NotifyInfo(L"\u2714 TIFF saved: " + wname, raduk::core::ToWide(outDir));
+            controls.SetTiffLast(L"Saved " + wname);
+            slog.System("TIFF still: %s", path.c_str());
+            Log("[TIFF] %s  %dx%d %d-bit %s\n", path.c_str(), pic.width, pic.height, pic.bits,
+                tf::StillModeName(mode));
+        } else {
+            if (why.empty()) why = "no free file name";
+            notifBar.NotifyError(L"\u2716 TAKE TIFF failed: " + raduk::core::ToWide(why));
+            controls.SetTiffLast(L"Not saved: " + raduk::core::ToWide(why));
+            Log("[TIFF] Not saved: %s\n", why.c_str());
+        }
+    };
+
     controls.SetCalDarkCallback([&]() { beginCal(true);  });
     controls.SetCalFlatCallback([&]() { beginCal(false); });
     controls.SetCalClearCallback([&]() {
@@ -12424,6 +12547,24 @@ static int RunApp(bool useEmulator) {
 
         FrameSlot* frame = ring.GetLatestFrame();
         const auto& stats = capture.Stats();
+
+        // Phase 148: a TAKE TIFF press waiting for its frame.
+        if (tiffReq.pending) {
+            if (capturer.IsRecording()) {
+                tiffReq.pending = false;
+                notifBar.NotifyWarn(L"TAKE TIFF dropped: a recording started");
+                controls.SetTiffLast(L"Not taken: a recording started");
+                Log("[TIFF] Dropped: a recording started\n");
+            } else if (frame && frame->data && frame->timestamp > tiffReq.afterUs) {
+                tiffReq.pending = false;
+                takeTiffFrom(*frame);
+            } else if (GetTickCount64() - tiffReq.askedAt > tiffReq.waitMs) {
+                tiffReq.pending = false;
+                notifBar.NotifyError(L"\u2716 TAKE TIFF: no frame came from the camera");
+                controls.SetTiffLast(L"Not taken: no frame came from the camera");
+                Log("[TIFF] No frame within %llu ms\n", (unsigned long long)tiffReq.waitMs);
+            }
+        }
 
         // Phases 27 & 28: feed a master build from the live stream.
         // Before the gate and before SubmitFrame, because a master is

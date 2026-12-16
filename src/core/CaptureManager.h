@@ -17,6 +17,7 @@
 #include "WriteBuffer.h"
 #include "SERWriter.h"
 #include "FITSWriter.h"
+#include "AVIWriter.h"   // phase 147
 #include "SessionLog.h"
 #include "FrameSlot.h"
 #include "Sharpness.h"
@@ -38,14 +39,32 @@
 namespace raduk::core {
 
 enum class LimitType { Frames, Time };
-enum class CaptureFormat { SER, FITS };
+// Phase 147: AVI joins SER and FITS. The order is the panel's list.
+enum class CaptureFormat { SER, FITS, AVI };
 
-// As rig.ini spells it. Anything else is SER, the default.
+// As rig.ini spells it, and the file's extension. Anything else is SER,
+// the default.
 inline CaptureFormat CaptureFormatFromName(const std::string& name) {
-    return name == "fits" ? CaptureFormat::FITS : CaptureFormat::SER;
+    if (name == "fits") return CaptureFormat::FITS;
+    if (name == "avi")  return CaptureFormat::AVI;
+    return CaptureFormat::SER;
 }
 inline const char* CaptureFormatName(CaptureFormat f) {
-    return f == CaptureFormat::FITS ? "fits" : "ser";
+    switch (f) {
+        case CaptureFormat::FITS: return "fits";
+        case CaptureFormat::AVI:  return "avi";
+        default:                  return "ser";
+    }
+}
+
+// Phase 147: why a run cannot start in this format at this depth, or
+// empty when it can. AVI holds 8-bit frames; a 16-bit run is refused
+// before the file opens rather than losing its low byte without a word.
+inline std::string CaptureFormatRefusal(CaptureFormat f, int bitDepth) {
+    if (f == CaptureFormat::AVI && bitDepth != 8)
+        return "AVI holds 8-bit frames: set the camera to RAW8, or choose SER or FITS for " +
+               std::to_string(bitDepth) + "-bit";
+    return std::string();
 }
 
 // AutoStakkert opens a FITS cube when a person loads it, but its headless
@@ -390,6 +409,7 @@ private:
     void Say(const std::string& s) const { if (m_logFn) m_logFn("[CAPTURE] " + s); }
     SERWriter       m_ser;
     FITSWriter      m_fits;
+    AVIWriter       m_avi;     // phase 147
     ICaptureWriter* m_writer = &m_ser;
     SessionLog*     m_log = nullptr;
     CaptureStatus   m_status;

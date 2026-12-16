@@ -530,6 +530,7 @@ public:
     void ForceRecordButtonUpdate(bool recording) {
         m_status.recording  = recording;
         m_paintRecording    = recording;
+        SetTakeTiffEnabled(!recording);   // phase 148
         if (m_btnRecord) {
             // SetWindowText forces a WM_DRAWITEM on BS_OWNERDRAW buttons
             // even when the text is not displayed — more reliable than
@@ -570,13 +571,26 @@ public:
     std::string GetFrameType() const;  // Phase 44: "Light", "Dark", "Flat", "Bias"
     // Phase 106. Kept in m_ui as well as the combo, because the combo
     // only exists while CAPTURE is expanded.
-    bool GetCaptureFits() const { return m_ui.captureFits; }
-    void SetCaptureFits(bool fits);
-    void SetCaptureFormatCallback(std::function<void(bool fits)> cb) {
+    // Recording format, as the combo's index: 0 SER, 1 FITS, 2 AVI
+    // (phase 147). The same order as core::CaptureFormat.
+    int  GetCaptureFormatIndex() const { return m_ui.captureFormat; }
+    void SetCaptureFormatIndex(int index);
+    void SetCaptureFormatCallback(std::function<void(int index)> cb) {
         m_onCaptureFormat = cb;
     }
     // [TO SER] beside the output folder: convert FITS cubes to SER.
     void SetToSerCallback(std::function<void()> cb) { m_onToSer = std::move(cb); }
+
+    // Phase 148: TAKE TIFF, in its own STILL IMAGE (TIFF) section under
+    // CAPTURE. The data choice is 0 RAW (the mosaic as sent), 1 RGB
+    // (debayered). TAKE TIFF greys out while any video records (the
+    // owner, 2026-12-15); the readout and RECORD keep it in step.
+    int  GetTiffMode() const { return m_ui.tiffMode; }
+    void SetTiffMode(int mode);
+    void SetTiffModeCallback(std::function<void(int)> cb) { m_onTiffMode = std::move(cb); }
+    void SetTakeTiffCallback(std::function<void()> cb) { m_onTakeTiff = std::move(cb); }
+    void SetTiffLast(const std::wstring& text);
+    void SetTakeTiffEnabled(bool on);
     // 2026-12-06: RUNS from the OUTPUT tab: type how many runs, press RUN.
     // The callback gets the count; it is pressed again to stop.
     void SetRunsGoCallback(std::function<void(int)> cb) { m_onRunsGo = std::move(cb); }
@@ -720,7 +734,7 @@ private:
     // overlays on the preview now (PreviewRenderer::DrawSidePanels), so
     // they no longer need a collapse state or a header to hit-test.
     enum class Section { Default, Header, Camera, EAF, Mount,
-                         Image, Profile, Capture, Notes, Status,
+                         Image, Profile, Capture, Still, Notes, Status,
                          Usb };   // phase 197.0, under CAMERA
     std::unordered_map<HWND, Section> m_ctrlSection;
     std::unordered_set<HWND> m_sectionHeaders;
@@ -753,7 +767,8 @@ private:
         // prefix, the notes and the quality gate.
         std::wstring goToTarget;
         int  frameType    = -1;
-        bool captureFits  = false;
+        int  captureFormat = 0;   // 0 SER, 1 FITS, 2 AVI
+        int  tiffMode      = 0;   // phase 148: 0 RAW, 1 RGB
         int  limitByFrames = -1;   // -1 unknown, 0 time, 1 frames
         // Review pass 2: the capture quality gate lived ONLY in its
         // checkbox, which exists only while CAPTURE is expanded. Since
@@ -955,6 +970,11 @@ private:
     HWND m_editFilePrefix  = nullptr;
     HWND m_comboFrameType  = nullptr;
     HWND m_comboCaptureFormat = nullptr;
+    HWND m_comboTiffMode = nullptr;      // phase 148
+    HWND m_btnTakeTiff   = nullptr;
+    HWND m_lblTiffLast   = nullptr;
+    std::wstring m_tiffLast = L"No still taken yet";
+    bool m_takeTiffEnabled  = true;
     HWND m_editLimitFrames = nullptr;
     // Phase 23: RGB align
     HWND m_btnRGBAlign     = nullptr;
@@ -1053,6 +1073,9 @@ private:
         ID_LBL_FOCUS_LAST,      // and what the last press did
         ID_EDIT_RUN_COUNT,      // 2026-12-06: RUNS from the OUTPUT tab
         ID_BTN_RUNS_GO,
+        ID_COMBO_TIFF_MODE,     // phase 148: STILL IMAGE (TIFF)
+        ID_BTN_TAKE_TIFF,
+        ID_LBL_TIFF_LAST,
         ID_LBL_USB_FIRST = 1950, // phase 197.0: kUsbLines (18) labels from here
     };
 
@@ -1080,8 +1103,10 @@ private:
     std::function<void()>                   m_onFXCycle;
     std::function<void()>                   m_onNightVision;
     std::function<void()>                   m_onCalDark;
-    std::function<void(bool)>               m_onCaptureFormat;
+    std::function<void(int)>                m_onCaptureFormat;
     std::function<void()>                   m_onToSer;
+    std::function<void()>                   m_onTakeTiff;      // phase 148
+    std::function<void(int)>                m_onTiffMode;
     std::function<void(int)>                m_onRunsGo;
     std::function<void()>                   m_onPlay;
     std::function<void(int,int)>            m_onStretch;
