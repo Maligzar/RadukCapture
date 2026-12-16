@@ -11,7 +11,6 @@
 #include "Theme.h"
 #include "HistogramDraw.h"
 #include "SharpnessDraw.h"
-#include "TemperatureDraw.h"
 #include "Version.h"
 #include "core/ADCAssistant.h"
 #include "core/RigConfig.h"
@@ -85,6 +84,9 @@ bool PreviewRenderer::CreateBrushes() {
     hr = m_renderTarget->CreateSolidColorBrush(
         D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.55f), &m_panelBgBrush);
     if (FAILED(hr)) return false;
+    // 174.10: one brush recoloured for each line of the lower-right panel.
+    hr = m_renderTarget->CreateSolidColorBrush(D2D1::ColorF(1.0f, 1.0f, 1.0f, 1.0f), &m_seriesBrush);
+    if (FAILED(hr)) return false;
     m_brushPaletteGen = Theme::PaletteGeneration();
     return true;
 }
@@ -103,6 +105,7 @@ void PreviewRenderer::ReleaseBrushes() {
     if (m_histGBrush) { m_histGBrush->Release(); m_histGBrush = nullptr; }
     if (m_histBBrush) { m_histBBrush->Release(); m_histBBrush = nullptr; }
     if (m_panelBgBrush) { m_panelBgBrush->Release(); m_panelBgBrush = nullptr; }
+    if (m_seriesBrush) { m_seriesBrush->Release(); m_seriesBrush = nullptr; }
     if (m_glowBrush) { m_glowBrush->Release(); m_glowBrush = nullptr; }
 }
 
@@ -1224,8 +1227,8 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
         // there when the cursor is.
         DrawDirectionRose(px, pw, ph);
 
-        // Phase 174.7: the Focus and temperature window's figures, top left.
-        DrawFocusHud(px, pw, ph);
+        // Phase 174.7's focus figures moved into the lower-right panel
+        // (174.10, DrawSidePanels).
 
         if (hasFrame && frame) {
             // The count is the one thing here the strip does not show,
@@ -1334,8 +1337,8 @@ void PreviewRenderer::DrawResetPopup() {
 }
 
 // ── Side panels ───────────────────────────────────────────────────
-// Histogram left, temperature right, both vertically centred on the
-// dark sky either side of the target.
+// Histogram left, focus and temperature right (one panel since 174.10).
+// The history below is how they came to sit where they do.
 //
 // Centred rather than cornered because every corner is already taken:
 // the caption and zoom hint sit top-left and top-right, the quality
@@ -1390,19 +1393,31 @@ void PreviewRenderer::DrawSidePanels(const raduk::core::AnalysisResult& analysis
     // ph-100 on the right, so ph-108 is below neither.
     const float bottom = ph - BOTTOM_PAD;
     float histY = bottom - HIST_H;
-    float tempY = bottom - TEMP_H;
 
     // At an unusually short window, lowering them would push the panels
     // up into the caption instead. Stop at TOP_LIMIT and let them sit
     // higher rather than overprint it.
     if (histY < TOP_LIMIT) histY = TOP_LIMIT;
-    if (tempY < TOP_LIMIT) tempY = TOP_LIMIT;
 
     DrawHistogramPanel(analysis, analysisValid,
                        px + MARGIN, histY, PANEL_W, HIST_H);
-    DrawTempPanel(px + pw - PANEL_W - MARGIN, tempY, PANEL_W, TEMP_H);
     m_histRect = D2D1::RectF(px + MARGIN, histY, px + MARGIN + PANEL_W, histY + HIST_H);
-    m_tempRect = D2D1::RectF(px + pw - PANEL_W - MARGIN, tempY, px + pw - MARGIN, tempY + TEMP_H);
+
+    // Phase 174.10: the right-hand panel is the focus figures and every
+    // temperature, humidity and cloud line in one readout, and the owner
+    // gave it the whole lower-right corner (2026-12-15). So it reaches
+    // down to just above the LIVE line when the ADC box is not there
+    // (ph-24; the sharpness graph is on the left), and left as far as
+    // keeps a clear middle beside the histogram, up to 520 wide. It grows
+    // upward with what it has to show, but no higher than the LIVE,
+    // DETAIL and SEEING labels at the top right (they end at y=200),
+    // unless the window is too short for even its temperature lane.
+    const bool adcBox = m_showADC && m_mountAltDeg > 0.0 && raduk::core::RigConfig::Get().adcFitted;
+    const float rBottom = adcBox ? bottom : ph - 32.0f;
+    const float rW = (std::min)(520.0f, (std::max)(PANEL_W, pw - PANEL_W - MARGIN * 4.0f - 160.0f));
+    float rTop = 208.0f;
+    if (rBottom - rTop < TEMP_H) rTop = TOP_LIMIT;
+    DrawTelemetryPanel(px + pw - MARGIN, rBottom, rW, rTop);
 }
 
 void PreviewRenderer::DrawHistogramPanel(const raduk::core::AnalysisResult& a,
@@ -1438,47 +1453,23 @@ void PreviewRenderer::DrawHistogramPanel(const raduk::core::AnalysisResult& a,
                     (fs >= 0 && fs <= 4) ? (raduk::core::FocusState)fs : raduk::core::FocusState::NoReference);
 }
 
-void PreviewRenderer::DrawTempPanel(float x, float y, float w, float h) {
-    FillPanelBg(x, y, w, h);
-
-    // Drawing shared with the stand-alone temperature window
-    // (TemperatureDraw.h). The 2 degree minimum span lives there, and
-    // has to behave identically in both or the two displays disagree
-    // about whether the temperature is doing anything.
-    const float PAD    = 6.0f;
-    const float LABELH = 18.0f;
-
-    temperature::Brushes br;
-    br.cam = m_greenBrush;
-    br.foc = m_amberBrush;
-    br.dim = m_dimBrush;
-
-    // The overlay's own 120-sample history, converted for the shared
-    // painter. Small enough that copying it per frame costs nothing.
-    temperature::Sample flat[TEMP_HISTORY];
-    const int n = (int)m_tempHistory.size();
-    for (int i = 0; i < n; i++)
-        flat[i] = { m_tempHistory[i].camC, m_tempHistory[i].focC };
-
-    temperature::Draw(m_renderTarget, m_hudFont, br, flat, n, TEMP_HISTORY,
-                      m_tempCamC, m_tempFocC,
-                      x + PAD, y + PAD, w - PAD * 2.0f, h - PAD * 2.0f,
-                      LABELH, 1.0f);
-}
-
-// ── Phase 174.7: the Focus and temperature window, in four lines ──
+// ── Phase 174.10: the focus figures and the temperature chart, one readout ──
 //
-// Top left, in the band the side panels never reach (they stop at
-// y=100). The direction rose lives there too when a solve or a jog
-// calibration exists, from y=32, with its warning beside it; the block
-// then starts to the right of both. The right edge stays clear of the
-// zoom, reticle, clip and RGB labels (px+pw-160 and beyond down to
-// y=88). A line too long for the room drops to its short form, and the
-// block is not drawn at all where even that does not fit.
+// The owner, 2026-12-15, with screenshots of the top-left focus figures and
+// the small CAM/FOC chart: "combine these two UI elements into one readout in
+// the lower right. Use the design from the lower right with the different
+// colors for the different lines. Use the graphing. Bring in all of the
+// telemetry that was added in." And the whole lower-right corner, the empty
+// sky beside and below the old chart, is the panel's to use.
+//
+// core/FocusHud.h builds it (BuildPanel, PanelLines) from the Focus and
+// temperature window's own history; this lays it out and draws it. Widths
+// are measured here when the data changes, not every frame.
 void PreviewRenderer::SetFocusHud(raduk::core::focushud::Readout r) {
     m_focusHud = std::move(r);
-    m_focusHudW.clear();
+    PanelWidths pw;
     auto widthOf = [&](const std::wstring& t) -> float {
+        if (t.empty()) return 0.0f;
         if (!m_dwriteFactory || !m_hudFont) return 4000.0f;
         IDWriteTextLayout* lay = nullptr;
         if (FAILED(m_dwriteFactory->CreateTextLayout(t.c_str(), (UINT32)t.size(), m_hudFont,
@@ -1489,115 +1480,227 @@ void PreviewRenderer::SetFocusHud(raduk::core::focushud::Readout r) {
         lay->Release();
         return tm.widthIncludingTrailingWhitespace;
     };
-    for (const auto& l : m_focusHud.lines)
-        m_focusHudW.push_back({ widthOf(l.text), widthOf(l.shortText) });
+    const auto& p = m_focusHud.panel;
+    for (const auto& l : p.lines) pw.lines.push_back({ widthOf(l.text), widthOf(l.shortText) });
+    const raduk::core::focushud::Lane* lanes[3] = { &p.focus, &p.temp, &p.air };
+    for (int i = 0; i < 3; ++i) {
+        for (const auto& s : lanes[i]->series)
+            pw.keys[i].push_back({ widthOf(s.key + L" " + s.now), widthOf(s.key) });
+        pw.range[i] = widthOf(lanes[i]->range);
+    }
+    if (p.spanMs > 0) {
+        pw.spanText = raduk::core::focushud::SpanText(p.spanMs);
+        pw.span = widthOf(pw.spanText);
+    }
+    m_panelW = std::move(pw);
 }
 
-void PreviewRenderer::DrawFocusHud(float px, float pw, float ph) {
-    if (!m_renderTarget || !m_hudFont || !m_dwriteFactory || m_focusHud.lines.empty()) return;
-    const float ROW = 18.0f, PAD = 6.0f, TOP = 8.0f;
-    const float n = (float)m_focusHud.lines.size();
-    if (ph < TOP + n * ROW + 2 * PAD + 120.0f) return;
-
-    // Where the rose is, by the same gates DrawDirectionRose uses.
-    float left = px + 8.0f;
-    if (m_roseOn) {
-        const raduk::sky::DirectionRose rose = BuildRose();
-        const bool any = rose.skyNorth.valid || rose.skyEast.valid ||
-                         rose.jogEast.valid  || rose.jogNorth.valid;
-        const float BOX = 26.0f * 2.0f + 22.0f;
-        if (any && pw >= BOX + 220.0f && ph >= 32.0f + BOX + 20.0f)
-            left += BOX + (pw >= BOX + 150.0f + 220.0f ? 154.0f : 8.0f);
+namespace {
+// A line between two points, drawn in dashes or dots by walking it, so the
+// pattern carries on across the many short segments a trace is made of
+// (a stroke style restarts on every segment, which on a two-pixel segment
+// draws as solid).
+struct Dasher {
+    float on = 0, off = 0, phase = 0;   // on == 0: solid
+    void Line(ID2D1RenderTarget* rt, D2D1_POINT_2F a, D2D1_POINT_2F b,
+              ID2D1Brush* br, float width) {
+        if (on <= 0.0f) { rt->DrawLine(a, b, br, width); return; }
+        const float dx = b.x - a.x, dy = b.y - a.y;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (len <= 0.0f) return;
+        const float period = on + off;
+        float t = 0.0f;
+        while (t < len) {
+            const float inPeriod = std::fmod(phase + t, period);
+            const bool drawing = inPeriod < on;
+            const float step = (std::min)(len - t, drawing ? on - inPeriod : period - inPeriod);
+            if (drawing) {
+                const float f0 = t / len, f1 = (t + step) / len;
+                rt->DrawLine(D2D1::Point2F(a.x + dx * f0, a.y + dy * f0),
+                             D2D1::Point2F(a.x + dx * f1, a.y + dy * f1), br, width);
+            }
+            t += (std::max)(step, 0.01f);
+        }
+        phase = std::fmod(phase + len, period);
     }
-    const float right = px + pw - 170.0f;
-    const float avail = right - left - 2 * PAD;
-    if (avail < 180.0f) return;
+};
+}  // namespace
 
-    if (m_focusHudW.size() != m_focusHud.lines.size()) return;
-    struct Pick { const std::wstring* t; ID2D1SolidColorBrush* br; };
-    std::vector<Pick> rows;
-    float w = 0.0f;
-    for (size_t i = 0; i < m_focusHud.lines.size(); ++i) {
-        const auto& l = m_focusHud.lines[i];
+void PreviewRenderer::DrawTelemetryPanel(float right, float bottom, float w, float topLimit) {
+    namespace fh = raduk::core::focushud;
+    if (!m_renderTarget || !m_hudFont) return;
+    const fh::Panel& p = m_focusHud.panel;
+    const float PAD = 8.0f, ROW = 18.0f, KEYROW = 20.0f, GAP = 6.0f;
+    const float x = right - w;
+    const float lw = w - 2.0f * PAD;
+
+    // Nothing collected yet: say so, in the old chart's place and size.
+    if (!p.Any()) {
+        const float h = ROW + 2.0f * PAD, bw = (std::min)(w, 268.0f);
+        FillPanelBg(right - bw, bottom - h, bw, h);
+        if (m_dimBrush) {
+            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            m_renderTarget->DrawText(L"TEMP  collecting...", 19, m_hudFont,
+                                     D2D1::RectF(right - bw + PAD, bottom - h + PAD, right - PAD, bottom - PAD),
+                                     m_dimBrush);
+        }
+        m_tempRect = D2D1::RectF(right - bw, bottom - h, right, bottom);
+        return;
+    }
+
+    // What there is, in the order it is dropped when the corner is short:
+    // the AIR lane first, then the text lines from the bottom up, then the
+    // FOCUS lane. The TEMP lane, the old chart, goes last.
+    struct LaneSlot { const fh::Lane* lane; int idx; float plotH; bool on; };
+    LaneSlot lanes[3] = {
+        { &p.focus, 0, 56.0f, p.focus.Valid() },
+        { &p.temp,  1, 64.0f, p.temp.Valid()  },
+        { &p.air,   2, 40.0f, p.air.Valid()   },
+    };
+    size_t nLines = (m_panelW.lines.size() == p.lines.size()) ? p.lines.size() : 0;
+    // The time axis rides on the first line's row when there is room, else
+    // has its own row above the plots.
+    auto spanOwnRow = [&]() -> bool {
+        if (m_panelW.span <= 0.0f) return false;
+        if (nLines == 0) return true;
+        const float first = (std::min)(m_panelW.lines[0].first, m_panelW.lines[0].second);
+        return first + 16.0f + m_panelW.span > lw;
+    };
+    auto height = [&]() -> float {
+        float h = 2.0f * PAD + (float)nLines * ROW + (spanOwnRow() ? ROW : 0.0f);
+        bool any = false;
+        for (const auto& l : lanes)
+            if (l.on) { h += (any ? GAP : (nLines || spanOwnRow() ? GAP * 0.5f : 0.0f)) + l.plotH + KEYROW; any = true; }
+        return h;
+    };
+    const float avail = bottom - topLimit;
+    if (lanes[2].on && height() > avail) lanes[2].on = false;
+    while (nLines > 0 && height() > avail) --nLines;
+    if (lanes[0].on && height() > avail) lanes[0].on = false;
+    if (lanes[1].on && height() > avail) lanes[1].plotH = (std::max)(30.0f, lanes[1].plotH - (height() - avail));
+    if (height() > avail) return;
+
+    const float h = height();
+    const float y0 = bottom - h;
+    FillPanelBg(x, y0, w, h);
+    m_tempRect = D2D1::RectF(x, y0, right, bottom);
+
+    ID2D1SolidColorBrush* dim = m_dimBrush ? m_dimBrush : m_textBrush;
+    float y = y0 + PAD;
+    const float lx = x + PAD;
+
+    // The text lines, each in its tone; the short form when the long one
+    // does not fit.
+    m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+    for (size_t i = 0; i < nLines; ++i) {
+        const fh::Line& l = p.lines[i];
         ID2D1SolidColorBrush* br = m_textBrush;
         switch (l.tone) {
-            case raduk::core::focushud::Tone::Accent: br = m_accentBrush; break;
-            case raduk::core::focushud::Tone::Warn:   br = m_amberBrush;  break;
-            case raduk::core::focushud::Tone::Dim:    br = m_dimBrush;    break;
+            case fh::Tone::Accent: br = m_accentBrush; break;
+            case fh::Tone::Warn:   br = m_amberBrush;  break;
+            case fh::Tone::Dim:    br = m_dimBrush;    break;
             default: break;
         }
         if (!br) br = m_textBrush;
-        float lw = m_focusHudW[i].first;
-        const std::wstring* t = &l.text;
-        if (lw > avail) { t = &l.shortText; lw = m_focusHudW[i].second; }
-        if (lw > avail) continue;
-        rows.push_back({ t, br });
-        w = (std::max)(w, lw);
-    }
-    if (rows.empty()) return;
-
-    // Phase 174.8: the window's FOCUS line under the lines, when there is
-    // room for it. It must stay above the left side panel at its lowest
-    // (DrawSidePanels: ph - 108 - 104) and is the first thing to go in a
-    // short or narrow view; the four lines stay.
-    const auto& g = m_focusHud.graph;
-    // CAP is the caption's whole line, descenders included: at 15 the plot's
-    // top edge ran through "focus, last 19 min" (the owner's screenshot,
-    // 2026-12-14).
-    const float CAP = 20.0f, GH = 56.0f, GAP = 6.0f, LBL = 54.0f;
-    const float textBottom = TOP + (float)rows.size() * ROW + 2 * PAD;
-    const float gw = (std::min)((std::max)(w, 300.0f), avail);
-    const bool graphOn = g.Valid() && m_barFont && gw >= 200.0f &&
-                         textBottom + GAP + CAP + GH + 8.0f <= ph - 108.0f - 104.0f;
-    const float panelW = graphOn ? (std::max)(w, gw) : w;
-    const float h = graphOn ? textBottom - TOP + GAP + CAP + GH : textBottom - TOP;
-    FillPanelBg(left, TOP, panelW + 2 * PAD, h);
-    m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-    float y = TOP + PAD;
-    for (const auto& r : rows) {
-        m_renderTarget->DrawText(r.t->c_str(), (UINT32)r.t->size(), m_hudFont,
-                                 D2D1::RectF(left + PAD, y, left + PAD + w + 4.0f, y + ROW), r.br);
+        float room = lw - ((i == 0 && !spanOwnRow() && m_panelW.span > 0.0f) ? m_panelW.span + 16.0f : 0.0f);
+        const std::wstring& t = m_panelW.lines[i].first <= room ? l.text : l.shortText;
+        m_renderTarget->DrawText(t.c_str(), (UINT32)t.size(), m_hudFont,
+                                 D2D1::RectF(lx, y, lx + room, y + ROW), br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        if (i == 0 && !spanOwnRow() && m_panelW.span > 0.0f) {
+            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+            m_renderTarget->DrawText(m_panelW.spanText.c_str(), (UINT32)m_panelW.spanText.size(), m_hudFont,
+                                     D2D1::RectF(lx, y, lx + lw, y + ROW), dim);
+            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        }
         y += ROW;
     }
-    if (!graphOn) return;
-
-    ID2D1SolidColorBrush* dim = m_dimBrush ? m_dimBrush : m_textBrush;
-    ID2D1SolidColorBrush* acc = m_accentBrush ? m_accentBrush : m_textBrush;
-    ID2D1SolidColorBrush* amb = m_amberBrush ? m_amberBrush : m_textBrush;
-    m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-    const float x0 = left + PAD;
-    float gy = textBottom - PAD + GAP;
-    const std::wstring cap = L"focus, " + raduk::core::focushud::SpanText(g.spanMs);
-    m_renderTarget->DrawText(cap.c_str(), (UINT32)cap.size(), m_barFont,
-                             D2D1::RectF(x0, gy, x0 + gw, gy + CAP), dim, D2D1_DRAW_TEXT_OPTIONS_CLIP);
-    gy += CAP;
-    // The range, as the window's lane gives it, beside the plot.
-    wchar_t b[32];
-    m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-    swprintf(b, 32, L"%.0f", g.hi);
-    m_renderTarget->DrawText(b, (UINT32)wcslen(b), m_barFont, D2D1::RectF(x0, gy + 1.0f, x0 + LBL - 6.0f, gy + 19.0f), dim);
-    swprintf(b, 32, L"%.0f", g.lo);
-    m_renderTarget->DrawText(b, (UINT32)wcslen(b), m_barFont, D2D1::RectF(x0, gy + GH - 18.0f, x0 + LBL - 6.0f, gy + GH), dim);
-    m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-
-    const float lx = x0 + LBL, lw = gw - LBL;
-    m_renderTarget->DrawRectangle(D2D1::RectF(lx, gy, lx + lw, gy + GH), dim, 1.0f);
-    auto X = [&](float f) { return lx + f * lw; };
-    auto Y = [&](float f) { return gy + GH - 2.0f - f * (GH - 4.0f); };
-    // Marks first, so the line reads over them: AF in the signal colour,
-    // a run not trusted in amber, a keeper move dim.
-    for (const auto& m : g.marks) {
-        ID2D1SolidColorBrush* mb = m.tone == raduk::core::focushud::MarkTone::AfGood ? acc
-                                 : m.tone == raduk::core::focushud::MarkTone::AfPoor ? amb : dim;
-        m_renderTarget->DrawLine(D2D1::Point2F(X(m.x), gy + 1.0f), D2D1::Point2F(X(m.x), gy + GH - 1.0f), mb, 1.0f);
+    if (spanOwnRow()) {
+        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+        m_renderTarget->DrawText(m_panelW.spanText.c_str(), (UINT32)m_panelW.spanText.size(), m_hudFont,
+                                 D2D1::RectF(lx, y, lx + lw, y + ROW), dim);
+        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        y += ROW;
     }
-    bool have = false;
-    D2D1_POINT_2F prev = {};
-    for (size_t i = 0; i < g.x.size() && i < g.y.size(); ++i) {
-        if (!std::isfinite(g.y[i])) { have = false; continue; }
-        const D2D1_POINT_2F p = D2D1::Point2F(X(g.x[i]), Y(g.y[i]));
-        if (have) m_renderTarget->DrawLine(prev, p, acc, 2.0f);
-        prev = p; have = true;
+
+    // The lanes: a framed plot over a key row, the old chart's design.
+    bool first = true;
+    for (const auto& slot : lanes) {
+        if (!slot.on) continue;
+        y += first ? ((nLines || spanOwnRow()) ? GAP * 0.5f : 0.0f) : GAP;
+        first = false;
+        const fh::Lane& lane = *slot.lane;
+        const float py = y, ph = slot.plotH;
+        m_renderTarget->DrawRectangle(D2D1::RectF(lx, py, lx + lw, py + ph), dim, 0.5f);
+        auto X = [&](float f) { return lx + f * lw; };
+        auto Y = [&](float f) { return py + ph - 2.0f - f * (ph - 4.0f); };
+
+        // The marks first, so the lines read over them: AF in the signal
+        // colour, a run not trusted in amber, a keeper move dim.
+        for (const auto& m : p.marks) {
+            ID2D1SolidColorBrush* mb = m.tone == fh::MarkTone::AfGood ? m_accentBrush
+                                     : m.tone == fh::MarkTone::AfPoor ? m_amberBrush : m_dimBrush;
+            if (!mb) mb = dim;
+            m_renderTarget->DrawLine(D2D1::Point2F(X(m.x), py + 1.0f), D2D1::Point2F(X(m.x), py + ph - 1.0f), mb, 1.0f);
+        }
+
+        // Back to front, so the first key's line is on top.
+        for (size_t si = lane.series.size(); si-- > 0;) {
+            const fh::Series& s = lane.series[si];
+            if (!m_seriesBrush) break;
+            const D2D1_COLOR_F c = Theme::NVf(D2D1::ColorF(((s.rgb >> 16) & 0xFF) / 255.0f,
+                                                           ((s.rgb >> 8) & 0xFF) / 255.0f,
+                                                           (s.rgb & 0xFF) / 255.0f, 0.95f));
+            m_seriesBrush->SetColor(c);
+            Dasher d;
+            if (s.stroke == fh::Stroke::Dash) { d.on = 6.0f; d.off = 4.0f; }
+            if (s.stroke == fh::Stroke::Dot)  { d.on = 2.0f; d.off = 3.0f; }
+            bool have = false;
+            D2D1_POINT_2F prev = {};
+            for (size_t i = 0; i < s.y.size() && i < p.x.size(); ++i) {
+                if (!std::isfinite(s.y[i])) { have = false; continue; }
+                const D2D1_POINT_2F pt = D2D1::Point2F(X(p.x[i]), Y(s.y[i]));
+                if (have) d.Line(m_renderTarget, prev, pt, m_seriesBrush, s.width);
+                prev = pt; have = true;
+            }
+        }
+
+        // The key row: the range dim at the left; each line's key and its
+        // reading in that line's own colour at the right. Without the
+        // readings if they do not fit, without the range after that.
+        const float ky = py + ph + 1.0f;
+        const auto& kw = m_panelW.keys[slot.idx];
+        const float SEP = 14.0f;
+        if (kw.size() == lane.series.size()) {
+            auto total = [&](bool withNow) {
+                float t = 0.0f;
+                for (size_t i = 0; i < kw.size(); ++i) t += (withNow ? kw[i].first : kw[i].second) + (i ? SEP : 0.0f);
+                return t;
+            };
+            const float rangeW = m_panelW.range[slot.idx];
+            bool withNow = true, withRange = rangeW > 0.0f;
+            if (total(true) + (withRange ? rangeW + SEP : 0.0f) > lw) withNow = false;
+            if (total(withNow) + (withRange ? rangeW + SEP : 0.0f) > lw) withRange = false;
+            if (withRange) {
+                m_renderTarget->DrawText(lane.range.c_str(), (UINT32)lane.range.size(), m_hudFont,
+                                         D2D1::RectF(lx, ky, lx + rangeW + 4.0f, ky + ROW), dim);
+            }
+            float kx = lx + lw - total(withNow);
+            for (size_t i = 0; i < lane.series.size(); ++i) {
+                const fh::Series& s = lane.series[i];
+                const std::wstring t = withNow ? s.key + L" " + s.now : s.key;
+                const float tw = withNow ? kw[i].first : kw[i].second;
+                if (m_seriesBrush) {
+                    m_seriesBrush->SetColor(Theme::NVf(D2D1::ColorF(((s.rgb >> 16) & 0xFF) / 255.0f,
+                                                                    ((s.rgb >> 8) & 0xFF) / 255.0f,
+                                                                    (s.rgb & 0xFF) / 255.0f, 1.0f)));
+                    m_renderTarget->DrawText(t.c_str(), (UINT32)t.size(), m_hudFont,
+                                             D2D1::RectF(kx, ky, kx + tw + 4.0f, ky + ROW), m_seriesBrush,
+                                             D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                }
+                kx += tw + SEP;
+            }
+        }
+        y = py + ph + KEYROW;
     }
 }
 

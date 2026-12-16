@@ -2020,7 +2020,8 @@ the bench already showed, so the night only has to confirm it. The plan is
     (`F11`). (4) `U` hides it. If anything overlaps or reads wrong,
     send a screenshot.
 106. **The focus line under the top-left figures** (phase 174.8, added
-    2026-12-14, not yet seen on the gear). With the camera running for
+    2026-12-14, not yet seen on the gear; superseded 2026-12-15 by item
+    124, which moved the figures and this line into the lower right). With the camera running for
     half an hour or more and at least one autofocus run: (1) the small
     line under the four focus lines has the same shape as the FOCUS lane
     in `Shift+T`, with a tick where each run was, amber for one not
@@ -2231,3 +2232,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     `PackageRename=0`, record once: the plain name stays and the sidecar
     says `Renamed=no` with the WinJUPOS name in it. Send the log and one
     sidecar.
+124. **One focus and temperature panel in the lower right** (phase
+    174.10, added 2026-12-15, built on the bench; indoors with the camera
+    and focuser connected, no sky needed, weather on if you have it). (1)
+    The top left no longer shows the focus lines, and the lower right
+    shows one panel where the small CAM/FOC chart was: the AF and since-AF
+    lines and the trend with Tube-air at the top, then the focus,
+    temperature and humidity plots. (2) Each line has its own colour and
+    its key under its plot names it with a reading that matches the status
+    bar and `Shift+T` (FOC, CAM, AIR in the unit chosen in Settings). (3)
+    Switch Settings to °C and back: the temperature range and readings
+    follow at once. (4) It covers neither the histogram nor the FRAMES line
+    at your usual window size and in full screen (`F11`); in a smaller
+    window it gives up the humidity plot first. (5) Night vision turns it
+    red and the dew point and cloud lines stay dashed. (6) `U` hides it.
+    Send a screenshot either way.
