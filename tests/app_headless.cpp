@@ -14,6 +14,7 @@
 //    app_headless sdkerror   a camera stuck on SDK errors backs off, then re-opens
 //    app_headless stop       stopping at a 5 s exposure returns within 250 ms
 //    app_headless workers    the window's side jobs are joined at close
+//    app_headless watchdog   a mount is stopped once the window stops beating
 //
 //  Real time for now (about a minute a group): the core's clock reaches
 //  each subsystem as its controller is extracted (153.1 on), and the run
@@ -27,6 +28,7 @@
 // depend on it and come in through run-tests.ps1's Sources.
 #include "core/CaptureThread.cpp"
 #include "core/WorkerSet.h"
+#include "core/HeartbeatWatchdog.h"
 #include "core/FrameAnalyzer.cpp"
 #include "core/CentroidTracker.cpp"
 
@@ -428,6 +430,50 @@ static void GroupWorkers() {
           std::to_string(finished.load()) + " of 51");
 }
 
+// Debt S2: the ASCOM path's heartbeat watchdog (core/HeartbeatWatchdog.h).
+// The rule first, then the thread with short times: no fire before the
+// first beat, one fire when beats stop, none while paused, and a second
+// fire only after beats came back and stopped again.
+static void GroupWatchdog() {
+    printf("watchdog: a mount is stopped once the window stops beating\n");
+    using V = HeartbeatWatchdog::Verdict;
+    Check(HeartbeatWatchdog::Decide(0, 99999, 8000, false, false) == V::Quiet, "not armed before the first beat");
+    Check(HeartbeatWatchdog::Decide(1000, 9000, 8000, false, false) == V::Quiet, "8 s exactly is not stale");
+    Check(HeartbeatWatchdog::Decide(1000, 9001, 8000, false, false) == V::Fire, "past 8 s fires");
+    Check(HeartbeatWatchdog::Decide(1000, 20000, 8000, false, true) == V::Quiet, "fires once, not every look");
+    Check(HeartbeatWatchdog::Decide(1000, 20000, 8000, true, false) == V::Quiet, "a pause holds it");
+    Check(HeartbeatWatchdog::Decide(19000, 20000, 8000, false, true) == V::Restored, "beats back resets it");
+
+    std::atomic<int> fires{0};
+    std::atomic<long long> stale{0};
+    HeartbeatWatchdog wd;
+    wd.Start([&](long long ms) { stale.store(ms); fires++; }, 200, 20);
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    Check(fires.load() == 0, "no fire while never beaten");
+    for (int i = 0; i < 20; ++i) { wd.Beat(); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+    Check(fires.load() == 0 && !wd.Fired(), "no fire while beating");
+    std::this_thread::sleep_for(std::chrono::milliseconds(600));
+    Check(fires.load() == 1 && wd.Fired(), "one fire once the beats stop",
+          std::to_string(fires.load()) + " fires");
+    Check(stale.load() > 200 && stale.load() < 600, "it says how long the beats were missing",
+          std::to_string(stale.load()) + " ms");
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    Check(fires.load() == 1, "still one fire while stale");
+    wd.Beat();
+    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+    Check(!wd.Fired(), "beats back reset it");
+    wd.Pause();
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+    Check(fires.load() == 1, "no fire while paused");
+    wd.Resume();
+    std::this_thread::sleep_for(std::chrono::milliseconds(600));
+    Check(fires.load() == 2, "a second stall fires again", std::to_string(fires.load()) + " fires");
+    const auto t0 = std::chrono::steady_clock::now();
+    wd.Stop();
+    const double stopMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    Check(!wd.Running() && stopMs < 100, "it stops at once", std::to_string((int)stopMs) + " ms");
+}
+
 int main(int argc, char** argv) {
     _putenv("RADUK_EMU_NEXSTAR=1");
     const std::string g = argc > 1 ? argv[1] : "all";
@@ -440,7 +486,8 @@ int main(int argc, char** argv) {
     if (g == "all" || g == "sdkerror") { GroupSdkError(); ran = true; }
     if (g == "all" || g == "stop")    { GroupStop();    ran = true; }
     if (g == "all" || g == "workers") { GroupWorkers(); ran = true; }
-    if (!ran) { printf("unknown group '%s': connect, focus, record, sink, sdkerror, stop, workers or all\n", g.c_str()); return 2; }
+    if (g == "all" || g == "watchdog") { GroupWatchdog(); ran = true; }
+    if (!ran) { printf("unknown group '%s': connect, focus, record, sink, sdkerror, stop, workers, watchdog or all\n", g.c_str()); return 2; }
     if (g_fail) { printf("app_headless: %d FAILED\n", g_fail); return 1; }
     printf("app_headless: all passed\n");
     return 0;
