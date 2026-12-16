@@ -18,6 +18,18 @@
 //   mount.GetRADec(ra, dec);
 //   mount.PulseGuide(GuideDirection::West, 200); // 200ms west
 //   mount.Disconnect();
+//
+// SAFETY (debt S2, 2026-12-15): this path had no watchdog and no stop
+// at a crash. Now the window's Heartbeat() feeds a HeartbeatWatchdog;
+// when it stops for 8 s while a jog or a GoTo this app started is in
+// flight, both axes are stopped, the GoTo is aborted, and a latched
+// move lock refuses GoTo, jog and guide pulse until the app's STOP
+// lifts it (as NexStarMount, debt S5). Stops are never refused. With
+// nothing of this app's moving, a stall is only logged: the window
+// also stops beating while a message box waits for an answer (the Sun
+// guard's and the cord wrap's ask before a GoTo), and CPWI may be
+// slewing on its own. EmergencyStopFromCrash sends the same stops from the crash
+// handler without waiting for ever on this class's lock.
 // ============================================================
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -35,10 +47,15 @@
 #include <vector>
 #include <algorithm>
 #include <mutex>
+#include <atomic>
 #include "IMount.h"
 #include "RigConfig.h"
 #include "CoreLog.h"
 #include "NexStarPassthrough.h"
+#include "HeartbeatWatchdog.h"   // debt S2
+#include "MountLink.h"           // debt S2: MoveLock
+#include <thread>
+#include <chrono>
 
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "oleaut32.lib")
@@ -59,6 +76,16 @@ public:
     // CPWI must be running AND connected to mount before calling this.
     bool Connect(const std::string& progID, int /*baudRate*/ = 9600) override {
         if (m_dispatch) return true; // already connected
+        if (!ConnectDriver(progID)) return false;
+        // Debt S2: armed only once the window beats (first Heartbeat).
+        m_moveLock.Clear();
+        m_refusalLogged.store(false);
+        m_watchdog.Start([this](long long staleMs) { OnWatchdogFired(staleMs); });
+        return true;
+    }
+
+private:
+    bool ConnectDriver(const std::string& progID) {
 
         // ASCOM drivers are EXE local servers — they require MTA, not STA.
         // COINIT_APARTMENTTHREADED causes marshal failures with EXE-based drivers.
@@ -158,7 +185,9 @@ public:
         return true;
     }
 
+public:
     void Disconnect() override {
+        m_watchdog.Stop();   // debt S2: before the dispatch goes
         if (!m_dispatch) return;
         SetBool(L"Connected", false);
         m_dispatch->Release();
@@ -176,6 +205,41 @@ public:
     // Returns true if connected to a simulator rather than real hardware.
     // Used to auto-fallback to NexStar direct when Device Hub is misconfigured.
     bool IsSimulator() const { return m_isSimulator; }
+
+    // ── SAFETY (debt S2) ───────────────────────────────────────
+    void Heartbeat() override { m_watchdog.Beat(); }
+    void WatchdogPause()  { m_watchdog.Pause(); }
+    void WatchdogResume() { m_watchdog.Resume(); }
+    bool WatchdogFired() const { return m_watchdog.Fired(); }
+
+    std::string MoveLockReason() const override { return m_moveLock.Why(); }
+    bool ClearMoveLock() override {
+        if (!m_moveLock.Locked()) return true;
+        if (m_watchdog.Fired()) {
+            raduk::core::CoreLog("[ASCOMMount] Move lock kept: the watchdog has not reset\n");
+            return false;
+        }
+        m_moveLock.Clear();
+        m_refusalLogged.store(false);
+        raduk::core::CoreLog("[ASCOMMount] Move lock lifted by STOP\n");
+        return true;
+    }
+
+    // From the crash handler and atexit. The crashed thread may hold
+    // m_mutex, so wait at most a second for it, then send anyway.
+    // UNVERIFIED(item 117): a crash or a frozen window on the CPWI path stops a jog and a GoTo
+    void EmergencyStopFromCrash() override {
+        if (!m_dispatch || !m_connected) return;
+        bool held = false;
+        for (int i = 0; i < 100 && !held; ++i) {
+            held = m_mutex.try_lock();
+            if (!held) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        SendStopsLocked();
+        if (held) m_mutex.unlock();
+        raduk::core::CoreLog("[ASCOMMount] Emergency stop (crash path) sent%s\n",
+                             held ? "" : " WITHOUT the driver lock");
+    }
 
     // ── Position readout ───────────────────────────────────────
     bool GetRADec(double& raHours, double& decDegrees) override {
@@ -203,6 +267,7 @@ public:
     // ── GoTo ───────────────────────────────────────────────────
     bool GoToRADec(double raHours, double decDegrees) override {
         if (!m_dispatch) return false;
+        if (!MoveAllowed("GoTo")) return false;   // debt S2
         std::lock_guard<std::mutex> lk(m_mutex);
         // Ensure tracking before slew, at whatever rate was last
         // asked for. Phase 97: this used to write the literal 0 --
@@ -223,6 +288,7 @@ public:
         HRESULT hr = m_dispatch->Invoke(did, IID_NULL, LOCALE_USER_DEFAULT,
                                          DISPATCH_METHOD, &dp, &result, nullptr, nullptr);
         VariantClear(&result);
+        if (SUCCEEDED(hr)) m_gotoInFlight.store(true);   // debt S2
         return SUCCEEDED(hr);
     }
 
@@ -230,7 +296,7 @@ public:
         if (!m_dispatch) return false;
         std::lock_guard<std::mutex> lk(m_mutex);
         bool v = false;
-        GetBool(L"Slewing", v);
+        if (GetBool(L"Slewing", v) && !v) m_gotoInFlight.store(false);   // debt S2
         return v;
     }
 
@@ -238,6 +304,7 @@ public:
         if (!m_dispatch) return;
         std::lock_guard<std::mutex> lk(m_mutex);
         InvokeMethod(L"AbortSlew");
+        m_gotoInFlight.store(false);   // debt S2
     }
 
     // ── Tracking ───────────────────────────────────────────────
@@ -302,14 +369,18 @@ public:
     // ── Jog slewing ────────────────────────────────────────────
     bool SlewFixed(int axis, int direction, int rate) override {
         if (!m_dispatch) return false;
+        if (rate != 0 && !MoveAllowed("Jog")) return false;   // debt S2; a stop always goes
         std::lock_guard<std::mutex> lk(m_mutex);
-        return SlewAxisLocked(axis, direction, rate);
+        const bool ok = SlewAxisLocked(axis, direction, rate);
+        if (axis == 0 || axis == 1) m_jogging[axis].store(ok && rate != 0);   // debt S2
+        return ok;
     }
 
     void StopSlew(int axis) override {
         if (!m_dispatch) return;
         std::lock_guard<std::mutex> lk(m_mutex);
         SlewAxisLocked(axis, 0, 0);
+        if (axis == 0 || axis == 1) m_jogging[axis].store(false);   // debt S2
     }
 
     // ── Sync ───────────────────────────────────────────────────
@@ -345,6 +416,7 @@ public:
     // ASCOM GuideDirections: 0=North, 1=South, 2=East, 3=West
     bool PulseGuide(GuideDirection dir, int durationMs) override {
         if (!m_dispatch) return false;
+        if (!MoveAllowed("Guide pulse")) return false;   // debt S2
         std::lock_guard<std::mutex> lk(m_mutex);
 
         DISPID did = GetDispId(L"PulseGuide");
@@ -825,6 +897,64 @@ private:
         return true;
     }
 
+    // ── SAFETY helpers (debt S2) ───────────────────────────────
+    bool MoveAllowed(const char* what) {
+        if (!m_moveLock.Locked()) return true;
+        if (!m_refusalLogged.exchange(true))
+            raduk::core::CoreLog("[ASCOMMount] %s refused: moves are locked (%s)\n",
+                                 what, m_moveLock.Why().c_str());
+        return false;
+    }
+
+    // Both axes to rate 0, then abort any GoTo. With m_mutex held (or
+    // abandoned by the crash path).
+    void SendStopsLocked() {
+        SlewAxisLocked(0, 0, 0);
+        SlewAxisLocked(1, 0, 0);
+        InvokeMethod(L"AbortSlew");
+    }
+
+    // On the watchdog's own thread: COM needs the MTA there too.
+    void OnWatchdogFired(long long staleMs) {
+        const bool jog = m_jogging[0].load() || m_jogging[1].load();
+        if (!jog && !m_gotoInFlight.load()) {
+            raduk::core::CoreLog("[ASCOMMount] Watchdog: no heartbeat for %lldms, but nothing this app "
+                                 "started is moving; mount left alone\n", staleMs);
+            return;
+        }
+        const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        bool held = false;
+        for (int i = 0; i < 100 && !held; ++i) {
+            held = m_mutex.try_lock();
+            if (!held) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        // A GoTo the app started but never saw end: ask the driver. Only a
+        // clear "not slewing" leaves it alone; no answer counts as moving.
+        bool moving = jog;
+        if (!moving && m_dispatch) {
+            bool slewing = true;
+            if (held && GetBool(L"Slewing", slewing) && !slewing) m_gotoInFlight.store(false);
+            else moving = true;
+        }
+        if (moving) {
+            raduk::core::CoreLog("[ASCOMMount] *** WATCHDOG FIRED - heartbeat lost for %lldms during a %s ***\n",
+                                 staleMs, jog ? "jog" : "GoTo");
+            char why[96];
+            std::snprintf(why, sizeof(why), "the app stopped responding for %.1f s and the "
+                          "watchdog stopped the mount", (double)staleMs / 1000.0);
+            if (m_moveLock.Latch(why)) m_refusalLogged.store(false);
+            if (m_dispatch) SendStopsLocked();
+            m_jogging[0].store(false); m_jogging[1].store(false); m_gotoInFlight.store(false);
+            raduk::core::CoreLog("[ASCOMMount] Watchdog stopped both axes and aborted the GoTo%s\n",
+                                 held ? "" : " WITHOUT the driver lock");
+        } else {
+            raduk::core::CoreLog("[ASCOMMount] Watchdog: no heartbeat for %lldms; the GoTo had already "
+                                 "ended, mount left alone\n", staleMs);
+        }
+        if (held) m_mutex.unlock();
+        if (SUCCEEDED(co)) CoUninitialize();
+    }
+
     DISPID GetDispId(const wchar_t* name) {
         if (!m_dispatch) return DISPID_UNKNOWN;
         DISPID did = DISPID_UNKNOWN;
@@ -915,6 +1045,14 @@ private:
     bool         m_isSimulator    = false;
     std::string  m_progID;
     std::mutex   m_mutex;
+
+    // Debt S2. Disconnect stops the watchdog first, so its callback
+    // never runs once the dispatch is released.
+    HeartbeatWatchdog m_watchdog;
+    MoveLock          m_moveLock;
+    std::atomic<bool> m_refusalLogged{false};
+    std::atomic<bool> m_jogging[2] = {false, false};   // a jog this app started, per axis
+    std::atomic<bool> m_gotoInFlight{false};           // a GoTo this app started, not seen ended
 
     // Phase 97. Remembered, because GoToRADec writes TrackingRate too
     // and used to hard-code sidereal there -- so choosing lunar rate

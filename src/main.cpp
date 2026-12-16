@@ -310,11 +310,9 @@ static void Log(const char* fmt, ...) {
 // ── Global mount pointer for crash/exit emergency stop ────────
 // Set after mount connects, cleared on disconnect.
 // Used by CrashHandler and atexit to stop mount on fatal exit.
-#ifdef RADUK_EMULATOR
-static raduk::core::MountEmulator* g_mountForCrash = nullptr;
-#else
-static raduk::core::NexStarMount* g_mountForCrash = nullptr;
-#endif
+// Debt S2: any backend (EmergencyStopFromCrash is on IMount), so the
+// CPWI/ASCOM path is stopped at a crash too.
+static raduk::core::IMount* g_mountForCrash = nullptr;
 
 // ── What the telescope is on (2026-11-08) ─────────────────────
 // The info panel and the share caption each named the target their own
@@ -363,6 +361,18 @@ static void EmergencyStopOnExit() {
     if (g_mountForCrash && g_mountForCrash->IsConnected()) {
         printf("[SAFETY] atexit: sending emergency mount stop\n");
         g_mountForCrash->EmergencyStopFromCrash();   // debt S5: never waits for ever on a lock
+    }
+}
+
+// Once per process, not once per connect. atexit handlers accumulate,
+// and a mount can connect several times a session -- the standard only
+// guarantees 32 slots, and registering the same stop thirty times would
+// also run it thirty times. Debt S2: shared by the NexStar and ASCOM paths.
+static void ArmExitStop() {
+    static bool s_exitStopArmed = false;
+    if (!s_exitStopArmed) {
+        std::atexit(EmergencyStopOnExit);
+        s_exitStopArmed = true;
     }
 }
 
@@ -1527,6 +1537,12 @@ static int RunApp(bool useEmulator) {
                 // firmware (GetVersion here is a fixed 3.0), so only the
                 // driver is named.
                 logIdentity('M', {"ASCOM " + ascomProgId, "", "", ""});
+                // Debt S2: the CPWI path gets the crash stop and the
+                // heartbeat watchdog the NexStar path has always had.
+                g_mountForCrash = am;
+                ArmExitStop();
+                Log("[SAFETY] Heartbeat watchdog armed on the ASCOM path (timeout=%dms)\n",
+                    raduk::core::HeartbeatWatchdog::kDefaultTimeoutMs);
             } else {
                 if (am->IsSimulator())
                     Log("[INIT] ASCOM → simulator discovered, not named; ignoring. "
@@ -1562,16 +1578,7 @@ static int RunApp(bool useEmulator) {
                     logIdentity('M', mid);
                 }
                 g_mountForCrash = nm;
-                // Once per process, not once per connect. atexit
-                // handlers accumulate, and this lambda can now run
-                // several times a session -- the standard only
-                // guarantees 32 slots, and registering the same stop
-                // thirty times would also run it thirty times.
-                static bool s_exitStopArmed = false;
-                if (!s_exitStopArmed) {
-                    std::atexit(EmergencyStopOnExit);
-                    s_exitStopArmed = true;
-                }
+                ArmExitStop();
                 Log("[SAFETY] Heartbeat watchdog armed (timeout=%dms)\n",
                     raduk::core::NexStarMount::WATCHDOG_TIMEOUT_MS);
             } else {
