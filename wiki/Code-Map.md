@@ -52,6 +52,9 @@ local, wired with lambdas. Notable landmarks:
 | [`SessionLog.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SessionLog.h) | 201 | Dated session log, mutex-serialised |
 | [`core/CaptureWriter.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CaptureWriter.h) | 256 | Phase 106. What every format shares: pointing notes, wall-clock conversion, the quality sidecar |
 | [`core/FITSWriter.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FITSWriter.h) | 75 | Phase 106. One cube per run with a `FRAMES` table. Paired with `FITSWriter.cpp` |
+| [`core/AVIFormat.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AVIFormat.h) | 433 | Phase 147. Pure OpenDML AVI layout: every header, index and frame offset from the frame size, so writer and crash recovery build the same bytes |
+| [`core/AVIWriter.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AVIWriter.h) / `.cpp` | 88 / 160 | Phase 147. Uncompressed 8-bit Y800 AVI behind `ICaptureWriter`, counts patched live, journal for recovery |
+| [`core/TiffWriter.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/TiffWriter.h) | 307 | Phase 148.1. Pure baseline TIFF writer and bilinear debayer for TAKE TIFF |
 | [`core/FITSFormat.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FITSFormat.h) | 378 | Phase 106. FITS header and table encoding, pure so a test can read it back |
 
 See [Capture Pipeline](Capture-Pipeline), [Recording and SER Format](Recording-and-SER-Format).

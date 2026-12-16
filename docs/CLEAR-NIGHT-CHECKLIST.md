@@ -2247,7 +2247,34 @@ the bench already showed, so the night only has to confirm it. The plan is
     window it gives up the humidity plot first. (5) Night vision turns it
     red and the dew point and cloud lines stay dashed. (6) `U` hides it.
     Send a screenshot either way.
-125. **A real time server answers the clock check** (phase 141.1b, added
+125. **AVI recordings open in the stacking tools** (phase 147, added
+    2026-12-16, proven on the bench only; indoors, camera capped is fine
+    for steps 1 to 3). (1) With the camera at RAW8, set CAPTURE's Format
+    to AVI and record 30 seconds: the file ends in `.avi` and its frame
+    count in the log matches the status. (2) Open it in AutoStakkert, PIPP
+    and VirtualDub (or any player): each opens it, shows the right size
+    and frame count, and the Bayer pattern debayers to colour in
+    AutoStakkert. (3) Record 2 minutes at full sensor so the file passes
+    1 GB, and open it again in all three. (4) Set the camera to RAW16 with
+    AVI chosen: a warning shows at once, and RECORD says AVI holds 8-bit
+    and does not start. (5) Under the sky, record Jupiter as AVI and stack
+    it in AutoStakkert by hand, then with the app's [STACK] if it accepts
+    the file. Send the log and the AutoStakkert result.
+126. **TAKE TIFF saves a still, and greys out while recording** (phase
+    148.1, added 2026-12-16, proven on the bench only; indoors, no sky
+    needed for steps 1 to 4). (1) On the camera panel's tab 3, check the
+    STILL IMAGE (TIFF) section sits between CAPTURE and NOTES and nothing
+    is clipped. (2) With Data on RAW, press TAKE TIFF: a `_Still_..._RAW_`
+    `.tif` appears in the output folder within about a frame, and the
+    section shows its name. Open it in Siril or Photoshop: grey Bayer
+    mosaic at the camera's depth (16-bit files read as 16-bit). (3) Switch
+    Data to RGB and press again: the file is colour and the colours are
+    right (red planet stays red, not blue). (4) Press RECORD: TAKE TIFF and
+    the Data choice grey out at once and ignore clicks; press STOP and
+    they come back. (5) Under the sky, take a RAW TIFF of the Moon at 16
+    bit and check its description (File info in Photoshop, or `exiftool`)
+    shows the target, exposure, gain and UTC. Send the log and one file.
+127. **A real time server answers the clock check** (phase 141.1b, added
     2026-12-15, proven on the bench only against a stand-in server on the
     loopback; indoors, no sky needed, StarMachine on its usual network).
     Start the hardware build and wait a minute. Pass: the log has a
@@ -2257,7 +2284,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     because the mutual events depend on this. If your network has its own
     time server, `TimeServer=` in rig.ini may now name it with a port, as
     `192.168.1.5:123`. Send the log.
-126. **One Galilean mutual event, recorded** (phase 141, added 2026-12-15;
+128. **One Galilean mutual event, recorded** (phase 141, added 2026-12-15;
     J, Shift+J and the recording window proven in the emulator only, with
     a made-up event). A clear night with Jupiter well up, at the scope.
     Press J: the log lists the coming events at this site. Pick one whose
@@ -2266,7 +2293,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     the whole window, and set gain and exposure so neither moon clips.
     At least a few minutes before the window opens, press Shift+J. Pass:
     `[PHEMU] armed`, a `[PHEMU] clock before: PC clock ...` line (as in
-    item 125), the recording starting and stopping by itself on the
+    item 127), the recording starting and stopping by itself on the
     window, `[PHEMU] clock after`, and `[PHEMU] observation sheet written`,
     with a `PHEMU_...` SER and its `<ID>.txt` sheet side by side in the
     captures folder. Do not touch exposure or gain while it waits or

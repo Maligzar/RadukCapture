@@ -26,7 +26,9 @@ in AutoStakkert!, Registax, Siril, and PIPP.
   - what was on the disc as the run started (`jupiter_disc`, `JUPDISC`).
 - Each night's capture folder gains `detect_jupiter_<date>.txt` (Jupiter runs for DeTeCt's impact-flash search) and `submission_<date>.txt` (one line per Light run for a measurer or an archive).
 
-**Planned formats.** Uncompressed AVI (phase 147) and TIFF (phase 148), both behind the same `ICaptureWriter` as SER and FITS. Plans: [147](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase147-Plan-AVI-Recording.md), [148](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase148-Plan-TIFF.md).
+**AVI (phase 147).** CAPTURE's Format dropdown offers SER, FITS and AVI. `AVIWriter` sits behind the same `ICaptureWriter` and writes uncompressed 8-bit `Y800`, top-down, one byte a pixel, with the Bayer mosaic left as the camera sent it (debayer in the stacker). The file is OpenDML (AVI 2.0): 1 GiB `RIFF` pieces (`AVI ` then `AVIX`), a super index, an `ix00` standard index per piece and a legacy `idx1` in the first, so old and new readers both open it. Its layout depends only on the frame size, so the crash journal can rebuild exactly the file a clean close would have written. The frame rate in the header is the measured mean of the run (30 fps if it cannot be measured). The frame counts are patched once a second. RAW16 is refused before the run starts, with the reason, and choosing AVI while the camera is at 16 bit warns. PLAY, QUICK STACK, the live stack replay and the SER-only tools do not read AVI. Plan: [147](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase147-Plan-AVI-Recording.md).
+
+**TIFF stills (phase 148.1).** The STILL IMAGE (TIFF) section of the camera panel's tab 3 has its own **TAKE TIFF** button, separate from recording and greyed out while any recording runs. It saves the first frame whose exposure midpoint is after the press as a baseline TIFF (little-endian, uncompressed, one strip) at the camera's own depth: 8-bit or 16-bit, never rescaled. **RAW (as sent)** writes the Bayer mosaic as grey; **RGB (debayered)** writes a bilinear debayer as RGB (a mono camera always writes grey). ImageDescription carries the target, camera, exposure, gain, mid-exposure UTC, Bayer pattern and sensor temperature. The file is written as `.part` and renamed, named `<Prefix>_YYYYMMDD_HHMMSS_Still_WxH_Nbit_RAW_0001.tif` in the output folder. The data choice is saved in `rig.ini` as `StillMode`. Plan: [148](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase148-Plan-TIFF.md).
 
 ## File layout
 
@@ -258,8 +260,8 @@ via [`SessionLog`](Code-Map), and the crash-safe application log is
 
 ## What is not written
 
-- **No AVI.** Not built.
-- **No FITS.** The plate solver *reads* FITS; nothing here writes it.
+- **No compressed video.** AVI is uncompressed and 8-bit only; there is no MP4 or codec.
+- **No TIFF sequence.** TAKE TIFF saves one frame; a run of TIFFs (phase 148.2) and SER to TIFF (148.3) are not built.
 - **The recording is raw.** Dark and flat correction is applied to the
   preview only — the SER keeps raw sensor data, because a stacker does this
   better with the full frame set, and raw data stays useful when a master

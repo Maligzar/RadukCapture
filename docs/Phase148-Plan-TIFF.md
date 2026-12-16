@@ -5,7 +5,7 @@ The owner asked for this on 2026-11-13, choosing all three uses:
 - TIFF-sequence recording;
 - SER to TIFF conversion.
 
-Status: `PLANNED`.
+Status: `PARTIAL` 2026-12-16. 148.0 and 148.1 are built as the owner reshaped them on 2026-12-15: not a key beside the PNG snapshot but a **TAKE TIFF** button in its own STILL IMAGE (TIFF) section of the camera panel (tab 3, between CAPTURE and NOTES), greyed out while any recording runs, with a RAW or RGB (bilinear debayer) choice. The file keeps the camera's own depth (8-bit stays 8-bit, not widened to 16 as planned below). 148.2's sequence recording is set aside for the still button; 148.3 and 148.4 remain planned. See [`PHASE-STATUS.md`](PHASE-STATUS.md) row 148.
 
 ## One writer under all three
 **148.0 `TiffWriter.h`.** Pure code: no COM, no WIC, so it is tested with g++ here as the rest of the pure headers are. It writes baseline TIFF 6.0, little-endian (`II*`), uncompressed, one strip per image:
