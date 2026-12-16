@@ -367,7 +367,7 @@ emergency stop.
 | `Shift+D` | Close or reopen the **status window** — capture health and free space on every drive. |
 | `Ctrl+Shift+D` | **Run tonight's darks.** The first press shows which dark sets tonight's lights need; cap the scope and press again within a minute to record them. See *RUN DARKS* in the history. |
 | `Ctrl+Shift+T` | **Throughput test.** Cap the camera and stop any recording. The first press says what it will run: the full sensor at 8 bits three times, a smaller frame, and the full sensor at 16 bits, 60 s each at 0.1 ms with high-speed on and USB at its ceiling. Press again within a minute to run it. Each run becomes a row in `data\qualification_throughput.md`, in the shape of QUALIFICATION.md's frame-rate table, and the camera is put back as it was. ESC stops it. |
-| `Ctrl+Shift+K` | **Retro-record.** Save the last seconds the camera saw, kept in RAM while `rig.ini` `RetroSeconds` is above 0, to `<target>_retro_<time>.ser` in the captures folder. Recording is not touched. Off until `RetroSeconds` is set. Not yet sky tested. |
+| `Ctrl+Shift+K` | **Retro-record.** Save the last seconds the camera saw, kept in RAM while `rig.ini` `RetroSeconds` is above 0, to `<target>_retro_<time>.ser` in the captures folder, with an observation record marked `capture = retro`. Recording is not touched. Off until `RetroSeconds` is set. The status window (`Shift+D`) shows how many seconds are held. Not yet sky tested. |
 | `Ctrl+Shift+R` | **Report a problem to Claude** — describe what happened, press SEND, and carry on; the app gathers the evidence and sends it to Claude Code on this PC (3.3.44). Also REPORT on the left rail. |
 | `Shift+W` | Close or reopen the **weather window** — the whole reading (cloud, temperature, humidity, wind, gusts, dew, pressure, seeing, verdict), where it came from and how old, and ↻ REFRESH (3.3.45). `W` alone is still the advisories. |
 | `Shift+R` | Close or reopen the **SKY RUN window** — start, watch and stop the unattended test night (3.3.45). `R` alone is still the reticle. |
@@ -1689,6 +1689,7 @@ Capture health and disk space, one bar per row.
 | `REC` | How much of the capture drive's free space this recording has used | Live FPS |
 | `BUF` | Ring-buffer slots in use — amber past 50%, red past 80% | Frames lost |
 | `WX` | The weather (see **Weather**): cloud, wind, dew risk, the reading's age and its source. With Leoben's reading, its imaging score as the bar, green GO / amber CAUTION / red NO-GO; with RadukCapture's own, the bar shows how fresh the reading is. Hidden with `WeatherSource=off` | Air temperature, coloured by dew risk |
+| `RETRO` | Retro-record (`Ctrl+Shift+K`): the seconds held in RAM against those asked for, `30 s held of 30 s`. Amber with `RAM caps it at x of y s` when `RetroRamPercent` cuts the ring; `saving` while a save runs (new frames are not kept until it ends). Hidden while `RetroSeconds` is 0 | RAM the ring takes |
 | one per drive | Space **used** | Percent **free** |
 
 **`REC` is bytes written by the current recording**, not disk usage. It
@@ -2086,6 +2087,8 @@ A `_quality.txt` file is written alongside each SER with per-frame sharpness sco
 ### Where every frame went (phase 146)
 
 At the end of each run, one line in the log, `[CAPTURE] Frames: ...`, says what happened to every frame the run did not keep. The same figures go into the observation record (`dropped_sdk`, `frames_dropped`, `skipped_by_choice`, `timestamp_gaps`, `frames_unexplained`, `median_interval_ms`, `effective_fps`, `rate_limit`, and `camera`, the camera's own name).
+
+**A retro save** (`Ctrl+Shift+K`, phase 186.1b) writes the same record beside its SER, with `capture = retro`. Its gain, exposure, target and weather are those at the moment of the save, not at the start of the seconds saved; its start and end times are the first and last frame's own. It keeps the recording's disk rules: before it starts, if the whole window does not fit above the disk floor, only the newest seconds that fit are written and `retro_frames_cut` says how many of the oldest were left out; during it, free space is checked once a second and a disk that fills ends the save with the file whole; a save that wrote nothing removes its empty file and writes no record. When it ends, the app reads the SER back through the drop audit and logs `[RETRO] audit: ...`: on a whole ring, `timestamp gaps 0 ... implying 0 missing, 0 unexplained`.
 
 - **The camera or USB lost it** (`dropped_sdk`): the camera driver's own count, only this run's share.
 - **Skipped on purpose** (`skipped_by_choice`): the quality gate was shut or the run was paused. Never a loss.

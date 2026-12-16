@@ -28,7 +28,7 @@ inline constexpr Row kRows[] = {
     {"189", "Thermal readiness", "Emulator-tested", false},
     {"188", "Seeing in arcseconds, and a shake detector", "Emulator-tested", false},
     {"187", "The collimation coach", "Emulator-tested", false},
-    {"186", "Retro-record: the last minutes kept in RAM", "Emulator-tested", false},
+    {"186", "Retro-record: the last minutes kept in RAM", "Emulator-tested", true},
     {"185", "The Detail meter: finest detail per run, in arcseconds", "Emulator-tested", false},
     {"184", "No slew ends at the Sun, or passes it (Sun guard)", "Emulator-tested", true},
     {"183", "Stacking: the live stack finished, QUICK STACK, then multi-point", "Emulator-tested", true},
