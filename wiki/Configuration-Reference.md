@@ -76,6 +76,9 @@ FilterHighNm=700
 | Key | Meaning |
 |-----|---------|
 | `FilterName` | One of the presets, or your own label |
+| `NameConvention` | `off` (default), `WinJUPOS` or `PVOL`. Phase 192.1: a finished Light is named the convention's way from the run's UT midpoint and gets a `_winjupos.txt` sidecar (midpoint, span, central meridians, derotation need). Takes the place of `WinJuposNames`' stamp. PVOL for Jupiter only |
+| `PackageRename` | `1` (default) renames to the convention's name; `0` keeps the plain name, with the convention's name in the sidecar |
+| `ObserverCode` | The name's observer field. Empty: left out |
 | `FilterLowNm` / `FilterHighNm` | Band edges in nm. **These are what the ADC model actually uses** |
 
 Edit the edges directly for a filter that is not a preset — the SETUP picker

@@ -306,6 +306,15 @@ struct RigConfig {
     // and rename finished Lights for WinJUPOS.
     bool        derotationStop = false;
     bool        winJuposNames  = true;
+    // Phase 192.1: WinJUPOS-ready packaging. "WinJUPOS", "PVOL" or "off"
+    // (the default: phase 108's rename above goes on as before). On, a
+    // finished Light is renamed to the convention's name (packageRename)
+    // or keeps its name with the convention's in the sidecar, and
+    // <base>_winjupos.txt is written beside it. observerCode is the
+    // name's observer field (WinJUPOS's own observer code).
+    std::string nameConvention = "off";
+    bool        packageRename  = true;
+    std::string observerCode;
 
     // Phase 157.0c: an auto-acquire (PLANET LOCK) finds and calibrates on a
     // wide frame, then returns to the profile's frame once it ends. Max
@@ -796,6 +805,9 @@ struct RigConfig {
         wf("RoiFollowHighAltDeg", roiFollowHighAltDeg);
         ws("DerotationStop", derotationStop ? "1" : "0");
         ws("WinJuposNames", winJuposNames ? "1" : "0");
+        ws("NameConvention", nameConvention);
+        ws("PackageRename", packageRename ? "1" : "0");
+        ws("ObserverCode", observerCode);
         ws("AcquireWide", acquireWide ? "1" : "0");
         wf("AcquireWideMaxW", acquireWideMaxW);
         wf("AcquireWideMaxH", acquireWideMaxH);
@@ -1060,6 +1072,9 @@ private:
         cfg.roiFollowHighAltDeg   = (float)rf("RoiFollowHighAltDeg", cfg.roiFollowHighAltDeg);
         cfg.derotationStop        = rs("DerotationStop", cfg.derotationStop ? "1" : "0") == "1";
         cfg.winJuposNames         = rs("WinJuposNames", cfg.winJuposNames ? "1" : "0") == "1";
+        cfg.nameConvention        = rs("NameConvention", cfg.nameConvention);
+        cfg.packageRename         = rs("PackageRename", cfg.packageRename ? "1" : "0") == "1";
+        cfg.observerCode          = rs("ObserverCode", cfg.observerCode);
         cfg.acquireWide           = rs("AcquireWide", cfg.acquireWide ? "1" : "0") == "1";
         cfg.acquireWideMaxW       = (int)rf("AcquireWideMaxW", cfg.acquireWideMaxW);
         cfg.acquireWideMaxH       = (int)rf("AcquireWideMaxH", cfg.acquireWideMaxH);

@@ -24,6 +24,7 @@
 #include "ObservationRecord.h"
 #include "DropLedger.h"
 #include "Paths.h"
+#include "WinJuposPackage.h"   // phase 192.1
 #include <string>
 #include <thread>
 #include <atomic>
@@ -100,6 +101,15 @@ struct CaptureConfig {
     double      derotationStopSec = 0.0;
     // Rename a finished Light for WinJUPOS when it closes.
     bool        winJuposNames = false;
+    // Phase 192.1: WinJUPOS-ready packaging (rig.ini NameConvention,
+    // PackageRename, ObserverCode). Anything but Off takes the place of
+    // winJuposNames' rename for a Light and writes <base>_winjupos.txt.
+    NameConvention nameConvention = NameConvention::Off;
+    bool        packageRename = true;
+    std::string observerCode;
+    // Phase 108's derotation-free span for this run, for the sidecar.
+    // 0 unknown (the stop above is 0 whenever the stop is off).
+    double      derotationAllowedSec = 0.0;
 };
 
 struct CaptureStatus {
@@ -400,6 +410,10 @@ private:
     // True when the record reached the disk. `fileComplete`: the writer
     // closed the file whole (roadmap item 1; the record says so).
     bool WriteObservationRecord(bool fileComplete);
+    // Phase 192.1: the convention's name and <base>_winjupos.txt for a
+    // finished Light. Runs where phase 108's rename did, before the
+    // observation record, which names the file.
+    void PackageForMeasurers();
     std::function<void(const std::string&, bool)> m_onComplete;
     CaptureConfig   m_config;
     WriteBuffer     m_writeBuffer;

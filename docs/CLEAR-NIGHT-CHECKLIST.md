@@ -2216,6 +2216,21 @@ the bench already showed, so the night only has to confirm it. The plan is
     CONNECT on a port that is not the mount (any spare COM port): the log
     says what failed, rather than carrying on silently. Plug back in and
     connect normally. Send the log.
+123. **WinJUPOS opens a packaged night with no hand edits** (phase 192.1,
+    added 2026-12-15, proven on the bench and in the emulator test only;
+    indoors at StarMachine, no sky needed, or on the next Jupiter night).
+    (1) In `rig.ini` set `NameConvention=WinJUPOS` and `ObserverCode=` your
+    WinJUPOS observer code, then record two or three short Jupiter Lights.
+    Each finished file is named like `2026-12-17-0411_0-RW-Jupiter.ser`
+    and has a `_winjupos.txt` beside it; the log says `Renamed for
+    WinJUPOS:`. (2) Open them in WinJUPOS (Image measurement, or derotation
+    of a stack named the same way): it reads every date and time from the
+    name with nothing typed, and the time matches `MidUT` in the
+    sidecar. (3) Check `CM_II` in the sidecar against WinJUPOS's own
+    System II figure for that time (within 0.1 degree). (4) Set
+    `PackageRename=0`, record once: the plain name stays and the sidecar
+    says `Renamed=no` with the WinJUPOS name in it. Send the log and one
+    sidecar.
 124. **AVI recordings open in the stacking tools** (phase 147, added
     2026-12-16, proven on the bench only; indoors, camera capped is fine
     for steps 1 to 3). (1) With the camera at RAW8, set CAPTURE's Format

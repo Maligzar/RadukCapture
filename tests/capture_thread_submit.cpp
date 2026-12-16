@@ -19,12 +19,14 @@
 
 #include "core/CaptureManager.h"
 #include "core/FrameSlot.h"
+#include "core/DerotationLimit.h"   // QualitySidecarFor
 
 #include <cstdio>
 #include <chrono>
 #include <string>
 #include <vector>
 #include <cstdlib>
+#include <utility>
 
 using namespace raduk::core;
 
@@ -145,6 +147,96 @@ int main() {
         const std::string last = cm.LastFilePath();
         Check(last.substr(last.find_last_of('\\') + 1).rfind("submit_dark", 0) == 0,
               "a dark keeps its plain name", last);
+    }
+
+    // ── Phase 192.1: WinJUPOS-ready packaging ────────────────
+    printf("\n1c. A naming convention renames the Light and writes its sidecar\n");
+    {
+        auto readAll = [](const std::string& path) {
+            std::string all;
+            FILE* f = nullptr;
+            if (fopen_s(&f, path.c_str(), "rb") == 0 && f) {
+                char buf[4096]; size_t n;
+                while ((n = fread(buf, 1, sizeof(buf), f)) > 0) all.append(buf, n);
+                fclose(f);
+            }
+            return all;
+        };
+        auto exists = [](const std::string& path) {
+            FILE* f = nullptr;
+            const bool ok = fopen_s(&f, path.c_str(), "rb") == 0 && f;
+            if (f) fclose(f);
+            return ok;
+        };
+        auto oneFrameRun = [&](const char* prefix, const char* frameType, NameConvention conv, bool rename) {
+            CaptureManager cm;
+            CaptureConfig cfg;
+            cfg.outputDir      = dir;
+            cfg.filePrefix     = prefix;
+            cfg.frameType      = frameType;
+            cfg.winJuposNames  = true;    // the convention takes its place
+            cfg.nameConvention = conv;
+            cfg.packageRename  = rename;
+            cfg.observerCode   = "R W";   // cleaned to RW
+            cfg.derotationAllowedSec = 120.0;
+            cm.SetConfig(cfg);
+            cm.StartRecording(W, H, 8);
+            fx.slot.timestamp = 11;
+            cm.SubmitFromCaptureThread(&fx.slot);
+            for (int i = 0; i < 2000 && cm.FramesRecorded() < 1; ++i) Sleep(1);
+            cm.StopRecording();
+            return std::make_pair(cm.LastFilePath(), cm.LastObservationPath());
+        };
+        auto nameOf = [](const std::string& p) { return p.substr(p.find_last_of('\\') + 1); };
+
+        // WinJUPOS, renamed: yyyy-mm-dd-hhmm_t-Observer-Info.ser, with no
+        // trace of the plain name (phase 108's stamp-in-front is not used).
+        {
+            const auto run  = oneFrameRun("submit_pkg", "Light", NameConvention::WinJupos, true);
+            const std::string name = nameOf(run.first);
+            Check(name.size() > 18 && name[4] == '-' && name[7] == '-' && name[10] == '-' &&
+                  name[15] == '_' && name[17] == '-' && name.compare(18, std::string::npos, "RW-submitpkg.ser") == 0,
+                  "the Light is named the WinJUPOS way", name);
+            Check(exists(run.first), "the renamed file is there", run.first);
+            Check(run.second.find(name.substr(0, name.size() - 4)) != std::string::npos,
+                  "the observation record followed it", run.second);
+            const std::string side = readAll(WinJuposSidecarFor(run.first));
+            Check(side.find("Convention=WinJUPOS\n") != std::string::npos &&
+                  side.find("FileName=" + name + "\n") != std::string::npos &&
+                  side.find("Renamed=yes\n") != std::string::npos,
+                  "and the sidecar beside it says so", WinJuposSidecarFor(run.first));
+            Check(side.find("DerotationFreeSec=120\n") != std::string::npos,
+                  "with the derotation-free span", "");
+            std::remove(run.first.c_str());
+            std::remove(QualitySidecarFor(run.first).c_str());
+            std::remove(run.second.c_str());
+            std::remove(WinJuposSidecarFor(run.first).c_str());
+        }
+        // PackageRename=0: the plain name stays, the convention's name is
+        // in the sidecar.
+        {
+            const auto run  = oneFrameRun("submit_pkgkeep", "Light", NameConvention::WinJupos, false);
+            const std::string name = nameOf(run.first);
+            Check(name.rfind("submit_pkgkeep", 0) == 0, "PackageRename=0 keeps the plain name", name);
+            const std::string side = readAll(WinJuposSidecarFor(run.first));
+            Check(side.find("Renamed=no\n") != std::string::npos &&
+                  side.find("-RW-submitpkgkeep.ser\n") != std::string::npos,
+                  "and the sidecar carries the WinJUPOS name", side.substr(0, 80));
+        }
+        // PVOL for a run with no sourced object letter: plain name, sidecar.
+        {
+            const auto run  = oneFrameRun("submit_pvol", "Light", NameConvention::Pvol, true);
+            Check(nameOf(run.first).rfind("submit_pvol", 0) == 0,
+                  "PVOL with no known planet keeps the plain name", nameOf(run.first));
+            Check(readAll(WinJuposSidecarFor(run.first)).find("Convention=PVOL\n") != std::string::npos,
+                  "and still writes the sidecar", "");
+        }
+        // A dark is never packaged.
+        {
+            const auto run  = oneFrameRun("submit_pkgdark", "Dark", NameConvention::WinJupos, true);
+            Check(nameOf(run.first).rfind("submit_pkgdark", 0) == 0 && !exists(WinJuposSidecarFor(run.first)),
+                  "a dark keeps its name and gets no sidecar", nameOf(run.first));
+        }
     }
 
     // ── A gated frame is skipped, not dropped ────────────────

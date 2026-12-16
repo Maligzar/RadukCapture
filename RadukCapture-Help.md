@@ -2100,6 +2100,8 @@ compare.**
 
 When a Light finishes, the middle of the run in UT goes on the front so WinJUPOS can read it: `2026-03-22-2130_4-Jupiter_20260322_213045_Light_3840x2160_8bit_0001.ser`. The last digit is tenths of a minute. `WinJuposNames=0` in `rig.ini` turns this off.
 
+**WinJUPOS-ready names and sidecar (phase 192.1, off by default).** Set `NameConvention=WinJUPOS` in `rig.ini` and a finished Light is named exactly the way WinJUPOS reads it, `yyyy-mm-dd-hhmm_t-Observer-Info.ser`, from the middle of the run in UT rounded to the tenth of a minute: `2026-12-15-0411_0-RW-Jupiter.ser`. The observer is `ObserverCode`, the info is the file prefix from CAPTURE (the target's name), with spaces, dashes and underscores taken out. A small `_winjupos.txt` is written beside it with the midpoint, the span, Jupiter's central meridians (Systems I, II and III), the filter, telescope and camera, and whether the run was long enough to need derotation. `PackageRename=0` keeps the plain name and puts the WinJUPOS name in that file instead. `NameConvention=PVOL` uses PVOL's `jyyyy-mm-dd_hh-mm-ss_Filter_Observer` form, for Jupiter only for now (no source found for the other planets' letters; other targets keep the plain name and still get the file). With a convention set, it takes the place of the stamp-in-front rename above. Darks, flats and bias frames are never renamed. Not yet checked by opening a packaged night in WinJUPOS (clear-night checklist).
+
 A `_quality.txt` file is written alongside each SER with per-frame sharpness scores, mean, and peak.
 
 ### What protects a recording (phase 135)
@@ -4322,6 +4324,9 @@ written as found.
 | `ShowAlignHelper` | `0` suppresses the align helper. |
 | `ShowReadinessCheck` | `0` suppresses the readiness dialog (the log line remains). |
 | `FilterName` | Filter fitted to the camera. One of the presets, or your own label. |
+| `NameConvention` | Phase 192.1: `WinJUPOS`, `PVOL` or `off` (default). On, a finished Light gets that convention's name from the run's midpoint and a `_winjupos.txt` sidecar, in place of `WinJuposNames`' stamp. PVOL names are made for Jupiter only. |
+| `PackageRename` | `1` (default) renames the file to the convention's name; `0` keeps the plain name and writes the convention's name into the sidecar. |
+| `ObserverCode` | Your observer code, the name's observer field (letters, digits and dots are kept). Empty: left out. |
 | `ArchiveFolder` | Phase 183.7: a folder on your big, slower drive. Finished recordings move there from the capture folder, verified before the original is deleted (see *Moving recordings to the archive drive*). Empty (default): off. |
 | `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
 | `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |
