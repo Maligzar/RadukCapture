@@ -2152,7 +2152,22 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
-117. **AVI recordings open in the stacking tools** (phase 147, added
+117. **The CPWI path stops the mount if the app freezes or crashes**
+    (debt S2, added 2026-12-15, proven on the bench only; indoors with
+    CPWI running and the mount powered). (1) Start the app with CPWI
+    connected: the log shows `[SAFETY] Heartbeat watchdog armed on the
+    ASCOM path (timeout=8000ms)`. (2) With nothing moving, leave a message
+    box open for 15 s (say the Recall framing question): the log shows
+    `nothing this app started is moving; mount left alone`, and a GoTo
+    afterwards is not refused. (3) Use the app normally for half an hour
+    (GoTo, jog, guiding): no `WATCHDOG FIRED` line appears. (4) If the
+    window ever hangs for more than 8 s during a jog or a GoTo, the mount
+    stops and the log shows `[ASCOMMount] *** WATCHDOG FIRED` and
+    `Watchdog stopped both axes`; GoTo and jog are then refused until STOP
+    is pressed. A crash shows `[CRASH] Sending
+    emergency mount stop` and `[ASCOMMount] Emergency stop (crash path)
+    sent`. Send the log.
+118. **AVI recordings open in the stacking tools** (phase 147, added
     2026-12-16, proven on the bench only; indoors, camera capped is fine
     for steps 1 to 3). (1) With the camera at RAW8, set CAPTURE's Format
     to AVI and record 30 seconds: the file ends in `.avi` and its frame
@@ -2165,7 +2180,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     and does not start. (5) Under the sky, record Jupiter as AVI and stack
     it in AutoStakkert by hand, then with the app's [STACK] if it accepts
     the file. Send the log and the AutoStakkert result.
-118. **TAKE TIFF saves a still, and greys out while recording** (phase
+119. **TAKE TIFF saves a still, and greys out while recording** (phase
     148.1, added 2026-12-16, proven on the bench only; indoors, no sky
     needed for steps 1 to 4). (1) On the camera panel's tab 3, check the
     STILL IMAGE (TIFF) section sits between CAPTURE and NOTES and nothing

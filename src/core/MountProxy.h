@@ -265,6 +265,11 @@ public:
         if (b) b->Heartbeat();
     }
 
+    void EmergencyStopFromCrash() override {   // debt S2
+        IMount* b = Backend();
+        if (b) b->EmergencyStopFromCrash();
+    }
+
     bool GetVersion(int& major, int& minor) override {
         IMount* b = Backend();
         return b ? b->GetVersion(major, minor) : false;
