@@ -1485,6 +1485,12 @@ the ranking below it is what to pick up next.
 <a name="open-pull-requests"></a>
 ### Open pull requests
 
+**Checked 2026-12-15: two open, both drafts**, #389 (release 3.4's
+version and notes, held by the owner, who deferred the cut on
+2026-12-15) and #391 (debt C4, closing waits for side jobs). #362, #363
+and #367 merged on 2026-12-14, and #333 on 2026-12-12; see [Next, in
+order](#next-in-order).
+
 **Checked again 2026-12-14: three open**, #362 (draft), #363 and #367.
 #356, #357, #359 to #361, #365 and #366 merged since the last check; see [Next, in
 order](#next-in-order) for both lists.
@@ -1613,22 +1619,25 @@ the order above either.
 | [#365](https://github.com/Maligzar/RadukCapture/pull/365) | Phase 203.1: every SER run writes its record to `telemetry.db` when it ends, and so does a run finished at launch |
 | [#366](https://github.com/Maligzar/RadukCapture/pull/366) | Phase 203.5: the safe-to-delete guard in the app, and a re-checked delete to the Recycle Bin. No screen yet |
 
-**Open or in progress, checked 2026-12-14 at 06:10 UTC.**
+**Open or in progress, checked 2026-12-15 at 22:10 UTC.** The four
+listed on 2026-12-14 are all merged; none needed further work:
 
 - **[#367](https://github.com/Maligzar/RadukCapture/pull/367), phase
-  203.6: the SER delete screen (TOOLS, DELETE SERS).** Open. Lists only
-  the SERs the guard clears, re-checks each one, and sends it to the
-  Recycle Bin.
+  203.6: the SER delete screen (TOOLS, DELETE SERS).** Merged 2026-12-14
+  at `80368be`. It lists only the SERs the 203.5 guard clears, re-checks
+  each one, and deletes only to the Recycle Bin.
 - **[#362](https://github.com/Maligzar/RadukCapture/pull/362), autofocus at
   real frame rates, no frame scored twice, a calibrated 68% and 95% error
-  bar.** Draft.
+  bar.** Merged 2026-12-14 at `1939802`.
 - **[#363](https://github.com/Maligzar/RadukCapture/pull/363), phase
   174.7: the last autofocus run, focus and temperatures at the top left of
-  the main view.** Open. **It numbers its checklist item 104, which master
-  gave to #356**, so it takes 105, the next free number, when it merges.
-- **The focal length measured from Jupiter's disc, shown, with a manual
-  override.** In progress on branch `claude/auto-focal-length`; no pull
-  request yet.
+  the main view.** Merged 2026-12-14 at `432e3ae`, as clear-night item
+  105 (not 104).
+- **The focal length measured from Jupiter's disc.** Merged as
+  [#369](https://github.com/Maligzar/RadukCapture/pull/369), clear-night
+  item 107.
+- **[#333](https://github.com/Maligzar/RadukCapture/pull/333), the
+  sharper preview feed.** Merged 2026-12-12 at `ef9b218`.
 
 **Versioning, from 2026-11-12 (the owner's rule), changed 2026-12-05
 (#297).** No pull request writes a version any more:

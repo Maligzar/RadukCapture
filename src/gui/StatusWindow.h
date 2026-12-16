@@ -109,6 +109,17 @@ public:
             char   line[120]  = {};
             char   air[12]    = {};
         } wx;
+
+        // Phase 186.1b: retro-record's ring, how many seconds it holds
+        // now (core/RetroSave.h RetroStatusFor writes the words). Hidden
+        // while rig.ini RetroSeconds is 0.
+        struct Retro {
+            bool  show = false;
+            float pct  = 0.0f;
+            bool  warn = false;     // the RAM cap cut the seconds asked for
+            char  bar[64] = {};
+            char  ram[24] = {};
+        } retro;
     };
 
     // One fixed drive, as the scanner last saw it.
@@ -569,6 +580,23 @@ private:
                 strcpy_s(r.rightValue, "--");
                 r.rightClr = Theme::NV(Theme::Rgb::TEXT_DIM);
             }
+            rows.push_back(r);
+        }
+
+        // ── Retro-record: the seconds kept in RAM (phase 186.1b) ─
+        //
+        // The bar is the seconds held against the seconds asked for, so
+        // whoever is about to press Ctrl+Shift+K sees what it would keep.
+        if (m_data.retro.show) {
+            Row r;
+            strcpy_s(r.label, "RETRO");
+            r.pct  = m_data.retro.pct;
+            r.fill = m_data.retro.warn ? Theme::NV(Theme::Rgb::ACCENT2)
+                                       : Theme::NV(Theme::Rgb::ACCENT3);
+            strncpy_s(r.barText, m_data.retro.bar, _TRUNCATE);
+            strcpy_s(r.rightLabel, "RAM");
+            strncpy_s(r.rightValue, m_data.retro.ram, _TRUNCATE);
+            r.rightClr = Theme::NV(Theme::Rgb::TEXT);
             rows.push_back(r);
         }
 

@@ -243,7 +243,7 @@ bool EAFFocuser::Command(int position, bool oneSided, bool pastGuard, const unsi
         return false;
     }
     int leg = position;
-    if (oneSided) leg = m_approach.Begin(from, position);
+    if (oneSided) leg = m_approach.Begin(from, position, m_info.MaxStep);   // debt M5: the leg stays in range
     else          m_approach.Direct(from, position);
     EAF_ERROR_CODE err = EAFMove(m_focuserId, leg);
     if (err != EAF_SUCCESS) {
@@ -275,12 +275,24 @@ bool EAFFocuser::ReplaceMoveInFlight(int position) {
     bool moving = false, hand = false;
     if (EAFIsMoving(m_focuserId, &moving, &hand) != EAF_SUCCESS || !moving) return true;
     const int was = m_ledger.Target();
+    const unsigned asked = m_stopAsked.load();   // debt M5
     m_approach.Cancel();
     EAFStop(m_focuserId);
     const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(kReplaceWaitMs);
     for (;;) {
         moving = false;
         if (EAFIsMoving(m_focuserId, &moving, &hand) == EAF_SUCCESS && !moving) break;
+        // UNVERIFIED(item 118): STOP pressed during a replaced move takes effect at once on the real EAF
+        // Debt M5: a STOP pressed meanwhile waits on m_cmd behind this
+        // loop. The motor is already told to stop; give way at once
+        // instead of holding STOP for up to kReplaceWaitMs.
+        if (m_stopAsked.load() != asked) {
+            m_ledger.Idle();
+            m_ledger.Refuse(MoveRefusal::Device, 0, position, 0);
+            raduk::core::CoreLog("[EAFFocuser] move to %d dropped: STOP was pressed while the move in flight stopped\n",
+                                 position);
+            return false;
+        }
         if (std::chrono::steady_clock::now() >= until) {
             m_ledger.Idle();
             m_ledger.Refuse(MoveRefusal::Device, 0, position, 0);
@@ -340,6 +352,7 @@ bool EAFFocuser::Stop() {
     // Phase 161.0b: the generation moves first and under the lock, so a
     // sequence's next move is refused from this instant, and the second
     // leg of a one-sided move cannot be commanded behind the stop.
+    m_stopAsked.fetch_add(1);   // debt M5: before the lock, so a replace wait gives way
     std::lock_guard<std::recursive_mutex> cmd(m_cmd);
     m_stopGen.fetch_add(1);
     if (!m_isOpen) return false;
