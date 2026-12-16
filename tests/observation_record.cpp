@@ -372,6 +372,16 @@ int main() {
         Check(SerializeObservation(r).find("dropped_sdk") == std::string::npos &&
               SerializeObservation(r).find("timestamp_gaps") == std::string::npos,
               "and nothing is written when the ledger did not run");
+        // Phase 185.1b: the Detail meter's run best.
+        ObservationRecord dm = r; dm.detailArcsec = 0.874; dm.detailFraction = 0.6384;
+        ObservationRecord dmb;
+        const std::string dmt = SerializeObservation(dm);
+        Check(ParseObservation(dmt, dmb, &why) && Near(dmb.detailArcsec, 0.87, 1e-9) &&
+              Near(dmb.detailFraction, 0.638, 1e-9) &&
+              dmt.find("detail_arcsec = 0.87\n") != std::string::npos,
+              "phase 185.1b: the run's best detail round-trips, to 0.01\" and 0.001", dmt);
+        Check(SerializeObservation(r).find("detail_") == std::string::npos,
+              "and a run with no reading writes no detail lines");
         ObservationRecord u;
         const std::string su = SerializeObservation(u);
         Check(su.find("\ncm_sys") == std::string::npos && su.find("\nclock_") == std::string::npos,

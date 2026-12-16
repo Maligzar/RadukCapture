@@ -140,6 +140,7 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     m_obs.bitDepth  = bitDepth;
     m_obs.colour    = "RGGB";   // the source corrects it from the camera
     if (m_obsSource) m_obsSource(m_obs);
+    { std::lock_guard<std::mutex> lk(m_detailMu); m_detailBest.Begin(); }   // phase 185.1b
 
     m_writer = m_writerOverride ? m_writerOverride
              : (m_config.format == CaptureFormat::FITS) ? static_cast<ICaptureWriter*>(&m_fits)
@@ -365,6 +366,16 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
             const double midUnix = m_obs.startUnix + (std::isnan(m_obs.durationSec) ? 0.0 : m_obs.durationSec / 2.0);
             const auto cm = raduk::sky::jupiter::CentralMeridians(midUnix / 86400.0 + 2440587.5);
             m_obs.cmSysIDeg = cm.sysI; m_obs.cmSysIIDeg = cm.sysII; m_obs.cmSysIIIDeg = cm.sysIII;
+        }
+    }
+
+    // Phase 185.1b: the run's best detail, ahead of the FITS header (built
+    // at Close from this record) and the observation record.
+    {
+        const DetailRunBest d = RunDetail();
+        if (d.Has()) {
+            m_obs.detailArcsec = d.finestArcsec;
+            if (d.fraction > 0.0) m_obs.detailFraction = d.fraction;
         }
     }
 

@@ -22,6 +22,7 @@
 #include "FrameSlot.h"
 #include "Sharpness.h"
 #include "ObservationRecord.h"
+#include "DetailMeter.h"
 #include "DropLedger.h"
 #include "Paths.h"
 #include "WinJuposPackage.h"   // phase 192.1
@@ -327,6 +328,20 @@ public:
     void TogglePause() { m_paused.load() ? Resume() : Pause(); }
     bool IsPaused() const { return m_paused.load(); }
 
+    // Phase 185.1b: a Detail meter reading taken while this run records
+    // (main.cpp passes PreviewRenderer's DetailRunStack readings on). The
+    // run keeps its best, which the stop writes into the observation
+    // record and the FITS header. Any thread: a frame or time limit stops
+    // the run on the capture thread. Ignored when nothing is recording.
+    void NoteDetail(const DetailResult& r) {
+        std::lock_guard<std::mutex> lk(m_detailMu);
+        if (m_status.recording.load()) m_detailBest.Offer(r);
+    }
+    DetailRunBest RunDetail() const {
+        std::lock_guard<std::mutex> lk(m_detailMu);
+        return m_detailBest;
+    }
+
     // ── Status ─────────────────────────────────────────────────
 
     bool IsRecording()      const { return m_status.recording.load(); }
@@ -406,6 +421,8 @@ private:
     DropReport           m_lastDrops;
     std::function<std::string(const std::string&)> m_prefixSource;
     ObservationRecord m_obs;         // this run's record, filled at start
+    mutable std::mutex m_detailMu;   // phase 185.1b: guards m_detailBest only
+    DetailRunBest   m_detailBest;    // this run's best Detail meter reading
     std::string     m_lastObsPath;
     // True when the record reached the disk. `fileComplete`: the writer
     // closed the file whole (roadmap item 1; the record says so).

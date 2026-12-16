@@ -24,6 +24,7 @@
 #include "../core/FrameAnalyzer.h"
 #include "../core/QuickLookStacker.h"
 #include "../core/DetailMeter.h"   // phase 185.1
+#include "../core/DetailRunStack.h"   // phase 185.1b
 #include "../core/LiveStack.h"
 #include "Tooltips.h"   // phase 181.3b
 // Phase 174.7. The core headers call std::min and std::max bare, and this
@@ -559,6 +560,17 @@ public:
         m_detArcsecPx = arcsecPerPx; m_detApertureMm = apertureMm;
     }
     const raduk::core::DetailResult& QuickLookDetail() const { return m_detail; }
+    // Phase 185.1b: the meter's own stack while a run records, with or
+    // without a STACK mode (core/DetailRunStack.h). Turning it on starts a
+    // fresh stack, so no frame from before the run is in its readings.
+    // RunDetailReadings() counts readings since then; a new count is a
+    // new RunDetail().
+    void SetRunDetailWanted(bool on) {
+        if (on && !m_runDetailWanted) m_detailRun.Reset();
+        m_runDetailWanted = on;
+    }
+    const raduk::core::DetailResult& RunDetail() const { return m_detailRun.Last(); }
+    int RunDetailReadings() const { return m_detailRun.Readings(); }
     // Phase 188.1: the seeing figure line, empty to hide.
     void SetSeeingText(const wchar_t* s) { m_seeingText = s ? s : L""; }
     // Phase 174.7, moved by 174.10: the Focus and temperature window's figures,
@@ -783,6 +795,8 @@ private:
     float                   m_qlStack       = 0.0f;        // composed stack score
     const char*             m_qlReason      = "";          // why a frame was skipped
     raduk::core::DetailResult m_detail;                     // phase 185.1
+    raduk::core::DetailRunStack m_detailRun;                // phase 185.1b
+    bool                    m_runDetailWanted = false;      // phase 185.1b: a run is recording
     std::wstring            m_seeingText;                   // phase 188.1
     raduk::core::focushud::Readout m_focusHud;              // phase 174.7, 174.10
     // Phase 174.10: widths measured once per update, not once per frame.

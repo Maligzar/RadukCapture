@@ -322,6 +322,9 @@ inline std::string BuildHeader(const ObservationRecord& r,
     addReal("CLOCKOFF", r.clockOffsetMs, 1, "ms, UTC minus PC clock");
     // Phase 144.1: no comment, so the text keeps the card's 68 characters.
     if (!r.jupiterDisc.empty()) add(CardString("JUPDISC", r.jupiterDisc));
+    // Phase 185.1b: the Detail meter's best reading of the run.
+    addReal("DETAIL",   r.detailArcsec,   2, "arcsec, finest period above noise");
+    addReal("DETAILFR", r.detailFraction, 3, "of lambda/D at that reading");
 
     add(CardComment("Per-frame times are in the FRAMES table, column MJD_MID:"));
     add(CardComment("UTC midpoint of integration, not arrival at the host."));

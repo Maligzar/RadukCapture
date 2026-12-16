@@ -15463,26 +15463,44 @@ static int RunApp(bool useEmulator) {
             // Phase 185.1: the Detail meter on the quick-look stack. The
             // optics are re-sent each tick, so a plate-scale solve or a
             // rig.ini change is picked up without a restart.
+            // Phase 185.1b: while a run records, the meter's own stack reads
+            // it every 2 s whether or not a STACK mode is on; each reading
+            // goes to the capture, which writes the run's best into the
+            // observation record and the FITS header at the stop.
             {
                 const auto& rc = raduk::core::RigConfig::Get();
                 preview.SetDetailOptics(rc.plateScaleArcsecPx, rc.apertureMm);
-                static double runBestDetail = 0.0;
-                static bool wasRec = false;
                 const bool rec = capturer.IsRecording();
+                preview.SetRunDetailWanted(rec);
+                static bool wasRec = false;
+                static int  runReadings = 0;
+                if (rec && !wasRec) runReadings = 0;   // a new run: a fresh stack
                 const auto& dr = preview.QuickLookDetail();
-                if (preview.QuickLookActive() && dr.valid && dr.finestPeriodArcsec > 0.0) {
+                if (preview.QuickLookActive() && dr.valid && dr.finestPeriodArcsec > 0.0)
                     Log("[DETAIL] finest %.2f\" (%.1f px, window %d)  limit %.2f\"  %.0f%%\n",
                         dr.finestPeriodArcsec, dr.finestPeriodPx, dr.windowPx,
                         dr.opticalLimitArcsec, 100.0 * dr.fractionOfLimit);
-                    if (rec && (runBestDetail == 0.0 || dr.finestPeriodArcsec < runBestDetail))
-                        runBestDetail = dr.finestPeriodArcsec;
+                if (rec && preview.RunDetailReadings() != runReadings) {
+                    runReadings = preview.RunDetailReadings();
+                    const auto& rr = preview.RunDetail();
+                    if (rr.valid && rr.finestPeriodArcsec > 0.0) {
+                        capturer.NoteDetail(rr);
+                        Log("[DETAIL] run %.2f\" (%.1f superpixels)  limit %.2f\"  %.0f%%\n",
+                            rr.finestPeriodArcsec, rr.finestPeriodPx, rr.opticalLimitArcsec,
+                            100.0 * rr.fractionOfLimit);
+                    } else {
+                        Log("[DETAIL] run: no reading (%s)\n",
+                            rr.valid ? "no plate scale in rig.ini" : rr.why);
+                    }
                 }
                 if (wasRec && !rec) {
-                    if (runBestDetail > 0.0)
-                        Log("[DETAIL] run best %.2f\" on the quick-look stack (8-bit, display path)\n", runBestDetail);
+                    const auto best = capturer.RunDetail();
+                    if (best.Has())
+                        Log("[DETAIL] run best %.2f\" (%.0f%% of %.2f\"), %d readings, on record\n",
+                            best.finestArcsec, 100.0 * best.fraction, best.limitArcsec, best.measured);
                     else
-                        Log("[DETAIL] run: not measured (no stack mode on, or no detail above the noise)\n");
-                    runBestDetail = 0.0;
+                        Log("[DETAIL] run: not measured (too short, no target found, no plate scale, "
+                            "or no detail above the noise)\n");
                 }
                 wasRec = rec;
             }

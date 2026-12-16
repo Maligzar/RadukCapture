@@ -86,6 +86,7 @@ int main() {
     rec.altDeg = 38.0;
     rec.exposureMs = 8.0;
     rec.gain = 300;
+    rec.detailArcsec = 0.87; rec.detailFraction = 0.641;   // phase 185.1b
     const std::string csv =
         "timestamp,az_deg,alt_deg,ra_expected_h,dec_expected_deg,ra_actual_h,dec_actual_deg,error_arcsec,temp_c,seeing_score,object_name\n"
         "2026-11-10T22:13:40,120.0,40.0,10.0,10.0,10.001,10.01,64.1,10.0,4.0,Jupiter\n"
@@ -110,7 +111,13 @@ int main() {
     Check(st.emu.gb > 0 && st.rig.targets.count("Jupiter") && st.rig.targets.at("Jupiter").runs == 1,
           "the emulator's Jupiter never joins the rig's");
 
+    Check(st.rig.targets.at("Saturn").detailBest == 0.87 && st.rig.targets.at("Saturn").detailRuns == 1 &&
+          st.rig.targets.at("Saturn").detailBestNight == "2026-11-10",
+          "phase 185.1b: the record's detail is the target's best, with its night");
+    Check(st.rig.targets.at("Jupiter").detailBest == 0, "and a target with no reading has none");
     const std::string html = RenderSessionStatsHtml(st, "2026-11-11 12:00");
+    Check(html.find("Best detail") != std::string::npos && html.find("0.87&Prime; (64%)") != std::string::npos,
+          "phase 185.1b: the By target table shows the best detail and its fraction");
     Check(html.find("The rig") != std::string::npos && html.find("The emulator") != std::string::npos,
           "the page has both sections");
     Check(html.find("Saturn") != std::string::npos && html.find("2026-11-10") != std::string::npos,

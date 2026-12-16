@@ -188,13 +188,12 @@ inline DetailResult MeasureDetail(const DetailInput& in) {
     return res;
 }
 
-// Phase 185.1: the measure on an 8-bit RGB buffer (the preview's aligned
-// quick-look stack), cropped around (cx, cy) to a window that fits.
-// Luminance as Rec. 601 weights; an 8-bit stack's quantisation floor is
-// part of the noise floor, so the figure is a lower bound on what a
-// 16-bit stack would show (183.0 moves it there).
-inline DetailResult MeasureDetailRgb8(const uint8_t* rgb, int w, int h, int cx, int cy,
-                                      double arcsecPerPx, double apertureMm, int windowPx = 256) {
+namespace detail_meter {
+// The window cropped around (cx, cy) from an interleaved RGB buffer of
+// any sample type, as Rec. 601 luminance, then measured.
+template <typename T>
+inline DetailResult MeasureRgbCrop(const T* rgb, int w, int h, int cx, int cy,
+                                   double arcsecPerPx, double apertureMm, int windowPx) {
     DetailResult res;
     if (!rgb || w <= 0 || h <= 0) { res.why = "no image"; return res; }
     int n = windowPx;
@@ -205,14 +204,68 @@ inline DetailResult MeasureDetailRgb8(const uint8_t* rgb, int w, int h, int cx, 
     const int x0 = std::clamp(cx - n / 2, 0, w - n), y0 = std::clamp(cy - n / 2, 0, h - n);
     std::vector<float> lum((size_t)n * n);
     for (int y = 0; y < n; ++y) {
-        const uint8_t* row = rgb + ((size_t)(y0 + y) * w + x0) * 3;
+        const T* row = rgb + ((size_t)(y0 + y) * w + x0) * 3;
         for (int x = 0; x < n; ++x)
-            lum[(size_t)y * n + x] = 0.299f * row[3 * x] + 0.587f * row[3 * x + 1] + 0.114f * row[3 * x + 2];
+            lum[(size_t)y * n + x] = 0.299f * (float)row[3 * x] + 0.587f * (float)row[3 * x + 1] +
+                                     0.114f * (float)row[3 * x + 2];
     }
     DetailInput in;
     in.pixels = lum.data(); in.width = n; in.height = n; in.windowPx = n;
     in.arcsecPerPx = arcsecPerPx; in.apertureMm = apertureMm;
     return MeasureDetail(in);
 }
+} // namespace detail_meter
+
+// Phase 185.1: the measure on an 8-bit RGB buffer, cropped around (cx, cy)
+// to a window that fits. Luminance as Rec. 601 weights; an 8-bit image's
+// quantisation floor is part of the noise floor. Kept for 8-bit sources;
+// since 185.1b the stacks are measured with MeasureDetailSuper below.
+inline DetailResult MeasureDetailRgb8(const uint8_t* rgb, int w, int h, int cx, int cy,
+                                      double arcsecPerPx, double apertureMm, int windowPx = 256) {
+    return detail_meter::MeasureRgbCrop(rgb, w, h, cx, cy, arcsecPerPx, apertureMm, windowPx);
+}
+
+// Phase 185.1b: the measure on a 16-bit stack's own mean (core/LiveStack.h:
+// float RGB, 0..65535, on the superpixel grid), so no 8-bit quantisation
+// joins the floor. (cx, cy) and the window are in SUPERPIXELS, and
+// arcsecPerPx is the SENSOR's plate scale: a superpixel is two sensor
+// pixels, so the scale doubles here. The default 128-superpixel window is
+// the same patch of sky as 185.1a's 256 px one.
+//
+// Why not the 8-bit preview any more: ToPreview8 writes each superpixel
+// to a 2x2 block, so the outer quarter of that image's band, where the
+// floor is read, holds the block lattice's images of the spectrum, not
+// the stack's noise. On the superpixel grid the outer quarter is noise.
+inline DetailResult MeasureDetailSuper(const float* rgb, int sw, int sh, int cx, int cy,
+                                       double sensorArcsecPerPx, double apertureMm,
+                                       int windowSuperPx = 128) {
+    return detail_meter::MeasureRgbCrop(rgb, sw, sh, cx, cy,
+                                        sensorArcsecPerPx > 0.0 ? 2.0 * sensorArcsecPerPx : 0.0,
+                                        apertureMm, windowSuperPx);
+}
+
+// Phase 185.1b: a run's best reading. The finest period is the figure
+// that goes on record (observation record, FITS header, [STATS]); the
+// fraction of the optical limit goes with that same reading, never a
+// best taken from a different one.
+struct DetailRunBest {
+    int    measured = 0;          // valid readings offered this run
+    double finestArcsec = 0.0;    // 0 = none yet
+    double fraction = 0.0;        // of lambda/D, at that reading; 0 = no aperture
+    double limitArcsec = 0.0;
+
+    void Begin() { *this = DetailRunBest{}; }
+    bool Has() const { return finestArcsec > 0.0; }
+    // True when this reading is the run's new best.
+    bool Offer(const DetailResult& r) {
+        if (!r.valid || !(r.finestPeriodArcsec > 0.0)) return false;
+        ++measured;
+        if (finestArcsec > 0.0 && r.finestPeriodArcsec >= finestArcsec) return false;
+        finestArcsec = r.finestPeriodArcsec;
+        fraction = r.fractionOfLimit;
+        limitArcsec = r.opticalLimitArcsec;
+        return true;
+    }
+};
 
 } // namespace raduk::core

@@ -288,6 +288,20 @@ int main() {
         Check(Text(md, "JUPDISC") == j.jupiterDisc, "phase 144.1: JUPDISC says what was on the disc");
         Check(Number(m, "NAXIS3") == 0 && EndBlock(m) == (int)kHeaderBlocks - 1,
               "the zero-frame header written at open is valid");
+        // Phase 185.1b: the Detail meter's run best, only when there was one.
+        Check(!Has(m, "DETAIL") && !Has(m, "DETAILFR"), "phase 185.1b: no DETAIL cards when the run gave no reading");
+        ObservationRecord dr = j; dr.detailArcsec = 0.874; dr.detailFraction = 0.6384;
+        const std::string mdt = BuildHeader(dr, HeaderExtras{}, RunTimes{}, 0);
+        Check(std::fabs(Number(mdt, "DETAIL") - 0.87) < 1e-9 && std::fabs(Number(mdt, "DETAILFR") - 0.638) < 1e-9,
+              "phase 185.1b: DETAIL (arcsec) and DETAILFR (of lambda/D) when the meter read the run");
+    }
+    {
+        // Every card at once, the detail ones too, still fits the header.
+        ObservationRecord r = FullRecord();
+        r.detailArcsec = 0.9; r.detailFraction = 0.62; r.jupiterDisc = "Red Spot on the meridian";
+        r.cmSysIDeg = 1; r.cmSysIIDeg = 2; r.cmSysIIIDeg = 3; r.clockConfirmed = 1; r.clockOffsetMs = 3; r.filter = "L";
+        const std::string m = BuildHeader(r, FullExtras(), t, 6000);
+        Check(m.size() == kHeaderBytes && Has(m, "DETAIL"), "phase 185.1b: a full record with the detail cards still fits");
     }
     {
         // The start needs the exposure. The middle does not.
