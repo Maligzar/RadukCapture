@@ -51,7 +51,9 @@ expect 10  Mutual event recording cancelled
 key    SHIFT+J
 expect 10  [PHEMU] armed:
 expect 20  [PHEMU] clock before: PC clock 0.25
-expect 90  [PHEMU] recording Io occults Europa (partial)
+# The window opens 100 s after start; this step begins about 10 s in, so
+# 90 s here ended on the very second it opened (CI, 2026-12-15).
+expect 150 [PHEMU] recording Io occults Europa (partial)
 expect 10  PHEMU_Io_occults_Europa
 shot   recording-the-event
 expect 120 Recording stopped:
