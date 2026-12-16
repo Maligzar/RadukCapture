@@ -23,6 +23,7 @@
 #include "Sharpness.h"
 #include "ObservationRecord.h"
 #include "DetailMeter.h"
+#include "SeeingRun.h"   // phase 188.1b
 #include "DropLedger.h"
 #include "Paths.h"
 #include "WinJuposPackage.h"   // phase 192.1
@@ -153,6 +154,19 @@ public:
         if (m_status.recording.load())
             m_writer->NoteSkyConditions(altDeg, azDeg, airmass,
                                        seeingFactor, dispersionArcsec);
+    }
+
+    // Phase 188.1b: a seeing figure worked out while this run records
+    // (main.cpp passes each one SeeingFeed gives, every 5 s). The stop
+    // writes the run's median into the observation record and says it in
+    // the log. Any thread; ignored when nothing is recording.
+    void NoteSeeing(double arcsec, bool rough, double shakeHz, SeeingMode mode) {
+        std::lock_guard<std::mutex> lk(m_seeingMu);
+        if (m_status.recording.load()) m_seeingRun.Offer(arcsec, rough, shakeHz, mode);
+    }
+    SeeingRun RunSeeing() const {
+        std::lock_guard<std::mutex> lk(m_seeingMu);
+        return m_seeingRun;
     }
 
     // Phase 48: who fills in the observation record. Called on the
@@ -423,6 +437,8 @@ private:
     ObservationRecord m_obs;         // this run's record, filled at start
     mutable std::mutex m_detailMu;   // phase 185.1b: guards m_detailBest only
     DetailRunBest   m_detailBest;    // this run's best Detail meter reading
+    mutable std::mutex m_seeingMu;   // phase 188.1b: guards m_seeingRun only
+    SeeingRun       m_seeingRun;     // this run's seeing figures
     std::string     m_lastObsPath;
     // True when the record reached the disk. `fileComplete`: the writer
     // closed the file whole (roadmap item 1; the record says so).

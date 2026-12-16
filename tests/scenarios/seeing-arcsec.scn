@@ -1,0 +1,45 @@
+# Phase 188.1b (2026-12-16): seeing in arcseconds, end to end, on the
+# emulator. The figure is worked out from the planet's own centroid every
+# 5 s (planet mode, the default), reaches the HUD and the log, and a
+# recording keeps its figures: the stop logs the run's median, which goes
+# into the observation record as seeing_arcsec.
+#
+# The emulator's seeing wander (RADUK_EMU_JITTER_AS) is four sines, not
+# turbulence, so the figure here proves the plumbing, not the arithmetic:
+# tests/seeing_arcsec.cpp and tests/seeing_feed.cpp check the numbers, and
+# the sky (a forecast and a long exposure the same night) is a clear-night
+# item. The sines are narrow-band, so the shake detector may well flag one
+# and say SHAKE with its frequency; that is not required here.
+
+name    Seeing in arcseconds: the figure, and a run's median on record
+timeout 300
+
+# 40 fps so the 128 frames a figure needs arrive in a few seconds.
+env     RADUK_EMU_FPS=40
+env     RADUK_EMU_JITTER_AS=0.8
+rig     SeeingMode=planet
+rig     DerotationStop=0
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini capture limit_value=600
+
+expect 30  [SCENARIO] Seeing
+wait   3
+goto   Jupiter
+expect 120 Slew to 'Jupiter' complete
+
+# A figure, not only "collecting frames": on a disc it reads "seeing about".
+expect 60  [SEEING] planet: seeing
+key    SHIFT+D
+wait   6
+shot   status-window-seeing
+
+# A recording long enough for two or three figures; the stop says the
+# run's median (the observation record's seeing_arcsec).
+tab    CAMERA
+press  RECORD
+expect 10  captures\Jupiter_
+expect 120 Recording stopped: 600 frames
+expect 15  [SEEING] run: median
+absent 3   [SEEING] run: no seeing figure

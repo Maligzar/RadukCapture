@@ -96,6 +96,7 @@
 #include "core/MountProxy.h"   // phase 46: one mount pointer that never goes stale
 #include "core/SunGuard.h"     // phase 184: no slew ends at, or passes, the Sun
 #include "core/SeeingFeed.h"   // phase 188.1
+#include "core/SeeingRun.h"    // phase 188.1b
 #include "core/RetroRing.h"    // phase 186.1
 #include "core/WorkerSet.h"    // debt C4: side jobs joined at close
 #include "core/RetroSave.h"    // phase 186.1b: the save, by phase 135's rules
@@ -2879,6 +2880,14 @@ static int RunApp(bool useEmulator) {
     // Phase 138: an hourly SEEING line in the session log, the forecast
     // Leoben passed on beside the seeing measured that hour.
     raduk::core::SeeingTally seeingTally;
+    // Phase 188.1: seeing in arcseconds (core/SeeingFeed.h). Held here,
+    // not inside the loop's block, since 188.1b: the status window, Dash
+    // and the REPORT state read what it last worked out (seeingNow).
+    raduk::core::SeeingFeed seeingFeed;
+    raduk::core::SeeingNow  seeingNow;
+    uint64_t    seeingLastFrame = 0;
+    std::string seeingLastText;
+    double      seeingShakeSaidAt = -1e9;   // 188.1b: the shake notice, at most every 10 minutes
     raduk::core::FadeWatch fadeWatch;   // 133.2
     // Phase 139.3: autofocus readiness, and when a fade last fired.
     auto lastFadeAt = std::chrono::steady_clock::now() - std::chrono::hours(1);
@@ -11640,6 +11649,10 @@ static int RunApp(bool useEmulator) {
         snprintf(b, sizeof b, "%.1f fps, %u dropped", capture.Stats().fps.load(),
                  (unsigned)capture.Stats().droppedFrames.load());
         add("capture", b);
+        {   // phase 188.1b: the seeing figure, and this run's so far
+            const raduk::core::SeeingRun sr = capturer.RunSeeing();
+            add("seeing", raduk::core::SeeingReportLine(seeingNow, capturer.IsRecording() ? &sr : nullptr));
+        }
         add("recording", capturer.IsRecording() ? "yes" : "no");
         add("auto exposure", ae.IsAuto() ? "auto" : "manual");
         add("focuser", focuser.IsOpen() ? std::to_string(focuser.GetPosition()) + (focuser.IsMoving() ? " (moving)" : "")
@@ -13113,9 +13126,6 @@ static int RunApp(bool useEmulator) {
         // frame (a full pass, so only on frames of 2.1 Mpx or less: use an
         // ROI on the star). A figure every 5 s, on the HUD and in the log.
         {
-            static raduk::core::SeeingFeed seeingFeed;
-            static uint64_t seeingLastFrame = 0;
-            static std::string seeingLastText;
             const auto& rc = raduk::core::RigConfig::Get();
             raduk::core::SeeingFeed::Config sc = seeingFeed.Cfg();
             sc.mode = raduk::core::ParseSeeingMode(rc.seeingMode);
@@ -13137,18 +13147,42 @@ static int RunApp(bool useEmulator) {
                     raduk::core::FindTwoSpots(frame->data, (int)frame->width, (int)frame->height,
                                               frame->bitDepth, ch));
             }
+            // Phase 188.1b: the exposure, read only when a figure is due, so
+            // a long one marks the figure rough in either mode.
+            if (seeingFeed.Due(nowS) && cam.IsOpen())
+                seeingFeed.SetExposureMs(cam.GetControlValue(ControlId::ExposureUs) / 1000.0);
             if (seeingFeed.Tick(nowS)) {
-                wchar_t sb[96] = L"";
+                wchar_t sb[128] = L"";
                 if (seeingFeed.Ok()) {
-                    swprintf(sb, 96, L"SEEING %s%.2f\"  %s%s", seeingFeed.Rough() ? L"~" : L"",
+                    // 188.1b: a shake names its frequency on the HUD.
+                    wchar_t sh[32] = L"";
+                    if (seeingFeed.ShakeHz() > 0) swprintf(sh, 32, L"  SHAKE %.1f Hz", seeingFeed.ShakeHz());
+                    swprintf(sb, 128, L"SEEING %s%.2f\"  %s%s", seeingFeed.Rough() ? L"~" : L"",
                              seeingFeed.Arcsec(),
-                             sc.mode == raduk::core::SeeingMode::DimmMask ? L"DIMM" : L"planet",
-                             seeingFeed.ShakeHz() > 0 ? L"  SHAKE" : L"");
+                             sc.mode == raduk::core::SeeingMode::DimmMask ? L"DIMM" : L"planet", sh);
                 }
                 preview.SetSeeingText(sb);
                 if (seeingFeed.Text() != seeingLastText || seeingFeed.Ok()) {
                     Log("[SEEING] %s: %s\n", raduk::core::SeeingModeName(sc.mode), seeingFeed.Text().c_str());
                     seeingLastText = seeingFeed.Text();
+                }
+                // 188.1b: what the status window, Dash and REPORT read.
+                seeingNow.ok      = seeingFeed.Ok();
+                seeingNow.arcsec  = seeingFeed.Arcsec();
+                seeingNow.rough   = seeingFeed.Rough();
+                seeingNow.shakeHz = seeingFeed.ShakeHz();
+                seeingNow.mode    = sc.mode;
+                seeingNow.text    = seeingFeed.Text();
+                if (seeingFeed.Ok())
+                    capturer.NoteSeeing(seeingFeed.Arcsec(), seeingFeed.Rough(), seeingFeed.ShakeHz(), sc.mode);
+                // The shake warning, naming the frequency: once, then at
+                // most every 10 minutes while it lasts.
+                if (seeingFeed.Ok() && seeingFeed.ShakeHz() > 0 && nowS - seeingShakeSaidAt >= 600.0) {
+                    seeingShakeSaidAt = nowS;
+                    const std::string w = raduk::core::ShakeWarning(seeingFeed.ShakeHz());
+                    Log("[SEEING] shake %s (%.2f\" rms, left out of the figure)\n", w.c_str(), seeingFeed.ShakeArcsec());
+                    notifBar.NotifyWarn(L"SHAKE " + raduk::core::ToWide(w));
+                    window.SetNotifBarHeight(notifBar.Height());
                 }
             }
         }
@@ -15162,6 +15196,15 @@ static int RunApp(bool useEmulator) {
                     strncpy_s(sd.retro.bar, rs.bar.c_str(), _TRUNCATE);
                     strncpy_s(sd.retro.ram, rs.ram.c_str(), _TRUNCATE);
                 }
+                // Phase 188.1b: seeing in arcseconds, the figure the HUD shows.
+                {
+                    const raduk::core::SeeingStatus ss = raduk::core::SeeingStatusFor(seeingNow);
+                    sd.seeing.show = ss.show;
+                    sd.seeing.pct  = ss.pct;
+                    sd.seeing.tone = ss.tone;
+                    strncpy_s(sd.seeing.bar, ss.bar.c_str(), _TRUNCATE);
+                    strncpy_s(sd.seeing.value, ss.right.c_str(), _TRUNCATE);
+                }
                 statusWindow.Update(sd);
 
                 // Every tick, not only while a panel is up:
@@ -15544,6 +15587,13 @@ static int RunApp(bool useEmulator) {
                     telemetry.seeing_rms   = lastAnalysis.sharpnessPct;
                     telemetry.histogram    = lastAnalysis.histogram;
                 }
+                // Phase 188.1b: seeing in arcseconds, for Dash (the app's own
+                // status window and HUD show it first).
+                telemetry.seeing_arcsec   = seeingNow.ok ? seeingNow.arcsec : std::numeric_limits<double>::quiet_NaN();
+                telemetry.seeing_mode     = raduk::core::SeeingModeName(seeingNow.mode);
+                telemetry.seeing_rough    = seeingNow.ok && seeingNow.rough;
+                telemetry.seeing_shake_hz = seeingNow.ok ? seeingNow.shakeHz : 0.0;
+                telemetry.seeing_text     = seeingNow.text;
 
                 // Planet lock / centroid tracking state
                 {

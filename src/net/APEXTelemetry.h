@@ -102,6 +102,14 @@ struct APEXTelemetry {
     // ── Analysis ─────────────────────────────────────────────
     float       seeing_score    = 0.0f;
     float       seeing_rms      = 0.0f;
+    // Phase 188.1b: seeing in arcseconds (core/SeeingFeed.h). NaN (null)
+    // with no figure yet; seeing_text says why, or the figure's summary.
+    // Additive: an older dashboard ignores them.
+    double      seeing_arcsec   = std::numeric_limits<double>::quiet_NaN();
+    std::string seeing_mode     = "planet";   // "planet" | "dimm"
+    bool        seeing_rough    = false;
+    double      seeing_shake_hz = 0.0;        // 0 = no shake found
+    std::string seeing_text;
     std::array<uint32_t,256> histogram{};
 
     // ── Planet lock / centroid tracking (Phase 5) ─────────────

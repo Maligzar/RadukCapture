@@ -2347,3 +2347,17 @@ the bench already showed, so the night only has to confirm it. The plan is
     last is under 0.05 of the radius within three rounds, a sharp image of
     a planet afterwards looks at least as good as before, and the focuser
     went back. Send the log, and a note of which screw is A.
+
+132. **Seeing in arcseconds beyond the HUD** (188.1b, added 2026-12-16,
+    proven on the bench and in the emulator only). On a planet with the
+    default `SeeingMode=planet`: open the status window (`Shift+D`); the
+    `SEEING` row shows `planet` and `~x"` within a minute of the lock, and
+    the Dash's seeing card shows the same figure. Record a 60 s run: the
+    log ends it with `[SEEING] run: median about x" over N figure(s)`, and its
+    `_observation.txt` has `seeing_arcsec`, `seeing_figures` (about 12 for
+    60 s), `seeing_mode = planet` and `seeing_rough = 1`. Press REPORT and
+    send it: the report carries a `seeing` line. Then tap the tube while
+    the camera runs: a `SHAKE x Hz` notice should name a frequency and a
+    cause. Pass: all four places agree on the figure, and the shake notice
+    appears on a tap but not on a still night. Send the log, the record and
+    the report.

@@ -945,6 +945,12 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
         <div class="rc-seeing-history" id="rcSeeingHistory">
           <!-- populated by JS -->
         </div>
+        <!-- Phase 188.1b: seeing in arcseconds, the app's own figure (its HUD and status window show it first) -->
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:8px" title="Seeing in arcseconds (FWHM) from the image's motion, every 5 s. ~ marks a rough figure: a planet's disc, or an exposure over 10 ms. Not yet sky tested.">
+          <div style="font-family:'Space Mono',monospace;font-size:18px;font-weight:700;color:var(--d-text-dim)" id="rcSeeingArcsec">--″</div>
+          <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--d-text-dim)" id="rcSeeingArcsecMode">ARCSEC</div>
+        </div>
+        <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--d-text-dim);margin-top:2px" id="rcSeeingArcsecText">collecting frames</div>
       </div>
     </div>
 
@@ -2341,6 +2347,7 @@ function rcHandleData(data) {
     if (data.capture_file)  { document.getElementById('rcCapFile').textContent = data.capture_file.split('\\').pop(); }
     // Seeing
     if (data.seeing_score != null) rcUpdateSeeing(data.seeing_score, data.seeing_rms);
+    if (data.seeing_mode !== undefined) rcUpdateSeeingArcsec(data);   // phase 188.1b
     rcSyncControlSliders(data);
     rcUpdateMoonMap(data);   // phase 162
     rcUpdateNightPlan(data); // phase 163
@@ -2711,6 +2718,28 @@ function rcUpdateSeeing(score, rms) {
       `<div class="sh-bar" style="height:${Math.max(4,h.score/10*100)}%;background:${h.color}"></div>`
     ).join('');
   }
+}
+
+// Phase 188.1b: seeing in arcseconds, as the app's status window shows it.
+function rcUpdateSeeingArcsec(d) {
+  const el = document.getElementById('rcSeeingArcsec');
+  const md = document.getElementById('rcSeeingArcsecMode');
+  const tx = document.getElementById('rcSeeingArcsecText');
+  if (!el) return;
+  const mode = d.seeing_mode === 'dimm' ? 'DIMM' : 'PLANET';
+  if (d.seeing_arcsec == null) {
+    el.textContent = '--″'; el.style.color = 'var(--d-text-dim)';
+    if (md) md.textContent = mode;
+  } else {
+    const a = Number(d.seeing_arcsec);
+    const shake = Number(d.seeing_shake_hz) > 0;
+    const color = shake || a >= 2.5 ? 'var(--d-red)' : a >= 1.5 ? 'var(--d-amber)' : 'var(--d-green)';
+    el.textContent = (d.seeing_rough ? '~' : '') + a.toFixed(2) + '″';
+    el.style.color = color;
+    if (md) md.textContent = mode + (d.seeing_rough ? ' · ROUGH' : '') +
+                             (shake ? ' · SHAKE ' + Number(d.seeing_shake_hz).toFixed(1) + ' Hz' : '');
+  }
+  if (tx) tx.textContent = d.seeing_text || '';
 }
 
 // ── Histogram ───────────────────────────────────────────────

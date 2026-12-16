@@ -97,6 +97,43 @@ int main() {
         c.mode = SeeingMode::PlanetOnly; feed.Configure(c);
         CHECK(feed.Samples() == 0);
     }
+    // 4. Phase 188.1b: the exposure passed in marks a figure rough, in
+    // either mode, and Due says when a figure is next worked out.
+    {
+        SeeingFeed feed;
+        SeeingFeed::Config c; c.arcsecPerPx = 0.203; c.apertureMm = 203; c.starTarget = true;
+        feed.Configure(c);
+        std::mt19937 rng(3); std::normal_distribution<double> g(0, 0.42 / 0.203);
+        double t = 0;
+        CHECK(feed.Due(0.0));
+        feed.Tick(0.0);
+        CHECK(!feed.Due(4.9) && feed.Due(5.0));
+        feed.SetExposureMs(25);   // a long exposure
+        for (int i = 0; i < 600; ++i) { t = i / 100.0; feed.Push(t, 300 + g(rng), 200 + g(rng)); feed.Tick(t); }
+        std::printf("planet, 25 ms: %s\n", feed.Text().c_str());
+        CHECK(feed.Ok() && feed.Rough() && feed.R0Cm() > 0);
+        CHECK(feed.Text().find("over 10 ms") != std::string::npos);
+        feed.SetExposureMs(-1);   // nonsense is unknown, not negative
+        CHECK(feed.Cfg().exposureMs == 0.0);
+
+        SeeingFeed dimm;
+        SeeingFeed::Config d; d.mode = SeeingMode::DimmMask; d.arcsecPerPx = 0.203; d.holeMm = 50; d.separationMm = 140;
+        dimm.Configure(d);
+        dimm.SetExposureMs(20);
+        std::normal_distribution<double> u(0, 3.0);
+        for (int i = 0; i < 600; ++i) {
+            t = i / 100.0;
+            TwoSpots s; s.ok = true; s.x1 = 100; s.y1 = 100; s.x2 = 140 + u(rng); s.y2 = 100 + u(rng);
+            dimm.PushPair(t, s); dimm.Tick(t);
+        }
+        std::printf("dimm, 20 ms: %s\n", dimm.Text().c_str());
+        CHECK(dimm.Ok() && dimm.Rough() && dimm.ShakeHz() == 0.0);
+        dimm.SetExposureMs(4);
+        TwoSpots s; s.ok = true; s.x1 = 100; s.y1 = 100; s.x2 = 140; s.y2 = 100;
+        dimm.PushPair(100.0, s);   // a gap: the run starts again
+        dimm.Tick(100.0);          // too few frames, so no figure and nothing rough
+        CHECK(!dimm.Ok() && !dimm.Rough() && dimm.Samples() == 1);
+    }
     if (fails) { std::printf("seeing_feed: %d failure(s)\n", fails); return 1; }
     std::printf("seeing_feed: all passed\n");
     return 0;

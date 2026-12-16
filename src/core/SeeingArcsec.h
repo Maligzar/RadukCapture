@@ -252,6 +252,7 @@ struct DimmInput {
     double holeSeparationM = 0.0;         // d, centre to centre
     double wavelengthM = 550e-9;
     double centroidNoisePx = 0.0;         // one spot, one axis
+    double exposureMs = 0.0;              // phase 188.1b; 0 = unknown
 };
 
 struct DimmResult {
@@ -260,6 +261,10 @@ struct DimmResult {
     double r0LongCm = 0, r0TransCm = 0, r0Cm = 0;
     double seeingArcsec = 0;
     double ratioTransLong = 0;            // sigma_t^2 / sigma_l^2 measured
+    // Phase 188.1b: an exposure over 10 ms smears the differential motion
+    // the same way it smears a single image's (INFERRED, as for 188.0), so
+    // the figure reads better than the air and is marked rough.
+    bool rough = false;
     std::string summary;
 };
 
@@ -306,13 +311,15 @@ inline DimmResult MeasureSeeingDimm(const DimmInput& in) {
     r.r0Cm = 0.5 * (r.r0LongCm + r.r0TransCm);
     r.seeingArcsec = SeeingFwhmArcsec(r.r0Cm / 100.0, in.wavelengthM);
     r.ratioTransLong = st / sl;
+    r.rough = in.exposureMs > kLongExposureMs;
     r.ok = true;
     char b[220];
-    std::snprintf(b, sizeof b, "seeing %.2f\" by DIMM mask (r0 %.1f cm; along %.1f, across %.1f)",
-                  r.seeingArcsec, r.r0Cm, r.r0LongCm, r.r0TransCm);
+    std::snprintf(b, sizeof b, "seeing %s%.2f\" by DIMM mask (r0 %.1f cm; along %.1f, across %.1f)",
+                  r.rough ? "about " : "", r.seeingArcsec, r.r0Cm, r.r0LongCm, r.r0TransCm);
     r.summary = b;
     if (std::fabs(r.r0LongCm - r.r0TransCm) > 0.3 * r.r0Cm)
         r.summary += "; the two directions disagree: check the split and the exposure";
+    if (r.rough) r.summary += "; exposure over 10 ms smears the jitter";
     return r;
 }
 
