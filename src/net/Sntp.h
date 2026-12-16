@@ -153,6 +153,43 @@ inline int StampFor(const LastCheck& c, double nowUnix, double maxAgeSec, double
     return Confirmed(c.sample) ? 1 : 0;
 }
 
+// 2026-12-15: TimeServer may carry a port. "pool.ntp.org" and "::1" ask
+// UDP 123; "192.168.1.5:1123" and "[::1]:1123" ask that port, so a LAN
+// server on another port, or the loopback stand-in the bench test and
+// the emulator's mutual-event scenario use (SntpStandIn.h), can be named.
+// A port that is not a number from 1 to 65535 is refused (false), so a
+// typo is reported rather than sent to port 123 of a host called
+// "host:12x".
+inline bool SplitHostPort(const std::string& server, std::string& host, std::string& port) {
+    host = server; port = "123";
+    if (server.empty()) return false;
+    std::string p;
+    if (server[0] == '[') {                      // [v6] or [v6]:port
+        const size_t close = server.find(']');
+        if (close == std::string::npos || close == 1) return false;
+        host = server.substr(1, close - 1);
+        if (close + 1 == server.size()) return true;
+        if (server[close + 1] != ':') return false;
+        p = server.substr(close + 2);
+    } else {
+        const size_t c = server.find(':');
+        if (c == std::string::npos) return true;                         // a name or IPv4
+        if (server.find(':', c + 1) != std::string::npos) return true;   // a bare IPv6 address
+        host = server.substr(0, c);
+        p = server.substr(c + 1);
+        if (host.empty()) return false;
+    }
+    if (p.empty() || p.size() > 5) return false;
+    long v = 0;
+    for (char ch : p) {
+        if (ch < '0' || ch > '9') return false;
+        v = v * 10 + (ch - '0');
+    }
+    if (v < 1 || v > 65535) return false;
+    port = p;
+    return true;
+}
+
 // "PC clock 0.231 s behind UTC (+/- 0.012 s, stratum 2)"
 inline std::string Describe(const Sample& s) {
     if (!s.ok) return "clock not checked: " + s.why;

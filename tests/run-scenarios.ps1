@@ -32,6 +32,25 @@ $scripts = Get-ChildItem (Join-Path $PSScriptRoot "scenarios") -Filter *.scn |
                           ($Filter -ne "" -or -not $_.BaseName.StartsWith("_")) } | Sort-Object Name
 if (-not $scripts) { Write-Host "No scenario matches '$Filter'"; exit 1 }
 
+# 2026-12-16: where the app would keep its files (core/Paths.h): DataRoot in
+# the rig.ini beside the exe, else D:\RadukCapture if it exists, else the
+# exe's own folder. On a fresh checkout (a CI runner) that last one is
+# build_emu\Release, which has no profiles, no data and no test_runs the
+# table below looks in: a scenario that edits a profile stopped with exit
+# code 2 and one that failed left its sandbox where nobody read it. There
+# the checkout itself is the data root (RADUK_DATA_ROOT, for these runs
+# only), so the sandbox starts from the repository's profiles and data and
+# lands in test_runs\ here. An owner's DataRoot or D:\RadukCapture is
+# left alone.
+$iniDataRoot = ""
+$exeIni = Join-Path (Split-Path -Parent $exe) "rig.ini"
+if (Test-Path $exeIni) {
+    $m = Select-String -Path $exeIni -Pattern '^\s*DataRoot\s*=\s*(\S.*?)\s*$' | Select-Object -First 1
+    if ($m) { $iniDataRoot = $m.Matches[0].Groups[1].Value }
+}
+$setRoot = (-not $env:RADUK_DATA_ROOT) -and (-not $iniDataRoot) -and (-not (Test-Path "D:\RadukCapture"))
+if ($setRoot) { $env:RADUK_DATA_ROOT = $root }
+
 $failed = 0
 $rows = @()
 foreach ($s in $scripts) {
@@ -67,6 +86,8 @@ foreach ($s in $scripts) {
     $rows += [pscustomobject]@{ Scenario = $s.BaseName; Result = $result; Seconds = $secs;
                                 Sandbox = $(if ($box) { $box.Name } else { "" }); Why = $why }
 }
+
+if ($setRoot) { Remove-Item Env:RADUK_DATA_ROOT -ErrorAction SilentlyContinue }
 
 $rows | Format-Table -AutoSize -Wrap
 if ($failed) { Write-Host "$failed of $($scripts.Count) did not pass. Each sandbox's report.txt says why." }
