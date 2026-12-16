@@ -261,7 +261,7 @@ src/net/WebSocketServer.cpp src/net/APEXTelemetry.cpp
 | [`RadukCapture-Architecture.md`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCapture-Architecture.md) | 92 KB architecture and build plan, phase tables |
 | [`RadukCapture-Help.md`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCapture-Help.md) | 90 KB user reference. **Also the AI assistant's app knowledge** |
 | [`RadukCaptureDashboard.html`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCaptureDashboard.html) | 286 KB single-file browser dashboard |
-| `assets/RadukCapture.ico`, `.rc` | Application icon and resources |
+| `assets/RadukCapture.ico`, `.rc` | Application icon (Raduk's Dec 12 2026 Jupiter, built by `tools/make_icon.py` from `assets/RadukCapture-icon-source.png`) and resources |
 | `data/object_knowledge.db` | 2.4 MB SQLite knowledge base |
 | `data/pointing_model.csv` | Pointing history |
 | `profiles/*.ini` | Eight target profiles |
