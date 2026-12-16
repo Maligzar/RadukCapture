@@ -11,6 +11,8 @@
 //       the backlash, so the owner's test (find focus, go inward 1000,
 //       come back to the number) returns to the same mirror position.
 //    4. The backlash figure says where it came from.
+//    Debt M5: an inward finish near the top of the travel goes past only
+//       as far as the last step.
 // ============================================================
 
 #include "core/FocusDirection.h"
@@ -148,6 +150,21 @@ int main() {
         OneSidedApproach a; a.backlash = B; a.dir = -1;
         Check(a.ViaFor(169000, 169500) == 169500 + B, "the first leg goes a backlash past, above",
               std::to_string(a.ViaFor(169000, 169500)));
+        // Debt M5: near the top of the travel the first leg stops at the
+        // last step rather than asking the EAF for one past it.
+        const int top = 170000;
+        Check(a.ViaFor(169000, top - 100, top) == top, "near the top, the first leg stops at the last step",
+              std::to_string(a.ViaFor(169000, top - 100, top)));
+        Check(a.ViaFor(169000, top, top) == top, "a move to the last step itself is one leg");
+        Check(a.ViaFor(169000, 169500, top) == 169500 + B, "well inside the range, unchanged");
+        {
+            ApproachSequencer t; t.SetBacklash(B); t.SetDirection(-1);
+            const int leg = t.Begin(169000, top - 100, top);
+            Check(leg == top && t.PendingTarget() == top - 100, "the sequencer clamps the leg and keeps the target",
+                  std::to_string(leg) + " then " + std::to_string(t.PendingTarget()));
+            const int one = t.Begin(169000, top, top);
+            Check(one == top && !t.Pending(), "and a move to the top needs no second leg");
+        }
         q.SetDirection(1);
         Check(q.Direction() == 1 && move(169400) == 2,
               "switching back to outward forgets the slack: two legs");

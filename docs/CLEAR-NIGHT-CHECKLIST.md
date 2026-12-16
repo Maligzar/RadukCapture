@@ -1630,14 +1630,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     The HUD shows `SEEING x" DIMM`. Pass: steadier than planet mode from
     one reading to the next, and `SHAKE` appears when you tap the tube.
     Send the log: the `[SEEING]` lines carry both.
-77. **Retro-record keeps the last seconds** (186.1a, added 2026-12-05).
-    Set `RetroSeconds=30` in rig.ini. With the camera running (not
-    recording), the log says `[RETRO] ring N frames ... GB`. Wait a
-    minute, press `Ctrl+Shift+K`: the log says `[RETRO] saved: N of N
-    frames to ...\<target>_retro_<time>.ser`. Pass: the SER opens in
-    AutoStakkert, holds about 30 s of frames, and `ser_drop_audit` on it
-    shows no gaps. Then press it once while RECORDING: the recording must
-    show no extra drops in its own drop ledger.
+77. **Retro-record keeps the last seconds** (186.1a, added 2026-12-05;
+    186.1b, updated 2026-12-15). Set `RetroSeconds=30` in rig.ini. With
+    the camera running (not recording), the log says `[RETRO] ring N
+    frames ... GB` and the status window (`Shift+D`) shows a `RETRO` row,
+    `30 s held of 30 s`. Wait a minute, press `Ctrl+Shift+K`: the log says
+    `[RETRO] saved: N frames, 30.0 s, to ...\<target>_retro_<time>.ser;
+    record ..._observation.txt (capture = retro)`, then `[RETRO] audit:`
+    with `implying 0 missing, 0 unexplained`. Pass: the SER opens in
+    AutoStakkert, holds about 30 s of frames, and its observation record
+    says `capture = retro` with the right target, gain and exposure. Then
+    press it once while RECORDING: the recording must show no extra drops
+    in its own drop ledger.
 78. **The focuser's slack, measured** (added 2026-12-06). On 2026-12-06
     at 04:25-04:28 the same focus on Jupiter sat near 173,500 approached
     from above and near 183,600 approached from below: about 10,000 steps
@@ -2148,6 +2152,37 @@ the bench already showed, so the night only has to confirm it. The plan is
     line). (2) Jog the mount from Dash and close mid-jog: the axis stops,
     and the app closes within a second. (3) Close a few seconds after a
     GoTo completes: the app closes at once, not after 3 s. Send the log.
+117. **The CPWI path stops the mount if the app freezes or crashes**
+    (debt S2, added 2026-12-15, proven on the bench only; indoors with
+    CPWI running and the mount powered). (1) Start the app with CPWI
+    connected: the log shows `[SAFETY] Heartbeat watchdog armed on the
+    ASCOM path (timeout=8000ms)`. (2) With nothing moving, leave a message
+    box open for 15 s (say the Recall framing question): the log shows
+    `nothing this app started is moving; mount left alone`, and a GoTo
+    afterwards is not refused. (3) Use the app normally for half an hour
+    (GoTo, jog, guiding): no `WATCHDOG FIRED` line appears. (4) If the
+    window ever hangs for more than 8 s during a jog or a GoTo, the mount
+    stops and the log shows `[ASCOMMount] *** WATCHDOG FIRED` and
+    `Watchdog stopped both axes`; GoTo and jog are then refused until STOP
+    is pressed. A crash shows `[CRASH] Sending
+    emergency mount stop` and `[ASCOMMount] Emergency stop (crash path)
+    sent`. Send the log.
+118. **STOP on the focuser is not held up by a replaced move** (debt M5,
+    added 2026-12-15, proven on the bench only for the backlash leg;
+    indoors, no sky needed). Start a long focuser move (a few thousand
+    steps), type a new target while it runs, and press STOP straight
+    after: the focuser stops within a fraction of a second, and the log
+    shows `dropped: STOP was pressed while the move in flight stopped`
+    (or the new move starting, if the first had already stopped). Send
+    the log.
+120. **A jog from the arrow keys or the phone stops HOME** (debt M2, added
+    2026-12-15, proven on the bench only; indoors in daylight with the
+    tube capped is fine, no sky needed). (1) Slew the mount well away from
+    home, press HOME, and while it drives press an arrow key: HOME stops at
+    once, the log shows `[HOME] stopped: an arrow-key jog`, and the mount
+    moves only as the key says. (2) Press HOME again: it goes home
+    normally, with no `reversing its direction` line. (3) Repeat (1) with a
+    jog from Dash or the phone: the line reads `a remote jog`. Send the log.
 121. **Unsafe GoTos and focuser moves from Dash are refused, no dialog**
     (debt M3, added 2026-12-15, proven on the bench only;
     indoors in daylight with the tube capped is fine, no sky needed).
