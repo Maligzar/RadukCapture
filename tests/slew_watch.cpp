@@ -47,19 +47,19 @@ int main() {
     Check(T >= 120.0, "the limit is longer than the satellite path's 120 s");
     printf("Cord wrap across a GoTo (debt M4)\n");
     using raduk::core::CordWrapTracker;
-    auto near = [](double a, double b) { return std::fabs(a - b) < 0.01; };
+    auto closeTo = [](double a, double b) { return std::fabs(a - b) < 0.01; };
     {
         // Continuous samples were always right; keep them right.
         CordWrapTracker t; t.Sample(10);
         for (int i = 1; i <= 40; ++i) t.Sample(10 + i * 5.0);   // 200 deg clockwise
-        Check(near(t.CumulativeDeg(), 200), "continuous polls add up the travel");
+        Check(closeTo(t.CumulativeDeg(), 200), "continuous polls add up the travel");
         Check(t.SkippedJumps() == 0 && t.ChargedJumps() == 0, "and see no gaps");
     }
     {
         // A bare jump with no GoTo and no motion: a reconnect. Dropped.
         CordWrapTracker t; t.Sample(10); t.Sample(10.1); t.Sample(10.1);
         t.Sample(10.1); t.Sample(170);
-        Check(near(t.CumulativeDeg(), 0.1), "a jump with nothing behind it is still dropped");
+        Check(closeTo(t.CumulativeDeg(), 0.1), "a jump with nothing behind it is still dropped");
         Check(t.SkippedJumps() == 1, "and counted as ignored");
     }
     {
@@ -67,7 +67,7 @@ int main() {
         CordWrapTracker t; t.Sample(10);
         t.NoteSlewTo(160);
         t.Sample(160);
-        Check(near(t.CumulativeDeg(), 150), "a noted GoTo across a gap is charged, not dropped");
+        Check(closeTo(t.CumulativeDeg(), 150), "a noted GoTo across a gap is charged, not dropped");
         Check(t.ChargedJumps() == 1, "and counted as charged");
         Check(!t.SlewPending(), "arriving at the target ends it");
     }
@@ -78,7 +78,7 @@ int main() {
         t.NoteSlewTo(110);
         t.Sample(5);                         // seen moving the other way
         t.Sample(110);                       // the gap: +105 short, -255 long
-        Check(near(t.CumulativeDeg(), -260), "a long-way GoTo is charged the long way");
+        Check(closeTo(t.CumulativeDeg(), -260), "a long-way GoTo is charged the long way");
     }
     {
         // Same long way with every poll seen: steps are small, so this
@@ -87,18 +87,18 @@ int main() {
         t.NoteSlewTo(110);
         double az = 10;
         for (int i = 0; i < 52; ++i) { az -= 5; if (az < 0) az += 360; t.Sample(az); }
-        Check(near(t.CumulativeDeg(), -260), "a long-way GoTo polled throughout counts -260");
+        Check(closeTo(t.CumulativeDeg(), -260), "a long-way GoTo polled throughout counts -260");
         Check(t.ChargedJumps() == 0, "with no gap charged");
     }
     {
         // A fast jog then a stalled poll: charged the jog's way.
         CordWrapTracker t; t.Sample(100); t.Sample(92); t.Sample(84);
         t.Sample(304);                       // short way -140, jog is anticlockwise
-        Check(near(t.CumulativeDeg(), -156), "a jump right after a jog is charged the jog's way");
+        Check(closeTo(t.CumulativeDeg(), -156), "a jump right after a jog is charged the jog's way");
         // ...and the jog's way can be the long way too.
         CordWrapTracker u; u.Sample(100); u.Sample(108); u.Sample(116);
         u.Sample(10);                        // short way -106, jog is clockwise: +254
-        Check(near(u.CumulativeDeg(), 270), "even when that is the long way round");
+        Check(closeTo(u.CumulativeDeg(), 270), "even when that is the long way round");
     }
     {
         // A noted GoTo the mount never took stops colouring later jumps.
@@ -107,13 +107,13 @@ int main() {
         for (int i = 0; i < CordWrapTracker::SLEW_NO_MOTION_SAMPLES; ++i) t.Sample(10);
         Check(!t.SlewPending(), "a GoTo that never moved lapses");
         t.Sample(170);
-        Check(near(t.CumulativeDeg(), 0) && t.SkippedJumps() == 1, "so a later bare jump is dropped");
+        Check(closeTo(t.CumulativeDeg(), 0) && t.SkippedJumps() == 1, "so a later bare jump is dropped");
     }
     {
         // Cables dressed clears a pending GoTo as well as the count.
         CordWrapTracker t; t.Sample(10); t.NoteSlewTo(160);
         t.CablesDressed();
-        Check(!t.SlewPending() && near(t.CumulativeDeg(), 0), "CABLES OK clears the count and the noted GoTo");
+        Check(!t.SlewPending() && closeTo(t.CumulativeDeg(), 0), "CABLES OK clears the count and the noted GoTo");
     }
     {
         // The forecast reports the long way beside the short one.
@@ -121,9 +121,9 @@ int main() {
         t.Sample(0);
         for (int i = 1; i <= 60; ++i) t.Sample(i * 5.0);    // +300, now at 300
         auto f = t.ForecastSlewTo(200);                      // short way -100
-        Check(near(f.turnDeg, -100) && near(f.predictedDeg, 200) && !f.wouldExceed,
+        Check(closeTo(f.turnDeg, -100) && closeTo(f.predictedDeg, 200) && !f.wouldExceed,
               "short way unwinds: no warning");
-        Check(near(f.longTurnDeg, 260) && near(f.longPredictedDeg, 560) && f.longWouldExceed,
+        Check(closeTo(f.longTurnDeg, 260) && closeTo(f.longPredictedDeg, 560) && f.longWouldExceed,
               "the long way is reported, and would pass the limit");
     }
 
