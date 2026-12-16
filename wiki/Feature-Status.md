@@ -10,9 +10,9 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 59 |
+| Emulator-tested | 61 |
 | Written, untested | 31 |
-| Planned | 13 |
+| Planned | 11 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
 
@@ -51,6 +51,8 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested | NEW | gated 1, wired 6 |
 | 157 | Reliability qualification | Emulator-tested | NEW | gated 3, written 5 |
 | 154 | The hand-written network code | Emulator-tested |  | gated 1 |
+| 148 | TIFF: 16-bit snapshot, sequence recording, SER to TIFF | Emulator-tested | NEW | gated 1, written 1 |
+| 147 | Uncompressed AVI recording | Emulator-tested | NEW | gated 1, written 1 |
 | 146 | The real camera's throughput, measured indoors | Emulator-tested | NEW | gated 1, written 1 |
 | 132 | The instrument UI | Emulator-tested |  | gated 1, written 16 |
 | 114 | Seeing-aware runs | Emulator-tested |  | gated 1 |
@@ -121,8 +123,6 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 158 | Focus through the night | Planned |  | - |
 | 152 | The AI assistant, solved rather than benched | Planned |  | - |
 | 150 | Deep sky and stars | Planned |  | - |
-| 148 | TIFF: 16-bit snapshot, sequence recording, SER to TIFF | Planned |  | - |
-| 147 | Uncompressed AVI recording | Planned |  | - |
 | 43 | Deep sky image annotation | Planned |  | - |
 | 34 | Solar / lunar framing | Planned |  | - |
 | 33 | Stellar photometry | Planned |  | - |

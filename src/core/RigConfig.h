@@ -284,9 +284,13 @@ struct RigConfig {
     float       filterLowNm  = 400.0f;
     float       filterHighNm = 700.0f;
 
-    // "ser" or "fits". SER is the default: it is what the stacking
-    // chain reads.
+    // "ser", "fits" or "avi" (phase 147). SER is the default: it is
+    // what the stacking chain reads.
     std::string captureFormat = "ser";
+
+    // Phase 148: what TAKE TIFF writes, "raw" (the mosaic as sent) or
+    // "rgb" (debayered).
+    std::string stillMode = "raw";
 
     // Phase 107: move the ROI to hold a locked target.
     bool        roiFollow = false;
@@ -543,6 +547,10 @@ struct RigConfig {
                                    IniPath().c_str());
     }
 
+    void SaveStillMode() const {
+        WriteOwn("StillMode", stillMode.c_str(), IniPath().c_str());
+    }
+
     void SaveWsToken() const {
         WriteOwn("WsToken", wsToken.c_str(), IniPath().c_str());
     }
@@ -791,6 +799,7 @@ struct RigConfig {
         wf("FilterLowNm",  filterLowNm);
         wf("FilterHighNm", filterHighNm);
         ws("CaptureFormat", captureFormat);
+        ws("StillMode", stillMode);
         ws("RoiFollow", roiFollow ? "1" : "0");
         ws("RoiFollowHandoff", roiFollowHandoff);
         wf("RoiFollowHighAltDeg", roiFollowHighAltDeg);
@@ -1057,6 +1066,7 @@ private:
         cfg.filterLowNm           = (float)rf("FilterLowNm",  cfg.filterLowNm);
         cfg.filterHighNm          = (float)rf("FilterHighNm", cfg.filterHighNm);
         cfg.captureFormat         = rs("CaptureFormat", cfg.captureFormat);
+        cfg.stillMode             = rs("StillMode", cfg.stillMode) == "rgb" ? "rgb" : "raw";
         cfg.roiFollow             = rs("RoiFollow", cfg.roiFollow ? "1" : "0") == "1";
         cfg.roiFollowHandoff      = rs("RoiFollowHandoff", cfg.roiFollowHandoff);
         cfg.roiFollowHighAltDeg   = (float)rf("RoiFollowHighAltDeg", cfg.roiFollowHighAltDeg);

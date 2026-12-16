@@ -1,6 +1,6 @@
 # Phase 147 plan: uncompressed AVI recording
 
-The owner asked for this on 2026-11-13: uncompressed AVI, as a recording format beside SER and FITS. This was roadmap row 18 ("AVI output, unasked for") until now. Status: `PLANNED`.
+The owner asked for this on 2026-11-13: uncompressed AVI, as a recording format beside SER and FITS. This was roadmap row 18 ("AVI output, unasked for") until now. Status: `GATED (bench)` 2026-12-16: built as planned for RAW8 (Y800, OpenDML, live counts, RAW16 refused, crash recovery), chosen from CAPTURE's Format dropdown rather than a cycling selector. BGR for RGB24 is not built, because the recorder only ever sees raw frames. The readers are confirmed on clear-night item 125.
 
 ## Why uncompressed, and what AVI cannot do
 - **Lossy codecs throw away the fine detail lucky imaging stacks**, so planetary AVI is raw frames in a RIFF container. AutoStakkert, RegiStax, PIPP and WinJUPOS read it (recalled; to be confirmed by opening a file in each, 147.3).

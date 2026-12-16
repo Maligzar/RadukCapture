@@ -287,9 +287,9 @@ is why a capture application writing it is I/O-bound rather than
 CPU-bound. **FITS arrived in phase 106** as one cube per run with a
 `FRAMES` table of `MJD_MID` and `SHARPNESS`, a SER/FITS selector, and
 `[STACK]` to open it in AutoStakkert. It is the output that reaches a
-deep-sky or photometric workflow. AVI (phase 147) and TIFF (phase 148) are
-planned at the owner's request; October argued FITS should come first, and
-it did ([Recording and SER Format](Recording-and-SER-Format)).
+deep-sky or photometric workflow. AVI (phase 147) and TIFF stills (phase
+148.1) followed at the owner's request, written and bench-tested in December
+2026; October argued FITS should come first, and it did ([Recording and SER Format](Recording-and-SER-Format)).
 
 ---
 
@@ -332,8 +332,8 @@ P5.1 is what moved it ahead.
 
 | | SharpCap | FireCapture | ASICap | RadukCapture |
 |---|---|---|---|---|
-| Video output | SER, AVI | SER, AVI (16-bit removes AVI) | AVI (8-bit), SER (16-bit) | SER v3; FITS cube per run |
-| Still output | PNG, TIFF, FITS above a 5 s exposure | FIT, TIF | none found | none yet (TIFF snapshot planned, phase 148) |
+| Video output | SER, AVI | SER, AVI (16-bit removes AVI) | AVI (8-bit), SER (16-bit) | SER v3; FITS cube per run; AVI (8-bit, Y800) |
+| Still output | PNG, TIFF, FITS above a 5 s exposure | FIT, TIF | none found | TIFF, 8 or 16 bit, RAW or RGB (TAKE TIFF, phase 148.1) |
 | Per-frame timestamps | SER arrival-time; FITS corrected | Unconfirmed; WinJUPOS filenames built in | **Open question** | Exposure midpoint by construction, in SER and FITS |
 | Live stacking | Planetary Live Stacking with wavelets (4.1) | Not evidenced | None found | Live stack of the best preview frames, 16-bit with sub-pixel shifts, wavelet sharpening, and SAVE (phase 183.1, written 3.3.148, untested on a camera) |
 | Planet centering / tracking | Not evidenced as a planetary feature | AutoAlign, three modes; AutoGuide off the main camera | No equivalent found | Measured 2x2 pulse-to-pixel solve, closed loop at sky rates; confirmed on the sky |
@@ -566,7 +566,7 @@ depth below 9. What October listed here and has since been done is in
   source-only pre-release, closed to testers; the earlier v1.1.2, v2.0, and
   v3.0 releases were withdrawn because they advertised unproven features
   as working.
-- **No AVI or TIFF**, no polar alignment (the 8SE is alt-az with no wedge),
+- **AVI and TIFF stills are bench-tested only** (phases 147, 148.1), no polar alignment (the 8SE is alt-az with no wedge),
   no multi-camera or guide camera (phase 149.4), no filter wheel
   (phase 149.5).
 - **No FWHM or Bahtinov star-focus aid**, and the planetary autofocus has

@@ -4,7 +4,8 @@
 application, written in C++20 on pure Win32 and Direct2D, built for the ZWO
 ASI678MC camera (Sony IMX678 sensor), the ZWO EAF electronic focuser, and the
 Celestron NexStar 8SE telescope.** It records lucky-imaging video of Jupiter,
-Saturn, Mars, the Moon and the Sun as SER or FITS, controls the focuser and
+Saturn, Mars, the Moon and the Sun as SER, FITS or AVI, takes TIFF stills,
+controls the focuser and
 the mount, plate-solves, tracks the planet on the sensor, and follows
 satellites, rocket bodies and near-Earth asteroids across the sky.
 
@@ -56,6 +57,10 @@ processing for each, are in the **[Gallery](gallery)**.
   quality score for every frame
 - **FITS output**: one cube per run with a `FRAMES` table of mid-exposure MJD
   and sharpness
+- **AVI output**: uncompressed 8-bit (Y800, the Bayer mosaic untouched),
+  OpenDML past 1 GB, for tools that take AVI but not SER
+- **TIFF stills**: TAKE TIFF saves the next frame as a baseline TIFF at the
+  camera's own bit depth, as RAW or debayered RGB, greyed out while recording
 - **GPU debayering** of RAW8 and RAW16 through a Direct3D 11 compute shader,
   drawn by Direct2D with no CPU readback
 - **Capture format on the toolbar**: resolution presets from the full
@@ -340,9 +345,9 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 59 |
+| Emulator-tested | 61 |
 | Written, untested | 31 |
-| Planned | 13 |
+| Planned | 11 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
 
@@ -381,6 +386,8 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested | NEW | gated 1, wired 6 |
 | 157 | Reliability qualification | Emulator-tested | NEW | gated 3, written 5 |
 | 154 | The hand-written network code | Emulator-tested |  | gated 1 |
+| 148 | TIFF: 16-bit snapshot, sequence recording, SER to TIFF | Emulator-tested | NEW | gated 1, written 1 |
+| 147 | Uncompressed AVI recording | Emulator-tested | NEW | gated 1, written 1 |
 | 146 | The real camera's throughput, measured indoors | Emulator-tested | NEW | gated 1, written 1 |
 | 132 | The instrument UI | Emulator-tested |  | gated 1, written 16 |
 | 114 | Seeing-aware runs | Emulator-tested |  | gated 1 |
@@ -451,8 +458,6 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 158 | Focus through the night | Planned |  | - |
 | 152 | The AI assistant, solved rather than benched | Planned |  | - |
 | 150 | Deep sky and stars | Planned |  | - |
-| 148 | TIFF: 16-bit snapshot, sequence recording, SER to TIFF | Planned |  | - |
-| 147 | Uncompressed AVI recording | Planned |  | - |
 | 43 | Deep sky image annotation | Planned |  | - |
 | 34 | Solar / lunar framing | Planned |  | - |
 | 33 | Stellar photometry | Planned |  | - |

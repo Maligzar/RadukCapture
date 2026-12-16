@@ -27,8 +27,8 @@ $Tests = @(
     @{ Name = "sensor_analysis";    Sources = @("src\core\FrameAnalyzer.cpp") }
     @{ Name = "write_buffer_sizing"; Sources = @() }
     @{ Name = "sky_conditions";     Sources = @() }
-    @{ Name = "capture_thread_submit"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
-    @{ Name = "capture_write_fail"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
+    @{ Name = "capture_thread_submit"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
+    @{ Name = "capture_write_fail"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "ai_context_facts";   Sources = @() }
     @{ Name = "object_knowledge";   Sources = @() }
     @{ Name = "object_panel_text"; Sources = @() }
@@ -97,8 +97,8 @@ $Tests = @(
     @{ Name = "device_identity";   Sources = @() }
     @{ Name = "camera_replug";     Sources = @() }
     @{ Name = "acquire_frame";     Sources = @() }
-    @{ Name = "fault_injection";   Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
-    @{ Name = "app_headless";      Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
+    @{ Name = "fault_injection";   Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
+    @{ Name = "app_headless";      Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "imaging_train";     Sources = @() }
     @{ Name = "disc_focal_length"; Sources = @() }   # 2026-12-14: the working focal length, from Jupiter's disc
     @{ Name = "focal_length_calibration"; Sources = @() }   # 2026-12-14: the focal length, set once per train
@@ -240,7 +240,7 @@ $Tests = @(
     @{ Name = "motion";          Sources = @() }
     @{ Name = "object_panel_fit"; Sources = @() }
     @{ Name = "share_caption";   Sources = @() }
-    @{ Name = "rec_timer";       Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
+    @{ Name = "rec_timer";       Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "fits_format";     Sources = @() }
     @{ Name = "roi_follower";    Sources = @() }
     @{ Name = "derotation_limit"; Sources = @() }
@@ -248,11 +248,16 @@ $Tests = @(
     @{ Name = "toolbar_layout";  Sources = @() }
     @{ Name = "autorun";         Sources = @() }
     @{ Name = "seeing_monitor";  Sources = @() }
-    @{ Name = "fits_writer";     Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
+    @{ Name = "fits_writer";     Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "capture_writer";  Sources = @("src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
     # Roadmap item 1: runs killed mid-write, rebuilt from their journals
-    @{ Name = "capture_recovery"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
+    @{ Name = "capture_recovery"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "capture_header_live"; Sources = @("src\core\SERWriter.cpp", "src\core\FITSWriter.cpp") }
+    # Phase 147: AVI recordings (the layout with no Windows, then the writer)
+    @{ Name = "avi_format";      Sources = @() }
+    @{ Name = "avi_writer";      Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
+    # Phase 148: the TAKE TIFF still
+    @{ Name = "tiff_writer";     Sources = @() }
     @{ Name = "shot_diff";       Sources = @() }
     @{ Name = "web_theme";       Sources = @() }
     @{ Name = "night_coverage";  Sources = @() }

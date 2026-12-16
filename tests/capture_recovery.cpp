@@ -13,6 +13,9 @@
 //                                   sidecar; a torn half frame is cut
 //    capture_recovery fits-crash    the same for a FITS cube: NAXIS3, the
 //                                   FRAMES table and the 2880-byte blocks
+//    capture_recovery avi-crash     the same for an AVI (phase 147): the
+//                                   OpenDML indexes and sizes rebuilt from
+//                                   the layout, the same as Close writes
 //    capture_recovery run-crash     a whole recording through CaptureManager
 //                                   killed mid-run: the record kept at its
 //                                   start comes back, ended = recovered
@@ -28,6 +31,7 @@
 // ============================================================
 
 #include "core/CaptureManager.h"
+#include "core/AVIWriter.h"
 #include "core/CaptureRecovery.h"
 #include "core/FITSWriter.h"
 #include "core/SERWriter.h"
@@ -112,6 +116,18 @@ static int ChildFits(const std::string& path, int frames) {
     for (int f = 0; f < frames; ++f) {
         const auto px = Pixels(33, 21, 8, f);
         if (!w->WriteFrame(px.data(), px.size(), t0 + (uint64_t)f * 15000, (float)(20 + f))) return 4;
+    }
+    TerminateProcess(GetCurrentProcess(), 0);
+    return 0;
+}
+
+static int ChildAvi(const std::string& path, int frames) {
+    AVIWriter* w = new AVIWriter();
+    if (!w->Open(path, 37, 19, 8, true)) return 3;
+    const uint64_t t0 = Timestamp::Now();
+    for (int f = 0; f < frames; ++f) {
+        const auto px = Pixels(37, 19, 8, f);
+        if (!w->WriteFrame(px.data(), px.size(), t0 + (uint64_t)f * 25000, (float)(10 + f))) return 4;
     }
     TerminateProcess(GetCurrentProcess(), 0);
     return 0;
@@ -289,6 +305,55 @@ static void GroupFitsCrash() {
     Check(!fs::exists(journal::PathFor(cap)), "and the journal is gone");
 }
 
+// The AVI's frames as RIFF lays them out: every 00db chunk, in order.
+static std::vector<std::string> AviFrames(const std::string& b, bool& whole, uint32_t& strhLength) {
+    std::vector<std::string> out;
+    whole = b.size() >= 12 && b.compare(0, 4, "RIFF") == 0 && b.compare(8, 4, "AVI ") == 0;
+    strhLength = 0;
+    if (!whole) return out;
+    uint32_t riffSize; memcpy(&riffSize, b.data() + 4, 4);
+    whole = (size_t)riffSize + 8 == b.size();
+    size_t at = 12;
+    while (at + 8 <= b.size()) {
+        const std::string id = b.substr(at, 4);
+        uint32_t sz; memcpy(&sz, b.data() + at + 4, 4);
+        if (id == "LIST") { at += 12; continue; }
+        if (id == "00db") out.push_back(b.substr(at + 8, sz));
+        if (id == "strh" && at + 44 <= b.size()) memcpy(&strhLength, b.data() + at + 8 + 32, 4);
+        at += 8 + sz + (sz & 1);
+    }
+    whole = whole && at == b.size();
+    return out;
+}
+
+static void GroupAviCrash() {
+    printf("avi-crash: an AVI writer killed mid-run\n");
+    const fs::path d = Fresh("avi_crash");
+    const std::string cap = (d / "Mars_crash.avi").string();
+    const int K = 11;
+    Check(RunChild("child-avi \"" + cap + "\" " + std::to_string(K)), "the child wrote and was killed");
+    Check(fs::exists(journal::PathFor(cap)), "its journal is beside it");
+    { std::ofstream f(cap, std::ios::binary | std::ios::app); std::string half(300, 'x'); f << half; }
+    const auto rs = recovery::RecoverFolder(d.string());
+    Check(rs.size() == 1 && rs[0].ok, "the next launch recovers it", rs.empty() ? "nothing found" : rs[0].Line());
+    bool whole = false; uint32_t len = 0;
+    const auto frames = AviFrames(ReadAll(cap), whole, len);
+    Check(whole, "the RIFF size is the file's, the torn half frame cut");
+    Check((int)frames.size() == K && len == (uint32_t)K, "every frame is there and the header counts it",
+          std::to_string(frames.size()) + " frames, strh " + std::to_string(len));
+    bool same = (int)frames.size() == K;
+    for (int f = 0; same && f < K; ++f) {
+        const auto px = Pixels(37, 19, 8, f);
+        same = frames[f].size() == px.size() && memcmp(frames[f].data(), px.data(), px.size()) == 0;
+    }
+    Check(same, "every frame's pixels are as written");
+    const std::string ix = ReadAll(cap);
+    Check(ix.find("ix00") != std::string::npos && ix.find("idx1") != std::string::npos, "both indexes are written");
+    Check(fs::exists(QualitySidecarPathFor(cap)), "the quality sidecar is written");
+    Check(!fs::exists(journal::PathFor(cap)), "the journal is gone once the run is whole");
+    Check(recovery::RecoverFolder(d.string()).empty(), "and the next launch finds nothing to do");
+}
+
 static void GroupRunCrash() {
     printf("run-crash: a recording killed mid-run, through CaptureManager\n");
     const fs::path d = Fresh("run_crash");
@@ -387,6 +452,7 @@ int main(int argc, char** argv) {
     Timestamp::Init();
     if (argc >= 4 && strcmp(argv[1], "child-ser") == 0)  return ChildSer(argv[2], atoi(argv[3]));
     if (argc >= 4 && strcmp(argv[1], "child-fits") == 0) return ChildFits(argv[2], atoi(argv[3]));
+    if (argc >= 4 && strcmp(argv[1], "child-avi") == 0)  return ChildAvi(argv[2], atoi(argv[3]));
     if (argc >= 4 && strcmp(argv[1], "child-run") == 0)  return ChildRun(argv[2], atoi(argv[3]));
     const std::string g = argc > 1 ? argv[1] : "all";
     bool ran = false;
@@ -394,6 +460,7 @@ int main(int argc, char** argv) {
     if (g == "all" || g == "atomic")     { GroupAtomic();     ran = true; }
     if (g == "all" || g == "ser-crash")  { GroupSerCrash();   ran = true; }
     if (g == "all" || g == "fits-crash") { GroupFitsCrash();  ran = true; }
+    if (g == "all" || g == "avi-crash")  { GroupAviCrash();   ran = true; }
     if (g == "all" || g == "run-crash")  { GroupRunCrash();   ran = true; }
     if (g == "all" || g == "idempotent") { GroupIdempotent(); ran = true; }
     if (g == "all" || g == "in-use")     { GroupInUse();      ran = true; }
