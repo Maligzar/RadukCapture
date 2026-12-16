@@ -16,6 +16,10 @@
 //    7. Readings lost for 2 s: failed, axes stopped.
 //    8. Abort (STOP, a jog): stopped at once, no command after it.
 //    9. Unreadable at the start: refused, nothing moves.
+//   10. Debt M2: a jog the person makes while HOME drives. Unannounced,
+//       HOME reads the jog as its own axis going the wrong way and flips
+//       its direction (why every jog in the app must call Abort); after
+//       Abort the jog flips nothing, and the next HOME starts clean.
 // ============================================================
 
 #include "app/HomeController.h"
@@ -231,6 +235,44 @@ int main() {
         std::string why;
         Check(!c.Start(0, why) && r.m.drives == 0 && c.state() == HomeController::State::Idle,
               "refused, nothing driven", why);
+    }
+
+    printf("-- a jog while HOME drives (debt M2) --\n");
+    {
+        // Unannounced: the jog drives azimuth away from home on top of HOME.
+        Rig r; Home0(r);
+        r.Slew(180, 0);
+        HomeController c(r.Hooks());
+        std::string why;
+        c.Start(0, why);
+        double t = 0;
+        for (int i = 0; i < 10; ++i) { r.m.Step(0.2); t += 0.2; c.Tick(t); }
+        for (int i = 0; i < 10 && c.Flipped(0) == 0; ++i) {
+            r.m.pendRate[0] = +4.0;          // the person's jog, away from home
+            r.m.Step(0.2); t += 0.2; c.Tick(t);
+        }
+        Check(c.Flipped(0) == 1, "an unannounced jog makes HOME flip the azimuth (the bug)");
+    }
+    {
+        // Announced: Abort first, as the arrow keys and remote jog now do.
+        Rig r; Home0(r);
+        r.Slew(180, 0);
+        HomeController c(r.Hooks());
+        std::string why;
+        c.Start(0, why);
+        double t = 0;
+        for (int i = 0; i < 10; ++i) { r.m.Step(0.2); t += 0.2; c.Tick(t); }
+        c.Abort("an arrow-key jog");
+        r.m.stoppedFlag = true;
+        for (int i = 0; i < 10; ++i) { r.m.pendRate[0] = +4.0; r.m.Step(0.2); t += 0.2; c.Tick(t); }
+        Check(c.state() == HomeController::State::Stopped && c.Flipped(0) == 0,
+              "after Abort the jog flips nothing", HomeController::Name(c.state()));
+        Check(!r.m.commandAfterStop, "and HOME sends nothing under the jog");
+        r.m.pendRate[0] = 0; r.m.stoppedFlag = false;
+        const double t2 = r.Run(c);
+        Check(c.state() == HomeController::State::AtHome && c.Flipped(0) == 0 &&
+              std::fabs(r.m.az) <= HomeController::kTolDeg + 1e-9,
+              "HOME pressed again arrives without a flip", F(t2));
     }
 
     printf("\n%s: %d failure(s)\n", g_fail ? "FAILED" : "PASSED", g_fail);

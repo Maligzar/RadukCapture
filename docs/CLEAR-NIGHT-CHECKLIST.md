@@ -2167,7 +2167,56 @@ the bench already showed, so the night only has to confirm it. The plan is
     is pressed. A crash shows `[CRASH] Sending
     emergency mount stop` and `[ASCOMMount] Emergency stop (crash path)
     sent`. Send the log.
-118. **AVI recordings open in the stacking tools** (phase 147, added
+118. **STOP on the focuser is not held up by a replaced move** (debt M5,
+    added 2026-12-15, proven on the bench only for the backlash leg;
+    indoors, no sky needed). Start a long focuser move (a few thousand
+    steps), type a new target while it runs, and press STOP straight
+    after: the focuser stops within a fraction of a second, and the log
+    shows `dropped: STOP was pressed while the move in flight stopped`
+    (or the new move starting, if the first had already stopped). Send
+    the log.
+119. **The cord-wrap figure counts GoTos, including the long way round**
+    (debt M4, added 2026-12-15, proven on the bench only; indoors in
+    daylight with the tube capped is fine, no sky needed). (1) Press
+    CABLES OK, then GoTo a target about 150 degrees of azimuth away and
+    watch the wrap figure beside Az: when the GoTo ends it reads close to
+    the turn the mount made, where it could read near zero before if a
+    poll was missed. (2) GoTo back: the figure falls back toward zero.
+    (3) If the hand control's cord-wrap setting is on, GoTo a target that
+    makes the mount go the long way round (it turns away from the target
+    at first): the figure grows by the long turn, near 360 minus the short
+    one. Send the log: the `[CordWrap]` and `[CORDWRAP]` lines.
+120. **A jog from the arrow keys or the phone stops HOME** (debt M2, added
+    2026-12-15, proven on the bench only; indoors in daylight with the
+    tube capped is fine, no sky needed). (1) Slew the mount well away from
+    home, press HOME, and while it drives press an arrow key: HOME stops at
+    once, the log shows `[HOME] stopped: an arrow-key jog`, and the mount
+    moves only as the key says. (2) Press HOME again: it goes home
+    normally, with no `reversing its direction` line. (3) Repeat (1) with a
+    jog from Dash or the phone: the line reads `a remote jog`. Send the log.
+121. **Unsafe GoTos and focuser moves from Dash are refused, no dialog**
+    (debt M3, added 2026-12-15, proven on the bench only;
+    indoors in daylight with the tube capped is fine, no sky needed).
+    (1) From Dash, GoTo a target below your horizon limit (or below 10
+    degrees if no horizon is set): nothing moves, the notification bar and
+    Dash say `Remote GoTo refused`, and no dialog opens on the PC. (2) If a
+    keep-out sector is set, GoTo a target inside it from Dash: refused the
+    same way. (3) Start AUTO FOCUS, then send a focuser move from Dash: the
+    log shows `move_eaf refused: autofocus is running` and the sweep goes
+    on. (4) A GoTo from Dash to a target well up in the sky goes as
+    before. Send the log.
+122. **STOP reaches the mount ahead of the position reads** (debt M1,
+    added 2026-12-15, proven on the bench only with a stand-in hand
+    control; indoors in daylight with the tube capped is fine, no sky
+    needed). (1) Jog an axis at rate 9 and press Space after a second or
+    two, five times: the axis stops at once each time, and each
+    `[MOUNT-IO] axis N stop ... acked in N ms` line reads well under
+    300 ms. (2) Start a GoTo far across the sky and press Space mid-slew:
+    it stops at once. (3) Unplug the hand control's cable and press
+    CONNECT on a port that is not the mount (any spare COM port): the log
+    says what failed, rather than carrying on silently. Plug back in and
+    connect normally. Send the log.
+124. **AVI recordings open in the stacking tools** (phase 147, added
     2026-12-16, proven on the bench only; indoors, camera capped is fine
     for steps 1 to 3). (1) With the camera at RAW8, set CAPTURE's Format
     to AVI and record 30 seconds: the file ends in `.avi` and its frame
@@ -2180,7 +2229,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     and does not start. (5) Under the sky, record Jupiter as AVI and stack
     it in AutoStakkert by hand, then with the app's [STACK] if it accepts
     the file. Send the log and the AutoStakkert result.
-119. **TAKE TIFF saves a still, and greys out while recording** (phase
+125. **TAKE TIFF saves a still, and greys out while recording** (phase
     148.1, added 2026-12-16, proven on the bench only; indoors, no sky
     needed for steps 1 to 4). (1) On the camera panel's tab 3, check the
     STILL IMAGE (TIFF) section sits between CAPTURE and NOTES and nothing
