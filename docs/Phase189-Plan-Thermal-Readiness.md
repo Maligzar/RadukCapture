@@ -9,7 +9,8 @@ A warm tube boils, and the first hour of a night is often lost to it, or capture
 ## Stages
 
 - **189.0 The model (written, 3.3.138).** `core/ThermalReadiness.h`: Newton cooling, with the tube's time constant fitted from the focuser's own readings (rate of change against the difference, which still works while the air falls). The mirror's lag is the fitted one times a factor (2, INFERRED). Ready is the mirror within 1.0 C of the air (INFERRED). A steady fall in the air gives a permanent trail of rate x tau, and the verdict says so instead of promising a time. `tests/thermal_readiness.cpp`: tau 20 min fitted as 20; a forecast of 100 min against a true 99.
-- **189.1 Wired.** Fed every 10 s from the EAF temperature and the air (phase 160 weather, or a typed value). A line in the status window and the Dash ("mirror about +3 C, ready in about 40 min"); the observation record keeps the estimate at each run's start. The mirror factor calibrates itself: the Detail meter (185) and the seeing figure (188) settle when the mirror does, and the time that happens gives the true lag.
+- **189.1 Wired (written 2026-12-16).** `core/ThermalFeed.h` feeds the model every 10 s from the Focus and temperature window's own history: the EAF temperature and the air from the weather source (phase 160/165), the newest unbroken stretch with both, a gap over five minutes starting it again. A line at the bottom of the lower-right panel (174.10) in the unit chosen in Settings ("Mirror about +10°F against the air, ready in about 70 min"; a trail when the air falls too fast; dim "learning" for the first ten minutes; dim "tube steady, probably settled" when the tube sits a steady offset off the air for 20 minutes, since the probe is in the focuser housing and the weather is the area's), the same on Dash's EAF FOCUSER card (MIRROR), `[THERMAL]` log lines, and the observation record keeps the estimate at each run's start (`thermal`, `mirror_minus_air_c`, `thermal_ready_min`, `tube_tau_min`). A typed air temperature is not in: with weather off the line says it needs one. Bench: `tests/thermal_feed.cpp`, whole-degree focuser readings as the EAF gives them. Sky: clear-night item 130.
+- **189.1b The mirror factor, calibrated.** The Detail meter (185) and the seeing figure (188) settle when the mirror does, and the time that happens, against the run records' `thermal_ready_min` and the `[THERMAL]` lines, gives the true lag. Split from 189.1 on 2026-12-16 because it needs nights of records (185.1b now keeps each run's `detail_arcsec` beside the thermal fields, so the records carry both); until then the factor stays 2 and the threshold 1.0 C.
 - **189.2 Advice.** If the air is falling faster than the tube can follow, say what helps (a cooling fan if fitted, taking the scope out earlier), and fold the expected ready time into the night plan (182).
 
 ## Acceptance
@@ -24,4 +25,4 @@ A warm tube boils, and the first hour of a night is often lost to it, or capture
 
 ## Versioning
 
-189.0 is 3.3.138.
+189.0 is 3.3.138. 189.1 and later carry no version of their own (versions come from git since 2026-12-05); see `docs/phase-history/189.1-thermal-readiness.md`.

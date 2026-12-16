@@ -292,17 +292,18 @@ int main() {
         afrun::Run good2 = RunAt(t0 - 42 * 60, "good", 0.981);
         const auto rr = focushud::Build(h, &f, &good2, t0, "");
         const auto& L = rr.panel.lines;
-        CHECK(L.size() == 3);
-        if (L.size() == 3) {
+        CHECK(L.size() == 4);   // 189.1: the mirror line comes last
+        if (L.size() == 4) {
             CHECK(L[0].kind == focushud::Kind::Af && Has(L[0].text, L"AF 42 min ago"));
             CHECK(L[1].kind == focushud::Kind::SinceAf);
             CHECK(L[2].kind == focushud::Kind::Tube && Has(L[2].text, L"trend") &&
                   Has(L[2].text, L"Tube-air +3.6°F") && L[2].tone == focushud::Tone::Text);
+            CHECK(L[3].kind == focushud::Kind::Thermal && Has(L[3].text, L"Mirror"));
             for (const auto& l : L) CHECK(!Has(l.text, L"FOCUS ") && !Has(l.text, L"Focuser "));
         }
         const auto dew = focushud::Build(h, &f, &good2, t0, "warning");
-        CHECK(!dew.panel.lines.empty() && dew.panel.lines.back().tone == focushud::Tone::Warn &&
-              Has(dew.panel.lines.back().text, L"DEW RISK"));
+        CHECK(dew.panel.lines.size() == 4 && dew.panel.lines[2].tone == focushud::Tone::Warn &&
+              Has(dew.panel.lines[2].text, L"DEW RISK"));
     }
 
     std::printf(fails ? "focus_hud: %d FAILURE(S)\n" : "focus_hud: PASS (0 failures)\n", fails);

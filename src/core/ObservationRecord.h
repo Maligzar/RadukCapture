@@ -197,6 +197,17 @@ struct ObservationRecord {
     // no target, no plate scale). Inferred method until 185.2 calibrates it.
     double      detailArcsec   = kObsUnknown;
     double      detailFraction = kObsUnknown;
+    // Phase 189.1: the tube's thermal state as the run started
+    // (core/ThermalFeed.h). thermal: "cooling", "trailing", "ready",
+    // "steady", "learning" or "no_air"; empty with no focuser reading.
+    // mirrorMinusAirC is the model's estimate, not a measurement;
+    // thermalReadyMin the forecast minutes to ready (0 ready, unknown when
+    // there was no forecast); tubeTauMin the fitted cooling time constant.
+    // The sky check (Detail meter settling against the forecast) reads them.
+    std::string thermal;
+    double      mirrorMinusAirC = kObsUnknown;
+    double      thermalReadyMin = kObsUnknown;
+    double      tubeTauMin      = kObsUnknown;
 
     bool HasMountPosition() const {
         return ObsKnown(raHours) && ObsKnown(decDeg);
@@ -446,6 +457,10 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Int(o, "retro_frames_cut",   r.retroFramesCut, r.retroFramesCut >= 0);
     Num(o, "detail_arcsec",      r.detailArcsec, 2);
     Num(o, "detail_fraction",    r.detailFraction, 3);
+    Str(o, "thermal",            r.thermal);
+    Num(o, "mirror_minus_air_c", r.mirrorMinusAirC, 1);
+    Num(o, "thermal_ready_min",  r.thermalReadyMin, 0);
+    Num(o, "tube_tau_min",       r.tubeTauMin, 1);
     return o;
 }
 
@@ -676,6 +691,10 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "retro_frames_cut")    ToInt(v, r.retroFramesCut);
         else if (k == "detail_arcsec")       ToDouble(v, r.detailArcsec);
         else if (k == "detail_fraction")     ToDouble(v, r.detailFraction);
+        else if (k == "thermal")             r.thermal = v;
+        else if (k == "mirror_minus_air_c")  ToDouble(v, r.mirrorMinusAirC);
+        else if (k == "thermal_ready_min")   ToDouble(v, r.thermalReadyMin);
+        else if (k == "tube_tau_min")        ToDouble(v, r.tubeTauMin);
         // anything else: a later version's field, ignored
     }
 

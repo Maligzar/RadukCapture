@@ -6669,6 +6669,20 @@ static int RunApp(bool useEmulator) {
             r.siteLatDeg = rigc.siteLatDeg;
             r.siteLonDeg = rigc.siteLonDeg;
         }
+        // Phase 189.1: the tube's thermal state as the run starts, so the
+        // forecast can be checked later against when the runs sharpened.
+        {
+            const auto th = tempWindow.Thermal();
+            if (th.state != raduk::core::thermalfeed::State::NoFocuser) {
+                r.thermal = raduk::core::thermalfeed::StateKey(th.state);
+                if (th.v.fitted) {
+                    r.mirrorMinusAirC = th.v.mirrorDeltaC;
+                    r.tubeTauMin = th.v.tauMin;
+                }
+                const double readyIn = th.ReadyInMin();
+                if (readyIn >= 0) r.thermalReadyMin = readyIn;
+            }
+        }
         // The sky at the start of the run (phase 165.2: from whichever
         // source WeatherSource picks) -- only when the reading is fresh,
         // and only the fields it gave; the rest stay unknown.
@@ -14786,7 +14800,26 @@ static int RunApp(bool useEmulator) {
                 }
                 tempWindow.PushNow(es, wn, areaWx.dewRisk);
                 // Phase 174.7: the window's figures on the main view too.
-                preview.SetFocusHud(tempWindow.Hud((int64_t)std::time(nullptr)));
+                auto hud = tempWindow.Hud((int64_t)std::time(nullptr));
+                // Phase 189.1: thermal readiness in the log when its state
+                // changes, and every ten minutes while it has a verdict, for
+                // the sky check (the forecast against the Detail meter).
+                {
+                    namespace thf = raduk::core::thermalfeed;
+                    static thf::State lastState = thf::State::NoFocuser;
+                    static int64_t lastLogMs = 0;
+                    const thf::Now& th = hud.thermal;
+                    // At most one a minute, so a state at a threshold does
+                    // not fill the log.
+                    const int64_t since = es.unixMs - lastLogMs;
+                    if ((th.state != lastState && since >= 60000) ||
+                        (th.state != thf::State::NoFocuser && since >= 600000)) {
+                        Log("[THERMAL] %s\n", thf::LogLine(th).c_str());
+                        lastState = th.state;
+                        lastLogMs = es.unixMs;
+                    }
+                }
+                preview.SetFocusHud(std::move(hud));
                 // The right-hand chart follows the target and filter in use.
                 static std::string modelKey = "\x01";
                 const std::string tgt = targetNow(), flt = raduk::core::RigConfig::Get().filterName;
@@ -15237,6 +15270,19 @@ static int RunApp(bool useEmulator) {
                     telemetry.eaf_position = focuser.GetPosition();
                     telemetry.eaf_temp     = focuser.GetTemperature();
                     telemetry.eaf_moving   = focuser.IsMoving();
+                }
+                // Phase 189.1: thermal readiness, for Dash's focuser card.
+                {
+                    namespace thf = raduk::core::thermalfeed;
+                    const auto th = tempWindow.Thermal();
+                    const double nan = std::numeric_limits<double>::quiet_NaN();
+                    const bool ran = th.state != thf::State::NoFocuser && th.state != thf::State::NoAir;
+                    telemetry.thermal_state = thf::StateKey(th.state);
+                    telemetry.thermal_tube_air_c = ran ? th.v.tubeDeltaC : nan;
+                    telemetry.thermal_mirror_air_c = th.v.fitted ? th.v.mirrorDeltaC : nan;
+                    telemetry.thermal_ready_min = th.ReadyInMin();
+                    telemetry.thermal_air_rate_cph = th.v.fitted ? th.v.airRateCPerHour : nan;
+                    telemetry.thermal_trail_c = th.v.fitted ? th.v.steadyLagC : nan;
                 }
                 // Phase 157.0e: Dash's focuser-trust card.
                 telemetry.eaf_trusted        = !focuser.IsOpen() || focuser.PositionTrusted();

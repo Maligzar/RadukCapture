@@ -216,6 +216,7 @@ $Tests = @(
     @{ Name = "seeing_arcsec"; Sources = @() }
     @{ Name = "seeing_feed"; Sources = @() }
     @{ Name = "thermal_readiness"; Sources = @() }
+    @{ Name = "thermal_feed"; Sources = @() }   # phase 189.1
     @{ Name = "transit_plan"; Sources = @() }
     @{ Name = "timing_check"; Sources = @() }
     @{ Name = "winjupos_package"; Sources = @() }

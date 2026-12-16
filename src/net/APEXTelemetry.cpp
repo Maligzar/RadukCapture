@@ -131,6 +131,13 @@ std::string APEXTelemetry::ToJSON() const {
         j << "\"wx_verdict\":"      << jsonStr(wx_verdict) << ",";
         j << "\"wx_score\":"        << wx_score << ",";
         j << "\"net_offline\":"     << (net_offline ? "true" : "false") << ",";
+        // Phase 189.1: thermal readiness.
+        j << "\"thermal_state\":"   << jsonStr(thermal_state) << ",";
+        num("thermal_tube_air_c", thermal_tube_air_c, 1);
+        num("thermal_mirror_air_c", thermal_mirror_air_c, 1);
+        num("thermal_ready_min", thermal_ready_min, 0);
+        num("thermal_air_rate_cph", thermal_air_rate_cph, 2);
+        num("thermal_trail_c", thermal_trail_c, 2);
     }
 
     // Histogram — 256-element array, downsampled to 64 buckets for bandwidth

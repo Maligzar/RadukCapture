@@ -28,6 +28,9 @@
 //  Phase 174.10 moves all of it into one panel in the lower right with the
 //  old CAM/FOC chart (BuildPanel, PanelLines, below); the four lines stay
 //  built here because the panel takes its AF and since-AF lines from them.
+//
+//  Phase 189.1 adds one line under them: the mirror against the air and
+//  when it will be ready (core/ThermalFeed.h, from the same history).
 // ============================================================
 
 #include <algorithm>
@@ -40,6 +43,7 @@
 #include "AfRun.h"
 #include "FocusEnv.h"
 #include "TempText.h"
+#include "ThermalFeed.h"
 
 namespace raduk::core::focushud {
 
@@ -47,7 +51,9 @@ enum class Tone { Text, Accent, Warn, Dim };
 
 // Which of the four lines it is (174.10: the lower-right panel takes the AF
 // and since-AF lines and puts the rest in its lanes' keys).
-enum class Kind { Focus, Af, SinceAf, Temps, Tube };
+// 189.1 adds Thermal: the mirror's estimate and when it will be ready, last
+// in the panel's lines (core/ThermalFeed.h).
+enum class Kind { Focus, Af, SinceAf, Temps, Tube, Thermal };
 
 struct Line {
     std::wstring text;      // the full line
@@ -161,7 +167,20 @@ struct Readout {
     std::vector<Line> lines;   // empty: nothing to show yet
     Graph graph;               // 174.8: !Valid() until two points of focus
     Panel panel;               // 174.10: the lower-right readout
+    thermalfeed::Now thermal;  // 189.1: the mirror against the air
 };
+
+// Phase 189.1: the mirror line, after tube minus air, which it builds on.
+inline bool ThermalLine(const thermalfeed::Now& n, Line& out) {
+    const thermalfeed::Text t = thermalfeed::Describe(n);
+    if (t.text.empty()) return false;
+    out.kind = Kind::Thermal;
+    out.text = t.text;
+    out.shortText = t.shortText;
+    out.tone = t.tone == thermalfeed::Text::Tone::Warn ? Tone::Warn
+             : t.tone == thermalfeed::Text::Tone::Dim  ? Tone::Dim : Tone::Text;
+    return true;
+}
 
 // At most maxPts points, picked as the window's lane picks them (every
 // stride-th point, so a gap stays a gap).
@@ -458,6 +477,8 @@ inline Readout Build(const focusenv::History& hist, const focustemp::Fit* fit,
     r.graph = BuildGraph(hist);
     r.panel = BuildPanel(hist);
     r.panel.lines = PanelLines(r.lines, hist, dewRisk);
+    r.thermal = thermalfeed::Assess(hist);
+    if (Line l; ThermalLine(r.thermal, l)) r.panel.lines.push_back(l);
     return r;
 }
 

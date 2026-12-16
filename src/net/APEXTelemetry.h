@@ -184,6 +184,17 @@ struct APEXTelemetry {
     int         wx_score        = -1;
     bool        net_offline     = false;
 
+    // ── Phase 189.1: thermal readiness (core/ThermalFeed.h), Celsius.
+    // thermal_state: no_focuser, no_air, learning, steady, cooling,
+    // trailing or ready. thermal_mirror_air_c is the model's estimate,
+    // null until it has fitted the tube; thermal_ready_min is -1 unknown.
+    std::string thermal_state = "no_focuser";
+    double      thermal_tube_air_c   = std::numeric_limits<double>::quiet_NaN();
+    double      thermal_mirror_air_c = std::numeric_limits<double>::quiet_NaN();
+    double      thermal_ready_min    = -1.0;
+    double      thermal_air_rate_cph = std::numeric_limits<double>::quiet_NaN();
+    double      thermal_trail_c      = std::numeric_limits<double>::quiet_NaN();
+
     // ── Session events (cleared after each broadcast) ─────────
     std::vector<SessionEvent> session_events;
 

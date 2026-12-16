@@ -147,6 +147,7 @@ library.**
 | Status | `rc_running`, `fps` |
 | Camera | `exposure_ms`, `gain`, `gamma`, `wb_red`, `wb_blue`, `usb_bw`, `sensor_temp`, `width`, `height`, `bit_depth` |
 | Focuser | `eaf_position`, `eaf_temp`, `eaf_moving` |
+| Thermal readiness (189.1) | `thermal_state`, `thermal_tube_air_c`, `thermal_mirror_air_c`, `thermal_ready_min`, `thermal_air_rate_cph`, `thermal_trail_c` (Celsius; Dash's MIRROR row) |
 | Mount | `mount_ra`, `mount_dec`, `mount_tracking` |
 | Recording | `recording`, `frames_recorded`, `frames_dropped`, `limit_frames`, `elapsed_sec`, `bytes_written`, `write_rate_mbs` |
 | Buffers | `ram_used_slots`, `ram_total_slots`, `disk_free_gb` |
