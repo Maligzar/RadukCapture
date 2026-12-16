@@ -188,7 +188,7 @@ inline Counts Count(const std::vector<std::string>& gateSuites) {
 // tests/run-tests.ps1 and fails when it no longer matches, so a new suite
 // is sorted (added to Classified, or counted as logic here) on the day it
 // lands.
-constexpr int kBenchSuites = 251;   // 227 sorted on 2026-12-12, rig_check itself, mount_stop_all, pointing_drift, focus_preset and build_freshness (logic); mount_link, af_run, lunar_footprint, af_monte_carlo and capture_recovery (logic, 2026-12-13); af_fine_fit (sky, 2026-12-13); focus_hud, ser_delete_view, disc_focal_length and focal_length_calibration (logic, 2026-12-14); focus_approach (logic) and focus_approach_routine (sky, 2026-12-14); stack_harness (logic, 2026-12-14); pixel_samples (logic, 2026-12-15); retro_save (logic, 2026-12-15); avi_format, avi_writer and tiff_writer (logic, 2026-12-16); thermal_feed (logic, 2026-12-16)
+constexpr int kBenchSuites = 252;   // 227 sorted on 2026-12-12, rig_check itself, mount_stop_all, pointing_drift, focus_preset and build_freshness (logic); mount_link, af_run, lunar_footprint, af_monte_carlo and capture_recovery (logic, 2026-12-13); af_fine_fit (sky, 2026-12-13); focus_hud, ser_delete_view, disc_focal_length and focal_length_calibration (logic, 2026-12-14); focus_approach (logic) and focus_approach_routine (sky, 2026-12-14); stack_harness (logic, 2026-12-14); pixel_samples (logic, 2026-12-15); retro_save (logic, 2026-12-15); avi_format, avi_writer and tiff_writer (logic, 2026-12-16); thermal_feed (logic, 2026-12-16); collimation_coach (logic, 2026-12-16)
 
 // The sort the app reports without reading the gate's list: every suite
 // not in Classified is logic.
