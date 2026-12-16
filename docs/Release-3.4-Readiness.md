@@ -80,6 +80,6 @@ raises `RADUK_VERSION_MINOR` to 4 in `src/Version.h` and sets
 `RADUK_PATCH_ZERO_COUNT` to what `python tools/app_version.py --zero-count`
 prints on an up-to-date, unshallow checkout. The first build after it merges
 is 3.4.1. A tag and a GitHub pre-release are the owner's call; the cloud
-cannot push tags. The release notes follow
-[`releases/v3.3.125-alpha.1.md`](releases/v3.3.125-alpha.1.md): what has been
-shown and where, what is written but unverified, and how to build it.
+cannot push tags. Draft release notes are in
+[`releases/v3.4.1-alpha.1.md`](releases/v3.4.1-alpha.1.md), in the shape of
+[`releases/v3.3.125-alpha.1.md`](releases/v3.3.125-alpha.1.md).
