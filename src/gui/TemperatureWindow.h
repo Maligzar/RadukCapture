@@ -169,6 +169,13 @@ public:
                                      m_runs.empty() ? nullptr : &m_runs.back(), nowUnix, m_dewRisk);
     }
 
+    // Phase 189.1: the mirror against the air, from the same history
+    // (core/ThermalFeed.h), for the log, the run record and Dash.
+    core::thermalfeed::Now Thermal() {
+        std::lock_guard<std::mutex> lk(m_mx);
+        return core::thermalfeed::Assess(m_hist);
+    }
+
     // The focuser's trend over the last hour, C per hour (NaN until half
     // an hour of readings): written with each sweep, so the model's points
     // say how settled the tube was.

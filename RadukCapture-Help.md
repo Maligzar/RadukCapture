@@ -1304,6 +1304,19 @@ At the top, in words:
 - The focuser's **trend** over the last hour and **Tube-air**, how far
   the tube is from the air. It turns amber and says DEW RISK when the
   weather does.
+- **Mirror** (phase 189.1): the app's estimate of the mirror against the
+  air and when it will be at the night's temperature, learned from how
+  fast this tube is cooling. Amber while it cools ("Mirror about +10°F
+  against the air, ready in about 70 min"), plain when it says **ready**
+  (within about 2°F, 1°C), and amber with "it will trail by about ..."
+  when the air is falling faster than the mirror can follow, so no time
+  would be honest. For the first ten minutes it says it is learning how
+  fast the tube cools; if the tube sits a steady few degrees off the air
+  for 20 minutes it says "tube steady, probably settled" (the focuser's
+  probe and the weather station never quite agree). It needs the weather
+  on for the air temperature. Every run's observation file keeps the
+  estimate as the run started, and Dash shows it on the EAF FOCUSER card.
+  The forecast is a model, not a measurement, until a few nights check it.
 - At the right of the first line, how much time the plots cover.
 
 Then three plots on one time axis, the same lines as the `Shift+T`

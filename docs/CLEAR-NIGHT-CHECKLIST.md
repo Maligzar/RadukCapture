@@ -2313,3 +2313,22 @@ the bench already showed, so the night only has to confirm it. The plan is
     has `DETAIL` and `DETAILFR`. Expect nothing finer than about 0.8" at
     0.2"/px (the colour sensor's 2x2 grid). Send the log and the two
     records.
+130. **When the mirror will be ready, against when the runs sharpen**
+    (phase 189.1, added 2026-12-16, proven on the bench only with a
+    simulated tube; weather on). (1) Indoors with the focuser connected,
+    the lower-right panel's last line reads "Mirror: tube ... against the
+    air, learning how fast it cools" (dim), or "needs the air temperature"
+    with weather off; switch Settings to °C and back and it follows; Dash's
+    EAF FOCUSER card shows the same on its MIRROR row. (2) On a night the
+    scope comes out of the house warm, start the app as soon as it is set
+    up and leave it. After about ten minutes the line turns amber with
+    "Mirror about ... ready in about N min". Write down the clock time it
+    promises at 30 minutes. (3) Run as usual and note when the Detail meter
+    (or the seeing figure) stops improving on the same target. Pass: the
+    promise lands within about 20 minutes of that, and the line says
+    "ready" by then. (4) On a night the air keeps falling, it should say the
+    mirror will trail the air instead of giving a time. (5) Note whether
+    Tube-air jumps when the focuser motor works hard (an autofocus run):
+    if it does, the probe reads the motor and the forecast is too
+    pessimistic. Send the log (the `[THERMAL]` lines) and the times you
+    wrote down.

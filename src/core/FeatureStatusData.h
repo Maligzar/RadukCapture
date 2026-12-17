@@ -25,7 +25,7 @@ inline constexpr Row kRows[] = {
     {"192", "WinJUPOS-ready packaging", "Emulator-tested", true},
     {"191", "TIMING CHECK: the stamps measured against GPS", "Emulator-tested", false},
     {"190", "The transit planner", "Emulator-tested", false},
-    {"189", "Thermal readiness", "Emulator-tested", false},
+    {"189", "Thermal readiness", "Emulator-tested", true},
     {"188", "Seeing in arcseconds, and a shake detector", "Emulator-tested", false},
     {"187", "The collimation coach", "Emulator-tested", false},
     {"186", "Retro-record: the last minutes kept in RAM", "Emulator-tested", true},

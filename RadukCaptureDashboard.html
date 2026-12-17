@@ -790,6 +790,8 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
       <div class="rc-title"><div class="rc-dot rc-dot-idle" id="rcDotEAF"></div>EAF FOCUSER</div>
       <div class="rc-row"><span class="rk">POSITION</span><span class="rv" id="rcEAFPos">--</span></div>
       <div class="rc-row"><span class="rk">TEMPERATURE</span><span class="rv" id="rcEAFTemp">--</span></div>
+      <!-- Phase 189.1: the mirror against the air, as the app's panel says it. -->
+      <div class="rc-row"><span class="rk">MIRROR</span><span class="rv" id="rcEAFMirror">--</span></div>
       <div class="rc-row"><span class="rk">STATUS</span><span class="rv-dim" id="rcEAFStatus">--</span></div>
       <!-- Phase 157.0e: the focuser came back with a number that disagrees
            with the one saved. Shown only then; absolute moves wait for this. -->
@@ -2293,6 +2295,11 @@ function rcHandleData(data) {
     // EAF
     rcSetVal('rcEAFPos',  data.eaf_position != null ? data.eaf_position.toLocaleString() : '--');
     rcSetVal('rcEAFTemp', rcTempCF(data.eaf_temp));
+    // Phase 189.1: thermal readiness, from the app (Dash only shows it).
+    {
+      const m = rcThermalText(data);
+      rcSetVal('rcEAFMirror', m.text, m.color);
+    }
     const eafEl = document.getElementById('rcEAFStatus');
     if (eafEl) { eafEl.textContent = data.eaf_moving ? 'MOVING' : 'IDLE'; eafEl.className = 'rv ' + (data.eaf_moving ? 'rv-amber' : 'rv-dim'); }
     // Mount
@@ -2379,6 +2386,32 @@ function wxFC(f) {
 function rcTempCF(c) {
   if (c == null || !isFinite(c)) return '--';
   return rcTempUnit === 'C' ? c.toFixed(1) + '°C' : (c * 9 / 5 + 32).toFixed(1) + '°F';
+}
+// A temperature difference, signed: "+5.4°F" or "+3.0°C".
+function rcTempDeltaCF(dc) {
+  if (dc == null || !isFinite(dc)) return '--';
+  const v = rcTempUnit === 'C' ? dc : dc * 9 / 5;
+  const r = Math.round(v * 10) / 10;
+  return (r >= 0 ? '+' : '') + r.toFixed(1) + (rcTempUnit === 'C' ? '°C' : '°F');
+}
+// Phase 189.1: the app's thermal readiness, in the words of its panel line.
+function rcThermalText(d) {
+  const st = d.thermal_state;
+  const amber = 'var(--d-amber)';
+  const dim = 'var(--d-text-dim)';
+  if (!st || st === 'no_focuser') return { text: '--', color: dim };
+  if (st === 'no_air') return { text: 'needs air temperature', color: dim };
+  if (st === 'learning') return { text: 'learning (tube ' + rcTempDeltaCF(d.thermal_tube_air_c) + ')', color: dim };
+  if (st === 'steady') return { text: 'tube steady, probably settled', color: dim };
+  if (st === 'ready') return { text: 'READY', color: 'var(--d-green)' };
+  const mir = rcTempDeltaCF(d.thermal_mirror_air_c);
+  if (st === 'trailing') return { text: mir + ', trailing the air', color: amber };
+  const m = d.thermal_ready_min;
+  if (m != null && m > 0) {
+    const r = m < 15 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5;
+    return { text: mir + ', ready ~' + r + ' min', color: amber };
+  }
+  return { text: mir + ', not ready within 6 h', color: amber };
 }
 function rcSetVal(id, val, color) {
   const el = document.getElementById(id);
