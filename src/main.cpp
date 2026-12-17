@@ -13222,11 +13222,15 @@ static int RunApp(bool useEmulator) {
             static size_t retroBytes = 0;
             static float  retroSecs = 0.0f;
             const double nowS = darkNow();
-            if (nowS >= retroNext) {
+            const auto& rc = raduk::core::RigConfig::Get();
+            // Phase 190.1: a transit's countdown may ask for more than rig.ini.
+            const float retroWant = (std::max)(rc.retroSeconds, g_retroMinSec.load());
+            // 190.1: a pass with no new frame does not use up the second when
+            // the ring still has to be sized: at a slow frame rate most passes
+            // have none, and the ring waited many seconds (the transit
+            // scenario at 10 fps never saw it set up).
+            if (nowS >= retroNext && (retroWant <= 0.0f || (frame && frame->dataSize))) {
                 retroNext = nowS + 1.0;
-                const auto& rc = raduk::core::RigConfig::Get();
-                // Phase 190.1: a transit's countdown may ask for more than rig.ini.
-                const float retroWant = (std::max)(rc.retroSeconds, g_retroMinSec.load());
                 if (retroWant <= 0.0f) {
                     if (!g_retroSaving.load() && g_retroOn.exchange(false)) {   // 190.1: not under a save, so the ring is let go after it
                         g_retro.Configure(0, 0);
