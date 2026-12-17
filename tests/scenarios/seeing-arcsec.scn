@@ -18,8 +18,12 @@ timeout 300
 env     RADUK_EMU_FPS=40
 env     RADUK_EMU_JITTER_AS=0.8
 # A site, or the app asks for one at startup and the dialog waits for
-# a person (the emulator has no Windows Location or GPS on CI).
-rig     SiteLatDeg=33.86
+# a person (the emulator has no Windows Location or GPS on CI). A far-
+# north one keeps Jupiter up at any hour the runner starts (its dec is
+# above +10 through 2027, recalled; at 85 N it never sets), as
+# sky-run-window.scn does for its stars: below the horizon the emulated
+# hand control cannot track it and it drifts out of the frame.
+rig     SiteLatDeg=85
 rig     SiteLonDeg=-112.15
 rig     SeeingMode=planet
 rig     DerotationStop=0
