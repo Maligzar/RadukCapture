@@ -276,6 +276,9 @@ static std::atomic<bool>  g_retroRamLimited{false};
 // Phase 200.0: every frame the camera delivers, for RIG CHECK's "frames arrived" checks.
 static std::atomic<uint64_t> g_rigFramesSeen{0};
 static std::atomic<bool> g_retroSaving{false};
+// Phase 190.1: an armed transit asks the ring for at least this many
+// seconds while it runs, without touching rig.ini's RetroSeconds.
+static std::atomic<float> g_retroMinSec{0.0f};
 // Phase 184.1: true while a GoTo from the dashboard runs, so the Sun guard
 // refuses without a dialog on a PC nobody may be sitting at.
 static bool g_remoteGoTo = false;
@@ -9841,6 +9844,157 @@ static int RunApp(bool useEmulator) {
             else       notifBar.NotifyError(L"Mutual event recorded, but the IMCCE sheet could not be written");
         }
     };
+
+    // ── Phase 190.1: a satellite transit, armed from the Transits tab ──
+    // A minute before, the mount goes to the body by the same path a
+    // remote GoTo takes, so the Sun guard, keep-out sector, cord wrap and
+    // altitude floor refuse rather than ask (nobody need be at the PC).
+    // A Sun transit is armed only inside a solar session, and the Sun is
+    // checked again at the slew. 15 s before, auto-exposure is locked; the
+    // retro ring is held to at least 20 s from the slew on, and 5 s after
+    // the crossing the last seconds are saved. ARM again disarms.
+    struct TransitRun {
+        raduk::core::TransitCountdown cd;
+        raduk::core::TransitRow row;
+        bool standIn = false;
+        bool aeLocked = false, prevAeEnabled = false, prevAeAuto = false;
+    } transitRun;
+    bool transitGuardOffForEmu = false;   // set by RADUK_EMU_SUNGUARD=0, below
+    std::vector<raduk::core::TransitRow> transitStandIns;   // the emulator's, below
+    auto lastTransitTick = std::chrono::steady_clock::now();
+    auto transitSunGuardOn = [&]() { return !solarSession.Active() && !transitGuardOffForEmu; };
+    auto transitRestore = [&](const char* why) {
+        if (transitRun.aeLocked) {
+            ae.SetEnabled(transitRun.prevAeEnabled);
+            if (transitRun.prevAeEnabled) ae.SetAuto(transitRun.prevAeAuto);
+            controls.SetAEState(!transitRun.prevAeEnabled ? 0 : (transitRun.prevAeAuto ? 2 : 1));
+            transitRun.aeLocked = false;
+        }
+        g_retroMinSec.store(0.0f);
+        transitRun.cd.Cancel();
+        gotoPanel.SetTransitState(false, std::string("Transit: ") + why);
+        Log("[TRANSIT] settings restored (%s)\n", why);
+    };
+    gotoPanel.SetTransitHandlers(
+        [&](const raduk::core::TransitRow& r) -> std::string {
+            if (transitRun.cd.Active()) return "a transit is already armed";
+            const double now = raduk::sky::PreciseJdNow();
+            const std::string why = raduk::core::TransitArmWhyNot(r, now, raduk::gui::GoToPanel::SiteObserver(),
+                                                                  transitSunGuardOn());
+            if (!why.empty()) return why;
+            transitRun = TransitRun{};
+            transitRun.row = r;
+            transitRun.standIn = r.catalog == 0;
+            transitRun.cd.Arm(r.ev.jd);
+            Log("[TRANSIT] armed: %s %s at JD %.6f, %.0f s from now\n", r.sat.c_str(),
+                raduk::core::TransitWhatText(r).c_str(), r.ev.jd, transitRun.cd.SecondsTo(now));
+            notifBar.NotifyInfo(raduk::core::ToWide("Transit armed: " + r.sat + " " +
+                                raduk::core::TransitWhatText(r) +
+                                ". The mount moves a minute before; ARM again disarms"));
+            return "";
+        },
+        [&]() {
+            if (!transitRun.cd.Active()) return;
+            transitRestore("disarmed");
+            notifBar.NotifyInfo(L"Transit disarmed - settings restored");
+        },
+        [&](const std::string& url) {
+            Log("[TRANSIT] map: %s\n", url.c_str());
+            if (g_scenario) return;   // nobody to look at a browser
+            ShellExecuteW(nullptr, L"open", raduk::core::ToWide(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        });
+
+    // Called once a second from the main loop.
+    auto transitTick = [&]() {
+        if (!transitRun.cd.Active()) return;
+        const double now = raduk::sky::PreciseJdNow();
+        const auto& r = transitRun.row;
+        for (;;) {
+            const raduk::core::TransitAction a = transitRun.cd.Tick(now);
+            if (a == raduk::core::TransitAction::None) break;
+            if (a == raduk::core::TransitAction::Missed) {
+                Log("[TRANSIT] missed: the countdown was not run in time (the PC slept or stalled)\n");
+                notifBar.NotifyWarn(L"Transit missed: the countdown was not run in time");
+                transitRestore("missed");
+                return;
+            }
+            if (a == raduk::core::TransitAction::Point) {
+                if (transitRun.standIn) {
+                    Log("[TRANSIT] point: the stand-in is made up, so nothing slews\n");
+                } else {
+                    // The Sun again: a solar session may have ended since arming.
+                    raduk::core::TransitTiming late = transitRun.cd.tm;
+                    late.minArmSec = 0.0;
+                    const std::string no = raduk::core::TransitArmWhyNot(r, now, raduk::gui::GoToPanel::SiteObserver(),
+                                                                         transitSunGuardOn(), late);
+                    std::string why = no;
+                    bool ok = no.empty();
+                    if (ok) {
+                        g_remoteGoTo = true;    // refuse, never ask: nobody need be here
+                        ok = gotoPanel.RequestGoToNamed(r.ev.body, why);
+                        g_remoteGoTo = false;
+                    }
+                    if (!ok) {
+                        Log("[TRANSIT] point refused: %s\n", why.c_str());
+                        notifBar.NotifyWarn(raduk::core::ToWide("Transit not pointed: " + why));
+                        transitRestore("not pointed");
+                        return;
+                    }
+                    Log("[TRANSIT] point: GoTo %s\n", r.ev.body.c_str());
+                }
+                const float keep = raduk::core::TransitRetroSeconds(raduk::core::RigConfig::Get().retroSeconds);
+                g_retroMinSec.store(keep);
+                Log("[TRANSIT] retro ring held to at least %.0f s until the save\n", keep);
+            } else if (a == raduk::core::TransitAction::Lock) {
+                transitRun.prevAeEnabled = ae.IsEnabled();
+                transitRun.prevAeAuto    = ae.IsAuto();
+                transitRun.aeLocked = true;
+                if (core.afCtl.Busy()) abortAutofocus();
+                ae.SetEnabled(false);
+                controls.SetAEState(0);
+                controls.SetAEStatus(L"AE: locked for the transit");
+                Log("[TRANSIT] lock: auto-exposure off, %.0f s to go\n", transitRun.cd.SecondsTo(now));
+            } else if (a == raduk::core::TransitAction::Save) {
+                Log("[TRANSIT] save: the last seconds, %.0f s after the crossing\n", -transitRun.cd.SecondsTo(now));
+                saveRetro();
+                transitRestore("transit recorded");
+                notifBar.NotifyInfo(raduk::core::ToWide("Transit: " + r.sat + " " +
+                                    raduk::core::TransitWhatText(r) + " - retro clip saving"));
+                return;
+            }
+        }
+        char b[160];
+        const double toGo = transitRun.cd.SecondsTo(now);
+        snprintf(b, sizeof b, "Armed: %s %s, %s", r.sat.c_str(), raduk::core::TransitWhatText(r).c_str(),
+                 raduk::core::TransitCountdownText(toGo).c_str());
+        gotoPanel.SetTransitState(true, b);
+    };
+#ifdef RADUK_EMULATOR
+    // Phase 190.1: the transit scenario. RADUK_EMU_TRANSIT_IN=S adds a
+    // made-up Moon crossing S seconds after start to the Transits tab, so
+    // arming, the countdown and the retro save can run on CI. It slews
+    // nowhere (its satellite is invented); the real slew is a sky item.
+    transitGuardOffForEmu = emuSunGuardOff;
+    {
+        char ev[32] = {};
+        if (GetEnvironmentVariableA("RADUK_EMU_TRANSIT_IN", ev, sizeof(ev))) {
+            const double in = (std::max)(0.0, atof(ev));
+            raduk::core::TransitRow sr;
+            sr.sat = "EMU TRANSIT";
+            sr.catalog = 0;                 // marks the stand-in
+            sr.ev.body = "Moon";
+            sr.ev.jd = raduk::sky::PreciseJdNow() + in / 86400.0;
+            sr.ev.crossing = true;
+            sr.ev.durationSec = 0.6;
+            sr.ev.radiusArcsec = 930.0;
+            sr.ev.sepArcsec = 300.0;
+            sr.ev.altDeg = 45.0; sr.ev.azDeg = 180.0;
+            transitStandIns.push_back(sr);
+            Log("[TRANSIT] emulator stand-in transit in %.0f s (RADUK_EMU_TRANSIT_IN)\n", in);
+        }
+    }
+#endif
+    for (const auto& sr : transitStandIns) gotoPanel.AddStandInTransit(sr);
     int lastNeoShown = -1;
 
     // ── Phase 130: satellites and rocket bodies on both maps ───
@@ -12684,6 +12838,11 @@ static int RunApp(bool useEmulator) {
             lastPhemuRunTick = std::chrono::steady_clock::now();
             phemuTick();
         }
+        // Phase 190.1: the armed transit, once a second.
+        if (std::chrono::steady_clock::now() - lastTransitTick > std::chrono::seconds(1)) {
+            lastTransitTick = std::chrono::steady_clock::now();
+            transitTick();
+        }
 
         // 2026-12-11: the session's clock check, at start and every half
         // hour, for every recording's record and submission line.
@@ -13063,11 +13222,17 @@ static int RunApp(bool useEmulator) {
             static size_t retroBytes = 0;
             static float  retroSecs = 0.0f;
             const double nowS = darkNow();
-            if (nowS >= retroNext) {
+            const auto& rc = raduk::core::RigConfig::Get();
+            // Phase 190.1: a transit's countdown may ask for more than rig.ini.
+            const float retroWant = (std::max)(rc.retroSeconds, g_retroMinSec.load());
+            // 190.1: a pass with no new frame does not use up the second when
+            // the ring still has to be sized: at a slow frame rate most passes
+            // have none, and the ring waited many seconds (the transit
+            // scenario at 10 fps never saw it set up).
+            if (nowS >= retroNext && (retroWant <= 0.0f || (frame && frame->dataSize))) {
                 retroNext = nowS + 1.0;
-                const auto& rc = raduk::core::RigConfig::Get();
-                if (rc.retroSeconds <= 0.0f) {
-                    if (g_retroOn.exchange(false) && !g_retroSaving.load()) {
+                if (retroWant <= 0.0f) {
+                    if (!g_retroSaving.load() && g_retroOn.exchange(false)) {   // 190.1: not under a save, so the ring is let go after it
                         g_retro.Configure(0, 0);
                         retroBytes = 0;
                         g_retroCapSec.store(0.0f); g_retroRamLimited.store(false);
@@ -13075,12 +13240,12 @@ static int RunApp(bool useEmulator) {
                     }
                 } else if (frame && frame->dataSize && !g_retroSaving.load() &&
                            frame->imgType != raduk::core::ImageType::Rgb24 &&
-                           (frame->dataSize != retroBytes || rc.retroSeconds != retroSecs)) {
+                           (frame->dataSize != retroBytes || retroWant != retroSecs)) {
                     const double fpsNow = capture.Stats().fps.load();
                     MEMORYSTATUSEX ms{}; ms.dwLength = sizeof(ms);
                     GlobalMemoryStatusEx(&ms);
                     const uint64_t budget = (uint64_t)(ms.ullAvailPhys * (rc.retroRamPercent / 100.0));
-                    const auto sz = raduk::core::SizeRetroRing(rc.retroSeconds, fpsNow > 1 ? fpsNow : 30.0,
+                    const auto sz = raduk::core::SizeRetroRing(retroWant, fpsNow > 1 ? fpsNow : 30.0,
                                                                frame->dataSize, budget);
                     g_retroOn.store(false);
                     if (g_retro.Configure(sz.frames, frame->dataSize)) {
@@ -13088,7 +13253,7 @@ static int RunApp(bool useEmulator) {
                         retroFmt.bits = frame->bitDepth > 8 ? 16 : 8;
                         retroFmt.bayer = rc.cameraColor && raduk::core::IsBayerRaw(frame->imgType);
                         retroBytes = frame->dataSize;
-                        retroSecs = rc.retroSeconds;
+                        retroSecs = retroWant;
                         g_retroCapSec.store((float)sz.seconds);       // 186.1b: the status window's row
                         g_retroRamLimited.store(sz.ramLimited);
                         g_retroOn.store(true);
@@ -13099,7 +13264,7 @@ static int RunApp(bool useEmulator) {
                         if (sz.ramLimited)
                             notifBar.NotifyWarn(L"RETRO: fewer seconds kept than asked - RAM limit (RetroRamPercent)");
                     } else {
-                        retroBytes = frame->dataSize; retroSecs = rc.retroSeconds;   // do not retry every second
+                        retroBytes = frame->dataSize; retroSecs = retroWant;   // do not retry every second
                         g_retroCapSec.store(0.0f); g_retroRamLimited.store(false);
                         Log("[RETRO] could not set up the ring (%zu frames of %zu bytes)\n", sz.frames, frame->dataSize);
                         notifBar.NotifyError(L"RETRO: could not reserve the RAM - lower RetroSeconds");

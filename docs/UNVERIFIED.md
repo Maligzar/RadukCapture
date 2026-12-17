@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-70 constants across 42 checklist items.
+71 constants across 43 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -287,3 +287,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `std::atomic<int> m_stopsWaiting{0};` |  | `src/core/NexStarMount.h` | time STOP during a GoTo and a fast jog on the real hand control, from the [MOUNT-IO] lines |
+
+## Item 133: A satellite transit, predicted and recorded
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `leadSec` | `60.0` | `src/core/TransitDesk.h` | a minute is enough to slew, settle and let AE settle on the body before the lock |

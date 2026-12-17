@@ -41,6 +41,7 @@
 #include "../sky/MosaicPlan.h"
 #include "../sky/MosaicRunner.h"
 #include "../core/SatDesk.h"
+#include "../core/TransitDesk.h"    // phase 190.1
 #include "../core/NightPlan.h"          // phase 163
 #include "../app/NightPlanController.h" // phase 163
 #include <chrono>
@@ -103,6 +104,32 @@ public:
     // CentroidTracker stayed invisible for its whole life.
     void SetLogCallback(std::function<void(const std::string&)> cb)
         { m_onLog = cb; }
+
+    // Phase 190.1: the Transits tab hands main the row to arm (main runs
+    // the countdown, because it owns the camera, AE and retro-record) and
+    // gets back "" or why not. main reports the countdown back through
+    // SetTransitState once a second. Opening a map is main's too, so a
+    // scenario logs the link instead of starting a browser.
+    using TransitArmFn = std::function<std::string(const raduk::core::TransitRow&)>;
+    void SetTransitHandlers(TransitArmFn arm, std::function<void()> cancel,
+                            std::function<void(const std::string&)> openUrl) {
+        m_onTransitArm = std::move(arm);
+        m_onTransitCancel = std::move(cancel);
+        m_onOpenUrl = std::move(openUrl);
+    }
+    void SetTransitState(bool armed, const std::string& text) {
+        if (armed != m_transitArmedShown && m_btnTransitArm) {
+            m_transitArmedShown = armed;
+            SetWindowTextW(m_btnTransitArm, armed ? L"DISARM TRANSIT" : L"ARM SELECTED TRANSIT");
+        }
+        m_transitRunText = text;
+    }
+    // The emulator's made-up transit (RADUK_EMU_TRANSIT_IN), kept at the
+    // top of the list across searches.
+    void AddStandInTransit(const raduk::core::TransitRow& r) {
+        m_transitStandIn.push_back(r);
+        PopulateTransits();
+    }
     // From the camera, not a literal. Zero until one is connected.
     // Atomic because the solve callbacks read it on a worker thread.
     void SetPixelSizeUm(double um) { m_pixelUm.store(um); }
@@ -1166,6 +1193,12 @@ private:
         ID_EDIT_NIGHT_VISIT  = 2056,  // the selected visit's length or end
         ID_BTN_NIGHT_SET     = 2057,
         ID_BTN_NIGHT_REMOVE  = 2058,
+        // Phase 190.1: the Transits tab.
+        ID_LIST_TRANSITS     = 2035,
+        ID_BTN_TRANSIT_FIND  = 2036,
+        ID_BTN_TRANSIT_ARM   = 2037,
+        ID_BTN_TRANSIT_MAP   = 2043,
+        ID_LBL_TRANSIT_STATE = 2044,
     };
 
     // ── Phase 14: Session Planner ──────────────────────────────
@@ -1591,6 +1624,20 @@ private:
             place(m_lblPassState,  x, py, cw, SH);
         }
 
+        // Phase 190.1: the Transits tab, the same stretch again.
+        {
+            int py = passTopY;
+            place(m_lblTransitHdr, x, py, cw, SH);     py += SH + 4;
+            const int foot = 3 * (BH + 8) + 2 * SH + 8;
+            int lh = h - 8 - py - foot;
+            if (lh < 100) lh = 100;
+            place(m_listTransits, x, py, cw, lh);      py += lh + 4;
+            place(m_btnTransitFind, x, py, cw, BH + 4); py += BH + 8;
+            place(m_btnTransitArm,  x, py, cw, BH + 4); py += BH + 8;
+            place(m_btnTransitMap,  x, py, cw, BH + 4); py += BH + 8;
+            place(m_lblTransitState, x, py, cw, 2 * SH);
+        }
+
         ScaleListColumns(cw);
 
         // Repaint the background. Static controls do not erase behind
@@ -1748,6 +1795,12 @@ private:
         setVis(m_lblPassState,  p);
         if (p && m_sat.Rows().empty() && !m_sat.Busy())
             m_sat.Refresh(SiteObserver(), SatLimits(), false);
+        // Tab 3: satellite transits (phase 190.1)
+        bool tr = (tab == 3);
+        for (HWND hh : { m_lblTransitHdr, m_listTransits, m_btnTransitFind,
+                         m_btnTransitArm, m_btnTransitMap, m_lblTransitState })
+            setVis(hh, tr);
+        if (tr && !m_transitSearched && !m_transits.Busy()) FindTransits();
     }
 
     // Drained from both ticks, so the log and the list keep moving with
@@ -1766,6 +1819,7 @@ private:
         }
         PlanTick();
         FollowTick();
+        TransitTick();
         if (m_lblPassState) {
             const std::string st = m_sat.Busy() ? "Working out passes..."
                                                 : m_sat.Status();
@@ -1787,6 +1841,133 @@ private:
             SetWindowTextW(m_btnPassTrack, on ? L"STOP TRACKING"
                                               : L"TRACK SELECTED PASS");
         }
+    }
+
+    // ── Phase 190.1: satellite transits ───────────────────────
+    //
+    // From the cached elements (the Passes tab's UPDATE ELEMENTS keeps them
+    // fresh), for rig.ini's TransitSatellites over TransitDays.
+    void FindTransits() {
+        const auto& r = raduk::core::RigConfig::Get();
+        m_transitSearched = true;
+        auto cats = raduk::core::ParseTransitCatalogs(r.transitSatellites);
+        if (cats.empty()) cats = raduk::core::ParseTransitCatalogs(raduk::core::kTransitDefaultSatellites);
+        m_transitDays = raduk::core::ClampTransitDays(r.transitDays);
+        m_transits.Refresh(raduk::core::SatDesk::ReadElements(), std::move(cats), SiteObserver(),
+                           raduk::sky::PreciseJdNow(), m_transitDays, r.satMinAltDeg);
+    }
+
+    void TransitTick() {
+        if (m_transits.TakeFresh()) {
+            const auto res = m_transits.Result();
+            char b[200];
+            int crossing = 0;
+            for (const auto& row : res.rows) if (row.ev.crossing) ++crossing;
+            snprintf(b, sizeof b, "%d crossings and %d near misses in %.4g days, %d satellites searched",
+                     crossing, (int)res.rows.size() - crossing, m_transitDays, res.searched);
+            m_transitStatus = b;
+            if (!res.missing.empty()) {
+                m_transitStatus += "; not in the elements:";
+                for (int c : res.missing) m_transitStatus += " " + std::to_string(c);
+                m_transitStatus += " (UPDATE ELEMENTS on Passes)";
+            }
+            if (!SiteObserver().set) m_transitStatus = "Set the observing site first: transits are only good for one place";
+            if (m_onLog) m_onLog("[TRANSIT] " + m_transitStatus);
+            PopulateTransits();
+        }
+        if (m_lblTransitState) {
+            std::string st = m_transits.Busy() ? std::string("Looking for transits...")
+                           : !m_transitRunText.empty() ? m_transitRunText : m_transitStatus;
+            if (!m_transitNote.empty()) st = m_transitNote + "\n" + st;
+            if (st != m_transitStateShown) {
+                m_transitStateShown = st;
+                wchar_t w[400];
+                MultiByteToWideChar(CP_UTF8, 0, st.c_str(), -1, w, 400);
+                SetWindowTextW(m_lblTransitState, w);
+            }
+        }
+    }
+
+    void PopulateTransits() {
+        if (!m_listTransits) return;
+        ListView_DeleteAllItems(m_listTransits);
+        m_transitRows = m_transitStandIn;
+        for (const auto& row : m_transits.Result().rows) m_transitRows.push_back(row);
+        std::stable_sort(m_transitRows.begin(), m_transitRows.end(),
+                         [](const raduk::core::TransitRow& a, const raduk::core::TransitRow& b) {
+                             return a.ev.jd < b.ev.jd; });
+        if (m_transitRows.size() > 200) m_transitRows.resize(200);
+        auto cell = [&](int row, int col, const std::string& text) {
+            wchar_t w[96];
+            MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, w, 96);
+            LVITEMW li = {};
+            li.iSubItem = col;
+            li.pszText  = w;
+            if (col == 0) {
+                li.mask  = LVIF_TEXT;
+                li.iItem = row;
+                SendMessageW(m_listTransits, LVM_INSERTITEMW, 0, (LPARAM)&li);
+            } else {
+                SendMessageW(m_listTransits, LVM_SETITEMTEXTW, row, (LPARAM)&li);
+            }
+        };
+        int row = 0;
+        for (const auto& r : m_transitRows) {
+            const time_t tt = (time_t)((r.ev.jd - 2440587.5) * 86400.0);
+            struct tm lt;
+            localtime_s(&lt, &tt);
+            char when[32], alt[16];
+            strftime(when, sizeof when, "%a %H:%M:%S", &lt);
+            snprintf(alt, sizeof alt, "%.0f", r.ev.altDeg);
+            cell(row, 0, when);
+            cell(row, 1, r.sat);
+            cell(row, 2, raduk::core::TransitWhatText(r));
+            cell(row, 3, raduk::core::TransitMissText(r.ev));
+            cell(row, 4, raduk::core::TransitDriveText(r.ev));
+            cell(row, 5, alt);
+            ++row;
+        }
+    }
+
+    // The selected row, or with none selected the soonest still to come.
+    const raduk::core::TransitRow* SelectedTransit() const {
+        const int sel = m_listTransits ? ListView_GetNextItem(m_listTransits, -1, LVNI_SELECTED) : -1;
+        if (sel >= 0 && sel < (int)m_transitRows.size()) return &m_transitRows[sel];
+        const double now = raduk::sky::PreciseJdNow();
+        for (const auto& r : m_transitRows) if (r.ev.jd > now) return &r;
+        return nullptr;
+    }
+
+    void ToggleTransitArm() {
+        m_transitNote.clear();
+        if (m_transitArmedShown) {
+            if (m_onTransitCancel) m_onTransitCancel();
+            return;
+        }
+        const raduk::core::TransitRow* r = SelectedTransit();
+        if (!r) { m_transitNote = "No transit to arm: FIND TRANSITS first"; return; }
+        const std::string sat = r->sat;
+        const std::string why = m_onTransitArm ? m_onTransitArm(*r) : std::string("not available");
+        if (!why.empty()) {
+            m_transitNote = "Not armed: " + why;
+            if (m_onLog) m_onLog("[TRANSIT] not armed: " + why);
+            return;
+        }
+        // Armed: the button turns to DISARM now, not at the next one-second
+        // tick, so a second press straight away disarms instead of arming twice.
+        SetTransitState(true, "Armed: " + sat);
+    }
+
+    void OpenTransitMap() {
+        m_transitNote.clear();
+        const raduk::core::TransitRow* r = SelectedTransit();
+        if (!r) { m_transitNote = "No transit selected"; return; }
+        const auto site = SiteObserver();
+        if (!site.set) { m_transitNote = "Set the observing site first"; return; }
+        if (!r->ev.driveSolved)
+            m_transitNote = "No drive worked out for that one: the map shows this site";
+        const std::string url = raduk::core::TransitMapUrl(site, r->ev);
+        if (m_onOpenUrl) m_onOpenUrl(url);
     }
 
     void PopulatePassesIfShown(int tab) {
@@ -2312,6 +2493,10 @@ public:
             { "GOTO",                   ID_BTN_GOTO },
             { "MOON MAP",               ID_BTN_MOON_MAP },
             { "STOP",                   ID_BTN_STOP },
+            { "FIND TRANSITS",          ID_BTN_TRANSIT_FIND },   // phase 190.1
+            { "ARM SELECTED TRANSIT",   ID_BTN_TRANSIT_ARM },
+            { "DISARM TRANSIT",         ID_BTN_TRANSIT_ARM },
+            { "OPEN THE LINE ON A MAP", ID_BTN_TRANSIT_MAP },
         };
         for (const N& n : kButtons)
             if (_stricmp(n.name, name.c_str()) == 0) {
@@ -2319,8 +2504,8 @@ public:
                              (LPARAM)GetDlgItem(m_hwnd, n.id));
                 return true;
             }
-        static const char* kTabs[] = { "GOTO", "TONIGHT", "PASSES" };
-        for (int i = 0; i < 3; ++i)
+        static const char* kTabs[] = { "GOTO", "TONIGHT", "PASSES", "TRANSITS" };
+        for (int i = 0; i < 4; ++i)
             if (_stricmp(kTabs[i], name.c_str()) == 0 ||
                 _stricmp((std::string("TAB ") + kTabs[i]).c_str(), name.c_str()) == 0) {
                 if (i == 0 && _stricmp(name.c_str(), "GOTO") == 0) continue;   // the button
@@ -2843,6 +3028,8 @@ private:
             SendMessageW(m_tabCtrl, TCM_INSERTITEMW, 1, (LPARAM)&ti);
             ti.pszText = const_cast<wchar_t*>(L"Passes");
             SendMessageW(m_tabCtrl, TCM_INSERTITEMW, 2, (LPARAM)&ti);
+            ti.pszText = const_cast<wchar_t*>(L"Transits");   // phase 190.1
+            SendMessageW(m_tabCtrl, TCM_INSERTITEMW, 3, (LPARAM)&ti);
         }
         y += 30;
 
@@ -3086,6 +3273,34 @@ private:
         m_btnMotion  = Button(L"TRACK WHAT IS IN FRAME", x, tonightY, w, BH+4, ID_BTN_MOTION);
         m_lblPassState  = Label(L"", x, tonightY, w, SH);
 
+        // Phase 190.1: the Transits tab.
+        m_lblTransitHdr = Label(L"Satellites across the Moon, Sun and planets from this site", x, tonightY, w, SH);
+        m_listTransits = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, L"",
+            WS_CHILD | WS_VSCROLL | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS,
+            x, tonightY, w, 200, m_hwnd, (HMENU)(INT_PTR)ID_LIST_TRANSITS,
+            GetModuleHandle(nullptr), nullptr);
+        if (m_listTransits) {
+            ListView_SetExtendedListViewStyle(m_listTransits, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
+            SetWindowTheme(m_listTransits, L"", L"");
+            auto addCol = [&](const wchar_t* text, int width, int col) {
+                LVCOLUMNW lvc = {};
+                lvc.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+                lvc.cx = width; lvc.pszText = const_cast<wchar_t*>(text);
+                lvc.iSubItem = col;
+                SendMessageW(m_listTransits, LVM_INSERTCOLUMNW, col, (LPARAM)&lvc);
+            };
+            addCol(L"When",      92, 0);
+            addCol(L"Satellite", 110, 1);
+            addCol(L"What",      110, 2);
+            addCol(L"Miss",      80, 3);
+            addCol(L"Drive",     120, 4);
+            addCol(L"Alt",       36, 5);
+        }
+        m_btnTransitFind = Button(L"FIND TRANSITS", x, tonightY, w, BH+4, ID_BTN_TRANSIT_FIND);
+        m_btnTransitArm  = Button(L"ARM SELECTED TRANSIT", x, tonightY, w, BH+4, ID_BTN_TRANSIT_ARM);
+        m_btnTransitMap  = Button(L"OPEN THE LINE ON A MAP", x, tonightY, w, BH+4, ID_BTN_TRANSIT_MAP);
+        m_lblTransitState = Label(L"", x, tonightY, w, 2 * SH, ID_LBL_TRANSIT_STATE);
+
         // P3.3: everything above was created at whatever coordinates
         // the creation code happened to compute. This is what actually
         // decides where they sit, and it is the same call WM_SIZE
@@ -3119,6 +3334,8 @@ private:
                 {ID_BTN_MOTION, "goto.motion"},
                 {ID_BTN_PASS_UPDATE, "goto.pass_update"}, {ID_BTN_PASS_TRACK, "goto.pass_track"},
                 {ID_BTN_PASS_PLAN, "goto.pass_plan"}, {ID_BTN_PASS_RUN, "goto.pass_run"},
+                {ID_BTN_TRANSIT_FIND, "goto.transit_find"}, {ID_BTN_TRANSIT_ARM, "goto.transit_arm"},
+                {ID_BTN_TRANSIT_MAP, "goto.transit_map"},
             };
             m_tips.Create(m_hwnd);
             m_tips.AddAll(kTips);
@@ -3127,6 +3344,7 @@ private:
             m_tips.Add(m_listTonight, "goto.tonight");
             m_tips.Add(m_listNightPlan, "goto.plan");
             m_tips.Add(m_listPasses, "goto.passes");
+            m_tips.Add(m_listTransits, "goto.transits");
         }
     }
 
@@ -3819,6 +4037,14 @@ private:
                     self->PopulateList(buf);
                     return 0;
                 }
+                // Phase 190.1
+                if (id == ID_BTN_TRANSIT_FIND) {
+                    self->m_transitNote.clear();
+                    self->FindTransits();
+                    return 0;
+                }
+                if (id == ID_BTN_TRANSIT_ARM) { self->ToggleTransitArm(); return 0; }
+                if (id == ID_BTN_TRANSIT_MAP) { self->OpenTransitMap();   return 0; }
                 // Phase 116
                 if (id == ID_BTN_PASS_UPDATE) {
                     self->m_sat.Refresh(SiteObserver(), SatLimits(), true);
@@ -4151,6 +4377,22 @@ private:
     std::function<std::string(const raduk::sky::SatPassInfo&)> m_satPreflight;
     raduk::core::SatDesk m_sat;
     int  m_activeTab      = 0;
+    // Phase 190.1: the Transits tab.
+    HWND m_lblTransitHdr   = nullptr;
+    HWND m_listTransits    = nullptr;
+    HWND m_btnTransitFind  = nullptr;
+    HWND m_btnTransitArm   = nullptr;
+    HWND m_btnTransitMap   = nullptr;
+    HWND m_lblTransitState = nullptr;
+    raduk::core::TransitDesk m_transits;
+    std::vector<raduk::core::TransitRow> m_transitRows, m_transitStandIn;
+    bool   m_transitSearched = false;
+    bool   m_transitArmedShown = false;
+    double m_transitDays = raduk::core::kTransitDefaultDays;
+    std::string m_transitStatus, m_transitRunText, m_transitNote, m_transitStateShown;
+    TransitArmFn m_onTransitArm;
+    std::function<void()> m_onTransitCancel;
+    std::function<void(const std::string&)> m_onOpenUrl;
     std::vector<PlannerEntry> m_plannerItems;
 
     // Data

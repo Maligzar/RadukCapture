@@ -220,6 +220,7 @@ $Tests = @(
     @{ Name = "thermal_readiness"; Sources = @() }
     @{ Name = "thermal_feed"; Sources = @() }   # phase 189.1
     @{ Name = "transit_plan"; Sources = @() }
+    @{ Name = "transit_desk"; Sources = @() }   # phase 190.1: the list, arming and the countdown
     @{ Name = "timing_check"; Sources = @() }
     @{ Name = "winjupos_package"; Sources = @() }
     @{ Name = "apparition_ledger"; Sources = @() }

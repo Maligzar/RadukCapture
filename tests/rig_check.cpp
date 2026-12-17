@@ -218,7 +218,7 @@ int main() {
         Check(c.rig == 26 && c.sky == 25 && c.fault == 8 && c.emulator == 3,
               "26 rig, 25 sky, 8 fault, 3 emulator",
               std::to_string(c.rig) + "/" + std::to_string(c.sky) + "/" + std::to_string(c.fault) + "/" + std::to_string(c.emulator));
-        Check(c.logic == 191 && c.Total() == 253, "with 191 logic suites (rig_check is one), all 253", std::to_string(c.Total()));
+        Check(c.logic == 192 && c.Total() == 254, "with 192 logic suites (rig_check is one), all 254", std::to_string(c.Total()));
         Check(c.live == 19, "19 of them stand behind a live check", std::to_string(c.live));
         Check(rc::KindOf("slew_variable") == rc::Kind::Rig && rc::KindOf("af_controller") == rc::Kind::Sky &&
               rc::KindOf("phase_history_parse_no_such") == rc::Kind::Logic, "a name is sorted, an unknown one is logic");

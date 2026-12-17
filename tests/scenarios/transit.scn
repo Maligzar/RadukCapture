@@ -1,0 +1,61 @@
+# Phase 190.1 (2026-12-16): a satellite transit on the emulator. The
+# Transits tab lists the stand-in, ARM arms it, ARM again disarms and puts
+# auto-exposure back, ARM once more and the countdown runs: a minute before
+# it would point (the stand-in is made up, so nothing slews), the retro ring
+# is held to 20 s, AE locks 15 s before, and 5 s after the crossing the last
+# seconds are saved, with the observation record marked `capture = retro`.
+#
+# The transit is the emulator's stand-in (RADUK_EMU_TRANSIT_IN), a Moon
+# crossing 90 s after start with an invented satellite. The Sun guard is off
+# (RADUK_EMU_SUNGUARD=0) because the stand-in sits at a made-up place in the
+# sky that a real Sun may be near at CI's hour. RetroSeconds=0, so the ring
+# runs only because the transit asks for it. Nothing here proves a real
+# prediction or a real slew: those are clear-night item 133.
+
+name    Transit: the Transits tab and the countdown
+timeout 300
+
+env     RADUK_EMU_TRANSIT_IN=90
+env     RADUK_EMU_SUNGUARD=0
+env     RADUK_EMU_FPS=10
+rig     SiteLatDeg=33.86
+rig     SiteLonDeg=-112.15
+rig     RetroSeconds=0
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+
+expect 30  [SCENARIO] Transit
+expect 10  [TRANSIT] emulator stand-in transit in 90 s
+press  GOTO:TRANSITS
+expect 30  satellites searched
+shot   transits-tab
+
+# A map link is logged, not opened, under a scenario.
+press  GOTO:OPEN THE LINE ON A MAP
+expect 10  [TRANSIT] map: https://www.openstreetmap.org/?mlat=
+
+# Armed with nothing selected: the soonest row, the stand-in.
+press  GOTO:ARM SELECTED TRANSIT
+expect 10  [TRANSIT] armed: EMU TRANSIT crosses Moon
+expect 10  Transit armed: EMU TRANSIT
+
+# ARM again disarms.
+press  GOTO:DISARM TRANSIT
+expect 10  [TRANSIT] settings restored (disarmed)
+expect 10  Transit disarmed
+
+press  GOTO:ARM SELECTED TRANSIT
+expect 10  [TRANSIT] armed: EMU TRANSIT crosses Moon
+absent 3   [TRANSIT] point
+# The stand-in crosses 90 s after start; this step begins about 15 s in.
+expect 60  [TRANSIT] point: the stand-in is made up, so nothing slews
+expect 5   [TRANSIT] retro ring held to at least 20 s
+expect 10  [RETRO] ring
+shot   transit-armed
+expect 60  [TRANSIT] lock: auto-exposure off
+expect 30  [TRANSIT] save: the last seconds
+expect 10  [RETRO] saving
+expect 10  [TRANSIT] settings restored (transit recorded)
+expect 60  (capture = retro)
+absent 2   [RETRO] FAILED
