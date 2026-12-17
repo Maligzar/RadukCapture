@@ -18,6 +18,10 @@ name    Collimate: defocus, learn three screws, coach, focuser back
 timeout 420
 
 env     RADUK_EMU_COLLIMATION=0.20,-0.12
+# A site, or startup stops at the window that asks for one. Kochab
+# (dec +74) never sets here.
+rig     SiteLatDeg=33.86
+rig     SiteLonDeg=-112.15
 profile star.ini focuser position=168000
 
 expect 30  [SCENARIO] Collimate
