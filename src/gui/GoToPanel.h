@@ -1946,11 +1946,16 @@ private:
         }
         const raduk::core::TransitRow* r = SelectedTransit();
         if (!r) { m_transitNote = "No transit to arm: FIND TRANSITS first"; return; }
+        const std::string sat = r->sat;
         const std::string why = m_onTransitArm ? m_onTransitArm(*r) : std::string("not available");
         if (!why.empty()) {
             m_transitNote = "Not armed: " + why;
             if (m_onLog) m_onLog("[TRANSIT] not armed: " + why);
+            return;
         }
+        // Armed: the button turns to DISARM now, not at the next one-second
+        // tick, so a second press straight away disarms instead of arming twice.
+        SetTransitState(true, "Armed: " + sat);
     }
 
     void OpenTransitMap() {
