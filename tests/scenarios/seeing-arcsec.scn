@@ -44,7 +44,14 @@ wait   6
 shot   status-window-seeing
 
 # A recording long enough for two or three figures; the stop says the
-# run's median (the observation record's seeing_arcsec).
+# run's median (the observation record's seeing_arcsec). The profile is
+# loaded by name, as autorun.scn and seeing-hold.scn do: on the runner
+# the GoTo leaves the full 3840x2160 frame and the "Capture" prefix, so
+# the 640x480 ROI, the Jupiter_ name and the 600-frame limit come from
+# LOAD, not from the slew.
+press  LOAD PROFILE Jupiter
+expect 10  [PROFILE] Applying: Jupiter
+wait   6
 tab    CAMERA
 press  RECORD
 expect 10  captures\Jupiter_
