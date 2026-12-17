@@ -131,6 +131,12 @@ public:
         Trim();
     }
 
+    // Phase 188.1b: the camera's exposure, read by the caller only when a
+    // figure is due (Due), so the camera is not asked every loop. Over
+    // 10 ms the figure is marked rough in either mode.
+    bool Due(double nowSec) const { return nowSec - m_lastEval >= m_cfg.everySec; }
+    void SetExposureMs(double ms) { m_cfg.exposureMs = ms > 0 ? ms : 0.0; }
+
     // Returns true when a new figure was worked out (at most every everySec).
     bool Tick(double nowSec) {
         if (nowSec - m_lastEval < m_cfg.everySec) return false;
@@ -142,7 +148,9 @@ public:
             in.exposureMs = m_cfg.exposureMs; in.extendedObject = !m_cfg.starTarget;
             const SeeingResult r = MeasureSeeing(in);
             m_ok = r.ok; m_arcsec = r.seeingArcsec; m_text = r.ok ? r.summary : r.why;
-            m_rough = r.rough; m_shake = r.shake ? r.shakeHz : 0.0;
+            m_rough = r.rough; m_shake = r.ok && r.shake ? r.shakeHz : 0.0;
+            m_shakeArcsec = r.ok && r.shake ? r.shakeArcsec : 0.0;
+            m_r0 = r.ok ? r.r0Cm : 0.0;
         } else {
             DimmInput in;
             in.t.assign(m_t.begin(), m_t.end());
@@ -150,9 +158,11 @@ public:
             in.x2.assign(m_c.begin(), m_c.end()); in.y2.assign(m_d.begin(), m_d.end());
             in.arcsecPerPx = m_cfg.arcsecPerPx;
             in.holeDiameterM = m_cfg.holeMm / 1000.0; in.holeSeparationM = m_cfg.separationMm / 1000.0;
+            in.exposureMs = m_cfg.exposureMs;
             const DimmResult r = MeasureSeeingDimm(in);
             m_ok = r.ok; m_arcsec = r.seeingArcsec; m_text = r.ok ? r.summary : r.why;
-            m_rough = false; m_shake = 0.0;
+            m_rough = r.ok && r.rough; m_shake = 0.0; m_shakeArcsec = 0.0;   // the mask cancels the mount
+            m_r0 = r.ok ? r.r0Cm : 0.0;
         }
         return true;
     }
@@ -161,6 +171,8 @@ public:
     double Arcsec() const { return m_arcsec; }
     bool Rough() const { return m_rough; }
     double ShakeHz() const { return m_shake; }
+    double ShakeArcsec() const { return m_shakeArcsec; }
+    double R0Cm() const { return m_r0; }
     const std::string& Text() const { return m_text; }
     size_t Samples() const { return m_t.size(); }
     const Config& Cfg() const { return m_cfg; }
@@ -177,7 +189,7 @@ private:
     std::deque<double> m_t, m_a, m_b, m_c, m_d;
     double m_lastEval = -1e9;
     bool m_ok = false, m_rough = false;
-    double m_arcsec = 0, m_shake = 0;
+    double m_arcsec = 0, m_shake = 0, m_shakeArcsec = 0, m_r0 = 0;
     std::string m_text = "collecting frames";
 };
 

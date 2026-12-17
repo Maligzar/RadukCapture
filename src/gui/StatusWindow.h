@@ -120,6 +120,16 @@ public:
             char  bar[64] = {};
             char  ram[24] = {};
         } retro;
+
+        // Phase 188.1b: seeing in arcseconds, the figure the HUD's SEEING
+        // line shows (core/SeeingRun.h SeeingStatusFor writes the words).
+        struct Seeing {
+            bool  show = false;
+            float pct  = 0.0f;
+            int   tone = 0;         // 0 good, 1 fair, 2 poor or a shake
+            char  bar[96] = {};
+            char  value[16] = {};
+        } seeing;
     };
 
     // One fixed drive, as the scanner last saw it.
@@ -580,6 +590,26 @@ private:
                 strcpy_s(r.rightValue, "--");
                 r.rightClr = Theme::NV(Theme::Rgb::TEXT_DIM);
             }
+            rows.push_back(r);
+        }
+
+        // ── Seeing in arcseconds (phase 188.1b) ─────────────────
+        //
+        // The bar fills as the seeing gets better (0.5" full, 4" empty),
+        // the same direction as the WX row's score; a shake the figure
+        // left out turns it amber and names its frequency.
+        if (m_data.seeing.show) {
+            Row r;
+            strcpy_s(r.label, "SEEING");
+            r.pct  = m_data.seeing.pct;
+            r.fill = m_data.seeing.tone == 0 ? Theme::NV(Theme::Rgb::ACCENT3)
+                   : m_data.seeing.tone == 1 ? Theme::NV(Theme::Rgb::ACCENT2)
+                                             : Theme::NV(Theme::Rgb::ACCENT4);
+            strncpy_s(r.barText, m_data.seeing.bar, _TRUNCATE);
+            strcpy_s(r.rightLabel, "FWHM");
+            strncpy_s(r.rightValue, m_data.seeing.value[0] ? m_data.seeing.value : "--", _TRUNCATE);
+            r.rightClr = m_data.seeing.value[0] && strcmp(m_data.seeing.value, "--") != 0
+                       ? Theme::NV(Theme::Rgb::TEXT) : Theme::NV(Theme::Rgb::TEXT_DIM);
             rows.push_back(r);
         }
 

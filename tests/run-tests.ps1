@@ -216,6 +216,7 @@ $Tests = @(
     @{ Name = "collimation_coach"; Sources = @() }
     @{ Name = "seeing_arcsec"; Sources = @() }
     @{ Name = "seeing_feed"; Sources = @() }
+    @{ Name = "seeing_run"; Sources = @() }   # phase 188.1b
     @{ Name = "thermal_readiness"; Sources = @() }
     @{ Name = "thermal_feed"; Sources = @() }   # phase 189.1
     @{ Name = "transit_plan"; Sources = @() }

@@ -67,6 +67,15 @@ std::string APEXTelemetry::ToJSON() const {
     // Analysis
     j << "\"seeing_score\":" << seeing_score << ",";
     j << "\"seeing_rms\":"   << seeing_rms   << ",";
+    // Phase 188.1b: seeing in arcseconds; null with no figure.
+    j << "\"seeing_arcsec\":";
+    if (std::isfinite(seeing_arcsec)) j << std::setprecision(2) << seeing_arcsec << std::setprecision(3);   // the stream is std::fixed throughout
+    else j << "null";
+    j << ",";
+    j << "\"seeing_mode\":"     << jsonStr(seeing_mode) << ",";
+    j << "\"seeing_rough\":"    << (seeing_rough ? "true" : "false") << ",";
+    j << "\"seeing_shake_hz\":" << std::setprecision(1) << seeing_shake_hz << std::setprecision(3) << ",";
+    j << "\"seeing_text\":"     << jsonStr(seeing_text) << ",";
 
     // Planet lock / centroid tracking
     j << "\"planet_lock\":"   << (planet_lock ? "true" : "false") << ",";

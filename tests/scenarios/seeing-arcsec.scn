@@ -1,0 +1,60 @@
+# Phase 188.1b (2026-12-16): seeing in arcseconds, end to end, on the
+# emulator. The figure is worked out from the planet's own centroid every
+# 5 s (planet mode, the default), reaches the HUD and the log, and a
+# recording keeps its figures: the stop logs the run's median, which goes
+# into the observation record as seeing_arcsec.
+#
+# The emulator's seeing wander (RADUK_EMU_JITTER_AS) is four sines, not
+# turbulence, so the figure here proves the plumbing, not the arithmetic:
+# tests/seeing_arcsec.cpp and tests/seeing_feed.cpp check the numbers, and
+# the sky (a forecast and a long exposure the same night) is a clear-night
+# item. The sines are narrow-band, so the shake detector may well flag one
+# and say SHAKE with its frequency; that is not required here.
+
+name    Seeing in arcseconds: the figure, and a run's median on record
+timeout 300
+
+# 40 fps so the 128 frames a figure needs arrive in a few seconds.
+env     RADUK_EMU_FPS=40
+env     RADUK_EMU_JITTER_AS=0.8
+# A site, or the app asks for one at startup and the dialog waits for
+# a person (the emulator has no Windows Location or GPS on CI). A far-
+# north one keeps Jupiter up at any hour the runner starts (its dec is
+# above +10 through 2027, recalled; at 85 N it never sets), as
+# sky-run-window.scn does for its stars: below the horizon the emulated
+# hand control cannot track it and it drifts out of the frame.
+rig     SiteLatDeg=85
+rig     SiteLonDeg=-112.15
+rig     SeeingMode=planet
+rig     DerotationStop=0
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini capture limit_value=600
+
+expect 30  [SCENARIO] Seeing
+wait   3
+goto   Jupiter
+expect 120 Slew to 'Jupiter' complete
+
+# A figure, not only "collecting frames": on a disc it reads "seeing about".
+expect 60  [SEEING] planet: seeing
+key    SHIFT+D
+wait   6
+shot   status-window-seeing
+
+# A recording long enough for two or three figures; the stop says the
+# run's median (the observation record's seeing_arcsec). The profile is
+# loaded by name, as autorun.scn and seeing-hold.scn do: on the runner
+# the GoTo leaves the full 3840x2160 frame and the "Capture" prefix, so
+# the 640x480 ROI, the Jupiter_ name and the 600-frame limit come from
+# LOAD, not from the slew.
+press  LOAD PROFILE Jupiter
+expect 10  [PROFILE] Applying: Jupiter
+wait   6
+tab    CAMERA
+press  RECORD
+expect 10  captures\Jupiter_
+expect 120 Recording stopped: 600 frames
+expect 15  [SEEING] run: median
+absent 3   [SEEING] run: no seeing figure

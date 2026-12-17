@@ -424,6 +424,23 @@ int main() {
         Check(DetectListLine(j, "x.ser").find("x.ser\t2026-") == 0, "each line: path, start, length");
     }
 
+    printf("\n12. Phase 188.1b: the run's seeing\n");
+    {
+        ObservationRecord a; a.target = "Jupiter"; a.frameType = "Light";
+        a.seeingArcsec = 1.37; a.seeingFigures = 9; a.seeingMode = "dimm"; a.seeingRough = 0; a.seeingShakeHz = 6.3;
+        ObservationRecord b; std::string why;
+        const std::string text = SerializeObservation(a);
+        Check(ParseObservation(text, b, &why), "a record with the seeing parses", why);
+        Check(Near(b.seeingArcsec, 1.37, 1e-9) && b.seeingFigures == 9 && b.seeingMode == "dimm" &&
+              b.seeingRough == 0 && Near(b.seeingShakeHz, 6.3, 1e-9), "the seeing comes back as written");
+        ObservationRecord none; none.target = "Saturn";
+        const std::string t2 = SerializeObservation(none);
+        Check(t2.find("seeing_") == std::string::npos, "a run with no figure writes no seeing keys");
+        ObservationRecord c;
+        Check(ParseObservation(t2, c, &why) && !ObsKnown(c.seeingArcsec) && c.seeingFigures == -1 &&
+              c.seeingRough == -1 && !ObsKnown(c.seeingShakeHz), "and reads back unknown, not zero");
+    }
+
     printf("\n%s: %d failure(s)\n", g_fail ? "FAILED" : "PASSED", g_fail);
     return g_fail ? 1 : 0;
 }

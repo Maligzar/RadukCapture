@@ -208,6 +208,18 @@ struct ObservationRecord {
     double      mirrorMinusAirC = kObsUnknown;
     double      thermalReadyMin = kObsUnknown;
     double      tubeTauMin      = kObsUnknown;
+    // Phase 188.1b: seeing in arcseconds over the run (core/SeeingRun.h):
+    // the median of the figures worked out while it recorded (one every
+    // 5 s), how many, in which mode ("planet" or "dimm", rig.ini
+    // SeeingMode), whether any was rough (a planet's disc, or an exposure
+    // over 10 ms; 1 rough, 0 clean, -1 no figure), and the last shake the
+    // detector found and left out (Hz; unknown = none). Unknown when the
+    // run gave no figure (too short, no steady centroid). Not sky tested.
+    double      seeingArcsec  = kObsUnknown;
+    int         seeingFigures = -1;
+    std::string seeingMode;
+    int         seeingRough   = -1;
+    double      seeingShakeHz = kObsUnknown;
 
     bool HasMountPosition() const {
         return ObsKnown(raHours) && ObsKnown(decDeg);
@@ -461,6 +473,11 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Num(o, "mirror_minus_air_c", r.mirrorMinusAirC, 1);
     Num(o, "thermal_ready_min",  r.thermalReadyMin, 0);
     Num(o, "tube_tau_min",       r.tubeTauMin, 1);
+    Num(o, "seeing_arcsec",      r.seeingArcsec, 2);
+    Int(o, "seeing_figures",     r.seeingFigures, r.seeingFigures >= 0);
+    Str(o, "seeing_mode",        r.seeingMode);
+    Int(o, "seeing_rough",       r.seeingRough, r.seeingRough >= 0);
+    Num(o, "seeing_shake_hz",    r.seeingShakeHz, 1);
     return o;
 }
 
@@ -695,6 +712,11 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "mirror_minus_air_c")  ToDouble(v, r.mirrorMinusAirC);
         else if (k == "thermal_ready_min")   ToDouble(v, r.thermalReadyMin);
         else if (k == "tube_tau_min")        ToDouble(v, r.tubeTauMin);
+        else if (k == "seeing_arcsec")       ToDouble(v, r.seeingArcsec);
+        else if (k == "seeing_figures")      ToInt(v, r.seeingFigures);
+        else if (k == "seeing_mode")         r.seeingMode = v;
+        else if (k == "seeing_rough")        ToInt(v, r.seeingRough);
+        else if (k == "seeing_shake_hz")     ToDouble(v, r.seeingShakeHz);
         // anything else: a later version's field, ignored
     }
 

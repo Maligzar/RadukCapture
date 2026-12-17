@@ -141,6 +141,7 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     m_obs.colour    = "RGGB";   // the source corrects it from the camera
     if (m_obsSource) m_obsSource(m_obs);
     { std::lock_guard<std::mutex> lk(m_detailMu); m_detailBest.Begin(); }   // phase 185.1b
+    { std::lock_guard<std::mutex> lk(m_seeingMu); m_seeingRun.Begin(); }   // phase 188.1b
 
     m_writer = m_writerOverride ? m_writerOverride
              : (m_config.format == CaptureFormat::FITS) ? static_cast<ICaptureWriter*>(&m_fits)
@@ -377,6 +378,20 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
             m_obs.detailArcsec = d.finestArcsec;
             if (d.fraction > 0.0) m_obs.detailFraction = d.fraction;
         }
+    }
+
+    // Phase 188.1b: the run's seeing, the median of the figures worked
+    // out while it recorded, into the record and one line in the log.
+    {
+        const SeeingRun sr = RunSeeing();
+        if (sr.Has()) {
+            m_obs.seeingArcsec  = sr.MedianArcsec();
+            m_obs.seeingFigures = sr.Figures();
+            m_obs.seeingMode    = sr.Mode();
+            m_obs.seeingRough   = sr.Rough() ? 1 : 0;
+            if (sr.ShakeFigures() > 0) m_obs.seeingShakeHz = sr.ShakeHz();
+        }
+        if (m_logFn) m_logFn("[SEEING] " + sr.LogLine());
     }
 
     // Close the writer (finalizes the file, writes the quality sidecar).
