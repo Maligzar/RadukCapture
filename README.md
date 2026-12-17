@@ -374,7 +374,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 190 | The transit planner | Emulator-tested |  | gated 1 |
 | 189 | Thermal readiness | Emulator-tested | NEW | gated 2 |
 | 188 | Seeing in arcseconds, and a shake detector | Emulator-tested |  | gated 2, written 1 |
-| 187 | The collimation coach | Emulator-tested |  | gated 1 |
+| 187 | The collimation coach | Emulator-tested | NEW | gated 1, wired 1 |
 | 186 | Retro-record: the last minutes kept in RAM | Emulator-tested | NEW | gated 1, written 2 |
 | 185 | The Detail meter: finest detail per run, in arcseconds | Emulator-tested | NEW | gated 2, written 1 |
 | 184 | No slew ends at the Sun, or passes it (Sun guard) | Emulator-tested | NEW | gated 3 |

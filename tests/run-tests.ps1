@@ -213,6 +213,7 @@ $Tests = @(
     @{ Name = "retro_ring"; Sources = @() }
     @{ Name = "retro_save"; Sources = @() }   # phase 186.1b
     @{ Name = "collimation_donut"; Sources = @() }
+    @{ Name = "collimation_coach"; Sources = @() }
     @{ Name = "seeing_arcsec"; Sources = @() }
     @{ Name = "seeing_feed"; Sources = @() }
     @{ Name = "thermal_readiness"; Sources = @() }

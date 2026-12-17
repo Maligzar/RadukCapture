@@ -647,6 +647,12 @@ struct RigConfig {
     // 0 turns the guard off.
     //   FocuserMaxTravelSteps=12000
     int  focuserMaxTravelSteps = 12000;
+    // Phase 187.1: how far COLLIMATE takes the focuser out from the last
+    // autofocus (or from where it is) so a star becomes a ring big enough
+    // to read the shadow in. 400 steps make the emulator's ring about 75 px
+    // across; a real 8SE's figure is to be found on the sky (UNVERIFIED).
+    //   CollimateDefocusSteps=400
+    int  collimateDefocusSteps = 400;
     // Phase 145.4: which way every move ends, "out" (rising step numbers)
     // or "in". Set it so the last travel pushes the 8SE's primary toward
     // the corrector, against gravity; which that is depends on the EAF's
@@ -839,6 +845,7 @@ struct RigConfig {
         wf("FocuserBacklashSteps", focuserBacklashSteps);
         ws("FocuserOneSidedMoves", focuserOneSidedMoves ? "1" : "0");
         wf("FocuserMaxTravelSteps", focuserMaxTravelSteps);
+        wf("CollimateDefocusSteps", collimateDefocusSteps);
         wf("FocuserOvershootSteps", focuserOvershootSteps);
         ws("FocuserFinalDirection", focuserFinalDirection);
         ws("AutofocusFineStage", autofocusFineStage ? "1" : "0");
@@ -1123,6 +1130,8 @@ private:
         cfg.focuserOneSidedMoves  = rs("FocuserOneSidedMoves", cfg.focuserOneSidedMoves ? "1" : "0") == "1";
         cfg.focuserMaxTravelSteps = (int)rf("FocuserMaxTravelSteps", cfg.focuserMaxTravelSteps);
         if (cfg.focuserMaxTravelSteps < 0 || cfg.focuserMaxTravelSteps > 600000) cfg.focuserMaxTravelSteps = 12000;
+        cfg.collimateDefocusSteps = (int)rf("CollimateDefocusSteps", cfg.collimateDefocusSteps);
+        if (cfg.collimateDefocusSteps < 50 || cfg.collimateDefocusSteps > 5000) cfg.collimateDefocusSteps = 400;
         cfg.focuserOvershootSteps = (int)rf("FocuserOvershootSteps", cfg.focuserOvershootSteps);
         if (cfg.focuserOvershootSteps < -1 || cfg.focuserOvershootSteps > 20000) cfg.focuserOvershootSteps = -1;
         cfg.focuserFinalDirection = rs("FocuserFinalDirection", cfg.focuserFinalDirection) == "in" ? "in" : "out";

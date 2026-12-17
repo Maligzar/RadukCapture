@@ -1073,6 +1073,10 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
     if (m_showReticle && m_reticleBrush)
         DrawReticle(reticleCX, reticleCY, reticleW, reticleH);
 
+    // Phase 187.1: COLLIMATE's ring, shadow and offset.
+    if (m_collimation.valid && m_hasLastRect)
+        DrawCollimationOverlay();
+
     // ADC overlay — dispersion arrow + severity label.
     //
     // Also gated on there BEING a corrector in the train. The arrow
@@ -2293,6 +2297,45 @@ void PreviewRenderer::DrawReticle(float cx, float cy, float rw, float rh) {
 // Shows: severity color, arrow pointing in dispersion direction
 // (always toward zenith = upward in alt-az), and arcsec value.
 // Only visible when m_mountAltDeg > 0 and separation is meaningful.
+
+// Phase 187.1: the COLLIMATE tool on the image. The ring's outline and
+// centre, the shadow's centre, and the offset between them drawn five times
+// longer than it is, with a circle at the goal (0.05 of the radius, also
+// five times) around the ring's centre: the arrow's tip inside that circle
+// is collimated. Green inside the goal, amber to 0.15, red beyond.
+void PreviewRenderer::DrawCollimationOverlay() {
+    if (!m_renderTarget || m_frameWidth <= 0 || m_frameHeight <= 0) return;
+    const float dW = m_lastDestRect.right - m_lastDestRect.left;
+    const float dH = m_lastDestRect.bottom - m_lastDestRect.top;
+    if (dW <= 0.0f || dH <= 0.0f) return;
+    const float kx = dW / (float)m_frameWidth, ky = dH / (float)m_frameHeight;
+    auto X = [&](float fx) { return m_lastDestRect.left + fx * kx; };
+    auto Y = [&](float fy) { return m_lastDestRect.top + fy * ky; };
+    const CollimationFigure& c = m_collimation;
+    ID2D1SolidColorBrush* tone = c.fraction < c.goal ? m_greenBrush
+                               : c.fraction < 0.15f ? m_amberBrush : m_redBrush;
+    if (!tone) tone = m_accentBrush;
+    if (!tone || !m_dimBrush) return;
+    const float cx = X(c.ringX), cy = Y(c.ringY);
+    const float rx = c.radius * kx, ry = c.radius * ky;
+    m_renderTarget->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), rx, ry), m_dimBrush, 1.0f);
+    m_renderTarget->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), rx * c.goal * 5.0f, ry * c.goal * 5.0f),
+                                m_dimBrush, 1.0f);
+    const float t = 5.0f;   // tick
+    m_renderTarget->DrawLine(D2D1::Point2F(cx - t, cy), D2D1::Point2F(cx + t, cy), m_dimBrush, 1.0f);
+    m_renderTarget->DrawLine(D2D1::Point2F(cx, cy - t), D2D1::Point2F(cx, cy + t), m_dimBrush, 1.0f);
+    const float hx = X(c.holeX), hy = Y(c.holeY);
+    m_renderTarget->FillEllipse(D2D1::Ellipse(D2D1::Point2F(hx, hy), 3.0f, 3.0f), tone);
+    const float ax = cx + (hx - cx) * 5.0f, ay = cy + (hy - cy) * 5.0f;
+    m_renderTarget->DrawLine(D2D1::Point2F(cx, cy), D2D1::Point2F(ax, ay), tone, 2.0f);
+    if (m_hudFont && m_textBrush) {
+        wchar_t lbl[48];
+        swprintf(lbl, 48, L"offset %.3f R", c.fraction);
+        const D2D1_RECT_F r = D2D1::RectF(cx + rx + 8.0f, cy - 10.0f, cx + rx + 200.0f, cy + 10.0f);
+        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        m_renderTarget->DrawText(lbl, (UINT32)wcslen(lbl), m_hudFont, r, tone);
+    }
+}
 
 void PreviewRenderer::DrawADCOverlay(float previewW, float previewH) {
     if (!m_renderTarget || !m_hudFont) return;

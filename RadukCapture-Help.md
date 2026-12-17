@@ -2441,6 +2441,19 @@ TOOLS > **DELETE SERS...** opens a window that frees disk space without losing w
 - Each SER is checked again just before it goes; one that changed or was tagged since the list was drawn is kept, and the result says why. Each delete is recorded in `telemetry.db` (`run.raw_deleted` and a `deleted` tag); the SER's record stays.
 - Not in the emulator: it never deletes files there.
 
+### Collimating the scope (TOOLS, COLLIMATE)
+
+TOOLS > **COLLIMATE...** coaches the three collimation screws on the secondary, using a defocused star. The shadow of the secondary sits in the middle of the doughnut when the scope is collimated; the tool measures how far off it is and says which screws to turn and by how much.
+
+- **Before you start:** point at a bright star high in the sky, centre it (PLANET LOCK holding it is best), and name the screws A, B and C clockwise from the top, seen from the front of the tube. Turning is clockwise as seen from the front.
+- **START** takes the focuser out from the last autofocus (or from where it is) by rig.ini `CollimateDefocusSteps` (400), so the star becomes a ring. The ring is measured over several frames and drawn on the image: its outline, its centre, the shadow's centre, and the offset as an arrow five times its real length, with a circle at the goal. The arrow is green inside the goal, amber to 0.15 of the radius, red beyond.
+- **Learning:** it asks for one eighth of a turn clockwise on screw A, then B, then C, with **NEXT** after each. Each turn shows the tool how that screw moves the shadow on this scope.
+- **Coaching:** it then says the turns that bring the shadow to the middle, for example "screw B 1.5 eighths clockwise, screw C 1 eighth counterclockwise". Turn them and press **NEXT**; it measures again and corrects what it learned. It is done when the shadow is within 0.05 of the radius.
+- **LEARN AGAIN** forgets the screws and learns them afresh, if the rounds are not closing in. **RECENTRE** brings the ring back to the middle of the frame. A ring that drifts off the middle is brought back by itself, with PLANET LOCK's calibrated move or a GoTo back to the profile's star; off axis the shadow is off centre even in a collimated scope.
+- **STOP**, or the end, puts the focuser back where it was.
+- Without a focuser it still works: defocus by hand into a ring, then START.
+- In the emulator the screws are simulated: NEXT turns them as asked, a little more or less, the way a hand would.
+
 ### The SKY RUN window (`Shift+R`, 3.3.45)
 
 The unattended test night runs from the app's own window, not from Dash. Dash's card below mirrors it, for your phone or tablet.
@@ -3954,6 +3967,7 @@ are drawn rather than made of controls.
 - `tools.options` **Options**: extra settings for the tool, as shown in the hint above. More: Toolbar (top strip)
 - `tools.run` **RUN**: runs the tool inside the app; its output appears below. More: Toolbar (top strip)
 - `tools.output` **Output**: what the tool printed. More: Toolbar (top strip)
+- `tools.collimate` **COLLIMATE...**: coaches the three collimation screws with a defocused star: it defocuses, measures the shadow in the doughnut, learns each screw from an eighth of a turn, then says which to turn until the shadow is within 0.05 of the radius. More: Collimating the scope (TOOLS, COLLIMATE)
 - `tools.deletesers` **DELETE SERS...**: lists the SERs on this PC whose data is kept (record, hash, scores, best-frames clip, stack, golden check) and deletes them to the Recycle Bin, only after you confirm. More: Deleting SERs safely (TOOLS, DELETE SERS)
 - `tools.selftest` **SKY SELF-TEST**: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. If the horizon, slew bounds or park are not set, it says what to do, and LIMITS and PARK HERE set them. More: The sky self-test (TOOLS, 3.3.147)
 
