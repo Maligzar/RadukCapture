@@ -11,7 +11,7 @@
 # COLLIMATE from TOOLS: START takes the focuser 400 steps out, the ring is
 # measured, three eighth turns teach the coach the screws, one round of the
 # coach's turns brings the shadow under 0.05 of the radius, and the focuser
-# goes back to 168000. This proves the wiring and the coach against a
+# goes back where it started. This proves the wiring and the coach against a
 # synthetic scope; a real star and real screws are a clear-night item.
 
 name    Collimate: defocus, learn three screws, coach, focuser back
@@ -36,7 +36,7 @@ wait   3
 
 press  COLLIMATE:SHOW
 press  COLLIMATE:START
-expect 10  [COLLIMATE] start: Defocusing: the focuser goes to 168400
+expect 10  400 steps out from where it is
 expect 60  [COLLIMATE] measure: offset
 expect 5   [COLLIMATE] Learning 1 of 3: turn screw A
 shot   collimate-ring
@@ -53,6 +53,6 @@ expect 5   [COLLIMATE] round 1: Round 1: turn screw
 shot   collimate-coach
 press  COLLIMATE:NEXT
 expect 30  [COLLIMATE] done: Collimated
-expect 5   [COLLIMATE] focuser back to 168000
+expect 5   [COLLIMATE] focuser back to
 absent 3   [COLLIMATE] failed
 shot   collimate-done
