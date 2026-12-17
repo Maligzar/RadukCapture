@@ -17,6 +17,10 @@ timeout 300
 # 40 fps so the 128 frames a figure needs arrive in a few seconds.
 env     RADUK_EMU_FPS=40
 env     RADUK_EMU_JITTER_AS=0.8
+# A site, or the app asks for one at startup and the dialog waits for
+# a person (the emulator has no Windows Location or GPS on CI).
+rig     SiteLatDeg=33.86
+rig     SiteLonDeg=-112.15
 rig     SeeingMode=planet
 rig     DerotationStop=0
 profile jupiter.ini roi width=640
