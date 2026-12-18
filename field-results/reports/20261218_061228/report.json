@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261218_061228","night":"20261217","app":"3.3.277","stage":"alpha","emulator":false,
+"description":"SER file just saves contains a recording of the realigment steps.  The application should be able to predict the track ofthe planet once it is aligned and this should be tthe primary way to hold ROI centered. ",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"1.02 ms, gain 331",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.9 fps, 0 dropped",
+ "seeing":"planet: seeing about 5.95\" (r0 1.9 cm, jitter 1.68\" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"153948",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","autorun_20261218_025110.txt","autorun_20261218_032516.txt","autorun_20261218_050915.txt","autorun_20261218_052532.txt","autorun_20261218_053711.txt","autorun_20261218_054310.txt","autorun_20261218_054551.txt","autorun_20261218_054740.txt","autorun_20261218_055745.txt","autorun_20261218_061102.txt"]
+}
