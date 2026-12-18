@@ -1,0 +1,14 @@
+# RadukCapture sequence - best run first
+# Ended: all runs done
+# Scores are sharpness with the signal taken out, as a percentage
+# of the best run. They compare runs of this sequence only.
+ 1  run  1  100%    52038 frames  E:\Captures_E\Jupiter\2026-12-18-0953_0-Jupiter_20261218_025128_Light_480x360_8bit_0001.ser
+ 2  run  2   99%    52025 frames  E:\Captures_E\Jupiter\2026-12-18-0956_4-Jupiter_20261218_025452_Light_480x360_8bit_0001.ser
+ 3  run  3   99%    52037 frames  E:\Captures_E\Jupiter\2026-12-18-0959_8-Jupiter_20261218_025815_Light_480x360_8bit_0001.ser
+ 4  run  4   99%    52037 frames  E:\Captures_E\Jupiter\2026-12-18-1003_2-Jupiter_20261218_030141_Light_480x360_8bit_0001.ser
+ 5  run  5   98%    52026 frames  E:\Captures_E\Jupiter\2026-12-18-1006_6-Jupiter_20261218_030505_Light_480x360_8bit_0001.ser
+ 6  run  6   96%    52037 frames  E:\Captures_E\Jupiter\2026-12-18-1010_0-Jupiter_20261218_030829_Light_480x360_8bit_0001.ser
+ 7  run  7   96%    52034 frames  E:\Captures_E\Jupiter\2026-12-18-1013_4-Jupiter_20261218_031155_Light_480x360_8bit_0001.ser
+ 8  run 10   96%    52035 frames  E:\Captures_E\Jupiter\2026-12-18-1023_7-Jupiter_20261218_032208_Light_480x360_8bit_0001.ser
+ 9  run  8   95%    52036 frames  E:\Captures_E\Jupiter\2026-12-18-1016_8-Jupiter_20261218_031518_Light_480x360_8bit_0001.ser
+10  run  9   94%    52035 frames  E:\Captures_E\Jupiter\2026-12-18-1020_2-Jupiter_20261218_031842_Light_480x360_8bit_0001.ser
