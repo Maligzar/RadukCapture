@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261218_052559","night":"20261217","app":"3.3.277","stage":"alpha","emulator":false,
+"description":"mount tracking is failing at 66 degrees",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"2.00 ms, gain 300",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.9 fps, 0 dropped",
+ "seeing":"planet: seeing about 113.69\" (r0 0.1 cm, jitter 19.66\" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"153918",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"CALIBRATING",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","autorun_20261218_025110.txt","autorun_20261218_032516.txt","autorun_20261218_050915.txt","autorun_20261218_052532.txt"]
+}

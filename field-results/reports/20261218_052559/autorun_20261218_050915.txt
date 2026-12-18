@@ -1,0 +1,30 @@
+# RadukCapture sequence - best run first
+# Ended: stopped with RECORD
+# Scores are sharpness with the signal taken out, as a percentage
+# of the best run. They compare runs of this sequence only.
+ 1  run  1  100%    52033 frames  E:\Captures_E\Jupiter\2026-12-18-1043_9-Jupiter_20261218_034221_Light_480x360_8bit_0001.ser
+ 2  run  3  100%    52032 frames  E:\Captures_E\Jupiter\2026-12-18-1050_7-Jupiter_20261218_034909_Light_480x360_8bit_0001.ser
+ 3  run  4  100%    52021 frames  E:\Captures_E\Jupiter\2026-12-18-1054_1-Jupiter_20261218_035235_Light_480x360_8bit_0001.ser
+ 4  run  6  100%    52030 frames  E:\Captures_E\Jupiter\2026-12-18-1100_9-Jupiter_20261218_035922_Light_480x360_8bit_0001.ser
+ 5  run  7  100%    52026 frames  E:\Captures_E\Jupiter\2026-12-18-1104_3-Jupiter_20261218_040248_Light_480x360_8bit_0001.ser
+ 6  run  8  100%    52016 frames  E:\Captures_E\Jupiter\2026-12-18-1107_7-Jupiter_20261218_040612_Light_480x360_8bit_0001.ser
+ 7  run 18  100%    52026 frames  E:\Captures_E\Jupiter\2026-12-18-1141_8-Jupiter_20261218_044015_Light_480x360_8bit_0001.ser
+ 8  run  2   99%    52024 frames  E:\Captures_E\Jupiter\2026-12-18-1047_3-Jupiter_20261218_034545_Light_480x360_8bit_0001.ser
+ 9  run 17   99%    52004 frames  E:\Captures_E\Jupiter\2026-12-18-1138_4-Jupiter_20261218_043651_Light_480x360_8bit_0001.ser
+10  run 19   99%    52026 frames  E:\Captures_E\Jupiter\2026-12-18-1145_2-Jupiter_20261218_044341_Light_480x360_8bit_0001.ser
+11  run 20   99%    52026 frames  E:\Captures_E\Jupiter\2026-12-18-1148_6-Jupiter_20261218_044705_Light_480x360_8bit_0001.ser
+12  run 21   99%    52025 frames  E:\Captures_E\Jupiter\2026-12-18-1152_0-Jupiter_20261218_045029_Light_480x360_8bit_0001.ser
+13  run  5   98%    52027 frames  E:\Captures_E\Jupiter\2026-12-18-1057_5-Jupiter_20261218_035559_Light_480x360_8bit_0001.ser
+14  run  9   98%    52027 frames  E:\Captures_E\Jupiter\2026-12-18-1111_1-Jupiter_20261218_040936_Light_480x360_8bit_0001.ser
+15  run 14   98%    52028 frames  E:\Captures_E\Jupiter\2026-12-18-1128_2-Jupiter_20261218_042638_Light_480x360_8bit_0001.ser
+16  run 15   98%    52028 frames  E:\Captures_E\Jupiter\2026-12-18-1131_6-Jupiter_20261218_043002_Light_480x360_8bit_0001.ser
+17  run 10   96%    52029 frames  E:\Captures_E\Jupiter\2026-12-18-1114_5-Jupiter_20261218_041301_Light_480x360_8bit_0001.ser
+18  run 13   96%    52028 frames  E:\Captures_E\Jupiter\2026-12-18-1124_8-Jupiter_20261218_042315_Light_480x360_8bit_0001.ser
+19  run 16   96%    52021 frames  E:\Captures_E\Jupiter\2026-12-18-1135_0-Jupiter_20261218_043328_Light_480x360_8bit_0001.ser
+20  run 22   96%    52019 frames  E:\Captures_E\Jupiter\2026-12-18-1155_4-Jupiter_20261218_045354_Light_480x360_8bit_0001.ser
+21  run 26   96%    28733 frames  E:\Captures_E\Jupiter\2026-12-18-1208_3-Jupiter_20261218_050731_Light_480x360_8bit_0001.ser
+22  run 11   95%    52029 frames  E:\Captures_E\Jupiter\2026-12-18-1117_9-Jupiter_20261218_041625_Light_480x360_8bit_0001.ser
+23  run 12   95%    52029 frames  E:\Captures_E\Jupiter\2026-12-18-1121_3-Jupiter_20261218_041949_Light_480x360_8bit_0001.ser
+24  run 23   95%    52010 frames  E:\Captures_E\Jupiter\2026-12-18-1158_8-Jupiter_20261218_045718_Light_480x360_8bit_0001.ser
+25  run 25   95%    52024 frames  E:\Captures_E\Jupiter\2026-12-18-1205_7-Jupiter_20261218_050408_Light_480x360_8bit_0001.ser
+26  run 24   94%    52025 frames  E:\Captures_E\Jupiter\2026-12-18-1202_2-Jupiter_20261218_050042_Light_480x360_8bit_0001.ser
