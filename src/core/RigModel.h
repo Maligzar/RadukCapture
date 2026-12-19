@@ -304,7 +304,7 @@ inline Model Fit(const Inputs& in, const Rules& r = {}) {
         // The gap that still counts as one hold: three typical intervals, at least 10 s.
         std::vector<double> dts;
         for (size_t i = 1; i < rows.size(); ++i) dts.push_back((rows[i].t - rows[i - 1].t) / 1000.0);
-        const double gap = std::max(10.0, 3.0 * (dts.empty() ? 1.0 : Median(dts)));
+        const double gap = (std::max)(10.0, 3.0 * (dts.empty() ? 1.0 : Median(dts)));
         for (size_t i = 0; i < rows.size(); ++i) {
             const auto& t = rows[i];
             seen(t.t);
@@ -455,7 +455,7 @@ inline Model Fit(const Inputs& in, const Rules& r = {}) {
         for (const auto& f : m.focus)
             for (const auto& g : m.focus)
                 if (f.confident && g.confident && f.slope * g.slope < 0.0) oppositeSign = true;
-        if (lo && hi && lo != hi && (oppositeSign || std::fabs(hi->slope) > 3.0 * std::max(std::fabs(lo->slope), 1.0))) {
+        if (lo && hi && lo != hi && (oppositeSign || std::fabs(hi->slope) > 3.0 * (std::max)(std::fabs(lo->slope), 1.0))) {
             char b[200];
             snprintf(b, sizeof b, "%s says %.0f and %s says %.0f steps per C: one tube cannot do both, so neither is usable",
                      lo->key.c_str(), lo->slope, hi->key.c_str(), hi->slope);
