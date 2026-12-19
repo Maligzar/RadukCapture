@@ -144,7 +144,7 @@ struct GuideLawParams {
     // tests/fast_alt_band.cpp: the 12-06 stick-slip tube at 5.5-16 "/s,
     // abandoned in 42 of 216 runs before, none now. It still swings: the
     // tube does, and no law removes that; the band keeps the lock.
-    // UNVERIFIED(item 134): a lock held past the meridian with the altitude rate at 6-10 "/s
+    // UNVERIFIED(item 136): a lock held past the meridian with the altitude rate at 6-10 "/s
     float fastBandFrac    = 0.0f;   // 0 = off (the law before); the caller sets it for altitude
 };
 

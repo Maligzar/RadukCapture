@@ -305,3 +305,8 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `kFitCeilingDN` | `230.0` | `src/profiles/FocusPreset.h` | fitting Jupiter's standard from the frames on screen leaves the focusing disc unclipped |
+## Item 136: PLANET LOCK holds past the meridian, altitude rate 6-10 "/s
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `fastBandFrac` | `0.0f` | `src/core/GuideLaw.h` | a lock held past the meridian with the altitude rate at 6-10 "/s |
