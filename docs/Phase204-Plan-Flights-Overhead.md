@@ -1,0 +1,75 @@
+# Phase 204: flights overhead
+
+The owner, 2026-12-19: "I want a phase to bring in FAA flight data so when a plane flies overhead we see it and know that it is a flight." Then: "I want it fed from a direct source never from Elminster", and "If it's unavailable that's OK. Just have an indicator on the main view screen for flight data and color green if active and red if down." Status: [`PHASE-STATUS.md`](PHASE-STATUS.md).
+
+## Bottom line
+
+A plane crossing the field, or passing close to it, should be named on screen and in the recording, instead of leaving a streak nobody can explain. The data is live ADS-B positions for the circle round the site, asked for directly from StarMachine. Five stages: the feed with its indicator (built), the sky position from the site, the map and an on-field label, the recording's tag, and a warning before a crossing.
+
+## The data, and why this source
+
+**Not FAA data.** Aircraft broadcast their own GPS position, altitude, speed and identity about twice a second (ADS-B, 1090 MHz). Volunteer receivers pool what they hear, and several aggregators serve the pool. The FAA's own feeds (SWIM) are not open to a hobby client.
+
+**What Leoben uses, read 2026-12-19 from `Maligzar/Leoben` `modules/anthem_watch.py`:** `https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/35` every 10 s, keeping aircraft within 35 km of home, served in `GET /anthem/data`. Two things found on the way, for Leoben's own sake:
+
+- adsb.lol's published API (its `openapi.json`, read 2026-12-19) now meters clients without a key at **500 requests a day**; a 10 s poll asks 8,640. If that limit applies to Leoben's address, its aircraft list is empty most of the day. `GET /anthem/status` shows `errors.aircraft` counting up when it is. (Inferred from the published limit, not observed on Elminster.)
+- `dist` is in nautical miles in that API, so Leoben asks for 35 nm (65 km) and trims to 35 km. Harmless.
+
+**What RadukCapture uses: [adsb.fi](https://adsb.fi)'s open data**, `https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}`. No key, 1 request a second, no daily cap, the same ADS-B Exchange v2 format. Terms: personal, non-commercial use, and credit adsb.fi by name (the log and the Help do). Chosen over adsb.lol for the daily cap alone.
+
+**The alternative that needs no internet:** a receiver on the home network (an RTL-SDR stick and a small antenna on a Raspberry Pi or on StarMachine, running readsb or tar1090), serving `aircraft.json` in the same format. `FlightSource=receiver` reads it. Not bought or set up; the owner's call. It is the only source that honours [rule 7](Phase149-Plan-Any-ZWO-Camera.md#rules-for-every-phase-from-146-on) at a dark site.
+
+**One source at a time, no fallback** (the owner: "if it's unavailable that's OK"). Down is shown, not worked around.
+
+## Stages
+
+### 204.0 The feed and the indicator: BUILT 2026-12-19
+
+- `src/net/FlightFeed.h` (pure, gated by `tests/flight_feed.cpp`, 67 checks):
+  - Parses the v2 format from adsb.fi or a receiver: hex, flight, registration, type, lat/lon, pressure and geometric altitude, "ground", ground speed, track, climb rate.
+  - Reads only each aircraft's own members, so a nested `lastPosition` (a fix over a minute old) never stands in for a missing position.
+  - Places each position on StarMachine's clock from `seen_pos`, so a feed's clock never ages or freshens an aircraft. A fix over 60 s old is dropped.
+  - Refuses a reply cut short rather than reading half of it; `"ac": null` is an empty sky, not a failure.
+  - Dead-reckons a position up to 30 s ahead from speed, track and climb, for 204.1 to 204.4.
+  - Trims to `FlightRadiusKm` (default 40) round the exact site. The request carries the site rounded to 0.01 deg (about 1 km), with the circle widened 1 nm to cover it.
+  - The indicator: **green** `FLIGHTS n` (aircraft in the air) while a good reply is under 30 s old, **red** `FLIGHTS DOWN` otherwise, with the reason; grey `FLIGHTS OFF` only for `FlightSource=off`.
+- `src/net/FlightClient.h`: its own thread, every 5 s while the feed answers and every 15 s while it does not. The internet request goes through `SatDesk::HttpGet`, so `Offline=1` asks nothing and a missing network is noticed once (phase 151). The log gets `[FLIGHTS]` lines on changes only.
+- `src/gui/StatusBar.h`: the `FLIGHTS` field on the status strip across the top of the main view, priority 2 (beside FPS), with a hover tip.
+- `rig.ini`: `FlightSource` (`internet` default, `receiver`, `off`), `FlightReceiverUrl`, `FlightRadiusKm`.
+- **Not proven:** the live adsb.fi reply. The parser follows the documented v2 format and was checked against samples; the cloud this was built in may not reach adsb.fi. Clear-night item 137 checks it on StarMachine, indoors.
+
+### 204.1 Where each aircraft is in the sky
+
+- Topocentric altitude, azimuth and slant range from the site (rig.ini latitude, longitude and elevation) on WGS84: geodetic to ECEF to the local east-north-up frame. Uses geometric altitude when the feed has it; pressure altitude otherwise, corrected by the day's sea-level pressure from the weather (phase 165) where there is one.
+- Angular rate across the sky, and the closest approach to a given RA/Dec (the target, or where the scope points) over the next 30 s, from the dead-reckoned track.
+- Gated by a test against hand-worked cases: an aircraft at 35,000 ft directly overhead is at 90 deg; one 10 km north at 10,000 ft is at about 16.9 deg altitude, azimuth 0.
+- **Accuracy budget**, to be measured: a 10 s old fix dead-reckoned is good to about 100 m along track; at 10 km range that is about 0.6 deg, a few fields of view at the 8SE's plate scale. So 204.1 can say "near the field", and only a fresh fix (a receiver) can say "in the field".
+
+### 204.2 On the map and in the frame
+
+- The sky map plots each aircraft above the horizon as a small plane symbol on its track, with its flight and altitude, refreshed with the feed; a tail of the last minute.
+- The preview labels an aircraft predicted inside the camera's field, or within one field of it: "AAL1234 B738 31,000 ft, 12 km". It never covers the planet; it sits at the edge the aircraft is crossing from.
+- The `FLIGHTS` indicator is unchanged; the map says the same thing when the feed is down, so an empty map is never read as an empty sky.
+- After PR #414 (the map's East right) merges, so the two do not edit the map at once.
+
+### 204.3 Tagged in the recording
+
+- Every aircraft that came within a set angle of the field during a run (default 2 deg) goes into the run's sidecar and its `telemetry.db` record: flight, type, closest approach and when, altitude, range.
+- A run where one crossed the field gets the `run_tag` `aircraft`, a candidate for the golden archive (phase 203.3, the owner's criterion: "a transition caught such as a satellight, airplane, NEO").
+- The frames the crossing spans are noted, so 203.4's best-frames clip can keep them.
+
+### 204.4 A warning before a crossing
+
+- When an aircraft's predicted path crosses the field within the next 30 s, the notification bar says so, with a countdown and an audible cue (AudioCues).
+- Optionally (off by default, rig.ini): start a short recording when one is predicted to cross the target. Same countdown machinery as the transit planner (phase 190).
+- Only as good as 204.1's accuracy budget allows; a receiver makes it worth turning on.
+
+## What it never does
+
+- Never asks Leoben or Elminster for anything (the owner, 2026-12-19).
+- Never blocks start-up, a capture, a GoTo or the lock: down is a red field and a log line.
+- Never sends the site's exact position: rounded to about a kilometre.
+
+## Clear-night checklist
+
+Item 137 (indoors first, then the sky): the indicator, the live reply, and a plane you can see in the list.

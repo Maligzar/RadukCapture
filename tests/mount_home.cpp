@@ -11,6 +11,10 @@
 //       doubted after a real move, dropped when it is somewhere else,
 //       refused across frames.
 //    6. Quick Align position test and the daylight Sun band.
+//    8. Home worked out from the hand control (199.2), for a mount
+//       aligned before the app started: the short way to where it reads
+//       alt 0 az 0, in counts, whichever way the counts run; refused when
+//       the counts' direction is not known; always doubted.
 //    7. The move log (199.1): a GoTo is one move with its cause, a 5 Hz
 //       drive at its slowest is not cut into pieces, tracking is never a
 //       move but its creep is logged, and a hand control slew with no
@@ -142,6 +146,40 @@ int main() {
         Check(mh::SunRisk(true, 25, 60, 0, 20), "Sun at 25 inside the 0..60 band: risk");
         Check(mh::SunRisk(true, 75, 60, 0, 20), "Sun at 75, within 20 of the band's top: risk");
         Check(!mh::SunRisk(true, 85, 60, 0, 20), "Sun at 85, clear of the band: no risk");
+    }
+
+    printf("-- Home worked out from the hand control (199.2) --\n");
+    {
+        double hAz = 0, hAlt = 0;
+        // Hand control at alt 40 az 120, counts at 1000.0 / 40.0, same direction.
+        bool ok = mh::InferHome(1000.0, 40.0, 40.0, 120.0, 1.0, 1.0, hAz, hAlt);
+        Check(ok && Near(hAz, 880.0) && Near(hAlt, 0.0), "same direction: 120 deg back in the count, 40 down",
+              std::to_string(hAz) + " / " + std::to_string(hAlt));
+        // Hand control az 300: home is 60 the other way, the short way.
+        ok = mh::InferHome(1000.0, 40.0, 40.0, 300.0, 1.0, 1.0, hAz, hAlt);
+        Check(ok && Near(hAz, 1060.0),
+              "az 300: 60 deg forward, the short way", std::to_string(hAz));
+        // Counts run against the hand control on azimuth.
+        ok = mh::InferHome(1000.0, 40.0, 40.0, 120.0, -1.0, 1.0, hAz, hAlt);
+        Check(ok && Near(hAz, 1120.0),
+              "counts reversed: the count goes up 120 to get there", std::to_string(hAz));
+        Check(!mh::InferHome(1000.0, 40.0, 40.0, 120.0, 0.0, 1.0, hAz, hAlt), "direction not known: refused");
+        Check(!mh::InferHome(1000.0, 40.0, NAN, 120.0, 1.0, 1.0, hAz, hAlt), "no hand control reading: refused");
+
+        HomeKeeper k;
+        k.Sample(10.0, 40.0);
+        Check(k.SetHomeAt(HomeKeeper::Source::Inferred, -110.0, 0.0, true, 0.0, 0.0, "worked out"),
+              "SetHomeAt takes the worked-out home");
+        Check(k.HasHome() && k.Doubtful() && Near(k.AzToHomeDeg(), -120.0) && Near(k.AltToHomeDeg(), -40.0),
+              "home 120 back and 40 down, and doubted (HOME asks first)");
+        Check(std::string(HomeKeeper::SourceName(k.GetSource())) == "inferred", "its source is 'inferred'");
+        double za = 9, zz = 9;
+        Check(k.HomeZ(za, zz) && Near(za, 0.0) && Near(zz, 0.0), "the hand control should read 0, 0 there");
+        const std::string rec = k.Save();
+        HomeKeeper r;
+        std::string why;
+        Check(r.Restore(rec, why) && r.Doubtful(), "saved and restored with its doubt", why);
+        Check(!k.SetHomeAt(HomeKeeper::Source::Inferred, NAN, 0, true, 0, 0, "x"), "a home that is not a number: refused");
     }
 
     printf("-- The move log --\n");

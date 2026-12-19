@@ -2379,6 +2379,81 @@ the bench already showed, so the night only has to confirm it. The plan is
     Never try a Sun transit without a full-aperture filter and a solar
     session. Send the log and the SER.
 
+134. **HOME after a Quick Align made before the app starts** (199.2,
+    added 2026-12-19, not yet tested on the mount; the owner's report
+    from 2026-12-17: home was never kept). Quick Align on the hand
+    control with the tube level and pointing north, slew to a target,
+    then start the app. Pass: the readiness list shows Alignment as
+    aligned (no "power-cycle" advice), and after the first slews the
+    log has `[HOME] home_set: worked out from the hand control` with the
+    button reading HOME ?. Jog about 90 degrees clockwise and press
+    HOME: it asks first, then turns back the way it came and stops with
+    the tube level and pointing north within a degree or so (note how
+    far off it is). Through the night, look for
+    `[NexStarMount] Alignment:` lines: none should appear unless you
+    re-aligned or power-cycled the mount, and HOME should never say
+    home was dropped. Send a REPORT with the `[HOME]` and `Alignment:`
+    lines.
+
+135. **The sky map is the right way round** (added 2026-12-19, proven
+    on the bench only; the owner's report from 2026-12-17: facing north
+    with the scope pointed east, the map showed east and west on the
+    wrong sides). Open the sky map (`M`) at zoom 1. Stand facing north
+    with the top of the screen towards north. Pass: E is on the right
+    and W on the left; the scope's marker sits on the side of the screen
+    the tube points to (point it east, then west, and watch the marker
+    follow); a bright planet low in the east is on the right. Then
+    scroll in on that planet: it stays on the same side of the scope's
+    marker as at zoom 1, with nothing mirrored. Click a planet: the GoTo
+    goes to that planet. Note anything that still looks mirrored.
+
+136. **PLANET LOCK holds past the meridian, altitude rate 6-10 "/s**
+    (added 2026-12-19, proven on the bench only; the owner's report from
+    2026-12-17: tracking kept failing high in the sky, nine losses on
+    Jupiter from 31 minutes past its meridian). Lock a planet that is
+    between about 30 minutes and 2 hours past the meridian and still
+    above 55°, and leave it locked for 30 minutes with runs going. Pass:
+    no `Guiding abandoned ... corrections were making it worse`, and in
+    the `[GUIDE] LOCKED` lines the altitude command (`alt base+corr`)
+    never goes below half the base or above one and a half times it. Note
+    the lock error the runs report (median and p90): a swing of 10-20"
+    that never abandons means the band is holding a tube that lags its
+    motor, which points at the altitude clutch or the tube's balance
+    rather than the software. Send a REPORT at the end.
+
+137. **FLIGHTS: live aircraft, straight from StarMachine** (phase 204.0,
+    added 2026-12-19; parsing and the indicator proven on the bench only,
+    the live adsb.fi reply never seen). Indoors first, no sky: start the
+    app on StarMachine with the network up. Pass: within 10 s the status
+    strip shows `FLIGHTS n` in green, and the log has
+    `[FLIGHTS] Flights: n aircraft in the air from adsb.fi`. Then set
+    `Offline=1` in `rig.ini` and restart. Pass: `FLIGHTS DOWN` in red,
+    hovering says offline, and the app works as before. Put `Offline` back.
+    Then, outside on any clear night: when you see a plane's lights well up,
+    note the time and roughly where it is. Pass: the count was not 0 at that
+    moment, and the plane is in the list (the next stage puts it on the
+    map; for now, compare with a flight-tracking app on your phone). Send
+    the log.
+
+138. **Every ALIGN stamps a point, and Saturn then Uranus corrects GoTos**
+    (176.9, added 2026-12-19, not yet tested on the mount; the owner's
+    request of 2026-12-19). Before the night, set `AltAzModel=1` in
+    `rig.ini` (`[Rig]`); it has read `AltAzModel=0` since 2026-12-05, which
+    makes every ALIGN a hand-control sync that replaces the last. MOUNT
+    CONTROL's new Model line should then read `Model: no points yet`, or
+    `Model: N old, unchecked` in amber if points from an earlier night were
+    saved. Quick Align, GoTo Saturn, centre it, ALIGN. The log has
+    `[POINT] model: + align point on Saturn`; with old points saved, it
+    first says whether they agree with this alignment (kept) or not
+    (archived as `pointing_model_<date>.csv`, starting again). Slew to
+    Uranus (it will likely land off: LOCATE or centre by hand), ALIGN.
+    Pass: the Model line reads `2 pts, 4 terms`, and a GoTo to a third
+    target well away from both (Jupiter rising, or a star) lands within
+    about a quarter of a degree, where the same GoTo after only one ALIGN
+    misses by more (note both misses from the `[POINT] arrive` lines).
+    Send a REPORT; `telemetry.db` table `align_point` should hold one row
+    per ALIGN with its offset and outcome.
+
 139. **AUTO FOCUS puts your exposure back and focuses unclipped**
     (added 2026-12-19, after 2026-12-17's two presses:
     Jupiter's standard 5 ms was 2.5 times your 2 ms and stayed on
@@ -2396,6 +2471,11 @@ the bench already showed, so the night only has to confirm it. The plan is
     `clipped at the standard ... instead` until the disc is clear or
     `still clipped ... focusing anyway`. REFINE's own verdict is item 82;
     this item only judges the exposure. Send the log.
+    per ALIGN with its offset and outcome. Once PLANET LOCK locks after
+    those two ALIGNs, the log has `[GUIDE] position from the pointing
+    model: alt .. az .. (the hand control says ...)`; note how far apart
+    the two are, and whether the lock holds high up (above 60 degrees)
+    better than it did on 2026-12-17.
 140. **RIG MODEL reads the whole history, indoors** (phase 205.0, added
     2026-12-19; proven on the bench on the recorded night of 2026-12-11/12
     only). No sky needed. Open TOOLS > RIG MODEL... on StarMachine. Pass:

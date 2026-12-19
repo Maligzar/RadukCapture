@@ -348,7 +348,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 63 |
+| Emulator-tested | 64 |
 | Written, untested | 30 |
 | Planned | 11 |
 
@@ -361,15 +361,16 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 144 | Jupiter's events put to work | Partly sky-proven | NEW | written 2; confirmed at the scope 2026-12-12 |
 | 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 5; failed at the scope 2026-12-11 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Failed on the sky | NEW | gated 2; failed at the scope 2026-12-06 |
-| 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-11 |
+| 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
+| 204 | Flights overhead: live aircraft near the site, named | Emulator-tested | NEW | gated 1 |
 | 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 6 |
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
-| 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 2 |
+| 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 3 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 3 |
 | 194 | Focus by ear | Emulator-tested |  | gated 1 |
 | 193 | The apparition ledger | Emulator-tested |  | gated 1 |

@@ -421,6 +421,22 @@ int main() {
             Check(InsertSql(MountMoveRow(hc, 100000, 1)).find("'move', NULL, 'altaz', NULL") != std::string::npos,
                   "a move with no cause: the hand control's, NULL");
         }
+        {   // 2026-12-19: an ALIGN's point
+            AlignPointIn a; a.target = "Uranus"; a.kind = "align"; a.mode = "model"; a.outcome = "added";
+            a.trueAlt = 60.0; a.trueAz = 110.0; a.hcAlt = 59.5; a.hcAz = 110.0;
+            a.modelPoints = 1; a.modelTerms = 2; a.modelRmsArcmin = 0;
+            const std::string as = InsertSql(AlignPointRow(a, 100000, 1));
+            Check(as.rfind("INSERT INTO align_point", 0) == 0 && as.find("'Uranus', 'align', 'model', 'added'") != std::string::npos &&
+                  as.find(", 30, 0, 30, NULL, 1, 2, 0, NULL, 'app'") != std::string::npos,
+                  "align point row: 30' low, nothing in az, no frame check, model figures", as);
+            AlignPointIn n; n.kind = "align"; n.mode = "sync"; n.outcome = "sync_refused"; n.trueAlt = 50; n.trueAz = 10;
+            Check(InsertSql(AlignPointRow(n, 100000, 1)).find("NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'app'") != std::string::npos,
+                  "align point with no mount position: no offset, no model, NULL");
+            AlignPointIn w; w.kind = "align"; w.mode = "model"; w.outcome = "added";
+            w.trueAlt = 0; w.trueAz = 359.5; w.hcAlt = 0; w.hcAz = 0.5;
+            Check(InsertSql(AlignPointRow(w, 100000, 1)).find(", 0, -60, 60,") != std::string::npos,
+                  "align point across north: one degree, the short way");
+        }
         focushist::Followup fu; fu.sweepId = "s1"; fu.sweepUnix = 100; fu.sweepResult = 165984;
         Check(InsertSql(FocusFollowupRow(fu, "{}")).find("'s1', 100000, 165984") != std::string::npos, "followup: no rests, settled = result");
         fu.rests.push_back({160, 168893, 70.0});
@@ -862,7 +878,7 @@ int main() {
               num("SELECT sha256 IS NULL FROM ser_record WHERE run_file = 'jup1.ser'") == 1,
               "real sqlite: best second 80, CM II 41.25, no hash from the app");
         Check(num("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == kSchemaVersion &&
-              kSchemaVersion == 7, "real sqlite: version 7");
+              kSchemaVersion >= 7, "real sqlite: version 7 or newer, and the newest");
 
         // 23 ─ phase 203.5: the guard over this real database, and a delete through the store
         {
@@ -900,6 +916,79 @@ int main() {
                   num("SELECT COUNT(*) FROM ser_record WHERE run_file = 'jup1.ser'") == 1,
                   "real sqlite: the delete lands as raw_deleted and a deleted tag; the record stays");
         }
+        sqlite3_close(db);
+    }
+    // 24 ─ 2026-12-19: version 7 to 8, and an ALIGN's point through the store
+    {
+        const std::string dir = TempDir("align_sqlite");
+        const std::string dbPath = dir + "/telemetry.db";
+        {
+            sqlite3* db = nullptr;
+            sqlite3_open(dbPath.c_str(), &db);
+            sqlite3_exec(db, (std::string(kSchemaSql) + "DROP TABLE align_point; DROP INDEX IF EXISTS ix_align_point_t;"
+                              "INSERT INTO meta VALUES ('schema_version', '7');"
+                              "INSERT INTO run (file, source) VALUES ('sat1.ser', 'app');").c_str(), nullptr, nullptr, nullptr);
+            sqlite3_close(db);
+        }
+        struct RB8 : Backend {
+            std::string path; sqlite3* db = nullptr;
+            bool Open() override {
+                if (db) return true;
+                if (sqlite3_open(path.c_str(), &db) != 0) return false;
+                std::string w, ver;
+                if (!Exec(kSchemaSql, w)) return false;
+                sqlite3_exec(db, "SELECT value FROM meta WHERE key = 'schema_version';",
+                             [](void* p, int n, char** v, char**) { if (n && v[0]) *(std::string*)p = v[0]; return 0; },
+                             &ver, nullptr);
+                const std::string mig = MigrationSql(ver.empty() ? 0 : std::atoi(ver.c_str()));
+                return mig.empty() || Exec(mig, w);
+            }
+            bool IsOpen() const override { return db != nullptr; }
+            bool Exec(const std::string& s, std::string& why) override {
+                char* e = nullptr;
+                if (sqlite3_exec(db, s.c_str(), nullptr, nullptr, &e) != 0) { why = e ? e : "?"; sqlite3_free(e); return false; }
+                return true;
+            }
+            void Close() override { if (db) sqlite3_close(db); db = nullptr; }
+        };
+        auto rb = std::make_unique<RB8>();
+        rb->path = dbPath;
+        {
+            Store st(std::move(rb), dir + "/spool", 1);
+            AlignPointIn a;
+            a.target = "Uranus"; a.kind = "align"; a.mode = "model"; a.outcome = "added";
+            a.raJ2000H = 4.0924; a.decJ2000 = 20.7027;
+            a.trueAlt = 61.30; a.trueAz = 109.60; a.hcAlt = 61.00; a.hcAz = 110.00;   // 18' low, 0.4 deg of az
+            a.frame = "counts"; a.frameAlt = 61.05; a.frameAz = 110.02;
+            a.modelPoints = 2; a.modelTerms = 4; a.modelRmsArcmin = 0.8;
+            st.Post(AlignPointRow(a, 1766108994000LL, 3));
+            AlignPointIn b;   // a sync with the model off: no model figures, no frame
+            b.target = "Saturn"; b.kind = "align"; b.mode = "sync"; b.outcome = "synced";
+            b.trueAlt = 56.0; b.trueAz = 194.2; b.hcAlt = 56.1; b.hcAz = 194.0;
+            st.Post(AlignPointRow(b, 1766108000000LL, 3));
+            st.FlushNow();
+            Check(st.Stats().committed == 2 && st.Stats().lastError.empty(), "real sqlite: v7 migrated to 8, two align points commit",
+                  st.Stats().lastError);
+            st.Stop();
+        }
+        sqlite3* db = nullptr;
+        sqlite3_open(dbPath.c_str(), &db);
+        auto num = [&](const char* qq) {
+            sqlite3_stmt* s = nullptr; double v = -1;
+            if (sqlite3_prepare_v2(db, qq, -1, &s, nullptr) == 0 && sqlite3_step(s) == SQLITE_ROW) v = sqlite3_column_double(s, 0);
+            sqlite3_finalize(s); return v;
+        };
+        Check(num("SELECT COUNT(*) FROM run WHERE file = 'sat1.ser'") == 1, "real sqlite: the version 7 run row is kept");
+        Check(std::fabs(num("SELECT off_alt_arcmin FROM align_point WHERE target = 'Uranus'") - 18.0) < 1e-6 &&
+              std::fabs(num("SELECT off_az_arcmin FROM align_point WHERE target = 'Uranus'") - (-0.4 * 60.0 * std::cos(61.3 * 3.14159265358979323846 / 180.0))) < 1e-6,
+              "real sqlite: the offset is true minus mount, on the sky, in arcminutes");
+        Check(num("SELECT model_terms FROM align_point WHERE target = 'Uranus'") == 4 &&
+              num("SELECT frame_alt FROM align_point WHERE target = 'Uranus' AND frame = 'counts'") == 61.05,
+              "real sqlite: the model's state and the count frame's position are kept");
+        Check(num("SELECT model_points IS NULL AND frame IS NULL AND mode = 'sync' FROM align_point WHERE target = 'Saturn'") == 1,
+              "real sqlite: a sync row has no model figures and no frame");
+        Check(num("SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'schema_version'") == 8 && kSchemaVersion == 8,
+              "real sqlite: version 8");
         sqlite3_close(db);
     }
 #endif

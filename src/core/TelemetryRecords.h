@@ -414,4 +414,59 @@ inline Record MountMoveRow(const MountMoveIn& m, long long tUtcMs, long long ses
     return r;
 }
 
+// The owner, 2026-12-19: every ALIGN stamps a point. One row per ALIGN,
+// plate solve, centred lock and point along a held lock, with what the
+// pointing model made of it. Kept forever, also when the model is cleared
+// or off (rig.ini AltAzModel=0, where an ALIGN syncs the hand control and
+// the row says so), so a night's points can be fitted again later.
+//   kind:    align, solve, lock, track
+//   mode:    model (AltAzModel=1) or sync (AltAzModel=0)
+//   outcome: added, replaced (within a degree of an older point), refused
+//            (over 10 degrees off: the wrong target), restarted (the
+//            loaded points did not agree; archived, the model starts from
+//            this one), synced, sync_refused
+//   frame:   "counts" when frame_alt/az are phase 201's motor-count
+//            position (unchanged by a sync), "hc" when the hand control's
+//            own reading stood in, empty when neither was known.
+struct AlignPointIn {
+    std::string target, kind, mode, outcome;
+    double raJ2000H = NAN, decJ2000 = NAN;
+    double trueAlt = NAN, trueAz = NAN;
+    double hcAlt = NAN, hcAz = NAN;
+    std::string frame;
+    double frameAlt = NAN, frameAz = NAN;
+    double checkMissArcmin = NAN;   // the loaded points' miss at this point, when it was checked
+    int modelPoints = -1, modelTerms = -1;
+    double modelRmsArcmin = NAN;
+    std::string detail;
+};
+inline Record AlignPointRow(const AlignPointIn& a, long long tUtcMs, long long sessionId) {
+    auto text = [](const std::string& s) { return s.empty() ? Value::N() : Value::T(s); };
+    const double D = 3.14159265358979323846 / 180.0;
+    double offAlt = NAN, offAz = NAN, sep = NAN;
+    if (std::isfinite(a.trueAlt) && std::isfinite(a.hcAlt) && std::isfinite(a.trueAz) && std::isfinite(a.hcAz)) {
+        double dAz = std::fmod(a.trueAz - a.hcAz, 360.0);
+        if (dAz > 180.0) dAz -= 360.0; else if (dAz < -180.0) dAz += 360.0;
+        offAlt = (a.trueAlt - a.hcAlt) * 60.0;
+        offAz  = dAz * std::cos(a.trueAlt * D) * 60.0;   // on the sky
+        sep = std::sqrt(offAlt * offAlt + offAz * offAz);
+    }
+    Record r;
+    r.table = "align_point";
+    r.Set("session_id", SessionValue(sessionId)).Set("t_utc_ms", Value::I(tUtcMs))
+     .Set("target", text(a.target)).Set("kind", Value::T(a.kind)).Set("mode", Value::T(a.mode))
+     .Set("outcome", Value::T(a.outcome))
+     .Set("ra_j2000_h", Value::R(a.raJ2000H)).Set("dec_j2000", Value::R(a.decJ2000))
+     .Set("true_alt", Value::R(a.trueAlt)).Set("true_az", Value::R(a.trueAz))
+     .Set("hc_alt", Value::R(a.hcAlt)).Set("hc_az", Value::R(a.hcAz))
+     .Set("frame", text(a.frame)).Set("frame_alt", Value::R(a.frameAlt)).Set("frame_az", Value::R(a.frameAz))
+     .Set("off_alt_arcmin", Value::R(offAlt)).Set("off_az_arcmin", Value::R(offAz)).Set("sep_arcmin", Value::R(sep))
+     .Set("check_miss_arcmin", Value::R(a.checkMissArcmin))
+     .Set("model_points", a.modelPoints < 0 ? Value::N() : Value::I(a.modelPoints))
+     .Set("model_terms", a.modelTerms < 0 ? Value::N() : Value::I(a.modelTerms))
+     .Set("model_rms_arcmin", Value::R(a.modelRmsArcmin))
+     .Set("detail", text(a.detail)).Set("source", Value::T("app"));
+    return r;
+}
+
 } // namespace raduk::core::telemetry

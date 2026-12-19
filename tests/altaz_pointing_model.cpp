@@ -1,5 +1,6 @@
 // Phase 176.2: tests for core/AltAzPointingModel.h.
 #include "core/AltAzPointingModel.h"
+#include "core/SkyRates.h"
 #include <cmath>
 #include <cstdio>
 #include <random>
@@ -193,6 +194,115 @@ int main() {
         if (m.Points().size() == 2) { CHECK(m.Points()[1].t == 3); CHECK(m.Points()[0].t == 2); }
         AltAzPoint d; d.tAlt = 62; d.tAz = 180; CHECK(!m.AddMerging(d));
         CHECK(m.Points().size() == 3);
+    }
+
+    // 10. 2026-12-19: points loaded from the file are on probation. The
+    // owner Quick Aligns before launch, so a power cycle and a fresh Quick
+    // Align look like the alignment the points were measured in.
+    {
+        const double now = 1766100000.0;   // seconds since 1970
+        const Mount tonight{{1.2 + 1.5, -0.6 + 0.8, 0.4, -0.25, 0.8, -0.5}};   // north and level set again, 1.7 deg off
+        M saved;
+        const double spots[][2] = {{20, 100}, {60, 140}, {35, 200}, {70, 260}, {25, 300}, {50, 30}};
+        for (auto& sp : spots) { AltAzPoint p = mount.Observe(sp[0], sp[1], 0.003, g); p.t = now - 30 * 3600.0; saved.Add(p); }
+        saved.Fit();
+        const std::string csv = saved.ToCsv();
+
+        // Another night: fitted and shown, not applied.
+        M m; CHECK(m.FromCsv(csv) == 6); m.Fit(); m.MarkLoaded(now);
+        CHECK(m.Fitted() && !m.Active() && !m.Confirmed() && m.CheckPending());
+        CHECK(m.Summary().find("not applied") != std::string::npos);
+        CHECK(std::fabs(m.NewestAgeHours(now) - 30.0) < 1e-6);
+        // The same alignment after all: a new point agrees, the old ones apply.
+        {
+            M k; k.FromCsv(csv); k.Fit(); k.MarkLoaded(now);
+            double miss = -1;
+            const AltAzPoint same = mount.Observe(45, 160, 0.003, g);
+            CHECK(k.CheckFrame(same, miss) == M::Frame::Agrees && miss < 0.05);
+            k.Confirm();
+            CHECK(k.Active() && !k.CheckPending());
+            std::printf("  loaded points, same alignment: the new point lands %.1f' from their prediction - kept\n", miss * 60.0);
+        }
+        // A new Quick Align: the new point disagrees; the caller clears.
+        {
+            double miss = -1;
+            const AltAzPoint fresh = tonight.Observe(45, 160, 0.003, g);
+            CHECK(m.CheckFrame(fresh, miss) == M::Frame::Disagrees && miss > M::kFrameTolDeg);
+            std::printf("  loaded points, new Quick Align: off by %.2f deg - start again\n", miss);
+            m.Clear(); CHECK(m.Confirmed() && !m.CheckPending());
+            m.Add(fresh); m.Fit(); CHECK(m.Active());
+            double miss2 = -1; CHECK(m.CheckFrame(tonight.Observe(30, 250, 0.003, g), miss2) == M::Frame::NoCheck);
+        }
+        // The same night (an app restart): applied at once, still checked once.
+        {
+            M r; r.FromCsv(csv); r.Fit(); r.MarkLoaded(now - 29 * 3600.0);   // one hour after the newest point
+            CHECK(r.Active() && r.CheckPending());
+            double miss = -1;
+            CHECK(r.CheckFrame(tonight.Observe(45, 160, 0.003, g), miss) == M::Frame::Disagrees);
+        }
+        // Nothing saved: nothing to check.
+        { M e; e.MarkLoaded(now); CHECK(e.Confirmed() && !e.CheckPending()); }
+    }
+
+    // 11. The owner's case: ALIGN on Saturn, slew to Uranus, ALIGN again, no
+    // bright star. Thursday's positions (Saturn az 194 alt 56, Uranus az 110
+    // alt 61: 84 deg of azimuth apart, so four terms). Against one sync, the
+    // last ALIGN alone (two terms, one point).
+    {
+        AltAzPoint sat = mount.Observe(56, 194, 0.003, g), ura = mount.Observe(61, 110, 0.003, g);
+        M two; two.Add(sat); two.Add(ura); two.Fit();
+        M one; one.Add(ura); one.Fit();
+        CHECK(two.TermsUsed() == 4 && one.TermsUsed() == 2);
+        const double goals[][2] = {{30, 90}, {40, 250}, {66, 215}, {75, 150}};
+        double worstTwo = 0, worstOne = 0;
+        for (auto& gl : goals) {
+            // Where the tube really ends up when the mount is sent where each
+            // model says, against where it should be.
+            double ma, mz, dh, dA;
+            two.MountForTrue(gl[0], gl[1], ma, mz); mount.Correct(ma, mz, dh, dA);
+            const double eTwo = M::SepDeg(ma + dh, mz + dA, gl[0], gl[1]);
+            one.MountForTrue(gl[0], gl[1], ma, mz); mount.Correct(ma, mz, dh, dA);
+            const double eOne = M::SepDeg(ma + dh, mz + dA, gl[0], gl[1]);
+            std::printf("  GoTo alt %2.0f az %3.0f: Saturn + Uranus misses by %.2f deg, Uranus alone by %.2f\n",
+                        gl[0], gl[1], eTwo, eOne);
+            worstTwo = std::fmax(worstTwo, eTwo); worstOne = std::fmax(worstOne, eOne);
+        }
+        CHECK(worstTwo < worstOne);
+    }
+
+    // 12. 2026-12-19: PLANET LOCK's rates from where the tube really points.
+    // With the model on, ALIGN no longer syncs the hand control, so its
+    // alt/az keeps Quick Align's error. Jupiter after the meridian on
+    // 2026-12-18 (alt 66, az 215), site latitude 33.8.
+    {
+        const double lat = 33.8;
+        const Mount qa{{1.5, -0.8, 0.2, -0.1, 0.4, -0.3}};   // a Quick Align 1-2 deg out
+        M m;
+        const double spots[][2] = {{56, 194}, {61, 110}, {35, 90}, {70, 250}};
+        for (auto& sp : spots) m.Add(qa.Observe(sp[0], sp[1], 0.003, g));
+        m.Fit();
+        CHECK(m.Active());
+        // The tube is on Jupiter at true alt 66 az 215; the hand control
+        // reads where the uncorrected mount thinks that is.
+        double hcAlt = 0, hcAz = 0; m.MountForTrue(66.0, 215.0, hcAlt, hcAz);
+        double tAltR = 0, tAzR = 0, hAltR = 0, hAzR = 0, cAltR = 0, cAzR = 0;
+        AxisRatesAt(66.0, 215.0, lat, tAltR, tAzR);
+        AxisRatesAt(hcAlt, hcAz, lat, hAltR, hAzR);
+        double cAlt = hcAlt, cAz = hcAz;
+        CHECK(m.CorrectedPosition(cAlt, cAz));
+        AxisRatesAt(cAlt, cAz, lat, cAltR, cAzR);
+        const double errHc = std::hypot(hAzR - tAzR, hAltR - tAltR), errC = std::hypot(cAzR - tAzR, cAltR - tAltR);
+        std::printf("  lock rates at Jupiter alt 66 az 215: hand control's position off by %.2f\"/s, corrected %.3f\"/s\n",
+                    errHc, errC);
+        CHECK(errC < 0.05 && errHc > 0.5);
+        CHECK(std::fabs(cAlt - 66.0) < 0.01 && std::fabs(M::Wrap180(cAz - 215.0)) < 0.02);
+        // Not applied: no model, a model on probation, or a correction over the cap.
+        double a = 50, z = 100;
+        M none; CHECK(!none.CorrectedPosition(a, z) && a == 50 && z == 100);
+        M held; held.FromCsv(m.ToCsv()); held.Fit(); held.MarkLoaded(1e12);   // points far older than 6 h
+        CHECK(!held.CorrectedPosition(a, z) && a == 50);
+        CHECK(!m.CorrectedPosition(a, z, 0.1) && a == 50);
+        double na = NAN, nz = 10; CHECK(!m.CorrectedPosition(na, nz));
     }
 
     std::printf("altaz_pointing_model: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);

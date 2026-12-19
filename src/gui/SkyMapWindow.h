@@ -17,7 +17,7 @@
 //  - LST computed from UTC + observer longitude (no GPS needed)
 //  - Alt/Az from RA/Dec + LST + observer latitude
 //  - Polar projection: r = (90 - alt) / 90 * R (zenith=0, horizon=R)
-//  - Az=0 → North (top), clockwise
+//  - Az=0 → North (top), East right (sky/SkyChart.h)
 //
 // Rendering: D2D on a child HWND, redraws every 30 seconds
 // (planet positions change slowly; mount crosshair updates each Tick)
@@ -48,6 +48,7 @@
 #pragma comment(lib, "dwrite.lib")
 
 #include "../sky/SkyObject.h"
+#include "../sky/SkyChart.h"   // the all-sky projection, East right
 #include "../core/IMount.h"
 #include "../core/RigConfig.h"
 #include "Tooltips.h"   // phase 181.3
@@ -383,20 +384,15 @@ private:
         // mapping azimuth linearly to x. That is only valid across a
         // narrow field. At zoom 1 the field is the whole sky, so an
         // object due south (az 180) landed at cx + 1.06*R -- off the
-        // edge entirely -- while east was pushed right and west left.
-        // Altitude was plotted correctly throughout, which is why the
-        // map looked plausible yet never matched the sky.
+        // edge entirely.
         //
-        // Convention: zenith at centre, horizon at the rim, North up
-        // and East LEFT. Azimuth runs clockwise seen from above, so on
-        // a chart you read looking UP it runs counter-clockwise -- the
-        // mirror of a ground map.
+        // Convention (2026-12-19, sky/SkyChart.h): zenith at centre,
+        // horizon at the rim, North up and East RIGHT, the sky as the
+        // ground lies seen from above. Phase 63 drew East left, as a
+        // chart read looking up; the owner, facing north with the scope
+        // pointing east, saw it on the wrong side.
         if (m_zoom <= 1.01f) {
-            float zenithDist = 90.0f - (float)altDeg;      // 0 at zenith
-            float r   = (zenithDist / 90.0f) * R;          // rim = horizon
-            float azR = (float)(azDeg * M_PI / 180.0);
-            px = cx - r * sinf(azR);
-            py = cy - r * cosf(azR);
+            raduk::sky::AllSkyToXY(altDeg, azDeg, cx, cy, R, px, py);
             return;
         }
 
@@ -437,12 +433,7 @@ private:
 
         if (m_zoom <= 1.01f) {
             // Inverse of the polar branch above.
-            float dx = px - cx, dy = py - cy;
-            float r  = sqrtf(dx * dx + dy * dy);
-            altDeg = 90.0f - (r / R) * 90.0f;
-            float a = atan2f(-dx, -dy) * 180.0f / (float)M_PI;
-            if (a < 0.0f) a += 360.0f;
-            azDeg = a;
+            raduk::sky::AllSkyFromXY(px, py, cx, cy, R, altDeg, azDeg);
             return;
         }
 
@@ -621,10 +612,15 @@ private:
         // ── Cardinal labels ────────────────────────────────────
         DrawCompassLabel(L"N", cx,     cy-R-14);
         DrawCompassLabel(L"S", cx,     cy+R+2);
-        // Phase 63: East LEFT, West RIGHT. These were mirrored, matching
-        // the old broken projection rather than the sky.
-        DrawCompassLabel(L"E", cx-R-14,cy-6);
-        DrawCompassLabel(L"W", cx+R+4, cy-6);
+        // 2026-12-19: East RIGHT, West LEFT, from the same projection as
+        // everything else on the map (sky/SkyChart.h CompassDir), so a
+        // label can never again sit on the other side from its sky.
+        {
+            float ex = 0.0f, ey = 0.0f;
+            raduk::sky::CompassDir(90.0, ex, ey);    // east: ex = +1
+            DrawCompassLabel(L"E", ex > 0.0f ? cx+R+4 : cx-R-14, cy-6);
+            DrawCompassLabel(L"W", ex > 0.0f ? cx-R-14 : cx+R+4, cy-6);
+        }
 
         // ── Stars + Messier / DSO objects ─────────────────────
         ID2D1SolidColorBrush* dsoBrush  = nullptr;

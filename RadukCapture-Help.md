@@ -94,9 +94,10 @@ needs no stars and takes under a minute.
 **An old alignment is worse than none.** If the hand controller says it's
 already aligned but the mount or tube has moved since, its model of the sky is
 wrong: every GoTo reports "complete" and points somewhere else, the horizon on
-2026-11-23. Power-cycle the mount and run Quick Align again. RadukCapture warns at startup
-when the mount was already aligned, and again when a GoTo to a planet or the
-Moon leaves nothing in the frame. If you skip this, everything later
+2026-11-23. Power-cycle the mount and run Quick Align again. Quick Align
+before the app starts is fine (phase 199.2): the readiness list shows it as
+aligned and RECHECK reads it again. The app warns when a GoTo to a planet or
+the Moon leaves nothing in the frame, which is how an old alignment shows. If you skip this, everything later
 appears to work and then quietly does not — this is the single most common
 reason a night produces nothing.
 
@@ -998,6 +999,14 @@ it alone is the safe default rather than a considered choice.
 
 ## Putting the Sky Map on its own screen (v1.2.4)
 
+**Which way round it is** (since 2026-12-19): North at the top and
+**East on the right**, the sky drawn as the ground lies, seen from above.
+Stand facing north with the top of the screen towards north and the
+map matches the sky in front of you and on either side: a scope pointed
+east shows on the right. Zooming in keeps east of north on the right.
+Before this the whole-sky view drew East on the left, the way a printed
+chart is read when held overhead, and the zoomed view disagreed with it.
+
 The map has always been a window you could drag to any display. What it
 had no way to do was **fill** one, and the reason was two window flags
 rather than anything to do with monitors: it was created as a tool
@@ -1047,6 +1056,29 @@ the rest:
 4. Fine-tune with the arrow keys (or the controller's stick), never the hand
    control: the lock re-sends the axis rates every quarter second, so a hand
    control press is undone.
+
+**Every ALIGN is a point** (since 2026-12-19, not yet tested on the
+mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in
+`telemetry.db` (table `align_point`): the target, where it really was,
+where the hand control said it pointed, the offset, and what the pointing
+model did with it. With the model on (`rig.ini` `[Rig] AltAzModel=1`, the
+default), the points build up: ALIGN on Saturn, slew to Uranus and ALIGN
+again, and every GoTo after is corrected from both, with no bright star
+needed. Two points far enough apart (60 degrees of azimuth) fit four of
+the model's six terms; points from a dozen degrees of sky fit only the zero
+points, which is no better than a sync. With `AltAzModel=0` an ALIGN syncs
+the hand control instead, and each sync replaces the last. The **Model**
+line under Drift shows which: the points, terms and rms; `off`; or
+`old, unchecked` in amber, which is points saved on an earlier night,
+held back until the first ALIGN of the night agrees with them (within
+half a degree). If it does not, they belong to another Quick Align: they
+are kept as `data\pointing_model_<date>.csv` and the model starts again.
+PLANET LOCK works out its rates where the model says the tube really
+points (since 2026-12-19): with the model on, the hand control is not
+synced, so its own position keeps Quick Align's error, and high up the
+azimuth rate changes by more than a second of arc a second for each degree
+of altitude. The log says `[GUIDE] position from the pointing model` once
+per lock. Points on probation, or a correction over 5 degrees, are not used.
 
 **Near the meridian** (since 2026-12-06) the altitude rate falls through zero
 and the altitude gears float in their slack. While an axis turns slower than
@@ -1141,13 +1173,23 @@ on; `T` now asks for on whenever the mode is not known.
   never the 160-degree short way, and the cables unwind. It counts with the
   motor controllers' own position (which a sync or ALIGN does not move), or
   with the hand control's alt/az if the mount gives no motor position. Home
-  is recorded by itself when the mount becomes aligned at the Quick Align
-  position; if it is aligned anywhere else, a notice asks you to set it.
+  is recorded by itself when the app sees the mount aligned at the Quick
+  Align position. If Quick Align happened before the app started and the
+  mount has moved since (phase 199.2), home is worked out from the hand
+  control instead: it is where the hand control reads alt 0 az 0, put into
+  the motor count once the first slews have shown which way each motor
+  counts (a couple of degrees on each axis). Such a home is marked **HOME ?**
+  and HOME asks before its first move, because a sync on the hand control
+  since Quick Align, or turns the mount made before the app started, would
+  put it off; if it stops away from level and north, SET HOME there.
   **SET HOME** makes where the mount points now its home (asks first): use it
   when the tube is level and pointing north but HOME stopped somewhere else.
   The home and the turn count are saved (`mount_home.txt` in the data folder)
   and come back after a restart if the mount is still aligned; losing the
-  alignment (a power cycle) drops the home. HOME drives both axes together,
+  alignment (a power cycle) drops the home. The app believes the alignment
+  is lost only after the hand control says so three times in a row (phase
+  199.2), so one misread reply on a busy link no longer drops home, and the
+  log says each time the alignment comes or goes. HOME drives both axes together,
   fast when far and slowing to stop within 0.02 degrees, with tracking off,
   and stops on STOP, ESC, a jog, a GoTo, or HOME pressed again. It gives up
   and says why if an axis does not move, moves the wrong way twice, or the
@@ -2781,6 +2823,55 @@ beside the source asks the app for a fresh reading.
 
 ---
 
+## Flights overhead
+
+Phase 204, first stage. RadukCapture fetches the live
+aircraft near your site itself, straight from the capture PC and never
+through Elminster, so that a plane crossing the field can be known for a
+flight. This first stage brings the data in and shows whether it is
+arriving; drawing the aircraft on the sky map, labelling one in the frame,
+tagging recordings and warning before a crossing are the later stages
+([`docs/Phase204-Plan-Flights-Overhead.md`](docs/Phase204-Plan-Flights-Overhead.md)).
+
+**The indicator.** The status strip across the top of the main view has a
+`FLIGHTS` field:
+
+| Shows | Means |
+|---|---|
+| `FLIGHTS 6` in green | The feed is answering. 6 aircraft are in the air within the circle round the site. `FLIGHTS 0` in green is an empty sky, not a fault. |
+| `FLIGHTS DOWN` in red | No good reply for over 30 seconds, or none yet. Hover for the reason; the log says it too, once each time it changes, for example `[FLIGHTS] Flights: down - adsb.fi: offline: the internet is not being asked.` |
+| `FLIGHTS OFF` in grey | `FlightSource=off` in `rig.ini`. |
+
+Down is fine: nothing else waits on it, and capture, focus and tracking
+carry on as before.
+
+**Where the data comes from.** Not the FAA: aircraft broadcast their own
+position (ADS-B), and volunteer receivers pool what they hear. Leoben
+reads the same kind of pool (adsb.lol); RadukCapture asks
+[adsb.fi](https://adsb.fi)'s open data directly, because adsb.lol now
+limits a client without a key to 500 requests a day, which a 5-second poll
+would use up in 42 minutes. adsb.fi asks for credit and allows personal,
+non-commercial use only. If a receiver is ever added on the home network
+(an RTL-SDR stick with readsb or tar1090), `FlightSource=receiver` reads it
+instead, with no internet at all.
+
+- **It needs a site in `rig.ini`.** The site is sent rounded to 0.01
+  degree, about a kilometre, and the circle is trimmed back to the exact
+  site when the reply comes in.
+- **It goes through the offline switch.** With `Offline=1` nothing is asked
+  of the internet and the field is red.
+- **Timing.** Every 5 seconds while the feed answers, every 15 while it does
+  not. adsb.fi allows one request a second.
+- **What is kept.** Each aircraft's identity (flight, registration, type),
+  position, altitude, speed, track and climb rate. A position older than a
+  minute is dropped as the wrong place.
+
+| `rig.ini` | Default | Means |
+|---|---|---|
+| `FlightSource` | `internet` | `internet` (adsb.fi), `receiver` or `off` |
+| `FlightReceiverUrl` | empty | `http://host:port/path` of a local receiver's `aircraft.json`, for `FlightSource=receiver`, for example `http://raspberrypi:8080/data/aircraft.json` |
+| `FlightRadiusKm` | `40` | The circle round the site that is kept, 1 to 400 km |
+
 ## Hardware Reference
 
 | Device | Model | Connection |
@@ -3846,6 +3937,7 @@ are drawn rather than made of controls.
 - `mount.trk` **TRK**: who is tracking. ALT/AZ is the hand control, APP (lock) is PLANET LOCK driving the axes, OFF is nothing, and ? means not confirmed yet. More: Mount Controller (Floating Panel)
 - `mount.point` **ALT / AZ**: where the scope points from north and level, counted by the motors since Quick Align, with the azimuth turns since home. (HC) means the hand control's own reading stands in, until the first slew or when the mount gives no motor counts. More: Mount Controller (Floating Panel)
 - `mount.drift` **Drift**: HC is how far the hand control's position has moved from the motor counts (a sync, or a lost alignment); sky is how far the pointing has moved on the sky since the first PLANET LOCK after home, which the motors cannot see (a slipping clutch, a knock). Amber past its warning line. More: Mount Controller (Floating Panel)
+- `mount.model` **Model**: the pointing model. Every ALIGN, plate solve and centred PLANET LOCK adds a point (where the target really is against where the hand control says it points), so ALIGN on Saturn, then on Uranus, corrects GoTos across the sky with no bright star in view. Shows the points, the terms fitted (2 is zero points only; 4 and 6 need points spread across the sky) and the fit's rms in arcminutes. Amber `old, unchecked`: points from an earlier night, not applied until the next ALIGN agrees with them. `off`: rig.ini AltAzModel=0, so ALIGN syncs the hand control and each sync replaces the last. Every point is kept in telemetry.db (align_point). Ctrl+Shift+X twice clears the model. More: Mount Controller (Floating Panel)
 - `mount.sky` **The lamp**: how good the sky is where the scope points, from the target's altitude and the air it looks through. It reads PRIME, GOOD, MARGINAL, POOR or TOO LOW. More: Mount Controller (Floating Panel)
 - `mount.sky_advice` **The advice line**: how long until the target's best window, or how much of it is left. More: Mount Controller (Floating Panel)
 - `mount.rate9` **9x**: the fastest slew rate, for big moves. Also sets the speed of the arrow keys. More: Mount Controller (Floating Panel)
@@ -4080,6 +4172,7 @@ are drawn rather than made of controls.
 - `status.drops` **DROPS**: frames lost because the disk or the buffer could not keep up. It should stay at 0 while recording. More: Frames dropping (LOST > 0)
 - `status.format` **Format**: the frame size and bit depth being captured. More: Getting the field back (capture format)
 - `status.mount` **Mount**: where the mount says it points, and whether it is tracking. More: TELESCOPE
+- `status.flights` **FLIGHTS**: live aircraft near the site, asked for directly from this PC (adsb.fi, or a local receiver). Green with the number in the air while the feed answers; red, **DOWN**, when it does not, and the log says why. **OFF** when `FlightSource=off`. Nothing else waits on it. More: Flights overhead
 - `status.focuser` **EAF**: the focuser's position in steps, and MOVING while it moves. More: FOCUSER
 - `status.temps` **CAM / FOC**: the camera sensor's temperature, and the focuser's. More: STATUS
 - `status.clock` **Clock**: the time now, from the PC's clock, which is the one the app trusts. More: STATUS
@@ -4451,6 +4544,9 @@ written as found.
 | `TimeServer` | The time server the PC clock is checked against before and after a mutual event recording (UDP 123, or the port after a colon: `192.168.1.5:1123`, `[::1]:1123`). Default `pool.ntp.org`. A LAN name or private address is tried even when offline. |
 | `Offline` | Phase 151.0. `1`: never try the internet (JPL, CelesTrak, IMCCE, an internet time server); each keeps its cache and says it is offline. `0` (default): try, and stop for ten minutes after a lookup fails. LAN machines are never affected. |
 | `PhemuSite` | The site and telescope name on IMCCE's observation sheet, no spaces, different for each telescope. Default `RadukCapture_8SE`. |
+| `FlightSource` | Phase 204.0. Where live aircraft come from: `internet` (adsb.fi, the default, through `Offline`), `receiver` (a local ADS-B receiver at `FlightReceiverUrl`) or `off`. Never Leoben. See **Flights overhead**. |
+| `FlightReceiverUrl` | `http://host:port/path` of a local ADS-B receiver's `aircraft.json`, for `FlightSource=receiver`. |
+| `FlightRadiusKm` | The circle round the site whose aircraft are kept, 1 to 400 km. Default `40`. |
 | `LeobenToken` | Leoben's API token (its `LEOBEN_API_TOKEN`). Never logged. |
 | `WeatherSource` | Where the weather comes from: `internal` (RadukCapture fetches it), `leoben`, `both` (internal, Leoben standing in, and a `WXCMP` comparison in the session log) or `off`. Unset: `both` with a `LeobenUrl`, otherwise `internal`. See **Weather**. |
 | `SkyHorizon` | For the unattended sky run (phase 156): the lowest altitude it may use, by azimuth, as `az:alt` pairs, for example `0:15,90:25,180:20,270:15` for trees to the east. Interpolated between points; one point is a flat horizon. No default: the run refuses to start until it is set. |

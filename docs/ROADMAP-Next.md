@@ -1592,6 +1592,17 @@ evidence ahead of new features:
    harness can test on real frames after the SERs are deleted. **Built
    2026-12-15**, bench only, not yet sky tested (clear-night item 110).
    196.3 and 196.4 are not queued until the owner places them.
+5. **Phase 204: flights overhead (the owner, 2026-12-19).** "I want a phase
+   to bring in FAA flight data so when a plane flies overhead we see it and
+   know that it is a flight", fed "from a direct source never from
+   Elminster", with "an indicator on the main view screen for flight data
+   and color green if active and red if down". Plan:
+   [Phase 204](Phase204-Plan-Flights-Overhead.md). **204.0 built
+   2026-12-19** (the adsb.fi feed and the `FLIGHTS` indicator; clear-night
+   item 137, indoors first). Next: 204.1 (where each aircraft is in the sky
+   from the site), then 204.2 (the map and an on-field label, after #414),
+   204.3 (the recording's tag, for the golden archive) and 204.4 (a warning
+   before a crossing).
 
 **Merged 2026-12-13, after the order was proposed.** None of these changes
 the order above; the four marked as sky work add to item 3 or wait on it.

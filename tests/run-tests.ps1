@@ -54,6 +54,7 @@ $Tests = @(
     @{ Name = "ser_drop_audit";    Sources = @() }
     @{ Name = "pixel_format";      Sources = @() }
     @{ Name = "net_policy";        Sources = @() }
+    @{ Name = "flight_feed";       Sources = @(); Asan = $true }   # phase 204.0: parses bytes from the internet
     @{ Name = "app_feed";          Sources = @() }
     @{ Name = "af_controller";     Sources = @() }
     @{ Name = "focus_preset";      Sources = @() }
@@ -63,6 +64,7 @@ $Tests = @(
     @{ Name = "runs_wait"; Sources = @() }
     @{ Name = "meridian_slack"; Sources = @() }
     @{ Name = "alt_lag"; Sources = @() }
+    @{ Name = "fast_alt_band"; Sources = @() }   # 2026-12-19: Jupiter past the meridian, 2026-12-17
     @{ Name = "jupiter_sanity"; Sources = @() }
     @{ Name = "ini_keep"; Sources = @() }
     @{ Name = "track_learn"; Sources = @() }
@@ -144,6 +146,7 @@ $Tests = @(
     @{ Name = "target_meter";      Sources = @() }
     @{ Name = "exposure_band";     Sources = @() }
     @{ Name = "mount_home";        Sources = @() }   # phase 199.0: the turn count and home
+    @{ Name = "alignment_filter";  Sources = @() }   # phase 199.2: one misread does not unalign
     @{ Name = "home_controller";   Sources = @() }   # phase 199.0: the drive home
     @{ Name = "pointing_drift";    Sources = @() }   # phase 201: where it points, and drift
     @{ Name = "busy_glow";         Sources = @() }
@@ -281,6 +284,7 @@ $Tests = @(
     @{ Name = "fits_batch";      Sources = @() }
     @{ Name = "ser_reader";      Sources = @("src\core\SERWriter.cpp", "src\core\FITSWriter.cpp"); Asan = $true }
     @{ Name = "build_freshness"; Sources = @() }   # 2026-12-12: an exe older than its checkout says so
+    @{ Name = "sky_map_orientation"; Sources = @() }   # 2026-12-19: North up, East right
 )
 
 # ── Locate the compiler ─────────────────────────────────────

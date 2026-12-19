@@ -620,6 +620,18 @@ struct RigConfig {
     int         offline = 0;
     std::string phemuSite  = "RadukCapture_8SE";
 
+    // Phase 204.0: aircraft near the site, asked for directly from this PC
+    // (the owner, 2026-12-19: "never from Elminster"). The status strip's
+    // FLIGHTS field is green while the feed answers, red while it does not.
+    //   FlightSource=internet     adsb.fi's open data (default); through Offline
+    //   FlightSource=receiver     a local ADS-B receiver at FlightReceiverUrl
+    //   FlightSource=off          none
+    //   FlightReceiverUrl=http://raspberrypi:8080/data/aircraft.json
+    //   FlightRadiusKm=40         the circle round the site that is kept
+    std::string flightSource;
+    std::string flightReceiverUrl;
+    double      flightRadiusKm = 40.0;
+
     // Phase 190.1: the TRANSITS tab. How many days ahead it searches
     // (up to 7: the elements are stale long before), and which
     // satellites, by NORAD catalog number, from the cached elements
@@ -1202,6 +1214,10 @@ private:
         cfg.timeServer  = rs("TimeServer", cfg.timeServer);
         cfg.offline     = (int)rf("Offline", cfg.offline) != 0 ? 1 : 0;
         if (cfg.timeServer.empty()) cfg.timeServer = "pool.ntp.org";
+        cfg.flightSource      = rs("FlightSource", "");
+        cfg.flightReceiverUrl = rs("FlightReceiverUrl", "");
+        cfg.flightRadiusKm    = rf("FlightRadiusKm", cfg.flightRadiusKm);
+        if (!(cfg.flightRadiusKm >= 1.0 && cfg.flightRadiusKm <= 400.0)) cfg.flightRadiusKm = 40.0;
         cfg.phemuSite   = rs("PhemuSite", cfg.phemuSite);
         if (cfg.phemuSite.empty()) cfg.phemuSite = "RadukCapture_8SE";
         cfg.transitDays       = rf("TransitDays", cfg.transitDays);

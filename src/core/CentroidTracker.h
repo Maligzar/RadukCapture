@@ -247,6 +247,17 @@ public:
     // the rate measured once at calibration. rig.ini LockFeedForward=0 is
     // the old behaviour.
     void SetFeedForward(bool on, double latDeg) { m_ffOn.store(on); m_ffLatDeg.store(latDeg); }
+    // 2026-12-19 (the owner): the mount's alt/az as the lock reads it is
+    // passed through this before the sky model's rates, the zenith lockout
+    // and the cos(alt) rescale use it: main.cpp gives the alt-az pointing
+    // model's correction, so with ALIGN no longer syncing the hand control
+    // the rates are worked out where the tube really points. Returns true
+    // when it changed the position. Called on the guide thread; it must not
+    // wait on anything the guide thread holds.
+    void SetPointingCorrector(std::function<bool(double&, double&)> f) {
+        std::lock_guard<std::mutex> lk(m_pcMx);
+        m_pointingCorrector = std::move(f);
+    }
     bool FeedForward() const          { return m_ffOn.load(); }
     // Phase 175.2: seconds the integral is held when the sky model's alt
     // rate changes sign (the gears take up their slack). Phase 175.3: above
@@ -342,6 +353,9 @@ public:
     static constexpr float GUIDE_KP_LOCKED  = 0.3f;
     static constexpr float GUIDE_KI         = 0.05f;  // 1/s^2
     static constexpr float GUIDE_MAX_CORR_AS = 30.0f; // "/s either way
+    // 2026-12-17: once LOCKED, a fast altitude axis's correction stays within this
+    // share of its rate either way (GuideLaw.h fastBandFrac).
+    static constexpr float GUIDE_ALT_FAST_BAND = 0.5f;
     GuideCalibration Calibration() const;
 
     // Only callable once IsDwellMet() is true
@@ -483,6 +497,9 @@ private:
     std::atomic<bool>            m_calPending{false};
     std::atomic<bool>            m_quickRecal{true};   // finding 11
     std::atomic<bool>            m_ffOn{false};         // phase 175.0: main.cpp turns it on with the latitude
+    std::mutex                   m_pcMx;                // 2026-12-19: guards m_pointingCorrector
+    std::function<bool(double&, double&)> m_pointingCorrector;
+    std::atomic<bool>            m_pcLogged{false};     // once per calibration, as m_ffLogged
     std::atomic<double>          m_ffLatDeg{0.0};
     float                        m_ffOffset[2] = { 0.0f, 0.0f };   // learned on top of the model, under m_mutex
     bool                         m_ffLogged = false;

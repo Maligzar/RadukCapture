@@ -82,6 +82,7 @@
 #include "net/APEXTelemetry.h"
 #include "net/PreviewStreamer.h"
 #include "net/LeobenClient.h"     // weather and sky from Leoben, on the home network
+#include "net/FlightClient.h"     // phase 204.0: aircraft near the site, direct (never Leoben)
 #include "core/SiteWeather.h"     // phase 165.2: the weather fetched here, or Leoben's
 #include "core/ValidationLog.h"   // phase 155.4: the night's evidence, as data
 #include "gui/Window.h"
@@ -2065,6 +2066,30 @@ static int RunApp(bool useEmulator) {
             },
             [](const std::string& s) { Log("%s\n", s.c_str()); });
     }
+    // Phase 204.0: live aircraft near the site, straight from this PC
+    // (the owner, 2026-12-19: "never from Elminster"). Red / green FLIGHTS
+    // on the status strip; nothing else waits on it.
+    raduk::net::FlightClient flights;
+    {
+        bool known = true;
+        raduk::net::FlightClient::Options o;
+        o.source      = raduk::net::ParseFlightSource(RigConfig::Get().flightSource, &known);
+        o.receiverUrl = RigConfig::Get().flightReceiverUrl;
+        o.siteSet     = RigConfig::Get().SiteIsSet();
+        o.latDeg      = RigConfig::Get().siteLatDeg;
+        o.lonDeg      = RigConfig::Get().siteLonDeg;
+        o.radiusKm    = RigConfig::Get().flightRadiusKm;
+        Log("[FLIGHTS] Source: %s%s, %.0f km round the site\n", raduk::net::FlightSourceText(o.source),
+            known ? "" : " (FlightSource in rig.ini not understood; using adsb.fi)", o.radiusKm);
+        using NR = raduk::net::FlightClient::NetResult;
+        // Through SatDesk::HttpGet, where the offline rule is kept (phase 151).
+        flights.Start(o, [](const std::string& host, const std::string& path, std::string& body) {
+                const std::wstring h(host.begin(), host.end()), q(path.begin(), path.end());
+                if (raduk::core::SatDesk::HttpGet(h.c_str(), q.c_str(), body)) return NR::Ok;
+                return raduk::core::SatDesk::LastSkippedOffline() ? NR::Offline : NR::Failed;
+            },
+            [](const std::string& s) { Log("%s\n", s.c_str()); });
+    }
     auto wxInternal = [&](int64_t now) { return wx::FromSky(skyWx.Get(), now); };
     auto wxLeoben = [&](int64_t now) {
         const auto ls = leoben.Get();
@@ -2400,8 +2425,8 @@ static int RunApp(bool useEmulator) {
     // it was stale and every GoTo went to the horizon.
     const bool alignedAtStart = mount && mount->IsConnected() && mount->IsAligned();
     if (alignedAtStart)
-        Log("[ALIGN] The mount was already aligned when the app started - an alignment from "
-            "before; if the mount or tube moved since, power-cycle it and run Quick Align\n");
+        Log("[ALIGN] The mount was already aligned when the app started (Quick Align on the hand "
+            "control before launch)\n");
     {
         auto& rig = raduk::core::RigConfig::Get();
         if (rig.showAlignHelper && mount && mount->IsConnected()
@@ -2599,7 +2624,7 @@ static int RunApp(bool useEmulator) {
     raduk::core::AltAzPointingModel altAzModel;
     raduk::core::TrackLearner trackLearn;   // 2026-12-06: points along a held lock
     std::mutex altAzMx;   // the solve worker queues points
-    struct AltAzPending { double raJ, decJ, mAlt, mAz; std::string src; };
+    struct AltAzPending { double raJ, decJ, mAlt, mAz; std::string src, target; };
     std::vector<AltAzPending> altAzQueue;
     const std::string altAzPath = raduk::core::Paths::Data() + "\\pointing_model.csv";
     auto altAzTrueNow = [](double raJ, double decJ, double& alt, double& az) {
@@ -2626,7 +2651,16 @@ static int RunApp(bool useEmulator) {
             }
             if (altAzModel.FromCsv(text) > 0) {
                 altAzModel.Fit();
-                Log("%s (loaded)\n", altAzModel.Summary().c_str());
+                // 2026-12-19: on probation. The owner Quick Aligns before
+                // launch, so "aligned at start" may be a fresh alignment
+                // after a power cycle; the first point of this launch tests
+                // these (AltAzPointingModel::CheckFrame).
+                const double nowS = (double)std::time(nullptr);
+                altAzModel.MarkLoaded(nowS);
+                Log("%s (loaded, newest %.1f h old; %s)\n", altAzModel.Summary().c_str(),
+                    altAzModel.NewestAgeHours(nowS),
+                    altAzModel.Confirmed() ? "applied; the first new point checks them"
+                                           : "not applied until a new point agrees with them");
             }
         } else if (GetFileAttributesA(altAzPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
             // Not aligned at start: re-aligned or power-cycled since, so the
@@ -2634,20 +2668,31 @@ static int RunApp(bool useEmulator) {
             altAzSave();   // writes an empty model
             Log("[POINT] model: the mount was not aligned at start - previous points dropped\n");
         }
+    } else {
+        Log("[POINT] model: off (rig.ini AltAzModel=0): each ALIGN syncs the hand control and replaces the "
+            "last sync; ALIGN points are still recorded in telemetry.db (align_point)\n");
     }
+    // 2026-12-19 (the owner): every ALIGN, solve and centred lock stamped in
+    // telemetry.db, with what the model made of it (TelemetryRecords.h
+    // AlignPointRow). Main thread or any; Emit only queues.
+    auto alignRow = [&](raduk::core::telemetry::AlignPointIn a) {
+        if (a.mode.empty()) a.mode = altAzModelOn ? "model" : "sync";
+        tel::Emit(tel::AlignPointRow(a, tel::UtcMsNow(), tel::SessionId()));
+    };
     // Capture where the mount says it is now, and queue the point; the
     // 500 ms tick fits it (Log and the file are main-thread only).
     // Phase 176.4: assigned below, once the maps' hooks are in scope; the
     // advice waits for the notification bar (it does not exist yet here).
     std::function<void(bool)> altAzPushToMapsLocked = [](bool) {};
     std::string altAzAdvice;
-    auto altAzQueuePoint = [&](double raJ, double decJ, const char* src) -> bool {
+    auto altAzQueuePoint = [&](double raJ, double decJ, const char* src,
+                               const std::string& target = std::string()) -> bool {
         if (!altAzModelOn || !mount || !mount->IsConnected()
             || !raduk::core::RigConfig::Get().SiteIsSet()) return false;
         double ma = 0, mz = 0;
         if (!mount->GetAltAz(ma, mz)) return false;
         std::lock_guard<std::mutex> lk(altAzMx);
-        altAzQueue.push_back({raJ, decJ, ma, mz, src});
+        altAzQueue.push_back({raJ, decJ, ma, mz, src, target});
         return true;
     };
     auto altAzDrain = [&]() {
@@ -2661,13 +2706,58 @@ static int RunApp(bool useEmulator) {
             const double sep = std::hypot(pt.tAlt - pt.mAlt,
                 raduk::core::AltAzPointingModel::Wrap180(pt.tAz - pt.mAz)
                     * std::cos(pt.tAlt * 3.14159265358979 / 180.0));
+            raduk::core::telemetry::AlignPointIn row;
+            row.target = p.target; row.kind = p.src;
+            row.raJ2000H = p.raJ; row.decJ2000 = p.decJ;
+            row.trueAlt = pt.tAlt; row.trueAz = pt.tAz; row.hcAlt = pt.mAlt; row.hcAz = pt.mAz;
+            {
+                // Phase 201's position, which a sync does not move: the
+                // frame a later model could be fitted in. Never waits on
+                // HOME's lock (this is the half-second tick).
+                std::unique_lock<std::mutex> hl(homeMx, std::try_to_lock);
+                double fa = 0, fz = 0;
+                if (hl.owns_lock() && pointDrift.Position(fa, fz)) {
+                    row.frame = pointDrift.FromCounts() ? "counts" : "hc";
+                    row.frameAlt = fa; row.frameAz = fz;
+                }
+            }
             // More than 10 degrees is a misidentified target, not pointing.
             if (sep > 10.0) {
                 Log("[POINT] model: %s point refused - %.1f deg from where the mount says it is\n",
                     p.src.c_str(), sep);
+                row.outcome = "refused";
+                row.detail = "over 10 deg from the mount's position: the wrong target";
+                alignRow(row);
                 continue;
             }
             std::lock_guard<std::mutex> lk(altAzMx);
+            // 2026-12-19: the first point of this launch tests the points
+            // loaded from the file. Agreeing, they stand and apply; not,
+            // they were measured in another alignment: archived, and the
+            // model starts again from this point.
+            double missDeg = 0;
+            const auto fr = altAzModel.CheckFrame(pt, missDeg);
+            bool restarted = false;
+            if (fr == raduk::core::AltAzPointingModel::Frame::Agrees) {
+                altAzModel.Confirm();
+                row.checkMissArcmin = missDeg * 60.0;
+                Log("[POINT] model: the loaded points agree with this %s point (%.1f' off what they predict) - kept and applied\n",
+                    p.src.c_str(), missDeg * 60.0);
+            } else if (fr == raduk::core::AltAzPointingModel::Frame::Disagrees) {
+                row.checkMissArcmin = missDeg * 60.0;
+                std::time_t tt = std::time(nullptr); std::tm lt{}; localtime_s(&lt, &tt);
+                char stamp[32]; std::strftime(stamp, sizeof stamp, "%Y%m%d_%H%M%S", &lt);
+                const std::string arch = raduk::core::Paths::Data() + "\\pointing_model_" + stamp + ".csv";
+                CopyFileA(altAzPath.c_str(), arch.c_str(), FALSE);
+                const size_t had = altAzModel.Points().size();
+                altAzModel.Clear();
+                restarted = true;
+                Log("[POINT] model: the %zu loaded points miss this %s point by %.2f deg (over %.1f): a different "
+                    "alignment. Kept in %s; the model starts again from this point\n",
+                    had, p.src.c_str(), missDeg, raduk::core::AltAzPointingModel::kFrameTolDeg, arch.c_str());
+                altAzAdvice = "Pointing model: the saved points did not fit this alignment, so it starts "
+                              "again from this point. The old points are kept beside it.";   // the next tick shows it
+            }
             // 176.6: a point within a degree of one already held replaces
             // it, so repeated locks on one planet do not stack up there.
             const bool replaced = altAzModel.AddMerging(pt, 1.0);
@@ -2675,11 +2765,17 @@ static int RunApp(bool useEmulator) {
             altAzModel.Fit();
             altAzSave();
             altAzPushToMapsLocked(true);   // 176.4; 176.6: shown for a minute
-            Log("[POINT] model: %s %s point, %.1f' off before\n", replaced ? "~ (replaced the one near it)" : "+",
-                p.src.c_str(), sep * 60.0);
+            Log("[POINT] model: %s %s point%s%s, %.1f' off before\n", replaced ? "~ (replaced the one near it)" : "+",
+                p.src.c_str(), p.target.empty() ? "" : " on ", p.target.c_str(), sep * 60.0);
             Log("%s\n", altAzModel.Summary().c_str());
             slog.Mount("Pointing model: %zu points, %d terms, rms %.1f'",
                        altAzModel.Points().size(), altAzModel.TermsUsed(), altAzModel.RmsArcmin());
+            row.outcome = restarted ? "restarted" : replaced ? "replaced" : "added";
+            row.modelPoints = (int)altAzModel.Points().size();
+            row.modelTerms = altAzModel.TermsUsed();
+            row.modelRmsArcmin = altAzModel.RmsArcmin();
+            if (!altAzModel.Limit().empty()) row.detail = "held back: " + altAzModel.Limit();
+            alignRow(row);
         }
     };
     // Phase 176.4: the model on the sky maps. Called with altAzMx held.
@@ -2716,8 +2812,18 @@ static int RunApp(bool useEmulator) {
                 ra = raJ / 15.0; dec = decJ;
             });
     }
+    // 2026-12-19 (the owner's yes): PLANET LOCK works out its base rates,
+    // zenith lockout and cos(alt) rescale where the tube really points.
+    // With the model on, ALIGN does not sync the hand control, so its own
+    // alt/az keeps Quick Align's error. Guide thread: altAzMx only, which no
+    // holder keeps while it waits on the tracker.
+    if (altAzModelOn)
+        tracker.SetPointingCorrector([&](double& alt, double& az) {
+            std::lock_guard<std::mutex> lk(altAzMx);
+            return altAzModel.CorrectedPosition(alt, az, 5.0);
+        });
     gotoPanel.SetSyncOverride([&](double ra, double dec, const char* src) {
-        return altAzQueuePoint(ra, dec, src);
+        return altAzQueuePoint(ra, dec, src, lastGoTo.valid ? lastGoTo.name : std::string());
     });
     gotoPanel.SetAltAzGoTo([&](double& ra, double& dec) -> bool {
         if (!altAzModelOn) return false;
@@ -4379,11 +4485,23 @@ static int RunApp(bool useEmulator) {
             if (tracker.Stage() != raduk::core::AcquisitionStage::Off) tracker.Reset();
             // Phase 176.2: with the alt-az model on, the align is a model
             // point and the hand control is not synced (see the model).
-            if (altAzQueuePoint(ra_h, dec_deg, "align")) {
+            if (altAzQueuePoint(ra_h, dec_deg, "align", name)) {
                 synced = true;
                 Log("[ALIGN] kept as a pointing-model point; the hand control is not synced (AltAzModel=1)\n");
-            } else
+            } else {
+                // 2026-12-19: a sync is stamped too, with where the hand
+                // control said it pointed just before it.
+                raduk::core::telemetry::AlignPointIn row;
+                row.target = name; row.kind = "align"; row.mode = "sync";
+                row.raJ2000H = ra_h; row.decJ2000 = dec_deg;
+                double ha = 0, hz = 0;
+                if (mount->GetAltAz(ha, hz)) { row.hcAlt = ha; row.hcAz = hz; }
+                if (raduk::core::RigConfig::Get().SiteIsSet()) altAzTrueNow(ra_h, dec_deg, row.trueAlt, row.trueAz);
                 synced = mount->SyncRADec(ra_h, dec_deg);
+                row.outcome = synced ? "synced" : "sync_refused";
+                if (altAzModelOn) row.detail = "the model could not take it (no site or no mount position), so the hand control was synced";
+                alignRow(row);
+            }
             if (synced) tracking = mount->SetTrackingMode(IMount::ALT_AZ);
             // 2026-11-21: an ACK the hand control would not read back is
             // "confirming", settled by the position poll; never REFUSED.
@@ -7344,7 +7462,7 @@ static int RunApp(bool useEmulator) {
         if (lastGoTo.valid) recordPointing("locked", lastGoTo.name, lastGoTo.raH, lastGoTo.decDeg);
         // Phase 176.2: and a point for the model. Only a named target the
         // GoTo went to; a lock on whatever was in the frame proves nothing.
-        if (lastGoTo.valid) altAzQueuePoint(lastGoTo.raH, lastGoTo.decDeg, "lock");
+        if (lastGoTo.valid) altAzQueuePoint(lastGoTo.raH, lastGoTo.decDeg, "lock", lastGoTo.name);
         slog.Mount("Acquisition: Locked (auto) - guiding active");
         notifBar.NotifyInfo(L"Planet locked - guiding active. [ROI] to crop.");
     });
@@ -7506,6 +7624,7 @@ static int RunApp(bool useEmulator) {
         std::string droppedSaid;
         double savedUnw = 1e18, savedAt = -1e18;
         bool dirty = false;
+        bool inferSaid = false;   // 199.2: the "waiting to work home out" line, once
     } homeWatch;
     // ── Phase 199.1: each step after alignment, to telemetry.db ──
     // One row per move (or HOME event), in the count's frame. Emit only
@@ -7601,6 +7720,7 @@ static int RunApp(bool useEmulator) {
         homeAfterSample();
         if (!homeKeeper.Dropped().empty() && homeKeeper.Dropped() != homeWatch.droppedSaid) {
             homeWatch.droppedSaid = homeKeeper.Dropped();
+            homeWatch.inferSaid = false;
             homeRow("home_dropped", homeWatch.droppedSaid, nullptr);
             slog.Mount("Home dropped: %s", homeWatch.droppedSaid.c_str());
             notifBar.NotifyWarn(L"Home dropped: " + raduk::core::ToWide(homeWatch.droppedSaid) +
@@ -7618,11 +7738,55 @@ static int RunApp(bool useEmulator) {
             homeRow("home_set", "where Quick Align left the mount", nullptr);
             slog.Mount("Home recorded at the Quick Align position");
             notifBar.NotifyInfo(L"Home recorded where Quick Align left the mount");
-        } else if (aligned && homeWatch.alignedPrev == 0 && !homeKeeper.HasHome()) {
-            Log("[HOME] the mount became aligned away from the Quick Align position (alt %.1f az %.1f), "
-                "so home was not recorded\n", s.zAlt, s.zAz);
-            notifBar.NotifyWarn(L"Aligned, but not where Quick Align starts, so home was not recorded. "
-                                L"Put the tube level and pointing north and press SET HOME.");
+        } else if (aligned && !homeKeeper.HasHome() && s.zOk) {
+            // Phase 199.2: aligned, but not watched at the Quick Align
+            // position (Quick Align before launch, then a slew; or home
+            // dropped). Home is where the hand control reads alt 0 az 0,
+            // put into the counts once their direction on each axis is
+            // measured (phase 201). Always doubted: HOME asks first.
+            using PDAxis = raduk::core::PointingDrift::Axis;
+            using PDRatio = raduk::core::PointingDrift::Ratio;
+            double rAz = 1.0, rAlt = 1.0;
+            bool ready = true;
+            if (enc) {
+                ready = pointDrift.AxisRatio(PDAxis::Az) == PDRatio::Sound &&
+                        pointDrift.AxisRatio(PDAxis::Alt) == PDRatio::Sound;
+                rAz = pointDrift.AxisRatioValue(PDAxis::Az);
+                rAlt = pointDrift.AxisRatioValue(PDAxis::Alt);
+                if (pointDrift.AxisRatio(PDAxis::Az) == PDRatio::NotDegrees ||
+                    pointDrift.AxisRatio(PDAxis::Alt) == PDRatio::NotDegrees) {
+                    if (!homeWatch.inferSaid) {
+                        homeWatch.inferSaid = true;
+                        Log("[HOME] home cannot be worked out: the motor counts are not degrees on this mount; "
+                            "press SET HOME with the tube level and pointing north\n");
+                        notifBar.NotifyWarn(L"Home could not be worked out from the hand control on this mount. "
+                                            L"Put the tube level and pointing north and press SET HOME.");
+                    }
+                    ready = false;
+                }
+            }
+            double hAz = 0, hAlt = 0;
+            if (ready && raduk::core::mounthome::InferHome(homeKeeper.UnwrappedAz(), homeKeeper.LastAlt(),
+                                                          s.zAlt, s.zAz, rAz, rAlt, hAz, hAlt)) {
+                homeKeeper.SetHomeAt(raduk::core::HomeKeeper::Source::Inferred, hAz, hAlt, true, 0.0, 0.0,
+                    "home was worked out from the hand control's reading, because Quick Align happened "
+                    "before the app was watching; a sync since Quick Align, or turns the mount made before "
+                    "the app started, would put it off");
+                homeWatch.dirty = true;
+                char d[200];
+                std::snprintf(d, sizeof d, "worked out from the hand control (alt %.2f az %.2f now): %.1f deg of "
+                              "azimuth and %.1f of altitude away", s.zAlt, s.zAz, hAz - homeKeeper.UnwrappedAz(),
+                              hAlt - homeKeeper.LastAlt());
+                homeRow("home_set", d, nullptr);
+                slog.Mount("Home worked out from the hand control");
+                notifBar.NotifyInfo(L"Home worked out from the hand control's reading. HOME will ask before its "
+                                    L"first move; if it stops off level and north, press SET HOME there.");
+            } else if (ready == false && !homeWatch.inferSaid && enc) {
+                homeWatch.inferSaid = true;
+                Log("[HOME] aligned away from the Quick Align position (hand control alt %.1f az %.1f): home will "
+                    "be worked out from the hand control once the mount has moved 2 degrees on each axis\n",
+                    s.zAlt, s.zAz);
+            }
         }
         homeWatch.alignedPrev = aligned ? 1 : 0;
         // Phase 201: the same round's readings, for where it points and drift.
@@ -7681,8 +7845,13 @@ static int RunApp(bool useEmulator) {
             zHome = homeKeeper.HomeZ(homeZAlt, homeZAz);
         }
         if (!has) {
-            notifBar.NotifyWarn(L"Home is not set. Run Quick Align on the hand control with the tube level and "
-                                L"pointing north (the app records it), or put it there and press SET HOME.");
+            if (mount->IsAligned())   // 199.2: it is worked out once the counts' direction is known
+                notifBar.NotifyWarn(L"Home is not set yet. It is worked out from the hand control once the mount "
+                                    L"has moved a couple of degrees on each axis, or put the tube level and "
+                                    L"pointing north and press SET HOME.");
+            else
+                notifBar.NotifyWarn(L"Home is not set. Run Quick Align on the hand control with the tube level and "
+                                    L"pointing north (the app records it), or put it there and press SET HOME.");
             return;
         }
         // The Sun: the turn home can sweep any bearing at the altitudes between
@@ -7711,9 +7880,9 @@ static int RunApp(bool useEmulator) {
             }
         }
         if (doubt) {
-            wchar_t msg[700];
-            swprintf(msg, 700,
-                L"The turn count may be a whole turn out: %hs.\n\n"
+            wchar_t msg[900];
+            swprintf(msg, 900,
+                L"Home may not be exactly right: %hs.\n\n"
                 L"HOME will turn the mount %.0f degrees in azimuth, back the way the count says it came. "
                 L"Watch the cables and press STOP if they tighten.\n\nGo home?",
                 doubtWhy.c_str(), std::fabs(azToGo));
@@ -14402,6 +14571,25 @@ static int RunApp(bool useEmulator) {
             controls.UpdateReadouts();
             mountCtrl.UpdateReadouts();
             altAzDrain();   // phase 176.2
+            // 2026-12-19: the model's state in MOUNT CONTROL, under Drift.
+            {
+                std::wstring line; bool amber = false;
+                if (!altAzModelOn) line = L"Model: off, ALIGN syncs HC";
+                else {
+                    std::lock_guard<std::mutex> lk(altAzMx);
+                    const size_t n = altAzModel.Points().size();
+                    wchar_t b[96];
+                    if (n == 0) std::swprintf(b, 96, L"Model: no points yet");
+                    else if (!altAzModel.Confirmed()) {
+                        std::swprintf(b, 96, L"Model: %zu old, unchecked", n);
+                        amber = true;
+                    } else
+                        std::swprintf(b, 96, L"Model: %zu pts, %d terms, %.1f'", n,
+                                      altAzModel.TermsUsed(), altAzModel.RmsArcmin());
+                    line = b;
+                }
+                mountCtrl.SetModelLine(line, amber);
+            }
             // 2026-12-06: a held, centred lock on a named target is a fresh
             // pointing measurement wherever the target has got to; one
             // every few degrees (core/TrackLearn.h). The stored position
@@ -14420,7 +14608,7 @@ static int RunApp(bool useEmulator) {
                 if (trackLearn.Due(held, ta, tz, nowS)) {
                     double ra = lastGoTo.raH, dec = lastGoTo.decDeg;
                     gotoPanel.LookupNow(lastGoTo.name, ra, dec);   // keeps the GoTo's if not found
-                    if (altAzQueuePoint(ra, dec, "track")) {
+                    if (altAzQueuePoint(ra, dec, "track", lastGoTo.name)) {
                         trackLearn.Took(ta, tz, nowS);
                         Log("[POINT] model: along the lock on %s, a point at alt %.1f az %.1f (%d from locks held tonight)\n",
                             lastGoTo.name.c_str(), ta, tz, trackLearn.Count());
@@ -14959,6 +15147,11 @@ static int RunApp(bool useEmulator) {
             }
                 stepWide();   // phase 157.0c: back to the profile's frame when it ends
 
+            {   // Phase 204.0: the FLIGHTS indicator
+                const auto fi = raduk::net::MakeFlightIndicator(flights.Get(), raduk::net::FlightClient::NowUnix());
+                statusBar.SetFlights(fi.text, fi.light == raduk::net::FlightLight::Green ? 1
+                                            : fi.light == raduk::net::FlightLight::Red ? 2 : 0);
+            }
             // Camera — always update (never blocks)
             statusBar.SetCameraStats(
                 stats.fps.load(),
@@ -16172,6 +16365,10 @@ static int RunApp(bool useEmulator) {
 
     // The recording was finished at the top of Cleanup (roadmap item 1);
     // the capture thread and the hardware go now.
+    // 2026-12-19: the lock's pointing corrector refers to the pointing model,
+    // a local of this function that goes before AppCore (and its guide
+    // thread) does.
+    tracker.SetPointingCorrector(nullptr);
     tracker.Reset();
     analyzer.Stop();
     statusBar.Release();
