@@ -9,9 +9,11 @@
 # the panel elsewhere, so VIEW:SIZE sizes the preview, not the window) the
 # band below the image comes up, then the
 # frame goes to 640x480 and back to the full sensor. The layout is logged
-# only when it changes ("[VIEW] layout dock-bottom 1262x...  inside"), so a
-# change of frame that keeps it logs nothing; `absent` holds it to that, and
-# to every box inside the preview ("clipped" otherwise). A gate: it checks
+# when it or the preview's size changes ("[VIEW] layout dock-bottom
+# 1262x1000 inside"); a notification bar under the strip takes 28 from the
+# preview while it shows, so the size may move, but the band must stay:
+# `absent` holds the mode to dock-bottom (no "overlay", no "dock-right")
+# and every box inside the preview ("clipped" otherwise). A gate: it checks
 # log lines, not pictures.
 #
 # Phase 207.0c, the owner: "be intent driven with the redesign. We have lots
@@ -39,10 +41,12 @@ absent 1   clipped
 shot   full
 press  640
 expect 15  -> 640x480
-absent 6   [VIEW] layout
+absent 6   [VIEW] layout overlay
+absent 1   [VIEW] layout dock-right
 shot   roi640
 press  FULL
-absent 6   [VIEW] layout
+absent 6   [VIEW] layout overlay
+absent 1   [VIEW] layout dock-right
 shot   fullagain
 # Every view toggle on, at the full frame, then at 640x480.
 press  RETICLE
@@ -62,7 +66,8 @@ shot   alltoggles
 press  640
 expect 15  -> 640x480
 absent 6   DOES NOT FIT
-absent 1   [VIEW] layout
+absent 1   [VIEW] layout overlay
+absent 1   [VIEW] layout dock-right
 shot   alltoggles640
 # The smallest common screen (1280x720 less the rail, panel and strip), everything still on.
 press  VIEW:SIZE 760x650
