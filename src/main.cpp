@@ -6770,6 +6770,21 @@ static int RunApp(bool useEmulator) {
             said = b;
             return true;
         };
+        // 2026-12-19: the owner's exposure and gain, saved at the press and
+        // put back when a run at the standard ends; and the standard's fit.
+        h.readExposure = [&](double& ms, int& gain) -> bool {
+            if (!cam.IsOpen()) return false;
+            ms   = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+            gain = (int)cam.GetControlValue(ControlId::Gain);
+            return ms > 0.0;
+        };
+        h.setExposure = [&](double ms, int gain) {
+            if (!cam.IsOpen()) return;
+            cam.SetGain(gain);
+            cam.SetExposure(ms);
+            controls.UpdateSlider(false, gain);
+            controls.UpdateSlider(true, (int)(ms * 1000.0));
+        };
         h.showAeState = [&](int st) {
             controls.SetAEState(st);
             controls.SetAEStatus(st == 2 ? L"AE: auto" : st == 1 ? L"AE: advisory" : L"AE: off");
@@ -13210,6 +13225,17 @@ static int RunApp(bool useEmulator) {
                 sharpWindow.SetFocusFigure(ff);
                 histWindow.SetFocusState(focusRef.State());   // phase 172 finding 3
             }
+            // 2026-12-19: the target's light, for autofocus's fit of the
+            // standard exposure and its clip check (AutofocusController).
+            if (cam.IsOpen()) {
+                raduk::profiles::LightNow ln;
+                ln.measured    = lastAnalysis.valid && lastAnalysis.targetFound;
+                ln.highlightDN = lastAnalysis.targetHighlightDN;
+                ln.clipPct     = lastAnalysis.targetClipPct;
+                ln.exposureMs  = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+                ln.gain        = (int)cam.GetControlValue(ControlId::Gain);
+                core.afCtl.NoteLight(ln);
+            }
             freshAnalysis = true;
         }
 
@@ -14583,6 +14609,12 @@ static int RunApp(bool useEmulator) {
                 ri.fading = std::chrono::steady_clock::now() - lastFadeAt < std::chrono::minutes(2);
                 ri.filled = lastAnalysis.valid && lastAnalysis.surfaceTracked;
                 ri.edgeOnlyOk = raduk::core::RigConfig::Get().autofocusFineStage;
+                {   // 2026-12-19: autofocus sets its own exposure for a target with a standard
+                    const auto& rigAf = raduk::core::RigConfig::Get();
+                    const TargetProfile* ap = profiles.Active();
+                    ri.afSetsExposure = ap && rigAf.autofocusExposure != "auto" &&
+                        raduk::profiles::FocusPresetFor(ap->name, ap->targetType, rigAf.focusPresets).known;
+                }
                 afReady = raduk::core::AutofocusReadiness(ri);
                 if (!ri.afRunning)
                     controls.SetAutofocusReady(afReady.ready,

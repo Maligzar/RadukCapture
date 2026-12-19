@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-71 constants across 43 checklist items.
+72 constants across 44 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -293,3 +293,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `leadSec` | `60.0` | `src/core/TransitDesk.h` | a minute is enough to slew, settle and let AE settle on the body before the lock |
+
+## Item 139: AUTO FOCUS puts your exposure back and focuses unclipped
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kFitCeilingDN` | `230.0` | `src/profiles/FocusPreset.h` | fitting Jupiter's standard from the frames on screen leaves the focusing disc unclipped |
