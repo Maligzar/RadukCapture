@@ -14,6 +14,7 @@ inline constexpr Row kRows[] = {
     {"176", "GoTo that is still right two hours later (pointing over time)", "Failed on the sky", true},
     {"175", "PLANET LOCK through the meridian (feed-forward sky rates)", "Failed on the sky", true},
     {"77", "AutoStakkert handoff", "Rig-tested", false},
+    {"205", "The rig model: what telemetry.db says about this scope, fitted ahead of time", "Emulator-tested", true},
     {"203", "Each SER's record kept after the file is deleted", "Emulator-tested", true},
     {"202", "Keep the planet on the crop through the meridian", "Emulator-tested", true},
     {"201", "Where the scope points from north and level, and drift since Quick Align", "Emulator-tested", true},
