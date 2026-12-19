@@ -578,6 +578,7 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         m_integAs[0] = m_integAs[1] = 0.0f;
         m_ffOffset[0] = m_ffOffset[1] = 0.0f;   // phase 175.0: a new calibration trusts the model again
         m_ffLogged = false;
+        m_pcLogged.store(false);   // 2026-12-19
         m_rateFold[0] = m_rateFold[1] = RateFoldState{};
         m_ratesValid = true;
     }
@@ -1060,7 +1061,18 @@ void CentroidTracker::Run() {
             std::chrono::duration_cast<std::chrono::seconds>(now - lastAltPoll).count() >= pollSec) {
             lastAltPoll = now;
             double alt = 0, az = 0;
-            if (s.mount->GetAltAz(alt, az)) { lastAltDeg = (float)alt; lastAzDeg = az; havePointing = true; }
+            if (s.mount->GetAltAz(alt, az)) {
+                // 2026-12-19: where the tube really points, by the pointing
+                // model, when main.cpp has one applied.
+                std::function<bool(double&, double&)> pc;
+                { std::lock_guard<std::mutex> lk(m_pcMx); pc = m_pointingCorrector; }
+                const double mAlt = alt, mAz = az;
+                if (pc && pc(alt, az) && !m_pcLogged.exchange(true)) {
+                    CoreLog("[GUIDE] position from the pointing model: alt %.2f az %.2f (the hand control says alt %.2f az %.2f)\n",
+                            alt, az, mAlt, mAz);
+                }
+                lastAltDeg = (float)alt; lastAzDeg = az; havePointing = true;
+            }
         }
 
         float dxPx = s.avgX - s.fw * 0.5f;

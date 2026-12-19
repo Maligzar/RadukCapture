@@ -1073,8 +1073,12 @@ line under Drift shows which: the points, terms and rms; `off`; or
 held back until the first ALIGN of the night agrees with them (within
 half a degree). If it does not, they belong to another Quick Align: they
 are kept as `data\pointing_model_<date>.csv` and the model starts again.
-The model corrects where a GoTo lands. It does not change how PLANET LOCK
-tracks once the planet is in the frame.
+PLANET LOCK works out its rates where the model says the tube really
+points (since 2026-12-19): with the model on, the hand control is not
+synced, so its own position keeps Quick Align's error, and high up the
+azimuth rate changes by more than a second of arc a second for each degree
+of altitude. The log says `[GUIDE] position from the pointing model` once
+per lock. Points on probation, or a correction over 5 degrees, are not used.
 
 **Near the meridian** (since 2026-12-06) the altitude rate falls through zero
 and the altitude gears float in their slack. While an axis turns slower than

@@ -2471,3 +2471,8 @@ the bench already showed, so the night only has to confirm it. The plan is
     `clipped at the standard ... instead` until the disc is clear or
     `still clipped ... focusing anyway`. REFINE's own verdict is item 82;
     this item only judges the exposure. Send the log.
+    per ALIGN with its offset and outcome. Once PLANET LOCK locks after
+    those two ALIGNs, the log has `[GUIDE] position from the pointing
+    model: alt .. az .. (the hand control says ...)`; note how far apart
+    the two are, and whether the lock holds high up (above 60 degrees)
+    better than it did on 2026-12-17.

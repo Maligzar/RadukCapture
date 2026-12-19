@@ -2811,6 +2811,16 @@ static int RunApp(bool useEmulator) {
                 ra = raJ / 15.0; dec = decJ;
             });
     }
+    // 2026-12-19 (the owner's yes): PLANET LOCK works out its base rates,
+    // zenith lockout and cos(alt) rescale where the tube really points.
+    // With the model on, ALIGN does not sync the hand control, so its own
+    // alt/az keeps Quick Align's error. Guide thread: altAzMx only, which no
+    // holder keeps while it waits on the tracker.
+    if (altAzModelOn)
+        tracker.SetPointingCorrector([&](double& alt, double& az) {
+            std::lock_guard<std::mutex> lk(altAzMx);
+            return altAzModel.CorrectedPosition(alt, az, 5.0);
+        });
     gotoPanel.SetSyncOverride([&](double ra, double dec, const char* src) {
         return altAzQueuePoint(ra, dec, src, lastGoTo.valid ? lastGoTo.name : std::string());
     });
@@ -16291,6 +16301,10 @@ static int RunApp(bool useEmulator) {
 
     // The recording was finished at the top of Cleanup (roadmap item 1);
     // the capture thread and the hardware go now.
+    // 2026-12-19: the lock's pointing corrector refers to the pointing model,
+    // a local of this function that goes before AppCore (and its guide
+    // thread) does.
+    tracker.SetPointingCorrector(nullptr);
     tracker.Reset();
     analyzer.Stop();
     statusBar.Release();
