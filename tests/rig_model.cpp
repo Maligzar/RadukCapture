@@ -334,7 +334,7 @@ static void TestRecordedNight() {
     for (const auto& b : m.bands) anyConfident = anyConfident || b.conf == rm::Confidence::Confident;
     for (const auto& f : m.focus) anyConfident = anyConfident || f.confident;
     Check(!anyConfident, "nothing is confident on one night");
-    Check(m.cooling.conf == rm::Confidence::OneNight && m.cooling.ratePerHour < 0.0, "the tube cooled that night",
+    Check(m.cooling.conf == rm::Confidence::OneNight && m.cooling.ratePerHour < 0.0, "the focuser probe cooled that night",
           F(m.cooling.ratePerHour));
     Check(m.pointing.arrivals == 17 && m.pointing.alignPoints == -1, "17 GoTo arrivals with a miss", std::to_string(m.pointing.arrivals));
 

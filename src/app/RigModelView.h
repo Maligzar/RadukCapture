@@ -110,9 +110,9 @@ inline LinesView BuildRigModelView(const RigModelState& s, raduk::core::TempUnit
 
     if (!m.focusDisagree.empty()) line("The targets disagree: no slope is usable.", T::Warn);
 
-    head("Tube cooling");
+    head("Focuser probe temperature (not the tube)");
     if (std::isfinite(m.cooling.ratePerHour)) {
-        snprintf(b, sizeof b, "%+.1f%s%s per hour over %zu night%s  -  %s",
+        snprintf(b, sizeof b, "The EAF probe falls %+.1f%s%s per hour over %zu night%s  -  %s",
                  raduk::core::TempDeltaIn(m.cooling.ratePerHour, u), RmDeg().c_str(), unit, m.cooling.nights.size(),
                  m.cooling.nights.size() == 1 ? "" : "s", conf(m.cooling.conf).c_str());
         line(b, toneOf(m.cooling.conf));
@@ -120,7 +120,7 @@ inline LinesView BuildRigModelView(const RigModelState& s, raduk::core::TempUnit
         line("No night with two hours of focuser readings yet.", T::Dim);
     }
     if (std::isfinite(m.stepsPerHour)) {
-        snprintf(b, sizeof b, "Focus walks about %.0f steps per hour as the tube cools.", m.stepsPerHour);
+        snprintf(b, sizeof b, "Focus walks about %.0f steps per hour at that rate.", m.stepsPerHour);
         line(b, T::Normal);
     }
 
