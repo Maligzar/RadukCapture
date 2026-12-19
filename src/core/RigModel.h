@@ -30,9 +30,10 @@
 //   4. FOCUSER PROBE COOLING. The EAF's own temperature probe (the
 //      `temperature` table, sensor "focuser", whole degrees) against hours
 //      into the session, per night, and the camera sensor's lead over it.
-//      MEASURED at the probe, which sits in the focuser housing: it is not
-//      the tube, the mirror or the air, and it falls mostly because the
-//      night air does. With a confident focus slope (focus is fitted
+//      MEASURED at the probe, which sits in the focuser housing. The rig
+//      has three real temperature sensors (the owner, 2026-12-19): the PC,
+//      the EAF and the camera. Nothing reads the tube, the mirror or the
+//      air; that the probe falls because the night air does is INFERRED. With a confident focus slope (focus is fitted
 //      against this same probe) it gives steps per hour: when a refocus
 //      will be due.
 //   5. GOTO ARRIVAL. Each arrival's miss, and whether the pointing model
@@ -626,9 +627,10 @@ inline std::string ReportMarkdown(const Model& m) {
     if (!m.focusDisagree.empty()) o += "\nThe targets disagree: " + m.focusDisagree + ".\n";
 
     o += "\n## 4. Focuser probe temperature\n\n";
-    o += "The EAF's own probe in the focuser housing (the temperature table's focuser sensor), measured, not the tube or the mirror. It falls mostly because the air does.\n\n";
+    o += "Measured by the EAF's own probe in the focuser housing (the temperature table's focuser sensor), one of the rig's three real temperature sensors with the PC and the camera. "
+         "It is not the tube, the mirror or the air: nothing reads those. That it falls because the night air does is inferred.\n\n";
     for (const auto& n : m.cooling.nights) {
-        snprintf(b, sizeof b, "- Night of %s: the probe fell %.1f C per hour over %.1f h (%d readings); the camera sensor ran %s C above it.\n",
+        snprintf(b, sizeof b, "- Night of %s: the EAF probe fell %.1f C per hour over %.1f h (%d readings); the camera sensor (measured) ran %s C above it.\n",
                  NightDate(n.night).c_str(), n.ratePerHour, n.hours, n.samples,
                  std::isfinite(n.cameraLead) ? Fmt("%.1f", n.cameraLead).c_str() : "?");
         o += b;
