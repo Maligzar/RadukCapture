@@ -134,6 +134,8 @@ $Tests = @(
     @{ Name = "telemetry"; Sources = @() }
     @{ Name = "pixel_samples"; Sources = @() }   # phase 196.2
     @{ Name = "ser_delete_view"; Sources = @() }   # phase 203.6
+    @{ Name = "rig_model"; Sources = @() }   # phase 205.0: the rig model from telemetry.db
+    @{ Name = "rig_model_view"; Sources = @() }   # phase 205.0: TOOLS > RIG MODEL
     @{ Name = "usb_telemetry"; Sources = @() }   # phase 197.0
     @{ Name = "screen_rotation"; Sources = @() }
     @{ Name = "problem_report"; Sources = @() }

@@ -39,6 +39,7 @@ public:
     void SetSelfTestCallback(std::function<void()> cb) { m_onSelfTest = std::move(cb); }
     void SetDeleteSersCallback(std::function<void()> cb) { m_onDeleteSers = std::move(cb); }   // phase 203.6
     void SetCollimateCallback(std::function<void()> cb) { m_onCollimate = std::move(cb); }     // phase 187.1
+    void SetRigModelCallback(std::function<void()> cb) { m_onRigModel = std::move(cb); }       // phase 205.0
     // The file a tool starts with (e.g. the focus history), if any.
     void SetDefaultFile(int tool, const std::string& path) {
         if (tool >= 0 && tool < kTools) m_default[tool] = path;
@@ -53,7 +54,7 @@ public:
 
 private:
     enum { kTools = 5 };
-    enum { ID_TOOL = 100, ID_FILE, ID_BROWSE, ID_OPTS, ID_RUN, ID_OUT, ID_HINT, ID_SELFTEST, ID_DELSERS, ID_COLLIMATE };
+    enum { ID_TOOL = 100, ID_FILE, ID_BROWSE, ID_OPTS, ID_RUN, ID_OUT, ID_HINT, ID_SELFTEST, ID_DELSERS, ID_COLLIMATE, ID_RIGMODEL };
     static constexpr UINT WM_TOOL_DONE = WM_APP + 41;
 
     struct ToolDef {
@@ -119,10 +120,11 @@ private:
         m_selfTest = flat::Button(m_hwnd, L"SKY SELF-TEST\u2026", 0, 0, 10, 10, ID_SELFTEST);   // phase 195.0
         m_delSers  = flat::Button(m_hwnd, L"DELETE SERS\u2026", 0, 0, 10, 10, ID_DELSERS);      // phase 203.6
         m_collimate = flat::Button(m_hwnd, L"COLLIMATE\u2026", 0, 0, 10, 10, ID_COLLIMATE);     // phase 187.1
+        m_rigModel  = flat::Button(m_hwnd, L"RIG MODEL\u2026", 0, 0, 10, 10, ID_RIGMODEL);       // phase 205.0
         m_out    = mk(L"EDIT", L"", WS_BORDER | WS_VSCROLL | WS_HSCROLL | ES_MULTILINE |
                       ES_READONLY | ES_AUTOVSCROLL | ES_AUTOHSCROLL, ID_OUT);
         SendMessageW(m_out, WM_SETFONT, (WPARAM)m_mono, TRUE);
-        for (HWND h : {m_tool, m_file, m_opts, m_out, m_browse, m_run, m_selfTest, m_delSers, m_collimate}) {
+        for (HWND h : {m_tool, m_file, m_opts, m_out, m_browse, m_run, m_selfTest, m_delSers, m_collimate, m_rigModel}) {
             flat::Prepare(h);
             SendMessageW(h, WM_SETFONT, (WPARAM)(h == m_out ? m_mono : ui), TRUE);
         }
@@ -138,6 +140,7 @@ private:
         m_tips.Add(m_selfTest, "tools.selftest");
         m_tips.Add(m_delSers, "tools.deletesers");
         m_tips.Add(m_collimate, "tools.collimate");
+        m_tips.Add(m_rigModel, "tools.rigmodel");
         Layout();
     }
 
@@ -150,7 +153,8 @@ private:
         MoveWindow(m_selfTest, W - m - sw, y, sw, rowH, TRUE); y += rowH + 6;
         MoveWindow(m_hint, m, y, W - 3 * m - sw, 64, TRUE);
         MoveWindow(m_delSers, W - m - sw, y, sw, rowH, TRUE); y += rowH + 6;   // phase 203.6
-        MoveWindow(m_collimate, W - m - sw, y, sw, rowH, TRUE); y += 38;      // phase 187.1
+        MoveWindow(m_collimate, W - m - sw, y, sw, rowH, TRUE); y += rowH + 6;   // phase 187.1
+        MoveWindow(m_rigModel, W - m - sw, y, sw, rowH, TRUE); y += 38;       // phase 205.0
         MoveWindow(m_file, m, y, W - 3 * m - bw, rowH, TRUE);
         MoveWindow(m_browse, W - m - bw, y, bw, rowH, TRUE); y += rowH + 6;
         MoveWindow(m_opts, m, y, W - 3 * m - bw, rowH, TRUE);
@@ -268,6 +272,7 @@ private:
             case ID_SELFTEST: if (self->m_onSelfTest) self->m_onSelfTest(); return 0;
             case ID_DELSERS: if (self->m_onDeleteSers) self->m_onDeleteSers(); return 0;
             case ID_COLLIMATE: if (self->m_onCollimate) self->m_onCollimate(); return 0;
+            case ID_RIGMODEL: if (self->m_onRigModel) self->m_onRigModel(); return 0;
             }
             break;
         case WM_TOOL_DONE: self->Done(reinterpret_cast<std::string*>(lp)); return 0;
@@ -278,7 +283,7 @@ private:
 
     Tooltips m_tips;   // phase 181.2
     HWND  m_hwnd = nullptr, m_tool = nullptr, m_hint = nullptr, m_file = nullptr,
-          m_browse = nullptr, m_opts = nullptr, m_run = nullptr, m_out = nullptr, m_selfTest = nullptr, m_delSers = nullptr, m_collimate = nullptr;
+          m_browse = nullptr, m_opts = nullptr, m_run = nullptr, m_out = nullptr, m_selfTest = nullptr, m_delSers = nullptr, m_collimate = nullptr, m_rigModel = nullptr;
     HFONT m_mono = nullptr;
     int   m_cur = 0;
     bool  m_busy = false;
@@ -287,6 +292,7 @@ private:
     std::function<void()> m_onSelfTest;
     std::function<void()> m_onDeleteSers;
     std::function<void()> m_onCollimate;
+    std::function<void()> m_onRigModel;
 };
 
 } // namespace raduk::gui
