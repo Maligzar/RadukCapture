@@ -1,0 +1,133 @@
+database: D:\RadukCapture\telemetry\telemetry.db 1186848 KB
+schema version: 7
+hardware sessions: 73
+
+== rows per table (hardware sessions where the table has session_id)
+  confirmation            0
+  drop_ledger           403
+  eaf_move             1654 nights=3 2026-12-05..2026-12-17
+  env_sample           2736 nights=1 2026-12-17..2026-12-17
+  focus_decision         27 nights=2 2026-12-11..2026-12-17
+  focus_followup         39 nights=4 2026-11-23..2026-12-17
+  focus_point            15 nights=2 2026-12-11..2026-12-17
+  focus_sweep            39 nights=4 2026-11-23..2026-12-17
+  frame            11078280 nights=0 ?..?
+  import_source         140
+  lock_event            740 nights=3 2026-12-05..2026-12-17
+  meta                    1
+  mount_cmd          592531 nights=3 2026-12-05..2026-12-17
+  mount_move            856 nights=2 2026-12-11..2026-12-17
+  pointing              159 nights=3 2026-12-05..2026-12-17
+  report                  1 nights=0 ?..?
+  run                   524
+  run_tag                 0 nights=0 ?..?
+  runs_baseline          38 nights=3 2026-12-05..2026-12-17
+  sample                768
+  seeing                 46 nights=5 2026-11-21..2026-12-17
+  selftest                0 nights=0 ?..?
+  ser_record             69
+  session                73
+  sky_night               2
+  stack                   0 nights=0 ?..?
+  temperature          5380 nights=3 2026-12-05..2026-12-17
+  track_sample        73629 nights=3 2026-12-05..2026-12-17
+  usb_device             80 nights=3 2026-12-05..2026-12-17
+  usb_event              14 nights=3 2026-12-05..2026-12-17
+
+== focus: successful sweeps per night, temperature span inside the night
+   2026-11-23 Saturn 181988 ok 20.0
+   2026-11-23 Saturn 170923 no 19.0
+   2026-11-23 Saturn 180175 no 16.0
+   2026-11-23 Uranus 181999 no 14.0
+   2026-11-23 Saturn 177750 no 14.0
+   2026-11-23 Jupiter 171703 ok 15.0
+   2026-11-23 Jupiter 177823 no 15.0
+   2026-12-05 Saturn 166312 ok 19.0
+   2026-12-05 Saturn 172310 no 22.0
+   2026-12-05 Saturn 182990 no 13.0
+   2026-12-05 Saturn 182876 no 11.0
+   2026-12-05 Jupiter 174459 no 9.0
+   2026-12-11 Saturn 153994 ok 17.0
+   2026-12-11 Saturn 154024 no 17.0
+   2026-12-11 Saturn 149425 ok 13.0
+   2026-12-11 Jupiter 152649 ok 10.0
+   2026-12-11 Jupiter 152649 ok 10.0
+   2026-12-11 Jupiter 152649 ok 10.0
+   2026-12-11 Jupiter 152689 ok 10.0
+   2026-12-11 Jupiter 152689 ok 10.0
+   2026-12-11 Jupiter 152689 ok 9.0
+   2026-12-11 Jupiter 152689 ok 9.0
+   2026-12-17 Uranus 154675 no 15.0
+   2026-12-17 Jupiter 153908 no 12.0
+   2026-12-17 Jupiter 153908 ok 12.0
+   2026-12-17 Jupiter 153908 ok 12.0
+   2026-12-17 Jupiter 153908 ok 13.0
+   2026-12-17 Jupiter 153908 ok 13.0
+   2026-12-17 Jupiter 153908 ok 13.0
+   2026-12-17 Jupiter 153908 ok 13.0
+   2026-12-17 Jupiter 153908 ok 13.0
+   2026-12-17 Jupiter 153918 ok 12.0
+   2026-12-17 Jupiter 153918 ok 11.0
+   2026-12-17 Jupiter 153918 ok 11.0
+   2026-12-17 Jupiter 153918 ok 11.0
+   2026-12-17 Jupiter 153918 ok 10.0
+   2026-12-17 Jupiter 153918 ok 10.0
+   2026-12-17 Jupiter 153918 ok 10.0
+   2026-12-17 Jupiter 153918 ok 10.0
+
+== tracking: locked samples by night, altitude band, side (E az<180, W az>=180)
+   2026-12-05 10 E n=   371 median=3.58" p90=9.98"
+   2026-12-05 20 E n=   274 median=1.60" p90=3.64"
+   2026-12-05 20 W n=   219 median=1.75" p90=10.20"
+   2026-12-05 30 E n=  2668 median=1.48" p90=3.35"
+   2026-12-05 30 W n=  2641 median=1.36" p90=2.69"
+   2026-12-05 40 E n=  3167 median=1.58" p90=4.28"
+   2026-12-05 40 W n=  3505 median=1.29" p90=2.51"
+   2026-12-05 50 E n=  3463 median=1.85" p90=6.27"
+   2026-12-05 50 W n=    84 median=3.32" p90=10.93"
+   2026-12-05 60 E n=  4410 median=1.66" p90=5.18"
+   2026-12-05 70 W n=    17 median=13.56" p90=25.17"
+   2026-12-11 10 E n=   520 median=1.88" p90=4.31"
+   2026-12-11 20 E n=  1199 median=1.84" p90=3.85"
+   2026-12-11 30 E n=  2022 median=1.89" p90=5.00"
+   2026-12-11 30 W n=  1160 median=1.34" p90=2.55"
+   2026-12-11 40 E n=  2961 median=1.49" p90=3.10"
+   2026-12-11 40 W n=  2207 median=1.29" p90=2.45"
+   2026-12-11 50 E n=  8624 median=1.83" p90=4.46"
+   2026-12-11 50 W n=   831 median=3.08" p90=7.56"
+   2026-12-11 60 E n=  5611 median=1.69" p90=3.80"
+   2026-12-11 60 W n=   191 median=4.82" p90=10.92"
+   2026-12-17 20 E n=   497 median=1.92" p90=3.89"
+   2026-12-17 30 E n=  2703 median=2.02" p90=3.99"
+   2026-12-17 40 E n=  2858 median=1.78" p90=3.73"
+   2026-12-17 50 E n=  3169 median=1.61" p90=3.36"
+   2026-12-17 50 W n=   397 median=5.46" p90=33.31"
+   2026-12-17 60 E n=  7738 median=1.83" p90=4.13"
+   2026-12-17 60 W n=  3926 median=2.67" p90=8.55"
+   2026-12-17 70 E n=  4777 median=2.70" p90=11.35"
+
+== lock losses by night
+   2026-12-05 abandoned 23
+   2026-12-05 lost 41
+   2026-12-11 abandoned 4
+   2026-12-11 lost 23
+   2026-12-17 abandoned 10
+   2026-12-17 lost 6
+
+== export to D:\RadukCapture\reports\rigmodel-2026-12-19
+  session                73 rows
+  track_sample        73629 rows
+  lock_event            740 rows
+  focus_sweep            39 rows
+  focus_followup         39 rows
+  focus_decision         27 rows
+  runs_baseline          38 rows
+  run                   524 rows
+  temperature          5380 rows
+  env_sample           2736 rows
+  seeing                 46 rows
+  mount_move            856 rows
+  pointing              159 rows
+  eaf_move             1654 rows
+  align_point      (no such table)
+done; nothing was written to the database
