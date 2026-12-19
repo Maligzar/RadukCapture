@@ -303,4 +303,4 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
-| `enum class Change { None, Gained, Lost };` |  | `src/core/AlignmentFilter.h` | three answers in a row tell a real loss from a misread on this rig |
+| `kLossVotes` | `3` | `src/core/AlignmentFilter.h` | three answers in a row tell a real loss from a misread on this rig |

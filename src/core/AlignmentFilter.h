@@ -38,7 +38,8 @@ inline bool ParseAlignedReply(const char* r, int len, bool& aligned) {
 
 class AlignmentFilter {
 public:
-    static constexpr int kLossVotes = 3;   // UNVERIFIED(item 134): three answers in a row tell a real loss from a misread on this rig
+    // UNVERIFIED(item 134): three answers in a row tell a real loss from a misread on this rig
+    static constexpr int kLossVotes = 3;
     enum class Change { None, Gained, Lost };
 
     // The first answer after connecting: taken as it is.
