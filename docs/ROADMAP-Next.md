@@ -2888,6 +2888,24 @@ this round:
 
 ## Tech debt
 
+- **Prune telemetry.db after archive** (the owner, 2026-12-19: "we also
+  need a phase to prune the databases when they are too big. So post
+  archive we can prune. This is a later phase ... it could be years
+  before we have to prune"). Not built, on purpose. Phase 206.0 (DB on
+  the rail, PR #425) shows the sizes and warns past `WarnGb` (25 GB by
+  default); that warning is this item's trigger. When it is picked up,
+  the shape the owner asked for: prune only data whose SER is archived
+  (or whose SER record and stack are kept, as `SerDeleteGuard.h` already
+  decides for a delete), and only when a checked backup from the DB
+  window is newer than the prune, so nothing pruned exists nowhere.
+  Prune the bulk first (the pixel samples beside the database, then
+  per-frame rows older than a cutoff), keep per-run and per-session
+  summaries, record what was pruned in the database itself, then
+  `VACUUM` with nothing recording. Show what a prune would free before
+  it runs and prune only on his confirmation, like DELETE SERS.
+  Measure first: which tables hold the bytes, once telemetry.db is
+  large enough to matter (it was 1.2 GB with 73 sessions on 2026-12-19).
+
 - **`autofocus_saturn` is too slow for a 10-minute limit** (raised
   2026-12-13: about 20 minutes on StarMachine). #353, merged the same
   day, runs its 22 runs at once (86 s against 16 min 31 s on a Linux
