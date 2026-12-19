@@ -84,6 +84,21 @@ int main() {
               "a filled frame still needs the mount tracking");
     }
 
+    {
+        // 2026-12-19: autofocus sets its own exposure (a standard, fitted
+        // and checked for clipping), so the light at the owner's figures
+        // is not held against the button. Uranus at 40 ms, 2026-12-17.
+        AfReadyIn in = Good();
+        in.clipPct = 12; in.peakDN = 255; in.afSetsExposure = true;
+        Check(AutofocusReadiness(in).ready, "AF sets the exposure: a clipped target is not held against it");
+        in.clipPct = 0; in.peakDN = 10;
+        Check(AutofocusReadiness(in).ready, "AF sets the exposure: a faint target is not held against it");
+        in.cx = 2; in.peakDN = 120;
+        Check(AutofocusReadiness(in).why.find("edge") != std::string::npos, "the other checks still apply");
+        in = Good(); in.clipPct = 12;
+        Check(!AutofocusReadiness(in).ready, "without a standard: clipped is still NOT NOW");
+    }
+
     printf("\n%s\n", g_fail == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED");
     return g_fail == 0 ? 0 : 1;
 }

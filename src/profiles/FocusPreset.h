@@ -45,6 +45,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -157,6 +158,79 @@ inline FocusPreset FocusPresetFor(const std::string& name, const std::string& ta
         }
     }
     return p;
+}
+
+// ── 2026-12-19: the standard fitted to tonight's light ─────────
+// On 2026-12-17 (REPORT 20261218_061347) Jupiter's runs were at 2 ms,
+// gain 300, with the disc's peak at 200 of 255. AUTO FOCUS set the
+// standard 5 ms at the same gain, 2.5 times the light: about 500, far
+// past clipping. The owner: autofocus "is still causing auto exposure to
+// blow out the exposures". A published standard is for someone else's
+// sky, scope and camera; the frames on screen are this rig's.
+//
+// So before the standard goes on, the target's highlight at the exposure
+// and gain in use now predicts its highlight at the standard (signal is
+// linear in exposure, and gain is in ZWO's 0.1 dB, a factor of
+// 10^(dGain/200)). A prediction past kFitCeilingDN shortens the standard
+// until it lands at kFitAimDN; gain is not touched. A standard that fits
+// is used as it is: this only ever lowers the light, never raises it.
+// When the target is clipped now, its real highlight is unknown, nothing
+// can be predicted, and the check after the standard is on decides
+// (app/AutofocusController.h).
+// UNVERIFIED(item 136): fitting Jupiter's standard from the frames on screen leaves the focusing disc unclipped
+inline constexpr double kFitCeilingDN = 230.0;   // 90% of full scale
+inline constexpr double kFitAimDN     = 180.0;   // 70%: room for seeing's bright moments
+inline constexpr double kFitClipPct   = 1.0;     // as AfReadiness.h's kAfMaxClipPct
+inline constexpr double kFitMinMs     = 0.05;    // a floor no camera here goes under
+
+struct LightNow {
+    bool   measured = false;    // a target found in a recent frame
+    double highlightDN = 0.0;   // its highlight, 0-255
+    double clipPct = 0.0;       // share of its pixels clipped
+    double exposureMs = 0.0;    // the camera's exposure for that frame
+    int    gain = 0;
+};
+
+struct FittedExposure {
+    double exposureMs = 0.0;
+    int    gain = 0;
+    bool   lowered = false;
+    double predictedDN = -1.0;  // at the standard; -1 when it could not be predicted
+    std::string note;           // what was decided, for the log
+};
+
+// The highlight `light` predicts at (ms, gain); -1 when it cannot.
+inline double PredictHighlight(const LightNow& light, double ms, int gain) {
+    if (!light.measured || !(light.exposureMs > 0) || !(light.highlightDN > 0) || !(ms > 0)) return -1.0;
+    if (light.clipPct > kFitClipPct || light.highlightDN >= 250.0) return -1.0;   // the true peak is hidden
+    return light.highlightDN * (ms / light.exposureMs) * std::pow(10.0, (gain - light.gain) / 200.0);
+}
+
+inline FittedExposure FitToLight(double ms, int gain, const LightNow& light) {
+    FittedExposure f;
+    f.exposureMs = ms;
+    f.gain = gain;
+    char b[240];
+    if (!light.measured) { f.note = "no target measured before it: checked once it is on"; return f; }
+    f.predictedDN = PredictHighlight(light, ms, gain);
+    if (f.predictedDN < 0) {
+        std::snprintf(b, sizeof b, "the target is clipped now (%.0f%% at %.3g ms, gain %d): checked once it is on",
+                      light.clipPct, light.exposureMs, light.gain);
+        f.note = b;
+        return f;
+    }
+    if (f.predictedDN <= kFitCeilingDN) {
+        std::snprintf(b, sizeof b, "fits: peak about %.0f of 255 predicted from %.0f at %.3g ms, gain %d",
+                      f.predictedDN, light.highlightDN, light.exposureMs, light.gain);
+        f.note = b;
+        return f;
+    }
+    f.exposureMs = (std::max)(kFitMinMs, ms * kFitAimDN / f.predictedDN);
+    f.lowered = true;
+    std::snprintf(b, sizeof b, "would clip (peak about %.0f of 255, from %.0f at %.3g ms, gain %d): %.3g ms instead",
+                  f.predictedDN, light.highlightDN, light.exposureMs, light.gain, f.exposureMs);
+    f.note = b;
+    return f;
 }
 
 }  // namespace raduk::profiles

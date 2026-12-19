@@ -1949,6 +1949,23 @@ and goes back to how it was afterwards. A deep-sky object or a target
 with no standard figure still settles auto-exposure first, as before.
 Not yet sky tested (clear-night item 96).
 
+**Your exposure comes back, and the standard never clips.** (2026-12-19,
+after the 2026-12-17 night, when Jupiter's standard 5 ms was two and a
+half times the light of the 2 ms you were recording at and stayed on
+afterwards.) When autofocus ends, however it ends (done, refused,
+aborted or stopped), your own exposure and gain go back on the camera and
+the log says `[AF] exposure and gain put back as before autofocus`.
+Before the standard goes on, the planet's brightness in the frames on
+screen predicts how bright it will be at the standard; if that would be
+over about 90% of full scale, the standard is shortened to land near 70%
+(gain is not touched, and a standard is never lengthened). When the
+planet is clipped already, nothing can be predicted, so the standard goes
+on and is checked a moment later: a clipped disc halves the exposure and
+looks again, up to three times, before focus starts. Because autofocus
+sets the exposure itself, the button no longer asks for a second press
+just because the planet is clipped or faint at your own settings.
+Not yet sky tested (clear-night item 136).
+
 **On a star.** Load the Star profile and centre a bright star,
 magnitude 1 to 2. AUTO FOCUS sets 1 ms at gain 150, which keeps the
 star's core from clipping, and the final fine pass measures how small the
