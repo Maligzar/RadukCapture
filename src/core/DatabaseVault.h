@@ -83,9 +83,9 @@ inline Settings LoadSettings(const IniGet& get) {
     const std::string w = get("WarnGb");
     if (!w.empty()) { const double v = std::atof(w.c_str()); if (v > 0) s.warnGb = v; }
     const long long k = ParseLL(get("Keep"), kDefaultKeep);
-    s.keep = k < 0 ? kDefaultKeep : (int)std::min<long long>(k, 1000);
+    s.keep = k < 0 ? kDefaultKeep : (int)(std::min<long long>)(k, 1000);
     const long long e = ParseLL(get("AutoEveryHours"), kDefaultEveryH);
-    s.everyHours = e < 1 ? kDefaultEveryH : (int)std::min<long long>(e, 24 * 365);
+    s.everyHours = e < 1 ? kDefaultEveryH : (int)(std::min<long long>)(e, 24 * 365);
     s.lastOkMs   = ParseLL(get("LastBackupUtcMs"), 0);
     s.lastBytes  = ParseLL(get("LastBackupBytes"), 0);
     s.lastFile   = get("LastBackupFile");
@@ -336,7 +336,7 @@ inline Result RunBackup(const Io& io, const Request& rq, const std::atomic<bool>
     stage(Stage::Checking);
     const long long dbBytes = io.fileSize(rq.database);
     if (dbBytes < 0) return fail("there is no telemetry.db yet at " + rq.database);
-    const long long walBytes = std::max(0LL, io.fileSize(rq.database + "-wal"));
+    const long long walBytes = (std::max)(0LL, io.fileSize(rq.database + "-wal"));
     const long long srcBytes = dbBytes + walBytes;
     if (rq.destination.empty()) return fail("choose a destination first (DESTINATION...)");
     std::string why;
