@@ -63,6 +63,8 @@ Not done on purpose: picking single SERs in the list (the list is every cleared 
 
 The first real night (2026-12-17, 63 SERs on E:, 58 checked) flagged 53 as golden candidates. Nearly every flag was seeing: one or two blocks at 8 to 12 times their noise, and at most about 17 times across 5 blocks. Over about 50,000 frames of 64 blocks each, a tail that far out is ordinary. The three the owner kept for a look were 27, 44 to 59, and 69 times. So `ser_events.CANDIDATE_Z` (20) is the bar: a SER becomes a candidate only for a flash or an event at that strength or more (`worth_keeping`). Z (8) still finds events, `ser_events.py <file>` still lists them all, and the SER's `scanned` tag counts the ones below the bar. SERs already checked are not read again and keep their marks.
 
+The same night, 11 of the app's own records pointed at E:\Captures_E\Jupiter after the owner had moved those SERs into the 640 and 3840 folders. A scan found the files but kept the app's record, old path and all, so the clips step, the golden check and the delete list passed over 124.6 GB without a word. Now a scan that finds an app-recorded SER at a new path, with nothing left at the old one, moves the record to it and keeps the app's data (`upsert`, "moved: path updated"), and `--keep-clips` counts any SER not at its recorded path.
+
 ## Left out, on purpose
 
 - Detail in arcseconds and jet-stream speed: no source in the observation record yet.
