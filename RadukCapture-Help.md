@@ -2788,6 +2788,55 @@ beside the source asks the app for a fresh reading.
 
 ---
 
+## Flights overhead
+
+Phase 204, first stage. RadukCapture fetches the live
+aircraft near your site itself, straight from the capture PC and never
+through Elminster, so that a plane crossing the field can be known for a
+flight. This first stage brings the data in and shows whether it is
+arriving; drawing the aircraft on the sky map, labelling one in the frame,
+tagging recordings and warning before a crossing are the later stages
+([`docs/Phase204-Plan-Flights-Overhead.md`](docs/Phase204-Plan-Flights-Overhead.md)).
+
+**The indicator.** The status strip across the top of the main view has a
+`FLIGHTS` field:
+
+| Shows | Means |
+|---|---|
+| `FLIGHTS 6` in green | The feed is answering. 6 aircraft are in the air within the circle round the site. `FLIGHTS 0` in green is an empty sky, not a fault. |
+| `FLIGHTS DOWN` in red | No good reply for over 30 seconds, or none yet. Hover for the reason; the log says it too, once each time it changes, for example `[FLIGHTS] Flights: down - adsb.fi: offline: the internet is not being asked.` |
+| `FLIGHTS OFF` in grey | `FlightSource=off` in `rig.ini`. |
+
+Down is fine: nothing else waits on it, and capture, focus and tracking
+carry on as before.
+
+**Where the data comes from.** Not the FAA: aircraft broadcast their own
+position (ADS-B), and volunteer receivers pool what they hear. Leoben
+reads the same kind of pool (adsb.lol); RadukCapture asks
+[adsb.fi](https://adsb.fi)'s open data directly, because adsb.lol now
+limits a client without a key to 500 requests a day, which a 5-second poll
+would use up in 42 minutes. adsb.fi asks for credit and allows personal,
+non-commercial use only. If a receiver is ever added on the home network
+(an RTL-SDR stick with readsb or tar1090), `FlightSource=receiver` reads it
+instead, with no internet at all.
+
+- **It needs a site in `rig.ini`.** The site is sent rounded to 0.01
+  degree, about a kilometre, and the circle is trimmed back to the exact
+  site when the reply comes in.
+- **It goes through the offline switch.** With `Offline=1` nothing is asked
+  of the internet and the field is red.
+- **Timing.** Every 5 seconds while the feed answers, every 15 while it does
+  not. adsb.fi allows one request a second.
+- **What is kept.** Each aircraft's identity (flight, registration, type),
+  position, altitude, speed, track and climb rate. A position older than a
+  minute is dropped as the wrong place.
+
+| `rig.ini` | Default | Means |
+|---|---|---|
+| `FlightSource` | `internet` | `internet` (adsb.fi), `receiver` or `off` |
+| `FlightReceiverUrl` | empty | `http://host:port/path` of a local receiver's `aircraft.json`, for `FlightSource=receiver`, for example `http://raspberrypi:8080/data/aircraft.json` |
+| `FlightRadiusKm` | `40` | The circle round the site that is kept, 1 to 400 km |
+
 ## Hardware Reference
 
 | Device | Model | Connection |
@@ -4086,6 +4135,7 @@ are drawn rather than made of controls.
 - `status.drops` **DROPS**: frames lost because the disk or the buffer could not keep up. It should stay at 0 while recording. More: Frames dropping (LOST > 0)
 - `status.format` **Format**: the frame size and bit depth being captured. More: Getting the field back (capture format)
 - `status.mount` **Mount**: where the mount says it points, and whether it is tracking. More: TELESCOPE
+- `status.flights` **FLIGHTS**: live aircraft near the site, asked for directly from this PC (adsb.fi, or a local receiver). Green with the number in the air while the feed answers; red, **DOWN**, when it does not, and the log says why. **OFF** when `FlightSource=off`. Nothing else waits on it. More: Flights overhead
 - `status.focuser` **EAF**: the focuser's position in steps, and MOVING while it moves. More: FOCUSER
 - `status.temps` **CAM / FOC**: the camera sensor's temperature, and the focuser's. More: STATUS
 - `status.clock` **Clock**: the time now, from the PC's clock, which is the one the app trusts. More: STATUS
@@ -4457,6 +4507,9 @@ written as found.
 | `TimeServer` | The time server the PC clock is checked against before and after a mutual event recording (UDP 123, or the port after a colon: `192.168.1.5:1123`, `[::1]:1123`). Default `pool.ntp.org`. A LAN name or private address is tried even when offline. |
 | `Offline` | Phase 151.0. `1`: never try the internet (JPL, CelesTrak, IMCCE, an internet time server); each keeps its cache and says it is offline. `0` (default): try, and stop for ten minutes after a lookup fails. LAN machines are never affected. |
 | `PhemuSite` | The site and telescope name on IMCCE's observation sheet, no spaces, different for each telescope. Default `RadukCapture_8SE`. |
+| `FlightSource` | Phase 204.0. Where live aircraft come from: `internet` (adsb.fi, the default, through `Offline`), `receiver` (a local ADS-B receiver at `FlightReceiverUrl`) or `off`. Never Leoben. See **Flights overhead**. |
+| `FlightReceiverUrl` | `http://host:port/path` of a local ADS-B receiver's `aircraft.json`, for `FlightSource=receiver`. |
+| `FlightRadiusKm` | The circle round the site whose aircraft are kept, 1 to 400 km. Default `40`. |
 | `LeobenToken` | Leoben's API token (its `LEOBEN_API_TOKEN`). Never logged. |
 | `WeatherSource` | Where the weather comes from: `internal` (RadukCapture fetches it), `leoben`, `both` (internal, Leoben standing in, and a `WXCMP` comparison in the session log) or `off`. Unset: `both` with a `LeobenUrl`, otherwise `internal`. See **Weather**. |
 | `SkyHorizon` | For the unattended sky run (phase 156): the lowest altitude it may use, by azimuth, as `az:alt` pairs, for example `0:15,90:25,180:20,270:15` for trees to the east. Interpolated between points; one point is a flat horizon. No default: the run refuses to start until it is set. |

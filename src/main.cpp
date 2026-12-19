@@ -82,6 +82,7 @@
 #include "net/APEXTelemetry.h"
 #include "net/PreviewStreamer.h"
 #include "net/LeobenClient.h"     // weather and sky from Leoben, on the home network
+#include "net/FlightClient.h"     // phase 204.0: aircraft near the site, direct (never Leoben)
 #include "core/SiteWeather.h"     // phase 165.2: the weather fetched here, or Leoben's
 #include "core/ValidationLog.h"   // phase 155.4: the night's evidence, as data
 #include "gui/Window.h"
@@ -2061,6 +2062,30 @@ static int RunApp(bool useEmulator) {
                     return wx::FetchResult::Ok;
                 return raduk::core::SatDesk::LastSkippedOffline() ? wx::FetchResult::Offline
                                                                   : wx::FetchResult::Failed;
+            },
+            [](const std::string& s) { Log("%s\n", s.c_str()); });
+    }
+    // Phase 204.0: live aircraft near the site, straight from this PC
+    // (the owner, 2026-12-19: "never from Elminster"). Red / green FLIGHTS
+    // on the status strip; nothing else waits on it.
+    raduk::net::FlightClient flights;
+    {
+        bool known = true;
+        raduk::net::FlightClient::Options o;
+        o.source      = raduk::net::ParseFlightSource(RigConfig::Get().flightSource, &known);
+        o.receiverUrl = RigConfig::Get().flightReceiverUrl;
+        o.siteSet     = RigConfig::Get().SiteIsSet();
+        o.latDeg      = RigConfig::Get().siteLatDeg;
+        o.lonDeg      = RigConfig::Get().siteLonDeg;
+        o.radiusKm    = RigConfig::Get().flightRadiusKm;
+        Log("[FLIGHTS] Source: %s%s, %.0f km round the site\n", raduk::net::FlightSourceText(o.source),
+            known ? "" : " (FlightSource in rig.ini not understood; using adsb.fi)", o.radiusKm);
+        using NR = raduk::net::FlightClient::NetResult;
+        // Through SatDesk::HttpGet, where the offline rule is kept (phase 151).
+        flights.Start(o, [](const std::string& host, const std::string& path, std::string& body) {
+                const std::wstring h(host.begin(), host.end()), q(path.begin(), path.end());
+                if (raduk::core::SatDesk::HttpGet(h.c_str(), q.c_str(), body)) return NR::Ok;
+                return raduk::core::SatDesk::LastSkippedOffline() ? NR::Offline : NR::Failed;
             },
             [](const std::string& s) { Log("%s\n", s.c_str()); });
     }
@@ -14946,6 +14971,11 @@ static int RunApp(bool useEmulator) {
             }
                 stepWide();   // phase 157.0c: back to the profile's frame when it ends
 
+            {   // Phase 204.0: the FLIGHTS indicator
+                const auto fi = raduk::net::MakeFlightIndicator(flights.Get(), raduk::net::FlightClient::NowUnix());
+                statusBar.SetFlights(fi.text, fi.light == raduk::net::FlightLight::Green ? 1
+                                            : fi.light == raduk::net::FlightLight::Red ? 2 : 0);
+            }
             // Camera — always update (never blocks)
             statusBar.SetCameraStats(
                 stats.fps.load(),

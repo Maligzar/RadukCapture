@@ -2438,3 +2438,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     `clipped at the standard ... instead` until the disc is clear or
     `still clipped ... focusing anyway`. REFINE's own verdict is item 82;
     this item only judges the exposure. Send the log.
+137. **FLIGHTS: live aircraft, straight from StarMachine** (phase 204.0,
+    added 2026-12-19; parsing and the indicator proven on the bench only,
+    the live adsb.fi reply never seen). Indoors first, no sky: start the
+    app on StarMachine with the network up. Pass: within 10 s the status
+    strip shows `FLIGHTS n` in green, and the log has
+    `[FLIGHTS] Flights: n aircraft in the air from adsb.fi`. Then set
+    `Offline=1` in `rig.ini` and restart. Pass: `FLIGHTS DOWN` in red,
+    hovering says offline, and the app works as before. Put `Offline` back.
+    Then, outside on any clear night: when you see a plane's lights well up,
+    note the time and roughly where it is. Pass: the count was not 0 at that
+    moment, and the plane is in the list (the next stage puts it on the
+    map; for now, compare with a flight-tracking app on your phone). Send
+    the log.
