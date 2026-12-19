@@ -2395,6 +2395,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     home was dropped. Send a REPORT with the `[HOME]` and `Alignment:`
     lines.
 
+135. **The sky map is the right way round** (added 2026-12-19, proven
+    on the bench only; the owner's report from 2026-12-17: facing north
+    with the scope pointed east, the map showed east and west on the
+    wrong sides). Open the sky map (`M`) at zoom 1. Stand facing north
+    with the top of the screen towards north. Pass: E is on the right
+    and W on the left; the scope's marker sits on the side of the screen
+    the tube points to (point it east, then west, and watch the marker
+    follow); a bright planet low in the east is on the right. Then
+    scroll in on that planet: it stays on the same side of the scope's
+    marker as at zoom 1, with nothing mirrored. Click a planet: the GoTo
+    goes to that planet. Note anything that still looks mirrored.
+
 139. **AUTO FOCUS puts your exposure back and focuses unclipped**
     (added 2026-12-19, after 2026-12-17's two presses:
     Jupiter's standard 5 ms was 2.5 times your 2 ms and stayed on

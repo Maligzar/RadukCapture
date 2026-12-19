@@ -280,6 +280,7 @@ $Tests = @(
     @{ Name = "fits_batch";      Sources = @() }
     @{ Name = "ser_reader";      Sources = @("src\core\SERWriter.cpp", "src\core\FITSWriter.cpp"); Asan = $true }
     @{ Name = "build_freshness"; Sources = @() }   # 2026-12-12: an exe older than its checkout says so
+    @{ Name = "sky_map_orientation"; Sources = @() }   # 2026-12-19: North up, East right
 )
 
 # ── Locate the compiler ─────────────────────────────────────
