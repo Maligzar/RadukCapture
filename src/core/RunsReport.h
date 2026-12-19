@@ -77,10 +77,15 @@ inline std::string LogTailWithout(const std::string& log, size_t maxLines, int* 
 }
 
 // A line about the runs, focus, recording or the lock.
+// 2026-12-19: REFINE's and the keeper's own lines too. On 2026-12-17 both
+// AUTO FOCUS presses were refused and the report held only the refusal:
+// the probes' scores, peaks and the fit were in the full log on the
+// imaging PC, so why REFINE saw no peak could not be read from REPORT.
 inline bool SequenceLine(const std::string& line) {
     if (NoiseLine(line)) return false;
     for (const char* t : {"[AUTORUN]", "[RUNS]", "[AF]", "[REC]", "[CAPTURE]", "[CaptureManager]", "[DEROT]",
-                          "[FOCUS]", "[EAFFocuser]", "[SEEING]", "[GUIDE]", "[ALIGN]", "[REPORT]"})
+                          "[FOCUS]", "[EAFFocuser]", "[SEEING]", "[GUIDE]", "[ALIGN]", "[REPORT]",
+                          "[REFINE]", "[KEEP]", "[FOCUSHIST]"})
         if (HasTag(line, t)) return true;
     const std::string l = Lower(line);
     for (const char* w : {"error", "fail", "warn", "refused", "abandon", "lost", "timeout", "timed out"})

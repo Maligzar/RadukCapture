@@ -82,6 +82,17 @@ int main() {
         size_t k2 = 0;
         SequenceLog(log, 10, &k2);
         Check(k2 == 10, "capped at its last N lines", std::to_string(k2));
+        // 2026-12-19: REFINE's probes and the keeper's looks are kept, so a
+        // refusal can be read from the report (2026-12-17 had only the refusal).
+        const std::string r = SequenceLog(
+            "01:31:25.815 [REFINE] probe pos=153776 offset=-132 inward score=0.36100 spread=0.01 snr=9.0 weight=1 peak=255\n"
+            "01:31:47.200 [REFINE] fit: no peak\n"
+            "01:50:11.829 [KEEP] look pos=153908 score=0.36597 (100% of the baseline, noise 4%) peak=200 (1.00x)\n"
+            "01:31:47.306 [FOCUSHIST] sweep 1797582707-153908 written (failed, 153908 -> 153908)\n"
+            "01:31:48.000 [MOUNT-IO] e -> 1234,5678#\n");
+        Check(Has(r, "[REFINE] probe pos=153776") && Has(r, "[REFINE] fit: no peak"), "REFINE's probe and fit lines are kept");
+        Check(Has(r, "[KEEP] look") && Has(r, "[FOCUSHIST] sweep"), "the keeper's looks and the focus history are kept");
+        Check(!Has(r, "[MOUNT-IO]"), "and the mount chatter is still left out");
     }
 
     std::printf("\n3. The quality summary\n");
