@@ -209,6 +209,7 @@
 #include "core/SerDelete.h"           // phase 203.5: the Recycle Bin and the delete
 #include "app/SerDeleteView.h"        // phase 203.6: the SER delete screen
 #include "app/CollimationView.h"      // phase 187.1: the COLLIMATE tool
+#include "app/RigModelView.h"         // phase 205.0: TOOLS > RIG MODEL
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
 #include "core/AutoExposureAssistant.h"
@@ -8319,6 +8320,32 @@ static int RunApp(bool useEmulator) {
         collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
     });
     collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
+    // Phase 205.0: the rig model (TOOLS > RIG MODEL...). Read-only: it reads
+    // telemetry.db on a read-only connection of its own, off the UI thread,
+    // fits core/RigModel.h and shows each term with how much it rests on.
+    // Nothing in the app acts on it.
+    raduk::gui::LinesWindow rigModelWindow;
+    rigModelWindow.Create(window.Handle(), L"RadukRigModel", L"Rig model", 420, 260, 760, 600);
+    raduk::app::RigModelPanel::Io rigModelIo;
+    rigModelIo.read = [](raduk::core::rigmodel::Inputs& in, std::string& why) {
+        raduk::core::telemetry::SqliteReader reader(raduk::core::Paths::TelemetryDir() + "\\telemetry.db");
+        if (!reader.Open(why)) return false;
+        return raduk::core::rigmodel::Load(reader.AsQuery(), in, why);
+    };
+    rigModelIo.spawn = [&workers](std::function<void()> f) { return workers.Spawn(std::move(f)); };
+    rigModelIo.clock = [] {
+        const std::time_t t = std::time(nullptr);
+        std::tm lt{};
+        localtime_s(&lt, &t);
+        char b[8];
+        std::snprintf(b, sizeof b, "%02d:%02d", lt.tm_hour, lt.tm_min);
+        return std::string(b);
+    };
+    raduk::app::RigModelPanel rigModel(rigModelIo);
+    rigModelWindow.SetButtonCallback([&](const std::string& id) {
+        if (rigModel.Press(id)) Log("[RIGMODEL] %s\n", id.c_str());
+        rigModelWindow.Update(rigModel.View(raduk::core::CurrentTempUnit()));
+    });
     // Phase 195.0: the sky self-test is the same run with a shape
     // (core/SelfTest.h): "hour", "night" or "one:<test>" from the window or
     // Dash. "all" or a group list is the sky run as before.
@@ -11897,6 +11924,16 @@ static int RunApp(bool useEmulator) {
             const std::string seq = rep::SequenceLog(fullLog, 60000, &seqLines);
             if (seqLines && writeAll(dir + "\\sequence.txt", seq)) st.files.push_back("sequence.txt");
             if (writeAll(dir + "\\runs_quality.md", rep::RunsQuality(fullLog))) st.files.push_back("runs_quality.md");
+            {   // Phase 205.0: the rig model, from a read-only connection of its own, in Celsius.
+                namespace rmod = raduk::core::rigmodel;
+                raduk::core::telemetry::SqliteReader rmReader(raduk::core::Paths::TelemetryDir() + "\\telemetry.db");
+                std::string rmWhy;
+                rmod::Inputs rmIn;
+                const std::string md = rmReader.Open(rmWhy) && rmod::Load(rmReader.AsQuery(), rmIn, rmWhy)
+                    ? rmod::ReportMarkdown(rmod::Fit(rmIn))
+                    : "# Rig model\n\ntelemetry.db could not be read: " + rmWhy + "\n";
+                if (writeAll(dir + "\\rig_model.md", md)) st.files.push_back("rig_model.md");
+            }
             {
                 const std::string morning = st.stamp.substr(0, 8);
                 WIN32_FIND_DATAA fd{};
@@ -12020,6 +12057,11 @@ static int RunApp(bool useEmulator) {
     toolsWin.SetCollimateCallback([&]() {                            // phase 187.1
         collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
         collimateWindow.Show();
+    });
+    toolsWin.SetRigModelCallback([&]() {                             // phase 205.0
+        if (rigModel.State().step == raduk::app::RigModelState::Step::Idle) rigModel.Press("REFRESH");
+        rigModelWindow.Update(rigModel.View(raduk::core::CurrentTempUnit()));
+        rigModelWindow.Show();
     });
     toolsWin.SetDeleteSersCallback([&]() {                           // phase 203.6
         if (serDelete.State().step == raduk::app::SerDeleteState::Step::Idle) serDelete.Press("REFRESH");
@@ -14739,6 +14781,7 @@ static int RunApp(bool useEmulator) {
                 // Phase 203.6: the delete screen, while its work runs.
                 if (serDeleteWindow.IsVisible()) serDeleteWindow.Update(serDelete.View());
                 if (collimateWindow.IsVisible()) collimateWindow.Update(raduk::app::BuildCollimationView(collimate));   // phase 187.1
+                if (rigModelWindow.IsVisible()) rigModelWindow.Update(rigModel.View(raduk::core::CurrentTempUnit()));   // phase 205.0
                 // Phase 166.1: the weather window, from the same reading the
                 // Status row and Dash use.
                 {
