@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-74 constants across 46 checklist items.
+75 constants across 47 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -305,6 +305,12 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `fastBandFrac` | `0.0f` | `src/core/GuideLaw.h` | a lock held past the meridian with the altitude rate at 6-10 "/s |
+
+## Item 138: Every ALIGN stamps a point, and Saturn then Uranus corrects GoTos
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kFrameTolDeg` | `0.5` | `src/core/AltAzPointingModel.h` | how far a fresh Quick Align lands from the last night's (if under this, old points are kept) |
 
 ## Item 139: AUTO FOCUS puts your exposure back and focuses unclipped
 

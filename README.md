@@ -361,7 +361,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 144 | Jupiter's events put to work | Partly sky-proven | NEW | written 2; confirmed at the scope 2026-12-12 |
 | 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 5; failed at the scope 2026-12-11 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Failed on the sky | NEW | gated 2; failed at the scope 2026-12-06 |
-| 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 8; failed at the scope 2026-12-11 |
+| 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 9; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
 | 204 | Flights overhead: live aircraft near the site, named | Emulator-tested | NEW | gated 1 |

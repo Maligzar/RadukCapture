@@ -2435,6 +2435,25 @@ the bench already showed, so the night only has to confirm it. The plan is
     map; for now, compare with a flight-tracking app on your phone). Send
     the log.
 
+138. **Every ALIGN stamps a point, and Saturn then Uranus corrects GoTos**
+    (176.9, added 2026-12-19, not yet tested on the mount; the owner's
+    request of 2026-12-19). Before the night, set `AltAzModel=1` in
+    `rig.ini` (`[Rig]`); it has read `AltAzModel=0` since 2026-12-05, which
+    makes every ALIGN a hand-control sync that replaces the last. MOUNT
+    CONTROL's new Model line should then read `Model: no points yet`, or
+    `Model: N old, unchecked` in amber if points from an earlier night were
+    saved. Quick Align, GoTo Saturn, centre it, ALIGN. The log has
+    `[POINT] model: + align point on Saturn`; with old points saved, it
+    first says whether they agree with this alignment (kept) or not
+    (archived as `pointing_model_<date>.csv`, starting again). Slew to
+    Uranus (it will likely land off: LOCATE or centre by hand), ALIGN.
+    Pass: the Model line reads `2 pts, 4 terms`, and a GoTo to a third
+    target well away from both (Jupiter rising, or a star) lands within
+    about a quarter of a degree, where the same GoTo after only one ALIGN
+    misses by more (note both misses from the `[POINT] arrive` lines).
+    Send a REPORT; `telemetry.db` table `align_point` should hold one row
+    per ALIGN with its offset and outcome.
+
 139. **AUTO FOCUS puts your exposure back and focuses unclipped**
     (added 2026-12-19, after 2026-12-17's two presses:
     Jupiter's standard 5 ms was 2.5 times your 2 ms and stayed on

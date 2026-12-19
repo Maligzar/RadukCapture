@@ -82,6 +82,14 @@ public:
             InvalidateRect(m_lblDrift, nullptr, TRUE);
         }
     }
+    // 2026-12-19: the pointing model's state under the drift line (points,
+    // terms, rms; off; or old points waiting for an ALIGN to agree, amber).
+    void SetModelLine(const std::wstring& text, bool warn) {
+        if (!m_lblModel || (text == m_modelText && warn == m_modelWarn)) return;
+        m_modelText = text; m_modelWarn = warn;
+        SetWindowTextW(m_lblModel, text.c_str());
+        InvalidateRect(m_lblModel, nullptr, TRUE);
+    }
     // HOME's state on its own button (HOME, HOMING..., AT HOME, HOME ?,
     // HOME (unset)), rewritten only when it changes.
     void SetHomeLabel(const std::wstring& text) {
@@ -304,6 +312,7 @@ private:
         ID_BTN_LOCATE,
         ID_BTN_HOME, ID_BTN_SET_HOME,   // phase 199.0
         ID_LBL_POINT, ID_LBL_DRIFT,     // phase 201
+        ID_LBL_MODEL,                   // 2026-12-19
         // Align popup
         ID_ALIGN_LIST   = 200,
         ID_ALIGN_OK     = 201,
@@ -731,7 +740,9 @@ private:
         // has drifted (the owner's REPORT of 2026-12-05/06). Main.cpp writes
         // both lines from core/PointingDrift.h.
         m_lblPoint = MakeLbl(L"ALT --\u00B0  AZ --\u00B0", x, y, w, kLineH, ID_LBL_POINT); y += kLineH;
-        m_lblDrift = MakeLbl(L"Drift: no home yet", x, y, w, kLineH, ID_LBL_DRIFT); y += kLineH + 2;
+        m_lblDrift = MakeLbl(L"Drift: no home yet", x, y, w, kLineH, ID_LBL_DRIFT); y += kLineH;
+        // 2026-12-19: the pointing model every ALIGN adds a point to.
+        m_lblModel = MakeLbl(L"Model: --", x, y, w, kLineH, ID_LBL_MODEL); y += kLineH + 2;
 
         // ── What the pointing costs ───────────────────────────
         //
@@ -1173,7 +1184,8 @@ private:
             SetBkColor(hdc,   Theme::NV(Theme::Rgb::DEEP));
             SetTextColor(hdc, Theme::NV(Theme::Rgb::TEXT));   // 132.3d: readouts, not signal
             // Phase 201: drift past its warning line is a caution, in amber.
-            if (self && (HWND)lParam == self->m_lblDrift && self->m_driftWarn)
+            if (self && (((HWND)lParam == self->m_lblDrift && self->m_driftWarn) ||
+                         ((HWND)lParam == self->m_lblModel && self->m_modelWarn)))
                 SetTextColor(hdc, Theme::NV(Theme::Rgb::AMBER));
             HBRUSH hBg = Theme::Brush(Theme::Rgb::DEEP);
             return (LRESULT)hBg;
@@ -1285,6 +1297,7 @@ private:
         m_tips.Add(m_lblTrk, "mount.trk");
         m_tips.Add(m_lblPoint, "mount.point");   // phase 201
         m_tips.Add(m_lblDrift, "mount.drift");
+        m_tips.Add(m_lblModel, "mount.model");
         m_tips.Add(m_canvasSky, "mount.sky");
         m_tips.Add(m_lblSky, "mount.sky_advice");
         m_tips.Add(m_btnRate9, "mount.rate9");
@@ -1337,6 +1350,9 @@ private:
     HWND m_lblTrk   = nullptr;
     HWND m_lblPoint = nullptr;   // phase 201
     HWND m_lblDrift = nullptr;
+    HWND m_lblModel = nullptr;      // 2026-12-19
+    std::wstring m_modelText;
+    bool m_modelWarn = false;
     std::wstring m_pointText, m_driftText;
     bool m_driftWarn = false;
     HWND m_btnN     = nullptr;

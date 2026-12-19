@@ -47,6 +47,25 @@
 // kMaxShapeTermDeg is not physical, so it falls back a level. The zero
 // points are not capped: a Quick Align off true north can be degrees out.
 //
+// 2026-12-19 (the owner): every ALIGN should stamp a point, so that ALIGN on
+// Saturn, then on Uranus, builds up the pointing with no bright star in
+// view. That is this model, but its points were trusted on load whenever
+// the mount said it was aligned, and the owner Quick Aligns on the hand
+// control BEFORE the app starts (phase 199.2): a power cycle and a fresh
+// Quick Align then looked like the same alignment, and the last night's
+// points would have bent tonight's GoTos. So points loaded from the file
+// are now on probation:
+//   - newer than kFreshHours (an app restart in the same night): applied
+//     at once, as before;
+//   - older (another night): fitted and shown, but not applied to GoTos
+//     or the map's crosshair until a point taken in this launch agrees;
+//   - either way, the first point of this launch is checked against what
+//     the loaded points predict there. Within kFrameTolDeg, the old points
+//     stand and are applied; further off, they belong to another frame:
+//     the caller archives them and the model starts again from the new
+//     point. The check is on the outcome (would the old points have
+//     pointed here?), so it needs no guess at what the hand control did.
+//
 // Pure: no I/O, no Windows. tests/altaz_pointing_model.cpp.
 
 #include <algorithm>
@@ -74,7 +93,7 @@ public:
         return (i >= 0 && i < NTERMS) ? n[i] : "?";
     }
 
-    void Clear() { m_pts.clear(); m_p.fill(0); m_nTerms = 0; m_rms = 0; }
+    void Clear() { m_pts.clear(); m_p.fill(0); m_nTerms = 0; m_rms = 0; m_confirmed = true; m_checkPending = false; }
     void Add(const AltAzPoint& p) { m_pts.push_back(p); }
     // Phase 176.6: a new point within minSepDeg of one already held (on
     // the sky, true positions) replaces it instead of joining it. Repeated
@@ -105,7 +124,42 @@ public:
     int    TermsUsed() const { return m_nTerms; }
     double Param(int i) const { return m_p[i]; }
     double RmsArcmin() const { return m_rms * 60.0; }
-    bool   Active() const { return m_nTerms > 0; }
+    // Applied to GoTos and the crosshair: fitted, and not on probation.
+    bool   Active() const { return m_nTerms > 0 && m_confirmed; }
+    bool   Fitted() const { return m_nTerms > 0; }
+
+    // ── Probation for points loaded from the file (2026-12-19) ──
+    // UNVERIFIED(item 138): how far a fresh Quick Align lands from the last night's (if under this, old points are kept)
+    static constexpr double kFrameTolDeg = 0.5;   // the first new point may miss by this much
+    static constexpr double kFreshHours  = 6.0;   // newer: the same night
+
+    // Call once after FromCsv + Fit. nowSec: seconds since 1970.
+    void MarkLoaded(double nowSec) {
+        m_checkPending = !m_pts.empty();
+        m_confirmed = m_pts.empty() || (nowSec - NewestT()) < kFreshHours * 3600.0;
+    }
+    bool Confirmed() const    { return m_confirmed; }
+    bool CheckPending() const { return m_checkPending; }
+
+    enum class Frame { NoCheck, Agrees, Disagrees };
+    // Before Add: whether a new point fits the loaded points. missDeg is
+    // how far (on the sky) the loaded model's prediction lands from where
+    // the tube really pointed; with no fitted terms the raw offsets are
+    // compared (true minus mount, here against the loaded points' mean).
+    Frame CheckFrame(const AltAzPoint& p, double& missDeg) const {
+        missDeg = 0;
+        if (!m_checkPending || m_pts.empty()) return Frame::NoCheck;
+        double dh = 0, dA = 0;
+        if (m_nTerms > 0) Correction(p.mAlt, p.mAz, dh, dA);
+        const double ph = p.mAlt + dh, pA = Wrap360(p.mAz + dA);
+        missDeg = SepDeg(ph, pA, p.tAlt, p.tAz);
+        return missDeg <= kFrameTolDeg ? Frame::Agrees : Frame::Disagrees;
+    }
+    // The first new point agreed: the loaded points stand and apply.
+    void Confirm() { m_confirmed = true; m_checkPending = false; }
+    double NewestAgeHours(double nowSec) const {
+        return m_pts.empty() ? 0 : (nowSec - NewestT()) / 3600.0;
+    }
 
     static constexpr double kAzSpreadDeg     = 60.0;   // four terms and up
     static constexpr double kAltSpreadDeg    = 20.0;   // six terms
@@ -224,6 +278,7 @@ public:
         std::snprintf(b, sizeof b, ", rms %.1f'", RmsArcmin());
         o << b;
         if (!m_limit.empty()) o << " (held back: " << m_limit << ")";
+        if (!m_confirmed) o << " [loaded from an earlier night: not applied until a new point agrees]";
         return o.str();
     }
 
@@ -320,6 +375,8 @@ private:
     int    m_nTerms = 0;
     double m_rms = 0;   // degrees
     std::string m_limit;
+    bool m_confirmed = true;      // points taken in this launch are
+    bool m_checkPending = false;  // the first new point tests the loaded ones
 };
 
 } // namespace raduk::core

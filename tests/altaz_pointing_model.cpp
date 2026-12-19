@@ -195,6 +195,80 @@ int main() {
         CHECK(m.Points().size() == 3);
     }
 
+    // 10. 2026-12-19: points loaded from the file are on probation. The
+    // owner Quick Aligns before launch, so a power cycle and a fresh Quick
+    // Align look like the alignment the points were measured in.
+    {
+        const double now = 1766100000.0;   // seconds since 1970
+        const Mount tonight{{1.2 + 1.5, -0.6 + 0.8, 0.4, -0.25, 0.8, -0.5}};   // north and level set again, 1.7 deg off
+        M saved;
+        const double spots[][2] = {{20, 100}, {60, 140}, {35, 200}, {70, 260}, {25, 300}, {50, 30}};
+        for (auto& sp : spots) { AltAzPoint p = mount.Observe(sp[0], sp[1], 0.003, g); p.t = now - 30 * 3600.0; saved.Add(p); }
+        saved.Fit();
+        const std::string csv = saved.ToCsv();
+
+        // Another night: fitted and shown, not applied.
+        M m; CHECK(m.FromCsv(csv) == 6); m.Fit(); m.MarkLoaded(now);
+        CHECK(m.Fitted() && !m.Active() && !m.Confirmed() && m.CheckPending());
+        CHECK(m.Summary().find("not applied") != std::string::npos);
+        CHECK(std::fabs(m.NewestAgeHours(now) - 30.0) < 1e-6);
+        // The same alignment after all: a new point agrees, the old ones apply.
+        {
+            M k; k.FromCsv(csv); k.Fit(); k.MarkLoaded(now);
+            double miss = -1;
+            const AltAzPoint same = mount.Observe(45, 160, 0.003, g);
+            CHECK(k.CheckFrame(same, miss) == M::Frame::Agrees && miss < 0.05);
+            k.Confirm();
+            CHECK(k.Active() && !k.CheckPending());
+            std::printf("  loaded points, same alignment: the new point lands %.1f' from their prediction - kept\n", miss * 60.0);
+        }
+        // A new Quick Align: the new point disagrees; the caller clears.
+        {
+            double miss = -1;
+            const AltAzPoint fresh = tonight.Observe(45, 160, 0.003, g);
+            CHECK(m.CheckFrame(fresh, miss) == M::Frame::Disagrees && miss > M::kFrameTolDeg);
+            std::printf("  loaded points, new Quick Align: off by %.2f deg - start again\n", miss);
+            m.Clear(); CHECK(m.Confirmed() && !m.CheckPending());
+            m.Add(fresh); m.Fit(); CHECK(m.Active());
+            double miss2 = -1; CHECK(m.CheckFrame(tonight.Observe(30, 250, 0.003, g), miss2) == M::Frame::NoCheck);
+        }
+        // The same night (an app restart): applied at once, still checked once.
+        {
+            M r; r.FromCsv(csv); r.Fit(); r.MarkLoaded(now - 29 * 3600.0);   // one hour after the newest point
+            CHECK(r.Active() && r.CheckPending());
+            double miss = -1;
+            CHECK(r.CheckFrame(tonight.Observe(45, 160, 0.003, g), miss) == M::Frame::Disagrees);
+        }
+        // Nothing saved: nothing to check.
+        { M e; e.MarkLoaded(now); CHECK(e.Confirmed() && !e.CheckPending()); }
+    }
+
+    // 11. The owner's case: ALIGN on Saturn, slew to Uranus, ALIGN again, no
+    // bright star. Thursday's positions (Saturn az 194 alt 56, Uranus az 110
+    // alt 61: 84 deg of azimuth apart, so four terms). Against one sync, the
+    // last ALIGN alone (two terms, one point).
+    {
+        AltAzPoint sat = mount.Observe(56, 194, 0.003, g), ura = mount.Observe(61, 110, 0.003, g);
+        M two; two.Add(sat); two.Add(ura); two.Fit();
+        M one; one.Add(ura); one.Fit();
+        CHECK(two.TermsUsed() == 4 && one.TermsUsed() == 2);
+        const double goals[][2] = {{30, 90}, {40, 250}, {66, 215}, {75, 150}};
+        double worstTwo = 0, worstOne = 0;
+        for (auto& gl : goals) {
+            // Where the tube really ends up when the mount is sent where each
+            // model says, against where it should be.
+            double ma, mz, dh, dA;
+            two.MountForTrue(gl[0], gl[1], ma, mz); mount.Correct(ma, mz, dh, dA);
+            const double eTwo = M::SepDeg(ma + dh, mz + dA, gl[0], gl[1]);
+            one.MountForTrue(gl[0], gl[1], ma, mz); mount.Correct(ma, mz, dh, dA);
+            const double eOne = M::SepDeg(ma + dh, mz + dA, gl[0], gl[1]);
+            std::printf("  GoTo alt %2.0f az %3.0f: Saturn + Uranus misses by %.2f deg, Uranus alone by %.2f\n",
+                        gl[0], gl[1], eTwo, eOne);
+            worstTwo = std::fmax(worstTwo, eTwo); worstOne = std::fmax(worstOne, eOne);
+        }
+        CHECK(worstTwo < worstOne);
+    }
+
     std::printf("altaz_pointing_model: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
     return g_fail ? 1 : 0;
 }
