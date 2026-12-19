@@ -15,7 +15,7 @@
 #
 # Shot names must not contain '_' (ShotDiff and the sheet split on it).
 name    UI tour: every window and tab, day and night
-timeout 300
+timeout 360
 
 expect 30  Started -- EMULATOR
 expect 30  [SCENARIO] UI tour
@@ -105,6 +105,34 @@ wait   3
 shot   nightmap
 fit    nightmap
 press  MAP
+key    N
+expect 5   [NIGHT] Night Vision OFF
+wait   1
+
+# Phase 207.0: the main view's layout at the common screens. The window is
+# sized as a screen would hold it; the log's "[VIEW] layout" line says which
+# layout it chose (dock-bottom, dock-right, overlay) and the preview's size.
+# HELP and AI are toggled off first so the main view is the picture.
+press  HELP
+press  AI
+press  WINDOW:SIZE 1280x720
+wait   3
+shot   view1280
+fit    view1280
+press  WINDOW:SIZE 1600x900
+wait   3
+shot   view1600
+press  WINDOW:SIZE 1920x1080
+wait   3
+shot   view1920
+press  WINDOW:SIZE 2560x1440
+wait   3
+shot   view2560
+press  WINDOW:SIZE 1920x1080
+key    N
+expect 5   [NIGHT] Night Vision ON
+wait   3
+shot   viewnight
 key    N
 expect 5   [NIGHT] Night Vision OFF
 wait   1

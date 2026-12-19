@@ -1604,6 +1604,18 @@ evidence ahead of new features:
    204.3 (the recording's tag, for the golden archive) and 204.4 (a warning
    before a crossing).
 
+6. **Phase 207: the view layout contract (the owner, 2026-12-19).** "be
+   intent driven with the redesign. We have lots of other features that
+   overlap into the UI. Clip. Ghost. the Reticle. and eventually the other
+   tabs too." **207.0 built 2026-12-19** for the main view (#429): the dock,
+   the tool row, one home per reading, the clock under the telemetry, and
+   [the contract](View-Layout-Contract.md) every feature follows. **Next,
+   after release 3.4** (the owner, 2026-12-19: "Tabs after release"):
+   **207.1**, the panel's tabs (CAMERA, FOCUS, MOUNT, OUTPUT) and the other
+   windows under the same contract: classify every control and readout,
+   give each one home, drop the repeats, and add each to `view-roi.scn` or a
+   scenario of its own.
+
 **Merged 2026-12-13, after the order was proposed.** None of these changes
 the order above; the four marked as sky work add to item 3 or wait on it.
 

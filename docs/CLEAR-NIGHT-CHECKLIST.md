@@ -2521,3 +2521,27 @@ the bench already showed, so the night only has to confirm it. The plan is
     notice, and the window says it is waiting for the destination. Turn
     AUTO back off if you do not want it. Send the log (`[DATABASES]`
     lines).
+
+144. **The main view's new layout, indoors** (phase 207.0, added
+    2026-12-19; proven on the bench and in the UI tour's pictures, not
+    yet on your screen). Pull, build and start the hardware build at your
+    usual window size, camera connected, frame the full sensor. Pass: the
+    image sits at the top with nothing drawn over it, and the band under
+    it holds the histogram and sharpness graph on the left and the focus
+    and temperature panel on the right; the log has `[VIEW] layout
+    dock-bottom ... inside`. The panel's plots have clock times under them
+    that match the status strip's local time, a "now" at the right end and
+    a dot at each line's end. FRAMES sits right under the sharpness graph
+    with the FPS beside it, and `WRITE .. MB/s` while you record a few
+    seconds. The status strip no longer shows `EAF <position>`, `CAM ..
+    FOC ..` or the FPS while the band shows them; press `U` and they come
+    back in the strip. Press 640 and then FULL (or slew to a planet whose
+    profile changes the frame): the band stays and no new `[VIEW] layout`
+    line appears. Zoom 2X: the band stays. Turn on RETICLE, CLIP, GHOST,
+    night vision, a stretch (`L`), a channel (`H`), a display effect (`B`)
+    and RGB ALIGN (`V`): the states appear as chips in the top row beside
+    the view buttons, SEEING and LIVE/STACK in the band's lines under
+    FRAMES, nothing over the image but the reticle, the clip flash and the
+    ghost, and the log says `[VIEW] readouts ... fits`. Check the band is
+    red like the rest in night vision. Send a screenshot of each and the
+    log.

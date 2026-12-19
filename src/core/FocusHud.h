@@ -160,6 +160,7 @@ struct Panel {
     Lane focus, temp, air;
     std::vector<GraphMark> marks;
     int64_t spanMs = 0;
+    int64_t t0Ms = 0, t1Ms = 0;   // 207.0: the axis's ends, Unix ms, for its clock
     bool Any() const { return focus.Valid() || temp.Valid() || air.Valid() || !lines.empty(); }
 };
 
@@ -227,6 +228,47 @@ inline std::wstring SpanText(int64_t spanMs) {
     return b;
 }
 
+// ── Phase 207.0: a clock under the lanes ──────────────────────────────
+//
+// The owner, 2026-12-19: "The focus and temp telemetry should have a clear
+// time clock as well." "last 15 min" said how much, not when. So the lanes
+// share an axis with clock times on it ("21:40  21:45  21:50"), a faint line
+// through every lane at each, and the right end marked now. The step is the
+// smallest of 1, 2, 5, 10, 15, 20, 30 minutes, 1, 2, 3, 4, 6 hours that
+// keeps the labels to maxTicks; the times are local (offsetMin east of UTC,
+// the caller's), on whole multiples of the step.
+struct Tick {
+    float x = 0.0f;            // 0..1 along the axis
+    std::wstring label;        // "21:45"
+};
+
+inline std::vector<Tick> TimeTicks(int64_t t0Ms, int64_t t1Ms, int offsetMin, int maxTicks) {
+    std::vector<Tick> out;
+    if (t1Ms <= t0Ms || maxTicks < 1) return out;
+    static const int kStepMin[] = { 1, 2, 5, 10, 15, 20, 30, 60, 120, 180, 240, 360 };
+    const double spanMin = (double)(t1Ms - t0Ms) / 60000.0;
+    int step = kStepMin[sizeof(kStepMin) / sizeof(kStepMin[0]) - 1];
+    for (int s : kStepMin)
+        if (spanMin / s <= (double)maxTicks) { step = s; break; }
+    const int64_t stepMs = (int64_t)step * 60000;
+    const int64_t off = (int64_t)offsetMin * 60000;
+    // The first whole step at or after t0, in local time.
+    int64_t loc = t0Ms + off;
+    int64_t first = loc - (((loc % stepMs) + stepMs) % stepMs);
+    if (first < loc) first += stepMs;
+    for (int64_t t = first; t <= t1Ms + off; t += stepMs) {
+        Tick k;
+        k.x = (float)((double)(t - off - t0Ms) / (double)(t1Ms - t0Ms));
+        const int64_t minOfDay = ((t / 60000) % 1440 + 1440) % 1440;
+        wchar_t b[16];
+        std::swprintf(b, 16, L"%02d:%02d", (int)(minOfDay / 60), (int)(minOfDay % 60));
+        k.label = b;
+        out.push_back(std::move(k));
+        if ((int)out.size() > maxTicks + 1) break;
+    }
+    return out;
+}
+
 inline std::wstring AgeText(int64_t ageS) {
     wchar_t b[48];
     if (ageS < 0) return L"just now";
@@ -266,6 +308,7 @@ inline Panel BuildPanel(const focusenv::History& hist, size_t maxPts = 240) {
     const int64_t t0 = pts.front().unixMs;
     const int64_t t1 = (std::max)(pts.back().unixMs, t0 + (int64_t)15 * 60000);
     p.spanMs = t1 - t0;
+    p.t0Ms = t0; p.t1Ms = t1;
     const size_t stride = (std::max)((size_t)1, (pts.size() + maxPts - 1) / maxPts);
     std::vector<size_t> idx;
     for (size_t i = 0; i < pts.size(); i += stride) idx.push_back(i);
@@ -365,8 +408,17 @@ inline Panel BuildPanel(const focusenv::History& hist, size_t maxPts = 240) {
 
 // The text above the lanes: the AF and since-AF lines as the HUD builds
 // them, then the focuser's trend and tube minus air.
+// 207.0: tubeElsewhere -- the mirror line already gives the tube against the
+// air (thermalfeed's learning, steady and unfitted-ready lines), so this one
+// keeps its trend and leaves the same figure out. Before, the panel read
+// "Tube-air +4.1°F" over "Mirror: learning, tube +4.2°F".
+inline bool ThermalSaysTube(const thermalfeed::Now& n) {
+    using S = thermalfeed::State;
+    return n.state == S::Learning || n.state == S::Steady || (n.state == S::Ready && !n.v.fitted);
+}
+
 inline std::vector<Line> PanelLines(const std::vector<Line>& hud, const focusenv::History& hist,
-                                    const std::string& dewRisk) {
+                                    const std::string& dewRisk, bool tubeElsewhere = false) {
     std::vector<Line> out;
     for (const auto& l : hud)
         if (l.kind == Kind::Af || l.kind == Kind::SinceAf) out.push_back(l);
@@ -374,7 +426,7 @@ inline std::vector<Line> PanelLines(const std::vector<Line>& hud, const focusenv
     const focusenv::Sample now = hist.Now();
     const double rate = focusenv::RateCPerHour(hist.Points(), &focusenv::Sample::focC);
     const bool dew = dewRisk == "warning" || dewRisk == "elevated";
-    const bool tube = std::isfinite(now.focC) && std::isfinite(now.airC);
+    const bool tube = std::isfinite(now.focC) && std::isfinite(now.airC) && !tubeElsewhere;
     if (!std::isfinite(rate) && !tube && !dew) return out;
     Line l; l.kind = Kind::Tube;
     l.tone = dew ? Tone::Warn : Tone::Text;
@@ -476,9 +528,11 @@ inline Readout Build(const focusenv::History& hist, const focustemp::Fit* fit,
     }
     r.graph = BuildGraph(hist);
     r.panel = BuildPanel(hist);
-    r.panel.lines = PanelLines(r.lines, hist, dewRisk);
     r.thermal = thermalfeed::Assess(hist);
-    if (Line l; ThermalLine(r.thermal, l)) r.panel.lines.push_back(l);
+    Line thermal;
+    const bool haveThermal = ThermalLine(r.thermal, thermal);
+    r.panel.lines = PanelLines(r.lines, hist, dewRisk, haveThermal && ThermalSaysTube(r.thermal));
+    if (haveThermal) r.panel.lines.push_back(thermal);
     return r;
 }
 
