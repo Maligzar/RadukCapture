@@ -342,6 +342,9 @@ public:
     static constexpr float GUIDE_KP_LOCKED  = 0.3f;
     static constexpr float GUIDE_KI         = 0.05f;  // 1/s^2
     static constexpr float GUIDE_MAX_CORR_AS = 30.0f; // "/s either way
+    // 2026-12-17: once LOCKED, a fast altitude axis's correction stays within this
+    // share of its rate either way (GuideLaw.h fastBandFrac).
+    static constexpr float GUIDE_ALT_FAST_BAND = 0.5f;
     GuideCalibration Calibration() const;
 
     // Only callable once IsDwellMet() is true

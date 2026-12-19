@@ -63,6 +63,7 @@ $Tests = @(
     @{ Name = "runs_wait"; Sources = @() }
     @{ Name = "meridian_slack"; Sources = @() }
     @{ Name = "alt_lag"; Sources = @() }
+    @{ Name = "fast_alt_band"; Sources = @() }   # 2026-12-19: Jupiter past the meridian, 2026-12-17
     @{ Name = "jupiter_sanity"; Sources = @() }
     @{ Name = "ini_keep"; Sources = @() }
     @{ Name = "track_learn"; Sources = @() }
