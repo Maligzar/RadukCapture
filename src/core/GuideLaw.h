@@ -123,6 +123,29 @@ struct GuideLawParams {
     float mwRateGain      = 0.03f;  // 0 = no held rate in move-and-wait (the law before)
     float mwRateMaxErrAs  = 20.0f;  // a larger error (centring, a jump) teaches no rate
     float avgIntegSec     = 60.0f;
+    // 2026-12-17, 05:24-06:13 at the scope: Jupiter 31 minutes past its
+    // meridian, 67 deg falling to 60, the altitude rate -6 to -10 "/s, so
+    // a fast axis and none of the slow axis's shaping. The lock was lost
+    // nine times in 50 minutes, every time the same way: an altitude error
+    // of a few arcseconds, a correction that grew with it, and the error
+    // growing faster still until the abandon. In five of the nine the
+    // command sat on the never-reverse floor, the motor asked for 1 "/s
+    // against a base of -7 to -10, while the planet ran away at 12 to
+    // 29 "/s the way a stopped motor cannot move it; in the other three
+    // the command reached 2 to 2.6 times the base and the planet ran the
+    // other way. The tube was not following the motor (the 2026-12-06
+    // lag: it hangs, then lets go), and the law, reading the lag as "not
+    // enough", drove the motor further from the base each time.
+    // So on a fast axis the correction is held to fastBandFrac of the
+    // base's speed either way: at -9.6 "/s the motor turns between -4.8
+    // and -14.4, never near a stop, never at double speed. That still
+    // leaves 4.8 "/s of correction, and an integral up to the band
+    // absorbs a stale rate (06:13's was 3.3 "/s).
+    // tests/fast_alt_band.cpp: the 12-06 stick-slip tube at 5.5-16 "/s,
+    // abandoned in 42 of 216 runs before, none now. It still swings: the
+    // tube does, and no law removes that; the band keeps the lock.
+    // UNVERIFIED(item 134): a lock held past the meridian with the altitude rate at 6-10 "/s
+    float fastBandFrac    = 0.0f;   // 0 = off (the law before); the caller sets it for altitude
 };
 
 struct GuideAxisState {
@@ -153,8 +176,13 @@ inline float GuideAxisStep(float err, float base, float dt, const GuideLawParams
     auto clampf = [](float v, float m) { return v > m ? m : (v < -m ? -m : v); };
     const bool guard = !(p.reverseGuardMinBase > 0.0f) ||
                        base >= p.reverseGuardMinBase || base <= -p.reverseGuardMinBase;
-    auto reverseClamp = [base, guard](float c) {
+    const float band = (guard && p.fastBandFrac > 0.0f) ? p.fastBandFrac * std::fabs(base) : 0.0f;
+    auto reverseClamp = [base, guard, band](float c) {
         if (!guard) return c;   // a slow axis may cross zero (2026-11-24)
+        if (band > 0.0f) {      // 2026-12-17: a fast axis stays near its rate
+            if (c >  band) c =  band;
+            if (c < -band) c = -band;
+        }
         if (base > 1.0f && base + c < 1.0f)   return 1.0f - base;
         if (base < -1.0f && base + c > -1.0f) return -1.0f - base;
         return c;

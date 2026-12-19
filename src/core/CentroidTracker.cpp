@@ -1217,6 +1217,11 @@ void CentroidTracker::Run() {
             // 2026-12-06, second look: an altitude tube that lags its motor
             // is steered move-and-wait (GuideLaw.h lagSec), on a slow axis.
             gpAlt.lagSec = cal.altLagSec;
+            // 2026-12-17 (GuideLaw.h fastBandFrac): once LOCKED, a fast
+            // altitude axis is corrected within half its rate either way,
+            // so the motor never nears a stop or doubles. Centring keeps
+            // the full range: a GoTo's 250" is pulled in at 30 "/s.
+            if (stage == AcquisitionStage::Locked) gpAlt.fastBandFrac = GUIDE_ALT_FAST_BAND;
             base[0] = m_baseRateAs[0]; base[1] = m_baseRateAs[1];
             GuideAxisState& sa = axSt[0];
             GuideAxisState& sb = axSt[1];
