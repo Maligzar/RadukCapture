@@ -151,6 +151,11 @@ public:
     // width of window hides it.
     void SetSolarSession(bool on) { m_solar = on; }
 
+    // Phase 204.0, the owner: "an indicator on the main view screen for
+    // flight data and color green if active and red if down".
+    // light: 0 off (switched off in rig.ini), 1 green, 2 red.
+    void SetFlights(const std::string& text, int light) { m_flightsText = text; m_flightsLight = light; }
+
     // Draw the status bar — call inside BeginDraw/EndDraw
     // y = top of status bar in window coords (windowHeight - STATUS_BAR_HEIGHT)
     void Draw(int windowWidth, int windowHeight) {
@@ -203,6 +208,12 @@ public:
         if (m_solar)
             f.push_back({ L"SOLAR SESSION", m_redBrush, 0, false, Tooltips::TipKey("status.solar") });
         f.push_back({ m_emulator ? L"EMU" : L"LIVE", m_emulator ? m_amberBrush : m_greenBrush, 1, false, Tooltips::TipKey("status.mode") });
+        if (!m_flightsText.empty()) {
+            // Priority 2, beside FPS: kept at every width but the narrowest.
+            swprintf(buf, 64, L"%hs", m_flightsText.c_str());
+            f.push_back({ buf, m_flightsLight == 1 ? m_greenBrush : m_flightsLight == 2 ? m_redBrush : m_dimBrush,
+                          2, false, Tooltips::TipKey("status.flights") });
+        }
         swprintf(buf, 64, L"%.1f FPS", m_fps);
         f.push_back({ buf, (m_fps > 30) ? m_accentBrush : m_amberBrush, 2, false, Tooltips::TipKey("status.fps") });
         swprintf(buf, 64, L"DROPS %d", m_drops);
@@ -321,6 +332,8 @@ private:
     std::string m_profileName;
     bool        m_emulator    = false;
     bool        m_solar       = false;   // debt S4
+    std::string m_flightsText;           // phase 204.0
+    int         m_flightsLight = 0;
     // Right edge the left-to-right run may not cross. Set per Draw, since
     // it depends on the bar width and whether a profile label is shown.
     float       m_rightLimit  = 1e9f;
