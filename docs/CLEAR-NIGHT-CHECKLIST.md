@@ -2407,6 +2407,20 @@ the bench already showed, so the night only has to confirm it. The plan is
     marker as at zoom 1, with nothing mirrored. Click a planet: the GoTo
     goes to that planet. Note anything that still looks mirrored.
 
+136. **PLANET LOCK holds past the meridian, altitude rate 6-10 "/s**
+    (added 2026-12-19, proven on the bench only; the owner's report from
+    2026-12-17: tracking kept failing high in the sky, nine losses on
+    Jupiter from 31 minutes past its meridian). Lock a planet that is
+    between about 30 minutes and 2 hours past the meridian and still
+    above 55°, and leave it locked for 30 minutes with runs going. Pass:
+    no `Guiding abandoned ... corrections were making it worse`, and in
+    the `[GUIDE] LOCKED` lines the altitude command (`alt base+corr`)
+    never goes below half the base or above one and a half times it. Note
+    the lock error the runs report (median and p90): a swing of 10-20"
+    that never abandons means the band is holding a tube that lags its
+    motor, which points at the altitude clutch or the tube's balance
+    rather than the software. Send a REPORT at the end.
+
 139. **AUTO FOCUS puts your exposure back and focuses unclipped**
     (added 2026-12-19, after 2026-12-17's two presses:
     Jupiter's standard 5 ms was 2.5 times your 2 ms and stayed on
@@ -2424,16 +2438,3 @@ the bench already showed, so the night only has to confirm it. The plan is
     `clipped at the standard ... instead` until the disc is clear or
     `still clipped ... focusing anyway`. REFINE's own verdict is item 82;
     this item only judges the exposure. Send the log.
-136. **PLANET LOCK holds past the meridian, altitude rate 6-10 "/s**
-    (added 2026-12-19, proven on the bench only; the owner's report from
-    2026-12-17: tracking kept failing high in the sky, nine losses on
-    Jupiter from 31 minutes past its meridian). Lock a planet that is
-    between about 30 minutes and 2 hours past the meridian and still
-    above 55°, and leave it locked for 30 minutes with runs going. Pass:
-    no `Guiding abandoned ... corrections were making it worse`, and in
-    the `[GUIDE] LOCKED` lines the altitude command (`alt base+corr`)
-    never goes below half the base or above one and a half times it. Note
-    the lock error the runs report (median and p90): a swing of 10-20"
-    that never abandons means the band is holding a tube that lags its
-    motor, which points at the altitude clutch or the tube's balance
-    rather than the software. Send a REPORT at the end.
