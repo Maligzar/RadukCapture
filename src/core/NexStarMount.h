@@ -46,6 +46,7 @@
 #define NOMINMAX
 #endif
 
+#include "AlignmentFilter.h"
 #include "TrackingConfirm.h"
 #include <windows.h>
 #include <string>
@@ -375,6 +376,7 @@ private:
     bool QueryAligned(bool* answered = nullptr);
     bool QuerySlewing(bool& slewing);
     std::atomic<bool>      m_alignedCache{false};
+    raduk::core::AlignmentFilter m_alignFilter;   // phase 199.2: poll thread (and Connect) only
     std::string            m_hcWarning;   // phase 176.3, set in Connect before threads start
     std::atomic<bool>      m_slewingCache{false};
     std::atomic<long long> m_slewInterestUntilMs{0};  // steady ms

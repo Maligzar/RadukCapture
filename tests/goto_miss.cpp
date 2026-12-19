@@ -47,7 +47,10 @@ int main() {
         in.alignedBeforeStart = true;
         const ReadyReport r2 = EvaluateReadiness(in);
         a = findAlign(r2);
-        CHECK(a && a->state == ReadyState::Manual && a->detail.find("Quick Align") != std::string::npos);
+        // 199.2: Quick Align before launch is the usual order, so it passes and
+        // no longer tells him to power-cycle and align again.
+        CHECK(a && a->state == ReadyState::Pass && a->detail.find("before the app started") != std::string::npos &&
+              a->detail.find("power-cycle") == std::string::npos);
         in.mountAligned = false;
         const ReadyReport r3 = EvaluateReadiness(in);
         a = findAlign(r3);

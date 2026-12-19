@@ -173,12 +173,14 @@ inline ReadyReport EvaluateReadiness(const ReadyInputs& in) {
                   "Align > Quick Align (needs no stars)",
                   "Mount will not track (TRK stays OFF)");
         } else if (in.alignedBeforeStart) {
-            // Only a person can say whether the mount moved since. A
-            // reminder, so it never interrupts on its own (Manual).
-            r.Add("Alignment", ReadyState::Manual,
-                  "aligned before the app started - right only if the mount and "
-                  "tube have not moved since; if they have, power-cycle and Quick Align",
-                  "Mount will not track (TRK stays OFF)");
+            // Phase 199.2, the owner after 2026-12-17: "Quick Align
+            // happens before the application is launched." That is the
+            // usual order, so an alignment found at start is a pass; the
+            // old reminder told him to power-cycle and Quick Align again
+            // every night, and RECHECK could never clear it. A stale
+            // alignment still shows, as a GoTo that misses (GoToMiss.h).
+            r.Add("Alignment", ReadyState::Pass,
+                  "mount reports aligned (aligned on the hand control before the app started)");
         } else {
             r.Add("Alignment", ReadyState::Pass, "mount reports aligned");
         }

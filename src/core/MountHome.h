@@ -100,11 +100,35 @@ inline bool SunRisk(bool sunUp, double sunAltDeg,
     return sunAltDeg >= lo && sunAltDeg <= hi;
 }
 
+// Phase 199.2: home worked out from the hand control's reading, for a
+// mount aligned before the app started and already moved off the Quick
+// Align position. After Quick Align the hand control's alt/az are
+// measured from that position (north and level), so home is where it
+// reads alt 0 az 0: from here, -hcAz the short way and -hcAlt, in the
+// hand control's degrees. ratioAz / ratioAlt are the hand control's
+// change per degree of count on each axis (phase 201 measures them;
+// exactly 1 in the hand control's own frame), which turns that into
+// counts. False when a ratio is not usable.
+//
+// Two things it cannot know, which is why such a home is always doubted:
+// a sync on the hand control since Quick Align (it moves the hand
+// control's reading, not the mount), and any whole turns the mount made
+// before the app started (the counts wrap every turn).
+inline bool InferHome(double unwrappedAz, double lastAlt, double hcAlt, double hcAz,
+                      double ratioAz, double ratioAlt, double& homeAz, double& homeAlt) {
+    if (!std::isfinite(ratioAz) || !std::isfinite(ratioAlt) ||
+        std::fabs(ratioAz) < 0.5 || std::fabs(ratioAlt) < 0.5 ||
+        !std::isfinite(hcAlt) || !std::isfinite(hcAz)) return false;
+    homeAz = unwrappedAz + ShortTurn(hcAz, 0.0) / ratioAz;
+    homeAlt = lastAlt + (0.0 - Fold180(hcAlt)) / ratioAlt;
+    return true;
+}
+
 } // namespace mounthome
 
 class HomeKeeper {
 public:
-    enum class Source { None, QuickAlign, SetByHand, Restored };
+    enum class Source { None, QuickAlign, SetByHand, Restored, Inferred };
 
     // A step bigger than this between samples is not continuous motion.
     static constexpr double kMaxStepDeg = 120.0;
@@ -187,6 +211,22 @@ public:
         return true;
     }
 
+    // Phase 199.2: home at a given place in the count (InferHome), with
+    // why it is doubted. HOME asks before it moves while a doubt stands.
+    bool SetHomeAt(Source s, double homeUnwrappedAz, double homeAltDeg, bool zOk, double zAltDeg,
+                   double zAzDeg, const std::string& doubt) {
+        if (!m_have || s == Source::None || s == Source::Restored ||
+            !std::isfinite(homeUnwrappedAz) || !std::isfinite(homeAltDeg)) return false;
+        m_homeSet = true;
+        m_source = s;
+        m_homeAz = homeUnwrappedAz;
+        m_homeAlt = homeAltDeg;
+        m_zOk = zOk; m_zAlt = zAltDeg; m_zAz = zAzDeg;
+        m_doubt = doubt;
+        m_dropped.clear();
+        return true;
+    }
+
     void ClearHome(const std::string& why) {
         if (m_homeSet) m_dropped = why;
         m_homeSet = false;
@@ -219,6 +259,7 @@ public:
         case Source::QuickAlign: return "quick-align";
         case Source::SetByHand:  return "set-by-hand";
         case Source::Restored:   return "restored";
+        case Source::Inferred:   return "inferred";
         }
         return "none";
     }

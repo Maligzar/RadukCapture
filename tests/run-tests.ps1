@@ -142,6 +142,7 @@ $Tests = @(
     @{ Name = "target_meter";      Sources = @() }
     @{ Name = "exposure_band";     Sources = @() }
     @{ Name = "mount_home";        Sources = @() }   # phase 199.0: the turn count and home
+    @{ Name = "alignment_filter";  Sources = @() }   # phase 199.2: one misread does not unalign
     @{ Name = "home_controller";   Sources = @() }   # phase 199.0: the drive home
     @{ Name = "pointing_drift";    Sources = @() }   # phase 201: where it points, and drift
     @{ Name = "busy_glow";         Sources = @() }

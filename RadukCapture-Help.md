@@ -94,9 +94,10 @@ needs no stars and takes under a minute.
 **An old alignment is worse than none.** If the hand controller says it's
 already aligned but the mount or tube has moved since, its model of the sky is
 wrong: every GoTo reports "complete" and points somewhere else, the horizon on
-2026-11-23. Power-cycle the mount and run Quick Align again. RadukCapture warns at startup
-when the mount was already aligned, and again when a GoTo to a planet or the
-Moon leaves nothing in the frame. If you skip this, everything later
+2026-11-23. Power-cycle the mount and run Quick Align again. Quick Align
+before the app starts is fine (phase 199.2): the readiness list shows it as
+aligned and RECHECK reads it again. The app warns when a GoTo to a planet or
+the Moon leaves nothing in the frame, which is how an old alignment shows. If you skip this, everything later
 appears to work and then quietly does not — this is the single most common
 reason a night produces nothing.
 
@@ -1141,13 +1142,23 @@ on; `T` now asks for on whenever the mode is not known.
   never the 160-degree short way, and the cables unwind. It counts with the
   motor controllers' own position (which a sync or ALIGN does not move), or
   with the hand control's alt/az if the mount gives no motor position. Home
-  is recorded by itself when the mount becomes aligned at the Quick Align
-  position; if it is aligned anywhere else, a notice asks you to set it.
+  is recorded by itself when the app sees the mount aligned at the Quick
+  Align position. If Quick Align happened before the app started and the
+  mount has moved since (phase 199.2), home is worked out from the hand
+  control instead: it is where the hand control reads alt 0 az 0, put into
+  the motor count once the first slews have shown which way each motor
+  counts (a couple of degrees on each axis). Such a home is marked **HOME ?**
+  and HOME asks before its first move, because a sync on the hand control
+  since Quick Align, or turns the mount made before the app started, would
+  put it off; if it stops away from level and north, SET HOME there.
   **SET HOME** makes where the mount points now its home (asks first): use it
   when the tube is level and pointing north but HOME stopped somewhere else.
   The home and the turn count are saved (`mount_home.txt` in the data folder)
   and come back after a restart if the mount is still aligned; losing the
-  alignment (a power cycle) drops the home. HOME drives both axes together,
+  alignment (a power cycle) drops the home. The app believes the alignment
+  is lost only after the hand control says so three times in a row (phase
+  199.2), so one misread reply on a busy link no longer drops home, and the
+  log says each time the alignment comes or goes. HOME drives both axes together,
   fast when far and slowing to stop within 0.02 degrees, with tracking off,
   and stops on STOP, ESC, a jog, a GoTo, or HOME pressed again. It gives up
   and says why if an axis does not move, moves the wrong way twice, or the
