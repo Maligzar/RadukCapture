@@ -291,6 +291,40 @@ inline Record EnvSampleRow(const std::string& quantity, double value, const std:
     return r;
 }
 
+// ── 205.0b ──────────────────────────────────────────────────
+
+// What was true while the lock sampled its error, for the rig model to
+// read the error against: env_sample rows beside each track_sample (same
+// session, same t_utc_ms), so no schema change. Quantities:
+//   lock_seeing       score 0..10, every sample while the seeing is fresh
+//   lock_exposure_ms  ms   } on a change, and once a minute so a window
+//   lock_gain         gain }   of the night always has a value near it
+//   lock_app_driving  0/1  } (1: this app drives the axes; 0: the hand
+//                            control tracks)
+// The target is lock_event.target, filled from the same Context.
+class LockContextSampler {
+public:
+    static constexpr long long kRepeatMs = 60000;
+    std::vector<Record> Take(const Context& c, int appDriving, long long tUtcMs, long long sessionId) {
+        std::vector<Record> out;
+        auto row = [&](const char* q, double v, const char* unit) {
+            out.push_back(EnvSampleRow(q, v, unit, tUtcMs, sessionId, "app"));
+        };
+        if (std::isfinite(c.seeing)) row("lock_seeing", c.seeing, "score");
+        const bool repeat = m_lastRepeat == 0 || tUtcMs - m_lastRepeat >= kRepeatMs || tUtcMs < m_lastRepeat;
+        bool any = false;
+        if (c.exposureMs > 0 && (repeat || c.exposureMs != m_exposure)) { row("lock_exposure_ms", c.exposureMs, "ms"); m_exposure = c.exposureMs; any = true; }
+        if (c.gain >= 0 && (repeat || c.gain != m_gain))                { row("lock_gain", c.gain, "gain");            m_gain = c.gain; any = true; }
+        if (appDriving >= 0 && (repeat || appDriving != m_driving))     { row("lock_app_driving", appDriving ? 1.0 : 0.0, "0/1"); m_driving = appDriving; any = true; }
+        if (repeat && any) m_lastRepeat = tUtcMs;
+        return out;
+    }
+private:
+    double m_exposure = NAN, m_gain = NAN;
+    int m_driving = -1;
+    long long m_lastRepeat = 0;
+};
+
 // ── 198.3 ───────────────────────────────────────────────────
 // REFINE's probes and every REFINE / keeper decision, with why. Plain
 // structs so this header needs nothing from the routine; main.cpp fills

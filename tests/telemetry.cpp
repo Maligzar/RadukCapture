@@ -40,6 +40,9 @@
 //   22. Why a SER is held, in tools/ser_record.py's words and order; the
 //       delete re-checks first, refuses a drive with no Recycle Bin
 //       without the owner's word, and records only a file that is gone.
+//   24. Phase 205.0b: the context's seeing goes stale after 10 s; the lock
+//       context rows (seeing every sample, the rest on a change or once a
+//       minute); lock_event carries the target.
 //   23. With RADUK_TEST_SQLITE: the guard reads a real database (machine
 //       name in any case), clears one SER, and its delete lands as
 //       run.raw_deleted and a `deleted` tag.
@@ -442,6 +445,47 @@ int main() {
         Check(InsertSql(EnvSampleRow("humidity_pct", 64.0, "%", 9, 1, "leoben")).find("INSERT INTO env_sample") != std::string::npos &&
               InsertSql(EnvSampleRow("humidity_pct", 64.0, "%", 9, 1, "leoben")).find("'humidity_pct', 64, '%', 'leoben'") != std::string::npos,
               "env_sample row");
+    }
+
+    // 24 ─ phase 205.0b: the context and the lock's context rows
+    {
+        SetContextTarget("Jupiter");
+        SetContextCamera(4.5, 300);
+        SetContextSeeing(6.25, 100000);
+        const Context fresh = ContextAt(105000), stale = ContextAt(110001), before = ContextAt(99999);
+        Check(fresh.target == "Jupiter" && fresh.seeing == 6.25 && fresh.exposureMs == 4.5 && fresh.gain == 300,
+              "context: target, seeing, exposure and gain as set");
+        Check(std::isnan(stale.seeing) && stale.target == "Jupiter" && std::isnan(before.seeing),
+              "context: seeing older than 10 s (or from the future) reads as unknown; the target stays");
+        Check(InsertSql(LockEventRow("lost", "", fresh.target, 105000, 7)).find("'lost', NULL, 'Jupiter', 'app'") != std::string::npos,
+              "lock event carries the context's target", InsertSql(LockEventRow("lost", "", fresh.target, 105000, 7)));
+
+        LockContextSampler smp;
+        auto qs = [](const std::vector<Record>& v) {
+            std::string s;
+            for (const Record& r : v) { const std::string q = InsertSql(r); s += q.substr(q.find("VALUES")); s += "\n"; }
+            return s;
+        };
+        const std::string first = qs(smp.Take(fresh, 1, 105000, 7));
+        Check(first.find("'lock_seeing', 6.25, 'score', 'app'") != std::string::npos &&
+              first.find("'lock_exposure_ms', 4.5, 'ms', 'app'") != std::string::npos &&
+              first.find("'lock_gain', 300, 'gain', 'app'") != std::string::npos &&
+              first.find("'lock_app_driving', 1, '0/1', 'app'") != std::string::npos &&
+              first.find("(7, 105000,") != std::string::npos, "lock context: the first sample writes all four", first);
+        const auto same = smp.Take(fresh, 1, 106000, 7);
+        Check(same.size() == 1 && qs(same).find("lock_seeing") != std::string::npos,
+              "lock context: a second later, nothing changed: the seeing only");
+        const auto noSee = smp.Take(stale, 1, 107000, 7);
+        Check(noSee.empty(), "lock context: stale seeing, nothing changed: no rows");
+        Context moved = stale; moved.exposureMs = 8.0;
+        const std::string ch = qs(smp.Take(moved, 0, 108000, 7));
+        Check(ch.find("'lock_exposure_ms', 8") != std::string::npos && ch.find("'lock_app_driving', 0") != std::string::npos &&
+              ch.find("lock_gain") == std::string::npos, "lock context: a change writes what changed", ch);
+        const std::string minute = qs(smp.Take(moved, 0, 105000 + 60000, 7));
+        Check(minute.find("lock_exposure_ms") != std::string::npos && minute.find("lock_gain") != std::string::npos &&
+              minute.find("lock_app_driving") != std::string::npos, "lock context: once a minute, all three again", minute);
+        Check(LockContextSampler().Take(Context(), -1, 105000, 7).empty(), "lock context: nothing known, nothing written");
+        SetContextTarget(""); SetContextCamera(NAN, NAN); SetContextSeeing(NAN, 0);
     }
 
     // 16 ─ mount command filter
