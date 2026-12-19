@@ -2379,7 +2379,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     Never try a Sun transit without a full-aperture filter and a solar
     session. Send the log and the SER.
 
-136. **AUTO FOCUS puts your exposure back and focuses unclipped**
+137. **AUTO FOCUS puts your exposure back and focuses unclipped**
     (added 2026-12-19, after 2026-12-17's two presses:
     Jupiter's standard 5 ms was 2.5 times your 2 ms and stayed on
     afterwards; proven on the bench only). On Jupiter, locked and centred,
