@@ -105,6 +105,7 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
     // re-aligned -- pushing unconditionally cost a hard-won alignment
     // across an app restart on 2026-10-08.
     m_alignedCache.store(QueryAligned());
+    m_alignFilter.Reset(m_alignedCache.load());   // phase 199.2
     if (m_alignedCache.load()) {
         CoreLog("[NexStarMount] Mount reports ALIGNED - leaving its site and "
                "clock untouched\n");
@@ -119,7 +120,7 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
             const bool ok = PushClock();
             bool answered = false;
             const bool still = QueryAligned(&answered);
-            if (answered) m_alignedCache.store(still);
+            if (answered) { m_alignedCache.store(still); m_alignFilter.Reset(still); }
             CoreLog("[NexStarMount] Clock set from the PC on an aligned mount: %s; alignment %s\n",
                     ok ? "accepted" : "REFUSED",
                     !answered ? "not read back" : still ? "kept" : "LOST - re-align");
@@ -1092,9 +1093,12 @@ bool NexStarMount::PushSiteAndTime() {
 bool NexStarMount::QueryAligned(bool* answered) {
     char resp[4] = {};
     int len = 0;
-    const bool ok = SendCommand("J", 1, resp, 2, len) && len >= 2;
+    bool aligned = false;
+    // Phase 199.2: only the protocol's own two bytes count; a reply out
+    // of step on the link is no answer, not "not aligned".
+    const bool ok = SendCommand("J", 1, resp, 2, len) && ParseAlignedReply(resp, len, aligned);
     if (answered) *answered = ok;
-    return ok && (resp[0] == 1);
+    return ok && aligned;
 }
 
 // ── Encoding/Decoding ──────────────────────────────────────────
@@ -1315,7 +1319,20 @@ void NexStarMount::PollLoop() {
             // cache lock above, so the two mutexes are never nested.
             bool answered = false;
             const bool aligned = QueryAligned(&answered);
-            if (answered) m_alignedCache.store(aligned);
+            // Phase 199.2: a loss is believed after a few answers in a
+            // row, so one misread no longer unaligns the app; each change
+            // is logged.
+            switch (m_alignFilter.Update(answered, aligned)) {
+                case AlignmentFilter::Change::Gained:
+                    CoreLog("[NexStarMount] Alignment: the hand control now reports ALIGNED\n");
+                    break;
+                case AlignmentFilter::Change::Lost:
+                    CoreLog("[NexStarMount] Alignment: the hand control reports NOT aligned (%d answers in a row)\n",
+                            AlignmentFilter::kLossVotes);
+                    break;
+                default: break;
+            }
+            m_alignedCache.store(m_alignFilter.Aligned());
         } else {
             consecutiveFailures++;
             // Phase 157.0: only after a good position read. A 'J' answered

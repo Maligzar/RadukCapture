@@ -2399,8 +2399,8 @@ static int RunApp(bool useEmulator) {
     // it was stale and every GoTo went to the horizon.
     const bool alignedAtStart = mount && mount->IsConnected() && mount->IsAligned();
     if (alignedAtStart)
-        Log("[ALIGN] The mount was already aligned when the app started - an alignment from "
-            "before; if the mount or tube moved since, power-cycle it and run Quick Align\n");
+        Log("[ALIGN] The mount was already aligned when the app started (Quick Align on the hand "
+            "control before launch)\n");
     {
         auto& rig = raduk::core::RigConfig::Get();
         if (rig.showAlignHelper && mount && mount->IsConnected()
@@ -7505,6 +7505,7 @@ static int RunApp(bool useEmulator) {
         std::string droppedSaid;
         double savedUnw = 1e18, savedAt = -1e18;
         bool dirty = false;
+        bool inferSaid = false;   // 199.2: the "waiting to work home out" line, once
     } homeWatch;
     // ── Phase 199.1: each step after alignment, to telemetry.db ──
     // One row per move (or HOME event), in the count's frame. Emit only
@@ -7600,6 +7601,7 @@ static int RunApp(bool useEmulator) {
         homeAfterSample();
         if (!homeKeeper.Dropped().empty() && homeKeeper.Dropped() != homeWatch.droppedSaid) {
             homeWatch.droppedSaid = homeKeeper.Dropped();
+            homeWatch.inferSaid = false;
             homeRow("home_dropped", homeWatch.droppedSaid, nullptr);
             slog.Mount("Home dropped: %s", homeWatch.droppedSaid.c_str());
             notifBar.NotifyWarn(L"Home dropped: " + raduk::core::ToWide(homeWatch.droppedSaid) +
@@ -7617,11 +7619,55 @@ static int RunApp(bool useEmulator) {
             homeRow("home_set", "where Quick Align left the mount", nullptr);
             slog.Mount("Home recorded at the Quick Align position");
             notifBar.NotifyInfo(L"Home recorded where Quick Align left the mount");
-        } else if (aligned && homeWatch.alignedPrev == 0 && !homeKeeper.HasHome()) {
-            Log("[HOME] the mount became aligned away from the Quick Align position (alt %.1f az %.1f), "
-                "so home was not recorded\n", s.zAlt, s.zAz);
-            notifBar.NotifyWarn(L"Aligned, but not where Quick Align starts, so home was not recorded. "
-                                L"Put the tube level and pointing north and press SET HOME.");
+        } else if (aligned && !homeKeeper.HasHome() && s.zOk) {
+            // Phase 199.2: aligned, but not watched at the Quick Align
+            // position (Quick Align before launch, then a slew; or home
+            // dropped). Home is where the hand control reads alt 0 az 0,
+            // put into the counts once their direction on each axis is
+            // measured (phase 201). Always doubted: HOME asks first.
+            using PDAxis = raduk::core::PointingDrift::Axis;
+            using PDRatio = raduk::core::PointingDrift::Ratio;
+            double rAz = 1.0, rAlt = 1.0;
+            bool ready = true;
+            if (enc) {
+                ready = pointDrift.AxisRatio(PDAxis::Az) == PDRatio::Sound &&
+                        pointDrift.AxisRatio(PDAxis::Alt) == PDRatio::Sound;
+                rAz = pointDrift.AxisRatioValue(PDAxis::Az);
+                rAlt = pointDrift.AxisRatioValue(PDAxis::Alt);
+                if (pointDrift.AxisRatio(PDAxis::Az) == PDRatio::NotDegrees ||
+                    pointDrift.AxisRatio(PDAxis::Alt) == PDRatio::NotDegrees) {
+                    if (!homeWatch.inferSaid) {
+                        homeWatch.inferSaid = true;
+                        Log("[HOME] home cannot be worked out: the motor counts are not degrees on this mount; "
+                            "press SET HOME with the tube level and pointing north\n");
+                        notifBar.NotifyWarn(L"Home could not be worked out from the hand control on this mount. "
+                                            L"Put the tube level and pointing north and press SET HOME.");
+                    }
+                    ready = false;
+                }
+            }
+            double hAz = 0, hAlt = 0;
+            if (ready && raduk::core::mounthome::InferHome(homeKeeper.UnwrappedAz(), homeKeeper.LastAlt(),
+                                                          s.zAlt, s.zAz, rAz, rAlt, hAz, hAlt)) {
+                homeKeeper.SetHomeAt(raduk::core::HomeKeeper::Source::Inferred, hAz, hAlt, true, 0.0, 0.0,
+                    "home was worked out from the hand control's reading, because Quick Align happened "
+                    "before the app was watching; a sync since Quick Align, or turns the mount made before "
+                    "the app started, would put it off");
+                homeWatch.dirty = true;
+                char d[200];
+                std::snprintf(d, sizeof d, "worked out from the hand control (alt %.2f az %.2f now): %.1f deg of "
+                              "azimuth and %.1f of altitude away", s.zAlt, s.zAz, hAz - homeKeeper.UnwrappedAz(),
+                              hAlt - homeKeeper.LastAlt());
+                homeRow("home_set", d, nullptr);
+                slog.Mount("Home worked out from the hand control");
+                notifBar.NotifyInfo(L"Home worked out from the hand control's reading. HOME will ask before its "
+                                    L"first move; if it stops off level and north, press SET HOME there.");
+            } else if (ready == false && !homeWatch.inferSaid && enc) {
+                homeWatch.inferSaid = true;
+                Log("[HOME] aligned away from the Quick Align position (hand control alt %.1f az %.1f): home will "
+                    "be worked out from the hand control once the mount has moved 2 degrees on each axis\n",
+                    s.zAlt, s.zAz);
+            }
         }
         homeWatch.alignedPrev = aligned ? 1 : 0;
         // Phase 201: the same round's readings, for where it points and drift.
@@ -7680,8 +7726,13 @@ static int RunApp(bool useEmulator) {
             zHome = homeKeeper.HomeZ(homeZAlt, homeZAz);
         }
         if (!has) {
-            notifBar.NotifyWarn(L"Home is not set. Run Quick Align on the hand control with the tube level and "
-                                L"pointing north (the app records it), or put it there and press SET HOME.");
+            if (mount->IsAligned())   // 199.2: it is worked out once the counts' direction is known
+                notifBar.NotifyWarn(L"Home is not set yet. It is worked out from the hand control once the mount "
+                                    L"has moved a couple of degrees on each axis, or put the tube level and "
+                                    L"pointing north and press SET HOME.");
+            else
+                notifBar.NotifyWarn(L"Home is not set. Run Quick Align on the hand control with the tube level and "
+                                    L"pointing north (the app records it), or put it there and press SET HOME.");
             return;
         }
         // The Sun: the turn home can sweep any bearing at the altitudes between
@@ -7710,9 +7761,9 @@ static int RunApp(bool useEmulator) {
             }
         }
         if (doubt) {
-            wchar_t msg[700];
-            swprintf(msg, 700,
-                L"The turn count may be a whole turn out: %hs.\n\n"
+            wchar_t msg[900];
+            swprintf(msg, 900,
+                L"Home may not be exactly right: %hs.\n\n"
                 L"HOME will turn the mount %.0f degrees in azimuth, back the way the count says it came. "
                 L"Watch the cables and press STOP if they tighten.\n\nGo home?",
                 doubtWhy.c_str(), std::fabs(azToGo));

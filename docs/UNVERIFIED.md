@@ -299,3 +299,8 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `kFitCeilingDN` | `230.0` | `src/profiles/FocusPreset.h` | fitting Jupiter's standard from the frames on screen leaves the focusing disc unclipped |
+## Item 134: HOME after a Quick Align made before the app starts
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `enum class Change { None, Gained, Lost };` |  | `src/core/AlignmentFilter.h` | three answers in a row tell a real loss from a misread on this rig |

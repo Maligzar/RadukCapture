@@ -2396,3 +2396,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     `clipped at the standard ... instead` until the disc is clear or
     `still clipped ... focusing anyway`. REFINE's own verdict is item 82;
     this item only judges the exposure. Send the log.
+134. **HOME after a Quick Align made before the app starts** (199.2,
+    added 2026-12-19, not yet tested on the mount; the owner's report
+    from 2026-12-17: home was never kept). Quick Align on the hand
+    control with the tube level and pointing north, slew to a target,
+    then start the app. Pass: the readiness list shows Alignment as
+    aligned (no "power-cycle" advice), and after the first slews the
+    log has `[HOME] home_set: worked out from the hand control` with the
+    button reading HOME ?. Jog about 90 degrees clockwise and press
+    HOME: it asks first, then turns back the way it came and stops with
+    the tube level and pointing north within a degree or so (note how
+    far off it is). Through the night, look for
+    `[NexStarMount] Alignment:` lines: none should appear unless you
+    re-aligned or power-cycled the mount, and HOME should never say
+    home was dropped. Send a REPORT with the `[HOME]` and `Alignment:`
+    lines.
