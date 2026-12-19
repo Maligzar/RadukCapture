@@ -467,6 +467,18 @@ inline Model Fit(const Inputs& in, const Rules& r = {}) {
                      lo->key.c_str(), lo->slope, hi->key.c_str(), hi->slope);
             m.focusDisagree = b;
         }
+        // 2026-12-19 (174.11): FocusTempModel's FitAll now checks targets on
+        // one filter against each other itself and marks both unconfident,
+        // so a disagreement can stand with neither slope confident.
+        if (m.focusDisagree.empty())
+            for (const auto& f : m.focus)
+                if (f.ok && !f.disagreeKey.empty()) {
+                    char b[200];
+                    snprintf(b, sizeof b, "%s says %.0f and %s says %.0f steps per C: one tube cannot do both, so neither is usable",
+                             f.key.substr(0, f.key.find('|')).c_str(), f.slope, f.disagreeKey.c_str(), f.disagreeSlope);
+                    m.focusDisagree = b;
+                    break;
+                }
     }
 
     // Focus walk per hour: the confident focus slope with the most points,

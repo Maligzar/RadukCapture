@@ -27,6 +27,7 @@ import datetime
 import json
 import os
 import shutil
+import math
 import subprocess
 import sys
 
@@ -37,6 +38,11 @@ SERVER = {"name": "raduk-focus-history", "version": "1.0"}
 # core/FocusTempModel.h (Minimums). Kept in step by the self-test's cases.
 PEAK_MIN_RISE = 1.15
 MIN_POINTS, MIN_NIGHTS, MIN_SPAN_C, PAIR_C = 6, 2, 2.0, 1.0
+# 2026-12-19, FocusTempModel.h Minimums: how far each kind of point is
+# believed (steps, 1 sigma), the tube's ceiling, and the other gates.
+SIGMA = {"sweep": 15.0, "hand touch": 30.0, "hand search": 400.0}
+TOUCH_STEPS = 200
+MAX_STEPS_PER_C, SIGNIFICANCE, HOLD_TOL_STEPS, AGREE_SIGMA = 200.0, 2.0, 132.0, 3.0
 CORRECTED_STEPS = 200      # a followup moving the result this far is a hand correction
 
 
@@ -275,6 +281,36 @@ def emulator_sweep(at):
             and 18.19 <= f <= 18.41 and abs(c - 22.4) < 0.001)
 
 
+def keeper_or_refine(s):
+    """As FocusTempModel.h KeeperOrRefine: (is it one, is it the keeper)."""
+    rk, msg = s.get("run_kind") or "", s.get("message") or ""
+    k = rk == "keep" or msg.startswith("keeper:")
+    r = rk == "refine" or msg.startswith("refine:")
+    return k or r, k
+
+
+def point_source(s, fu):
+    """As FocusTempModel.h PointsFromHistory: where a point came from, or None."""
+    moved = fu.get("moved_from_result") or 0
+    success = s.get("success") is not False
+    ref = fu["sweep_result"] if isinstance(fu.get("sweep_result"), (int, float)) else fu["settled"] - moved
+    reach = abs(moved)
+    for r in fu.get("rests") or []:
+        if isinstance(r, dict) and isinstance(r.get("pos"), (int, float)):
+            reach = max(reach, abs(r["pos"] - ref))
+    kr, keeper = keeper_or_refine(s)
+    if moved:
+        return "hand search" if reach > TOUCH_STEPS else "hand touch"
+    if kr:
+        if not success:
+            return None
+        start, result = s.get("start"), s.get("result")
+        if keeper and "micro move" in (s.get("message") or "") and result != start:
+            return "keeper move"
+        return "hold" if result == start else None
+    return "sweep" if teaches_model(s, fu) else None
+
+
 def temperature_points(sweeps, followups):
     pts = []
     for s in sweeps:
@@ -283,54 +319,142 @@ def temperature_points(sweeps, followups):
         t = at.get("focuser_temp_c")
         if fu is None or not isinstance(t, (int, float)) or not -60 <= t <= 80 or emulator_sweep(at):
             continue
-        if not teaches_model(s, fu):      # 174.6: a poor or failed run, left as it was
+        src = point_source(s, fu)
+        if src is None:
             continue
         pts.append({"key": f"{at.get('target') or ''}|{at.get('filter') or ''}", "temp": float(t),
-                    "settled": fu["settled"], "night": sweep_night(s)})
+                    "settled": fu["settled"], "night": sweep_night(s), "source": src,
+                    "sigma": SIGMA.get(src, SIGMA["sweep"]), "train": at.get("train") or "",
+                    "seq_start": src == "hold" and "a new sequence" in (s.get("message") or ""),
+                    "unix": s.get("unix") or 0})
     return pts
 
 
+def weighted_median(vw):
+    vw = sorted(vw)
+    total = sum(w for _, w in vw)
+    if not vw or total <= 0:
+        return None
+    acc = 0.0
+    for i, (v, w) in enumerate(vw):
+        acc += w
+        if abs(acc - 0.5 * total) <= 1e-9 * total and i + 1 < len(vw):
+            return 0.5 * (v + vw[i + 1][0])
+        if acc > 0.5 * total:
+            return v
+    return vw[-1][0]
+
+
 def fit(pts, key):
-    """As FocusTempModel.h: pairs within one night only; each night its own offset."""
+    """As FocusTempModel.h FitPoints: pairs within one night and train only, weighted by source."""
     mine = [p for p in pts if p["key"] == key]
-    by_night = {}
+    counts = {}
     for p in mine:
-        by_night.setdefault(p["night"], []).append(p)
-    r = {"key": key, "points": len(mine), "nights": 0, "ok": False, "confident": False}
-    if mine:
-        r["temp_range_c"] = [min(p["temp"] for p in mine), max(p["temp"] for p in mine)]
-    slopes, widest = [], 0.0
-    for night in sorted(by_night, key=lambda n: (n is None, n)):
-        ps = by_night[night]
+        counts[p["source"]] = counts.get(p["source"], 0) + 1
+    meas = [p for p in mine if p["source"] in SIGMA]
+    seg = {}
+    for p in meas:
+        seg.setdefault((p["night"], p["train"]), []).append(p)
+    r = {"key": key, "points": len(meas), "nights": 0, "ok": False, "confident": False, "sources": counts}
+    if meas:
+        r["temp_range_c"] = [min(p["temp"] for p in meas), max(p["temp"] for p in meas)]
+    order = sorted(seg, key=lambda k: (k[0] is None, k[0] or "", k[1]))
+    slopes, widest, nights = [], 0.0, set()
+    for k in order:
+        ps = seg[k]
         widest = max(widest, max(p["temp"] for p in ps) - min(p["temp"] for p in ps))
-        these = [(b["settled"] - a["settled"]) / (b["temp"] - a["temp"])
-                 for i, a in enumerate(ps) for b in ps[i + 1:] if abs(b["temp"] - a["temp"]) >= PAIR_C]
-        if these:
-            r["nights"] += 1
-            slopes += these
-    r["pairs"] = len(slopes)
-    if mine:
+        for i, a in enumerate(ps):
+            for b in ps[i + 1:]:
+                dt = b["temp"] - a["temp"]
+                if abs(dt) >= PAIR_C:
+                    slopes.append(((b["settled"] - a["settled"]) / dt, dt * dt / (a["sigma"] ** 2 + b["sigma"] ** 2)))
+                    nights.add(k[0])
+    r["nights"], r["pairs"] = len(nights), len(slopes)
+    if meas:
         r["night_span_c"] = widest
+    slope = se = None
     if slopes:
-        m = median(slopes)
-        res, c = [], None
-        for night in sorted(by_night, key=lambda n: (n is None, n)):
-            ps = by_night[night]
-            c = median([p["settled"] - m * p["temp"] for p in ps])
-            res += [abs(p["settled"] - (c + m * p["temp"])) for p in ps]
-        r.update(ok=True, steps_per_c=round(m, 2), latest_night_intercept=round(c, 1),
-                 scatter_steps=round(1.4826 * median(res), 1))
+        slope = weighted_median(slopes)
+        res, norm, sxx, c = [], [], 0.0, None
+        for k in order:
+            ps = seg[k]
+            c = weighted_median([(p["settled"] - slope * p["temp"], 1 / p["sigma"] ** 2) for p in ps])
+            sw = sum(1 / p["sigma"] ** 2 for p in ps)
+            tbar = sum(p["temp"] / p["sigma"] ** 2 for p in ps) / sw
+            for p in ps:
+                e = abs(p["settled"] - (c + slope * p["temp"]))
+                res.append(e)
+                norm.append(e / p["sigma"])
+                sxx += (p["temp"] - tbar) ** 2 / p["sigma"] ** 2
+        se = max(1.0, 1.4826 * median(norm)) / math.sqrt(sxx) if sxx > 0 else float("inf")
+        r.update(ok=True, steps_per_c=round(slope, 2), steps_per_c_se=round(se, 2),
+                 latest_night_intercept=round(c, 1), scatter_steps=round(1.4826 * median(res), 1))
+    # The keeper's holds: how steep a walk they allow.
+    hold_max = hold_span = None
+    hseg = {}
+    for p in mine:
+        if p["source"] == "hold":
+            hseg.setdefault((p["night"], p["train"]), []).append(p)
+    for hs in hseg.values():
+        hs.sort(key=lambda p: p["unix"])
+        i = 0
+        while i < len(hs):
+            j = i + 1
+            while j < len(hs) and not hs[j]["seq_start"] and abs(hs[j]["settled"] - hs[i]["settled"]) <= HOLD_TOL_STEPS:
+                j += 1
+            run = hs[i:j]
+            dt = max(p["temp"] for p in run) - min(p["temp"] for p in run)
+            if dt >= PAIR_C:
+                b = (HOLD_TOL_STEPS + max(p["settled"] for p in run) - min(p["settled"] for p in run)) / dt
+                if hold_max is None or b < hold_max:
+                    hold_max, hold_span = b, dt
+            i = j
+    if hold_max is not None:
+        r["holds_allow_steps_per_c"] = round(hold_max, 1)
+        r["holds_span_c"] = hold_span
+    return judge(r)
+
+
+def judge(r):
+    """As FocusTempModel.h WhyText, in Celsius."""
+    r.pop("why_not", None)
+    r["confident"] = False
+    slope, se, hm = r.get("steps_per_c"), r.get("steps_per_c_se"), r.get("holds_allow_steps_per_c")
     if not r["ok"]:
-        r["why_not"] = f"{len(mine)} point(s), no night with {PAIR_C:.0f} C between two of them"
+        r["why_not"] = f"{r['points']} point(s), no night with {PAIR_C:.0f} C between two of them"
     elif r["points"] < MIN_POINTS:
         r["why_not"] = f"{r['points']} of {MIN_POINTS} points"
     elif r["nights"] < MIN_NIGHTS:
         r["why_not"] = f"{r['nights']} of {MIN_NIGHTS} nights with a temperature change"
-    elif widest < MIN_SPAN_C:
-        r["why_not"] = f"{widest:.1f} of {MIN_SPAN_C:.1f} C inside one night"
+    elif r.get("night_span_c", 0) < MIN_SPAN_C:
+        r["why_not"] = f"{r.get('night_span_c', 0):.1f} of {MIN_SPAN_C:.1f} C inside one night"
+    elif abs(slope) > MAX_STEPS_PER_C:
+        r["why_not"] = f"{slope:+.0f} steps/C is past the {MAX_STEPS_PER_C:.0f} a degree this tube can walk"
+    elif not abs(slope) >= SIGNIFICANCE * se:
+        r["why_not"] = f"{slope:+.0f} +/- {se:.0f} steps/C: the points do not pin the slope down"
+    elif hm is not None and abs(slope) > hm + SIGNIFICANCE * se:
+        r["why_not"] = f"the keeper held focus over {r['holds_span_c']:.1f} C at one position: under {hm:.0f} steps/C"
+    elif r.get("disagrees_with"):
+        r["why_not"] = f"{r['disagrees_with']} says {r['disagree_steps_per_c']:+.0f} steps/C on the same tube"
     else:
         r["confident"] = True
     return r
+
+
+def fit_all(pts, keys):
+    """As FocusTempModel.h FitAll: targets on one filter must agree."""
+    fits = [fit(pts, k) for k in sorted({p["key"] for p in pts})]
+    for a in fits:
+        for b in fits:
+            if a is b or not a["ok"] or not b["ok"] or a["key"].split("|", 1)[1] != b["key"].split("|", 1)[1]:
+                continue
+            if not (math.isfinite(a["steps_per_c_se"]) and math.isfinite(b["steps_per_c_se"])):
+                continue
+            se = math.hypot(a["steps_per_c_se"], b["steps_per_c_se"])
+            if abs(a["steps_per_c"] - b["steps_per_c"]) > AGREE_SIGMA * se and not a.get("disagrees_with"):
+                a["disagrees_with"] = b["key"].split("|")[0]
+                a["disagree_steps_per_c"] = b["steps_per_c"]
+    return [judge(f) for f in fits if f["key"] in keys]
 
 
 # ── The tools ───────────────────────────────────────────────────────────
@@ -395,8 +519,11 @@ class Tools:
             keys = [k for k in keys if k.split("|")[0].lower() == str(target).lower()]
         if filter is not None:
             keys = [k for k in keys if k.split("|", 1)[1].lower() == str(filter).lower()]
-        return {"points": len(pts), "minimums": {"points": MIN_POINTS, "nights": MIN_NIGHTS, "span_c": MIN_SPAN_C},
-                "fits": [fit(pts, k) for k in keys]}
+        return {"points": len(pts),
+                "minimums": {"points": MIN_POINTS, "nights": MIN_NIGHTS, "span_c": MIN_SPAN_C,
+                             "max_steps_per_c": MAX_STEPS_PER_C, "significance": SIGNIFICANCE,
+                             "hold_tolerance_steps": HOLD_TOL_STEPS, "sigma_steps": SIGMA},
+                "fits": fit_all(pts, set(keys))}
 
     def replay(self):
         # 2026-11-28: focus_replay lives inside RadukCapture.exe now
@@ -439,7 +566,7 @@ TOOL_DEFS = [
      "inputSchema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
     {"name": "failure_summary", "description": "Every sweep that failed or that the owner corrected by hand, classified from the record: fade, plateau, edge, backlash or unclassified.",
      "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "temperature_model", "description": "Settled focus against focuser temperature per target and filter (Theil-Sen), with the data it rests on and whether it is confident enough to use.",
+    {"name": "temperature_model", "description": "Settled focus against the EAF probe temperature per target and filter (Theil-Sen weighted by source: sweep, hand touch, hand search; keeper holds only bound the slope), with the data it rests on and whether it is confident enough to use.",
      "inputSchema": {"type": "object", "properties": {"target": {"type": "string"}, "filter": {"type": "string"}}}},
     {"name": "replay", "description": "Run today's autofocus rules (the built focus_replay) over the whole history and report any sweep they would now end further from where the owner settled.",
      "inputSchema": {"type": "object", "properties": {}}},
@@ -605,6 +732,30 @@ def self_test():
     ok(run_fit({"fit": {"verdict": "failed"}}) == "failed", "the app's own recorded verdict wins")
     err, tm = call("temperature_model", target="Saturn")
     ok(not tm["fits"][0]["confident"] and "points" in tm["fits"][0]["why_not"], "Saturn: two points, not confident")
+    ok(tm["fits"][0]["sources"] == {"hand search": 1, "sweep": 1}, "the corrected night is a hand search, g1 a sweep")
+    ok(weighted_median([(1, 1), (3, 1), (2, 1), (4, 1)]) == 2.5 and weighted_median([(1, 1), (100, 10)]) == 100,
+       "weighted median as FocusTempModel.h")
+    ok(point_source({"run_kind": "keep", "message": "keeper: not moving", "start": 5, "result": 5, "success": True},
+                    {"settled": 5}) == "hold", "a keeper look is a hold")
+    ok(point_source({"message": "keeper: a new sequence", "start": 5, "result": 5}, {"settled": 5}) == "hold",
+       "a keeper line from before run_kind is a hold too")
+    ok(point_source({"run_kind": "keep", "message": "keeper: micro move +20 steps", "start": 5, "result": 25},
+                    {"settled": 25}) == "keeper move", "a keeper move is never evidence")
+    ok(point_source({}, {"settled": 10030, "sweep_result": 10000, "moved_from_result": 30}) == "hand touch"
+       and point_source({}, {"settled": 10030, "sweep_result": 10000, "moved_from_result": 30,
+                             "rests": [{"pos": 16000}]}) == "hand search", "a hunt by its rests")
+    # The rig's own history (tests/data/focus_temp): nothing confident any more.
+    fixture = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "data", "focus_temp",
+                           "focus_history_2026-12-19.jsonl")
+    if os.path.exists(fixture):
+        rt = Tools(fixture).temperature_model()
+        by = {f["key"]: f for f in rt["fits"]}
+        sat, jup = by["Saturn|UV/IR cut"], by["Jupiter|UV/IR cut"]
+        ok(not sat["confident"] and "past the 200" in sat["why_not"] and not jup["confident"]
+           and abs(jup["holds_allow_steps_per_c"] - 66) < 0.5,
+           "rig history: Saturn past the ceiling, Jupiter not trusted, its holds allow 66 steps/C (as the C++)")
+    else:
+        ok(False, "the rig history fixture is in tests/data/focus_temp")
 
     err, msg = call("replay")
     ok(("not built" in msg) if err else ("report" in msg), "replay runs the app's focus_replay, or says it is not built")

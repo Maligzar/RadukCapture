@@ -124,7 +124,16 @@ The owner, 2026-12-13, with another tool's autofocus panel and a forum thread on
 
 Not done, on purpose: no automatic retry on a poor run yet, and no Start button in the window; both are next if the panel earns them on Thursday's sky.
 
+## 174.11: kinds of evidence (`WRITTEN` 2026-12-19, next)
+
+- Why: the rig model (phase 205.0) found Saturn at -827 steps/C and Jupiter at -3, both confident. Saturn rested on hand hunts believed like sweeps; Jupiter on the keeper's own non-moves. The keeper would have taken Saturn's, held back only by its 30-step and 100-step caps.
+- Owner, 2026-12-19: "Both types are valid, they are just to be trusted in different ways." So each point carries a `Source` (sweep, hand touch, hand search, hold, keeper move) and a sigma; holds never draw a slope but bound it; keeper moves are circular and never used.
+- Gates added: a ceiling of 200 steps/C (four times the derived 40 to 50), the slope clear of zero by 2 SE, inside the holds' bound, and agreeing with other targets on the filter. Segments are night and train. The keeper passes the current train and uses the fit's SE as its slope sigma.
+- Owner, 2026-12-19: the computer, the EAF and the camera are the only real temperature sensors. The fit uses the EAF's probe.
+- Gated by `focus_temp_model` section 11 (synthetic cases and the rig's history in `tests/data/focus_temp`) and `tools/focus_mcp.py --self-test`. Clear-night item 142.
+
 ## Owes
+- **174.11:** clear-night item 142.
 - **174.0:** one night's file read back. Check that the sweep lines carry the coarse curve and the followups catch a hand correction.
 - **174.1 to 174.3:** as above.
 - **174.4:** a night on StarMachine with the window open: the lanes fill, AF marks land where the sweeps ran, the air and dew point arrive from the weather source, and the header's "since autofocus" matches the log's `[FOCUSTEMP]`.

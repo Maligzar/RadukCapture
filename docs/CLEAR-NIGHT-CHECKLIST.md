@@ -2485,3 +2485,20 @@ the bench already showed, so the night only has to confirm it. The plan is
     REFRESH comes back within a few seconds without the preview pausing.
     Then press REPORT: the report folder carries `rig_model.md` with the
     same figures. Send the report.
+
+142. **The temperature model trusts only what it should** (2026-12-19,
+    proven on the bench against the rig's own focus history to 2026-12-18).
+    First, indoors on StarMachine: `RadukCapture.exe --tool focus_replay
+    <logs>\focus_history.jsonl --temp`. Pass: Saturn and Jupiter both read
+    "not yet", Saturn because its slope is past 200 steps/C, and the
+    `holds<` column shows Jupiter's keeper holds allowing about 66 steps/C.
+    Then on a night that cools at least 2 C: run AUTO FOCUS on one planet
+    three or four times as the EAF's temperature falls, and leave each
+    result alone unless it is plainly soft (a touch-up under 200 steps is
+    fine; a hunt is kept but believed far less). Pass: each RUNS start
+    logs `[KEEP] temperature model for <planet>: not used, <reason>` or a
+    slope under 200 steps/C, never thousands; the Focus and temperature
+    window's chart shows only autofocus and hand-set points, not the
+    keeper's looks. Whether a keeper hold really means focus within two
+    zones (132 steps) is the open question: if a hold's picture visibly
+    softens by the end of a sequence, say so. Send the log and the REPORT.
