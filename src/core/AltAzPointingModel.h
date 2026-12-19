@@ -233,6 +233,26 @@ public:
         dAz = dAc / (c > 0.05 ? c : 0.05);
     }
 
+    // 2026-12-19 (the owner's yes): PLANET LOCK's base rates come from the
+    // sky model at the mount's alt/az (SkyRates.h AxisRatesAt). With the
+    // model on, ALIGN no longer syncs the hand control, so its alt/az keeps
+    // Quick Align's error, and near the zenith the azimuth rate moves about
+    // 1.3 "/s per degree of altitude (at 66 deg). This turns the mount's
+    // claim into where the tube really points. Only while the model is
+    // applied (Active), and never by more than maxDeg on the sky: a larger
+    // correction means the model is wrong, as MountForTrue's caller judges.
+    // Returns true when it changed alt/az.
+    bool CorrectedPosition(double& alt, double& az, double maxDeg = 5.0) const {
+        if (!Active() || !std::isfinite(alt) || !std::isfinite(az)) return false;
+        double dh = 0, dA = 0;
+        Correction(alt, az, dh, dA);
+        const double sky = std::hypot(dh, dA * std::cos((alt + dh) * D2R));
+        if (!(sky <= maxDeg)) return false;
+        alt += dh;
+        az = Wrap360(az + dA);
+        return true;
+    }
+
     // Where the mount must be told to go so that it really points at
     // (tAlt, tAz). The correction is evaluated at the mount position, so
     // this iterates; three passes converge to far under an arcsecond for

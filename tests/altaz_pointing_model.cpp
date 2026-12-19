@@ -1,5 +1,6 @@
 // Phase 176.2: tests for core/AltAzPointingModel.h.
 #include "core/AltAzPointingModel.h"
+#include "core/SkyRates.h"
 #include <cmath>
 #include <cstdio>
 #include <random>
@@ -267,6 +268,41 @@ int main() {
             worstTwo = std::fmax(worstTwo, eTwo); worstOne = std::fmax(worstOne, eOne);
         }
         CHECK(worstTwo < worstOne);
+    }
+
+    // 12. 2026-12-19: PLANET LOCK's rates from where the tube really points.
+    // With the model on, ALIGN no longer syncs the hand control, so its
+    // alt/az keeps Quick Align's error. Jupiter after the meridian on
+    // 2026-12-18 (alt 66, az 215), site latitude 33.8.
+    {
+        const double lat = 33.8;
+        const Mount qa{{1.5, -0.8, 0.2, -0.1, 0.4, -0.3}};   // a Quick Align 1-2 deg out
+        M m;
+        const double spots[][2] = {{56, 194}, {61, 110}, {35, 90}, {70, 250}};
+        for (auto& sp : spots) m.Add(qa.Observe(sp[0], sp[1], 0.003, g));
+        m.Fit();
+        CHECK(m.Active());
+        // The tube is on Jupiter at true alt 66 az 215; the hand control
+        // reads where the uncorrected mount thinks that is.
+        double hcAlt = 0, hcAz = 0; m.MountForTrue(66.0, 215.0, hcAlt, hcAz);
+        double tAltR = 0, tAzR = 0, hAltR = 0, hAzR = 0, cAltR = 0, cAzR = 0;
+        AxisRatesAt(66.0, 215.0, lat, tAltR, tAzR);
+        AxisRatesAt(hcAlt, hcAz, lat, hAltR, hAzR);
+        double cAlt = hcAlt, cAz = hcAz;
+        CHECK(m.CorrectedPosition(cAlt, cAz));
+        AxisRatesAt(cAlt, cAz, lat, cAltR, cAzR);
+        const double errHc = std::hypot(hAzR - tAzR, hAltR - tAltR), errC = std::hypot(cAzR - tAzR, cAltR - tAltR);
+        std::printf("  lock rates at Jupiter alt 66 az 215: hand control's position off by %.2f\"/s, corrected %.3f\"/s\n",
+                    errHc, errC);
+        CHECK(errC < 0.05 && errHc > 0.5);
+        CHECK(std::fabs(cAlt - 66.0) < 0.01 && std::fabs(M::Wrap180(cAz - 215.0)) < 0.02);
+        // Not applied: no model, a model on probation, or a correction over the cap.
+        double a = 50, z = 100;
+        M none; CHECK(!none.CorrectedPosition(a, z) && a == 50 && z == 100);
+        M held; held.FromCsv(m.ToCsv()); held.Fit(); held.MarkLoaded(1e12);   // points far older than 6 h
+        CHECK(!held.CorrectedPosition(a, z) && a == 50);
+        CHECK(!m.CorrectedPosition(a, z, 0.1) && a == 50);
+        double na = NAN, nz = 10; CHECK(!m.CorrectedPosition(na, nz));
     }
 
     std::printf("altaz_pointing_model: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
