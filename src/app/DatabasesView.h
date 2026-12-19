@@ -67,8 +67,8 @@ inline std::string WhenOr(const DatabasesFormat& f, long long ms) {
 inline LinesView BuildDatabasesView(const DatabasesState& s, const DatabasesFormat& fmt = {}) {
     using T = ViewLine::Tone;
     LinesView v;
-    auto line = [&](const std::string& t, T tone = T::Normal, bool heading = false) { v.lines.push_back({t, tone, heading}); };
-    auto button = [&](const char* id, const std::string& label, bool on, T tone = T::Accent) {
+    auto line = [&](const std::string& t, ViewLine::Tone tone = ViewLine::Tone::Normal, bool heading = false) { v.lines.push_back({t, tone, heading}); };
+    auto button = [&](const char* id, const std::string& label, bool on, ViewLine::Tone tone = ViewLine::Tone::Accent) {
         v.buttons.push_back({id, label, on, tone});
     };
     const auto& st = s.settings;
