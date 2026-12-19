@@ -366,7 +366,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
 | 204 | Flights overhead: live aircraft near the site, named | Emulator-tested | NEW | gated 1 |
-| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 6 |
+| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 7 |
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |

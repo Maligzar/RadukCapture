@@ -497,7 +497,8 @@ def find_golden(db, machine=None, say=print, rescan=False):
             count("could not read")
             say("  could not read %s: %s" % (path, e))
             continue
-        for e in events:
+        strong = [e for e in events if ser_events.worth_keeping(e)]
+        for e in strong:
             notes.append(ser_events.describe(e))
         transit, disc = red_spot_transit(obs)
         if transit:
@@ -508,7 +509,9 @@ def find_golden(db, machine=None, say=print, rescan=False):
             if "golden" not in tags and "not_golden" not in tags:
                 _set_tag(db, run_file, "golden_candidate", "; ".join(notes)[:900])
             count("golden candidate")
-        _set_tag(db, run_file, "scanned", "%d event%s" % (len(events), "" if len(events) == 1 else "s"))
+        weak = len(events) - len(strong)
+        _set_tag(db, run_file, "scanned", "%d event%s%s" % (len(events), "" if len(events) == 1 else "s",
+                                                           ", %d below the candidate bar" % weak if weak else ""))
         count("checked")
         db.commit()
     return counts

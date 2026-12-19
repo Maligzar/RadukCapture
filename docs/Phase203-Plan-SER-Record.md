@@ -59,6 +59,10 @@ TOOLS > **DELETE SERS...** opens a window (`app/SerDeleteView.h`, painted by `gu
 
 Not done on purpose: picking single SERs in the list (the list is every cleared SER; hold one back by tagging it, `--tag RUN keep`), and emptying the Recycle Bin (that stays yours). (lists only what the guard clears, deletes only on his confirmation, to the Recycle Bin, and refuses a drive with no Recycle Bin unless he confirms a permanent delete).
 
+## 203.7: the golden candidate bar (2026-12-19)
+
+The first real night (2026-12-17, 63 SERs on E:, 58 checked) flagged 53 as golden candidates. Nearly every flag was seeing: one or two blocks at 8 to 12 times their noise, and at most about 17 times across 5 blocks. Over about 50,000 frames of 64 blocks each, a tail that far out is ordinary. The three the owner kept for a look were 27, 44 to 59, and 69 times. So `ser_events.CANDIDATE_Z` (20) is the bar: a SER becomes a candidate only for a flash or an event at that strength or more (`worth_keeping`). Z (8) still finds events, `ser_events.py <file>` still lists them all, and the SER's `scanned` tag counts the ones below the bar. SERs already checked are not read again and keep their marks.
+
 ## Left out, on purpose
 
 - Detail in arcseconds and jet-stream speed: no source in the observation record yet.
