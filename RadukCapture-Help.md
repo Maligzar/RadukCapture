@@ -1057,6 +1057,25 @@ the rest:
    control: the lock re-sends the axis rates every quarter second, so a hand
    control press is undone.
 
+**Every ALIGN is a point** (since 2026-12-19, not yet tested on the
+mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in
+`telemetry.db` (table `align_point`): the target, where it really was,
+where the hand control said it pointed, the offset, and what the pointing
+model did with it. With the model on (`rig.ini` `[Rig] AltAzModel=1`, the
+default), the points build up: ALIGN on Saturn, slew to Uranus and ALIGN
+again, and every GoTo after is corrected from both, with no bright star
+needed. Two points far enough apart (60 degrees of azimuth) fit four of
+the model's six terms; points from a dozen degrees of sky fit only the zero
+points, which is no better than a sync. With `AltAzModel=0` an ALIGN syncs
+the hand control instead, and each sync replaces the last. The **Model**
+line under Drift shows which: the points, terms and rms; `off`; or
+`old, unchecked` in amber, which is points saved on an earlier night,
+held back until the first ALIGN of the night agrees with them (within
+half a degree). If it does not, they belong to another Quick Align: they
+are kept as `data\pointing_model_<date>.csv` and the model starts again.
+The model corrects where a GoTo lands. It does not change how PLANET LOCK
+tracks once the planet is in the frame.
+
 **Near the meridian** (since 2026-12-06) the altitude rate falls through zero
 and the altitude gears float in their slack. While an axis turns slower than
 5 "/s, the lock corrects it more gently: errors under 3" are left, the motor
@@ -3902,6 +3921,7 @@ are drawn rather than made of controls.
 - `mount.trk` **TRK**: who is tracking. ALT/AZ is the hand control, APP (lock) is PLANET LOCK driving the axes, OFF is nothing, and ? means not confirmed yet. More: Mount Controller (Floating Panel)
 - `mount.point` **ALT / AZ**: where the scope points from north and level, counted by the motors since Quick Align, with the azimuth turns since home. (HC) means the hand control's own reading stands in, until the first slew or when the mount gives no motor counts. More: Mount Controller (Floating Panel)
 - `mount.drift` **Drift**: HC is how far the hand control's position has moved from the motor counts (a sync, or a lost alignment); sky is how far the pointing has moved on the sky since the first PLANET LOCK after home, which the motors cannot see (a slipping clutch, a knock). Amber past its warning line. More: Mount Controller (Floating Panel)
+- `mount.model` **Model**: the pointing model. Every ALIGN, plate solve and centred PLANET LOCK adds a point (where the target really is against where the hand control says it points), so ALIGN on Saturn, then on Uranus, corrects GoTos across the sky with no bright star in view. Shows the points, the terms fitted (2 is zero points only; 4 and 6 need points spread across the sky) and the fit's rms in arcminutes. Amber `old, unchecked`: points from an earlier night, not applied until the next ALIGN agrees with them. `off`: rig.ini AltAzModel=0, so ALIGN syncs the hand control and each sync replaces the last. Every point is kept in telemetry.db (align_point). Ctrl+Shift+X twice clears the model. More: Mount Controller (Floating Panel)
 - `mount.sky` **The lamp**: how good the sky is where the scope points, from the target's altitude and the air it looks through. It reads PRIME, GOOD, MARGINAL, POOR or TOO LOW. More: Mount Controller (Floating Panel)
 - `mount.sky_advice` **The advice line**: how long until the target's best window, or how much of it is left. More: Mount Controller (Floating Panel)
 - `mount.rate9` **9x**: the fastest slew rate, for big moves. Also sets the speed of the arrow keys. More: Mount Controller (Floating Panel)
