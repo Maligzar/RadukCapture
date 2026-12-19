@@ -46,7 +46,10 @@ static rm::Inputs Sample() {
         for (int i = 0; i < 700; ++i) in.track.push_back({s, s + i * 1000LL, 45.0, 120.0 + i * 0.003, 1.0});
     for (int i = 0; i < 700; ++i) in.track.push_back({kN1, kN1 + 2000000 + i * 1000LL, 65.0, 200.0 + i * 0.02, 3.0});
     for (int64_t s : {kN1, kN2})
-        for (int i = 0; i <= 240; ++i) in.temps.push_back({s, s + i * 60000LL, "focuser", 15.0 - i / 60.0});
+        for (int i = 0; i <= 240; ++i) {
+            in.temps.push_back({s, s + i * 60000LL, "focuser", 15.0 - i / 60.0});
+            in.temps.push_back({s, s + i * 60000LL, "camera", 20.0 - i / 60.0});
+        }
     auto sweep = [&](const std::string& id, int64_t unix, double t, int pos) {
         char b[400];
         std::snprintf(b, sizeof b,
@@ -99,6 +102,7 @@ int main() {
         const ViewLine* cool = Find(v, "The EAF probe falls");
         Check(cool && cool->text.find("-1.8\xC2\xB0" "F") != std::string::npos, "5. 1 C per hour of cooling reads -1.8 F",
               cool ? cool->text : "");
+        Check(Find(v, "camera sensor runs 9.0\xC2\xB0" "F above"), "5. the camera's 5 C lead reads 9.0 F");
         auto c = p.View(TempUnit::C);
         Check(Find(c, "-180 steps per \xC2\xB0" "C") && Find(c, "-1.0\xC2\xB0" "C"), "5. and in Celsius when chosen");
         Check(Find(v, "Read-only"), "4. the window says nothing acts on it");
