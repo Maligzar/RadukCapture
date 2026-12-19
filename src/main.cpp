@@ -7008,7 +7008,7 @@ static int RunApp(bool useEmulator) {
         std::string rigTag;   // the readout loop sets it, by build (empty before its first tick: both)
         { std::lock_guard<std::mutex> lk(focusCtx.mx); rigTag = focusCtx.at.rig; }
         const auto pts = ft::PointsFromHistory(text, train);
-        const ft::Fit f = ft::FitPoints(ft::KeyOf(target, filter), pts);
+        const ft::Fit f = ft::FitChecked(ft::KeyOf(target, filter), pts);   // 2026-12-19: checked against the other targets
         tempWindow.SetModel(target.empty() ? std::string() : target + (filter.empty() ? "" : ", " + filter),
                             f, raduk::core::focusenv::BuildScatter(pts, f));
         tempWindow.SetRuns(raduk::core::afrun::RunsFromHistory(text, rigTag, train), f.ok ? f.slope : NAN);
@@ -7195,7 +7195,7 @@ static int RunApp(bool useEmulator) {
             if (std::isfinite(sw.at.focuserTempC)) {
                 namespace ft = raduk::core::focustemp;
                 const std::string text = readFocusHistory();
-                const ft::Fit tf = ft::FitPoints(ft::KeyOf(sw.at.target, sw.at.filter), ft::PointsFromHistory(text));
+                const ft::Fit tf = ft::FitChecked(ft::KeyOf(sw.at.target, sw.at.filter), ft::PointsFromHistory(text, FocusTrainNow()));
                 // 2026-12-12: the line is per night (an SCT's absolute focus moves
                 // between nights), so a position is predicted only from tonight's points.
                 if (tf.ok && tf.latestNight == ft::NightOf(sw.unixSec))
@@ -11178,14 +11178,15 @@ static int RunApp(bool useEmulator) {
                 }
             }
             const std::string target = profiles.Active() ? profiles.Active()->name : std::string();
-            const ft::Fit tf = ft::FitPoints(ft::KeyOf(target, raduk::core::RigConfig::Get().filterName),
-                                             ft::PointsFromHistory(text));
-            if (tf.ok && tf.confident && std::isfinite(tf.slope)) {
+            // 2026-12-19: this train's points only (another train's offsets and
+            // hunts are not this tube), each kind trusted as FocusTempModel.h
+            // says, and checked against the other targets on the filter.
+            const ft::Fit tf = ft::FitChecked(ft::KeyOf(target, raduk::core::RigConfig::Get().filterName),
+                                              ft::PointsFromHistory(text, FocusTrainNow()));
+            if (tf.ok && tf.confident && std::isfinite(tf.slope) && std::isfinite(tf.slopeSe)) {
                 ap.keeper.slopeConfident = true;
                 ap.keeper.slopeStepsPerC = tf.slope;
-                // The slope rests on spans inside one night (2026-12-12), so its error does too.
-                const double span = std::isfinite(tf.nightSpanC) ? (std::max)(1.0, tf.nightSpanC) : 5.0;
-                ap.keeper.slopeSigma = std::isfinite(tf.scatter) ? tf.scatter / span : std::fabs(tf.slope) * 0.5;
+                ap.keeper.slopeSigma = tf.slopeSe;   // the fit's own standard error, steps per C
             }
             autofocus.SetParams(ap);
             Log("[KEEP] temperature model for %s: %s\n", target.c_str(),

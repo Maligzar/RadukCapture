@@ -10,8 +10,8 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 64 |
-| Written, untested | 30 |
+| Emulator-tested | 65 |
+| Written, untested | 29 |
 | Planned | 11 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
@@ -49,6 +49,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 181 | A tooltip on every control, from the Help | Emulator-tested |  | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
 | 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested |  | gated 1, written 5 |
+| 174 | A focus history that learns | Emulator-tested | NEW | gated 1, written 5 |
 | 163 | A night plan for planets and stars | Emulator-tested |  | gated 1, wired 1 |
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested | NEW | gated 1, wired 6 |
 | 157 | Reliability qualification | Emulator-tested | NEW | gated 3, written 5 |
@@ -92,7 +93,6 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
 | 179 | Alpha now, Beta later (release plan) | Written, untested |  | written 1 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested |  | written 1 |
-| 174 | A focus history that learns | Written, untested | NEW | written 5 |
 | 173 | RUN DARKS | Written, untested |  | written 1 |
 | 172 | A game controller, and the night's tracking fixes | Written, untested |  | written 1 |
 | 171 | Report a problem to Claude, from the app | Written, untested |  | written 1 |

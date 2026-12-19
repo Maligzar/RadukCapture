@@ -768,16 +768,27 @@ appended to `focus_calibration.ini`.
 
 Every sweep, and where you settled the focuser by hand afterwards, is a point: the focuser's temperature and the settled position. The model fits how many steps focus walks per degree, per target and filter, and the in-run keeper (`core/FocusRefine.h`) uses that slope only when the fit is confident.
 
+**Kinds of evidence** (2026-12-19). The rig model found this fit calling Saturn −827 and Jupiter −3 steps per °C, both confident. Saturn's points were where the owner's hand hunts ended (11,065, 10,998, 16,300 steps from the run's result), believed as if they were autofocus results; Jupiter's were 14 keeper looks on 2026-12-17 that leave focus where it is, read as measured focus at each temperature. Every kind is real data, trusted in its own way: an autofocus result is a measurement, a small hand touch-up a slightly noisier one, a hunt's end a position the owner accepted at a quarter turn of uncertainty, and a hold says only that focus stayed close enough while the temperature moved. On the rig's history to 2026-12-18 no result stood unaided, so nothing is trusted and the keeper stays image-led; the 2026-12-17 holds put Jupiter's walk under about 66 steps per °C. The temperature is always the EAF's probe: the computer, the EAF and the camera are the rig's only real sensors.
+
 The fit is **within a night**. On an SCT the absolute focuser count moves between nights (the mirror knob, the diagonal, a new adapter), so only two sweeps of the same night, at least 1 C apart, make a slope; each night keeps its own offset. Pooling nights is what made it ask for 2,947 steps per degree on 2026-12-12. It needs 6 points, 2 nights that each changed temperature, and 2 C inside one night before the keeper may use it. Emulator sweeps are left out. `RadukCapture.exe --tool focus_replay <logs>\focus_history.jsonl --temp` prints the fit for every target.
 
 ### 14.1 The fit, in symbols
 
 ```
-pairs (i, j) within one night with |T_j − T_i| ≥ 1 °C (the EAF reads whole degrees)
-slope k = median of (x_j − x_i) / (T_j − T_i)           (Theil-Sen)
-night offset c_n = median over the night of (x − k T)
-scatter = 1.4826 · median |x − (c_n + k T)|
-confident when ≥ 6 points, ≥ 2 nights with a pair, ≥ 2 °C inside one night
+each point tagged by source, with a sigma (steps):
+  autofocus result 15, hand touch-up ≤ 200 steps 30, hand hunt 400,
+  keeper/REFINE hold: no slope, only a bound; keeper move: never used
+pairs (i, j) within one night and one train with |T_j − T_i| ≥ 1 °C (the EAF reads whole degrees)
+slope k = weighted median of (x_j − x_i) / (T_j − T_i),
+          weight ΔT² / (σ_i² + σ_j²)                     (weighted Theil-Sen)
+segment offset c_s = weighted median over the segment of (x − k T), weight 1/σ²
+scatter = 1.4826 · median |x − (c_s + k T)|
+SE(k) = max(1, 1.4826 · median |r_i|/σ_i) / √Σ (T_i − T̄_s)²/σ_i²
+holds: one keeper sequence at one position (± 132 steps) over ΔT:
+       |k| ≤ (132 + position range) / ΔT
+confident when ≥ 6 measured points, ≥ 2 nights with a pair, ≥ 2 °C inside one night,
+          |k| ≤ 200 steps/°C, |k| ≥ 2 SE, |k| ≤ the holds' bound + 2 SE,
+          and every other target on the filter within 3 combined SE
 a refocus is suggested when |k · ΔT| since the last focus exceeds one zone
 ```
 
