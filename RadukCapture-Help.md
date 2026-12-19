@@ -999,6 +999,14 @@ it alone is the safe default rather than a considered choice.
 
 ## Putting the Sky Map on its own screen (v1.2.4)
 
+**Which way round it is** (since 2026-12-19): North at the top and
+**East on the right**, the sky drawn as the ground lies, seen from above.
+Stand facing north with the top of the screen towards north and the
+map matches the sky in front of you and on either side: a scope pointed
+east shows on the right. Zooming in keeps east of north on the right.
+Before this the whole-sky view drew East on the left, the way a printed
+chart is read when held overhead, and the zoomed view disagreed with it.
+
 The map has always been a window you could drag to any display. What it
 had no way to do was **fill** one, and the reason was two window flags
 rather than anything to do with monitors: it was created as a tool
