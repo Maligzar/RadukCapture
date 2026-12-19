@@ -181,6 +181,19 @@ The full list, with every key, is the help file's
 | `ArchiveAfterMinutes` | `30` | How old a recording must be before it moves (183.7) |
 | `QuickStackPercent` | `25` | The share of frames PLAY's QUICK STACK keeps, 1 to 100 (183.2b) |
 
+### Databases (phase 206.0, section `[Databases]`)
+
+Written by the DB window; edit only with the app closed.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `Destination` | empty | The folder backups go to (a drive or `\\PC\share`); they land in `RadukCaptureBackups` inside it |
+| `AutoBackup` | `0` | `1` backs up on its own (at most every `AutoEveryHours`, never while recording, only when the destination answers) |
+| `AutoEveryHours` | `24` | How often auto backup may run |
+| `WarnGb` | `25` | The size, in GB, the growing databases are warned at (80% of it shows in the window) |
+| `Keep` | `5` | Backups kept at the destination; `0` keeps all |
+| `LastBackupUtcMs`, `LastBackupBytes`, `LastBackupFile`, `LastTryUtcMs`, `LastResult` | | The last good backup and the last try, kept by the app |
+
 ### The imaging train (phase 149.0)
 
 The plate scale is derived, not typed: 206.264806 x the camera's pixel size in

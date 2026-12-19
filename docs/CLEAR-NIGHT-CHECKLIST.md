@@ -2502,3 +2502,22 @@ the bench already showed, so the night only has to confirm it. The plan is
     keeper's looks. Whether a keeper hold really means focus within two
     zones (132 steps) is the open question: if a hold's picture visibly
     softens by the end of a sequence, say so. Send the log and the REPORT.
+143. **DB: the databases, their sizes and a checked backup, indoors**
+    (phase 206.0, added 2026-12-19; every step proven on the bench with a
+    fake disk, and a real VACUUM INTO backup of a database being written
+    in `database_vault_sqlite`). No sky needed. Press **DB** on the rail
+    (the hard drive glyph, below TOOLS). Pass: `telemetry.db` is listed
+    with a size close to what Explorer shows for it plus its `-wal`, under
+    your `TelemetryDir`, and `object_knowledge.db` says no backup is
+    needed. Plug in the E: drive, press **DESTINATION...** and pick a
+    folder on it, then **BACK UP NOW**. Pass: the headline walks through
+    the steps (consistent copy, check, copying with a percentage, reading
+    back), it ends "backed up ... checked", and the folder holds
+    `RadukCaptureBackups\telemetry_<date>_<time>.db` and no `.partial`.
+    Start a recording during a second backup. Pass: it stops with
+    "stopped: a recording started" and leaves no `.partial` behind. If
+    Elminster has a share, pick it too and back up once (Pass: same as
+    the drive). Then unplug the drive with **AUTO: ON** set. Pass: no
+    notice, and the window says it is waiting for the destination. Turn
+    AUTO back off if you do not want it. Send the log (`[DATABASES]`
+    lines).
