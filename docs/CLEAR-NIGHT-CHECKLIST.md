@@ -2435,23 +2435,6 @@ the bench already showed, so the night only has to confirm it. The plan is
     map; for now, compare with a flight-tracking app on your phone). Send
     the log.
 
-139. **AUTO FOCUS puts your exposure back and focuses unclipped**
-    (added 2026-12-19, after 2026-12-17's two presses:
-    Jupiter's standard 5 ms was 2.5 times your 2 ms and stayed on
-    afterwards; proven on the bench only). On Jupiter, locked and centred,
-    set your usual recording exposure (2 ms, gain 300 last time) with AE
-    off, and note both figures. Press AUTO FOCUS once. Pass: it starts on
-    one press (no "press again" for clipped or faint); the log shows
-    `[AF] standard exposure against tonight's light:` saying either
-    `fits` or `would clip ... instead` with a shorter exposure; no
-    `clipped at the standard` line, or if there is one, the next frames
-    are unclipped; and when it ends, `[AF] exposure and gain put back as
-    before autofocus:` with your figures, and the CAMERA sliders show
-    them. Then set an exposure that clips the disc on purpose and press
-    again: it starts, says `the target is clipped now`, and either
-    `clipped at the standard ... instead` until the disc is clear or
-    `still clipped ... focusing anyway`. REFINE's own verdict is item 82;
-    this item only judges the exposure. Send the log.
 138. **Every ALIGN stamps a point, and Saturn then Uranus corrects GoTos**
     (176.9, added 2026-12-19, not yet tested on the mount; the owner's
     request of 2026-12-19). Before the night, set `AltAzModel=1` in
@@ -2470,3 +2453,21 @@ the bench already showed, so the night only has to confirm it. The plan is
     misses by more (note both misses from the `[POINT] arrive` lines).
     Send a REPORT; `telemetry.db` table `align_point` should hold one row
     per ALIGN with its offset and outcome.
+
+139. **AUTO FOCUS puts your exposure back and focuses unclipped**
+    (added 2026-12-19, after 2026-12-17's two presses:
+    Jupiter's standard 5 ms was 2.5 times your 2 ms and stayed on
+    afterwards; proven on the bench only). On Jupiter, locked and centred,
+    set your usual recording exposure (2 ms, gain 300 last time) with AE
+    off, and note both figures. Press AUTO FOCUS once. Pass: it starts on
+    one press (no "press again" for clipped or faint); the log shows
+    `[AF] standard exposure against tonight's light:` saying either
+    `fits` or `would clip ... instead` with a shorter exposure; no
+    `clipped at the standard` line, or if there is one, the next frames
+    are unclipped; and when it ends, `[AF] exposure and gain put back as
+    before autofocus:` with your figures, and the CAMERA sliders show
+    them. Then set an exposure that clips the disc on purpose and press
+    again: it starts, says `the target is clipped now`, and either
+    `clipped at the standard ... instead` until the disc is clear or
+    `still clipped ... focusing anyway`. REFINE's own verdict is item 82;
+    this item only judges the exposure. Send the log.
