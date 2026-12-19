@@ -43,8 +43,9 @@ inline LinesView BuildRigModelView(const RigModelState& s, raduk::core::TempUnit
     LinesView v;
     const bool busy = s.step == RigModelState::Step::Reading;
     v.buttons.push_back({"REFRESH", busy ? "READING..." : "REFRESH", !busy, T::Accent});
-    auto line = [&](const std::string& t, T tone = T::Normal) { v.lines.push_back({t, tone, false}); };
-    auto head = [&](const std::string& t) { v.lines.push_back({t, T::Accent, true}); };
+    // No default argument on the lambda: MSVC does not resolve the alias there.
+    auto line = [&](const std::string& t, ViewLine::Tone tone) { v.lines.push_back({t, tone, false}); };
+    auto head = [&](const std::string& t) { v.lines.push_back({t, ViewLine::Tone::Accent, true}); };
     char b[320];
 
     switch (s.step) {
@@ -70,7 +71,7 @@ inline LinesView BuildRigModelView(const RigModelState& s, raduk::core::TempUnit
     for (const auto& n : m.notes) line(n, T::Warn);
 
     auto conf = [](rmod::Confidence c) { return std::string(rmod::ConfidenceText(c)); };
-    auto toneOf = [](rmod::Confidence c) { return c == rmod::Confidence::NotEnough ? T::Dim : T::Normal; };
+    auto toneOf = [](rmod::Confidence c) { return c == rmod::Confidence::NotEnough ? ViewLine::Tone::Dim : ViewLine::Tone::Normal; };
 
     head("Tracking by sky region (locked error)");
     if (m.bands.empty()) line("No locked tracking yet.", T::Dim);
@@ -120,7 +121,7 @@ inline LinesView BuildRigModelView(const RigModelState& s, raduk::core::TempUnit
     }
     if (std::isfinite(m.stepsPerHour)) {
         snprintf(b, sizeof b, "Focus walks about %.0f steps per hour as the tube cools.", m.stepsPerHour);
-        line(b);
+        line(b, T::Normal);
     }
 
     head("GoTo arrival");
