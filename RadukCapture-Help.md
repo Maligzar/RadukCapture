@@ -1964,7 +1964,7 @@ on and is checked a moment later: a clipped disc halves the exposure and
 looks again, up to three times, before focus starts. Because autofocus
 sets the exposure itself, the button no longer asks for a second press
 just because the planet is clipped or faint at your own settings.
-Not yet sky tested (clear-night item 137).
+Not yet sky tested (clear-night item 139).
 
 **On a star.** Load the Star profile and centre a bright star,
 magnitude 1 to 2. AUTO FOCUS sets 1 ms at gain 150, which keeps the

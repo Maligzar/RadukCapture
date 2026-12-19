@@ -177,7 +177,7 @@ inline FocusPreset FocusPresetFor(const std::string& name, const std::string& ta
 // When the target is clipped now, its real highlight is unknown, nothing
 // can be predicted, and the check after the standard is on decides
 // (app/AutofocusController.h).
-// UNVERIFIED(item 137): fitting Jupiter's standard from the frames on screen leaves the focusing disc unclipped
+// UNVERIFIED(item 139): fitting Jupiter's standard from the frames on screen leaves the focusing disc unclipped
 inline constexpr double kFitCeilingDN = 230.0;   // 90% of full scale
 inline constexpr double kFitAimDN     = 180.0;   // 70%: room for seeing's bright moments
 inline constexpr double kFitClipPct   = 1.0;     // as AfReadiness.h's kAfMaxClipPct

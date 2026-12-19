@@ -294,7 +294,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `leadSec` | `60.0` | `src/core/TransitDesk.h` | a minute is enough to slew, settle and let AE settle on the body before the lock |
 
-## Item 137: AUTO FOCUS puts your exposure back and focuses unclipped
+## Item 139: AUTO FOCUS puts your exposure back and focuses unclipped
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
