@@ -45,6 +45,12 @@ struct AfReadyIn {
     // pass on the edge metric is on, which needs no disc.
     bool  filled        = false;
     bool  edgeOnlyOk    = false;
+    // 2026-12-19: AUTO FOCUS will set the exposure itself (the target's
+    // standard, fitted to the light and checked for clipping), so the
+    // light at the owner's figures is not held against it. On 2026-12-17
+    // Uranus at the owner's 40 ms read "clipped" and asked for a second
+    // press, though autofocus was about to set 15 ms.
+    bool  afSetsExposure = false;
 };
 
 struct AfReadyOut {
@@ -81,8 +87,10 @@ inline AfReadyOut AutofocusReadiness(const AfReadyIn& in) {
     if (in.framePct > kAfMaxFramePct)
         return no("the target fills the frame: autofocus needs a disc with sky around it");
     if (in.hfdPx < kAfMinHfdPx) return no("the target is too small to measure");
-    if (in.clipPct > kAfMaxClipPct) return no("the target is clipped: lower exposure or gain");
-    if (in.peakDN < kAfMinPeakDN)   return no("the target is too faint");
+    if (!in.afSetsExposure) {
+        if (in.clipPct > kAfMaxClipPct) return no("the target is clipped: lower exposure or gain");
+        if (in.peakDN < kAfMinPeakDN)   return no("the target is too faint");
+    }
     if (in.fw > 0 && in.fh > 0) {
         const float mx = in.fw * kAfEdgeFrac, my = in.fh * kAfEdgeFrac;
         if (in.cx < mx || in.cx > in.fw - mx || in.cy < my || in.cy > in.fh - my)

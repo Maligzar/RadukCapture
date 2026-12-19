@@ -11,6 +11,7 @@
 
 #include "profiles/FocusPreset.h"
 
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -70,6 +71,34 @@ int main() {
     FocusPreset half = FocusPresetFor("Neptune", "planet", "Neptune:20");
     Check(half.known && half.exposureMs == 20.0 && half.note.find("needs name:ms:gain") != std::string::npos,
           "an entry missing its gain: the built-in stands, with a note", half.note);
+
+    // 2026-12-19: the standard fitted to tonight's light (REPORT
+    // 20261218_061347: Jupiter at 2 ms, gain 300, peak 200).
+    {
+        LightNow l; l.measured = true; l.highlightDN = 200; l.clipPct = 0; l.exposureMs = 2.0; l.gain = 300;
+        Check(std::fabs(PredictHighlight(l, 5.0, 300) - 500.0) < 1e-9, "5 ms predicts 2.5x the peak: 500");
+        Check(std::fabs(PredictHighlight(l, 2.0, 350) - 200.0 * std::pow(10.0, 0.25)) < 1e-9,
+              "50 more gain: about 1.78x (0.1 dB units)");
+        FittedExposure f = FitToLight(5.0, 300, l);
+        Check(f.lowered && std::fabs(f.exposureMs - 1.8) < 1e-9 && f.gain == 300,
+              "Jupiter's 5 ms would clip: 1.8 ms, gain untouched", f.note);
+        l.highlightDN = 80;   // predicts 200
+        f = FitToLight(5.0, 300, l);
+        Check(!f.lowered && f.exposureMs == 5.0, "a standard under 230 DN stays as it is", f.note);
+        l.highlightDN = 20;   // predicts 50: faint, but never raised
+        f = FitToLight(5.0, 300, l);
+        Check(!f.lowered && f.exposureMs == 5.0, "a faint prediction is never raised");
+        l.highlightDN = 255; l.clipPct = 8;
+        f = FitToLight(5.0, 300, l);
+        Check(!f.lowered && f.predictedDN < 0 && f.note.find("clipped now") != std::string::npos,
+              "clipped now: nothing predicted, left to the check at the standard", f.note);
+        LightNow none;
+        f = FitToLight(5.0, 300, none);
+        Check(!f.lowered && f.note.find("no target measured") != std::string::npos, "no light: nothing predicted");
+        l.highlightDN = 240; l.clipPct = 0; l.exposureMs = 100.0;
+        f = FitToLight(0.06, 300, l);
+        Check(f.exposureMs >= kFitMinMs, "never under the floor");
+    }
 
     if (g_fail) { printf("focus_preset: %d FAILED\n", g_fail); return 1; }
     printf("focus_preset: all passed\n");

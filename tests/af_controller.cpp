@@ -16,6 +16,7 @@
 
 #include "app/AutofocusController.h"
 
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -44,6 +45,7 @@ struct FakeRoutine {
     bool StartApproach(int pos) { ++approachStarts; lastPos = pos; running = true; return true; }
     // 2026-12-12: RUNS' trim, for the AE warning cases.
     bool StartTrim(int pos, int) { lastPos = pos; running = true; return true; }
+    bool StartKeep(int pos, int) { lastPos = pos; running = true; return true; }   // 2026-12-19
     raduk::core::FocusCalibration Calibration() const { return cal; }
     // Phase 161: AE between the stages.
     bool wants = false; int settledCalls = 0;
@@ -505,6 +507,162 @@ int main() {
         r.c.StartFromFar();
         r.c.Press(false, true, "");
         Check(!r.c.FromFar(), "aborted before it began: focus from far is cleared");
+    }
+    // ── 2026-12-19: the owner's exposure put back; the standard fitted ──
+    // The 2026-12-17 sky night (REPORT 20261218_061347): Jupiter's runs at
+    // 2 ms, gain 300, peak 200; AUTO FOCUS set the standard 5 ms and left
+    // it on afterwards. A fake camera holds what is set.
+    struct Cam { double ms = 2.0; int gain = 300; int sets = 0; };
+    auto camHooks = [](Rig& r, Cam& cam, double presetMs, int presetGain) {
+        AutofocusHooks h = r.c.Hooks();
+        h.focusExposure = [&cam, presetMs, presetGain](std::string& said) {
+            cam.ms = presetMs; cam.gain = presetGain; said = "Jupiter (test)"; return true;
+        };
+        h.readExposure = [&cam](double& ms, int& g) { ms = cam.ms; g = cam.gain; return true; };
+        h.setExposure  = [&cam](double ms, int g) { cam.ms = ms; cam.gain = g; ++cam.sets; };
+        r.c.SetHooks(h);
+    };
+    auto light = [](double hl, double clip, double ms, int g) {
+        raduk::profiles::LightNow l; l.measured = true; l.highlightDN = hl; l.clipPct = clip;
+        l.exposureMs = ms; l.gain = g; return l;
+    };
+    {
+        // Success: the owner's 2 ms, gain 300 back on the camera, and said.
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.SetRefineMode(true);
+        r.c.Start();
+        Check(cam.ms == 5.0, "no light fed: the standard goes on as it is");
+        r.clk.Advance(1.1);
+        Check(r.c.Tick(false, false, true) && r.af.refineStarts == 1, "no light ever fed: REFINE after the settle as before");
+        r.af.running = false;
+        r.c.OnComplete(Result{true, 154090, 80.0f, 5.0f, ""});
+        r.c.Deliver();
+        Check(cam.ms == 2.0 && cam.gain == 300 && r.ui.Saw("exposure and gain put back as before autofocus: 2 ms, gain 300"),
+              "success: the owner's exposure and gain are put back");
+    }
+    {
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.SetRefineMode(true);
+        r.c.Start(); r.clk.Advance(1.1); r.c.Tick(false, false, true);
+        r.af.running = false;
+        r.c.OnComplete(Result{false, -1, 0.0f, 0.0f, "refine: not moving: the scores do not rise to a peak"});
+        r.c.Deliver();
+        Check(cam.ms == 2.0 && cam.gain == 300, "a refused REFINE: put back too (both of 2026-12-17's presses)");
+    }
+    {
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.Start();
+        r.c.Press(false, true, "");
+        Check(cam.ms == 2.0 && cam.gain == 300, "an abort while waiting: put back");
+        Cam cam2; Rig r2; camHooks(r2, cam2, 5.0, 300);
+        r2.c.Start(); r2.clk.Advance(1.1); r2.c.Tick(false, false, true);
+        r2.c.Cancel();
+        Check(cam2.ms == 2.0, "an emergency cancel mid-run: put back");
+    }
+    {
+        // The fit: peak 200 at 2 ms predicts 500 at 5 ms; aimed at 180: 1.8 ms.
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.NoteLight(light(200, 0.0, 2.0, 300));
+        r.c.SetRefineMode(true);
+        r.c.Start();
+        Check(std::fabs(cam.ms - 1.8) < 1e-6 && cam.gain == 300, "would clip: the standard shortened to 1.8 ms before any frame",
+              std::to_string(cam.ms));
+        Check(r.ui.Saw("would clip (peak about 500 of 255"), "and the log says from what");
+        r.af.running = false;
+        r.clk.Advance(1.1); r.c.Tick(false, false, true);
+        r.c.OnComplete(Result{true, 154090, 80.0f, 5.0f, ""});
+        r.c.Deliver();
+        Check(cam.ms == 2.0, "and the owner's 2 ms is back afterwards");
+    }
+    {
+        // A standard that fits is left alone (only ever lowered).
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.NoteLight(light(60, 0.0, 2.0, 300));   // predicts 150
+        r.c.Start();
+        Check(cam.ms == 5.0 && r.ui.Saw("fits: peak about 150"), "a standard that fits stays as it is");
+    }
+    {
+        // Light measured at other figures, or stale: no prediction.
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.NoteLight(light(200, 0.0, 2.0, 300));
+        r.clk.Advance(10.0);   // stale
+        r.c.Start();
+        Check(cam.ms == 5.0 && r.ui.Saw("no target measured before it"), "a stale frame predicts nothing");
+    }
+    {
+        // Clipped now: nothing predicted; the check at the standard halves it.
+        Rig r; Cam cam; cam.ms = 40.0; cam.gain = 400; camHooks(r, cam, 15.0, 400);
+        r.c.NoteLight(light(255, 12.0, 40.0, 400));   // Uranus at the owner's 40 ms, clipped
+        r.c.SetRefineMode(true);
+        r.c.Start();
+        Check(cam.ms == 15.0 && r.ui.Saw("the target is clipped now"), "clipped now: the standard goes on, to be checked");
+        r.clk.Advance(0.7);
+        r.c.NoteLight(light(255, 6.0, 15.0, 400));
+        r.clk.Advance(0.4);
+        const bool waiting = !r.c.Tick(false, false, true);
+        Check(waiting && cam.ms == 7.5 && r.af.refineStarts == 0,
+              "clipped at the standard: halved to 7.5 ms, REFINE not started", std::to_string(cam.ms));
+        Check(r.ui.Saw("clipped at the standard (6% of the disc, peak 255) at 15 ms, gain 400: 7.5 ms instead (1 of 3)"),
+              "and the log says so");
+        r.clk.Advance(1.1);
+        Check(!r.c.Tick(false, false, true) && r.af.refineStarts == 0, "no frame at 7.5 ms yet: it waits");
+        r.c.NoteLight(light(210, 0.0, 7.5, 400));
+        Check(r.c.Tick(false, false, true) && r.af.refineStarts == 1, "unclipped at 7.5 ms: REFINE starts");
+        r.af.running = false;
+        r.c.OnComplete(Result{false, -1, 0.0f, 0.0f, "refine: test"});
+        r.c.Deliver();
+        Check(cam.ms == 40.0 && cam.gain == 400, "and the owner's 40 ms is back afterwards");
+    }
+    {
+        // Still clipped after three halvings: focus anyway, said once.
+        Rig r; Cam cam; camHooks(r, cam, 8.0, 300);
+        r.c.NoteLight(light(255, 30.0, 2.0, 300));
+        r.c.SetRefineMode(true);
+        r.c.Start();
+        double t = 0; bool started = false;
+        for (int i = 0; i < 12 && !started; ++i) {
+            r.clk.Advance(0.6); t += 0.6;
+            r.c.NoteLight(light(255, 30.0, cam.ms, cam.gain));
+            r.clk.Advance(0.6);
+            started = r.c.Tick(false, false, true);
+        }
+        Check(started && std::fabs(cam.ms - 1.0) < 1e-9 && r.ui.Saw("still clipped at 1 ms, gain 300"),
+              "three halvings (8 to 1 ms), then focus anyway and say so", std::to_string(cam.ms));
+    }
+    {
+        // A frame never comes at the standard: it goes on after a short wait.
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.NoteLight(light(100, 0.0, 2.0, 300));
+        r.c.SetRefineMode(true);
+        r.c.Start();   // predicts 250: shortened to 3.6 ms
+        r.clk.Advance(1.1);
+        Check(!r.c.Tick(false, false, true), "waits for a frame at the figures now on");
+        r.clk.Advance(3.0);
+        Check(r.c.Tick(false, false, true) && r.af.refineStarts == 1, "and goes on without one after about 4 s");
+    }
+    {
+        // AE's own path (no standard): nothing saved, nothing put back.
+        Rig r; Cam cam;
+        AutofocusHooks h = r.c.Hooks();
+        h.focusExposure = [&](std::string& said) { said = "Vega has no standard exposure"; return false; };
+        h.readExposure = [&cam](double& ms, int& g) { ms = cam.ms; g = cam.gain; return true; };
+        h.setExposure  = [&cam](double ms, int g) { cam.ms = ms; cam.gain = g; ++cam.sets; };
+        r.c.SetHooks(h);
+        r.c.Start();
+        cam.ms = 9.0;   // AE moved it
+        r.af.running = true; r.af.running = false;
+        r.c.OnComplete(Result{true, 1, 1.0f, 1.0f, ""});
+        r.c.Deliver();
+        Check(cam.ms == 9.0 && cam.sets == 0, "AE's path: exposure not put back (the owner's choice, 2026-12-12)");
+    }
+    {
+        // RUNS' keeper never touches exposure.
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.StartKeep(154000);
+        r.af.running = false;
+        r.c.OnComplete(Result{true, 154000, 0.0f, 0.0f, "keeper"});
+        r.c.Deliver();
+        Check(cam.ms == 2.0 && cam.sets == 0, "RUNS keeper: exposure untouched");
     }
     if (g_fail) { printf("af_controller: %d FAILED\n", g_fail); return 1; }
     printf("af_controller: all passed\n");

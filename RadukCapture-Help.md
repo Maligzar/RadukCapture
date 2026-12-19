@@ -1949,6 +1949,23 @@ and goes back to how it was afterwards. A deep-sky object or a target
 with no standard figure still settles auto-exposure first, as before.
 Not yet sky tested (clear-night item 96).
 
+**Your exposure comes back, and the standard never clips.** (2026-12-19,
+after the 2026-12-17 night, when Jupiter's standard 5 ms was two and a
+half times the light of the 2 ms you were recording at and stayed on
+afterwards.) When autofocus ends, however it ends (done, refused,
+aborted or stopped), your own exposure and gain go back on the camera and
+the log says `[AF] exposure and gain put back as before autofocus`.
+Before the standard goes on, the planet's brightness in the frames on
+screen predicts how bright it will be at the standard; if that would be
+over about 90% of full scale, the standard is shortened to land near 70%
+(gain is not touched, and a standard is never lengthened). When the
+planet is clipped already, nothing can be predicted, so the standard goes
+on and is checked a moment later: a clipped disc halves the exposure and
+looks again, up to three times, before focus starts. Because autofocus
+sets the exposure itself, the button no longer asks for a second press
+just because the planet is clipped or faint at your own settings.
+Not yet sky tested (clear-night item 139).
+
 **On a star.** Load the Star profile and centre a bright star,
 magnitude 1 to 2. AUTO FOCUS sets 1 ms at gain 150, which keeps the
 star's core from clipping, and the final fine pass measures how small the
@@ -2464,7 +2481,7 @@ TOOLS > **RIG MODEL...** reads `telemetry.db` and shows what the whole history s
 - **Tracking by sky region:** the locked error (median and 90th percentile) in each 10 degree altitude band, east and west of the meridian, with the hours locked there and the mount's azimuth rate. A band more than twice as bad as the best, or past 6" at the 90th percentile, says **needs help**.
 - **Error against azimuth rate:** how much error each 10 degrees per hour of azimuth rate adds, from every locked minute.
 - **Focus per degree:** the focus model's own fit (focus steps per degree, within a night), from the sweeps in the database, in the unit chosen in Settings.
-- **Focuser probe temperature:** how fast the EAF's own temperature probe falls per hour. The probe sits in the focuser housing: it is measured, but it is not the tube, the mirror or the air, which nothing on the rig reads (the real temperature sensors are the PC, the EAF and the camera). That it falls because the night air does is inferred. With a confident focus slope, fitted against the same probe, it also says how many steps focus walks per hour.
+- **Temperature (EAF probe):** how fast the EAF's temperature probe falls per hour through the night, and how far the camera sensor runs above it. With a confident focus slope, fitted against the same probe, it also says how many steps focus walks per hour.
 - **GoTo arrival:** the median miss of every GoTo, and how many alignment points are recorded.
 - Each term says **confident** (two nights or more), **one night only** (it describes that night, not the scope) or **not enough data**. Only hardware sessions count: the emulator never teaches it.
 - **REFRESH** reads the database again. Every REPORT also carries the same model as `rig_model.md`, in Celsius.

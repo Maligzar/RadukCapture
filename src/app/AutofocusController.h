@@ -24,6 +24,11 @@
 //      owner's choice), so AE goes on changing exposure and gain until a
 //      recording holds it; on 2026-12-11 a Saturn run after a REFINE was
 //      likely recorded at settings AE had moved.
+//    - 2026-12-19 (the 2026-12-17 sky night): a run at the target's
+//      standard exposure puts the owner's own exposure and gain back
+//      when it ends, however it ends; the standard is shortened before it
+//      goes on when tonight's frames say it would clip, and checked for
+//      clipping once it is on (shortened again, at most kClipTries times).
 //
 //  The panel and the session log are reached through hooks (as
 //  ProfileApplyHooks does), the log through IUiSink, and time through
@@ -32,6 +37,7 @@
 //  AutoExposureAssistant.
 // ============================================================
 
+#include <cmath>
 #include <cstdio>
 #include <atomic>
 #include <functional>
@@ -40,6 +46,7 @@
 
 #include "../core/IFocuser.h"
 #include "../core/FocusCalibration.h"   // phase 161.3
+#include "../profiles/FocusPreset.h"   // 2026-12-19: FitToLight
 #include "Clock.h"
 #include "UiSink.h"
 
@@ -70,6 +77,12 @@ struct AutofocusHooks {
     // The AE button's state after a preset run hands AE back:
     // 0 off, 1 advisory, 2 auto.
     std::function<void(int)>                showAeState;
+    // 2026-12-19: the camera's exposure (ms) and gain, read and set. With
+    // both, a preset run saves the owner's figures at the press and puts
+    // them back at the end, and fits the standard to the measured light.
+    // Without them (older tests) none of that happens.
+    std::function<bool(double& ms, int& gain)> readExposure;
+    std::function<void(double ms, int gain)>   setExposure;
 };
 
 template <class Routine, class Ae>
@@ -89,6 +102,15 @@ public:
     // focuser happens to be (RUNS: the owner's baseline). One sweep only.
     void CentreNextSweepAt(int pos) { m_centreNext = pos; }
     void SetUi(IUiSink& u)          { m_ui = &u; }
+
+    // 2026-12-19: the target's light in the newest analysed frame, fed by
+    // the frame loop. Used to fit the standard exposure before it goes on
+    // and to check it for clipping once it is on.
+    void NoteLight(const raduk::profiles::LightNow& l) {
+        m_light = l;
+        m_lightAt = m_clock->Now();
+        m_lightEver = true;
+    }
 
     // Autofocus is sweeping, or waiting for AE before it does.
     // Phase 161.1: or finished, with the result not yet delivered. Busy
@@ -140,10 +162,16 @@ public:
             NotStarted();
             return;
         }
-        if (!m_preset) { m_aeWasEnabled = m_ae.IsEnabled(); m_aeWasAuto = m_ae.IsAuto(); }
+        const bool inPreset = m_preset;   // a start inside a preset run keeps that run's saved state
+        if (!inPreset) { m_aeWasEnabled = m_ae.IsEnabled(); m_aeWasAuto = m_ae.IsAuto(); }
         m_preset = false;
         if (m_hooks.focusExposure) {
             std::string said;
+            // 2026-12-19: the owner's own figures, put back when focus ends.
+            // A start inside a preset run keeps the figures from its press.
+            if (!inPreset)
+                m_savedValid = m_hooks.readExposure && m_hooks.setExposure &&
+                               m_hooks.readExposure(m_savedMs, m_savedGain);
             if (m_hooks.focusExposure(said)) {
                 // AE stays on as advice and changes nothing until focus
                 // ends: the whole run, both stages, at one exposure.
@@ -155,10 +183,17 @@ public:
                 Status("Exposure set to the target's standard (" + said + "), then focus");
                 Line("[AF] exposure set to the target's standard for focusing: " + said +
                      "; AE changes nothing until focus ends\n");
+                FitStandard();
+                m_clipTries = 0;
+                m_clipGaveUp = false;
                 m_waitingForAE = true;
                 m_waitStart = m_clock->Now();
                 return;
             }
+            if (inPreset && m_savedValid) {   // leaving a preset run for AE's path: put its figures back first
+                m_hooks.setExposure(m_savedMs, m_savedGain);
+            }
+            m_savedValid = false;   // AE's own path: not put back (the owner's choice, 2026-12-12)
             if (!said.empty()) Line("[AF] no standard exposure: " + said + "; AE settles it\n");
         }
         if (m_hooks.showAutoExposure) m_hooks.showAutoExposure();
@@ -302,6 +337,9 @@ public:
         // 2026-12-12: a preset needs no settling, only frames taken at it.
         const bool settled = m_preset ? waited >= kPresetSettleSec : m_ae.Settled();
         if (!(settled || recording || waited >= m_settleLimit)) return false;
+        // 2026-12-19: a clipped disc at the standard is shortened and given
+        // another settle, before anything moves.
+        if (m_preset && !recording && ClippedAtStandard()) return false;
         m_waitingForAE = false;
         // Phase 161.0a: the sweep is centred on this, so it must be a
         // position that was read, not the last one remembered or 0.
@@ -533,12 +571,90 @@ private:
     void HandBackAe() {
         if (!m_preset) return;
         m_preset = false;
+        if (m_savedValid && m_hooks.setExposure) {
+            m_hooks.setExposure(m_savedMs, m_savedGain);
+            char b[160];
+            std::snprintf(b, sizeof b, "[AF] exposure and gain put back as before autofocus: %.3g ms, gain %d\n",
+                          m_savedMs, m_savedGain);
+            Line(b);
+        }
+        m_savedValid = false;
         m_ae.SetEnabled(m_aeWasEnabled);
         if (m_aeWasEnabled) m_ae.SetAuto(m_aeWasAuto);
         if (m_hooks.showAeState) m_hooks.showAeState(!m_aeWasEnabled ? 0 : m_aeWasAuto ? 2 : 1);
         Line(std::string("[AF] AE back to ") + (!m_aeWasEnabled ? "off" : m_aeWasAuto ? "auto" : "advisory") +
              " as before autofocus\n");
     }
+
+    // 2026-12-19: the light measured at the owner's own figures, if the
+    // newest frame was taken at them and is recent. Otherwise not measured.
+    raduk::profiles::LightNow LightAtSaved() const {
+        raduk::profiles::LightNow l;
+        if (!m_lightEver || !m_savedValid) return l;
+        if (m_clock->Now() - m_lightAt > kLightFreshSec) return l;
+        if (std::fabs(m_light.exposureMs - m_savedMs) > 0.02 * m_savedMs + 1e-3 || m_light.gain != m_savedGain) return l;
+        return m_light;
+    }
+
+    // Before any frame at the standard: shorten it if tonight's frames say
+    // it would clip. Only ever lowers the light.
+    void FitStandard() {
+        if (!m_hooks.readExposure || !m_hooks.setExposure) return;
+        double ms = 0.0; int gain = 0;
+        if (!m_hooks.readExposure(ms, gain) || !(ms > 0)) return;
+        const auto fit = raduk::profiles::FitToLight(ms, gain, LightAtSaved());
+        Line("[AF] standard exposure against tonight's light: " + fit.note + "\n");
+        if (fit.lowered) {
+            m_hooks.setExposure(fit.exposureMs, fit.gain);
+            char b[160];
+            std::snprintf(b, sizeof b, "Exposure %.3g ms, gain %d (the standard would clip), then focus",
+                          fit.exposureMs, fit.gain);
+            Status(b);
+        }
+    }
+
+    // After the settle at the standard: is the disc clipped in a frame
+    // taken at it? If so, halve the exposure and wait again, up to
+    // kClipTries times; then focus anyway and say so. Returns true while
+    // it is waiting for frames at a new exposure.
+    bool ClippedAtStandard() {
+        if (!m_lightEver || !m_hooks.readExposure || !m_hooks.setExposure) return false;
+        const double now = m_clock->Now();
+        double ms = 0.0; int gain = 0;
+        if (!m_hooks.readExposure(ms, gain) || !(ms > 0)) return false;
+        // A frame taken at the figures now on, since they went on.
+        const bool fresh = m_lightAt >= m_waitStart + 0.5 * kPresetSettleSec &&
+                           std::fabs(m_light.exposureMs - ms) <= 0.02 * ms + 1e-3 && m_light.gain == gain;
+        if (!fresh) return now - m_waitStart < kLightWaitSec;   // wait a little for one, then go on
+        if (!m_light.measured) return false;
+        const bool clipped = m_light.clipPct > raduk::profiles::kFitClipPct || m_light.highlightDN >= 250.0;
+        if (!clipped) return false;
+        char b[220];
+        const double next = (std::max)(raduk::profiles::kFitMinMs, 0.5 * ms);
+        if (m_clipTries >= kClipTries || !(next < ms)) {
+            if (!m_clipGaveUp) {
+                std::snprintf(b, sizeof b, "[AF] still clipped at %.3g ms, gain %d (%.0f%% of the disc): focusing anyway\n",
+                              ms, gain, m_light.clipPct);
+                Line(b);
+                m_clipGaveUp = true;
+            }
+            return false;
+        }
+        ++m_clipTries;
+        m_hooks.setExposure(next, gain);
+        std::snprintf(b, sizeof b, "[AF] clipped at the standard (%.0f%% of the disc, peak %.0f) at %.3g ms, gain %d: "
+                      "%.3g ms instead (%d of %d)\n", m_light.clipPct, m_light.highlightDN, ms, gain, next,
+                      m_clipTries, kClipTries);
+        Line(b);
+        std::snprintf(b, sizeof b, "Exposure %.3g ms (the standard clipped), then focus", next);
+        Status(b);
+        m_waitStart = now;
+        return true;
+    }
+
+    static constexpr double kLightFreshSec = 3.0;   // a frame older than this does not count
+    static constexpr double kLightWaitSec  = 4.0;   // how long to wait for a frame at the new figures
+    static constexpr int    kClipTries     = 3;     // halvings: down to an eighth of the standard
 
     static constexpr const char* kAeStillAuto =
         "AE is still in AUTO, so exposure and gain may still change: check them, or turn AE off, before recording";
@@ -565,6 +681,14 @@ private:
     bool                   m_preset = false;      // 2026-12-12: this run is at the target's standard exposure
     bool                   m_aeWasEnabled = false, m_aeWasAuto = false;   // AE before the press
     bool                   m_aeTurnedOn = false;  // 2026-12-12: Start() set AE to AUTO for this run
+    bool                   m_savedValid = false;  // 2026-12-19: the owner's figures at the press
+    double                 m_savedMs = 0.0;
+    int                    m_savedGain = 0;
+    raduk::profiles::LightNow m_light;            // 2026-12-19: the newest frame's target light
+    double                 m_lightAt = -1e18;
+    bool                   m_lightEver = false;
+    int                    m_clipTries = 0;
+    bool                   m_clipGaveUp = false;
     bool                   m_refine = false;      // phase 198.1: Tick starts a REFINE   // phase 161.3: what Tick starts is a calibration
     std::mutex             m_resultMx;            // phase 161.1
     std::function<void()>  m_result;
