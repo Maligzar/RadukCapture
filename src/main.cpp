@@ -209,6 +209,9 @@
 #include "core/RecordingCap.h"
 #include "core/SerDelete.h"           // phase 203.5: the Recycle Bin and the delete
 #include "app/SerDeleteView.h"        // phase 203.6: the SER delete screen
+#include "app/DatabasesView.h"        // phase 206.0: the DB button's window
+#include "core/DatabaseVaultWin.h"    // phase 206.0: checked backups of telemetry.db
+#include <shlobj.h>                   // phase 206.0: the backup destination's folder picker
 #include "app/CollimationView.h"      // phase 187.1: the COLLIMATE tool
 #include "app/RigModelView.h"         // phase 205.0: TOOLS > RIG MODEL
 #include "core/SeeingMonitor.h"
@@ -3393,6 +3396,87 @@ static int RunApp(bool useEmulator) {
             serDeleteWindow.Update(serDelete.View());
         }
     });
+
+    // Phase 206.0: DB on the rail. The owner (2026-12-19): the databases and
+    // their sizes, backups to a drive or Elminster, auto backup OFF by
+    // default, a warning past a size. The checked backup is
+    // core/DatabaseVault.h; telemetry.db is only read, and SQLite never
+    // touches the destination (it may be a share). Settings and the last
+    // backup live in rig.ini [Databases].
+    raduk::gui::LinesWindow dbWindow;
+    dbWindow.Create(window.Handle(), L"RadukDatabases", L"Databases", 400, 260, 820, 560);
+    const std::wstring dbIni = raduk::core::ToWide(raduk::core::RigConfig::PublicIniPath());
+    auto dbIniGet = [dbIni](const char* key) {
+        wchar_t buf[2048] = {};
+        GetPrivateProfileStringW(L"Databases", raduk::core::ToWide(key).c_str(), L"", buf, 2048, dbIni.c_str());
+        return raduk::core::ToUtf8(buf);
+    };
+    raduk::app::DatabasesController::Io dbIo;
+    const std::string dbTelemetry = raduk::core::Paths::TelemetryDir() + "\\telemetry.db";
+    dbIo.inventory = [dbTelemetry] {
+        namespace vlt = raduk::core::vault;
+        auto file = [](const char* name, const std::string& path, const char* role, bool backedUp) {
+            vlt::DbFile f;
+            f.name = name; f.path = path; f.role = role; f.backedUp = backedUp;
+            f.bytes = vlt::WinFileSize(path);
+            f.exists = f.bytes >= 0;
+            if (!f.exists) f.bytes = 0;
+            f.walBytes = std::max(0LL, vlt::WinFileSize(path + "-wal"));
+            return f;
+        };
+        return std::vector<vlt::DbFile>{
+            file("telemetry.db", dbTelemetry, "your telemetry, written all night (runs, focus, tracking, alignment)", true),
+            file("object_knowledge.db", raduk::core::Paths::Data() + "\\object_knowledge.db",
+                 "the object reference behind the map and the assistant; in the repository, so no backup needed", false),
+            file("telemetry_backup_1.db", raduk::core::Paths::TelemetryBackup() + "\\telemetry_backup_1.db",
+                 "the automatic second copy, made at most once a day after launch", false),
+        };
+    };
+    dbIo.backup = raduk::core::vault::WindowsIo();
+    dbIo.save = [dbIni](const raduk::core::vault::Settings& st) {
+        raduk::core::vault::SaveSettings(st, [&](const char* k, const std::string& v) {
+            WritePrivateProfileStringW(L"Databases", raduk::core::ToWide(k).c_str(), raduk::core::ToWide(v).c_str(), dbIni.c_str());
+        });
+    };
+    dbIo.now = [] { return tel::UtcMsNow(); };
+    dbIo.log = [](const std::string& t) { Log("[DATABASES] %s\n", t.c_str()); };
+    dbIo.database = dbTelemetry;
+    dbIo.stagingDir = raduk::core::Paths::TelemetryBackup() + "\\staging";
+    dbIo.format.when = [](long long ms) {
+        ULARGE_INTEGER u;
+        u.QuadPart = (unsigned long long)(ms + 11644473600000LL) * 10000ULL;
+        FILETIME ft{u.LowPart, u.HighPart};
+        SYSTEMTIME utc{}, loc{};
+        if (!FileTimeToSystemTime(&ft, &utc) || !SystemTimeToTzSpecificLocalTime(nullptr, &utc, &loc)) return std::string("?");
+        char b[32];
+        snprintf(b, sizeof(b), "%04u-%02u-%02u %02u:%02u", loc.wYear, loc.wMonth, loc.wDay, loc.wHour, loc.wMinute);
+        return std::string(b);
+    };
+    raduk::app::DatabasesController dbVault(dbIo, raduk::core::vault::LoadSettings(dbIniGet));
+    dbWindow.SetButtonCallback([&](const std::string& id) {
+        if (id == "DEST") {
+            if (dbVault.Busy() || dbVault.State().running) return;
+            const HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            BROWSEINFOW bi{};
+            bi.hwndOwner = window.Handle();
+            bi.lpszTitle = L"Where should database backups go? A folder on a drive, or a share on another PC:";
+            bi.ulFlags   = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_USENEWUI;
+            PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
+            if (pidl) {
+                wchar_t chosen[MAX_PATH] = {};
+                if (SHGetPathFromIDListW(pidl, chosen) && chosen[0]) dbVault.SetDestination(raduk::core::ToUtf8(chosen));
+                CoTaskMemFree(pidl);
+            }
+            if (SUCCEEDED(co)) CoUninitialize();
+            dbWindow.Update(dbVault.View());
+            return;
+        }
+        if (dbVault.Press(id)) {
+            Log("[DATABASES] %s\n", id.c_str());
+            dbWindow.Update(dbVault.View());
+        }
+    });
+    dbVault.Press("REFRESH");   // the sizes, and the size warning, at launch
 
     // Phase 35: the ADC alignment tool. Starts hidden -- it is a job you
     // do once at the start of a session, not something you watch all
@@ -12233,6 +12317,11 @@ static int RunApp(bool useEmulator) {
         rigModelWindow.Update(rigModel.View(raduk::core::CurrentTempUnit()));
         rigModelWindow.Show();
     });
+    toolbar.SetDbCallback([&]() {                                    // phase 206.0
+        if (!dbVault.Busy()) dbVault.Press("REFRESH");
+        dbWindow.Update(dbVault.View());
+        dbWindow.Show();
+    });
     toolsWin.SetDeleteSersCallback([&]() {                           // phase 203.6
         if (serDelete.State().step == raduk::app::SerDeleteState::Step::Idle) serDelete.Press("REFRESH");
         serDeleteWindow.Update(serDelete.View());
@@ -14969,6 +15058,15 @@ static int RunApp(bool useEmulator) {
                 }
                 // Phase 203.6: the delete screen, while its work runs.
                 if (serDeleteWindow.IsVisible()) serDeleteWindow.Update(serDelete.View());
+                // Phase 206.0: the databases. A recording starting stops a
+                // backup; auto backup (off by default) is decided here. The
+                // emulator never backs up: its telemetry is never written.
+                if (!useEmulator) dbVault.Tick(capturer.IsRecording());
+                for (const auto& n : dbVault.TakeNotices()) {
+                    if (n.warn) notifBar.NotifyWarn(raduk::core::ToWide(n.text));
+                    else notifBar.NotifyInfo(raduk::core::ToWide(n.text));
+                }
+                if (dbWindow.IsVisible()) dbWindow.Update(dbVault.View());
                 if (collimateWindow.IsVisible()) collimateWindow.Update(raduk::app::BuildCollimationView(collimate));   // phase 187.1
                 if (rigModelWindow.IsVisible()) rigModelWindow.Update(rigModel.View(raduk::core::CurrentTempUnit()));   // phase 205.0
                 // Phase 166.1: the weather window, from the same reading the
@@ -16378,6 +16476,8 @@ static int RunApp(bool useEmulator) {
     }
     telemetryQuit = true;
     if (telemetryBackup.joinable()) telemetryBackup.join();
+    dbVault.Cancel("the app is closing");   // phase 206.0: a backup in progress stops and tidies up
+    dbVault.Join();
 
     slog.System("Done");
     Log("Goodbye.\n");

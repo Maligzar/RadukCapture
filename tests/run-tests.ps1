@@ -136,6 +136,8 @@ $Tests = @(
     @{ Name = "ser_delete_view"; Sources = @() }   # phase 203.6
     @{ Name = "rig_model"; Sources = @() }   # phase 205.0: the rig model from telemetry.db
     @{ Name = "rig_model_view"; Sources = @() }   # phase 205.0: TOOLS > RIG MODEL
+    @{ Name = "database_vault"; Sources = @() }   # phase 206.0: database sizes and checked backups
+    @{ Name = "database_vault_sqlite"; Sources = @() }   # phase 206.0: a real backup while the database is written
     @{ Name = "usb_telemetry"; Sources = @() }   # phase 197.0
     @{ Name = "screen_rotation"; Sources = @() }
     @{ Name = "problem_report"; Sources = @() }

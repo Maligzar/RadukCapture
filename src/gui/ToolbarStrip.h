@@ -202,6 +202,7 @@ public:
     void SetReportCallback  (std::function<void()> cb) { m_onReport   = cb; }   // phase 171
     void SetToolsCallback   (std::function<void()> cb) { m_onTools    = cb; }   // 2026-11-28
     void SetPrefsCallback   (std::function<void()> cb) { m_onPrefs    = cb; }   // 2026-12-15: Settings
+    void SetDbCallback      (std::function<void()> cb) { m_onDb       = cb; }   // phase 206.0: Databases
     // Phase 125: press a button by its resting label, as a scenario does.
     bool PressByLabel(const std::wstring& name) {
         auto match = [&](const ToolbarItem& d) { return _wcsicmp(d.label, name.c_str()) == 0; };
@@ -347,6 +348,7 @@ public:
             case ID_TB_REPORT:   if (m_onReport)   m_onReport();   return true;
             case ID_TB_TOOLS:    if (m_onTools)    m_onTools();    return true;
             case ID_TB_PREFS:    if (m_onPrefs)    m_onPrefs();    return true;
+            case ID_TB_DB:       if (m_onDb)       m_onDb();       return true;
             case ID_TB_STACK:    if (m_onStack)    m_onStack();    return true;
             case ID_TB_FOLLOW:   if (m_onFollow)   m_onFollow();   return true;
             case ID_TB_DEROT:    if (m_onDerot)    m_onDerot();    return true;
@@ -419,7 +421,7 @@ private:
             {ID_TB_MAP, "tb.map"}, {ID_TB_GOTO, "tb.goto"}, {ID_TB_MOON, "tb.moon"},
             {ID_TB_RUNS, "tb.runs"}, {ID_TB_STACK, "tb.stack"}, {ID_TB_STATS, "tb.stats"},
             {ID_TB_DASH, "tb.dash"}, {ID_TB_AI, "tb.ai"}, {ID_TB_HW, "tb.hw"},
-            {ID_TB_TOOLS, "tb.tools"}, {ID_TB_PREFS, "tb.prefs"}, {ID_TB_REPORT, "tb.report"}, {ID_TB_HELP, "tb.help"},
+            {ID_TB_TOOLS, "tb.tools"}, {ID_TB_DB, "tb.db"}, {ID_TB_PREFS, "tb.prefs"}, {ID_TB_REPORT, "tb.report"}, {ID_TB_HELP, "tb.help"},
             {ID_TB_EXIT, "tb.exit"},
         };
         static const Tooltips::ById kView[] = {
@@ -625,6 +627,7 @@ private:
     std::function<void()> m_onReport; // phase 171
     std::function<void()> m_onTools;  // 2026-11-28
     std::function<void()> m_onPrefs;  // 2026-12-15: Settings
+    std::function<void()> m_onDb;     // phase 206.0: Databases
     std::function<void()> m_onStack;
     std::function<void()> m_onFollow;
     std::function<void()> m_onDerot;

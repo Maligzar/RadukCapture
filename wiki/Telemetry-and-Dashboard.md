@@ -268,6 +268,12 @@ PC, and only the finished 10–50 MB stack transfers.
 
 The app writes the same row at the end of every SER run, and for a run it finishes at launch, on its telemetry thread (`core/SerRecord.h`); the tool adds the hash later. Plan: `docs/Phase203-Plan-SER-Record.md`.
 
+## Database sizes and backups (phase 206.0, not yet tried on the rig)
+
+**DB** on the rail opens **Databases**: `telemetry.db` (size with its `-wal`, and where it is), `object_knowledge.db` (in the repository, no backup needed) and the automatic daily second copy (`telemetry\backup\telemetry_backup_1.db`). The databases that grow are warned at 25 GB by default (in the window from 80%, a notice once per session past it); nothing is deleted.
+
+**BACK UP NOW** sends `telemetry.db` to the folder chosen with **DESTINATION...**, a drive or a share on Elminster, into `RadukCaptureBackups\telemetry_YYYYMMDD_HHMMSS.db`. The database is only read: `VACUUM INTO` on a read-only connection makes a consistent snapshot on the local staging folder (`telemetry\backup\staging`) while the store keeps writing; SQLite's integrity check runs on it there; then it is copied as plain bytes, read back and compared, and only then renamed from `.partial`. SQLite never opens a file on the share (its locks are not reliable over SMB, the reason `TelemetrySqlite.h` refuses shares). A failure or cancel removes what it made; old backups of that exact name pattern beyond the newest 5 are removed only after a good one. It never runs during a recording, and a recording that starts stops it. **AUTO** (off by default) backs up at most every 24 h when the destination answers within 8 s. Code: `core/DatabaseVault.h` (the run, pure, `tests/database_vault.cpp`), `core/DatabaseVaultWin.h` (the real calls, `tests/database_vault_sqlite.cpp`), `app/DatabasesView.h` (the window).
+
 ## Privacy and network posture
 
 The repository carries a

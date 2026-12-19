@@ -2447,6 +2447,18 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 - Logs, `telemetry.db`, the focus history, sidecars and reports stay in Celsius, so changing it never changes what was recorded.
 - Font, font size and font colour will live here later; they are not here yet.
 
+### Databases (DB on the rail)
+
+**DB** on the left rail (the hard drive, below TOOLS) opens **Databases**: every database the app keeps, its size, and its backups (phase 206.0, not yet tried on the rig).
+
+- **The list.** `telemetry.db` (your telemetry, written all night: runs, focus, tracking, alignment), with its size including its WAL log, and where it is (`TelemetryDir` in `rig.ini`, else `telemetry` under the data folder). `object_knowledge.db` (the object reference behind the map and the assistant), which is in the repository, so it needs no backup. `telemetry_backup_1.db`, the automatic second copy the app makes at most once a day a minute after launch, on the data folder's drive.
+- **The size warning.** The databases that grow (only `telemetry.db`) are warned at **25 GB** by default; the window says so at 80% of it, and past it the app shows a notice once per session. **WARN** steps the limit through 10, 25, 50, 100 and 250 GB. Nothing is ever deleted because of it: pruning old data is planned for later (tech debt in the roadmap).
+- **DESTINATION...** picks where backups go: a folder on a drive you plug in, or a share on another PC (`\\ELMINSTER\Backups`). Backups go in a `RadukCaptureBackups` folder inside it.
+- **BACK UP NOW** copies `telemetry.db` there while the app keeps writing it, in steps the window shows: a consistent copy with SQLite's own `VACUUM INTO` on the local drive, SQLite's integrity check on that copy, a plain copy to the destination, and the copy read back and compared. Only then is it named `telemetry_YYYYMMDD_HHMMSS.db`; until then it is a `.partial`, and on any failure or **CANCEL** nothing is left behind. The newest 5 are kept (`Keep` in `rig.ini`); older ones of that name are removed only after a new one is good, and nothing else in the folder is touched.
+- **Never during a recording.** BACK UP NOW is off while recording, and a recording that starts mid-backup stops it, so the copy never competes with the SER writer for the disk.
+- **AUTO** is **OFF** by default. Turned on, the app backs up at most every 24 hours (`AutoEveryHours`), only when nothing is recording and the destination answers. A drive that is not plugged in, or Elminster switched off, only makes it wait and try again 30 minutes later, with no notice; a backup that fails for another reason says so.
+- Everything is kept in `rig.ini` under `[Databases]` (`Destination`, `AutoBackup`, `WarnGb`, `Keep`, `AutoEveryHours`, and the last backup and the last try), and logged as `[DATABASES]`.
+
 ### The sky self-test (TOOLS, 3.3.147)
 
 **TOOLS → SKY SELF-TEST** (or `Shift+R`) tests the app under the sky: one feature, every feature in about an hour, or all night. It is the SKY RUN below, widened: the same checks before it starts, the same horizon and slew limits, the same hold on clouds and park on a stalled device or at dawn. Every slew goes through the GoTo panel's own guards.
@@ -3965,6 +3977,7 @@ are drawn rather than made of controls.
 - `tb.ai` **AI**: shows or hides the AI assistant. More: Advice from the AI (`W`)
 - `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
 - `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
+- `tb.db` **DB**: opens Databases: each database and its size, backups to a drive or a share, auto backup (off by default) and the size warning. More: Databases (DB on the rail)
 - `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app. More: Settings (PREFS on the rail)
 - `tb.report` **REPORT**: describe a problem or mark what worked tonight; it is saved to GitHub for Claude to read later. Ctrl+Shift+R. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
 - `tb.help` **HELP**: shows or hides this Help. Key ?. F1 over a tooltip opens it at that control's section. More: Toolbar (top strip)
