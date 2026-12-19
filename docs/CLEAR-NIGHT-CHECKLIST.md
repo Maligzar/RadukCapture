@@ -2476,3 +2476,12 @@ the bench already showed, so the night only has to confirm it. The plan is
     model: alt .. az .. (the hand control says ...)`; note how far apart
     the two are, and whether the lock holds high up (above 60 degrees)
     better than it did on 2026-12-17.
+140. **RIG MODEL reads the whole history, indoors** (phase 205.0, added
+    2026-12-19; proven on the bench on the recorded night of 2026-12-11/12
+    only). No sky needed. Open TOOLS > RIG MODEL... on StarMachine. Pass:
+    the headline counts the same nights as `rig_model_inventory.py`'s
+    printout, each band's median and 90% are within 0.1" of the printout's
+    for the same night, nothing reads "confident" from one night, and
+    REFRESH comes back within a few seconds without the preview pausing.
+    Then press REPORT: the report folder carries `rig_model.md` with the
+    same figures. Send the report.
