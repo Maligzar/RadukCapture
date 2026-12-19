@@ -2523,7 +2523,7 @@ TOOLS > **RIG MODEL...** reads `telemetry.db` and shows what the whole history s
 - **Tracking by sky region:** the locked error (median and 90th percentile) in each 10 degree altitude band, east and west of the meridian, with the hours locked there and the mount's azimuth rate. A band more than twice as bad as the best, or past 6" at the 90th percentile, says **needs help**.
 - **Error against azimuth rate:** how much error each 10 degrees per hour of azimuth rate adds, from every locked minute.
 - **Focus per degree:** the focus model's own fit (focus steps per degree, within a night), from the sweeps in the database, in the unit chosen in Settings.
-- **Tube cooling:** how fast the focuser's temperature falls per hour. With a confident focus slope it also says how many steps focus walks per hour.
+- **Focuser probe temperature:** how fast the EAF's own temperature probe falls per hour. The probe sits in the focuser housing: it is measured, but it is not the tube or the mirror, and it falls mostly because the night air does. With a confident focus slope, fitted against the same probe, it also says how many steps focus walks per hour.
 - **GoTo arrival:** the median miss of every GoTo, and how many alignment points are recorded.
 - Each term says **confident** (two nights or more), **one night only** (it describes that night, not the scope) or **not enough data**. Only hardware sessions count: the emulator never teaches it.
 - **REFRESH** reads the database again. Every REPORT also carries the same model as `rig_model.md`, in Celsius.
@@ -4096,7 +4096,7 @@ are drawn rather than made of controls.
 - `tools.run` **RUN**: runs the tool inside the app; its output appears below. More: Toolbar (top strip)
 - `tools.output` **Output**: what the tool printed. More: Toolbar (top strip)
 - `tools.collimate` **COLLIMATE...**: coaches the three collimation screws with a defocused star: it defocuses, measures the shadow in the doughnut, learns each screw from an eighth of a turn, then says which to turn until the shadow is within 0.05 of the radius. More: Collimating the scope (TOOLS, COLLIMATE)
-- `tools.rigmodel` **RIG MODEL...**: what telemetry.db says about this scope: tracking error by altitude and side of the meridian, error against azimuth rate, focus per degree, tube cooling and GoTo misses, each with how many nights it rests on. Read-only: nothing acts on it yet. More: The rig model (TOOLS, RIG MODEL)
+- `tools.rigmodel` **RIG MODEL...**: what telemetry.db says about this scope: tracking error by altitude and side of the meridian, error against azimuth rate, focus per degree, the focuser probe's temperature trend and GoTo misses, each with how many nights it rests on. Read-only: nothing acts on it yet. More: The rig model (TOOLS, RIG MODEL)
 - `tools.deletesers` **DELETE SERS...**: lists the SERs on this PC whose data is kept (record, hash, scores, best-frames clip, stack, golden check) and deletes them to the Recycle Bin, only after you confirm. More: Deleting SERs safely (TOOLS, DELETE SERS)
 - `tools.selftest` **SKY SELF-TEST**: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. If the horizon, slew bounds or park are not set, it says what to do, and LIMITS and PARK HERE set them. More: The sky self-test (TOOLS, 3.3.147)
 

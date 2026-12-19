@@ -230,7 +230,7 @@ inline constexpr Tip kTips[] = {
     {"tools.file", "File: the file the tool works on.", "Toolbar (top strip)"},
     {"tools.options", "Options: extra settings for the tool, as shown in the hint above.", "Toolbar (top strip)"},
     {"tools.output", "Output: what the tool printed.", "Toolbar (top strip)"},
-    {"tools.rigmodel", "RIG MODEL...: what telemetry.db says about this scope: tracking error by altitude and side of the meridian, error against azimuth rate, focus per degree, tube cooling and GoTo misses, each with how many nights it rests on. Read-only: nothing acts on it yet.", "The rig model (TOOLS, RIG MODEL)"},
+    {"tools.rigmodel", "RIG MODEL...: what telemetry.db says about this scope: tracking error by altitude and side of the meridian, error against azimuth rate, focus per degree, the focuser probe's temperature trend and GoTo misses, each with how many nights it rests on. Read-only: nothing acts on it yet.", "The rig model (TOOLS, RIG MODEL)"},
     {"tools.run", "RUN: runs the tool inside the app; its output appears below.", "Toolbar (top strip)"},
     {"tools.selftest", "SKY SELF-TEST: tests one feature, every feature in about an hour, or all night under the sky, and records what passed and failed. If the horizon, slew bounds or park are not set, it says what to do, and LIMITS and PARK HERE set them.", "The sky self-test (TOOLS, 3.3.147)"},
     {"tools.tool", "Tool: which tool to run: FITS to SER, the SER drop audit, the Moon light curve and others.", "Toolbar (top strip)"},

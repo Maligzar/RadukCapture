@@ -96,7 +96,7 @@ int main() {
         const ViewLine* foc = Find(v, "Jupiter|UV/IR cut");
         Check(foc && foc->text.find("-100 steps per \xC2\xB0" "F") != std::string::npos, "5. -180 steps per C reads -100 steps per F",
               foc ? foc->text : "");
-        const ViewLine* cool = Find(v, "per hour over 2 nights");
+        const ViewLine* cool = Find(v, "The EAF probe falls");
         Check(cool && cool->text.find("-1.8\xC2\xB0" "F") != std::string::npos, "5. 1 C per hour of cooling reads -1.8 F",
               cool ? cool->text : "");
         auto c = p.View(TempUnit::C);

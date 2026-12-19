@@ -6,7 +6,7 @@
 // The owner, 2026-12-19, choosing from three proposals: "Start the rig
 // model". telemetry.db (phase 196) already holds every locked tracking
 // sample with its altitude and azimuth, every lock loss, every focus sweep
-// with its temperature, the tube's temperature through the night and
+// with its temperature, the focuser probe's temperature through the night and
 // every GoTo's miss. Each feature reads its own slice as it runs; nothing
 // asks what the whole history says about this scope. This does, term by
 // term, and says how much each answer rests on:
@@ -27,9 +27,14 @@
 //      whole degrees, Theil-Sen), from the sweeps and followups in the
 //      database rather than focus_history.jsonl, so it is the keeper's
 //      verdict on the full history.
-//   4. TUBE COOLING. The focuser's temperature against hours into the
-//      session, per night, and the camera's lead over it. With a confident
-//      focus slope this gives steps per hour: when a refocus will be due.
+//   4. FOCUSER PROBE COOLING. The EAF's own temperature probe (the
+//      `temperature` table, sensor "focuser", whole degrees) against hours
+//      into the session, per night, and the camera sensor's lead over it.
+//      MEASURED at the probe, which sits in the focuser housing: it is not
+//      the tube, the mirror or the air, and it falls mostly because the
+//      night air does. With a confident focus slope (focus is fitted
+//      against this same probe) it gives steps per hour: when a refocus
+//      will be due.
 //   5. GOTO ARRIVAL. Each arrival's miss, and whether the pointing model
 //      has any points (align_point, schema 8, when present).
 //
@@ -403,7 +408,7 @@ inline Model Fit(const Inputs& in, const Rules& r = {}) {
     // Focus per degree: FocusTempModel's own rules on the database's history.
     m.focus = focustemp::FitAll(focustemp::PointsFromHistory(in.focusHistory));
 
-    // Tube cooling, per night, from the focuser sensor (whole degrees on this EAF).
+    // The focuser probe's fall, per night (the EAF's sensor, whole degrees). Not the tube.
     {
         std::map<int, std::vector<const TempRow*>> foc;
         std::map<int, std::vector<double>> leads;
@@ -620,21 +625,22 @@ inline std::string ReportMarkdown(const Model& m) {
 
     if (!m.focusDisagree.empty()) o += "\nThe targets disagree: " + m.focusDisagree + ".\n";
 
-    o += "\n## 4. Tube cooling\n\n";
+    o += "\n## 4. Focuser probe temperature\n\n";
+    o += "The EAF's own probe in the focuser housing (the temperature table's focuser sensor), measured, not the tube or the mirror. It falls mostly because the air does.\n\n";
     for (const auto& n : m.cooling.nights) {
-        snprintf(b, sizeof b, "- Night of %s: %.1f C per hour over %.1f h (%d readings), camera %s C above the focuser.\n",
+        snprintf(b, sizeof b, "- Night of %s: the probe fell %.1f C per hour over %.1f h (%d readings); the camera sensor ran %s C above it.\n",
                  NightDate(n.night).c_str(), n.ratePerHour, n.hours, n.samples,
                  std::isfinite(n.cameraLead) ? Fmt("%.1f", n.cameraLead).c_str() : "?");
         o += b;
     }
-    snprintf(b, sizeof b, "Median %s C per hour: %s.\n",
+    snprintf(b, sizeof b, "Median %s C per hour at the probe: %s.\n",
              std::isfinite(m.cooling.ratePerHour) ? Fmt("%.1f", m.cooling.ratePerHour).c_str() : "?", ConfidenceText(m.cooling.conf));
     o += b;
     if (std::isfinite(m.stepsPerHour)) {
-        snprintf(b, sizeof b, "Together with %s's focus slope: focus walks about %.0f steps per hour.\n", m.stepsPerHourKey.c_str(), m.stepsPerHour);
+        snprintf(b, sizeof b, "Together with %s's focus slope, fitted against the same probe: focus walks about %.0f steps per hour.\n", m.stepsPerHourKey.c_str(), m.stepsPerHour);
         o += b;
     } else {
-        o += "Focus walk per hour: needs a confident focus slope the targets agree on, and confident cooling.\n";
+        o += "Focus walk per hour: needs a confident focus slope the targets agree on, and a confident probe trend.\n";
     }
 
     o += "\n## 5. GoTo arrival\n\n";
