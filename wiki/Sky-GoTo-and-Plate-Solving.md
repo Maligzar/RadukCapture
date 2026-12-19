@@ -80,6 +80,14 @@ zenith-centred** projection rather than the approximation it started as.
 | Pan | Click-drag when zoomed |
 | Mount marker | Green crosshair plus an FOV circle (0.13° for ASI678MC + C8) |
 
+**Orientation (2026-12-19).** North is at the top and East on the right at
+every zoom: the sky drawn as the ground lies seen from above, so a scope
+pointed east shows on the right when you face north. Before, the all-sky
+view put East on the left like a chart held overhead while the zoomed view
+had it on the right, so zooming in mirrored the sky. The projection lives in
+`src/sky/SkyChart.h` (drawing, clicks, wheel zoom and the E and W letters
+all use it), gated by `tests/sky_map_orientation.cpp`. Clear-night item 135.
+
 ### Progressive reveal
 
 Magnitude limit rises with zoom, so the map is legible at 1× and useful at
@@ -156,6 +164,28 @@ ra_actual_h, dec_actual_deg, error_arcsec, temp_c, seeing_score, object_name
 Recording temperature and seeing alongside each point matters: a pointing
 error that correlates with temperature is a different problem from one that
 correlates with azimuth.
+
+### Alt-az model points on the sky (2026-12-19)
+
+The multi-point alt-az model (`AltAzPointingModel`, 176.2 to 176.8) runs
+only with `AltAzModel=1` in `rig.ini`. With it on, an ALIGN in MOUNT CONTROL
+adds a model point instead of syncing the hand control, so two ALIGNs (say
+Saturn, then Uranus) both improve the next GoTo with no bright star in view.
+
+Every ALIGN, plate solve, centred lock and point along a held lock is a row
+in `telemetry.db` (`align_point`, schema 8): the target, where it really
+was, where the hand control said it pointed, the offset, the motor-count
+position where phase 201 has one, the outcome and the model after it. A sync
+with the model off is stamped too.
+
+Points saved on another night stay on probation until tonight's first point
+agrees with them within 0.5 degrees (`kFrameTolDeg`, UNVERIFIED item 138);
+points under 6 hours old apply at once, so an app restart keeps the night's
+model. Archived points are never deleted (`data\pointing_model_<stamp>.csv`).
+While the model is applied, PLANET LOCK takes its base rates from the
+model's corrected position (see
+[Tracking and Guiding](Tracking-and-Guiding#base-rates-from-the-pointing-model-2026-12-19)).
+Not yet sky tested.
 
 ### `GetCorrection()`
 

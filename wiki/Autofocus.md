@@ -697,6 +697,15 @@ CALIBRATE FOCUS measures B from a reversal on the slope of the edge score
 base by more than a threshold τ and stays out, less half a probe step, less
 τ divided by the score's slope per step.
 
+**Near the end of travel (2026-12-16, debt M5).** With an inward finish, a
+move near the top of the travel used to ask the EAF for a first leg a
+backlash past the target, beyond its last step, which the firmware refuses.
+The first leg now stops at the last step (`OneSidedApproach::ViaFor` and
+`ApproachSequencer::Begin` take the EAF's `MaxStep`), and a move to the last
+step itself is one leg. STOP is counted before it takes the command lock, so
+a move being replaced gives way to it at once. Gated by
+`tests/af_direction_fit.cpp`; clear-night item 118.
+
 ---
 
 ## 12. Keeping the result, or going back
@@ -1278,6 +1287,19 @@ because an exposure set on a dim defocused disc can clip the focused one.
 
 `AfReadiness.h` turns the button into AUTO FOCUS: NOT NOW, with the reason,
 when focus cannot work.
+
+**Your exposure goes back (2026-12-19).** A run at the target's standard
+exposure (`AutofocusExposure=standard`) saves the exposure and gain at the
+press and puts them back however the run ends: done, refused, aborted or
+cancelled, logging `[AF] exposure and gain put back as before autofocus`.
+Before 2026-12-19 only AE's mode was handed back, so on the 2026-12-17 night
+each AUTO FOCUS left Jupiter at its 5 ms standard, 2.5 times the light the
+runs were recorded at. Before the standard goes on, the target's highlight
+at the current settings predicts its highlight at the standard
+(`PredictHighlight`); over 230 DN the standard is shortened to land near 180
+(`FitToLight`), so a bright target no longer reads "clipped" and asks for a
+second press. The fit only ever lowers the light. Gated by `af_controller`,
+`focus_preset` and `af_readiness`; clear-night item 139.
 
 ### Parameters (rig.ini)
 
