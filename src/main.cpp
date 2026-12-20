@@ -152,6 +152,7 @@
 #include "gui/WicImage.h"
 #include "app/NightPlanController.h"   // phase 163: a night of planets and stars
 #include "app/HomeController.h"       // phase 199.0: HOME, unwinding the way it came
+#include "app/MoonAnchor.h"           // phase 212: the Moon map as an absolute reference
 #include "core/PointingDrift.h"        // phase 201: where it points, and drift since Quick Align
 #include "app/ParkController.h"       // phase 156.2a: park, a slew to SkyParkAltAz
 #include "app/SkyRunController.h"     // phase 156.2a: the unattended sky run
@@ -1232,6 +1233,25 @@ static int RunApp(bool useEmulator) {
     // A frame of w x h at this binning, pointed at ra/dec (J2000) now.
     // Set beside the Moon map's hooks, which own the Moon's geometry.
     std::function<raduk::sky::LunarFootprint(double, double, int, int, int)> moonFootprintNow;
+    // Phase 212: frames matched against the WAC map every MoonAnchorEverySec,
+    // for measured footprints and a hold on a place (app/MoonAnchor.h).
+    raduk::app::MoonAnchor moonAnchor;
+    const bool moonAnchorOn = GetPrivateProfileIntA("Rig", "MoonAnchor", 1,
+                                  raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+    {
+        auto iniD = [](const char* key, double def) {
+            char b[32] = {};
+            GetPrivateProfileStringA("Rig", key, "", b, sizeof(b),
+                                     raduk::core::RigConfig::PublicIniPath().c_str());
+            return b[0] ? atof(b) : def;
+        };
+        raduk::app::MoonAnchor::Config mc;
+        mc.everySec     = (std::max)(5.0, iniD("MoonAnchorEverySec", 15.0));
+        mc.agreeArcsec  = (std::max)(5.0, iniD("MoonAnchorAgreeArcsec", 30.0));
+        mc.holdTolPx    = (std::max)(5.0, iniD("MoonHoldTolPx", 25.0));
+        mc.rampPxPerSec = (std::max)(2.0, iniD("MoonHoldRampPxPerSec", 25.0));
+        moonAnchor.SetConfig(mc);
+    }
 
     // Phase 157.3: each device's model, firmware, SDK and serial, in the
     // session log a night is read from (docs/QUALIFICATION.md).
@@ -3121,6 +3141,20 @@ static int RunApp(bool useEmulator) {
 
         std::string want = targetName;
         if (gotoPanel.TargetIsLunarFeature(targetName)) want = "Moon";
+        // Phase 212: a lunar feature is a place to hold; the Moon itself
+        // is held where PLANET LOCK locks; anything else forgets the Moon.
+        {
+            double fLat = 0.0, fLon = 0.0;
+            if (gotoPanel.LunarFeaturePlace(targetName, fLat, fLon)) {
+                moonAnchor.SetHold(fLat, fLon, targetName.substr(targetName.rfind(" - ") == std::string::npos
+                                                                     ? 0 : targetName.rfind(" - ") + 3));
+                Log("[MOONMAP] hold: %s (lat %.2f lon %.2f), once the picture is matched\n",
+                    moonAnchor.HoldName().c_str(), fLat, fLon);
+            } else {
+                moonAnchor.ClearHold();
+                if (want != "Moon") moonAnchor.Forget();
+            }
+        }
         int idx = profiles.FindForTarget(want, camName);
 
         if (idx < 0) {
@@ -11381,6 +11415,7 @@ static int RunApp(bool useEmulator) {
         std::string why = "no moon_wac_4k.png in data";
         if (!path.empty() && raduk::gui::LoadImageFile(raduk::core::ToWide(path), true, px, why)) {
             Log("[MOONMAP] albedo map: %d x %d from %s\n", px.width, px.height, path.c_str());
+            moonAnchor.SetAlbedo(px.width, px.height, px.data);   // phase 212: a copy for the matcher
             moonMapWindow.SetAlbedo(px.width, px.height, std::move(px.data));
         } else {
             Log("[MOONMAP] albedo map not read (%s): the Moon is drawn flat grey\n", why.c_str());
@@ -11436,6 +11471,21 @@ static int RunApp(bool useEmulator) {
                 f.colongitudeDeg = v.colongitudeDeg;
                 f.illuminatedPct = 50.0 * (1.0 + v.sunDir.Dot((v.centre * -1.0).Unit()));
                 f.sunAltDeg = raduk::core::MoonMapProject::SunAltAt(f, f.centreLatDeg, f.centreLonDeg);
+                // Phase 212: where the picture says, when a trusted match is
+                // fresh: the mount's pointing now plus the mount's error the
+                // match measured (5 minutes, about 1 deg of field rotation).
+                if (moonAnchorOn && moonAnchor.TrustedWithin(jd, 300.0)) {
+                    const auto& t = moonAnchor.LastTrusted();
+                    const bool fresh = moonAnchor.TrustedWithin(jd, 60.0);
+                    if (t.haveMount || fresh) {
+                        const double e = t.haveMount ? f.centreEastArcmin * 60.0 + t.offEastAs : t.reg.eastArcsec;
+                        const double n = t.haveMount ? f.centreNorthArcmin * 60.0 + t.offNorthAs : t.reg.northArcsec;
+                        const auto sun = std::make_tuple(f.subSolarLonDeg, f.subSolarLatDeg, f.colongitudeDeg, f.illuminatedPct);
+                        raduk::sky::MeasureFootprint(f, site, e, n, t.reg.angleDeg, t.reg.mirrored, t.reg.score);
+                        std::tie(f.subSolarLonDeg, f.subSolarLatDeg, f.colongitudeDeg, f.illuminatedPct) = sun;
+                        f.sunAltDeg = raduk::core::MoonMapProject::SunAltAt(f, f.centreLatDeg, f.centreLonDeg);
+                    }
+                }
             }
             return f;
         };
@@ -13536,6 +13586,29 @@ static int RunApp(bool useEmulator) {
             if (!lastFrameForSolve.empty())
                 memcpy(lastFrameForSolve.data(), frame->data,
                        lastFrameForSolve.size());
+            // Phase 212: a frame for the Moon anchor, when one is due and
+            // the frame is the Moon's surface. Copied; matched off-thread.
+            const double nowA = std::chrono::duration<double>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+            if (moonAnchorOn && moonAnchor.HasAlbedo() && moonAnchor.Due(nowA) &&
+                lastAnalysis.valid && lastAnalysis.surfaceTracked &&
+                raduk::core::RigConfig::Get().SiteIsSet()) {
+                const TargetProfile* tp = profiles.Active();
+                if (tp && raduk::core::IMount::RateForTarget(tp->name.c_str()) ==
+                              raduk::core::IMount::RATE_LUNAR) {
+                    int bin = 1;
+                    if (cam.IsOpen()) {
+                        int w = 0, h = 0, b = 0; ImageType it{};
+                        if (cam.GetRegion(w, h, b, it) && b > 0) bin = b;
+                    }
+                    double ra = 0.0, dec = 0.0;
+                    const bool haveMount = mount && mount->IsConnected() && mount->GetRADec(ra, dec);
+                    moonAnchor.Offer(frame->data, (int)frame->width, (int)frame->height, (int)frame->bitDepth,
+                                     raduk::core::RigConfig::Get().plateScaleArcsecPx * bin,
+                                     raduk::sky::PreciseJdNow(), raduk::gui::GoToPanel::SiteObserver(),
+                                     haveMount, ra, dec, nowA);
+                }
+            }
         }
 
         // Keep frame bar GoTo button in sync with panel visibility
@@ -13983,6 +14056,38 @@ static int RunApp(bool useEmulator) {
             s_recWas = recNow;
         }
 
+        // Phase 212: the Moon anchor. Its aim shift walks only while
+        // PLANET LOCK holds the surface; a finished match is logged and,
+        // when trusted, may move the aim to bring a held place back.
+        {
+            const double nowS = std::chrono::duration<double>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+            const bool holding = moonAnchorOn &&
+                tracker.Stage() == raduk::core::AcquisitionStage::Locked &&
+                lastAnalysis.valid && lastAnalysis.surfaceTracked;
+            static bool s_holdingWas = false;
+            if (holding && !s_holdingWas && !moonAnchor.HasHold())
+                moonAnchor.HoldHereNext("where PLANET LOCK locked");
+            s_holdingWas = holding;
+            moonAnchor.Step(nowS, holding);
+            raduk::app::MoonAnchor::Solve sv;
+            if (moonAnchor.Poll(sv)) {
+                const auto& r = sv.reg;
+                if (r.ok)
+                    Log("[MOONMAP] frame matched: lat %.2f lon %.2f, camera up at %.1f deg%s, score %.2f, "
+                        "margin %.2f, Sun %.1f deg up%s; mount off by %+.0f, %+.0f\" E, N\n",
+                        r.latDeg, r.lonDeg, r.angleDeg, r.mirrored ? " (mirrored)" : "", r.score, r.margin,
+                        r.sunAltDeg, sv.trusted ? ", trusted" : ", waiting for a second to agree",
+                        sv.offEastAs, sv.offNorthAs);
+                else
+                    Log("[MOONMAP] frame not matched: %s (score %.2f)\n", r.why.c_str(), r.score);
+                if (!sv.holdNote.empty()) {
+                    Log("[MOONMAP] %s\n", sv.holdNote.c_str());
+                    slog.Mount("Moon anchor: %s", sv.holdNote.c_str());
+                }
+            }
+        }
+
         // Phase 107: following runs on a crop, while LOCKED or, since
         // 2026-12-12, with PLANET LOCK off. Never while PLANET LOCK is
         // searching, calibrating or centring: calibration measures how
@@ -14180,8 +14285,12 @@ static int RunApp(bool useEmulator) {
                     // walking the window back towards home.
                     // 2026-12-12: times the handoff's weight, 1 unless
                     // AUTO or WIN has eased the mount off.
-                    tracker.SubmitCentroid(lastAnalysis.centroidX + followHandoff.Weight() * roiFollow.OffsetX(),
-                                           lastAnalysis.centroidY + followHandoff.Weight() * roiFollow.OffsetY(),
+                    // Phase 212: plus the Moon anchor's aim shift, which is 0
+                    // unless a held place on the Moon is off the middle.
+                    tracker.SubmitCentroid(lastAnalysis.centroidX + followHandoff.Weight() * roiFollow.OffsetX() +
+                                               (float)moonAnchor.ShiftX(),
+                                           lastAnalysis.centroidY + followHandoff.Weight() * roiFollow.OffsetY() +
+                                               (float)moonAnchor.ShiftY(),
                                            lastAnalysis.width,
                                            lastAnalysis.height);
                 else

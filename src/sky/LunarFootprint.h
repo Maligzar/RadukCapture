@@ -149,6 +149,14 @@ struct LunarFootprint {
     int    limbPoints = 0;        // edge points that fell off the disc
     std::vector<std::pair<double, double>> edge;   // lat, lon, degrees
 
+    // Phase 212: measured from the picture (MoonRegister.h), not the
+    // mount's estimate. The camera's angle is then known, and `edge` is
+    // the frame's own rectangle rather than the inscribed circle.
+    bool   measured = false;
+    double frameAngleDeg = 0.0;   // position angle of the frame's up
+    bool   mirrored = false;
+    double matchScore = 0.0;
+
     // Filled when the run was filed under a map section.
     std::string section;
     double aimLatDeg = 0.0, aimLonDeg = 0.0;
@@ -330,8 +338,14 @@ inline std::string FootprintLines(const LunarFootprint& f) {
     std::string o;
     o += "moon_footprint = 1\n";
     Num(o, "moon_jd_ut", f.jdUt, 6);
-    o += "moon_pointing_source = mount\n";
-    o += "moon_pointing_note = estimate: the mount's reported position, not measured from the picture\n";
+    if (f.measured) {
+        o += "moon_pointing_source = image\n";
+        o += "moon_pointing_note = measured from the picture against the LRO WAC map\n";
+        Num(o, "moon_match_score", f.matchScore, 3);
+    } else {
+        o += "moon_pointing_source = mount\n";
+        o += "moon_pointing_note = estimate: the mount's reported position, not measured from the picture\n";
+    }
     o += std::string("moon_on_disc = ") + (f.onDisc ? "1" : "0") + "\n";
     Num(o, "moon_centre_lat_deg", f.centreLatDeg, 3);
     Num(o, "moon_centre_lon_deg", f.centreLonDeg, 3);
@@ -348,7 +362,12 @@ inline std::string FootprintLines(const LunarFootprint& f) {
     if (f.plateScaleArcsecPx > 0.0) Num(o, "moon_plate_scale_arcsec_px", f.plateScaleArcsecPx, 4);
     Num(o, "moon_cover_inner_arcmin", f.innerArcmin, 3);
     Num(o, "moon_cover_outer_arcmin", f.outerArcmin, 3);
-    o += "moon_rotation = unknown\n";
+    if (f.measured) {
+        Num(o, "moon_rotation", f.frameAngleDeg, 2);
+        o += std::string("moon_mirrored = ") + (f.mirrored ? "1" : "0") + "\n";
+    } else {
+        o += "moon_rotation = unknown\n";
+    }
     Num(o, "moon_pole_angle_deg", f.poleAngleDeg, 2);
     if (f.parallacticKnown) Num(o, "moon_parallactic_deg", f.parallacticDeg, 2);
     Num(o, "moon_diameter_arcmin", f.moonDiameterArcmin, 3);
@@ -393,6 +412,10 @@ inline bool ParseFootprintLines(const std::string& text, LunarFootprint& f) {
         if (k == "moon_footprint")               marked = (v == "1");
         else if (k == "moon_jd_ut")              ToD(v, f.jdUt);
         else if (k == "moon_on_disc")            f.onDisc = (v == "1");
+        else if (k == "moon_pointing_source")    f.measured = (v == "image");
+        else if (k == "moon_match_score")        ToD(v, f.matchScore);
+        else if (k == "moon_rotation")           ToD(v, f.frameAngleDeg);   // "unknown" leaves 0
+        else if (k == "moon_mirrored")           f.mirrored = (v == "1");
         else if (k == "moon_centre_lat_deg")     haveLat = ToD(v, f.centreLatDeg);
         else if (k == "moon_centre_lon_deg")     haveLon = ToD(v, f.centreLonDeg);
         else if (k == "moon_centre_east_arcmin") ToD(v, f.centreEastArcmin);

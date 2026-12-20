@@ -2563,3 +2563,22 @@ the bench already showed, so the night only has to confirm it. The plan is
     stalled` line is wanted, with the time. Send the log and the two SERs'
     names.
 
+152. **The Moon map as the reference** (phase 212, added 2026-12-20; proven on
+    the bench with the real map and on made-up Moons, not yet on the sky).
+    After item 151, with the Moon locked at 3840x2160: watch the log for
+    `[MOONMAP] frame matched` every 15 seconds. Pass: within a minute one
+    says `trusted`, its lat/lon is where the Moon map's crosshair and your
+    eye put the frame (name the crater in the middle), and the camera angle
+    stays within a degree or two between matches. Note the `score` and
+    `margin` on a high-Sun mare and on the terminator: those two numbers
+    decide whether the bench's thresholds hold. Then GoTo `Moon -
+    Copernicus` (or any lit crater), press PLANET LOCK, and wait. Pass: the
+    log says the crater is so many px from the middle and `moving the aim`,
+    the picture walks slowly until the crater is centred, and stays there.
+    Nudge the scope off with an arrow press of about 1' while locked. Pass:
+    the lock holds, and within a minute or two the crater comes back to the
+    middle. Record a run and look at the Moon map. Pass: its green is a
+    rectangle at the camera's angle, and the observation record says
+    `moon_pointing_source = image`. Send the log, a screenshot of the map
+    and the crater's name.
+

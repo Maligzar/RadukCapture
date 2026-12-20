@@ -1070,6 +1070,29 @@ up a reminder. `rig.ini`: `MoonLockMotion` (1; 0 for a fixed point),
 own: on 2026-12-19 it ran 23' off the Moon in 23 minutes with nothing else
 driving it.
 
+**The Moon map as the reference** (phase 212, not yet tried on the sky). With
+the Moon's profile loaded and the surface filling the frame, every 15 seconds
+a frame is matched against tonight's Moon drawn from the map's picture (the
+LRO WAC mosaic), in the background. The log says where the frame is
+(`[MOONMAP] frame matched: lat .. lon .., camera up at .. deg`) and how far
+the mount's own idea of where it points is off. A match is used only when the
+next one agrees with it. Then:
+
+- A recording's place on the Moon map is where the picture says, with the
+  camera's angle, so the map draws the frame's rectangle instead of a circle,
+  and the observation record says `moon_pointing_source = image`.
+- **Hold.** GoTo a feature (`Moon - Copernicus`), press PLANET LOCK, and once
+  the picture is matched the lock moves its aim, 25 pixels a second, until
+  the feature is in the middle. GoTo the Moon itself and it holds wherever
+  PLANET LOCK first locked. If the scope slips, or the lock finds the surface
+  again somewhere else, the next matches bring it back
+  (`[MOONMAP] Copernicus is .. px from the middle: moving the aim`).
+- Near the terminator the map has no shadows, so fewer frames match there;
+  the bench found no wrong matches accepted, only fewer answers.
+
+`rig.ini`: `MoonAnchor` (1; 0 off), `MoonAnchorEverySec` (15),
+`MoonAnchorAgreeArcsec` (30), `MoonHoldTolPx` (25), `MoonHoldRampPxPerSec` (25).
+
 **Every ALIGN is a point** (since 2026-12-19, not yet tested on the
 mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in
 `telemetry.db` (table `align_point`): the target, where it really was,
