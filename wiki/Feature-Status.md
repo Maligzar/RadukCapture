@@ -10,9 +10,9 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 65 |
+| Emulator-tested | 66 |
 | Written, untested | 29 |
-| Planned | 11 |
+| Planned | 12 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
 
@@ -26,6 +26,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
 | 204 | Flights overhead: live aircraft near the site, named | Emulator-tested | NEW | gated 1 |
 | 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 7 |
@@ -120,6 +121,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 135 | Recording that survives the disk and the process | Written, untested |  | written 5 |
 | 134 | Panels that dock together | Written, untested |  | written 7 |
 | 133 | Field proof for the 2026-11-07 night | Written, untested |  | written 4 |
+| 215 | Jupiter turning on the object panel, from the owner's own images, and the Red Spot's next event always on screen | Planned |  | - |
 | 164 | Does the night choose the exposure? | Planned |  | - |
 | 160 | Player One cameras | Planned |  | - |
 | 158 | Focus through the night | Planned |  | - |

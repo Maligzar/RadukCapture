@@ -36,6 +36,7 @@ $Tests = @(
     @{ Name = "slew_variable";     Sources = @() }
     @{ Name = "mount_jog";         Sources = @() }
     @{ Name = "planet_apparent_size"; Sources = @() }
+    @{ Name = "align_bodies";      Sources = @() }   # 2026-12-19: planet ALIGN = the map's GoTo
     @{ Name = "profile_notes";     Sources = @() }
     @{ Name = "profile_per_target"; Sources = @() }
     @{ Name = "focus_verdict";     Sources = @() }
@@ -74,6 +75,7 @@ $Tests = @(
     @{ Name = "pointing_record"; Sources = @() }
     @{ Name = "hand_control_check"; Sources = @() }
     @{ Name = "locate_search";   Sources = @() }
+    @{ Name = "chase";           Sources = @() }   # 2026-12-20, phase 208: CHASE, LOCATE's legs, the pointing offset
     @{ Name = "altaz_pointing_model"; Sources = @() }
     @{ Name = "tool_runner";     Sources = @() }
     @{ Name = "stack_replay";    Sources = @() }
