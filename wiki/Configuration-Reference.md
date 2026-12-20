@@ -111,6 +111,7 @@ will then show blank rather than overwrite them.
 | `ShowReadinessCheck` | 1 | `0` suppresses the [readiness dialog](Advisors#readiness-check); the log line and the READY button remain |
 | `NightVision` | 0 | `1` restores [night vision](Rendering-and-UI#night-vision-n) at launch |
 | `TempUnit` | F | Every temperature on screen and in Dash: `F` (Fahrenheit) or `C` (Celsius). Set by Settings (PREFS on the rail); logs and recorded data stay in Celsius |
+| `CacheStopPct` | 95 | The recording cache safety stop (phase 210.0): a recording stops, and writes every frame still in memory to disk, when its RAM write buffer is this full, in percent. 50 to 100; anything outside is held to that range and a value that is not a number reads as 95, so the file cannot turn it off. Set by Settings (PREFS on the rail), in 5% steps |
 | `AdvisoryEnabled` | 0 | `1` turns on [occasional AI advice](Advisors#advisory-loop) (`W`) |
 | `AdvisoryIntervalS` | 180 | Seconds between advice checks, 30–3600 |
 | `AutoStackOnStop` | 0 | Hand each finished recording to [AutoStakkert](Image-Analysis#autostakkert-handoff) automatically |

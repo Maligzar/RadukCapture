@@ -88,6 +88,11 @@ processing for each, are in the **[Gallery](gallery)**.
   disk stops the run cleanly and says so, the file's frame count is kept
   current on disk during the run, a stalled camera restarts in about 1.5 s,
   and an empty run leaves nothing behind
+- **A safety stop on the recording's memory cache** (210.0): when a disk
+  that cannot keep up fills the RAM cache to 95% (set in PREFS, 50 to
+  100%), the run stops and writes every frame in the cache, so nothing is
+  dropped; the RAM line says how long until the stop (not yet tried on the
+  rig)
 - **Records good enough to submit**: the filter, Jupiter's central meridians,
   the clock check and what was on the disc in every observation record and
   FITS header, and a nightly submission sheet
