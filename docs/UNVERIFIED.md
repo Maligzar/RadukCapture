@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-76 constants across 48 checklist items.
+78 constants across 50 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -323,3 +323,15 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `holdTolSteps` | `132.0` | `src/core/FocusTempModel.h` | a keeper hold (sharpness at 90% of the baseline or better) means focus is within two zones |
+
+## Item 161: REFINE follows a steady slope to focus
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kSlopeMinT` | `3.0` | `src/core/FocusRefine.h` | a steady slope with these thresholds on a real planet points at focus, and the walk finds the peak |
+
+## Item 162: A hand correction becomes tonight's baseline
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kUnmodelledStepsPerC` | `50.0` | `src/core/FocusExpect.h` | tonight's newest autofocus result or hand correction, widened this way, contains focus at the next REFINE |

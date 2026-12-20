@@ -173,6 +173,7 @@
 #include "app/DarkRunController.h"  // Phase 173
 #include "core/FocusHistory.h"       // Phase 174.0
 #include "core/FocusTempModel.h"     // Phase 174.1
+#include "core/FocusExpect.h"        // Phase 198.6
 #include "core/FocusEnv.h"           // Phase 174.4
 #include "core/AfRun.h"             // Phase 174.6
 #include "core/ScreenRotation.h"     // screen-burn rotation
@@ -1378,6 +1379,9 @@ static int RunApp(bool useEmulator) {
         ap.fineBatchGapMs = rig.autofocusFineBatchGapMs;
         ap.verifyAlways = rig.autofocusVerifyAlways;
         ap.refineAsymFit = rig.autofocusRefineFit == "asymmetric";
+        ap.refineWalkSteps = rig.autofocusWalkSteps;   // phase 198.6
+        Log("[FOCUS] REFINE walks toward focus when its probes slope with no peak: %s (AutofocusWalkSteps)\n",
+            rig.autofocusWalkSteps > 0 ? (std::to_string(rig.autofocusWalkSteps) + " steps at most").c_str() : "off");
         ap.mechRepeatSteps = rig.focuserRepeatSteps;
         Log("[FOCUS] fine pass frames in %d batch(es) %d ms apart (AutofocusFineBatches); REFINE fit %s "
             "(AutofocusRefineFit); verify after every sweep %s (AutofocusVerifyAlways); focuser repeatability %s\n",
@@ -7145,6 +7149,33 @@ static int RunApp(bool useEmulator) {
                             f, raduk::core::focusenv::BuildScatter(pts, f));
         tempWindow.SetRuns(raduk::core::afrun::RunsFromHistory(text, rigTag, train), f.ok ? f.slope : NAN);
     };
+    // Phase 198.6: before each REFINE, tonight's baseline for the target:
+    // the newest autofocus result or hand correction tonight on this train
+    // (a correction still being watched counts), at this temperature.
+    {
+        auto hk = core.afCtl.Hooks();
+        hk.beforeRefine = [&](int pos) {
+            namespace fx = raduk::core::focusexpect;
+            namespace fh = raduk::core::focushist;
+            std::string text = readFocusHistory();
+            raduk::core::focushist::Conditions at;
+            fh::Followup open;
+            bool haveOpen;
+            {
+                std::lock_guard<std::mutex> lk(focusCtx.mx);
+                at = focusCtx.at;
+                haveOpen = focusFollow.Peek(open);
+            }
+            if (haveOpen) text += "\n" + fh::FollowupJson(open) + "\n";
+            const fx::Expect e = fx::Find(text, at.target, at.filter, FocusTrainNow(), (int64_t)std::time(nullptr),
+                                          at.focuserTempC);
+            raduk::core::AutofocusRoutine::RefineBaseline b;
+            b.ok = e.ok; b.pos = e.pos; b.sigma = e.sigma; b.source = e.source; b.why = e.why;
+            autofocus.SetRefineBaseline(b);
+            Log("[AF] REFINE from %d: tonight's baseline for %s: %s\n", pos, at.target.c_str(), e.why.c_str());
+        };
+        core.afCtl.SetHooks(hk);
+    }
     autofocus.SetOnComplete([&](raduk::core::AFResult result) {
         // Phase 155.4: every autofocus result, on the sweep's own thread.
         {
@@ -7319,7 +7350,14 @@ static int RunApp(bool useEmulator) {
                 tempWindow.AddMarker(mk);
                 refreshFocusModel(sw.at.target, sw.at.filter);
             }
-            { std::lock_guard<std::mutex> lk(focusCtx.mx); focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition); }
+            {
+                // Phase 198.6: the followup knows what run it follows and what
+                // that run decided, so a hand move after it is a correction OF it.
+                const auto& rr6 = autofocus.LastRefine();
+                const std::string decision = rr6.ran ? rr6.decision : (result.success ? "moved" : "failed");
+                std::lock_guard<std::mutex> lk(focusCtx.mx);
+                focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition, sw.runKind, decision);
+            }
             Log("[FOCUSHIST] sweep %s written (%s, %d -> %d)\n", sw.id.c_str(),
                 result.success ? "ok" : "failed", result.startPosition, result.bestPosition);
             // Phase 174.1: what the temperature model would have said, beside
@@ -16451,6 +16489,8 @@ static int RunApp(bool useEmulator) {
                 const bool afBusy = core.afCtl.Busy();
                 fh::Followup fu;
                 bool done = false;
+                fh::Followup open;      // phase 198.6
+                bool openNew = false;
                 {
                     std::lock_guard<std::mutex> lk(focusCtx.mx);
                     if (!afBusy) {
@@ -16488,6 +16528,17 @@ static int RunApp(bool useEmulator) {
                     done = focusFollow.Tick((int64_t)std::time(nullptr), afBusy,
                                             focuser.IsOpen() ? focuser.GetPosition() : 0,
                                             lastAnalysis.valid ? (double)lastAnalysis.sharpnessPct : NAN, fu);
+                    // Phase 198.6: a hand rest after an autofocus is written at
+                    // once, as it stands, so the database and the next REFINE
+                    // see the correction within seconds, not after the window.
+                    openNew = !done && focusFollow.TakeNewRest() && focusFollow.Peek(open) && !open.rests.empty();
+                }
+                if (openNew) {
+                    tel::Emit(tel::FocusFollowupRow(open, fh::FollowupJson(open)));
+                    Log("[FOCUSHIST] hand correction after %s %s (%s): rested at %d, %+d steps from its result (a %s)\n",
+                        open.runKind.empty() ? "sweep" : open.runKind.c_str(), open.sweepId.c_str(),
+                        open.runDecision.empty() ? "?" : open.runDecision.c_str(), open.rests.back().pos,
+                        open.rests.back().pos - open.sweepResult, fh::CorrectionKind(open));
                 }
                 if (done) {
                     appendFocusLine(fh::FollowupJson(fu));

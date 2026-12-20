@@ -43,6 +43,17 @@ struct Case {
     int foundFrom = +1;         // the owner's last move came from below (+1) or above (-1)
     std::function<bool(int)> cloudAt;   // optical offset -> light dimmed there
     unsigned seed = 1;
+    // Phase 198.6: the curve's half width in zones (2.5: the edge score
+    // near focus; wider: a curve whose wings still slope thousands of steps
+    // out), tonight's baseline as an offset from the start (none unless
+    // set), the walk's limit, and how long to wait.
+    double widthZones = 2.5;
+    double floor = 0.0;      // a score every frame reads however far from focus (noise, background)
+    bool   haveBaseline = false;
+    int    baselineOffset = 0;
+    double baselineSigma = 400.0;
+    int    walkSteps = 8000;
+    int    waitSec = 60;
 };
 struct Run {
     bool done = false; AFResult res; int end = 0, lo = 0, hi = 0;
@@ -77,6 +88,7 @@ static Run Refine(const Case& c) {
     p.refineZoneSteps = kZone;
     p.refineZoneSource = "test";
     p.refineCap = 100;
+    p.refineWalkSteps = c.walkSteps;
     af.SetParams(p);
     Run out;
     std::mutex lm;
@@ -92,12 +104,12 @@ static Run Refine(const Case& c) {
         while (feed.load()) {
             const int op = f.GetOpticalPosition();
             out.lo = std::min(out.lo, op - home); out.hi = std::max(out.hi, op - home);
-            const double d = (op - focus) / (2.5 * kZone);
+            const double d = (op - focus) / (c.widthZones * kZone);
             const bool cloud = c.cloudAt && c.cloudAt(op - home);
             const int peak = (int)std::lround((cloud ? 0.45 : 1.0) * (150.0 + 50.0 / (1.0 + d * d)));
             af.SubmitSharpness((float)(50.0 / (1.0 + d * d)), true, peak);
             if (af.WantsFastScores()) {
-                double v = (0.020 / (1.0 + d * d)) * std::max(0.2, seeing(rng));
+                double v = (c.floor + 0.020 / (1.0 + d * d)) * std::max(0.2, seeing(rng));
                 if (cloud) v *= 0.7;   // a dimmer, noisier frame scores lower too
                 if (c.spikeEvery > 0 && u(rng) < 1.0 / c.spikeEvery) v *= 15.0;
                 af.SubmitFastScore((float)v, 0, peak);
@@ -107,8 +119,14 @@ static Run Refine(const Case& c) {
     });
     int startPos = 0;
     f.TryGetPosition(startPos);
+    if (c.haveBaseline) {
+        AutofocusRoutine::RefineBaseline b;
+        b.ok = true; b.pos = startPos + c.baselineOffset; b.sigma = c.baselineSigma; b.source = "hand search";
+        b.why = "test baseline";
+        af.SetRefineBaseline(b);
+    }
     if (!af.StartRefine(startPos)) { feed.store(false); feeder.join(); f.Close(); return out; }
-    for (int i = 0; i < 6000 && !done.load(); ++i) Ms(10);
+    for (int i = 0; i < c.waitSec * 100 && !done.load(); ++i) Ms(10);
     out.done = done.load();
     feed.store(false);
     feeder.join();
@@ -261,6 +279,85 @@ int main() {
               "800 steps of slack, 1500 of take-up: the mirror ends at focus", "mirror ended " + std::to_string(r.end) + ": " + r.res.message);
         Check(r.Saw("probing again from the other side"),
               "the start reached outward was not the picture as found: it probed again from the other side");
+    }
+
+    std::printf("\n8. Phase 198.6: tonight's 01:37 REFINE, replayed: a steady slope, focus 5,110 steps in\n");
+    {
+        // A curve whose wing still slopes 5,000 steps out (half width 1,500
+        // steps), as tonight's probes did: 0.349 to 0.300 across 264 steps.
+        Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.waitSec = 400;
+        const Run r = Refine(c);
+        Check(r.done && r.Saw("slope: a steady slope toward lower positions"), "the five probes read as a steady slope inward",
+              r.res.message.substr(0, 120));
+        Check(r.Saw("[REFINE] walking inward"), "REFINE walks inward instead of refusing");
+        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= 200,
+              "it ends within 200 steps of focus, 5,110 steps in (before 198.6 it stayed put)",
+              "mirror ended " + std::to_string(r.end) + ": " + r.res.message.substr(0, 140));
+        Check(r.lo >= -8000 - 1600, "it never went past its 8,000-step limit (plus the take-up)", std::to_string(r.lo));
+    }
+    {
+        Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.walkSteps = 0;
+        const Run r = Refine(c);
+        Check(r.done && !r.res.success && std::abs(r.end) <= 1 && !r.Saw("walking"),
+              "AutofocusWalkSteps=0: it refuses and stays put, as before", r.res.message.substr(0, 120));
+    }
+    {
+        // A limit shorter than the gap: it walks to the limit, still rising,
+        // keeps the better position and says focus lies further.
+        Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.walkSteps = 2000; c.waitSec = 300;
+        const Run r = Refine(c);
+        Check(r.done && r.res.success && r.end < -1000 && r.end >= -2000 && r.res.message.find("focus lies further") != std::string::npos,
+              "a 2,000-step limit: it stops at the limit, better than the start, and says focus lies further",
+              "mirror ended " + std::to_string(r.end) + ": " + r.res.message.substr(0, 160));
+    }
+
+    std::printf("\n9. Phase 198.6: the 5,110-step gap with tonight's baseline (the owner's fix)\n");
+    {
+        // The edge score's own width, over a floor (noise and background):
+        // 5,110 steps out every probe reads the floor, flat.
+        Case c; c.focusOffset = -5110; c.seed = 71; c.floor = 0.004;
+        const Run r = Refine(c);
+        Check(r.done && !r.res.success && std::abs(r.end) <= 1, "no baseline and flat probes: it refuses and stays put, as before",
+              r.res.message.substr(0, 120));
+    }
+    {
+        // Tonight's hand fix as the baseline, 40 steps off true focus, believed to 400.
+        Case c; c.focusOffset = -5110; c.seed = 72; c.floor = 0.004; c.haveBaseline = true; c.baselineOffset = -5110 + 40;
+        c.waitSec = 400;
+        const Run r = Refine(c);
+        Check(r.Saw("far, so the search will widen"), "the start is 5,110 steps from tonight's baseline: far");
+        Check(r.Saw("toward tonight's baseline"), "with no slope, it goes toward the baseline");
+        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= kZone,
+              "and ends within a zone of focus", "mirror ended " + std::to_string(r.end) + ": " + r.res.message.substr(0, 160));
+    }
+    {
+        // A baseline far off in the wrong place: nothing better is found
+        // there, so it goes back to where it began.
+        Case c; c.focusOffset = 0; c.seed = 73; c.haveBaseline = true; c.baselineOffset = +4000; c.baselineSigma = 100;
+        c.waitSec = 300;
+        const Run r = Refine(c);
+        Check(r.done && std::abs(r.end) <= kZone / 2, "in focus already, a far baseline is not followed: the probes find the peak",
+              "mirror ended " + std::to_string(r.end) + ": " + r.res.message.substr(0, 140));
+        Check(r.Saw("the picture wins"), "and the log says the picture won over the baseline");
+    }
+    {
+        Case c; c.focusOffset = -2000; c.seed = 74; c.floor = 0.004; c.haveBaseline = true; c.baselineOffset = +3000;
+        c.baselineSigma = 100; c.waitSec = 300;
+        const Run r = Refine(c);
+        Check(r.done && !r.res.success && std::abs(r.end) <= 1,
+              "a wrong baseline with flat probes: nothing there beats the start, so it goes back", 
+              "mirror ended " + std::to_string(r.end) + ": " + r.res.message.substr(0, 160));
+    }
+
+    {
+        // Without a floor the Lorentzian's own tail still slopes 2,000 steps
+        // out, readably: the picture wins over a baseline the other way.
+        Case c; c.focusOffset = -2000; c.seed = 75; c.haveBaseline = true; c.baselineOffset = +3000; c.baselineSigma = 100;
+        c.waitSec = 300;
+        const Run r = Refine(c);
+        Check(r.done && r.res.success && std::abs(r.end - c.focusOffset) <= kZone && r.Saw("lies the other way"),
+              "a readable slope away from a wrong baseline: it follows the picture to focus",
+              "mirror ended " + std::to_string(r.end) + ": " + r.res.message.substr(0, 120));
     }
 
     KeeperTests();

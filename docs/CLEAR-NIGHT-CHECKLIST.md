@@ -2619,3 +2619,32 @@ the bench already showed, so the night only has to confirm it. The plan is
     its first ring. If Uranus is in the frame, ALIGN on it and GoTo
     Saturn or Jupiter. Pass: in the frame. Send the log (`[GOTO]`,
     `[Align]` and `[LOCATE]` lines).
+
+161. **REFINE follows a steady slope to focus** (2026-12-20, from the
+    01:37 Jupiter REFINE that refused while focus was 5,110 steps in;
+    proven on the bench by `focus_walk` and `focus_refine_routine`
+    sections 8 and 9, not yet on the sky). On Jupiter or Saturn, focus by
+    hand, then turn the focuser 2,000 steps outward with the FOCUSER
+    panel and press **AUTO FOCUS**. Pass: the log shows `[REFINE] slope: a
+    steady slope toward lower positions`, then `[REFINE] walking inward`,
+    and REFINE ends `walked` within about 200 steps of where you had
+    focus, sharper than where it began. If instead it says `no clear
+    slope` or `plateau`, the five probes could not see focus from there:
+    say so, with the five `probe` lines, because that is the answer to
+    whether the sharpness score is sensitive enough at the focus exposure.
+    Then turn 1,000 steps inward of focus and press it again: it should
+    walk outward. Send the log (`[REFINE]` lines) and the REPORT.
+
+162. **A hand correction becomes tonight's baseline** (2026-12-20;
+    proven on the bench by `focus_walk`). After any AUTO FOCUS, set focus
+    by hand and leave the focuser still for five seconds. Pass: the log
+    shows `[FOCUSHIST] hand correction after refine ...` within seconds,
+    with the run's decision and `touch` or `search`. Then move the
+    focuser 3,000 steps away (FOCUSER panel) and press **AUTO FOCUS**.
+    Pass: `[AF] REFINE from ...: tonight's baseline for <planet>: hand
+    ... at <your position>` and `[REFINE] tonight's baseline: ... far`,
+    and REFINE ends near your position. Whether 50 steps a degree is
+    enough to widen an hour-old baseline is the open question: if a
+    baseline from earlier in the night leads REFINE to the wrong place,
+    say how old it was and how far the temperature had moved. Send the
+    log and the REPORT.

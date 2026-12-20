@@ -2220,6 +2220,34 @@ figure scatters widely. To check it:
 4. Set `FocuserBacklashSteps` in rig.ini a little above it, and leave the
    EAF's own backlash at 0, which the app already does while connected.
 
+**When REFINE's probes find no peak (phase 198.6).** REFINE probes two
+focus zones either side of where the focuser is. If the sharpness keeps
+rising toward one side with no peak, as it did on Jupiter at 1:37 AM on
+20 December (focus was 5,110 steps in), REFINE no longer gives up. When
+the rise is steady and clear of the seeing's noise, it walks that way from
+the best probe in steps that double while the sharpness keeps rising (one
+zone, two, four, up to sixteen), and once a step reads no better it has
+the peak between two points and narrows it with short passes, then checks
+the new position against where it began and goes back if it is worse. It
+also remembers tonight: the newest autofocus result or hand correction for
+this target, filter and optical train since the evening began, moved for
+the temperature when the temperature model is confident (widened when it
+is not). When REFINE starts far from that, with no clear slope, it looks
+there first. The picture always wins: a peak near the start, or a slope
+the other way, beats the memory. It walks at most `AutofocusWalkSteps`
+steps (8,000, about 1.4 turns; 0 turns walking off) and never during the
+in-run keeper's small checks. The log's `[REFINE] slope:`, `walking`,
+`walk`, `fine` and `baseline` lines say each step and why.
+
+**Your hand corrections teach it.** After every autofocus, the app watches
+the focuser for 15 minutes. Each place you set it by hand and leave it for
+five seconds is written to the focus history and the database at once (a
+`[FOCUSHIST] hand correction` line), marked with the run it corrects and
+what that run decided, and counted as a touch-up (200 steps or less) or a
+hunt (more). The next REFINE uses it as tonight's baseline straight away,
+and the temperature model weighs it as a touch-up or a hunt, as it always
+has. Not yet sky tested (clear-night items 161 and 162).
+
 **Focus from far: when the planet is a blur.** Hold `Shift` and click
 **AUTO FOCUS**. For a planet the focuser is a long way from, hundreds or
 thousands of steps, where REFINE's small probes cannot reach. The planet
