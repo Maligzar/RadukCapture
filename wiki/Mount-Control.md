@@ -370,6 +370,33 @@ makes alt-az tracking possible at all. Site resolution order:
 See [Configuration Reference](Configuration-Reference) and
 [Sky, GoTo and Plate Solving](Sky-GoTo-and-Plate-Solving).
 
+## LOCATE and CHASE (phase 208, not yet sky tested)
+
+LOCATE is one button with two searches, both step-and-look at the full sensor,
+each step a short hand-control GoTo (`core/LocateSearch.h`):
+
+- **A chase**, when PLANET LOCK was on and the planet left the frame no more than
+  `ChaseMaxAgeSec` ago. `core/ChaseSolve.h` reads the last 20 s of frames
+  through the lock's calibration (kept after an abandon discards it) and the hand
+  control's position at the loss: an altitude runaway, a stick-slip snap, a drift
+  on the hand control, a drift while locked, or a jolt, and where the planet is
+  now as an ellipse along its path. Look points go nearest the prediction first,
+  none past `ChaseMaxDeg` from the last sighting, each aimed at the prediction at
+  the moment of the move, in the hand control's own frame. It runs only when
+  LOCATE is pressed; the loss is offered once on the bar.
+- **Round the target**, otherwise: the GoTo's target where it really is now,
+  aimed by the alt-az model or the last centred lock's offset (`core/PointingOffset.h`),
+  in rings out to `LocateMaxDeg`.
+
+Between rings it goes back to the starting point and looks there
+(`LocateReturnHome`). The horizon or a 10 degree floor, the slew bounds, cord
+wrap and the Sun guard refuse points as before. A planet found off the middle
+quarter is centred by one GoTo before PLANET LOCK starts: on 2026-12-11 LOCATE
+found Saturn 0.35 deg off, at the frame's edge, and the lock's calibration
+refused to start there. Every held, centred lock also measures the hand control
+against the sky; the next GoTo is aimed by it, and a jump past 0.05 deg is
+reported as a slip. Clear-night items 145 and 146.
+
 ---
 
 **Next:** [Tracking and Guiding](Tracking-and-Guiding) · [Sky, GoTo and Plate Solving](Sky-GoTo-and-Plate-Solving) · [Device Layer](Device-Layer)

@@ -194,6 +194,20 @@ Written by the DB window; edit only with the app closed.
 | `Keep` | `5` | Backups kept at the destination; `0` keeps all |
 | `LastBackupUtcMs`, `LastBackupBytes`, `LastBackupFile`, `LastTryUtcMs`, `LastResult` | | The last good backup and the last try, kept by the app |
 
+### LOCATE, CHASE and the lock's offset (phase 208, section `[Rig]`)
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `LocateMaxDeg` | `1.0` | How far LOCATE searches round a GoTo's target, degrees on each axis |
+| `LocateTimeLimitSec` | `900` | LOCATE's (and a chase's) time limit; it ends back at the starting point |
+| `LocateSettleSec` | `1.0` | The settle after each step before it looks |
+| `LocateReturnHome` | `ring` | Back to the starting point, to look there, between rings; `point` after every look; `off` never (208.0) |
+| `ChaseMaxAgeSec` | `900` | How long after the planet left the frame LOCATE still chases it rather than searching round the target (208.0) |
+| `ChaseMaxDeg` | `1.5` | How far a chase goes from where the planet was last seen, degrees (208.0) |
+| `ChaseFallTauSec` | `3` | How fast an altitude runaway is taken to slow once the motor stops, seconds (208.0) |
+| `GoToLockOffset` | `1` | `1` aims each GoTo, and LOCATE's centre, by the last centred lock's offset (the hand control against the sky) when the alt-az model is not applied; `0` off (208.1) |
+| `GoToLockOffsetMaxMin` | `45` | How old that offset may be, minutes (208.1) |
+
 ### The imaging train (phase 149.0)
 
 The plate scale is derived, not typed: 206.264806 x the camera's pixel size in

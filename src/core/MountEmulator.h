@@ -85,6 +85,17 @@ public:
         // Phase 157.0: RADUK_EMU_FAULT=slew-stuck@T: from T s, a GoTo
         // never arrives (the mount reports it is still slewing).
         m_stuckArmed = ActiveEmuFault("slew-stuck", m_stuck);
+        // Phase 208.0: a tube that slips against its encoders (NexStar mode).
+        {
+            const char* v = getenv("RADUK_EMU_FAULT");
+            m_slipFaults.clear();
+            for (const auto& f : ParseEmuFaults(v ? v : ""))
+                if (f.name == "alt-fall" || f.name == "alt-stick" || f.name == "alt-drift" ||
+                    f.name == "gust" || f.name == "alt-step") m_slipFaults.push_back(f);
+            m_slipAltAs = m_slipAzAs = 0.0; m_slipStepDone = m_slipSnapDone = false;
+            for (const auto& f : m_slipFaults)
+                raduk::core::CoreLog("[MountEmulator] %s injection armed at t+%.0fs\n", f.name.c_str(), f.startSec);
+        }
         m_connectedAt = std::chrono::steady_clock::now();
         if (m_stuckArmed)
             raduk::core::CoreLog("[MountEmulator] slew-stuck injection armed at t+%.0fs\n", m_stuck.startSec);
@@ -208,11 +219,19 @@ public:
     bool GetPointingErrorArcsec(float& errRA, float& errDec) {
         if (!m_connected) return false;
         std::lock_guard<std::mutex> lk(m_mutex);
-        double dRA = m_targetRA - m_raHours;
+        // Phase 208.0: where the tube points, which a slip moves and the
+        // encoders (what the mount reports) do not.
+        double ra = m_raHours, dec = m_decDeg;
+        if (m_nexstar && m_nsValid && (m_slipAltAs != 0.0 || m_slipAzAs != 0.0)) {
+            const double c = std::cos(m_nsAlt * 3.14159265358979 / 180.0);
+            AltAzToRADecNow(m_nsAlt - m_slipAltAs / 3600.0,
+                            std::fmod(m_nsAz - m_slipAzAs / 3600.0 / (c > 0.05 ? c : 0.05) + 360.0, 360.0), ra, dec);
+        }
+        double dRA = m_targetRA - ra;
         if (dRA >  12.0) dRA -= 24.0;
         if (dRA < -12.0) dRA += 24.0;
-        errRA  = (float)(dRA * 15.0 * 3600.0 * cos(m_decDeg * 3.14159265358979 / 180.0));
-        errDec = (float)((m_targetDec - m_decDeg) * 3600.0);
+        errRA  = (float)(dRA * 15.0 * 3600.0 * cos(dec * 3.14159265358979 / 180.0));
+        errDec = (float)((m_targetDec - dec) * 3600.0);
         return true;
     }
 
@@ -354,6 +373,7 @@ private:
         while (m_connected) {
             {
                 std::lock_guard<std::mutex> lk(m_mutex);
+                TickSlip();   // phase 208.0
 
                 if (m_slewing && m_stuckArmed && m_stuck.InEffect(
                         std::chrono::duration<double>(std::chrono::steady_clock::now() - m_connectedAt).count())) {
@@ -526,6 +546,48 @@ private:
         RADecToAltAzNow(m_raHours, m_decDeg, m_nsRefAlt, m_nsRefAz);
     }
 
+    // ── Phase 208.0: a tube that slips against its encoders ─────
+    //
+    // RADUK_EMU_FAULT faults, for CHASE and LOCATE's scenarios, NexStar
+    // mode only. The slip is how far the tube is from where the encoders
+    // say: on-sky arcseconds, the tube = the encoders minus the slip, so a
+    // GoTo afterwards misses by it, as on 2026-12-19.
+    //   alt-fall@T[+D]  2026-12-19 20:32: the altitude axis runs away, ~1 to
+    //                   57 "/s over D s (9), then slows over ~3 s
+    //   alt-stick@T     20:15 and 20:19: a 20 s wind-up, then a 120" snap in 0.4 s
+    //   alt-drift@T     a steady slip, 1.0 "/s altitude and 0.7 "/s azimuth
+    //   gust@T[+D]      100" in azimuth in 0.5 s, back after D s (for ever: stays)
+    //   alt-step@T      0.4 deg at once, as the night's slips had added up to
+    // Called every 0.1 s with m_mutex held.
+    void TickSlip() {
+        if (m_slipFaults.empty()) return;
+        const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_connectedAt).count();
+        const double dt = 0.1;
+        double gustAz = 0.0; bool gust = false;
+        for (const auto& f : m_slipFaults) {
+            if (t < f.startSec) continue;
+            const double u = t - f.startSec;
+            if (f.name == "alt-fall") {
+                const double D = f.durationSec > 0 ? f.durationSec : 9.0;
+                const double k = std::log(57.0) / D;
+                const double v = u < D ? std::exp(k * u) : 57.0 * std::exp(-(u - D) / 3.0);
+                if (v > 0.05) m_slipAltAs += v * dt;
+            } else if (f.name == "alt-stick") {
+                if (u < 20.0) m_slipAltAs -= 0.8 * dt;
+                else if (u < 20.4) m_slipAltAs += 120.0 / 0.4 * dt;
+            } else if (f.name == "alt-drift") {
+                if (f.InEffect(t)) { m_slipAltAs += 1.0 * dt; m_slipAzAs += 0.7 * dt; }
+            } else if (f.name == "gust") {
+                gust = true;
+                const double hold = f.durationSec > 0 ? f.durationSec : 1e18;
+                gustAz = u < 0.5 ? 200.0 * u : u < 0.5 + hold ? 100.0 : u < 1.5 + hold ? 100.0 * (1.5 + hold - u) : 0.0;
+            } else if (f.name == "alt-step" && !m_slipStepDone) {
+                m_slipAltAs += 0.4 * 3600.0; m_slipStepDone = true;
+            }
+        }
+        if (gust) m_slipAzAs = gustAz;
+    }
+
     // ── IMount new methods ───────────────────────────────────
     const std::string& ConnectionId() const override { return m_comPort; }
 
@@ -562,6 +624,9 @@ private:
     // Phase 157.0: fault injection.
     bool        m_stuckArmed = false;
     EmuFault    m_stuck;
+    std::vector<EmuFault> m_slipFaults;   // phase 208.0
+    double      m_slipAltAs = 0.0, m_slipAzAs = 0.0;
+    bool        m_slipStepDone = false, m_slipSnapDone = false;
     std::chrono::steady_clock::time_point m_connectedAt{};
     std::string m_comPort;
 

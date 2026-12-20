@@ -1,0 +1,28 @@
+# Phase 208.0: CHASE after a stick-slip snap (2026-12-19 20:15 and 20:19):
+# the altitude axis stalls and winds up for 20 s, then snaps 120" in
+# 0.4 s, out of a 640x480 crop. LOCATE chases along the snap.
+name    Chase: an altitude snap, chased back
+timeout 600
+
+env     RADUK_EMU_NEXSTAR=1
+env     RADUK_EMU_FAULT=alt-stick@200
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini focuser position=168000
+
+expect 30  [SCENARIO] Chase: an altitude snap
+expect 30  alt-stick injection armed
+wait   3
+goto   Jupiter
+expect 120 SEARCHING
+wait   3
+press  PLANET LOCK
+expect 150 Acquisition: Locked
+expect 220 [CHASE] the planet left the frame
+shot   left
+press  LOCATE
+expect 10  [LOCATE] chase: the planet left
+expect 180 [LOCATE] found at
+expect 120 Acquisition: Locked
+shot   back

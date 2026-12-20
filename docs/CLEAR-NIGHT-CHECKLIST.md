@@ -2545,3 +2545,32 @@ the bench already showed, so the night only has to confirm it. The plan is
     ghost, and the log says `[VIEW] readouts ... fits`. Check the band is
     red like the rest in night vision. Send a screenshot of each and the
     log.
+
+145. **LOCATE chases a planet that left the frame, and finds a miss**
+    (phase 208.0, added 2026-12-20; proven on the bench and in emulator
+    scenarios, not yet at the scope). Two parts. *A loss:* the next
+    time PLANET LOCK loses the planet out of the frame (or, to make one, jog
+    it out with the arrow keys at FINE while PLANET LOCK is on), check the
+    bar says "The planet left the frame (...). Press LOCATE to chase it" and
+    that nothing moves by itself, and the log has `[CHASE] the planet left
+    the frame:` with a cause and the edge. Press LOCATE. Pass: `[LOCATE]
+    chase:` lines say the cause and the predicted offset, the `[LOCATE] look
+    N of M` lines step along the way it left, it says `found at`, `centring
+    by` if it was off the middle, and PLANET LOCK locks. *A miss:* GoTo a
+    planet that lands out of the frame (or GoTo, then jog it 0.3 deg away
+    and press LOCATE). Pass: `[LOCATE] searching around ... centre alt ..
+    az ..` and the look points stay within 1 deg of it, with `back to the
+    starting point to look` between rings; it is found and locked; pressed
+    again during a search it goes back to the start before it stops. Send
+    the log either way, found or not.
+
+146. **GoTos aimed by the last lock, and a slip reported** (phase 208.1,
+    added 2026-12-20; bench only). With `AltAzModel` off, lock on a planet
+    and hold it for a minute: the log has `[OFFSET] <planet>: the hand
+    control says alt .. az .., the target is at ..` and its offset. GoTo
+    another planet and back. Pass: `[OFFSET] GoTo aimed by the last centred
+    lock` on each GoTo, and the planet lands in the frame. If the altitude
+    axis slips (as it did on 2026-12-19) and the lock is taken again, the
+    log and the bar say the offset jumped by more than 0.05 deg and ask for
+    an ALIGN on a star; after the ALIGN the next lock starts again
+    (`[OFFSET] ... the next GoTo is aimed by it`). Send the log.

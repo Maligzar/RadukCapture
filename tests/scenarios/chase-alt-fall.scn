@@ -1,0 +1,34 @@
+# Phase 208.0: CHASE after the 2026-12-19 20:32 loss, replayed. Locked on
+# a 640x480 crop, the altitude axis runs away by itself (alt-fall: ~1 to
+# 57 "/s over 9 s, as the night's planet went from 5 to 280 px/s) while
+# the encoders, which the mount reports, do not move. The planet leaves
+# the crop; the app offers a chase and does nothing by itself; LOCATE
+# chases it from what the last frames say, finds it, centres it and hands
+# it to PLANET LOCK. Written 2026-12-20 in the cloud; first run on
+# StarMachine: tests\run-scenarios.ps1 chase
+name    Chase: an altitude runaway, chased back
+timeout 600
+
+env     RADUK_EMU_NEXSTAR=1
+env     RADUK_EMU_FAULT=alt-fall@200
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini focuser position=168000
+
+expect 30  [SCENARIO] Chase: an altitude runaway
+expect 30  alt-fall injection armed
+wait   3
+goto   Jupiter
+expect 120 SEARCHING
+wait   3
+press  PLANET LOCK
+expect 150 Acquisition: Locked
+expect 200 [CHASE] the planet left the frame: altitude runaway
+shot   left
+absent 10  [LOCATE] chase:
+press  LOCATE
+expect 10  [LOCATE] chase: the planet left
+expect 180 [LOCATE] found at
+expect 120 Acquisition: Locked
+shot   back
