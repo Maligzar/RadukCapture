@@ -329,6 +329,9 @@ int main() {
         cfg.limitType      = LimitType::Frames;
         cfg.limitFrames    = 100000;
         cfg.writeBufferCap = 4;
+        // Phase 210.0: the cache safety stop would end this run at the
+        // fourth frame; this check is about a buffer that stays full.
+        cfg.cacheStopPct   = 0;
         cm.SetConfig(cfg);
         Check(cm.StartRecording(W, H, 8), "recording starts with a 4-slot buffer", "");
         cm.SetGateOpen(true);

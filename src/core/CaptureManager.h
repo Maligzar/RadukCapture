@@ -25,6 +25,7 @@
 #include "DetailMeter.h"
 #include "SeeingRun.h"   // phase 188.1b
 #include "DropLedger.h"
+#include "CacheGuard.h"   // phase 210.0
 #include "Paths.h"
 #include "WinJuposPackage.h"   // phase 192.1
 #include <string>
@@ -112,6 +113,11 @@ struct CaptureConfig {
     // Phase 108's derotation-free span for this run, for the sidecar.
     // 0 unknown (the stop above is 0 whenever the stop is off).
     double      derotationAllowedSec = 0.0;
+    // Phase 210.0: stop the run when the write buffer (the recording's RAM
+    // cache) is this full, percent, and write out what it holds
+    // (CacheGuard.h). rig.ini CacheStopPct, set in Settings. 0 is off,
+    // for tests that fill the buffer on purpose to count drops.
+    int         cacheStopPct = kCacheStopDefaultPct;
 };
 
 struct CaptureStatus {
@@ -308,12 +314,26 @@ public:
     // DiskFull: free space fell below DiskFloorBytes; the writer keeps
     // draining, so every captured frame reaches the file. WriteFailed:
     // a write itself failed; frames still in RAM are lost.
-    enum class DiskStop { None = 0, DiskFull = 1, WriteFailed = 2 };
+    // Phase 210.0: CacheFull, the write buffer reached the safety stop
+    // (CacheGuard.h). Like DiskFull, nothing more is taken and the writer
+    // drains every frame already in RAM, so nothing captured is lost.
+    enum class DiskStop { None = 0, DiskFull = 1, WriteFailed = 2, CacheFull = 3 };
     DiskStop DiskStopped() const { return (DiskStop)m_diskStop.load(std::memory_order_acquire); }
     static const char* DiskStopReason(DiskStop d) {
         return d == DiskStop::WriteFailed ? "disk write failed"
-             : d == DiskStop::DiskFull    ? "disk nearly full" : "";
+             : d == DiskStop::DiskFull    ? "disk nearly full"
+             : d == DiskStop::CacheFull   ? "recording cache full" : "";
     }
+    // Phase 210.0: the safety stop in effect, percent (0 off). Taken from
+    // the config at StartRecording; SetCacheStopPct changes it during a
+    // run too (Settings), read on the capture thread without a lock.
+    int  CacheStopPct() const { return m_cacheStopPct.load(std::memory_order_relaxed); }
+    void SetCacheStopPct(int pct) {
+        m_config.cacheStopPct = pct;   // not read by the capture thread
+        m_cacheStopPct.store(pct, std::memory_order_relaxed);
+    }
+    // The fill when the guard tripped, percent (0 when it did not).
+    int  CacheStopFillPct() const { return m_cacheStopFill.load(std::memory_order_relaxed); }
     // Tests: a writer to use instead of SER/FITS, and the free-space probe
     // (bytes free on the volume holding the path). Null restores the real one.
     void SetWriterOverride(ICaptureWriter* w) { m_writerOverride = w; }
@@ -500,6 +520,13 @@ private:
     std::atomic<bool>     m_limitReached{false};
     std::atomic<bool>     m_derotationStopped{false};
     std::atomic<int>      m_diskStop{0};          // DiskStop, phase 135.1
+    std::atomic<int>      m_cacheStopPct{kCacheStopDefaultPct};   // phase 210.0
+    std::atomic<int>      m_cacheStopFill{0};
+    std::atomic<uint64_t> m_cacheStopPending{0};
+    std::atomic<bool>     m_cacheStopSaid{false};   // the writer logged it
+    // Phase 210.0, on the thread that pushed: raise CacheFull when the
+    // buffer is at the safety stop. Never blocks.
+    void CheckCacheStop();
     ICaptureWriter*       m_writerOverride = nullptr;
     std::function<uint64_t(const std::string&)> m_freeSpace;
     std::atomic<int> m_slowMs{0};                 // phase 157.0d
