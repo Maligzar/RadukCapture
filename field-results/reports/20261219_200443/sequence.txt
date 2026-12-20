@@ -1,0 +1,335 @@
+19:33:19.870 [EAFFocuser] position NOT TRUSTED: the focuser reports 155848 but was last at 160000: accept its number or put 160000 back before any automatic move
+19:33:19.870 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+19:33:19.873 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+19:33:19.873 [FOCUS] fine pass frames in 4 batch(es) 250 ms apart (AutofocusFineBatches); REFINE fit parabola (AutofocusRefineFit); verify after every sweep OFF (AutofocusVerifyAlways); focuser repeatability not measured (FocuserRepeatSteps)
+19:33:19.873 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+19:33:19.873 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 66 steps at f/10.0 (269 um, mechanical estimate)
+19:33:19.874 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+19:33:19.874 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+19:33:19.874 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+19:33:20.074 [NexStarMount] Watchdog started (timeout=8000ms)
+19:33:20.083 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+19:33:20.415 [ALIGN] The mount was already aligned when the app started (Quick Align on the hand control before launch)
+19:33:21.944 [FOCUS] at startup: position NOT TRUSTED: the focuser reports 155848 but was last at 160000: accept its number or put 160000 back before any automatic move
+19:33:21.948 [READY] 7 ok, 0 warn, 0 fail, 1 unknown, 4 to check by hand
+19:33:21.995 [GUIDE] base rates: from the sky model (LockFeedForward=1)
+19:33:22.490 [SEEING] planet: too few frames (need 128)
+19:33:33.872 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+19:33:33.903 [CaptureThread] Stopped — 596 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:34:14.700 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:34:47.940 [PROFILE] lunar rate: REFUSED by backend, still sidereal
+19:34:47.959 [CaptureThread] Stopped — 13395 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:34:48.228 [ACQ] Centroid lost — resetting to Off
+19:35:32.664 [CaptureThread] Stopped — 5084 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:37:03.684 [SEEING] planet: seeing about 436.62" (r0 0.0 cm, jitter 60.33" rms); shake at 0.7 Hz, 26.95" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:03.684 [SEEING] shake 0.7 Hz: the mount or tripod is swaying (26.95" rms, left out of the figure)
+19:37:08.712 [SEEING] planet: seeing about 26.69" (r0 0.4 cm, jitter 5.88" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:13.728 [SEEING] planet: seeing about 39.95" (r0 0.3 cm, jitter 8.22" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:18.729 [SEEING] planet: seeing about 43.02" (r0 0.3 cm, jitter 8.75" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:23.755 [SEEING] planet: seeing about 312.00" (r0 0.0 cm, jitter 45.59" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:28.784 [SEEING] planet: seeing about 383.04" (r0 0.0 cm, jitter 54.09" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:33.793 [SEEING] planet: seeing about 379.89" (r0 0.0 cm, jitter 53.72" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:38.806 [SEEING] planet: seeing about 500.38" (r0 0.0 cm, jitter 67.58" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:43.833 [SEEING] planet: seeing about 695.85" (r0 0.0 cm, jitter 88.96" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:48.845 [SEEING] planet: seeing about 528.11" (r0 0.0 cm, jitter 70.69" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:51.542 [ALIGN] One-point align on Moon (RA=1.9537h Dec=17.1773)
+19:37:52.530 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+19:37:52.530 [ALIGN] sync=ok tracking=ALT-AZ sent, confirming
+19:37:52.619 [SEEING] planet: too few frames (need 128)
+19:37:57.768 [EAFFocuser] hand step +5000: at 155848, from 155848 -> 160848
+19:38:02.663 [SEEING] planet: seeing about 1.99" (r0 5.6 cm, jitter 0.67" rms); shake at 0.9 Hz, 0.32" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:06.353 [EAFFocuser] stopped at 160089
+19:38:07.056 [EAFFocuser] hand step -5000: at 160095, from 160095 -> 155095
+19:38:07.688 [SEEING] planet: seeing about 7.46" (r0 1.5 cm, jitter 2.03" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:12.727 [SEEING] planet: seeing about 7.75" (r0 1.4 cm, jitter 2.10" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:17.743 [SEEING] planet: seeing about 18.27" (r0 0.6 cm, jitter 4.28" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:19.017 [EAFFocuser] hand step -5000: at 155095, from 155095 -> 150095
+19:38:22.751 [SEEING] planet: seeing about 24.52" (r0 0.5 cm, jitter 5.47" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:23.475 [EAFFocuser] stopped at 152917
+19:38:27.754 [SEEING] planet: seeing about 11.81" (r0 0.9 cm, jitter 2.98" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:32.794 [SEEING] planet: seeing about 584.94" (r0 0.0 cm, jitter 76.97" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:37.815 [SEEING] planet: seeing about 708.60" (r0 0.0 cm, jitter 90.31" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:42.852 [SEEING] planet: seeing about 633.76" (r0 0.0 cm, jitter 82.29" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:47.887 [SEEING] planet: seeing about 759.08" (r0 0.0 cm, jitter 95.64" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:52.896 [SEEING] planet: seeing about 796.76" (r0 0.0 cm, jitter 99.58" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:57.939 [EAFFocuser] position set back to 160000 by the owner
+19:38:57.940 [FOCUS] owner: put the saved number back -> done (position 160000)
+19:38:58.017 [AF] exposure set to the target's standard for focusing: Moon 2 ms, gain 100 (brilliant extended surface: short frames, low gain); AE changes nothing until focus ends
+19:38:58.018 [AF] standard exposure against tonight's light: fits: peak about 55 of 255 predicted from 130 at 0.857 ms, gain 248
+19:38:58.036 [SEEING] planet: seeing about 695.55" (r0 0.0 cm, jitter 88.93" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:59.134 [AF] standard exposure in place after 1.1s; focusing from pos=160000
+19:38:59.135 [AF] Autofocus starting...
+19:38:59.135 [REFINE] start pos=160000, zone 66 steps (mechanical estimate), probes 2 each side one zone apart, reached outward after 1500 steps of take-up, correction capped at 100, 20 frames a point, exposure held
+19:38:59.135 [AF] REFINE: measuring where focus is now
+19:38:59.775 [AF] fine pass region: 128 px each side of the target (the surface)
+19:39:00.568 [REFINE] baseline pos=160000 score=0.00036 spread=0.00007 snr=24.0 peak=53 (5 frames used, 0 spikes)
+19:39:00.569 [AF] REFINE 1/5  pos=159868
+19:39:03.052 [SEEING] planet: seeing about 576.33" (r0 0.0 cm, jitter 76.03" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:08.067 [SEEING] planet: seeing about 590.96" (r0 0.0 cm, jitter 77.63" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:08.702 [REFINE] probe pos=159868 offset=-132 outward score=0.00034 spread=0.00002 snr=61.7 weight=3.28e+10 peak=50 frames=5 spikes=0 kept
+19:39:08.703 [AF] REFINE 2/5  pos=159934
+19:39:10.545 [REFINE] probe pos=159934 offset=-66 outward score=0.00034 spread=0.00005 snr=33.0 weight=9.3e+09 peak=50 frames=5 spikes=0 kept
+19:39:10.545 [AF] REFINE 3/5  pos=160000
+19:39:12.403 [REFINE] probe pos=160000 offset=+0 outward score=0.00031 spread=0.00004 snr=34.3 weight=1.19e+10 peak=50 frames=5 spikes=0 kept
+19:39:12.403 [AF] REFINE 4/5  pos=160066
+19:39:13.084 [SEEING] planet: seeing about 392.87" (r0 0.0 cm, jitter 55.25" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:14.243 [REFINE] probe pos=160066 offset=+66 outward score=0.00035 spread=0.00012 snr=13.2 weight=1.43e+09 peak=50 frames=5 spikes=0 kept
+19:39:14.244 [AF] REFINE 5/5  pos=160132
+19:39:16.101 [REFINE] probe pos=160132 offset=+132 outward score=0.00033 spread=0.00003 snr=41.7 weight=1.64e+10 peak=50 frames=5 spikes=0 kept
+19:39:16.102 [REFINE] the start reached outward scores 0.00031 against 0.00036 as found: the same picture
+19:39:16.102 [REFINE] fit: the scores do not rise to a peak (flat, or lowest in the middle)
+19:39:18.120 [SEEING] planet: seeing about 32.61" (r0 0.3 cm, jitter 6.94" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:22.791 [REFINE] refused: not moving: the scores do not rise to a peak (flat, or lowest in the middle)
+19:39:22.791 [AF] refine: not moving: the scores do not rise to a peak (flat, or lowest in the middle)
+19:39:22.792 [AF] FAILED: refine: not moving: the scores do not rise to a peak (flat, or lowest in the middle)
+19:39:22.792 [AF] Run fit: failed: refine: not moving: the scores do not rise to a peak (flat, or lowest in the middle)
+19:39:22.806 [FOCUSHIST] sweep 1797734362-160000 written (failed, 160000 -> 160000)
+19:39:22.820 [AF] exposure and gain put back as before autofocus: 0.857 ms, gain 248
+19:39:22.821 [AF] AE back to off as before autofocus
+19:39:22.821 [AF] Failed: refine: not moving: the scores do not rise to a peak (flat, or lowest in the middle)
+19:39:23.124 [SEEING] planet: seeing about 8.11" (r0 1.4 cm, jitter 2.18" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:28.129 [SEEING] planet: seeing about 709.62" (r0 0.0 cm, jitter 90.42" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:33.137 [SEEING] planet: seeing about 636.52" (r0 0.0 cm, jitter 82.59" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:38.186 [SEEING] planet: seeing about 574.58" (r0 0.0 cm, jitter 75.84" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:39.254 [EAFFocuser] hand step +100: at 160000, from 160000 -> 160100
+19:39:40.501 [EAFFocuser] hand step +1000: at 160100, from 160100 -> 161100
+19:39:42.468 [EAFFocuser] stopped at 161032
+19:39:43.227 [SEEING] planet: seeing about 562.63" (r0 0.0 cm, jitter 74.52" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:44.116 [EAFFocuser] hand step -1000: at 161038, from 161038 -> 160038
+19:39:46.682 [EAFFocuser] hand step -1000: at 160038, from 160038 -> 159038
+19:39:48.232 [SEEING] planet: seeing about 579.05" (r0 0.0 cm, jitter 76.33" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:51.785 [EAFFocuser] hand step +1000: at 159038, from 159038 -> 160038
+19:39:53.268 [SEEING] planet: seeing about 543.65" (r0 0.0 cm, jitter 72.42" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:55.008 [EAFFocuser] hand step +1000: at 160038, from 160038 -> 161038
+19:39:58.285 [SEEING] planet: seeing about 147.88" (r0 0.1 cm, jitter 24.47" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:59.658 [EAFFocuser] hand step +100: at 161038, from 161038 -> 161138
+19:40:00.684 [EAFFocuser] hand step +100: at 161138, from 161138 -> 161238
+19:40:01.383 [EAFFocuser] hand step +100: at 161238, from 161238 -> 161338
+19:40:02.002 [EAFFocuser] hand step +100: at 161338, from 161338 -> 161438
+19:40:02.730 [EAFFocuser] hand step +100: at 161438, from 161438 -> 161538
+19:40:03.315 [SEEING] planet: seeing about 31.01" (r0 0.4 cm, jitter 6.66" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:03.804 [EAFFocuser] hand step +100: at 161538, from 161538 -> 161638
+19:40:04.644 [EAFFocuser] hand step +100: at 161638, from 161638 -> 161738
+19:40:05.307 [EAFFocuser] hand step +100: at 161738, from 161738 -> 161838
+19:40:06.037 [EAFFocuser] hand step +100: at 161838, from 161838 -> 161938
+19:40:06.762 [EAFFocuser] hand step +100: at 161938, from 161938 -> 162038
+19:40:07.442 [EAFFocuser] hand step +100: at 162038, from 162038 -> 162138
+19:40:08.100 [EAFFocuser] hand step +100: at 162138, from 162138 -> 162238
+19:40:08.397 [SEEING] planet: seeing about 62.21" (r0 0.2 cm, jitter 11.89" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:08.747 [EAFFocuser] hand step +100: at 162238, from 162238 -> 162338
+19:40:09.973 [EAFFocuser] hand step +100: at 162338, from 162338 -> 162438
+19:40:10.901 [EAFFocuser] hand step +100: at 162438, from 162438 -> 162538
+19:40:11.674 [EAFFocuser] hand step +100: at 162538, from 162538 -> 162638
+19:40:13.038 [EAFFocuser] hand step +10: at 162638, from 162638 -> 162648
+19:40:13.409 [SEEING] planet: seeing about 241.75" (r0 0.0 cm, jitter 36.86" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:13.747 [EAFFocuser] hand step +10: at 162648, from 162648 -> 162658
+19:40:14.961 [EAFFocuser] hand step +100: at 162658, from 162658 -> 162758
+19:40:18.418 [SEEING] planet: seeing about 326.67" (r0 0.0 cm, jitter 47.37" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:23.424 [SEEING] planet: seeing about 371.39" (r0 0.0 cm, jitter 52.72" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:24.225 [CentroidTracker] Calibration FAILED: the planet is near the edge of the frame (2087, 33 of 3840x2160) and calibration moves it a few hundred pixels - centre it roughly, then press again
+19:40:24.569 [ACQ] Calibration FAILED: the planet is near the edge of the frame (2087, 33 of 3840x2160) and calibration moves it a few hundred pixels - centre it roughly, then press again — back to SEARCHING
+19:40:28.427 [SEEING] planet: seeing about 399.36" (r0 0.0 cm, jitter 56.00" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:33.435 [SEEING] planet: seeing about 463.80" (r0 0.0 cm, jitter 63.44" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:38.467 [SEEING] planet: seeing about 522.24" (r0 0.0 cm, jitter 70.03" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:43.474 [SEEING] planet: seeing about 548.80" (r0 0.0 cm, jitter 72.99" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:48.506 [SEEING] planet: seeing about 563.27" (r0 0.0 cm, jitter 74.59" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:53.544 [SEEING] planet: seeing about 594.47" (r0 0.0 cm, jitter 78.02" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:56.162 [EAFFocuser] hand step -10: at 162758, from 162758 -> 162748
+19:40:57.687 [EAFFocuser] hand step -10: at 162748, from 162748 -> 162738
+19:40:58.559 [SEEING] planet: seeing about 636.24" (r0 0.0 cm, jitter 82.56" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:03.065 [EAFFocuser] hand step -10: at 162738, from 162738 -> 162728
+19:41:03.583 [SEEING] planet: seeing about 684.71" (r0 0.0 cm, jitter 87.77" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:07.832 [EAFFocuser] hand step -10: at 162728, from 162728 -> 162718
+19:41:08.596 [SEEING] planet: seeing about 720.61" (r0 0.0 cm, jitter 91.59" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:09.061 [EAFFocuser] hand step -10: at 162718, from 162718 -> 162708
+19:41:13.599 [SEEING] planet: seeing about 738.61" (r0 0.0 cm, jitter 93.49" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:16.397 [CaptureThread] Stopped — 12280 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:41:18.612 [SEEING] planet: seeing about 782.82" (r0 0.0 cm, jitter 98.13" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:18.932 [CaptureThread] Stopped — 665 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:41:21.799 [CaptureThread] Stopped — 597 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:41:23.616 [SEEING] planet: seeing about 798.51" (r0 0.0 cm, jitter 99.77" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:26.560 [EAFFocuser] hand step -100: at 162708, from 162708 -> 162608
+19:41:27.643 [EAFFocuser] hand step -100: at 162608, from 162608 -> 162508
+19:41:28.632 [SEEING] planet: seeing about 664.61" (r0 0.0 cm, jitter 85.62" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:29.326 [EAFFocuser] hand step -100: at 162508, from 162508 -> 162408
+19:41:30.427 [EAFFocuser] hand step -100: at 162408, from 162408 -> 162308
+19:41:33.633 [SEEING] planet: seeing about 613.89" (r0 0.0 cm, jitter 80.14" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:38.633 [SEEING] planet: seeing about 552.90" (r0 0.0 cm, jitter 73.44" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:38.767 [EAFFocuser] hand step -100: at 162308, from 162308 -> 162208
+19:41:39.977 [EAFFocuser] hand step -100: at 162208, from 162208 -> 162108
+19:41:43.649 [SEEING] planet: seeing about 449.07" (r0 0.0 cm, jitter 61.76" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:48.650 [SEEING] planet: seeing about 281.47" (r0 0.0 cm, jitter 41.84" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:53.650 [SEEING] planet: seeing about 65.42" (r0 0.2 cm, jitter 12.40" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:54.074 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:41:58.676 [SEEING] planet: seeing about 2.33" (r0 4.8 cm, jitter 0.77" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:03.986 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+19:42:04.005 [CaptureThread] Stopped — 4785 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:42:04.251 [SEEING] planet: seeing about 2.13" (r0 5.2 cm, jitter 0.71" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:04.263 [ACQ] Centroid lost — resetting to Off
+19:42:08.600 [CaptureThread] Stopped — 815 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:42:09.274 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:14.281 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:19.301 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:24.313 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:29.349 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:34.374 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:39.380 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:44.400 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:49.404 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:54.422 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:59.452 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:04.462 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:09.471 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:14.510 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:19.549 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:24.556 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:29.571 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:34.601 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:39.638 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:44.658 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:49.680 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:54.721 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:43:59.743 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:04.783 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:09.786 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:14.792 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:19.804 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:24.838 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:29.844 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:34.858 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:39.877 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:44.905 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:49.907 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:54.920 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:44:59.928 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:04.931 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:09.951 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:14.969 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:19.995 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:25.017 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:30.057 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:35.097 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:40.109 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:45.133 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:50.154 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:45:55.169 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:46:00.224 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:46:05.246 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:46:10.257 [SEEING] planet: seeing about 12.12" (r0 0.9 cm, jitter 3.04" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:46:12.428 [SEEING] planet: too few frames (need 128)
+19:48:52.496 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:49:39.409 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:50:30.500 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:52:19.239 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+19:52:19.291 [CaptureThread] Stopped — 26810 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:52:19.590 [ACQ] Centroid lost — resetting to Off
+19:52:28.256 [CaptureThread] Stopped — 293 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:52:38.031 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:53:18.926 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+19:53:18.968 [CaptureThread] Stopped — 1677 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:53:19.263 [ACQ] Centroid lost — resetting to Off
+19:53:39.813 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+19:53:39.824 [CaptureThread] Stopped — 4439 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:53:40.049 [ACQ] Centroid lost — resetting to Off
+19:54:22.258 [FOCUSHIST] after sweep 1797734362-160000: 4 hand rest(s), settled at 162108
+19:54:41.397 [CaptureThread] Stopped — 13238 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:55:01.453 [CaptureThread] Stopped — 758 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:55:01.744 [ACQ] Centroid lost — resetting to Off
+19:55:18.256 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:55:22.472 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:56:11.987 [CaptureThread] Stopped — 12771 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:56:16.490 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:57:21.099 [ACQ] Centroid lost — resetting to Off
+19:57:23.963 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:57:32.912 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:57:37.163 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:57:41.313 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:57:45.513 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:57:49.713 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:57:50.780 [CaptureThread] Stopped — 4332 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:58:10.514 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:58:16.493 [CaptureThread] Stopped — 2645 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:59:35.966 [SEEING] planet: seeing about 1.10" (r0 10.1 cm, jitter 0.41" rms); shake at 0.9 Hz, 0.22" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:59:35.966 [SEEING] shake 0.9 Hz: the mount or tripod is swaying (0.22" rms, left out of the figure)
+19:59:38.817 [NexStarMount] Alt-az read: garbled reply (2 bytes), refused
+19:59:40.969 [SEEING] planet: seeing about 3.18" (r0 3.5 cm, jitter 1.00" rms); shake at 0.6 Hz, 0.62" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:59:45.974 [SEEING] planet: seeing about 3.04" (r0 3.7 cm, jitter 0.96" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:59:50.985 [SEEING] planet: seeing about 12.84" (r0 0.9 cm, jitter 3.19" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:59:56.009 [SEEING] planet: seeing about 3.15" (r0 3.5 cm, jitter 0.99" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:01.039 [SEEING] planet: seeing about 10.73" (r0 1.0 cm, jitter 2.75" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:06.053 [SEEING] planet: seeing about 9.94" (r0 1.1 cm, jitter 2.58" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:11.074 [SEEING] planet: seeing about 21.52" (r0 0.5 cm, jitter 4.91" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:16.093 [SEEING] planet: seeing about 15.28" (r0 0.7 cm, jitter 3.69" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:21.106 [SEEING] planet: seeing about 17.54" (r0 0.6 cm, jitter 4.14" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:26.109 [SEEING] planet: seeing about 15.91" (r0 0.7 cm, jitter 3.82" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:29.227 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+20:00:29.228 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+20:00:29.228 [CentroidTracker] Calibration FAILED: the altitude axis kept moving long after the motor stopped (it lags its motor)
+20:00:29.483 [ACQ] Calibration FAILED: the altitude axis kept moving long after the motor stopped (it lags its motor) — back to SEARCHING
+20:00:31.141 [SEEING] planet: seeing about 14.14" (r0 0.8 cm, jitter 3.46" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:36.180 [SEEING] planet: seeing about 14.82" (r0 0.8 cm, jitter 3.60" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:41.212 [SEEING] planet: seeing about 11.12" (r0 1.0 cm, jitter 2.83" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:46.242 [SEEING] planet: seeing about 8.09" (r0 1.4 cm, jitter 2.17" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:51.254 [SEEING] planet: seeing about 13.60" (r0 0.8 cm, jitter 3.35" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:00:51.341 [GUIDE] after the hand-back the mount moved 85" in under a minute: it is not tracking as it says
+20:00:56.277 [SEEING] planet: seeing about 43.89" (r0 0.3 cm, jitter 8.89" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:01.322 [SEEING] planet: seeing about 47.51" (r0 0.2 cm, jitter 9.50" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:06.358 [SEEING] planet: seeing about 54.42" (r0 0.2 cm, jitter 10.64" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:11.398 [SEEING] planet: seeing about 57.55" (r0 0.2 cm, jitter 11.15" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:16.436 [SEEING] planet: seeing about 70.24" (r0 0.2 cm, jitter 13.16" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:21.470 [SEEING] planet: seeing about 87.92" (r0 0.1 cm, jitter 15.87" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:26.505 [SEEING] planet: seeing about 108.34" (r0 0.1 cm, jitter 18.88" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:31.508 [SEEING] planet: seeing about 112.23" (r0 0.1 cm, jitter 19.45" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:36.514 [SEEING] planet: seeing about 124.89" (r0 0.1 cm, jitter 21.26" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:40.254 [ALIGN] One-point align on Saturn (RA=0.5032h Dec=0.5317)
+20:01:40.874 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+20:01:40.874 [ALIGN] sync=ok tracking=ALT-AZ sent, confirming
+20:01:41.519 [SEEING] planet: seeing about 144.49" (r0 0.1 cm, jitter 24.00" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:46.528 [SEEING] planet: seeing about 169.16" (r0 0.1 cm, jitter 27.37" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:51.536 [SEEING] planet: seeing about 180.86" (r0 0.1 cm, jitter 28.94" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:01:56.593 [SEEING] planet: seeing about 178.95" (r0 0.1 cm, jitter 28.69" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:01.619 [SEEING] planet: seeing about 165.45" (r0 0.1 cm, jitter 26.87" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:06.628 [SEEING] planet: seeing about 145.81" (r0 0.1 cm, jitter 24.19" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:11.661 [SEEING] planet: seeing about 129.56" (r0 0.1 cm, jitter 21.92" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:16.690 [SEEING] planet: seeing about 126.37" (r0 0.1 cm, jitter 21.47" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:21.712 [SEEING] planet: seeing about 130.07" (r0 0.1 cm, jitter 21.99" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:26.742 [SEEING] planet: seeing about 134.11" (r0 0.1 cm, jitter 22.56" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:31.742 [SEEING] planet: seeing about 138.91" (r0 0.1 cm, jitter 23.23" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:36.777 [SEEING] planet: seeing about 138.27" (r0 0.1 cm, jitter 23.14" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:39.156 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+20:02:39.157 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+20:02:39.157 [CentroidTracker] Calibration FAILED: the altitude axis did not follow its motor: a 40" move shifted the planet 8 of 197 px (altitude rate -5.2"/s here)
+20:02:39.278 [ACQ] Calibration FAILED: the altitude axis did not follow its motor: a 40" move shifted the planet 8 of 197 px (altitude rate -5.2"/s here) — back to SEARCHING
+20:02:41.801 [SEEING] planet: seeing about 138.52" (r0 0.1 cm, jitter 23.17" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:46.838 [SEEING] planet: seeing about 116.71" (r0 0.1 cm, jitter 20.09" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:51.895 [SEEING] planet: seeing about 26.10" (r0 0.4 cm, jitter 5.77" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:56.911 [SEEING] planet: seeing about 33.94" (r0 0.3 cm, jitter 7.18" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:02:57.081 [GUIDE] after the hand-back the mount moved 54" in under a minute: it is not tracking as it says
+20:03:01.938 [SEEING] planet: seeing about 163.28" (r0 0.1 cm, jitter 26.58" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:06.981 [SEEING] planet: seeing about 314.92" (r0 0.0 cm, jitter 45.95" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:11.993 [SEEING] planet: seeing about 410.67" (r0 0.0 cm, jitter 57.32" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:17.031 [SEEING] planet: seeing about 539.04" (r0 0.0 cm, jitter 71.91" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:22.053 [SEEING] planet: seeing about 557.09" (r0 0.0 cm, jitter 73.91" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:27.086 [SEEING] planet: seeing about 601.80" (r0 0.0 cm, jitter 78.82" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:32.111 [SEEING] planet: seeing about 690.01" (r0 0.0 cm, jitter 88.33" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:37.144 [SEEING] planet: seeing about 776.03" (r0 0.0 cm, jitter 97.42" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:42.166 [SEEING] planet: seeing about 835.67" (r0 0.0 cm, jitter 103.62" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:47.181 [SEEING] planet: seeing about 858.71" (r0 0.0 cm, jitter 106.00" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:52.193 [SEEING] planet: seeing about 843.73" (r0 0.0 cm, jitter 104.45" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:03:57.219 [SEEING] planet: seeing about 796.86" (r0 0.0 cm, jitter 99.60" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:02.251 [SEEING] planet: seeing about 730.40" (r0 0.0 cm, jitter 92.62" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:07.281 [SEEING] planet: seeing about 668.45" (r0 0.0 cm, jitter 86.03" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:12.281 [SEEING] planet: seeing about 641.99" (r0 0.0 cm, jitter 83.18" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:17.304 [SEEING] planet: seeing about 660.08" (r0 0.0 cm, jitter 85.13" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:22.309 [SEEING] planet: seeing about 687.69" (r0 0.0 cm, jitter 88.09" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:23.903 [NexStarMount] Tracking ALT-AZ: ACKed, readback failed - confirming from the position poll
+20:04:23.903 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+20:04:23.904 [CentroidTracker] Calibration FAILED: the altitude axis kept moving long after the motor stopped (it lags its motor)
+20:04:24.377 [ACQ] Calibration FAILED: the altitude axis kept moving long after the motor stopped (it lags its motor) — back to SEARCHING
+20:04:27.315 [SEEING] planet: seeing about 635.87" (r0 0.0 cm, jitter 82.52" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:30.528 [REPORT] opened from the REPORT button
+20:04:30.535 [REPORT] window shown at 640,220 (640x640)
+20:04:32.338 [SEEING] planet: seeing about 460.75" (r0 0.0 cm, jitter 63.09" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:37.358 [SEEING] planet: seeing about 317.62" (r0 0.0 cm, jitter 46.27" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:42.372 [SEEING] planet: seeing about 215.80" (r0 0.1 cm, jitter 33.53" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+20:04:43.837 [REPORT] 20261219_200443: saved to D:\RadukCapture\reports\20261219_200443 (0 feature mark(s)); pushing to GitHub as report/20261219_200443

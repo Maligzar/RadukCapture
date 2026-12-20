@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261219_200443","night":"20261219","app":"3.3.293","stage":"alpha","emulator":false,
+"description":"application ios failing to center Saturn and track it",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"5.45 ms, gain 448",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.9 fps, 0 dropped",
+ "seeing":"planet: seeing about 215.80\" (r0 0.1 cm, jitter 33.53\" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"162108",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"SEARCHING",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"9"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","rig_model.md"]
+}
