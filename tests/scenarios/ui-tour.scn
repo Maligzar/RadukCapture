@@ -80,6 +80,14 @@ press  TEMPERATURE:SHOW
 wait   3
 shot   temperature
 fit    temperature
+# Phase 212.0: the telemetry deck, all five panels, then the ribbons alone.
+press  TELEMETRY:SHOW
+wait   4
+shot   telemetry
+press  TELEMETRY:SCENE:1
+wait   2
+shot   telemetryribbons
+press  TELEMETRY:SCENE:0
 
 # Everything again, in night vision.
 key    N
