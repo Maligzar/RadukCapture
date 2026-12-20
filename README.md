@@ -113,8 +113,8 @@ processing for each, are in the **[Gallery](gallery)**.
   centres a locked planet: the mount (the default), AUTO (the window takes
   over smoothly high in the sky) or WIN (the mount gets no corrections). A
   480x360 preset gives a tighter centre crop than 640 (not yet sky tested)
-- **GoTo, sky map and plate solving**: Messier and planet catalogue, Meeus
-  ephemeris, a Direct2D sky map, ASTAP plate solving with mount sync, a plate
+- **GoTo, sky map and plate solving**: Messier and planet catalogue, planet
+  positions with the planets' pull on each other (Simon et al. 1994), a Direct2D sky map, ASTAP plate solving with mount sync, a plate
   scale check on every solve, push-to guidance, and a measured pointing map
 - **Lunar feature targeting**: 99 named features, with libration and
   topocentric parallax
@@ -401,9 +401,9 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 65 |
+| Emulator-tested | 66 |
 | Written, untested | 29 |
-| Planned | 11 |
+| Planned | 12 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
 
@@ -417,6 +417,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
 | 204 | Flights overhead: live aircraft near the site, named | Emulator-tested | NEW | gated 1 |
 | 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 7 |
@@ -511,6 +512,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 135 | Recording that survives the disk and the process | Written, untested |  | written 5 |
 | 134 | Panels that dock together | Written, untested |  | written 7 |
 | 133 | Field proof for the 2026-11-07 night | Written, untested |  | written 4 |
+| 215 | Jupiter turning on the object panel, from the owner's own images, and the Red Spot's next event always on screen | Planned |  | - |
 | 164 | Does the night choose the exposure? | Planned |  | - |
 | 160 | Player One cameras | Planned |  | - |
 | 158 | Focus through the night | Planned |  | - |

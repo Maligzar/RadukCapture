@@ -27,6 +27,7 @@
 #include "core/IMount.h"
 #include "core/TrackingState.h"
 #include "core/RigConfig.h"
+#include "../sky/AlignBodies.h"   // 2026-12-19: one ephemeris for ALIGN and GoTo
 #include "MotionMonitor.h"
 #include "Tooltips.h"         // phase 181
 
@@ -406,137 +407,22 @@ private:
         bool    isPlanet;
     };
 
-    // Approximate RA/Dec for solar system bodies using low-precision elements.
-    // Accuracy ~1-2° — adequate for visual centering.
+    // The Moon and the planets for the ALIGN list, J2000, from the sky
+    // map's own ephemeris (sky/AlignBodies.h), so an ALIGN and a GoTo on
+    // the same body cannot disagree. Until 2026-12-19 this had its own
+    // table, and Jupiter and Saturn were precessed twice: a planet ALIGN
+    // synced the mount 0.39 degrees off the planet.
     static void ComputePlanets(double jd, std::vector<AlignObject>& objs) {
-        const double PI  = 3.14159265358979;
-        const double D2R = PI / 180.0;
-        const double R2D = 180.0 / PI;
-
-        // Julian centuries from J2000
-        double T = (jd - 2451545.0) / 36525.0;
-
-        // Helper: reduce angle to 0-360
-        auto rev = [](double a) { return a - 360.0 * floor(a / 360.0); };
-
-        // Of-date → J2000 (low-precision annual rates; Phase 54 / review S5).
-        // These positions feed SyncRADec via the ALIGN popup, and the rest of
-        // the app (catalog, plate solves) is J2000 — syncing of-date coords
-        // would poison the alignment by ~22' in 2026.
-        double jyr = (jd - 2451545.0) / 365.25;
-        auto toJ2000 = [&](double& ra_h, double& dec_deg) {
-            double raR  = ra_h * 15.0 * D2R;
-            double dcl  = dec_deg > 89.0 ? 89.0 : (dec_deg < -89.0 ? -89.0 : dec_deg);
-            double decR = dcl * D2R;
-            ra_h    -= (46.124 + 20.043 * sin(raR) * tan(decR)) * jyr / 3600.0 / 15.0;
-            dec_deg -= (20.043 * cos(raR)) * jyr / 3600.0;
-            if (ra_h < 0)   ra_h += 24.0;
-            if (ra_h >= 24) ra_h -= 24.0;
-        };
-
-        // Sun's ecliptic longitude (needed for geocentric planets)
-        double L0  = rev(280.46646 + 36000.76983 * T);
-        double M0  = rev(357.52911 + 35999.05029 * T) * D2R;
-        double C   = (1.914602 - 0.004817*T)*sin(M0)
-                   + 0.019993*sin(2*M0);
-        double sunLon = rev(L0 + C); // ecliptic lon degrees
-        double e0  = 23.439291 - 0.013004 * T; // obliquity degrees
-
-        // Convert ecliptic to equatorial
-        auto ecl2eq = [&](double lon, double lat, double& ra_h, double& dec) {
-            double lonR = lon*D2R, latR = lat*D2R, e = e0*D2R;
-            double x = cos(latR)*cos(lonR);
-            double y = cos(latR)*sin(lonR)*cos(e) - sin(latR)*sin(e);
-            double z = cos(latR)*sin(lonR)*sin(e) + sin(latR)*cos(e);
-            ra_h  = rev(atan2(y, x)*R2D) / 15.0;
-            dec   = asin(z) * R2D;
-        };
-
-        // Moon (simplified Brown theory, ~1° accuracy)
-        {
-            double Lm = rev(218.3164477 + 481267.88123421*T);
-            double Mm = rev(134.9633964 + 477198.8676313 *T);
-            double Ms = rev(357.5291092 +  35999.0502909 *T);
-            double D  = rev(297.8501921 + 445267.1114034 *T);
-            double F  = rev( 93.2720950 + 483202.0175233 *T);
-            double lon = Lm
-                + 6.288774*sin(Mm*D2R)
-                + 1.274027*sin((2*D-Mm)*D2R)
-                + 0.658314*sin(2*D*D2R)
-                + 0.213618*sin(2*Mm*D2R)
-                - 0.185116*sin(Ms*D2R)
-                - 0.114332*sin(2*F*D2R);
-            double lat =   5.128122*sin(F*D2R)
-                +  0.280602*sin((Mm+F)*D2R)
-                +  0.277693*sin((Mm-F)*D2R)
-                +  0.173237*sin((2*D-F)*D2R);
-            AlignObject o; o.isPlanet=true; o.alt=0;
-            ecl2eq(rev(lon), lat, o.ra_h, o.dec_deg);
-            toJ2000(o.ra_h, o.dec_deg);
-            snprintf(o.name, 32, "Moon");
-            objs.push_back(o);
-        }
-
-        // Heliocentric planet elements [L, a, e, i, w, O] at J2000 + rates per century
-        struct PlanetElem {
-            const char* name;
-            double L0,L1, a, e0,e1, i0,i1, w0,w1, O0,O1;
-        };
-        static constexpr PlanetElem PE[] = {
-            {"Venus",  181.979801,58519.2130302, 0.723330, 0.00677323,-0.00004938,
-              3.394662, 0.0010037, 131.563707, 0.0048646, 76.679920,-0.2780134},
-            {"Mars",   355.433275,19141.6964746, 1.523688, 0.09340065, 0.00009149,
-              1.849726,-0.0006010, 336.060234, 0.4439016, 49.558093,-0.2950250},
-            {"Jupiter",34.351484, 3034.9056746, 5.202603, 0.04849485, 0.00016322,
-              1.303270,-0.0054966, 14.331309, 0.2155216,100.464441, 0.1766828},
-            {"Saturn", 50.077444, 1222.1138488, 9.554909, 0.05550825,-0.00032044,
-              2.488878, 0.0025514, 93.057036, 0.5665415,113.665524,-0.2566649},
-            // Same elements as sky/SkyObject.h kPlanets (the map), reordered
-            // to this table's w-before-O layout. Of-date like the rows above,
-            // so toJ2000 below applies to them too.
-            {"Uranus", 314.055005, 429.8640561, 19.218446, 0.04629590,-0.000027337,
-              0.773196,-0.0016869,173.005159, 1.4862480, 74.005947, 0.0741461},
-            {"Neptune",304.348665, 219.8833092, 30.110387, 0.00898809, 0.000006408,
-              1.769952, 0.0002257, 48.123691, 1.4262677,131.784057,-0.0061651},
-        };
-
-        for (auto& pe : PE) {
-            double L = rev(pe.L0 + pe.L1*T)*D2R;
-            double M = L - (pe.w0 + pe.w1*T)*D2R;
-            // Solve Kepler's equation (2 iterations)
-            double e = pe.e0 + pe.e1*T;
-            double E = M + e*sin(M)*(1 + e*cos(M));
-            E = E + (M - E + e*sin(E))/(1 - e*cos(E)); // refine
-            // Heliocentric coords
-            double xh = pe.a*(cos(E) - e);
-            double yh = pe.a*sqrt(1 - e*e)*sin(E);
-            double v  = atan2(yh, xh);
-            double r  = sqrt(xh*xh + yh*yh);
-            double w  = (pe.w0 + pe.w1*T)*D2R;
-            double O  = (pe.O0 + pe.O1*T)*D2R;
-            double ii = (pe.i0 + pe.i1*T)*D2R;
-            // Ecliptic heliocentric
-            double xecl = r*(cos(O)*cos(v+w-O) - sin(O)*sin(v+w-O)*cos(ii));
-            double yecl = r*(sin(O)*cos(v+w-O) + cos(O)*sin(v+w-O)*cos(ii));
-            double zecl = r*sin(v+w-O)*sin(ii);
-            // Convert to geocentric: helio_planet − helio_Earth, and Earth's
-            // heliocentric position is the NEGATIVE of the geocentric Sun
-            // vector — so geocentric = helio_planet + geo_Sun. (The previous
-            // code added Earth's heliocentric position instead, putting Earth
-            // on the wrong side of the Sun: tens of degrees of sky error.)
-            double sR   = 1.000001018*(1 - 0.01671022*0.01671022)
-                         /(1 + 0.01671022*cos(M0));
-            double sX   = sR*cos(sunLon*D2R);   // geocentric Sun
-            double sY   = sR*sin(sunLon*D2R);
-            double gx   = xecl + sX, gy = yecl + sY, gz = zecl;
-            // Equatorial
-            double eR = e0*D2R;
-            double RA = rev(atan2(gy*cos(eR)-gz*sin(eR), gx)*R2D);
-            double Dec= asin((gy*sin(eR)+gz*cos(eR))/sqrt(gx*gx+gy*gy+gz*gz))*R2D;
-            AlignObject o; o.isPlanet=true; o.alt=0;
-            o.ra_h   = RA/15.0; o.dec_deg = Dec;
-            toJ2000(o.ra_h, o.dec_deg);
-            snprintf(o.name, 32, "%s", pe.name);
+        const auto& r = raduk::core::RigConfig::Get();
+        raduk::sky::LunarObserver site;
+        site.latDeg = r.siteLatDeg;
+        site.lonDeg = r.siteLonDeg;
+        site.elevM  = r.siteElevationM;
+        site.set    = r.SiteIsSet();
+        for (const auto& b : raduk::sky::AlignBodiesAt(jd, site)) {
+            AlignObject o; o.isPlanet = true; o.alt = 0;
+            o.ra_h = b.raJ2000H; o.dec_deg = b.decJ2000;
+            snprintf(o.name, 32, "%s", b.name.c_str());
             objs.push_back(o);
         }
     }

@@ -1616,6 +1616,33 @@ evidence ahead of new features:
    give each one home, drop the repeats, and add each to `view-roi.scn` or a
    scenario of its own.
 
+7. **Phase 215: Jupiter turning, from the owner's images, and the Red
+   Spot's next event (the owner, 2026-12-20).** "Plan a phase that has the
+   view panel show Jupiter rotating. We are going to use my images for
+   this", "It needs to predict GRS events" and "So when Jupiter shows it's
+   always telling the viewer when the next GRS event is". Plan:
+   [Phase 215](Phase215-Plan-Jupiter-Globe.md). **Planned, not built; the
+   owner picks the first stage.** Recommended order: 215.0 (the Red Spot's
+   events and the always-on line, reusing 137 and 144, no images needed),
+   215.1 (the spot measured from his stacks), then the globe: 215.2 one
+   stack, 215.3 the map from a window of nights (checked against WinJUPOS),
+   215.4 lighting and speeds. The globe's layout waits for #442 (facts) to
+   merge; its cost follows #438's `DeckBudget`. Season-bound: opposition
+   about 2027-02-10.
+
+8. **Phase 208: CHASE, LOCATE refined, GoTos aimed by the last lock (the
+   owner, 2026-12-19).** After Saturn left the frame at 20:33: "we should
+   build a feature that 'chases' the centoid down, upon request, after it
+   leaves the frame. we should be able to predict the trajectory based on
+   what cauised it to leave"; offered the lock's measured offset for GoTos,
+   "Add it to CHASE"; then "CHASE and LOCATE should work together", LOCATE
+   "is slewing FAR outside of the object location ... it should return home
+   after each slew". Plan: [Phase 208](Phase208-Plan-Chase.md). **208.0 and
+   208.1 built 2026-12-20**, bench and emulator scenarios only (clear-night
+   items 145 and 146). Next: 208.2, a planet found at the edge with no lock
+   calibration this session centred by two probe moves; the alt axis's own
+   brake (anti-windup) stays a separate item.
+
 **Merged 2026-12-13, after the order was proposed.** None of these changes
 the order above; the four marked as sky work add to item 3 or wait on it.
 

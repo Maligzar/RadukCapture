@@ -3565,7 +3565,7 @@ private:
             char cb[220];
             sprintf_s(cb, "Pointing map (%s) predicts %+.0f\" east, %+.0f\" north here - %s",
                       applyMode == 2 ? "tonight" : "all nights", predE, predN,
-                      altAzApplied ? "not applied (the alt-az model was)"
+                      altAzApplied ? "not applied (the alt-az model or the last lock's offset was)"
                       : applied ? "applied to the slew"
                               : (applyMode ? "not applied, over the 1 degree cap"
                                            : "not applied (PointingMapApply=0)"));

@@ -114,7 +114,13 @@ int main() {
         const auto bodies = StandardTransitBodies();
         TransitSearch cfg;
         cfg.nearMissRadii = 1e6;     // every closest approach, so a day has events to compare
-        cfg.refineWithinDeg = 90.0;
+        // 80, not 90 (2026-12-19): Offset's flat-sky separation is a
+        // small-angle formula, and near 90 deg its kinks make dips a few
+        // seconds wide, narrower than the 5 s grid, so which of the two
+        // searches lands on one is chance. With Planet94's Saturn one fell
+        // at 85 deg on the window grid and not the day grid. Nothing that
+        // far off is a transit; the comparison stays wide.
+        cfg.refineWithinDeg = 80.0;
         const auto t1 = std::chrono::steady_clock::now();
         const auto r = PlanTransits({tle}, {25544}, kPalomar, tle.epochJd, 1.0, bodies, cfg);
         const auto t2 = std::chrono::steady_clock::now();
