@@ -150,8 +150,8 @@ public:
     // A launch near enough to see, by the pad's bearing, and the wall
     // map's card for the next launch anywhere.
     struct LaunchMarkIn { std::string where, countdown, name; double azDeg = 0; bool liftoff = false; };
-    void SetLaunches(std::vector<LaunchMarkIn> near, const raduk::sky::scene::LaunchCard& card) {
-        m_launchMarks = std::move(near);
+    void SetLaunches(std::vector<LaunchMarkIn> nearby, const raduk::sky::scene::LaunchCard& card) {
+        m_launchMarks = std::move(nearby);
         m_launchCard = card;
     }
     // The wall map (phase 90's "one on the wall") draws the legend and the
