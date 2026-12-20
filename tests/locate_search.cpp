@@ -192,7 +192,8 @@ int main() {
         CHECK(said.find("every point was refused: at ") != std::string::npos && said.find("below the horizon limit of 90 deg") != std::string::npos);
         said.clear();
         CHECK(run(sr::ForAttendedSearch(unset), said) == LocateSearch::State::Moving);   // it searches
-        CHECK(said.empty());
+        // 208.0: each look point is logged; nothing was refused.
+        CHECK(said.find("[LOCATE] look 1 of ") != std::string::npos && said.find("refused") == std::string::npos);
     }
 
     std::printf("locate_search: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);

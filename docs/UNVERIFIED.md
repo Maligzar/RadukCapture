@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-76 constants across 48 checklist items.
+78 constants across 50 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -323,3 +323,15 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `holdTolSteps` | `132.0` | `src/core/FocusTempModel.h` | a keeper hold (sharpness at 90% of the baseline or better) means focus is within two zones |
+
+## Item 145: LOCATE chases a planet that left the frame, and finds a miss
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include "GuideSolve.h"` |  | `src/core/ChaseSolve.h` | CHASE brings a planet back after a real loss at the scope |
+
+## Item 146: GoTos aimed by the last lock, and a slip reported
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <cmath>` |  | `src/core/PointingOffset.h` | a GoTo aimed by the last centred lock's offset lands the planet in the frame |

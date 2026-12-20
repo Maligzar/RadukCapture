@@ -2546,6 +2546,38 @@ the bench already showed, so the night only has to confirm it. The plan is
     red like the rest in night vision. Send a screenshot of each and the
     log.
 
+145. **LOCATE chases a planet that left the frame, and finds a miss**
+    (phase 208.0, added 2026-12-20; proven on the bench and in emulator
+    scenarios, not yet at the scope). Two parts. *A loss:* the next
+    time PLANET LOCK loses the planet out of the frame (or, to make one, jog
+    it out with the arrow keys at FINE while PLANET LOCK is on), check the
+    bar says "The planet left the frame (...). Press LOCATE to chase it" and
+    that nothing moves by itself, and the log has `[CHASE] the planet left
+    the frame:` with a cause and the edge. Press LOCATE. Pass: `[LOCATE]
+    chase:` lines say the cause and the predicted offset, the `[LOCATE] look
+    N of M` lines step along the way it left, it says `found at`, `centring
+    by` if it was off the middle, and PLANET LOCK locks. *A miss:* GoTo a
+    planet that lands out of the frame (or GoTo, then jog it 0.3 deg away
+    and press LOCATE). Pass: `[LOCATE] searching around ... centre alt ..
+    az ..` and the look points stay within 1 deg of it, with `back to the
+    starting point to look` after every look; it is found and locked; pressed
+    again during a search it goes back to the start before it stops; if the
+    planet crosses the frame while it slews, the log says `planet in a frame
+    mid-move` and it goes back there. Send
+    the log either way, found or not.
+
+146. **GoTos aimed by the last lock, and a slip reported** (phase 208.1,
+    added 2026-12-20; bench only). With `AltAzModel` off, lock on a planet
+    and hold it for a minute: the log has `[OFFSET] <planet>: the hand
+    control says alt .. az .., the target is at ..` and its offset. GoTo
+    another planet and back. Pass: `[OFFSET] GoTo aimed by the last centred
+    lock` on each GoTo, and the planet lands in the frame. If the altitude
+    axis slips (as it did on 2026-12-19) and the lock is taken again, the
+    log and the bar say the offset jumped by more than 0.05 deg and ask for
+    an ALIGN on a star, while the slow azimuth creep alone (about
+    0.015 deg a minute) does not; after the ALIGN the next lock starts again
+    (`[OFFSET] ... the next GoTo is aimed by it`). Send the log.
+
 150. **A recording stops at the cache safety stop and drops nothing,
     indoors** (phase 210.0, added 2026-12-20; proven on the bench with a
     slow disk, not yet on your rig). No sky needed; cap the camera. Pull,
@@ -2594,6 +2626,31 @@ the bench already showed, so the night only has to confirm it. The plan is
     minute) shows `(still: redraw on change)` and under 5% of a core.
     Send both recordings' `[CAPTURE] Frames:` lines, the `[DECK]` lines and
     a screenshot of the deck.
+
+154. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
+    planet ALIGN bug; proven on the bench by `align_bodies`, not yet on
+    the mount). Quick Align, then ALIGN on a bright star near your target
+    so the mount starts out right. GoTo Jupiter or Saturn from the sky
+    map and centre it on the camera. Open MOUNT CONTROL, press **★ ALIGN**
+    and pick the same planet. Pass: the log's `[Align] Syncing to:` line
+    gives the same RA and Dec (within 0.0005 h and 0.005 degrees) as the
+    sky map shows for the planet, the planet stays in the frame, and a
+    GoTo to a star 30 or more degrees away and back to the planet puts it
+    in the frame both times. Before this fix the sync was 0.39 degrees
+    off for Jupiter and Saturn and the next GoTo missed. Then ALIGN on the
+    Moon once when it is up. Pass: its line matches the sky map's Moon.
+    Send the log (`[Align]` and `[ALIGN]` lines).
+
+155. **Uranus and Neptune are where the map says** (2026-12-19, the
+    planet positions; proven on the bench by `align_bodies` against an
+    independent ephemeris, not yet in the eyepiece). After a star ALIGN,
+    GoTo Uranus from the sky map with the full sensor. Pass: Uranus is in
+    the frame without LOCATE (before this fix the map put it a degree
+    away, five frame widths). Then GoTo Neptune (magnitude 8, use the
+    camera, not the finder). Pass: in the frame, or found by LOCATE within
+    its first ring. If Uranus is in the frame, ALIGN on it and GoTo
+    Saturn or Jupiter. Pass: in the frame. Send the log (`[GOTO]`,
+    `[Align]` and `[LOCATE]` lines).
 
 160. **The Sky Map's wall view and what flies over it** (phase 213.0,
     added 2026-12-20; proven on the bench and in the mock-ups in
