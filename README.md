@@ -19,10 +19,12 @@ online is an optional extra with a local cache.
 Planetary imaging comes first. Deep-sky objects and stars, with the ASI678MC
 and the ZWO cameras that follow it, are planned (see [Status](#status)).
 
-**Alpha.** The first Alpha is tagged
-[`v3.3.125-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.3.125-alpha.1)
-(a source pre-release, no binaries); the title bar shows the exact build and
-the stage, for example "RadukCapture v3.3.126 alpha". It is not open to
+**Alpha.** The current release is
+[`v3.4.1-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.4.1-alpha.1),
+release 3.4, reliability and validation (a source pre-release, no binaries;
+[notes](docs/releases/v3.4.1-alpha.1.md)); the first Alpha was
+`v3.3.125-alpha.1`. The title bar shows the exact build and the stage, for
+example "RadukCapture v3.4.2 alpha". It is not open to
 testers yet, and code contributions are not accepted. First used under the sky
 on 2026-11-07. What has been shown, and how, is in
 [Status](#status): every feature is labelled by its evidence, from a script.
@@ -118,6 +120,22 @@ processing for each, are in the **[Gallery](gallery)**.
   for a stitching program
 - **Mount safety**: runaway watchdog, cord-wrap veto, keep-out sector and an
   unconditional stop
+- **HOME that survives a Quick Align made before launch**: the app works out
+  a home from where the hand control reads alt 0 az 0, shows it as `HOME ?`
+  and asks before its first move; one misread "aligned" reply no longer
+  drops the alignment, and every real change is logged (199.2; not yet sky
+  tested)
+- **A pointing model you can build on the sky**: with `AltAzModel=1` each
+  ALIGN adds a point (ALIGN on Saturn, slew to Uranus, ALIGN again) instead of
+  replacing the last sync. Every ALIGN, plate solve and centred lock is a row
+  in `telemetry.db`, and points saved on another night wait until tonight's
+  first point agrees with them (not yet sky tested)
+- **PLANET LOCK high in the sky**: past the meridian, where the altitude rate
+  runs fast, corrections stay within half the tracking rate so the motor
+  never stops or doubles, and with the pointing model on the base rates come
+  from where the model says the tube points (not yet sky tested)
+- **Sky map with North up and East right** at every zoom, so a scope pointed
+  east shows on the right when you face north
 
 ### Fast targets
 
@@ -128,6 +146,10 @@ processing for each, are in the **[Gallery](gallery)**.
 - **Satellite transits** across the Moon, Sun and planets from your site,
   with the drive to the band and a countdown that points, locks exposure
   and saves the retro clip (phase 190.1; not yet sky tested)
+- **Aircraft near the site**: a `FLIGHTS` field on the status strip counts
+  aircraft within 40 km from adsb.fi's open ADS-B data or a local receiver,
+  turns red when the feed stops answering, and is off with
+  `FlightSource=off` (phase 204.0; not yet tried on the rig)
 - **Satellites and rocket bodies on the sky map**, each clickable to FOLLOW
 - **Near-Earth objects** from JPL's close-approach list, positioned through
   JPL Horizons and followed from the map
@@ -179,6 +201,14 @@ processing for each, are in the **[Gallery](gallery)**.
 - **CALIBRATE FOCUS** (`Ctrl`+click AUTO FOCUS): measures the knob's slack,
   how well a position repeats, and the focal-plane travel of one step, so the
   focus zone in steps, and keeps every run in `focus_calibration.ini`
+- **Your exposure back after AUTO FOCUS**: a run at the target's standard
+  exposure puts the exposure and gain you had at the press back however it
+  ends, and shortens the standard before it starts when it would clip (not
+  yet sky tested)
+- **A focus temperature model that knows its evidence**: autofocus results,
+  hand touch-ups, hand searches and keeper holds are trusted differently, and
+  a slope drives the focus keeper only when it is plausible, precise and
+  agreed by the other targets on the same tube (174.11)
 - **Exposure set by the planet**: auto-exposure meters the target, not the
   frame, within a per-planet exposure band, and an automatic display stretch
   makes short exposures easy to see without touching the data
@@ -208,6 +238,12 @@ processing for each, are in the **[Gallery](gallery)**.
 - **Panels that dock together**: they snap like building blocks, move and
   resize as a group, fill a monitor with F11, or go into a dock window by
   drag and drop, and the layout is remembered
+- **A main view where everything has one home** (phase 207.0): a tool row
+  above the image for the view buttons and state chips, the image area for
+  what is drawn on the image, and a dock below or beside it for the
+  histogram, sharpness, frame counts, seeing and telemetry plots on a clock
+  axis. The dock stays through an ROI change, and no reading appears twice
+  (`docs/View-Layout-Contract.md`; not yet seen on the rig)
 - **Readiness check** that stays silent when the rig is fine
 - **Local AI assistant** (Ollama) given the help file and a live session
   snapshot: mount position, camera settings, capture format, display modes
@@ -216,6 +252,14 @@ processing for each, are in the **[Gallery](gallery)**.
   loopback-only by default, token-protected on a LAN
 - **Session statistics** across every night's logs, capture records and
   pointing results
+- **The rig model** (TOOLS > RIG MODEL): reads the whole `telemetry.db`
+  read-only and says what it shows about this scope, term by term, with how
+  many nights each figure rests on; every REPORT carries it as
+  `rig_model.md` (205.0)
+- **Databases** (DB on the rail): the size of each database, a checked
+  backup of `telemetry.db` to a drive or a share, an optional automatic
+  backup (off by default) and a warning as the database grows (206.0; not
+  yet tried on the rig)
 
 ### Testing without a telescope
 
@@ -263,7 +307,7 @@ image moves in pixels.
 (the only file that asserts status), the owner's sky confirmations and the
 Help history, so a feature written and tried only in the emulator can never
 read like one shown under a real sky. Nobody edits it by hand. In short,
-after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
+after the nights of 2026-12-11/12 and 2026-12-17/18 (builds 3.3.192, 3.3.197 and 3.3.277):
 
 - **Confirmed under the sky, in part (3 phases).** Nothing is fully
   sky-proven yet: every confirmation so far is partial.
@@ -289,6 +333,16 @@ after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
     exposure changed the light while it ran.
   - *The sky self-test (195).* It failed on 2026-12-06. Its fix is not yet
     tried under the sky.
+- **The night of 2026-12-17/18 (build 3.3.277), no phase confirmed yet**
+  ([results](docs/Sky-Night-2026-12-17-results.md)). 48 full-sensor 8-bit
+  runs of 188 s, about 52,000 frames each, dropped **0 frames**, writing
+  about 289 MB/s. The focus keeper held focus from 1:50 to 5:04 AM without
+  moving the focuser, and PLANET LOCK held Jupiter from 12:16 to 5:09 AM,
+  through its meridian at 69 degrees. It failed on Saturn, on Uranus near
+  its meridian and on Jupiter after 5:09 AM; REFINE refused twice; HOME
+  recorded no home. The fixes merged on 2026-12-19 (199.2, the fast
+  altitude band, the pointing model's rates, AUTO FOCUS exposure) answer
+  these and are not yet sky tested.
 - **Seen at the scope on 2026-12-11/12, no phase confirmed.**
   - The readiness check (*Before you start*) flagged an aligned mount, and
     its Re-check button did nothing.
@@ -303,32 +357,26 @@ after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
   the night plan, click to recentre, push-to and the reliability soak.
 - **Written, untested:** 31 phases where the code exists but no gate
   (an emulator scenario, a bench gate, or a rig run) is recorded yet.
-- **Unverified figures:** 56 constants in the code (backlash, exposure bands,
-  focus zones, thresholds) are marked UNVERIFIED across 30 items of
+- **Unverified figures:** 76 constants in the code (backlash, exposure bands,
+  focus zones, thresholds) are marked UNVERIFIED across 48 items of
   [docs/CLEAR-NIGHT-CHECKLIST.md](docs/CLEAR-NIGHT-CHECKLIST.md) and listed
   in [docs/UNVERIFIED.md](docs/UNVERIFIED.md). Only a clear night settles
   them.
 
-**Iterating now:** the four phases that failed at the scope (175, 176, 198
-and 195), the readiness check, and plate-solve speed, each to be tried
-again on the next clear night. Fixes written since that night, none yet
-sky tested: the meridian swing watch (202.1) and locking again after a
-hand-back (202.2) for the 69 degree loss; AUTO FOCUS holding each planet's
-standard exposure, so auto exposure cannot change the light mid-run; and
-ALT / AZ and drift in the mount window (201) toward the pointing misses.
+**Iterating now:** PLANET LOCK on a fast altitude axis and at the meridian
+(175), LOCATE and pointing (176), REFINE (198), HOME after a Quick Align made
+before launch (199.2) and the sky self-test (195). Their fixes through
+2026-12-19 are on master and wait for the next clear night.
 
 **What is next** is in [docs/ROADMAP-Next.md](docs/ROADMAP-Next.md), *Next, in
-order*: the owner's run of this build on the imaging PC (the UI tour and a
-long emulator soak), the UI tour's leftovers (178.4), the main program's
-remaining wiring moved into tested controllers (153.4 onward), a Galilean
-mutual event recorded this winter (141), then the clear-night list. After
-that, by release: 3.4 reliability, 3.5 planetary, 3.6 hardware (any ZWO
-camera, then QHY and Player One), 3.7 science, then 4.0, with deep sky (150)
-after 4.0 and the AI assistant (152) last.
-Where release 3.4 stands, and what is left before it is cut, is in
+order*: the next clear night for the fixes above, then by release: 3.5
+planetary, 3.6 hardware (any ZWO camera, then QHY and Player One), 3.7
+science, then 4.0, with deep sky (150) after 4.0 and the AI assistant (152)
+last. Release 3.4, and the one part of its acceptance still open (an
+unattended sky run), is in
 [docs/Release-3.4-Readiness.md](docs/Release-3.4-Readiness.md).
 
-Not built: AVI and TIFF output, deep-sky sequences, multi-star FWHM, a Bahtinov
+Not built: deep-sky sequences, multi-star FWHM, a Bahtinov
 focus aid, deep-sky annotation and stellar photometry. Polar alignment is
 backlogged because the mount is alt-az with no wedge. Calibration frames are a
 preview aid only; recordings stay raw. Full stacking is deliberately out of
