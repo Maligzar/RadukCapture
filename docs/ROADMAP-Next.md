@@ -1616,6 +1616,20 @@ evidence ahead of new features:
    give each one home, drop the repeats, and add each to `view-roi.scn` or a
    scenario of its own.
 
+7. **Phase 215: Jupiter turning, from the owner's images, and the Red
+   Spot's next event (the owner, 2026-12-20).** "Plan a phase that has the
+   view panel show Jupiter rotating. We are going to use my images for
+   this", "It needs to predict GRS events" and "So when Jupiter shows it's
+   always telling the viewer when the next GRS event is". Plan:
+   [Phase 215](Phase215-Plan-Jupiter-Globe.md). **Planned, not built; the
+   owner picks the first stage.** Recommended order: 215.0 (the Red Spot's
+   events and the always-on line, reusing 137 and 144, no images needed),
+   215.1 (the spot measured from his stacks), then the globe: 215.2 one
+   stack, 215.3 the map from a window of nights (checked against WinJUPOS),
+   215.4 lighting and speeds. The globe's layout waits for #442 (facts) to
+   merge; its cost follows #438's `DeckBudget`. Season-bound: opposition
+   about 2027-02-10.
+
 **Merged 2026-12-13, after the order was proposed.** None of these changes
 the order above; the four marked as sky work add to item 3 or wait on it.
 
