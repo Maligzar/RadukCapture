@@ -423,9 +423,9 @@ private:
                         // CHASE's steps search round the planet; they do not move it).
                         double tdRA = (m_gotoRA - m_targetRA) * 15.0;
                         if (tdRA > 180.0) tdRA -= 360.0; else if (tdRA < -180.0) tdRA += 360.0;
-                        const bool near = std::hypot(tdRA * std::cos(m_decDeg * 3.14159265358979 / 180.0),
+                        const bool nearTarget = std::hypot(tdRA * std::cos(m_decDeg * 3.14159265358979 / 180.0),
                                                      m_gotoDec - m_targetDec) < 2.0;
-                        if (!(m_keepTarget && near)) {
+                        if (!(m_keepTarget && nearTarget)) {
                             m_targetRA  = m_gotoRA;
                             m_targetDec = m_gotoDec;
                         }
