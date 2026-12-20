@@ -34,6 +34,7 @@
 #include <cmath>
 #include "CoreLog.h"
 #include "IniKeep.h"   // 2026-12-06: a hand edit is not overwritten
+#include "CacheGuard.h"   // phase 210.0
 
 namespace raduk::core {
 
@@ -315,6 +316,15 @@ struct RigConfig {
     std::string nameConvention = "off";
     bool        packageRename  = true;
     std::string observerCode;
+
+    // Phase 210.0: stop a recording when its RAM cache (the write buffer)
+    // is this full, percent, and write out what it holds (CacheGuard.h).
+    // Set in Settings (PREFS), 50 to 100 in 5% steps; 95 by default. A
+    // hand edit is held to 50..100: nothing in rig.ini turns it off.
+    int         cacheStopPct = kCacheStopDefaultPct;
+    void SaveCacheStop() const {
+        WriteOwn("CacheStopPct", std::to_string(cacheStopPct).c_str(), IniPath());
+    }
 
     // Phase 157.0c: an auto-acquire (PLANET LOCK) finds and calibrates on a
     // wide frame, then returns to the profile's frame once it ends. Max
@@ -836,6 +846,7 @@ struct RigConfig {
         ws("NameConvention", nameConvention);
         ws("PackageRename", packageRename ? "1" : "0");
         ws("ObserverCode", observerCode);
+        ws("CacheStopPct", std::to_string(cacheStopPct));   // phase 210.0
         ws("AcquireWide", acquireWide ? "1" : "0");
         wf("AcquireWideMaxW", acquireWideMaxW);
         wf("AcquireWideMaxH", acquireWideMaxH);
@@ -1104,6 +1115,7 @@ private:
         cfg.nameConvention        = rs("NameConvention", cfg.nameConvention);
         cfg.packageRename         = rs("PackageRename", cfg.packageRename ? "1" : "0") == "1";
         cfg.observerCode          = rs("ObserverCode", cfg.observerCode);
+        cfg.cacheStopPct          = ParseCacheStopPct(rs("CacheStopPct", ""));   // phase 210.0
         cfg.acquireWide           = rs("AcquireWide", cfg.acquireWide ? "1" : "0") == "1";
         cfg.acquireWideMaxW       = (int)rf("AcquireWideMaxW", cfg.acquireWideMaxW);
         cfg.acquireWideMaxH       = (int)rf("AcquireWideMaxH", cfg.acquireWideMaxH);

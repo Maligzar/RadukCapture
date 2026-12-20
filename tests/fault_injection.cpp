@@ -17,6 +17,9 @@
 //    fault_injection disk-slow-overflow  157.0d: the buffer fills: every
 //                                  frame lost is counted and said while it
 //                                  happens, and the rest reach the file
+//    fault_injection cache-full  210.0: the same slow disk with the safety
+//                                  stop on: the run stops at 95%, nothing is
+//                                  dropped, every frame taken is in the SER
 //    fault_injection quit-mid-run  157.0d: the app closes while recording:
 //                                  the SER counts its frames, the record is
 //                                  written, nothing is stacked; and it is all
@@ -114,7 +117,8 @@ struct Pipeline {
     std::vector<std::pair<ToastLevel, std::string>> toasts;
     std::mutex mu;
 
-    bool Start(LimitType lt = LimitType::Time, uint32_t limitFrames = 0, int bufferCap = 0) {
+    bool Start(LimitType lt = LimitType::Time, uint32_t limitFrames = 0, int bufferCap = 0,
+               int cacheStopPct = kCacheStopDefaultPct) {
         core.SetUi(&ui);
         if (!core.cam.Open(0)) return false;
         core.cam.SetTargetName("Jupiter");
@@ -130,6 +134,7 @@ struct Pipeline {
         cfg.limitType = lt; cfg.limitTimeSec = 600.0;   // never reached here
         cfg.limitFrames = limitFrames;
         cfg.writeBufferCap = bufferCap;
+        cfg.cacheStopPct = cacheStopPct;   // phase 210.0
         cfg.format = CaptureFormat::SER;
         core.capturer.SetConfig(cfg);
         RecordingHooks h;
@@ -292,7 +297,9 @@ static void GroupDiskSlowOverflow() {
     Pipeline p;
     p.core.ApplyEmuFaults();
     SetFault(nullptr);
-    Check(p.Start(LimitType::Time, 0, 48), "a run starts with 48 slots; the disk slows from 1 s to 9 s");
+    // Phase 210.0: with the cache safety stop off, the old behaviour this
+    // group checks (cache-full checks the stop itself).
+    Check(p.Start(LimitType::Time, 0, 48, 0), "a run starts with 48 slots, safety stop off; the disk slows from 1 s to 9 s");
     p.Loop(14.0);
     const uint32_t dropped = p.core.capturer.FramesDropped();
     Check(dropped > 0, "the buffer overflowed", std::to_string(dropped) + " frames dropped");
@@ -311,6 +318,39 @@ static void GroupDiskSlowOverflow() {
     const SerCheck c = ReadSer(p.path);
     Check(c.ok && c.frames == (int)p.core.capturer.FramesRecorded() && c.sizeMatches,
           "the SER holds exactly the frames written", std::to_string(c.frames) + " in the header");
+    p.Stop();
+}
+
+// Phase 210.0. The same slow disk with the recording cache safety stop at
+// its default 95%: the run stops before the buffer overflows, through the
+// render loop's own path, with not one frame dropped, every frame taken
+// drained to a whole SER, the reason on the bar, and nothing stacked.
+static void GroupCacheFull() {
+    printf("cache-full: the write buffer reaches the 95%% safety stop\n");
+    SetFault("disk-slow@1+8");
+    Pipeline p;
+    p.core.ApplyEmuFaults();
+    SetFault(nullptr);
+    Check(p.Start(LimitType::Time, 0, 48), "a run starts with 48 slots, stop at 95%; the disk slows from 1 s to 9 s");
+    p.Loop(14.0);
+    Check(!p.core.capturer.IsRecording(), "the run stopped itself before the slow spell ended");
+    Check(p.core.capturer.DiskStopped() == CaptureManager::DiskStop::CacheFull &&
+          p.core.capturer.CacheStopFillPct() == 95,
+          "at the safety stop, 95% full", std::to_string(p.core.capturer.CacheStopFillPct()) + "%");
+    Check(p.core.capturer.FramesDropped() == 0, "not one frame dropped",
+          std::to_string(p.core.capturer.FramesDropped()) + " dropped");
+    Check(p.Toasted(ToastLevel::Warn, "recording memory cache reached 95%"), "the bar said why");
+    Check(p.ui.Saw("stopped (recording cache full)"), "and the log");
+    p.WaitComplete();
+    Check(p.complete.load() && !p.completeNormal.load(), "the run finished, not normally, so nothing is stacked");
+    Check(p.core.capturer.FramesRecorded() == p.accepted.load(), "every frame taken reached the file",
+          std::to_string(p.core.capturer.FramesRecorded()) + " of " + std::to_string(p.accepted.load()));
+    const SerCheck c = ReadSer(p.path);
+    Check(c.ok && c.frames == (int)p.core.capturer.FramesRecorded() && c.sizeMatches,
+          "the SER is whole and counts exactly them", std::to_string(c.frames) + " in the header");
+    const DropReport dr = p.core.capturer.LastDropReport();
+    Check(dr.droppedBuffer == 0 && dr.unexplained == 0, "the ledger finds nothing lost",
+          std::to_string(dr.droppedBuffer) + " buffer, " + std::to_string(dr.unexplained) + " unexplained");
     p.Stop();
 }
 
@@ -492,6 +532,7 @@ int main(int argc, char** argv) {
     if (g == "all" || g == "slew-stuck")  { GroupSlewStuck();  ran = true; }
     if (g == "all" || g == "disk-slow-fits")     { GroupDiskSlowFits();     ran = true; }
     if (g == "all" || g == "disk-slow-overflow") { GroupDiskSlowOverflow(); ran = true; }
+    if (g == "all" || g == "cache-full")         { GroupCacheFull();        ran = true; }
     if (g == "all" || g == "quit-mid-run")       { GroupQuitMidRun();       ran = true; }
     if (g == "all" || g == "quit-while-flushing") { GroupQuitWhileFlushing(); ran = true; }
     if (g == "all" || g == "eaf-drop")           { GroupEafDrop();          ran = true; }
