@@ -76,6 +76,7 @@ $Tests = @(
     @{ Name = "pointing_record"; Sources = @() }
     @{ Name = "hand_control_check"; Sources = @() }
     @{ Name = "locate_search";   Sources = @() }
+    @{ Name = "chase";           Sources = @() }   # 2026-12-20, phase 208: CHASE, LOCATE's legs, the pointing offset
     @{ Name = "altaz_pointing_model"; Sources = @() }
     @{ Name = "tool_runner";     Sources = @() }
     @{ Name = "stack_replay";    Sources = @() }

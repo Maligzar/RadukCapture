@@ -1,0 +1,31 @@
+# Phase 208.0: CHASE after a drift on the hand control's tracking (the
+# last minute of 2026-12-19 20:32-20:33): the tube slips 1.2 "/s, PLANET
+# LOCK gives up or loses it, and it drifts out of the crop. LOCATE is
+# pressed 60 s later, when it has drifted on; the chase carries the drift
+# on and finds it.
+name    Chase: a drift, chased a minute later
+timeout 700
+
+env     RADUK_EMU_NEXSTAR=1
+env     RADUK_EMU_GOTO_KEEPS_TARGET=1
+env     RADUK_EMU_FAULT=alt-drift@200
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini focuser position=168000
+
+expect 30  [SCENARIO] Chase: a drift
+expect 30  alt-drift injection armed
+wait   3
+goto   Jupiter
+expect 120 SEARCHING
+wait   3
+press  PLANET LOCK
+expect 150 Acquisition: Locked
+expect 300 [CHASE] the planet left the frame
+wait   60
+press  LOCATE
+expect 10  [LOCATE] chase: the planet left
+expect 240 [LOCATE] found at
+expect 120 Acquisition: Locked
+shot   back
