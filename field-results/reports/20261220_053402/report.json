@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261220_053402","night":"20261219","app":"3.3.293","stage":"alpha","emulator":false,
+"description":"unable to track Jupiter at 77 degrees.  also map did not update to show that alignment with Jupiter had changed.  Make sure that our other fixes address this otherwise check logs",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"2.00 ms, gain 300",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.9 fps, 0 dropped",
+ "seeing":"planet: seeing about 607.63\" (r0 0.0 cm, jitter 79.45\" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"164545",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"SEARCHING",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","rig_model.md","autorun_20261220_050558.txt","autorun_20261220_051025.txt"]
+}
