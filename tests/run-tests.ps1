@@ -36,6 +36,7 @@ $Tests = @(
     @{ Name = "slew_variable";     Sources = @() }
     @{ Name = "mount_jog";         Sources = @() }
     @{ Name = "planet_apparent_size"; Sources = @() }
+    @{ Name = "align_bodies";      Sources = @() }   # 2026-12-19: planet ALIGN = the map's GoTo
     @{ Name = "profile_notes";     Sources = @() }
     @{ Name = "profile_per_target"; Sources = @() }
     @{ Name = "focus_verdict";     Sources = @() }

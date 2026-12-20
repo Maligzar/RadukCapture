@@ -2626,3 +2626,28 @@ the bench already showed, so the night only has to confirm it. The plan is
     minute) shows `(still: redraw on change)` and under 5% of a core.
     Send both recordings' `[CAPTURE] Frames:` lines, the `[DECK]` lines and
     a screenshot of the deck.
+
+154. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
+    planet ALIGN bug; proven on the bench by `align_bodies`, not yet on
+    the mount). Quick Align, then ALIGN on a bright star near your target
+    so the mount starts out right. GoTo Jupiter or Saturn from the sky
+    map and centre it on the camera. Open MOUNT CONTROL, press **★ ALIGN**
+    and pick the same planet. Pass: the log's `[Align] Syncing to:` line
+    gives the same RA and Dec (within 0.0005 h and 0.005 degrees) as the
+    sky map shows for the planet, the planet stays in the frame, and a
+    GoTo to a star 30 or more degrees away and back to the planet puts it
+    in the frame both times. Before this fix the sync was 0.39 degrees
+    off for Jupiter and Saturn and the next GoTo missed. Then ALIGN on the
+    Moon once when it is up. Pass: its line matches the sky map's Moon.
+    Send the log (`[Align]` and `[ALIGN]` lines).
+
+155. **Uranus and Neptune are where the map says** (2026-12-19, the
+    planet positions; proven on the bench by `align_bodies` against an
+    independent ephemeris, not yet in the eyepiece). After a star ALIGN,
+    GoTo Uranus from the sky map with the full sensor. Pass: Uranus is in
+    the frame without LOCATE (before this fix the map put it a degree
+    away, five frame widths). Then GoTo Neptune (magnitude 8, use the
+    camera, not the finder). Pass: in the frame, or found by LOCATE within
+    its first ring. If Uranus is in the frame, ALIGN on it and GoTo
+    Saturn or Jupiter. Pass: in the frame. Send the log (`[GOTO]`,
+    `[Align]` and `[LOCATE]` lines).

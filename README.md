@@ -113,8 +113,8 @@ processing for each, are in the **[Gallery](gallery)**.
   centres a locked planet: the mount (the default), AUTO (the window takes
   over smoothly high in the sky) or WIN (the mount gets no corrections). A
   480x360 preset gives a tighter centre crop than 640 (not yet sky tested)
-- **GoTo, sky map and plate solving**: Messier and planet catalogue, Meeus
-  ephemeris, a Direct2D sky map, ASTAP plate solving with mount sync, a plate
+- **GoTo, sky map and plate solving**: Messier and planet catalogue, planet
+  positions with the planets' pull on each other (Simon et al. 1994), a Direct2D sky map, ASTAP plate solving with mount sync, a plate
   scale check on every solve, push-to guidance, and a measured pointing map
 - **Lunar feature targeting**: 99 named features, with libration and
   topocentric parallax
