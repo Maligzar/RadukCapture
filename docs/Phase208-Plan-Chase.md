@@ -89,6 +89,15 @@ slews; `ring` goes back only between rings and `off` is the old behaviour.
   after every look; the usual guards (horizon or a 10 degree floor, slew bounds,
   cord wrap, the Sun guard in the mount proxy, a refused GoTo skipped); time
   limit `LocateTimeLimitSec`; STOP ends it where it is.
+- **Seen mid-move** (the owner, 2026-12-20, LOCATE on Jupiter 03:54-03:59: "I
+  saw Jupiter pass through a couple times on Locate which is why I stopped
+  it"): every frame is watched while the mount slews, not only at the looks.
+  A frame with the planet cancels the move; the search goes back to where the
+  hand control says it points then, plus the planet's place in that frame by
+  the calibration, and looks there and at its eight neighbours before the
+  pattern goes on (three times at most, so a hot pixel cannot hold it). Each
+  look's hand-control position and every look frame, with its SNR and peak,
+  are logged.
 - **Found**: off the middle quarter of the frame, one GoTo by the
   calibration brings it to the middle; then PLANET LOCK.
 - **One button**: LOCATE chases a fresh loss (no older than

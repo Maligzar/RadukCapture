@@ -9,6 +9,7 @@ name    Locate: a GoTo 0.4 deg off, found and centred
 timeout 900
 
 env     RADUK_EMU_NEXSTAR=1
+env     RADUK_EMU_GOTO_KEEPS_TARGET=1
 env     RADUK_EMU_FAULT=alt-step@200
 profile jupiter.ini roi width=640
 profile jupiter.ini roi height=480

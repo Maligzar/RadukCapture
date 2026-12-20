@@ -2561,7 +2561,9 @@ the bench already showed, so the night only has to confirm it. The plan is
     and press LOCATE). Pass: `[LOCATE] searching around ... centre alt ..
     az ..` and the look points stay within 1 deg of it, with `back to the
     starting point to look` after every look; it is found and locked; pressed
-    again during a search it goes back to the start before it stops. Send
+    again during a search it goes back to the start before it stops; if the
+    planet crosses the frame while it slews, the log says `planet in a frame
+    mid-move` and it goes back there. Send
     the log either way, found or not.
 
 146. **GoTos aimed by the last lock, and a slip reported** (phase 208.1,

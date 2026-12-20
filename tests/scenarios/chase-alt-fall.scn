@@ -10,6 +10,7 @@ name    Chase: an altitude runaway, chased back
 timeout 600
 
 env     RADUK_EMU_NEXSTAR=1
+env     RADUK_EMU_GOTO_KEEPS_TARGET=1
 env     RADUK_EMU_FAULT=alt-fall@200
 profile jupiter.ini roi width=640
 profile jupiter.ini roi height=480

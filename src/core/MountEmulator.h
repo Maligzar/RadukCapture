@@ -93,6 +93,11 @@ public:
                 if (f.name == "alt-fall" || f.name == "alt-stick" || f.name == "alt-drift" ||
                     f.name == "gust" || f.name == "alt-step") m_slipFaults.push_back(f);
             m_slipAltAs = m_slipAzAs = 0.0; m_slipStepDone = m_slipSnapDone = false;
+            m_overshootArmed = ActiveEmuFault("goto-overshoot", m_overshoot);
+            const char* kt = getenv("RADUK_EMU_GOTO_KEEPS_TARGET");
+            m_keepTarget = kt && kt[0] == '1';
+            if (m_overshootArmed) raduk::core::CoreLog("[MountEmulator] goto-overshoot injection armed at t+%.0fs\n", m_overshoot.startSec);
+            if (m_keepTarget) raduk::core::CoreLog("[MountEmulator] a GoTo within 2 deg keeps the sky target\n");
             for (const auto& f : m_slipFaults)
                 raduk::core::CoreLog("[MountEmulator] %s injection armed at t+%.0fs\n", f.name.c_str(), f.startSec);
         }
@@ -174,7 +179,20 @@ public:
         m_gotoRA  = raHours;
         m_gotoDec = decDegrees;
         m_slewing = true;
-        raduk::core::CoreLog("[MountEmulator] GoTo RA=%.4f DEC=%.4f\n", raHours, decDegrees);
+        // Phase 208.0: RADUK_EMU_FAULT=goto-overshoot@T: like the hand
+        // control's own GoTo, which the owner saw "slewing FAR outside", the
+        // slew goes 0.45 deg past in azimuth and 0.25 deg past in altitude,
+        // then comes back to its target.
+        m_wpActive = false;
+        if (m_overshootArmed && m_overshoot.InEffect(
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - m_connectedAt).count())) {
+            double a = 0, z = 0;
+            RADecToAltAzNow(raHours, decDegrees, a, z);
+            AltAzToRADecNow(std::clamp(a + 0.25, -5.0, 89.0), std::fmod(z + 0.45 + 360.0, 360.0), m_wpRA, m_wpDec);
+            m_wpActive = true;
+        }
+        raduk::core::CoreLog("[MountEmulator] GoTo RA=%.4f DEC=%.4f%s\n", raHours, decDegrees,
+                             m_wpActive ? " (overshooting first)" : "");
         return true;
     }
 
@@ -380,9 +398,10 @@ private:
                     // Phase 157.0: stuck. Still slewing, going nowhere.
                 } else if (m_slewing) {
                     m_nsValid = false;   // 133.1: re-read the axes after a GoTo
-                    // GoTo: move toward target
-                    double dRA  = m_gotoRA  - m_raHours;
-                    double dDec = m_gotoDec - m_decDeg;
+                    // GoTo: move toward target (208.0: by the overshoot first)
+                    const double aimRA = m_wpActive ? m_wpRA : m_gotoRA, aimDec = m_wpActive ? m_wpDec : m_gotoDec;
+                    double dRA  = aimRA  - m_raHours;
+                    double dDec = aimDec - m_decDeg;
                     // Wrap RA difference
                     if (dRA >  12.0) dRA -= 24.0;
                     if (dRA < -12.0) dRA += 24.0;
@@ -390,15 +409,26 @@ private:
                     double dRADeg = dRA * 15.0;
                     double dist = sqrt(dRADeg * dRADeg + dDec * dDec);
 
-                    if (dist < 0.01) {
+                    if (dist < 0.01 && m_wpActive) {
+                        m_wpActive = false;   // 208.0: past it; now back to the target
+                    } else if (dist < 0.01) {
                         // Arrived. Phase 52: the object slewed to IS the sky
                         // target, and the mount lands with a realistic GoTo
                         // pointing error (~45"/25") so acquisition starts with
                         // the planet off-centre and Centering has real work.
                         m_raHours   = m_gotoRA - (45.0 / 3600.0 / 15.0);
                         m_decDeg    = m_gotoDec - (25.0 / 3600.0);
-                        m_targetRA  = m_gotoRA;
-                        m_targetDec = m_gotoDec;
+                        // Phase 208.0: RADUK_EMU_GOTO_KEEPS_TARGET=1 keeps the sky
+                        // target through a GoTo within 2 deg of it (LOCATE's and
+                        // CHASE's steps search round the planet; they do not move it).
+                        double tdRA = (m_gotoRA - m_targetRA) * 15.0;
+                        if (tdRA > 180.0) tdRA -= 360.0; else if (tdRA < -180.0) tdRA += 360.0;
+                        const bool near = std::hypot(tdRA * std::cos(m_decDeg * 3.14159265358979 / 180.0),
+                                                     m_gotoDec - m_targetDec) < 2.0;
+                        if (!(m_keepTarget && near)) {
+                            m_targetRA  = m_gotoRA;
+                            m_targetDec = m_gotoDec;
+                        }
                         m_slewing = false;
                         raduk::core::CoreLog("[MountEmulator] GoTo complete (sim pointing error 45\"/25\")\n");
                     } else {
@@ -627,6 +657,9 @@ private:
     std::vector<EmuFault> m_slipFaults;   // phase 208.0
     double      m_slipAltAs = 0.0, m_slipAzAs = 0.0;
     bool        m_slipStepDone = false, m_slipSnapDone = false;
+    bool        m_overshootArmed = false, m_wpActive = false, m_keepTarget = false;
+    EmuFault    m_overshoot;
+    double      m_wpRA = 0.0, m_wpDec = 0.0;
     std::chrono::steady_clock::time_point m_connectedAt{};
     std::string m_comPort;
 

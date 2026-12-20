@@ -1268,8 +1268,13 @@ horizon or a 10 degree floor, the slew bounds, cord wrap, the Sun guard), and
 ends back at the starting point. Pressing LOCATE again also goes back to the
 start before it stops; STOP stops where it is. A planet found off the middle of
 the frame is centred by one GoTo first, by the session's last lock calibration,
-because PLANET LOCK will not calibrate on a planet near the edge. Each look's
-offset and ring is in the log.
+because PLANET LOCK will not calibrate on a planet near the edge. Every frame is
+watched while the mount slews between looks too: a planet that crosses the frame
+mid-move ends that move, and LOCATE goes back to where the mount pointed then and
+looks there and around it (on 2026-12-20 Jupiter crossed the frame twice during a
+search and was never looked for there). Each look's offset and ring, where the
+hand control said it pointed, and every frame looked at, with why nothing was
+found, are in the log.
 
 **The last lock's offset.** Every 30 s of a held, centred PLANET LOCK, the app
 measures where the hand control says it points against where the target really

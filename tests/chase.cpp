@@ -309,6 +309,61 @@ int main() {
         }
         CHECK(s.GetState() == LocateSearch::State::Found && s.Cur().dx == 0 && s.Cur().dy == 0);
     }
+    // 2026-12-20 03:54-03:59, Jupiter: the planet crossed the frame while
+    // LOCATE slewed between looks, and it was never looked for there. Every
+    // frame is watched on the way now: a crossing ends the move, the search
+    // goes back to where the encoders pointed then, and finds it there.
+    {
+        auto run = [](bool watch, int& looks, int& backs, double& fx, double& fy) {
+            LocateSearch s; LocateSearch::Config c; c.timeLimitSec = 1e9;   // back to the start after every look
+            const double tx = 0.62, ty = 0.30;     // out along azimuth and up: in no early look's field
+            double fromX = 0, fromY = 0, toX = 0, toY = 0, px = 0, py = 0; int tk = 0; const int kTicks = 8;
+            s.moveTo = [&](double dx, double dy) { fromX = px; fromY = py; toX = dx; toY = dy; tk = kTicks; return true; };
+            s.moveDone = [&] { return tk <= 0; };
+            s.cancelMove = [&] { tk = 0; };
+            auto inView = [&](double x, double y) { return std::fabs(tx - x) <= 0.1 && std::fabs(ty - y) <= 0.06; };
+            if (watch) s.seenWhileMoving = [&](LocatePoint& p) { p.dx = px; p.dy = py; p.ring = -1; return true; };
+            double t = 0; s.Start(c, t);
+            for (int i = 0; i < 200000 && s.Active(); ++i) {
+                t += 0.5;
+                if (tk > 0) {   // the mount on its way: the frame shows what passes under it
+                    --tk;
+                    // A hand-control GoTo overshoots and comes back to its
+                    // target from one side (the owner: "slewing FAR outside"),
+                    // so its path sweeps sky no look point covers yet.
+                    const double f = 1.0 - (double)tk / kTicks;
+                    const double ox = toX + 0.45, oy = toY + 0.25;
+                    if (f <= 0.5) { px = fromX + (ox - fromX) * f * 2; py = fromY + (oy - fromY) * f * 2; }
+                    else          { px = ox + (toX - ox) * (f - 0.5) * 2; py = oy + (toY - oy) * (f - 0.5) * 2; }
+                    if (watch) s.OnMovingFrame(inView(px, py));
+                }
+                s.Tick(t);
+                while (s.Looking()) s.OnLook(inView(px, py));
+            }
+            looks = s.Visited(); backs = s.Backtracks(); fx = s.Cur().dx; fy = s.Cur().dy;
+            return s.GetState();
+        };
+        int la = 0, ba = 0, lb = 0, bb = 0; double fx = 0, fy = 0;
+        // A pattern that steps past the planet on its way out: watched, it is
+        // caught on a move and found at once, far sooner than by its own look.
+        CHECK(run(false, la, ba, fx, fy) == LocateSearch::State::Found);
+        CHECK(run(true, lb, bb, fx, fy) == LocateSearch::State::Found);
+        std::printf("  a crossing mid-move: found after %d looks watching the moves, %d without (%d back-tracks)\n", lb, la, bb);
+        CHECK(bb >= 1 && lb < la);
+        CHECK(std::fabs(fx - 0.62) <= 0.1 && std::fabs(fy - 0.30) <= 0.06);
+        // A hot pixel that shows everywhere: at most three trips back, then the pattern.
+        LocateSearch s; LocateSearch::Config c; c.timeLimitSec = 1e9; c.returnHome = LocateSearch::Config::Home::Off;
+        int tk = 0;
+        s.moveTo = [&](double, double) { tk = 2; return true; };
+        s.moveDone = [&] { return tk <= 0; };
+        s.seenWhileMoving = [&](LocatePoint& p) { p.dx = 0.3; p.dy = 0.3; return true; };
+        double t = 0; s.Start(c, t);
+        for (int i = 0; i < 400 && s.Active(); ++i) {
+            t += 0.5; if (tk > 0) { --tk; s.OnMovingFrame(true); }
+            s.Tick(t); while (s.Looking()) s.OnLook(false);
+        }
+        CHECK(s.Backtracks() == LocateSearch::kMaxBacktracks);
+    }
     // Stop goes back to the start; Abort stays where it is.
     {
         LocateSearch s; LocateSearch::Config c;

@@ -95,6 +95,17 @@ public:
     // Optional: why moveTo last refused a point, so a search that could
     // take none of them says so (2026-12-06; it said only "radius limit").
     std::function<std::string()>              lastRefusal;
+    // Phase 208.0 (the owner, 2026-12-20, LOCATE on Jupiter 03:54-03:59: "I
+    // saw Jupiter pass through a couple times on Locate which is why I
+    // stopped it"): every frame is watched during a move too. A frame that
+    // shows the planet while the mount slews ends that move (cancelMove), and
+    // the search goes back to where the encoders pointed at that frame
+    // (seenWhileMoving fills it in, sky degrees from the start, with the
+    // planet's own offset in the frame added when known) and looks there and
+    // at its eight neighbours before the pattern goes on.
+    std::function<bool(LocatePoint&)>         seenWhileMoving;
+    std::function<void()>                     cancelMove;
+    static constexpr int kMaxBacktracks = 3;
 
     void Start(const Config& c, double now) {
         StartPoints(c, LocateSpiral(c.stepXDeg, c.stepYDeg, c.maxRadiusDeg), now);
@@ -106,6 +117,7 @@ public:
         m_pts = std::move(pts);
         m_idx = -1; m_looks = 0; m_hitsThisStep = 0; m_prevHit = false;
         m_skipped = 0; m_visited = 0; m_homeLooks = 0; m_t0 = now;
+        m_backtracks = 0; m_movingFrames = 0;
         m_atHome = false; m_stopping = false; m_reason.clear();
         m_state = State::Moving;
         Advance(now);
@@ -132,6 +144,10 @@ public:
             m_reason = "time limit"; BeginReturn(); return;
         }
         if (m_state == State::Moving && moveDone && moveDone()) {
+            if (m_movingFrames > 0)
+                Say("[LOCATE] move done: " + std::to_string(m_movingFrames)
+                    + " frames watched on the way, none showed the planet");
+            m_movingFrames = 0;
             m_state = State::Settling; m_settleT0 = now;
         } else if (m_state == State::Settling && now - m_settleT0 >= m_cfg.settleSec) {
             m_state = State::Looking; m_looks = 0; m_hitsThisStep = 0;
@@ -146,6 +162,35 @@ public:
             }
         }
     }
+
+    // Report each analysed frame while the mount moves to a look point or
+    // back to the start (208.0).
+    void OnMovingFrame(bool centroidFound) {
+        if (m_state != State::Moving) return;
+        ++m_movingFrames;
+        if (!centroidFound || m_backtracks >= kMaxBacktracks || !seenWhileMoving) return;
+        // Already on the way back to a sighting: that is where it will look.
+        if (!m_atHome && m_idx >= 0 && m_idx < (int)m_pts.size() && m_pts[m_idx].ring < 0) return;
+        LocatePoint p;
+        if (!seenWhileMoving(p)) return;
+        ++m_backtracks;
+        Say("[LOCATE] the planet showed in a frame during the move, near " + Fmt(p.dx) + ", " + Fmt(p.dy)
+            + " deg: going back to it (" + std::to_string(m_backtracks) + " of " + std::to_string(kMaxBacktracks) + ")");
+        if (cancelMove) cancelMove();
+        // There first, then its eight neighbours; ring -1: no trip back to the
+        // start between them.
+        std::vector<LocatePoint> local;
+        local.push_back({p.dx, p.dy, -1});
+        for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i)
+            if (i || j) local.push_back({p.dx + i * m_cfg.stepXDeg, p.dy + j * m_cfg.stepYDeg, -1});
+        const int at = m_atHome ? m_idx + 1 : (std::max)(m_idx, 0);
+        // The point being moved to is not looked at now: it comes after the local ones.
+        m_pts.insert(m_pts.begin() + (std::min)(at, (int)m_pts.size()), local.begin(), local.end());
+        m_idx = at - 1;
+        m_atHome = false; m_prevHit = false; m_movingFrames = 0;
+        Advance(m_t0);
+    }
+    int Backtracks() const { return m_backtracks; }
 
     // Report one examined frame while Looking.
     void OnLook(bool centroidFound) {
@@ -195,7 +240,7 @@ private:
             const LocatePoint& next = m_pts[m_idx + 1];
             const bool away = was.dx != 0.0 || was.dy != 0.0;
             const bool leg = m_cfg.returnHome == Config::Home::Point || next.ring > was.ring;
-            if (away && leg && moveTo && moveTo(0.0, 0.0)) {
+            if (away && leg && next.ring >= 0 && moveTo && moveTo(0.0, 0.0)) {
                 m_atHome = true; ++m_homeLooks;
                 Say("[LOCATE] back to the starting point to look, before ring " + std::to_string(next.ring));
                 return;
@@ -235,6 +280,7 @@ private:
     bool   m_prevHit = false;
     bool   m_atHome = false, m_stopping = false;   // 208.0
     int    m_homeLooks = 0;
+    int    m_backtracks = 0, m_movingFrames = 0;   // 208.0
     double m_t0 = 0, m_settleT0 = 0;
     State  m_state = State::Idle;
     std::string m_reason;

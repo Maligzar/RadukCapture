@@ -9219,6 +9219,35 @@ static int RunApp(bool useEmulator) {
         return true;
     };
     locate.moveDone = [&]() { return !mount || !mount->IsSlewing(); };
+    // Phase 208.0: a frame that shows the planet while the mount slews (the
+    // owner, 2026-12-20: "I saw Jupiter pass through a couple times on Locate
+    // which is why I stopped it"). The move is cancelled, and the search goes
+    // back to where the hand control says it points now, plus the planet's
+    // offset in that frame when the lock's calibration is known.
+    locate.cancelMove = [&]() { if (mount && mount->IsConnected()) mount->CancelGoTo(); };
+    locate.seenWhileMoving = [&](raduk::core::LocatePoint& p) -> bool {
+        if (!mount || !mount->IsConnected()) return false;
+        double mr = 0, md = 0, a = 0, z = 0, a0 = 0, z0 = 0;
+        if (!mount->GetRADec(mr, md) || !locateCentreAltAz(a0, z0)) return false;
+        altAzTrueNow(mr, md, a, z);
+        double dz = z - z0;
+        if (dz > 180.0) dz -= 360.0; else if (dz < -180.0) dz += 360.0;
+        p.dx = dz * std::cos(a0 * 3.14159265358979 / 180.0);
+        p.dy = a - a0;
+        p.ring = -1;
+        const auto& ax = chaseRec.Axes();
+        double sx = 0, sy = 0;
+        bool withImage = false;
+        if (lastAnalysis.valid && lastAnalysis.centroidValid && ax.valid) {
+            const float ix = roiStartX + lastAnalysis.centroidX - cam.MaxWidth() * 0.5f;
+            const float iy = roiStartY + lastAnalysis.centroidY - cam.MaxHeight() * 0.5f;
+            if (ax.PlanetOffset(ix, iy, (float)a, sx, sy)) { p.dx += sx / 3600.0; p.dy += sy / 3600.0; withImage = true; }
+        }
+        Log("[LOCATE] planet in a frame mid-move: the hand control says alt %.3f az %.3f (%.2f, %.2f deg from the start)%s; "
+            "centroid (%.0f, %.0f) SNR %.1f\n", a, z, p.dx - sx / 3600.0, p.dy - sy / 3600.0,
+            withImage ? ", plus its place in the frame" : "", lastAnalysis.centroidX, lastAnalysis.centroidY, lastAnalysis.centroidSnr);
+        return true;
+    };
     // Phase 208.0: a loss fresh enough to chase, and how long ago.
     auto chaseReady = [&](double* ageSec) -> bool {
         double tLast = 0;
@@ -14069,9 +14098,19 @@ static int RunApp(bool useEmulator) {
                 }
             }
             if (locate.Active()) {
+                // 208.0: every frame watched while the mount moves, not only
+                // the looks.
+                if (freshAnalysis && locate.GetState() == LS::Moving)
+                    locate.OnMovingFrame(lastAnalysis.valid && lastAnalysis.centroidValid);
                 locate.Tick(tNow);
-                if (freshAnalysis && locate.Looking())
-                    locate.OnLook(lastAnalysis.valid && lastAnalysis.centroidValid);
+                if (freshAnalysis && locate.Looking()) {
+                    const bool seen = lastAnalysis.valid && lastAnalysis.centroidValid;
+                    // Every detection attempt at a look, with why not.
+                    Log("[LOCATE] look frame: %s (SNR %.1f, peak %d%s)\n", seen ? "the planet" : "nothing",
+                        lastAnalysis.centroidSnr, (int)lastAnalysis.centroidPeak,
+                        lastAnalysis.centroidTooFaint ? ", too faint" : "");
+                    locate.OnLook(seen);
+                }
             }
             auto handToLock = [&]() {
                 // Hand to PLANET LOCK from the full frame; the owner's
@@ -14084,6 +14123,14 @@ static int RunApp(bool useEmulator) {
             const LS st = locate.GetState();
             if (st != locateFrame.lastState) {
                 locateFrame.lastState = st;
+                if (st == LS::Looking && mount && mount->IsConnected()) {
+                    // 208.0: where each look really was.
+                    double ma = 0, mz = 0;
+                    const auto cur = locate.Cur();
+                    if (mount->GetAltAz(ma, mz))
+                        Log("[LOCATE] looking at %.2f, %.2f deg from the start: the hand control says alt %.3f az %.3f\n",
+                            cur.dx, cur.dy, ma, mz);
+                }
                 if (st == LS::Found) {
                     // Phase 208.0: off the middle of the frame, one GoTo
                     // brings it to the middle first, by the session's last
