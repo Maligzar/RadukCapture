@@ -326,6 +326,26 @@ it show `BELOW HORIZON` in red and the `SLEW` button is not offered at all.
 
 ---
 
+## HOME when Quick Align came first (phase 199.2, not yet sky tested)
+
+HOME is the motor-count position the app takes as the Quick Align
+position. Before 199.2 it was recorded only if the app watched the hand
+control read the Quick Align position (alt 0, az 0) while aligned. On
+2026-12-17 Quick Align was done on the hand control before the app started,
+so no home was ever recorded.
+
+Now a mount found aligned at start gets a home worked out from where the
+hand control reads alt 0 az 0, the short way, converted into motor counts
+with the per-axis ratio phase 201 measures. It shows as **HOME ?**, and HOME
+asks before its first move. A saved home (`mount_home.txt`) or one recorded
+at the Quick Align position still wins over a worked-out one.
+
+The NexStar `J` (aligned?) reply counts only as `0#` or `1#`
+(`core/AlignmentFilter.h`). A gain of alignment is believed at once, a loss
+only after three valid "not aligned" answers in a row, and each change is
+logged as `[NexStarMount] Alignment: ...`. Readiness shows a Quick Align
+made before launch as aligned. Clear-night item 134.
+
 ## Align helper
 
 Phase 67 step 4. The problem: a one-point align needs the mount pointed
@@ -352,6 +372,10 @@ outcomes rather than one:
 - `Aligned … tracking ALT-AZ`
 - `Synced … mount refused tracking`
 - `Mount refused the sync`
+
+With `AltAzModel=1` an ALIGN adds a point to the alt-az pointing model in
+place of a hand-control sync; see
+[Sky, GoTo and Plate Solving](Sky-GoTo-and-Plate-Solving#alt-az-model-points-on-the-sky-2026-12-19).
 
 ---
 

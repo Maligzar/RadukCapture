@@ -274,6 +274,31 @@ The app writes the same row at the end of every SER run, and for a run it finish
 
 **BACK UP NOW** sends `telemetry.db` to the folder chosen with **DESTINATION...**, a drive or a share on Elminster, into `RadukCaptureBackups\telemetry_YYYYMMDD_HHMMSS.db`. The database is only read: `VACUUM INTO` on a read-only connection makes a consistent snapshot on the local staging folder (`telemetry\backup\staging`) while the store keeps writing; SQLite's integrity check runs on it there; then it is copied as plain bytes, read back and compared, and only then renamed from `.partial`. SQLite never opens a file on the share (its locks are not reliable over SMB, the reason `TelemetrySqlite.h` refuses shares). A failure or cancel removes what it made; old backups of that exact name pattern beyond the newest 5 are removed only after a good one. It never runs during a recording, and a recording that starts stops it. **AUTO** (off by default) backs up at most every 24 h when the destination answers within 8 s. Code: `core/DatabaseVault.h` (the run, pure, `tests/database_vault.cpp`), `core/DatabaseVaultWin.h` (the real calls, `tests/database_vault_sqlite.cpp`), `app/DatabasesView.h` (the window).
 
+## Aircraft near the site (phase 204.0, not yet tried on the rig)
+
+The status strip across the top of the main view has a `FLIGHTS` field:
+green with the number of aircraft within `FlightRadiusKm` (40 km) while the
+feed answers, red `FLIGHTS DOWN` when it does not (hover, or the `[FLIGHTS]`
+log line, says why), and grey `FLIGHTS OFF` with `FlightSource=off`. The
+data comes straight to the imaging PC from adsb.fi's open ADS-B data, under
+`Offline` like every internet fetch, or from a local receiver's
+`aircraft.json`; never from Leoben. `net/FlightFeed.h` is gated by
+`tests/flight_feed.cpp`. The rest of the phase (sky position, the map, a tag
+on the recording and a warning before a crossing) is in
+`docs/Phase204-Plan-Flights-Overhead.md`. Clear-night item 137, indoors.
+
+## The rig model (phase 205.0)
+
+TOOLS > **RIG MODEL...** reads the whole `telemetry.db` read-only and shows
+what it says about this scope, term by term: locked error by 10-degree band
+and side of the meridian, error against azimuth rate, the focus temperature
+fit, the focuser probe's temperature trend and GoTo misses. Each term gives
+how many nights it rests on, and nothing is called confident on one night.
+Emulator sessions never count. Every REPORT carries the same model as
+`rig_model.md`. Nothing in the app acts on it yet; feed-forward tracking
+(205.1) and refocusing ahead of the drift (205.2) are planned in
+`docs/Phase205-Plan-Rig-Model.md`. Clear-night item 140, indoors.
+
 ## Privacy and network posture
 
 The repository carries a
