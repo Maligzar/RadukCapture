@@ -27,10 +27,13 @@ static void Check(bool ok, const std::string& what, const std::string& detail = 
 }
 
 struct FakeCapture {
-    enum class DiskStop { None = 0, DiskFull = 1, WriteFailed = 2 };
+    enum class DiskStop { None = 0, DiskFull = 1, WriteFailed = 2, CacheFull = 3 };
     static const char* DiskStopReason(DiskStop d) {
-        return d == DiskStop::WriteFailed ? "disk write failed" : d == DiskStop::DiskFull ? "disk nearly full" : "";
+        return d == DiskStop::WriteFailed ? "disk write failed" : d == DiskStop::DiskFull ? "disk nearly full"
+             : d == DiskStop::CacheFull ? "recording cache full" : "";
     }
+    int cachePct = 95;   // phase 210.0
+    int CacheStopPct() const { return cachePct; }
     bool recording = false, startOk = true, limit = false, derotStopped = false, gateOpen = true;
     DiskStop disk = DiskStop::None;
     double elapsed = 0.0;
@@ -146,6 +149,19 @@ int main() {
         q.c.Service(false, 0, RecordingFrameView{});
         Check(!q.toasts.empty() && q.toasts.back().second.find("nearly full") != std::string::npos,
               "a full disk says every frame was saved");
+        // Phase 210.0: the cache safety stop ends the run abnormally (nothing
+        // is stacked), ahead of the limit, and the bar names the percent
+        // that was set and says the frames in memory are being written.
+        Rig k; k.c.Begin(640, 480, 8, false); k.cap.disk = FakeCapture::DiskStop::CacheFull;
+        k.cap.cachePct = 85; k.cap.limit = true;
+        k.c.Service(false, 0, RecordingFrameView{});
+        Check(!k.cap.recording && !k.cap.lastNormal && k.cap.stops == 1 &&
+              k.ui.Saw("stopped (recording cache full)"),
+              "the cache safety stop ends the run abnormally, ahead of the limit");
+        Check(!k.toasts.empty() && k.toasts.back().first == ToastLevel::Warn &&
+              k.toasts.back().second.find("reached 85%") != std::string::npos &&
+              k.toasts.back().second.find("being written to disk") != std::string::npos,
+              "and the bar says why, with the percent set", k.toasts.empty() ? "" : k.toasts.back().second);
     }
     {
         Rig r; r.c.Begin(640, 480, 8, false); r.cap.limit = true;
