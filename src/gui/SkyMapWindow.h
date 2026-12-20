@@ -49,6 +49,9 @@
 
 #include "../sky/SkyObject.h"
 #include "../sky/SkyChart.h"   // the all-sky projection, East right
+#include "../sky/SkyScene.h"   // phase 213.0: the wall view's look
+#include "../sky/AircraftSky.h"
+#include "SkySceneD2D.h"
 #include "../core/IMount.h"
 #include "../core/RigConfig.h"
 #include "Tooltips.h"   // phase 181.3
@@ -120,6 +123,50 @@ public:
     // which flies its next pass that reaches the band.
     void SetSatFollowCallback(std::function<void(const std::string& name)> cb)
         { m_onSatFollow = std::move(cb); }
+
+    // ── Phase 213.0: what else flies over the wall map ─────────
+    // Aircraft from phase 204's feed, each as seen from the site now and
+    // 15 s on (for the way it points). Set about once a second by main;
+    // each call also extends that aircraft's contrail.
+    struct PlaneMark {
+        std::string hex, label, type;
+        double altDeg = 0, azDeg = 0, altNext = 0, azNext = 0;
+        double altFt = NAN, rangeKm = 0;
+    };
+    void SetAircraft(std::vector<PlaneMark> planes, bool feedOn, std::string credit) {
+        const double t = (double)GetTickCount64() / 1000.0;
+        for (const auto& p : planes) m_trails.Add(p.hex, t, p.altDeg, p.azDeg);
+        m_trails.Prune(t);
+        m_planes = std::move(planes);
+        m_flightsOn = feedOn;
+        m_flightCredit = std::move(credit);
+    }
+    // The Roadster, where JPL's Horizons puts it (core/SkyExtrasDesk.h).
+    struct RoadsterMark {
+        bool has = false;
+        double ra = 0, dec = 0, raNext = 0, decNext = 0, distAu = 0;
+    };
+    void SetRoadster(const RoadsterMark& r) { m_roadster = r; }
+    // A launch near enough to see, by the pad's bearing, and the wall
+    // map's card for the next launch anywhere.
+    struct LaunchMarkIn { std::string where, countdown, name; double azDeg = 0; bool liftoff = false; };
+    void SetLaunches(std::vector<LaunchMarkIn> near, const raduk::sky::scene::LaunchCard& card) {
+        m_launchMarks = std::move(near);
+        m_launchCard = card;
+    }
+    // The wall map (phase 90's "one on the wall") draws the legend and the
+    // launch card; the map to drive from keeps to the sky.
+    void SetShowcase(bool on) { m_showcase = on; }
+    // While recording the map redraws every 2 s, not every 1.
+    void SetRecording(bool on) { m_recording = on; }
+    // What the draws have cost since the last call, for main's [SKYMAP] line.
+    bool TakeDrawStats(double& avgMs, double& maxMs, int& frames) {
+        if (m_drawN == 0) return false;
+        avgMs = m_drawSumMs / m_drawN; maxMs = m_drawMaxMs; frames = m_drawN;
+        m_drawSumMs = m_drawMaxMs = 0; m_drawN = 0;
+        return true;
+    }
+    int PlaneCount() const { return (int)m_planes.size(); }
     // Clicking an NEO follows it through Horizons rather than slewing to
     // where it was: they move too fast for a fixed GoTo.
     void SetFollowCallback(std::function<void(const std::string& target,
@@ -319,7 +366,8 @@ public:
         auto now = std::chrono::steady_clock::now();
         auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
             now - m_lastTickRedraw).count();
-        if (elapsedMs < 1000) return;
+        // Phase 213.0: 1 s, 2 s while recording, doubled after a slow draw.
+        if (elapsedMs < raduk::sky::scene::RedrawIntervalMs(m_recording, m_lastDrawMs)) return;
         m_lastTickRedraw = now;
 
         // Update mount position from cache
@@ -537,9 +585,149 @@ private:
         }
     }
 
+    // ── Phase 213.0: the wall view's scene ─────────────────────
+    static std::wstring Wide(const std::string& u) {
+        wchar_t w[256];
+        if (MultiByteToWideChar(CP_UTF8, 0, u.c_str(), -1, w, 256) <= 0) return std::wstring();
+        return w;
+    }
+
+    raduk::sky::scene::Frame MakeFrame(float cx, float cy, float R, bool allSky) const {
+        raduk::sky::scene::Frame f;
+        f.w = (float)m_w; f.h = (float)m_h;
+        f.cx = cx; f.cy = cy; f.R = R;
+        f.fontPx = (std::max)(12.0f, m_fontPx);
+        f.allSky = allSky;
+        f.showcase = m_showcase;
+        f.statusH = 2.0f * (f.fontPx * 0.8f + 6.0f);
+        f.sunAltDeg = -90.0;
+        for (const auto& o : m_objects)
+            if (o.type == "Sun") {
+                f.sunAltDeg = o.altDeg;
+                AltAzToXY((std::max)(0.0, (double)o.altDeg), o.azDeg, f.sunX, f.sunY);
+                break;
+            }
+        return f;
+    }
+
+    // An aircraft within this of where the scope points is ringed amber:
+    // about the reach of a crossing over a planet's field in the time it
+    // takes to notice (phase 204.1 will warn of crossings properly).
+    static constexpr double kPlaneNearScopeDeg = 3.0;
+
+    void BuildOverScene(const raduk::sky::scene::Frame& f, raduk::sky::scene::Scene& sc) {
+        using namespace raduk::sky::scene;
+        namespace glyph = raduk::sky::glyph;
+        m_extraHits.clear();
+        std::vector<SatView> sats;
+        Counts n;
+        for (const auto& o : m_objects) {
+            if (o.type != "SAT") continue;
+            ++n.sats; if (o.lit) ++n.satsLit; if (o.rocket) ++n.rocketBodies;
+            if (!InCircle(o.px, o.py)) continue;
+            SatView v; v.name = o.name; v.x = o.px; v.y = o.py; v.nx = o.pxNext; v.ny = o.pyNext;
+            v.lit = o.lit; v.rocket = o.rocket;
+            v.iss = o.name.rfind("ISS", 0) == 0 || o.name.find("ZARYA") != std::string::npos;
+            sats.push_back(v);
+        }
+
+        // Where the scope points, for an aircraft crossing near it.
+        double mAlt = -90, mAz = 0;
+        if (m_mountValid) RADecToAltAz(m_mountRA, m_mountDec, LST(), OBS_LAT, mAlt, mAz);
+        auto sepDeg = [](double a1, double z1, double a2, double z2) {
+            const double k = M_PI / 180.0;
+            const double c = sin(a1 * k) * sin(a2 * k) + cos(a1 * k) * cos(a2 * k) * cos((z1 - z2) * k);
+            return acos(c > 1.0 ? 1.0 : c < -1.0 ? -1.0 : c) / k;
+        };
+
+        std::vector<raduk::sky::scene::PlaneMark> planes;   // not this class's PlaneMark
+        for (const auto& p : m_planes) {
+            if (p.altDeg < 0.0) continue;
+            ++n.planes;
+            raduk::sky::scene::PlaneMark m;
+            AltAzToXY(p.altDeg, p.azDeg, m.x, m.y);
+            if (!InCircle(m.x, m.y)) continue;
+            float x2, y2;
+            AltAzToXY(p.altNext, p.azNext, x2, y2);
+            m.heading = glyph::HeadingToward(m.x, m.y, x2, y2);
+            m.label = p.label; m.altFt = p.altFt;
+            if (const auto* tr = m_trails.Get(p.hex))
+                for (const auto& q : *tr) {
+                    if (q.altDeg < 0.0) continue;
+                    glyph::P2 s2; AltAzToXY(q.altDeg, q.azDeg, s2.x, s2.y);
+                    m.trail.push_back(s2);
+                }
+            m.nearScope = m_mountValid && mAlt > 0.0 && sepDeg(p.altDeg, p.azDeg, mAlt, mAz) < kPlaneNearScopeDeg;
+            planes.push_back(m);
+            char b[200];
+            std::snprintf(b, sizeof(b), "%s%s%s  %s  \xC2\xB7  %.0f km away, %.0f\xC2\xB0 up", p.label.c_str(),
+                          p.type.empty() ? "" : "  ", p.type.c_str(), raduk::sky::FeetText(p.altFt).c_str(),
+                          p.rangeKm, p.altDeg);
+            m_extraHits.push_back({ m.x, m.y, Wide(b) });
+        }
+
+        CarMark car;
+        if (m_roadster.has) {
+            double alt, az, alt2, az2;
+            RADecToAltAz(m_roadster.ra, m_roadster.dec, LST(), OBS_LAT, alt, az);
+            RADecToAltAz(m_roadster.raNext, m_roadster.decNext, LST(), OBS_LAT, alt2, az2);
+            car.above = alt > 0.0;
+            // Below the horizon it waits on the rim at its azimuth, faded.
+            AltAzToXY(f.allSky ? (std::max)(0.0, alt) : alt, az, car.x, car.y);
+            float x2, y2;
+            AltAzToXY(f.allSky ? (std::max)(0.0, alt2) : alt2, az2, x2, y2);
+            car.heading = glyph::HeadingToward(car.x, car.y, x2, y2, 1.5708f);
+            car.distAu = m_roadster.distAu;
+            car.has = InCircle(car.x, car.y);
+            n.roadster = true; n.roadsterAu = m_roadster.distAu;
+            if (car.has) {
+                char b[200];
+                std::snprintf(b, sizeof(b), "Tesla Roadster  %.3f au (%.1f million km)%s  \xC2\xB7  "
+                              "from JPL Horizons; far too faint to see", m_roadster.distAu,
+                              m_roadster.distAu * 149.5978707, car.above ? "" : ", below the horizon");
+                m_extraHits.push_back({ car.x, car.y, Wide(b) });
+            }
+        }
+
+        std::vector<LaunchMark> launches;
+        for (const auto& L : m_launchMarks) {
+            float rx, ry;
+            AltAzToXY(0.0, L.azDeg, rx, ry);
+            LaunchMark m;
+            const float sc2 = f.fontPx * 0.95f;
+            const float dx = f.cx - rx, dy = f.cy - ry, d = sqrtf(dx * dx + dy * dy);
+            m.x = d > 1.0f ? rx + dx / d * sc2 * 1.3f : rx;
+            m.y = d > 1.0f ? ry + dy / d * sc2 * 1.3f : ry;
+            if (!InCircle(m.x, m.y)) continue;
+            m.heading = glyph::HeadingToward(m.x, m.y, f.cx, f.cy);
+            m.where = L.where; m.countdown = L.countdown; m.liftoff = L.liftoff;
+            launches.push_back(m);
+            m_extraHits.push_back({ m.x, m.y, Wide(L.name + "  " + L.countdown) });
+        }
+
+        n.flightsOn = m_flightsOn;
+        n.flightCredit = m_flightCredit;
+        BuildOver(f, planes, sats, car, launches, m_launchCard, n, sc);
+    }
+
+    std::wstring ExtraTipAt(float mx, float my) {
+        float best = 16.0f;
+        const ExtraHit* hit = nullptr;
+        for (const auto& h : m_extraHits) {
+            const float d = sqrtf((h.x - mx) * (h.x - mx) + (h.y - my) * (h.y - my));
+            if (d < best) { best = d; hit = &h; }
+        }
+        if (!hit) return std::wstring();
+        m_hoverExtraX = hit->x; m_hoverExtraY = hit->y;
+        return hit->tip;
+    }
+
     // ── D2D rendering ──────────────────────────────────────────
     void Draw() {
         if (!m_rt) return;
+        LARGE_INTEGER qf{}, q0{};
+        QueryPerformanceFrequency(&qf);
+        QueryPerformanceCounter(&q0);
 
         m_rt->BeginDraw();
         m_rt->SetTransform(D2D1::Matrix3x2F::Translation(
@@ -552,6 +740,17 @@ private:
         float cy = m_h * 0.5f;
         float R  = std::min(cx, cy) - 20.0f;
 
+        // ── Phase 213.0: the all-sky view's sky, bezel and rings ──
+        // From sky/SkyScene.h; the zoomed view keeps its grid below.
+        const bool allSky = m_zoom <= 1.01f;
+        raduk::sky::scene::Frame frame = MakeFrame(cx, cy, R, allSky);
+        if (allSky) {
+            raduk::sky::scene::Scene under;
+            raduk::sky::scene::BuildUnder(frame, under);
+            m_scene2d.Draw(m_rt, m_dwrite, under.under, m_fontPx, cx, cy, R);
+        }
+
+        if (!allSky) {
         // ── Horizon circle fill ────────────────────────────────
         ID2D1SolidColorBrush* skyBrush = nullptr;
         m_rt->CreateSolidColorBrush(Theme::Color(Theme::DEEP), &skyBrush);
@@ -621,11 +820,14 @@ private:
             DrawCompassLabel(L"E", ex > 0.0f ? cx+R+4 : cx-R-14, cy-6);
             DrawCompassLabel(L"W", ex > 0.0f ? cx-R-14 : cx+R+4, cy-6);
         }
+        }   // !allSky: phase 213.0 draws the all-sky view's own
 
         // ── Stars + Messier / DSO objects ─────────────────────
         ID2D1SolidColorBrush* dsoBrush  = nullptr;
         ID2D1SolidColorBrush* starBrush = nullptr;
         ID2D1SolidColorBrush* dsoFade   = nullptr;
+        ID2D1SolidColorBrush* starHalo  = nullptr;
+        m_rt->CreateSolidColorBrush(Theme::Color(Theme::TEXT, 0.12f), &starHalo);
         m_rt->CreateSolidColorBrush(Theme::Color(Theme::ACCENT, 0.8f), &dsoBrush);
         m_rt->CreateSolidColorBrush(Theme::Color(Theme::TEXT, 0.9f), &starBrush);
         m_rt->CreateSolidColorBrush(Theme::Color(Theme::TEXT_DIM, 0.3f), &dsoFade);
@@ -638,6 +840,10 @@ private:
                 // White dots, size by magnitude — more aggressive scaling
                 float sz = std::max(0.8f, 4.5f - obj.mag * 0.55f);
                 if (!starBrush) continue;
+                // Phase 213.0: a soft halo round the bright ones, as a
+                // planetarium draws them, so the eye finds them first.
+                if (obj.mag < 2.5f && obj.visible && starHalo)
+                    m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px, obj.py), sz * 2.4f, sz * 2.4f), starHalo);
                 m_rt->FillEllipse(
                     D2D1::Ellipse(D2D1::Point2F(obj.px, obj.py), sz, sz),
                     obj.visible ? starBrush : dsoFade);
@@ -665,6 +871,7 @@ private:
         if (dsoBrush)  dsoBrush->Release();
         if (starBrush) starBrush->Release();
         if (dsoFade)   dsoFade->Release();
+        if (starHalo)  starHalo->Release();
 
         // ── Sun ───────────────────────────────────────────────
         for (const auto& obj : m_objects) {
@@ -845,35 +1052,16 @@ private:
             if (neoFade) neoFade->Release();
         }
 
-        // ── Phase 130: satellites and rocket bodies ───────────
-        // A dot for a satellite, a small square for a rocket body, and a
-        // line to where it will be in 30 s. Sunlit ones are bright and
-        // named; those in Earth's shadow are dim and unnamed, because
-        // they cannot be seen and would only crowd the map.
+        // ── Phase 213.0: satellites, rocket bodies, launches, the
+        // Roadster and aircraft, and on the wall map the legend and the
+        // launch card (sky/SkyScene.h). Phase 130's satellites keep their
+        // rules: sunlit ones are drawn and named, the shadowed a dim dot.
         {
-            ID2D1SolidColorBrush *litBr = nullptr, *darkBr = nullptr;
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(0.55f, 0.90f, 1.0f, 0.95f)), &litBr);
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(0.45f, 0.55f, 0.65f, 0.40f)), &darkBr);
-            for (const auto& obj : m_objects) {
-                if (obj.type != "SAT" || !InCircle(obj.px, obj.py)) continue;
-                auto* br = obj.lit ? litBr : darkBr;
-                if (!br) continue;
-                m_rt->DrawLine(D2D1::Point2F(obj.px, obj.py),
-                               D2D1::Point2F(obj.pxNext, obj.pyNext), br, 1.0f);
-                const float s = 3.0f;
-                if (obj.rocket)
-                    m_rt->DrawRectangle(D2D1::RectF(obj.px - s, obj.py - s, obj.px + s, obj.py + s), br, 1.4f);
-                else
-                    m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px, obj.py), s, s), br);
-                // Phase 176.6: only the sunlit ones are named again, as the
-                // comment above always said. The shadowed ones are still
-                // drawn, dim, and named on hover; naming them all crowded
-                // the map with labels for things nobody can see.
-                if (m_labelFormat && obj.lit)
-                    DrawObjectLabel(obj.name.c_str(), obj.px + s + 3, obj.py - 6, 0.6f, 0.9f, 1.0f, 0.85f, 3);
-            }
-            if (litBr)  litBr->Release();
-            if (darkBr) darkBr->Release();
+            raduk::sky::scene::Scene over;
+            BuildOverScene(frame, over);
+            m_scene2d.Draw(m_rt, m_dwrite, over.over, m_fontPx, cx, cy, R);
+            for (const auto& l : over.labels)
+                DrawObjectLabel(l.text.c_str(), l.x, l.y, l.c.r, l.c.g, l.c.b, l.c.a, l.priority);
         }
 
         // ── Mount crosshair ────────────────────────────────────
@@ -976,6 +1164,10 @@ private:
             DrawTooltip(tip, px, py);
         }
 
+        // 213.0: an aircraft, the Roadster or a launch, on hover.
+        if (m_hoverIdx < 0 && !m_hoverExtra.empty())
+            DrawTooltip(m_hoverExtra.c_str(), m_hoverExtraX, m_hoverExtraY);
+
         // ── Status bar ─────────────────────────────────────────
         {
             time_t t = time(nullptr);
@@ -1044,6 +1236,13 @@ private:
         m_chrome.Draw(m_rt, m_dwrite, m_w);
         HRESULT hr = m_rt->EndDraw();
         if (hr == D2DERR_RECREATE_TARGET) { ReleaseD2D(); InitD2D(); }
+        LARGE_INTEGER q1{};
+        QueryPerformanceCounter(&q1);
+        if (qf.QuadPart > 0) {
+            m_lastDrawMs = (double)(q1.QuadPart - q0.QuadPart) * 1000.0 / (double)qf.QuadPart;
+            m_drawSumMs += m_lastDrawMs; ++m_drawN;
+            if (m_lastDrawMs > m_drawMaxMs) m_drawMaxMs = m_lastDrawMs;
+        }
     }
 
     // ── Observing site ─────────────────────────────────────────
@@ -1558,6 +1757,7 @@ private:
     }
 
     void ReleaseD2D() {
+        m_scene2d.Release();   // 213.0: its brushes and geometries belong to this target
         if (m_labelFormat)  { m_labelFormat->Release();  m_labelFormat  = nullptr; }
         if (m_statusFormat) { m_statusFormat->Release(); m_statusFormat = nullptr; }
         if (m_titleFormat)  { m_titleFormat->Release();  m_titleFormat  = nullptr; }
@@ -1754,6 +1954,10 @@ private:
                 }
                 const int mi = idx < 0 ? self->ModelHit(mx, my) : -1;   // 176.6
                 if (mi != self->m_hoverModel) { self->m_hoverModel = mi; self->Redraw(); }
+                // 213.0: aircraft, the Roadster and launches answer a hover,
+                // never a click: none of them is a GoTo.
+                const std::wstring ex = idx < 0 && mi < 0 ? self->ExtraTipAt(mx, my) : std::wstring();
+                if (ex != self->m_hoverExtra) { self->m_hoverExtra = ex; self->Redraw(); }
                 return 0;
             }
             case WM_LBUTTONDOWN: {
@@ -1934,6 +2138,25 @@ private:
     float m_neoMagLimit = 16.0f;
     std::vector<SatMark> m_sats;
     std::function<void(const std::string&)> m_onSatFollow;
+
+    // Phase 213.0
+    SkySceneD2D                     m_scene2d;
+    std::vector<PlaneMark>          m_planes;
+    raduk::sky::PlaneTrails         m_trails;
+    bool                            m_flightsOn = false;
+    std::string                     m_flightCredit;
+    RoadsterMark                    m_roadster;
+    std::vector<LaunchMarkIn>       m_launchMarks;
+    raduk::sky::scene::LaunchCard   m_launchCard;
+    bool                            m_showcase = false;
+    bool                            m_recording = false;
+    double                          m_lastDrawMs = 0, m_drawSumMs = 0, m_drawMaxMs = 0;
+    int                             m_drawN = 0;
+    // Where the last draw put each hoverable extra, and its tip.
+    struct ExtraHit { float x, y; std::wstring tip; };
+    std::vector<ExtraHit>           m_extraHits;
+    std::wstring                    m_hoverExtra;
+    float                           m_hoverExtraX = 0, m_hoverExtraY = 0;
     std::function<void(const std::string&, float, float, float)> m_onInfo;
 };
 

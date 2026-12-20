@@ -100,6 +100,30 @@ Magnitude limit rises with zoom, so the map is legible at 1× and useful at
 | 4–8× | mag < 6.5 |
 | 8×+ | mag < 8.5 |
 
+### The wall view and what flies over it (phase 213.0, 2026-12-20)
+
+The whole-sky view is drawn from a display list, `src/sky/SkyScene.h`, that
+`src/gui/SkySceneD2D.h` renders with Direct2D (every colour through night
+vision). The scene is pure C++, so `tests/sky_scene.cpp` checks it and
+`--dump` writes it out for `tools/sky_mockup.py`, which drew the mock-ups
+in `docs/images/phase213` from the same code.
+
+| Layer | Source | Notes |
+|---|---|---|
+| Sky gradient, Sun-side glow | Sun's altitude from the catalogue | Keyframes at -18, -12, -6, 0, +10 deg, interpolated; glow peaks at -3 |
+| Bezel, ticks, compass points, rings | `sky/SkyChart.h` `CompassDir` | East right, like every other mark |
+| Aircraft, contrails | phase 204's feed (`net/FlightFeed.h`), look angles on the WGS84 ellipsoid (`sky/AircraftSky.h`) | dead-reckoned to now; NEAR SCOPE within 3 deg of the mount |
+| Satellites, rocket bodies | CelesTrak visual group (phase 130) | glyph along the 30 s path; ISS gold |
+| Launches | Launch Library 2 (`net/LaunchFeed.h`, `core/SkyExtrasDesk.h`) | every 30 min (15/h allowed keyless); on the horizon within 1,200 km and 48 h, LIFTOFF for 15 min |
+| Tesla Roadster | JPL Horizons -143205 (`core/SkyExtrasDesk.h`) | JPL solution #11, fitted to 2018 Feb 8 - Mar 19 positions, no published uncertainty; a marker |
+| Legend, NEXT LAUNCH card | the wall map only (`SetShowcase`) | adsb.fi credited by name |
+
+Glyphs (`sky/SkyGlyphs.h`) are unit-box polygons with colour roles, built
+once as path geometries and drawn through a transform. Aircraft, the car
+and launches are hover-only; they are not in the click list, so none can
+start a GoTo. Redraw: 1 s, 2 s while recording, doubled after a draw over
+25 ms (`RedrawIntervalMs`); `[SKYMAP]` logs the cost once a minute.
+
 ### Two safety behaviours
 
 **Click-to-confirm.** Clicking an object shows an inline Direct2D

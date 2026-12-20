@@ -55,6 +55,7 @@ $Tests = @(
     @{ Name = "pixel_format";      Sources = @() }
     @{ Name = "net_policy";        Sources = @() }
     @{ Name = "flight_feed";       Sources = @(); Asan = $true }   # phase 204.0: parses bytes from the internet
+    @{ Name = "sky_scene";         Sources = @(); Asan = $true }   # phase 213.0: parses launch schedules from the internet
     @{ Name = "app_feed";          Sources = @() }
     @{ Name = "af_controller";     Sources = @() }
     @{ Name = "focus_preset";      Sources = @() }

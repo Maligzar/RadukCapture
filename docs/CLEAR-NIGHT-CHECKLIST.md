@@ -2545,3 +2545,28 @@ the bench already showed, so the night only has to confirm it. The plan is
     ghost, and the log says `[VIEW] readouts ... fits`. Check the band is
     red like the rest in night vision. Send a screenshot of each and the
     log.
+
+160. **The Sky Map's wall view and what flies over it** (phase 213.0,
+    added 2026-12-20; proven on the bench and in the mock-ups in
+    `docs/images/phase213`, not yet on your screen or under the sky).
+    Pull, build and start the hardware build an hour before dark, open
+    the wall map with `M` on its screen and `F11`. Pass: the sky inside
+    the horizon is a gradient that darkens as the Sun sets, with a warm
+    glow on the western side through twilight that is gone in full dark;
+    ticks round the rim, N, NE, E and the rest inside it, E on the right.
+    Within a minute the log has a `[LAUNCHES] N launches; next ...` line
+    and a `[ROADSTER] Horizons table: ...` line, the card at the upper
+    right shows the next launch counting down, and the red car is where
+    the log's distance and Stellarium's or JPL's own position put it.
+    When a plane passes (watch for one in FLIGHTS), it is on the map
+    within a couple of seconds where it is in the sky, nose first, with
+    a trail behind it and its flight and height; hover it and the tip
+    gives its type and distance. Point the scope at it or near its path
+    and its ring turns amber with NEAR SCOPE. Lit satellites carry solar
+    wings and point along their paths. Start a 2-minute recording: the
+    map keeps moving, every 2 s, and the next `[SKYMAP]` line says
+    "recording" with draws of a few ms (send the line). Click a plane
+    and the car: neither opens a GoTo. If a Vandenberg launch falls on
+    a night you are out, check the horizon rocket sits in the west and
+    turns to LIFTOFF at the due time. Send screenshots and the log.
+

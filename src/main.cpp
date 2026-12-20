@@ -124,6 +124,8 @@
 #include "core/FitsBatch.h"        // [TO SER]: FITS cubes to SER, in the background
 #include "core/SessionStats.h"    // [STATS]: phase 124, every session at once
 #include "core/NeoDesk.h"         // phase 128: near-Earth objects on the map
+#include "core/SkyExtrasDesk.h"   // phase 213.0: launches and the Roadster on the wall map
+#include "sky/AircraftSky.h"      // phase 213.0: aircraft as seen from the site
 #include "core/PhemuDesk.h"       // phase 141.0: Galilean mutual events
 #include "core/JupiterDesk.h"     // phase 137: moon and shadow transits, the Red Spot
 #include "sky/JupiterPlan.h"      // phase 144: what is on the disc, for Autorun and the assistant
@@ -2529,6 +2531,8 @@ static int RunApp(bool useEmulator) {
         skyMap2.Create(window.Handle(), (sw - w2) / 2, (sh - h2) / 2, w2, h2);
     }
     for (auto* m : kMaps) { m->SetMount(mount); m->Hide(); }
+    // Phase 213.0: the wall map carries the legend and the next-launch card.
+    skyMap.SetShowcase(true);
 
     // ── Phase 42: five-monitor workspace ──────────────────────
     // Detect how many screens there are, pick the layout profile for
@@ -9755,6 +9759,8 @@ static int RunApp(bool useEmulator) {
     // positioned every ten seconds below; clicked to FOLLOW through
     // Horizons, as a typed target would be.
     raduk::core::NeoDesk neoDesk;
+    raduk::core::LaunchDesk launchDesk;      // 213.0: asked only while a map is open
+    raduk::core::RoadsterDesk roadsterDesk;  // 213.0
     neoDesk.Refresh(false);
     auto followNeo = [&](const std::string& target, const std::string& name) {
         Log("[NEO] Following %s (%s)\n", name.c_str(), target.c_str());
@@ -10302,6 +10308,8 @@ static int RunApp(bool useEmulator) {
     auto lastSatTick = std::chrono::steady_clock::now() - std::chrono::seconds(60);
     int lastSatUp = -1;
     auto lastSatLog = lastSatTick;
+    auto lastExtrasTick = lastSatTick;                       // 213.0
+    auto lastSkyMapLog = std::chrono::steady_clock::now();   // 213.0
     auto loadMapSats = [&]() {
         const std::string path = raduk::core::SatDesk::CurrentElementsPath();
         const double age = raduk::core::SatDesk::FileAgeHours(path);
@@ -13192,6 +13200,8 @@ static int RunApp(bool useEmulator) {
 
         // Phase 128: NEO positions every ten seconds, and the fetch's news.
         for (const auto& m : neoDesk.TakeMessages()) Log("%s\n", m.c_str());
+        for (const auto& m : launchDesk.TakeMessages()) Log("%s\n", m.c_str());     // 213.0
+        for (const auto& m : roadsterDesk.TakeMessages()) Log("%s\n", m.c_str());   // 213.0
 
         // Phase 141.1: the armed mutual event, once a second.
         if (std::chrono::steady_clock::now() - lastPhemuRunTick > std::chrono::seconds(1)) {
@@ -13313,6 +13323,94 @@ static int RunApp(bool useEmulator) {
             }
             skyMap.SetSats(sats);
             skyMap2.SetSats(sats);
+        }
+        // Phase 213.0: aircraft, launches and the Roadster on the maps, once
+        // a second while either is open (nothing is asked while both are
+        // shut). Aircraft come from phase 204's feed, straight from this PC.
+        if ((skyMap.IsVisible() || skyMap2.IsVisible())
+            && std::chrono::steady_clock::now() - lastExtrasTick > std::chrono::seconds(1)) {
+            lastExtrasTick = std::chrono::steady_clock::now();
+            const auto& rig = RigConfig::Get();
+            const double nowU = raduk::net::FlightClient::NowUnix();
+            const auto fsrc = raduk::net::ParseFlightSource(rig.flightSource);
+            const auto fs = flights.Get();
+            const bool flightsOn = fsrc != raduk::net::FlightSource::Off && raduk::net::FlightFeedActive(fs, nowU);
+            std::vector<raduk::gui::SkyMapWindow::PlaneMark> planes;
+            if (flightsOn && rig.SiteIsSet()) {
+                for (const auto& a : fs.aircraft) {
+                    if (a.onGround || !a.HasAlt()) continue;
+                    const auto p = raduk::net::PredictAircraft(a, nowU);
+                    if (!p.ok) continue;
+                    const double ft = std::isfinite(p.altFt) ? p.altFt : a.BestAltFt();
+                    const auto l = raduk::sky::AircraftLookAt(rig.siteLatDeg, rig.siteLonDeg, rig.siteElevationM,
+                                                              p.latDeg, p.lonDeg, ft);
+                    const auto q = raduk::net::PredictAircraft(a, nowU + 15.0);
+                    const auto ln = q.ok ? raduk::sky::AircraftLookAt(rig.siteLatDeg, rig.siteLonDeg, rig.siteElevationM,
+                                                                      q.latDeg, q.lonDeg, std::isfinite(q.altFt) ? q.altFt : ft)
+                                         : l;
+                    raduk::gui::SkyMapWindow::PlaneMark m;
+                    m.hex = a.hex; m.label = a.Label(); m.type = a.type;
+                    m.altDeg = l.altDeg; m.azDeg = l.azDeg; m.altNext = ln.altDeg; m.azNext = ln.azDeg;
+                    m.altFt = ft; m.rangeKm = l.rangeKm;
+                    planes.push_back(m);
+                }
+            }
+            const std::string credit = fsrc == raduk::net::FlightSource::Off ? std::string()
+                                     : std::string(raduk::net::FlightSourceText(fsrc));
+
+            launchDesk.Refresh();
+            const auto launches = launchDesk.Launches();
+            std::vector<raduk::gui::SkyMapWindow::LaunchMarkIn> nearLaunches;
+            raduk::sky::scene::LaunchCard card;
+            if (const auto* nx = raduk::net::NextLaunch(launches, nowU)) {
+                card.has = true;
+                card.countdown = raduk::net::CountdownText(nx->netUnix, nowU);
+                card.liftoff = nowU >= nx->netUnix;
+                card.soon = !card.liftoff && nx->netUnix - nowU < 3600.0;
+                card.name = nx->rocket.empty() ? nx->name : nx->rocket + " | " + nx->Short();
+                card.sub = nx->provider;
+                if (!nx->padName.empty()) card.sub += (card.sub.empty() ? "" : "  \xC2\xB7  ") + nx->padName;
+                if (!nx->location.empty()) card.sub += (nx->padName.empty() ? "" : ", ") + nx->location;
+                if (rig.SiteIsSet()) card.seen = raduk::net::SeenFromHere(*nx, rig.siteLatDeg, rig.siteLonDeg);
+            }
+            if (rig.SiteIsSet()) {
+                for (const auto& L : launches) {
+                    if (!raduk::net::OnHorizon(L, nowU, rig.siteLatDeg, rig.siteLonDeg)) continue;
+                    raduk::gui::SkyMapWindow::LaunchMarkIn m;
+                    m.where = L.location.substr(0, L.location.find(','));
+                    if (m.where.empty()) m.where = L.padName;
+                    m.countdown = raduk::net::CountdownText(L.netUnix, nowU);
+                    m.name = L.name;
+                    m.azDeg = raduk::net::PadFromSite(rig.siteLatDeg, rig.siteLonDeg, L.padLat, L.padLon).bearingDeg;
+                    m.liftoff = nowU >= L.netUnix;
+                    nearLaunches.push_back(m);
+                }
+            }
+
+            roadsterDesk.Refresh();
+            const auto rv = roadsterDesk.Where(raduk::sky::PreciseJdNow(), raduk::gui::GoToPanel::SiteObserver());
+            raduk::gui::SkyMapWindow::RoadsterMark rm;
+            rm.has = rv.ok; rm.ra = rv.raHours; rm.dec = rv.decDeg;
+            rm.raNext = rv.raNext; rm.decNext = rv.decNext; rm.distAu = rv.distAu;
+
+            const bool rec = capturer.IsRecording();
+            for (auto* m : kMaps) {
+                m->SetAircraft(planes, flightsOn, credit);
+                m->SetLaunches(nearLaunches, card);
+                m->SetRoadster(rm);
+                m->SetRecording(rec);
+            }
+            // What the wall map costs, once a minute while it is open.
+            if (lastExtrasTick - lastSkyMapLog > std::chrono::seconds(60)) {
+                lastSkyMapLog = lastExtrasTick;
+                double avg = 0, mx = 0; int frames = 0;
+                if (skyMap.TakeDrawStats(avg, mx, frames))
+                    Log("[SKYMAP] wall map: draw %.1f ms average, %.1f ms longest, %d frames; %d aircraft up, "
+                        "launch card %s, Roadster %s%s\n", avg, mx, frames, skyMap.PlaneCount(),
+                        card.has ? "on" : "none", rm.has ? "on" : "not yet", rec ? "; recording" : "");
+                if (skyMap2.TakeDrawStats(avg, mx, frames))
+                    Log("[SKYMAP] drive map: draw %.1f ms average, %.1f ms longest, %d frames\n", avg, mx, frames);
+            }
         }
         // ── SAFETY: Feed mount watchdog every frame ────────────
         // Virtual on IMount: NexStarMount feeds its watchdog, the ASCOM and

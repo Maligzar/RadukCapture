@@ -1007,6 +1007,44 @@ east shows on the right. Zooming in keeps east of north on the right.
 Before this the whole-sky view drew East on the left, the way a printed
 chart is read when held overhead, and the zoomed view disagreed with it.
 
+**What flies over it** (phase 213.0, 2026-12-20; proven on the bench and
+in the mock-ups in `docs/images/phase213`, not yet under the sky). The
+whole-sky view is drawn like a planetarium's: the sky's colour follows
+the Sun (night, astronomical, nautical and civil twilight, day) with a
+warm glow on the Sun's side at dusk and dawn, a bezel round the horizon
+with a tick every 5 degrees of azimuth, all eight compass points inside
+the rim, dashed rings at 30 and 60 degrees, and a soft halo on the bright
+stars. Zoomed in, the map keeps its grid. Over the stars:
+
+| Mark | What it is | Where it comes from |
+|---|---|---|
+| White airliner, red and green wing lights, fading trail | An aircraft, pointing the way it flies, with its flight and height. The trail is the last 90 seconds. **Amber ring, NEAR SCOPE**: within 3 degrees of where the scope points. | Phase 204's feed: adsb.fi, or your ADS-B receiver with `FlightSource=receiver`. Straight from this PC, never Leoben or Elminster. Each position is dead-reckoned to now (at most 30 s). |
+| Satellite with blue solar wings, dashed line ahead | A sunlit satellite, along its path; the line is where it will be in 30 s. The ISS is larger, gold and named first. | CelesTrak's visual group, as since phase 130. |
+| Small grey rocket | A spent rocket stage in orbit, sunlit. | The same list. |
+| Dim dot | A satellite or stage in Earth's shadow: there, but not to be seen. | |
+| Rocket on the horizon, with a countdown | A launch from a pad within 1,200 km in the next 48 hours, at the pad's bearing: from here that is Vandenberg, to the west. Its flame lights and it reads **LIFTOFF T+** for the first 15 minutes after the due time; watch low in that direction. | The Space Devs' Launch Library 2, asked every 30 minutes and only while a map is open. |
+| Red car with Starman | The Tesla Roadster SpaceX launched in 2018, and how far away it is. Below the horizon it waits on the rim at its azimuth, faded. | JPL Horizons (id -143205), a table a day. JPL's solution is fitted to telescope positions from February and March 2018 and gives no uncertainty; take it as where the car is, not something to point at: it is about 1 au away and near magnitude 28. |
+
+**Hover** any of these for its details (an aircraft's type, height,
+distance and elevation; the Roadster's distance in kilometres; a launch's
+full name). None of them takes a click, so none can start a GoTo.
+
+**The wall map** (`M`, the one meant for other people to watch) also has
+a legend at the lower left with what is up and adsb.fi's credit (their
+terms ask to be named), and at the upper right a **NEXT LAUNCH** card:
+the rocket and mission, the provider and pad, a live countdown (amber in
+the last hour) and whether it can be seen from here ("watch low in the W
+after liftoff", or "too far to see from here"). The map you drive from
+(`Shift+M`) shows the marks but not the legend or the card.
+
+**What it costs.** The map redraws once a second as before, every 2 s
+while recording, and twice as seldom again after a draw that took over
+25 ms. Once a minute while it is open the log has a `[SKYMAP]` line with
+the average and longest draw. The launch schedule and the Roadster's
+table are fetched on their own threads; offline (`Offline=1`) nothing is
+asked and the card and the car stay off. The log says what each fetch
+found (`[LAUNCHES]`, `[ROADSTER]`).
+
 The map has always been a window you could drag to any display. What it
 had no way to do was **fill** one, and the reason was two window flags
 rather than anything to do with monitors: it was created as a tool
