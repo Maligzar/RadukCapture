@@ -2669,3 +2669,24 @@ the bench already showed, so the night only has to confirm it. The plan is
     its first ring. If Uranus is in the frame, ALIGN on it and GoTo
     Saturn or Jupiter. Pass: in the frame. Send the log (`[GOTO]`,
     `[Align]` and `[LOCATE]` lines).
+
+
+156. **A GoTo to a planet opens the full frame, then narrows on the lock**
+    (phase 217.0, added 2026-12-20; proven on the bench, not yet under
+    the sky). Pull, build and start the hardware build on a planet night.
+    Open PREFS on the rail. Pass: FRAME AFTER A SLEW TO A PLANET has the
+    check mark on **Full** and the log's start says `[SETTINGS] frame
+    after a slew to a planet: Full`. GoTo Jupiter (or Saturn). Pass: the
+    status bar shows the full sensor (3840x2160), the profile's gain and
+    exposure are in the panel, and the log has `[SLEWFRAME] Jupiter: full
+    frame 3840x2160 after the slew; the profile's 480x360 comes back ...`.
+    Note how far off centre the planet lands. Press PLANET LOCK. Pass:
+    once it reads LOCKED, the frame narrows to the profile's size with the
+    planet in the middle, the bar says "The profile's 480x360 frame, on
+    the planet", and the log has `[SLEWFRAME] locked: the profile's frame,
+    on the planet`. GoTo Jupiter again: full frame again. This time press
+    RECORD for a few seconds without locking. Pass: the run is the
+    profile's size, centred on the planet. Then open PREFS, pick **Profile
+    ROI** (`rig.ini` says `SlewFrame=ProfileROI`) and GoTo the planet once
+    more. Pass: the profile's frame straight away, as before. Put it back
+    to Full. Send the log, and say how far off the GoTos landed.
