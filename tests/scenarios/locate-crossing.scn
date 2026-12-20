@@ -1,0 +1,35 @@
+# Phase 208.0: the planet crosses the frame while LOCATE slews, as Jupiter
+# did on 2026-12-20 at 03:54-03:59 (the owner: "I saw Jupiter pass through
+# a couple times on Locate which is why I stopped it"). The emulated GoTo
+# overshoots and comes back like the hand control's (goto-overshoot), and
+# the tube has slipped 0.4 deg (alt-step), so the first looks miss. A frame
+# that shows the planet mid-move must end the move, go back to where the
+# mount pointed then, and find it there.
+name    Locate: the planet crosses mid-slew, and is gone back to
+timeout 900
+
+env     RADUK_EMU_NEXSTAR=1
+env     RADUK_EMU_GOTO_KEEPS_TARGET=1
+env     RADUK_EMU_FAULT=alt-step@150,goto-overshoot@150
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini focuser position=168000
+
+expect 30  [SCENARIO] Locate: the planet crosses
+expect 30  goto-overshoot injection armed
+wait   3
+goto   Jupiter
+expect 120 Slew to 'Jupiter' complete
+wait   160
+goto   Jupiter
+expect 120 overshooting first
+expect 120 Slew to 'Jupiter' complete
+wait   5
+press  LOCATE
+expect 10  [LOCATE] searching around Jupiter
+expect 400 [LOCATE] planet in a frame mid-move
+expect 10  going back to it
+expect 200 [LOCATE] found at
+expect 120 Acquisition: Locked
+shot   found

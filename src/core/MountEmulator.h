@@ -85,6 +85,22 @@ public:
         // Phase 157.0: RADUK_EMU_FAULT=slew-stuck@T: from T s, a GoTo
         // never arrives (the mount reports it is still slewing).
         m_stuckArmed = ActiveEmuFault("slew-stuck", m_stuck);
+        // Phase 208.0: a tube that slips against its encoders (NexStar mode).
+        {
+            const char* v = getenv("RADUK_EMU_FAULT");
+            m_slipFaults.clear();
+            for (const auto& f : ParseEmuFaults(v ? v : ""))
+                if (f.name == "alt-fall" || f.name == "alt-stick" || f.name == "alt-drift" ||
+                    f.name == "gust" || f.name == "alt-step") m_slipFaults.push_back(f);
+            m_slipAltAs = m_slipAzAs = 0.0; m_slipStepDone = m_slipSnapDone = false;
+            m_overshootArmed = ActiveEmuFault("goto-overshoot", m_overshoot);
+            const char* kt = getenv("RADUK_EMU_GOTO_KEEPS_TARGET");
+            m_keepTarget = kt && kt[0] == '1';
+            if (m_overshootArmed) raduk::core::CoreLog("[MountEmulator] goto-overshoot injection armed at t+%.0fs\n", m_overshoot.startSec);
+            if (m_keepTarget) raduk::core::CoreLog("[MountEmulator] a GoTo within 2 deg keeps the sky target\n");
+            for (const auto& f : m_slipFaults)
+                raduk::core::CoreLog("[MountEmulator] %s injection armed at t+%.0fs\n", f.name.c_str(), f.startSec);
+        }
         m_connectedAt = std::chrono::steady_clock::now();
         if (m_stuckArmed)
             raduk::core::CoreLog("[MountEmulator] slew-stuck injection armed at t+%.0fs\n", m_stuck.startSec);
@@ -163,7 +179,20 @@ public:
         m_gotoRA  = raHours;
         m_gotoDec = decDegrees;
         m_slewing = true;
-        raduk::core::CoreLog("[MountEmulator] GoTo RA=%.4f DEC=%.4f\n", raHours, decDegrees);
+        // Phase 208.0: RADUK_EMU_FAULT=goto-overshoot@T: like the hand
+        // control's own GoTo, which the owner saw "slewing FAR outside", the
+        // slew goes 0.45 deg past in azimuth and 0.25 deg past in altitude,
+        // then comes back to its target.
+        m_wpActive = false;
+        if (m_overshootArmed && m_overshoot.InEffect(
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - m_connectedAt).count())) {
+            double a = 0, z = 0;
+            RADecToAltAzNow(raHours, decDegrees, a, z);
+            AltAzToRADecNow(std::clamp(a + 0.25, -5.0, 89.0), std::fmod(z + 0.45 + 360.0, 360.0), m_wpRA, m_wpDec);
+            m_wpActive = true;
+        }
+        raduk::core::CoreLog("[MountEmulator] GoTo RA=%.4f DEC=%.4f%s\n", raHours, decDegrees,
+                             m_wpActive ? " (overshooting first)" : "");
         return true;
     }
 
@@ -208,11 +237,19 @@ public:
     bool GetPointingErrorArcsec(float& errRA, float& errDec) {
         if (!m_connected) return false;
         std::lock_guard<std::mutex> lk(m_mutex);
-        double dRA = m_targetRA - m_raHours;
+        // Phase 208.0: where the tube points, which a slip moves and the
+        // encoders (what the mount reports) do not.
+        double ra = m_raHours, dec = m_decDeg;
+        if (m_nexstar && m_nsValid && (m_slipAltAs != 0.0 || m_slipAzAs != 0.0)) {
+            const double c = std::cos(m_nsAlt * 3.14159265358979 / 180.0);
+            AltAzToRADecNow(m_nsAlt - m_slipAltAs / 3600.0,
+                            std::fmod(m_nsAz - m_slipAzAs / 3600.0 / (c > 0.05 ? c : 0.05) + 360.0, 360.0), ra, dec);
+        }
+        double dRA = m_targetRA - ra;
         if (dRA >  12.0) dRA -= 24.0;
         if (dRA < -12.0) dRA += 24.0;
-        errRA  = (float)(dRA * 15.0 * 3600.0 * cos(m_decDeg * 3.14159265358979 / 180.0));
-        errDec = (float)((m_targetDec - m_decDeg) * 3600.0);
+        errRA  = (float)(dRA * 15.0 * 3600.0 * cos(dec * 3.14159265358979 / 180.0));
+        errDec = (float)((m_targetDec - dec) * 3600.0);
         return true;
     }
 
@@ -354,15 +391,17 @@ private:
         while (m_connected) {
             {
                 std::lock_guard<std::mutex> lk(m_mutex);
+                TickSlip();   // phase 208.0
 
                 if (m_slewing && m_stuckArmed && m_stuck.InEffect(
                         std::chrono::duration<double>(std::chrono::steady_clock::now() - m_connectedAt).count())) {
                     // Phase 157.0: stuck. Still slewing, going nowhere.
                 } else if (m_slewing) {
                     m_nsValid = false;   // 133.1: re-read the axes after a GoTo
-                    // GoTo: move toward target
-                    double dRA  = m_gotoRA  - m_raHours;
-                    double dDec = m_gotoDec - m_decDeg;
+                    // GoTo: move toward target (208.0: by the overshoot first)
+                    const double aimRA = m_wpActive ? m_wpRA : m_gotoRA, aimDec = m_wpActive ? m_wpDec : m_gotoDec;
+                    double dRA  = aimRA  - m_raHours;
+                    double dDec = aimDec - m_decDeg;
                     // Wrap RA difference
                     if (dRA >  12.0) dRA -= 24.0;
                     if (dRA < -12.0) dRA += 24.0;
@@ -370,15 +409,26 @@ private:
                     double dRADeg = dRA * 15.0;
                     double dist = sqrt(dRADeg * dRADeg + dDec * dDec);
 
-                    if (dist < 0.01) {
+                    if (dist < 0.01 && m_wpActive) {
+                        m_wpActive = false;   // 208.0: past it; now back to the target
+                    } else if (dist < 0.01) {
                         // Arrived. Phase 52: the object slewed to IS the sky
                         // target, and the mount lands with a realistic GoTo
                         // pointing error (~45"/25") so acquisition starts with
                         // the planet off-centre and Centering has real work.
                         m_raHours   = m_gotoRA - (45.0 / 3600.0 / 15.0);
                         m_decDeg    = m_gotoDec - (25.0 / 3600.0);
-                        m_targetRA  = m_gotoRA;
-                        m_targetDec = m_gotoDec;
+                        // Phase 208.0: RADUK_EMU_GOTO_KEEPS_TARGET=1 keeps the sky
+                        // target through a GoTo within 2 deg of it (LOCATE's and
+                        // CHASE's steps search round the planet; they do not move it).
+                        double tdRA = (m_gotoRA - m_targetRA) * 15.0;
+                        if (tdRA > 180.0) tdRA -= 360.0; else if (tdRA < -180.0) tdRA += 360.0;
+                        const bool nearTarget = std::hypot(tdRA * std::cos(m_decDeg * 3.14159265358979 / 180.0),
+                                                     m_gotoDec - m_targetDec) < 2.0;
+                        if (!(m_keepTarget && nearTarget)) {
+                            m_targetRA  = m_gotoRA;
+                            m_targetDec = m_gotoDec;
+                        }
                         m_slewing = false;
                         raduk::core::CoreLog("[MountEmulator] GoTo complete (sim pointing error 45\"/25\")\n");
                     } else {
@@ -526,6 +576,48 @@ private:
         RADecToAltAzNow(m_raHours, m_decDeg, m_nsRefAlt, m_nsRefAz);
     }
 
+    // ── Phase 208.0: a tube that slips against its encoders ─────
+    //
+    // RADUK_EMU_FAULT faults, for CHASE and LOCATE's scenarios, NexStar
+    // mode only. The slip is how far the tube is from where the encoders
+    // say: on-sky arcseconds, the tube = the encoders minus the slip, so a
+    // GoTo afterwards misses by it, as on 2026-12-19.
+    //   alt-fall@T[+D]  2026-12-19 20:32: the altitude axis runs away, ~1 to
+    //                   57 "/s over D s (9), then slows over ~3 s
+    //   alt-stick@T     20:15 and 20:19: a 20 s wind-up, then a 120" snap in 0.4 s
+    //   alt-drift@T     a steady slip, 1.0 "/s altitude and 0.7 "/s azimuth
+    //   gust@T[+D]      100" in azimuth in 0.5 s, back after D s (for ever: stays)
+    //   alt-step@T      0.4 deg at once, as the night's slips had added up to
+    // Called every 0.1 s with m_mutex held.
+    void TickSlip() {
+        if (m_slipFaults.empty()) return;
+        const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - m_connectedAt).count();
+        const double dt = 0.1;
+        double gustAz = 0.0; bool gust = false;
+        for (const auto& f : m_slipFaults) {
+            if (t < f.startSec) continue;
+            const double u = t - f.startSec;
+            if (f.name == "alt-fall") {
+                const double D = f.durationSec > 0 ? f.durationSec : 9.0;
+                const double k = std::log(57.0) / D;
+                const double v = u < D ? std::exp(k * u) : 57.0 * std::exp(-(u - D) / 3.0);
+                if (v > 0.05) m_slipAltAs += v * dt;
+            } else if (f.name == "alt-stick") {
+                if (u < 20.0) m_slipAltAs -= 0.8 * dt;
+                else if (u < 20.4) m_slipAltAs += 120.0 / 0.4 * dt;
+            } else if (f.name == "alt-drift") {
+                if (f.InEffect(t)) { m_slipAltAs += 1.0 * dt; m_slipAzAs += 0.7 * dt; }
+            } else if (f.name == "gust") {
+                gust = true;
+                const double hold = f.durationSec > 0 ? f.durationSec : 1e18;
+                gustAz = u < 0.5 ? 200.0 * u : u < 0.5 + hold ? 100.0 : u < 1.5 + hold ? 100.0 * (1.5 + hold - u) : 0.0;
+            } else if (f.name == "alt-step" && !m_slipStepDone) {
+                m_slipAltAs += 0.4 * 3600.0; m_slipStepDone = true;
+            }
+        }
+        if (gust) m_slipAzAs = gustAz;
+    }
+
     // ── IMount new methods ───────────────────────────────────
     const std::string& ConnectionId() const override { return m_comPort; }
 
@@ -562,6 +654,12 @@ private:
     // Phase 157.0: fault injection.
     bool        m_stuckArmed = false;
     EmuFault    m_stuck;
+    std::vector<EmuFault> m_slipFaults;   // phase 208.0
+    double      m_slipAltAs = 0.0, m_slipAzAs = 0.0;
+    bool        m_slipStepDone = false, m_slipSnapDone = false;
+    bool        m_overshootArmed = false, m_wpActive = false, m_keepTarget = false;
+    EmuFault    m_overshoot;
+    double      m_wpRA = 0.0, m_wpDec = 0.0;
     std::chrono::steady_clock::time_point m_connectedAt{};
     std::string m_comPort;
 
