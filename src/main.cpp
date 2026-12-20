@@ -2172,7 +2172,9 @@ static int RunApp(bool useEmulator) {
         cfg.limitTimeSec     = 60.0;
         cfg.format = raduk::core::CaptureFormatFromName(
             raduk::core::RigConfig::Get().captureFormat);
+        cfg.cacheStopPct = raduk::core::RigConfig::Get().cacheStopPct;   // phase 210.0
         capturer.SetConfig(cfg);
+        Log("[CAPTURE] recording cache safety stop at %d%%\n", cfg.cacheStopPct);
     }
     core.ApplyEmuFaults();   // phase 157.0d: disk-slow; nothing in the hardware build
     Log("[INIT] Capture manager ready\n");
@@ -6227,6 +6229,7 @@ static int RunApp(bool useEmulator) {
             cfg.nameConvention       = raduk::core::ParseNameConvention(rig.nameConvention);
             cfg.packageRename        = rig.packageRename;
             cfg.observerCode         = rig.observerCode;
+            cfg.cacheStopPct         = rig.cacheStopPct;   // phase 210.0: Settings' value
             cfg.derotationAllowedSec = core.recCtl.DerotWindowSec();
             capturer.SetConfig(cfg);
             CreateDirectoryA(cfg.outputDir.c_str(), nullptr);
@@ -12319,6 +12322,22 @@ static int RunApp(bool useEmulator) {
         Log("[SETTINGS] temperature unit: %s\n", raduk::core::TempUnitKey(u));
         for (HWND hwnd : ourWindows())
             RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    });
+    // Phase 210.0: the recording cache safety stop. Applied at once, to a
+    // run in progress too (CaptureManager reads it per frame), and saved.
+    settingsWin.SetCacheStopPct(raduk::core::RigConfig::Get().cacheStopPct);
+    controls.SetCacheStopPct(raduk::core::RigConfig::Get().cacheStopPct);
+    settingsWin.SetCacheStopCallback([&](int pct) {
+        auto& rig = raduk::core::RigConfig::Get();
+        pct = raduk::core::ClampCacheStopPct(pct);
+        if (pct == rig.cacheStopPct) return;
+        rig.cacheStopPct = pct;
+        rig.SaveCacheStop();
+        capturer.SetCacheStopPct(pct);
+        controls.SetCacheStopPct(pct);
+        Log("[SETTINGS] recording cache safety stop: %d%%%s\n", pct,
+            capturer.IsRecording() ? " (this recording too)" : "");
+        settingsWin.SetCacheStopPct(pct);
     });
     toolbar.SetPrefsCallback([&]() { settingsWin.Show(window.Handle()); });
     toolsWin.SetSelfTestCallback([&]() { skyRunWindow.Show(); });   // phase 195.0
