@@ -1,5 +1,5 @@
 // ============================================================
-//  moon_register -- phase 212: where on the Moon a frame is
+//  moon_register -- phase 216: where on the Moon a frame is
 //
 //  sky/MoonRegister.h matches a frame against tonight's Moon drawn from an
 //  albedo map. Here the map is made up (seas and a few thousand craters
@@ -32,7 +32,7 @@ static void Check(bool ok, const char* what) {
 #include "MoonFixtures.h"
 
 int main() {
-    printf("Moon registration: where on the Moon a frame is (phase 212)\n");
+    printf("Moon registration: where on the Moon a frame is (phase 216)\n");
     MakeMap();
     LunarObserver o;
     o.latDeg = 33.87; o.lonDeg = -112.14; o.elevM = 550.0; o.set = true;

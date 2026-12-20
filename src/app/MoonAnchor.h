@@ -1,6 +1,6 @@
 #pragma once
 // ============================================================
-//  MoonAnchor -- the Moon map as an absolute reference (phase 212)
+//  MoonAnchor -- the Moon map as an absolute reference (phase 216)
 //
 //  PLANET LOCK on the Moon holds a patch of surface (phases 109, 126,
 //  211). That is relative: it holds whatever was in the frame when it

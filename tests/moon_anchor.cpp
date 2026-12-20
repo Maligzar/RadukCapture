@@ -1,5 +1,5 @@
 // ============================================================
-//  moon_anchor -- phase 212: the Moon map as an absolute reference
+//  moon_anchor -- phase 216: the Moon map as an absolute reference
 //
 //  app/MoonAnchor.h on frames from the made-up Moon (MoonFixtures.h),
 //  matching on the caller's thread:
@@ -25,7 +25,7 @@ static void Check(bool ok, const char* what) {
 }
 
 int main() {
-    printf("Moon anchor: the Moon map as an absolute reference (phase 212)\n");
+    printf("Moon anchor: the Moon map as an absolute reference (phase 216)\n");
     MakeMap();
     LunarObserver o;
     o.latDeg = 33.87; o.lonDeg = -112.14; o.elevM = 550.0; o.set = true;

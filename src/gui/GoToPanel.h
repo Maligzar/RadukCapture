@@ -478,7 +478,7 @@ public:
     // Used by APEX remote commands and sky map auto-GoTo.
     // 2026-11-15: main.cpp sends a lunar feature to the Moon's profile.
     bool TargetIsLunarFeature(const std::string& name) const { return IsLunarFeature(name); }
-    // Phase 212: where a lunar feature is, for the Moon anchor's hold.
+    // Phase 216: where a lunar feature is, for the Moon anchor's hold.
     bool LunarFeaturePlace(const std::string& name, double& latDeg, double& lonDeg) const {
         for (const auto& o : m_catalog.Objects())
             if (o.name == name && o.isLunarFeature()) {

@@ -149,7 +149,7 @@ struct LunarFootprint {
     int    limbPoints = 0;        // edge points that fell off the disc
     std::vector<std::pair<double, double>> edge;   // lat, lon, degrees
 
-    // Phase 212: measured from the picture (MoonRegister.h), not the
+    // Phase 216: measured from the picture (MoonRegister.h), not the
     // mount's estimate. The camera's angle is then known, and `edge` is
     // the frame's own rectangle rather than the inscribed circle.
     bool   measured = false;

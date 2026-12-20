@@ -1,5 +1,5 @@
 #pragma once
-// Phase 212: a made-up Moon for tests/moon_register.cpp and
+// Phase 216: a made-up Moon for tests/moon_register.cpp and
 // tests/moon_anchor.cpp. An albedo map the WAC map's size, with seas and a
 // few thousand craters stamped on it, so the tests need no file and no
 // WIC; and 3840x2160 frames drawn from it at the rig's 0.203"/px.

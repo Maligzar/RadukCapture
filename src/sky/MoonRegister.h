@@ -1,7 +1,7 @@
 #pragma once
 // ============================================================
 //  MoonRegister -- where on the Moon a frame is, from the picture
-//  (phase 212)
+//  (phase 216)
 //
 //  A Moon footprint has come from the mount until now (LunarFootprint.h,
 //  moon_pointing_source = mount): on 2026-12-19 the pointing model's rms
@@ -521,7 +521,7 @@ inline void SkyToFrame(double eAs, double nAs, double fE, double fN, double angl
     y = -(de * ue + dn * un) / plateArcsecPx;
 }
 
-// Phase 212: a footprint from a measured place and angle. The centre and
+// Phase 216: a footprint from a measured place and angle. The centre and
 // the edge (the frame's own rectangle, 6 points a side) are worked out
 // again from where the picture says the frame is; the rest of `f` (the
 // night's geometry, the frame size) is kept. obs: the site f was made for.
