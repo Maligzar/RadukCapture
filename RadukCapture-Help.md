@@ -1252,6 +1252,54 @@ on; `T` now asks for on whenever the mode is not known.
   same figures on its **Drift** row.
 - **Motion plot** (bottom) — see below.
 
+### LOCATE and CHASE (208.0)
+
+**LOCATE** on MOUNT CONTROL finds a planet that is not in the frame and hands it
+to PLANET LOCK. It does one of two things, and says which on the bar and in the
+log (`[LOCATE]` lines):
+
+- **It chases.** When PLANET LOCK was on and the planet left the frame in the
+  last 15 minutes (`ChaseMaxAgeSec`), the bar says so once ("The planet left the
+  frame ... Press LOCATE to chase it") and nothing moves until you press LOCATE.
+  LOCATE then works out what made it leave from the last frames, the lock's
+  calibration and where the hand control pointed: an altitude runaway, an
+  altitude stick-slip snap, a drift on the hand control's tracking, a drift
+  while PLANET LOCK drove, or a jolt. It searches where that says the planet has
+  gone first, along the path it was taking, never more than `ChaseMaxDeg`
+  (1.5 deg) from where it was last seen. A drift is followed while it searches.
+- **It searches round the target.** Otherwise, after a GoTo, it searches round
+  where the target really is now, aimed by the last centred lock's offset when
+  there is one (below), nearest first, in rings out to `LocateMaxDeg` (1 deg), stretched along azimuth, where most misses
+are.
+
+Either way it looks at the full sensor, settles a second at each point, and
+**goes back to the starting point and looks there after every look**
+(`LocateReturnHome=point`; `ring` goes back only between rings, `off` never). It
+stops at `LocateTimeLimitSec` (900 s), or when every point is refused (the
+horizon or a 10 degree floor, the slew bounds, cord wrap, the Sun guard), and
+ends back at the starting point. Pressing LOCATE again also goes back to the
+start before it stops; STOP stops where it is. A planet found off the middle of
+the frame is centred by one GoTo first, by the session's last lock calibration,
+because PLANET LOCK will not calibrate on a planet near the edge. Every frame is
+watched while the mount slews between looks too: a planet that crosses the frame
+mid-move ends that move, and LOCATE goes back to where the mount pointed then and
+looks there and around it (on 2026-12-20 Jupiter crossed the frame twice during a
+search and was never looked for there). Each look's offset and ring, where the
+hand control said it pointed, and every frame looked at, with why nothing was
+found, are in the log.
+
+**The last lock's offset.** Every 30 s of a held, centred PLANET LOCK, the app
+measures where the hand control says it points against where the target really
+is (`[OFFSET]` lines). The next GoTo is aimed by it, when the alt-az model is not
+applied (`GoToLockOffset=1`; no older than `GoToLockOffsetMaxMin`, 45 minutes, and
+no more than 2 degrees). A slow creep is fitted and carried forward (on 2026-12-19
+the azimuth crept about 0.015 deg a minute all evening, so a GoTo an hour later
+would have missed by nearly a degree). When it jumps by more than 0.05 deg beyond
+that creep on the same target, the drive has slipped (on 2026-12-19 each altitude slip added about 0.09 deg):
+the bar asks for an ALIGN on a star. An ALIGN or a sync starts it again.
+
+Not yet tested at the scope: clear-night items 145 and 146.
+
 ### Motion plot (v1.2.1)
 
 A trail at the bottom of the panel showing where the telescope has
@@ -4096,7 +4144,7 @@ are drawn rather than made of controls.
 - `mount.jog` **N / S / E / W**: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same. More: Mount Controller (Floating Panel)
 - `mount.stop` **STOP**: halts all movement at once, and ends a LOCATE search. The Space key does the same. More: Mount Controller (Floating Panel)
 - `mount.align` **ALIGN**: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included. More: Mount Controller (Floating Panel)
-- `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. With no `SkyHorizon` set it keeps above 10 degrees (since 2026-12-06; before, it refused every point and stopped at once). If the target itself is outside those limits, LOCATE says so when pressed instead of starting. More: Mount Controller (Floating Panel)
+- `mount.locate` **LOCATE**: finds the target when it is not in the frame, then starts PLANET LOCK on it. After the planet has left the frame under PLANET LOCK it chases it: it works out from the last frames where it went and searches there first. Otherwise it searches in rings round where the last GoTo's target really is, going back to the start after every look. A planet found off the middle is centred first. Press again to stop: it goes back to the start. More: LOCATE and CHASE (208.0)
 - `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
 - `mount.home` **HOME**: turns the mount back to where Quick Align left it, unwinding the cables the way it came. Press again to stop. More: Mount Controller (Floating Panel)
 - `mount.set_home` **SET HOME**: makes where the mount points now its home, for when the tube is level and pointing north but HOME stopped elsewhere. More: Mount Controller (Floating Panel)

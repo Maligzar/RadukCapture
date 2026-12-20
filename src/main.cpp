@@ -62,6 +62,8 @@
 #include "core/CordWrap.h"
 #include "core/MountHome.h"       // phase 199.0: where home is, and the turn count since
 #include "core/LocateSearch.h"   // phase 176.5
+#include "core/ChaseSolve.h"     // phase 208.0
+#include "core/PointingOffset.h" // phase 208.1
 #include "core/AltAzPointingModel.h"   // phase 176.2
 #include "core/TrackLearn.h"           // 2026-12-06: learn along a held lock
 #include "gui/ToolsWindow.h"           // 2026-11-28: the tools, inside the app
@@ -2584,6 +2586,43 @@ static int RunApp(bool useEmulator) {
              bool restoreOnLock = false;
              raduk::core::LocateSearch::State lastState = raduk::core::LocateSearch::State::Idle;
     } locateFrame;
+    // Phase 208.0: CHASE. The last minute of frames while PLANET LOCK is on,
+    // the lock's calibration and the hand control's position near them, so
+    // LOCATE pressed after the planet left the frame searches where it went
+    // (core/ChaseSolve.h). Main thread only.
+    raduk::core::ChaseRecorder chaseRec;
+    struct {
+        bool on = false;              // the running LOCATE is a chase
+        bool baseMount = false;       // from the hand control's position near the loss (else round the GoTo's target)
+        double baseRa = 0, baseDec = 0;   // J2000, the hand control's frame
+        raduk::core::ChaseLoss loss;
+        raduk::core::ChaseTuning tune;
+        bool offered = false;         // the "press LOCATE to chase it" line, once per loss
+        double offeredFor = -1.0;
+        double altDeg = 45.0;         // the planet's altitude, from the last position read
+        double lastMountRead = -1e9;
+        bool   missRead = false;      // a position read on the first frame without the planet
+    } chaseRun;
+    // Phase 208.0: a found planet off the middle of the frame is brought to
+    // the middle by one GoTo before PLANET LOCK takes it (2026-12-11: found
+    // 0.35 deg off at the edge, then calibration refused it there).
+    struct { bool on = false; double t0 = 0; bool moved = false; } locateCentre;
+    // Phase 208.1: the hand control against the sky, from centred locks.
+    raduk::core::PointingOffsetKeeper ptOffset;
+    std::mutex ptOffsetMx;
+    auto rigF = [](const char* k, double d) {
+        char b[32] = {};
+        GetPrivateProfileStringA("Rig", k, "", b, sizeof b, raduk::core::RigConfig::PublicIniPath().c_str());
+        return b[0] ? std::atof(b) : d;
+    };
+    auto rigS = [](const char* k, const char* d) {
+        char b[32] = {};
+        GetPrivateProfileStringA("Rig", k, d, b, sizeof b, raduk::core::RigConfig::PublicIniPath().c_str());
+        return std::string(b);
+    };
+    auto steadyNowS = []() {
+        return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
     static std::mutex pointingMx;
     auto recordPointing = [&](const char* kind, const std::string& target, double raH, double decDeg) {
         std::lock_guard<std::mutex> lk(pointingMx);
@@ -2829,12 +2868,39 @@ static int RunApp(bool useEmulator) {
             return altAzModel.CorrectedPosition(alt, az, 5.0);
         });
     gotoPanel.SetSyncOverride([&](double ra, double dec, const char* src) {
-        return altAzQueuePoint(ra, dec, src, lastGoTo.valid ? lastGoTo.name : std::string());
+        const bool kept = altAzQueuePoint(ra, dec, src, lastGoTo.valid ? lastGoTo.name : std::string());
+        if (!kept) { std::lock_guard<std::mutex> lk(ptOffsetMx); ptOffset.Reset(); }   // 208.1: the hand control is synced
+        return kept;
     });
+    // Phase 208.1: a GoTo aimed by the last centred lock's offset (the hand
+    // control against the sky), when the alt-az model is not applied.
+    // rig.ini GoToLockOffset=0 turns it off; GoToLockOffsetMaxMin (45) is how
+    // old an offset may be.
+    auto aimByLockOffset = [&](double& ra, double& dec) -> bool {
+        if (rigF("GoToLockOffset", 1.0) == 0.0 || !raduk::core::RigConfig::Get().SiteIsSet()) return false;
+        double ta = 0, tz = 0;
+        altAzTrueNow(ra, dec, ta, tz);
+        if (ta < 0) return false;
+        double ha = 0, hz = 0;
+        raduk::core::PointingOffsetSample cur;
+        {
+            std::lock_guard<std::mutex> lk(ptOffsetMx);
+            const double now = (double)std::time(nullptr), maxAge = rigF("GoToLockOffsetMaxMin", 45.0) * 60.0;
+            if (!ptOffset.Aim(now, maxAge, ta, tz, ha, hz)) return false;
+            ptOffset.Current(now, maxAge, cur);
+        }
+        double raD = 0, decD = 0, raJ = 0, decJ = 0;
+        raduk::core::AltAzToRADecNow(ha, hz, raD, decD);
+        raduk::core::PrecessDateToJ2000(raD * 15.0, decD, raduk::core::CurrentJulianDate(), raJ, decJ);
+        Log("[OFFSET] GoTo aimed by the last centred lock (%s, %.0f min ago): %+.1f' alt, %+.1f' az\n",
+            cur.target.c_str(), ((double)std::time(nullptr) - cur.t) / 60.0, cur.dAltDeg * 60.0, cur.dAzDeg * 60.0);
+        ra = raJ / 15.0; dec = decJ;
+        return true;
+    };
     gotoPanel.SetAltAzGoTo([&](double& ra, double& dec) -> bool {
-        if (!altAzModelOn) return false;
+        if (!altAzModelOn) return aimByLockOffset(ra, dec);
         std::lock_guard<std::mutex> lk(altAzMx);
-        if (!altAzModel.Active()) return false;
+        if (!altAzModel.Active()) return aimByLockOffset(ra, dec);
         double ta = 0, tz = 0;
         altAzTrueNow(ra, dec, ta, tz);
         if (ta < 0) return false;
@@ -2878,6 +2944,7 @@ static int RunApp(bool useEmulator) {
             Log("[AUTORUN] GOTO + RUNS for %s dropped: a GoTo to %s\n", runsBound.target.c_str(), name.c_str());
         }
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
+        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false;   // 208.0: a loss before this GoTo is not chased
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
         relockGoToStart = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.2
         recordPointing("goto", name, ra, dec);
@@ -4629,6 +4696,10 @@ static int RunApp(bool useEmulator) {
                 if (mount->GetAltAz(ha, hz)) { row.hcAlt = ha; row.hcAz = hz; }
                 if (raduk::core::RigConfig::Get().SiteIsSet()) altAzTrueNow(ra_h, dec_deg, row.trueAlt, row.trueAz);
                 synced = mount->SyncRADec(ra_h, dec_deg);
+                // 208.1: a new frame, even when the reply says refused: on
+                // 2026-12-19 21:16 a garbled or timed-out sync reply was
+                // logged as refused, and the sync had been applied.
+                { std::lock_guard<std::mutex> lk(ptOffsetMx); ptOffset.Reset(); }
                 row.outcome = synced ? "synced" : "sync_refused";
                 if (altAzModelOn) row.detail = "the model could not take it (no site or no mount position), so the hand control was synced";
                 alignRow(row);
@@ -7651,7 +7722,8 @@ static int RunApp(bool useEmulator) {
         relock.OnAbandon(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
         if (relock.tries < raduk::core::kRelockMaxTries)
             notifBar.NotifyWarn(L"Guiding stopped: the planet was moving away. Tracking handed back to the mount; "
-                                L"the lock tries again once the planet is steady and no run is recording.");
+                                L"the lock tries again once the planet is steady and no run is recording. "
+                                L"If it leaves the frame, LOCATE chases it.");
     });
 
     // Phase 6.6: auto-solve callback — fires from worker thread after Stage 3 lock
@@ -8028,6 +8100,7 @@ static int RunApp(bool useEmulator) {
         // What would fight the drive, or follow a target away from home.
         gotoPanel.StopSatellite("home");
         locate.Abort("home");
+        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false;   // 208.0
         autorun.Abort("home");
         moonMap.Stop("home");
         nightPlan.Stop("home");
@@ -8996,6 +9069,7 @@ static int RunApp(bool useEmulator) {
         // otherwise be undone by this thread's next rate.
         gotoPanel.StopSatellite("emergency stop");
         locate.Abort("emergency stop");   // phase 176.5
+        chaseRun.on = false; locateCentre.on = false;   // 208.0: stays where STOP left it
         autorun.Abort("emergency stop");
         moonMap.Stop("emergency stop");   // phase 162
         darkRun.Stop("emergency stop");   // phase 173
@@ -9048,29 +9122,77 @@ static int RunApp(bool useEmulator) {
         doEmergencyStop();
     });
 
-    // ── Phase 176.5: LOCATE ───────────────────────────────────
-    // Step-and-look outward spiral around the target the last GoTo went
-    // to, at FULL resolution. Each step is a short GoTo to an offset
-    // point (hand control's own slew, then tracking resumes): a fixed-
+    // ── Phase 176.5: LOCATE, and phase 208.0: CHASE ─────────────
+    // Step-and-look at FULL resolution. Each step is a short GoTo to an
+    // offset point (hand control's own slew, then tracking resumes): a fixed-
     // rate jog stopped by rate 0 switches that axis's tracking off on this
     // hand control (175.1), and a GoTo point is tied to the sky, so the
     // search does not drift while it settles and looks.
+    //
+    // 208.0 (the owner, 2026-12-19: "CHASE and LOCATE should work
+    // together"): one button. After the planet has left the frame under
+    // PLANET LOCK (a loss on record, no older than ChaseMaxAgeSec), LOCATE
+    // chases it: the search starts where the last frames say it went and
+    // runs along that path (core/ChaseSolve.h). Otherwise it searches round
+    // the last GoTo's target, aimed by the last centred lock's offset when
+    // one is fresh (208.1). Either way it goes back to the starting point and
+    // looks there after every look (rig.ini LocateReturnHome: point, ring, off;
+    // the owner, 2026-12-20: "After every look").
     locate.log = [&](const std::string& m) {
         Log("%s\n", m.c_str());
         slog.Mount("%s", m.c_str());
     };
     std::string locateRefusal;   // why moveTo last refused a point
     locate.lastRefusal = [&]() { return locateRefusal; };
+    // Alt/az now -> J2000 for GoToRADec (NexStarMount takes J2000, 176.1).
+    auto altAzToGoTo = [](double alt, double az, double& raJ, double& decJ) {
+        double raD = 0, decD = 0, r = 0, d = 0;
+        raduk::core::AltAzToRADecNow(alt, az, raD, decD);
+        raduk::core::PrecessDateToJ2000(raD * 15.0, decD, raduk::core::CurrentJulianDate(), r, d);
+        raJ = r / 15.0; decJ = d;
+    };
+    // The starting point's alt/az (where the hand control must point) now.
+    auto locateCentreAltAz = [&](double& alt, double& az) -> bool {
+        if (chaseRun.on && chaseRun.baseMount) {
+            // The hand control's position near the loss, plus where the
+            // planet was predicted to have gone from there.
+            double a0 = 0, z0 = 0;
+            altAzTrueNow(chaseRun.baseRa, chaseRun.baseDec, a0, z0);
+            const auto P = raduk::core::PredictChase(chaseRun.loss, steadyNowS(), chaseRun.tune);
+            const double c = std::cos(a0 * 3.14159265358979 / 180.0);
+            alt = a0 + P.offY / 3600.0;
+            az  = raduk::core::NormDeg360(z0 + P.offX / 3600.0 / (c > 0.05 ? c : 0.05));
+            return true;
+        }
+        if (!lastGoTo.valid) return false;
+        // The target where it really is now, aimed as a GoTo would be: the
+        // alt-az model when it is applied, else the last centred lock's offset.
+        double rJ = lastGoTo.raH, dJ = lastGoTo.decDeg;
+        gotoPanel.LookupNow(lastGoTo.name, rJ, dJ);   // keeps the GoTo's own if not found
+        double ta = 0, tz = 0;
+        altAzTrueNow(rJ, dJ, ta, tz);
+        alt = ta; az = tz;
+        if (altAzModelOn) {
+            std::lock_guard<std::mutex> lk(altAzMx);
+            if (altAzModel.Active()) { altAzModel.MountForTrue(ta, tz, alt, az); return true; }
+        }
+        if (rigF("GoToLockOffset", 1.0) != 0.0) {
+            std::lock_guard<std::mutex> lk(ptOffsetMx);
+            ptOffset.Aim((double)std::time(nullptr), rigF("GoToLockOffsetMaxMin", 45.0) * 60.0, ta, tz, alt, az);
+        }
+        return true;
+    };
     locate.moveTo = [&](double dx, double dy) -> bool {
-        if (!mount || !mount->IsConnected() || !lastGoTo.valid) return false;
+        if (!mount || !mount->IsConnected()) return false;
         double alt0 = 0, az0 = 0;
-        raduk::core::RADecToAltAzNow(lastGoTo.raH, lastGoTo.decDeg, alt0, az0);
+        if (!locateCentreAltAz(alt0, az0)) return false;
         const double c = std::cos(alt0 * 3.14159265358979 / 180.0);
         const double alt = alt0 + dy;
         const double az  = raduk::core::NormDeg360(az0 + dx / (c > 0.05 ? c : 0.05));
         // The guards: horizon/altitude floor and slew bounds, and cord wrap.
         // 2026-12-06: with no horizon set, a flat floor (SkyRun.h
-        // ForAttendedSearch); it refused every point before.
+        // ForAttendedSearch); it refused every point before. The Sun guard
+        // is in the mount proxy, for every GoTo.
         sr::Limits lim; skyLimits(lim);
         lim = sr::ForAttendedSearch(lim);
         std::string why;
@@ -9078,25 +9200,76 @@ static int RunApp(bool useEmulator) {
         const auto fc = cordWrap.ForecastSlewTo(az);
         if (fc.usable && fc.wouldExceed) { locateRefusal = "the cable would wrap past its limit"; return false; }
         double ra = 0, dec = 0;
-        raduk::core::AltAzToRADecNow(alt, az, ra, dec);
+        if (chaseRun.on && chaseRun.baseMount) {
+            // In the hand control's own frame: its position near the loss,
+            // moved by the change in alt/az (the round trip's error cancels).
+            double a0 = 0, z0 = 0, r0 = 0, d0 = 0, r1 = 0, d1 = 0;
+            altAzTrueNow(chaseRun.baseRa, chaseRun.baseDec, a0, z0);
+            altAzToGoTo(a0, z0, r0, d0);
+            altAzToGoTo(alt, az, r1, d1);
+            double dra = r1 - r0;
+            if (dra > 12.0) dra -= 24.0; else if (dra < -12.0) dra += 24.0;
+            ra = std::fmod(chaseRun.baseRa + dra + 24.0, 24.0);
+            dec = chaseRun.baseDec + (d1 - d0);
+        } else {
+            altAzToGoTo(alt, az, ra, dec);
+        }
         if (!mount->GoToRADec(ra, dec)) { locateRefusal = "the mount did not take the GoTo"; return false; }
         cordWrap.NoteSlewTo(az);   // debt M4
         return true;
     };
     locate.moveDone = [&]() { return !mount || !mount->IsSlewing(); };
+    // Phase 208.0: a frame that shows the planet while the mount slews (the
+    // owner, 2026-12-20: "I saw Jupiter pass through a couple times on Locate
+    // which is why I stopped it"). The move is cancelled, and the search goes
+    // back to where the hand control says it points now, plus the planet's
+    // offset in that frame when the lock's calibration is known.
+    locate.cancelMove = [&]() { if (mount && mount->IsConnected()) mount->CancelGoTo(); };
+    locate.seenWhileMoving = [&](raduk::core::LocatePoint& p) -> bool {
+        if (!mount || !mount->IsConnected()) return false;
+        double mr = 0, md = 0, a = 0, z = 0, a0 = 0, z0 = 0;
+        if (!mount->GetRADec(mr, md) || !locateCentreAltAz(a0, z0)) return false;
+        altAzTrueNow(mr, md, a, z);
+        double dz = z - z0;
+        if (dz > 180.0) dz -= 360.0; else if (dz < -180.0) dz += 360.0;
+        p.dx = dz * std::cos(a0 * 3.14159265358979 / 180.0);
+        p.dy = a - a0;
+        p.ring = -1;
+        const auto& ax = chaseRec.Axes();
+        double sx = 0, sy = 0;
+        bool withImage = false;
+        if (lastAnalysis.valid && lastAnalysis.centroidValid && ax.valid) {
+            const float ix = roiStartX + lastAnalysis.centroidX - cam.MaxWidth() * 0.5f;
+            const float iy = roiStartY + lastAnalysis.centroidY - cam.MaxHeight() * 0.5f;
+            if (ax.PlanetOffset(ix, iy, (float)a, sx, sy)) { p.dx += sx / 3600.0; p.dy += sy / 3600.0; withImage = true; }
+        }
+        Log("[LOCATE] planet in a frame mid-move: the hand control says alt %.3f az %.3f (%.2f, %.2f deg from the start)%s; "
+            "centroid (%.0f, %.0f) SNR %.1f\n", a, z, p.dx - sx / 3600.0, p.dy - sy / 3600.0,
+            withImage ? ", plus its place in the frame" : "", lastAnalysis.centroidX, lastAnalysis.centroidY, lastAnalysis.centroidSnr);
+        return true;
+    };
+    // Phase 208.0: a loss fresh enough to chase, and how long ago.
+    auto chaseReady = [&](double* ageSec) -> bool {
+        double tLast = 0;
+        const double now = steadyNowS();
+        const bool lost = chaseRec.Lost(now, &tLast);
+        if (ageSec) *ageSec = lost ? now - tLast : -1.0;
+        return raduk::core::ChaseFresh(lost, lost ? now - tLast : -1.0, rigF("ChaseMaxAgeSec", raduk::core::kChaseMaxAgeSec));
+    };
     auto locateCanStart = [&](std::string* why) -> bool {
         using G = raduk::core::LocateGate;
         G g;
         g.mountConnected = mount && mount->IsConnected();
-        g.haveTarget     = lastGoTo.valid;
-        if (g.mountConnected && g.haveTarget) {   // 2026-12-06: the target itself, through LOCATE's own guard
+        const bool chase = chaseReady(nullptr);
+        g.haveTarget     = lastGoTo.valid || chase;
+        if (g.mountConnected && lastGoTo.valid && !chase) {   // 2026-12-06: the target itself, through LOCATE's own guard
             double alt0 = 0, az0 = 0;
-            raduk::core::RADecToAltAzNow(lastGoTo.raH, lastGoTo.decDeg, alt0, az0);
+            altAzTrueNow(lastGoTo.raH, lastGoTo.decDeg, alt0, az0);
             sr::Limits lim; skyLimits(lim);
             std::string w;
             if (!sr::WithinLimits(sr::ForAttendedSearch(lim), alt0, az0, &w)) g.targetOutside = w;
         }
-        g.slewing        = g.mountConnected && g.haveTarget && mount->IsSlewing();   // a serial round-trip: only when it can matter
+        g.slewing        = g.mountConnected && g.haveTarget && (locateCentre.on || mount->IsSlewing());   // a serial round-trip: only when it can matter
         g.runsWaiting    = runsBound.armed;
         const auto stg   = tracker.Stage();
         g.lockStage = stg == raduk::core::AcquisitionStage::Off ? G::Lock::Off
@@ -9114,16 +9287,30 @@ static int RunApp(bool useEmulator) {
         applyFormat(locateFrame.w, locateFrame.h, roiBits, locateFrame.cx, locateFrame.cy, why);
     };
     auto doLocate = [&]() {
-        if (locate.Active()) { locate.Abort("LOCATE pressed again"); return; }
+        if (locate.Active()) { locate.Stop("LOCATE pressed again"); return; }   // 208.0: back to the start first
         std::string why;
         if (!locateCanStart(&why)) {
             notifBar.NotifyWarn(L"LOCATE: " + raduk::core::ToWide(why));
             return;
         }
+        double lossAge = -1.0;
+        const bool chase = chaseReady(&lossAge);
+        raduk::core::ChaseLoss loss;
+        double baseRa = 0, baseDec = 0;
+        bool baseMount = false;
+        if (chase) {
+            loss = raduk::core::AnalyseLoss(chaseRec.Samples(), chaseRec.Axes(), chaseRec.Frame());
+            baseMount = loss.ok && loss.axesKnown && chaseRec.MountNear(loss.tLast, 5.0, baseRa, baseDec);
+            if (!baseMount && !lastGoTo.valid) {
+                notifBar.NotifyWarn(L"LOCATE: the planet left the frame, but there is no calibration or hand control "
+                                    L"position from then to chase it from - GoTo it first");
+                return;
+            }
+        }
         if (tracker.Stage() != raduk::core::AcquisitionStage::Off) {
-            // The post-GoTo search found nothing; end it so Found can start
-            // the full acquisition from Off.
-            Log("[LOCATE] ending the post-GoTo search (nothing in frame)\n");
+            // The post-GoTo search (or the one an abandon leaves) found
+            // nothing; end it so Found can start the full acquisition from Off.
+            Log("[LOCATE] ending the search PLANET LOCK left running (nothing in frame)\n");
             tracker.Reset();
             controls.SetSkyMapLocked(false);
         }
@@ -9134,24 +9321,66 @@ static int RunApp(bool useEmulator) {
         preview.HoldViewScale(roiWidth, roiHeight);
         applyFormat(cam.MaxWidth(), cam.MaxHeight(), roiBits,
                     cam.MaxWidth() / 2, cam.MaxHeight() / 2, "LOCATE full");
-        const std::string ini = raduk::core::RigConfig::PublicIniPath();
-        auto iniF = [&](const char* k, double d) {
-            char b[32] = {};
-            GetPrivateProfileStringA("Rig", k, "", b, sizeof b, ini.c_str());
-            return b[0] ? std::atof(b) : d;
-        };
         raduk::core::LocateSearch::Config c;
         const double asPx = raduk::core::RigConfig::Get().plateScaleArcsecPx;
         c.stepXDeg = 0.8 * cam.MaxWidth()  * asPx / 3600.0;
         c.stepYDeg = 0.8 * cam.MaxHeight() * asPx / 3600.0;
-        c.maxRadiusDeg = iniF("LocateMaxDeg", 1.0);
-        c.timeLimitSec = iniF("LocateTimeLimitSec", 900.0);
-        c.settleSec    = iniF("LocateSettleSec", 1.0);
-        Log("[LOCATE] searching around %s: steps %.3f x %.3f deg, out to %.1f deg, %.0f s at most\n",
-            lastGoTo.name.c_str(), c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, c.timeLimitSec);
-        notifBar.NotifyInfo(L"LOCATE: searching around " + raduk::core::ToWide(lastGoTo.name));
-        locate.Start(c, std::chrono::duration<double>(
-                            std::chrono::steady_clock::now().time_since_epoch()).count());
+        c.timeLimitSec = rigF("LocateTimeLimitSec", 900.0);
+        c.settleSec    = rigF("LocateSettleSec", 1.0);
+        {
+            const std::string h = rigS("LocateReturnHome", "point");
+            c.returnHome = h == "ring"                ? raduk::core::LocateSearch::Config::Home::Ring
+                         : (h == "off" || h == "0")      ? raduk::core::LocateSearch::Config::Home::Off
+                                                         : raduk::core::LocateSearch::Config::Home::Point;
+        }
+        const double now = steadyNowS();
+        std::vector<raduk::core::LocatePoint> pts;
+        chaseRun.on = chase;
+        locateCentre.on = false;
+        if (chase) {
+            chaseRun.baseMount = baseMount; chaseRun.baseRa = baseRa; chaseRun.baseDec = baseDec;
+            chaseRun.loss = loss;
+            chaseRun.tune.fallTauSec = rigF("ChaseFallTauSec", 3.0);
+            const double maxDeg = rigF("ChaseMaxDeg", 1.5);
+            c.maxRadiusDeg = maxDeg;
+            raduk::core::ChasePrediction pr;
+            double lastDx = 0, lastDy = 0;
+            if (baseMount) {
+                pr = raduk::core::PredictChase(loss, now, chaseRun.tune);
+                lastDx = (loss.offX - pr.offX) / 3600.0; lastDy = (loss.offY - pr.offY) / 3600.0;
+            } else {
+                pr.sigAlongAs = pr.sigAcrossAs = 2.0 * chaseRun.tune.baseSigmaAs;   // round the target: no path to follow
+            }
+            pts = raduk::core::ChasePattern(pr, c.stepXDeg, c.stepYDeg, maxDeg, lastDx, lastDy, maxDeg);
+            Log("[LOCATE] chase: the planet left %.0f s ago: %s\n", lossAge, loss.Summary().c_str());
+            Log("[LOCATE] chase: %s; predicted %.2f, %.2f deg from where it was seen, %.0f\" x %.0f\" along x across "
+                "the path; %zu look points within %.1f deg of the last sighting\n",
+                baseMount ? "from the hand control's position at the loss" : "no position from then: round the GoTo's target",
+                -lastDx, -lastDy, pr.sigAlongAs, pr.sigAcrossAs, pts.size(), maxDeg);
+            notifBar.NotifyInfo(L"LOCATE: chasing the planet (" + raduk::core::ToWide(raduk::core::ChaseCauseName(loss.cause))
+                                + L", left near the " + raduk::core::ToWide(loss.exitEdge) + L" edge)");
+        } else {
+            c.maxRadiusDeg = rigF("LocateMaxDeg", 1.0);
+            // Nearest first, in rings, stretched along azimuth: on 2026-12-19
+            // the hand control's azimuth crept ~0.015 deg a minute against the
+            // sky all evening, so a miss is most often in azimuth.
+            raduk::core::ChasePrediction rings;
+            rings.dirX = 1.0; rings.dirY = 0.0;
+            rings.sigAlongAs = 2.0 * c.stepXDeg * 3600.0; rings.sigAcrossAs = 0.0;
+            pts = raduk::core::ChasePattern(rings, c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, 0.0, 0.0,
+                                            c.maxRadiusDeg * 1.4143);
+            double a0 = 0, z0 = 0, ta = 0, tz = 0;
+            locateCentreAltAz(a0, z0);
+            altAzTrueNow(lastGoTo.raH, lastGoTo.decDeg, ta, tz);
+            Log("[LOCATE] searching around %s: centre alt %.2f az %.2f (the target is at alt %.2f az %.2f), "
+                "steps %.3f x %.3f deg, out to %.1f deg, %zu points, back to the centre %s, %.0f s at most\n",
+                lastGoTo.name.c_str(), a0, z0, ta, tz, c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, pts.size(),
+                c.returnHome == raduk::core::LocateSearch::Config::Home::Ring ? "after each ring"
+                : c.returnHome == raduk::core::LocateSearch::Config::Home::Off ? "never" : "after every look",
+                c.timeLimitSec);
+            notifBar.NotifyInfo(L"LOCATE: searching around " + raduk::core::ToWide(lastGoTo.name));
+        }
+        locate.StartPoints(c, std::move(pts), now);
     };
     mountCtrl.SetLocateCallback([&] { doLocate(); });
     window.SetReticleToggleHandler([&]()    { doReticle();          });
@@ -12951,6 +13180,8 @@ static int RunApp(bool useEmulator) {
             }
             // Phase 186.1b: Ctrl+Shift+K, which a posted key cannot carry.
             if (a.arg == "RETRO SAVE") { saveRetro(); break; }
+            // Phase 208.0: MOUNT CONTROL's LOCATE (which chases after a loss).
+            if (a.arg == "LOCATE") { doLocate(); break; }
             // Phase 128: LOAD on a named profile, as the panel does it.
             if (a.arg.rfind("LOAD PROFILE ", 0) == 0) {
                 const std::string want = a.arg.substr(13);
@@ -13802,36 +14033,153 @@ static int RunApp(bool useEmulator) {
         // Phase 176.5: LOCATE, driven from the frames themselves.
         {
             using LS = raduk::core::LocateSearch::State;
+            using AS = raduk::core::AcquisitionStage;
             const double tNow = std::chrono::duration<double>(
                 std::chrono::steady_clock::now().time_since_epoch()).count();
-            if (locate.Active()) {
-                locate.Tick(tNow);
-                if (freshAnalysis && locate.Looking())
-                    locate.OnLook(lastAnalysis.valid && lastAnalysis.centroidValid);
+            // Phase 208.0: what CHASE needs, recorded while PLANET LOCK is on
+            // (any stage): every analysed frame in sensor pixels, the lock's
+            // calibration, and the hand control's position every 2 s and on
+            // the first frame without the planet.
+            const AS stg0 = tracker.Stage();
+            if (freshAnalysis && lastAnalysis.valid && stg0 != AS::Off && !locate.Active()) {
+                raduk::core::ChaseSample cs;
+                cs.t = tNow;
+                cs.valid = lastAnalysis.centroidValid;
+                cs.x = roiStartX + lastAnalysis.centroidX;
+                cs.y = roiStartY + lastAnalysis.centroidY;
+                cs.driven = stg0 == AS::Calibrating || stg0 == AS::Centering || stg0 == AS::Locked;
+                chaseRec.Add(cs);
+                raduk::core::ChaseFrame fr;
+                fr.sensorW = (float)cam.MaxWidth(); fr.sensorH = (float)cam.MaxHeight();
+                fr.roiX0 = (float)roiStartX; fr.roiY0 = (float)roiStartY;
+                fr.roiX1 = (float)(roiStartX + roiWidth); fr.roiY1 = (float)(roiStartY + roiHeight);
+                fr.altDeg = (float)chaseRun.altDeg;
+                fr.plateScale = raduk::core::RigConfig::Get().plateScaleArcsecPx;
+                chaseRec.NoteFrame(fr);
+                const bool firstMiss = !cs.valid && !chaseRun.missRead;
+                if (cs.valid) chaseRun.missRead = false;
+                if ((tNow - chaseRun.lastMountRead >= 2.0 || firstMiss) && mount && mount->IsConnected()) {
+                    chaseRun.lastMountRead = tNow;
+                    if (firstMiss) chaseRun.missRead = true;
+                    double mr = 0, md = 0;
+                    if (mount->GetRADec(mr, md)) {
+                        chaseRec.NoteMount(tNow, mr, md);
+                        double a = 0, z = 0;
+                        altAzTrueNow(mr, md, a, z);
+                        if (a > 0) chaseRun.altDeg = a;
+                    }
+                    const auto cal = tracker.Calibration();   // kept here after an abandon discards it
+                    if (cal.valid) {
+                        raduk::core::ChaseAxes ax;
+                        ax.valid = true;
+                        ax.ex = cal.exPerMs; ax.ey = cal.eyPerMs; ax.nx = cal.nxPerMs; ax.ny = cal.nyPerMs;
+                        ax.offsetAs = raduk::core::CentroidTracker::GUIDE_OFFSET_AS;
+                        ax.calAltDeg = cal.altDeg;
+                        ax.when = tNow;
+                        chaseRec.NoteAxes(ax);
+                    }
+                }
+                // Offered once per loss, never started by itself.
+                double tLast = 0;
+                if (chaseRec.Lost(tNow, &tLast) && chaseRun.offeredFor != tLast) {
+                    chaseRun.offeredFor = tLast;
+                    const auto L = raduk::core::AnalyseLoss(chaseRec.Samples(), chaseRec.Axes(), chaseRec.Frame());
+                    if (L.nearEdge) {
+                        Log("[CHASE] the planet left the frame: %s\n", L.Summary().c_str());
+                        slog.Mount("The planet left the frame (%s): LOCATE chases it", raduk::core::ChaseCauseName(L.cause));
+                        notifBar.NotifyWarn(L"The planet left the frame (" + raduk::core::ToWide(raduk::core::ChaseCauseName(L.cause))
+                                            + L"). Press LOCATE to chase it.");
+                    } else {
+                        // Gone from the middle of the frame: cloud, dew or focus, not motion. LOCATE
+                        // still looks there first if pressed.
+                        Log("[CHASE] the planet went from view %.0f px inside the frame, not out of it (cloud, dew or focus?): %s\n",
+                            L.edgePx, L.Summary().c_str());
+                    }
+                }
             }
+            if (locate.Active()) {
+                // 208.0: every frame watched while the mount moves, not only
+                // the looks.
+                if (freshAnalysis && locate.GetState() == LS::Moving)
+                    locate.OnMovingFrame(lastAnalysis.valid && lastAnalysis.centroidValid);
+                locate.Tick(tNow);
+                if (freshAnalysis && locate.Looking()) {
+                    const bool seen = lastAnalysis.valid && lastAnalysis.centroidValid;
+                    // Every detection attempt at a look, with why not.
+                    Log("[LOCATE] look frame: %s (SNR %.1f, peak %d%s)\n", seen ? "the planet" : "nothing",
+                        lastAnalysis.centroidSnr, (int)lastAnalysis.centroidPeak,
+                        lastAnalysis.centroidTooFaint ? ", too faint" : "");
+                    locate.OnLook(seen);
+                }
+            }
+            auto handToLock = [&]() {
+                // Hand to PLANET LOCK from the full frame; the owner's
+                // frame comes back once it has locked.
+                chaseRun.on = false;   // 208.0: the centring GoTo, if any, has gone
+                locateFrame.restoreOnLock = true;
+                notifBar.NotifyInfo(L"LOCATE: found it - handing to PLANET LOCK");
+                if (tracker.Stage() == AS::Off) doAcquireToggle();
+            };
             const LS st = locate.GetState();
             if (st != locateFrame.lastState) {
                 locateFrame.lastState = st;
+                if (st == LS::Looking && mount && mount->IsConnected()) {
+                    // 208.0: where each look really was.
+                    double ma = 0, mz = 0;
+                    const auto cur = locate.Cur();
+                    if (mount->GetAltAz(ma, mz))
+                        Log("[LOCATE] looking at %.2f, %.2f deg from the start: the hand control says alt %.3f az %.3f\n",
+                            cur.dx, cur.dy, ma, mz);
+                }
                 if (st == LS::Found) {
-                    // Hand to PLANET LOCK from the full frame; the owner's
-                    // frame comes back once it has locked.
-                    locateFrame.restoreOnLock = true;
-                    notifBar.NotifyInfo(L"LOCATE: found it - handing to PLANET LOCK");
-                    if (tracker.Stage() == raduk::core::AcquisitionStage::Off) doAcquireToggle();
+                    // Phase 208.0: off the middle of the frame, one GoTo
+                    // brings it to the middle first, by the session's last
+                    // lock calibration (2026-12-11: found 0.35 deg off at
+                    // the edge, then PLANET LOCK refused to calibrate there).
+                    bool centring = false;
+                    const auto& ax = chaseRec.Axes();
+                    if (lastAnalysis.valid && lastAnalysis.centroidValid && ax.valid) {
+                        const float dx = roiStartX + lastAnalysis.centroidX - cam.MaxWidth() * 0.5f;
+                        const float dy = roiStartY + lastAnalysis.centroidY - cam.MaxHeight() * 0.5f;
+                        double sx = 0, sy = 0;
+                        if ((std::fabs(dx) > 0.25f * cam.MaxWidth() * 0.5f || std::fabs(dy) > 0.25f * cam.MaxHeight() * 0.5f)
+                            && ax.PlanetOffset(dx, dy, (float)chaseRun.altDeg, sx, sy)) {
+                            const auto cur = locate.Cur();
+                            if (locate.moveTo(cur.dx + sx / 3600.0, cur.dy + sy / 3600.0)) {
+                                locateCentre.on = true; locateCentre.t0 = tNow; locateCentre.moved = false;
+                                centring = true;
+                                Log("[LOCATE] found at (%.0f, %.0f) px, off the middle: centring by %+.0f\", %+.0f\" before PLANET LOCK\n",
+                                    dx, dy, sx, sy);
+                            }
+                        }
+                    } else if (lastAnalysis.valid && lastAnalysis.centroidValid) {
+                        Log("[LOCATE] found; no lock calibration this session to centre it by, so PLANET LOCK starts where it is\n");
+                    }
+                    if (!centring) handToLock();
                 } else if (st == LS::NotFound || st == LS::Aborted) {
+                    chaseRun.on = false;
                     locateRestoreFrame("LOCATE ended");
                     notifBar.NotifyWarn(L"LOCATE: not found (" + raduk::core::ToWide(locate.Reason())
                                         + L")");
                 }
             }
+            if (locateCentre.on) {
+                // Settled 2 s after the centring GoTo, or 60 s at most.
+                const bool slewing = mount && mount->IsConnected() && mount->IsSlewing();
+                if (!slewing && !locateCentre.moved) { locateCentre.moved = true; locateCentre.t0 = tNow; }
+                if ((locateCentre.moved && tNow - locateCentre.t0 >= 2.0) || tNow - locateCentre.t0 >= 60.0) {
+                    locateCentre.on = false;
+                    handToLock();
+                }
+            }
             if (locateFrame.restoreOnLock) {
                 const auto stg = tracker.Stage();
-                if (stg == raduk::core::AcquisitionStage::Locked) {
+                if (stg == AS::Locked) {
                     locateFrame.restoreOnLock = false;
                     locateFrame.cx = roiStartX + roiWidth / 2;   // centred by the lock
                     locateFrame.cy = roiStartY + roiHeight / 2;
                     locateRestoreFrame("LOCATE locked");
-                } else if (stg == raduk::core::AcquisitionStage::Off) {
+                } else if (stg == AS::Off) {
                     locateFrame.restoreOnLock = false;          // lock refused or stopped
                     locateRestoreFrame("LOCATE lock ended");
                 }
@@ -14851,6 +15199,48 @@ static int RunApp(bool useEmulator) {
                         trackLearn.Took(ta, tz, nowS);
                         Log("[POINT] model: along the lock on %s, a point at alt %.1f az %.1f (%d from locks held tonight)\n",
                             lastGoTo.name.c_str(), ta, tz, trackLearn.Count());
+                    }
+                }
+            }
+            // Phase 208.1: the same held, centred lock measures where the hand
+            // control says it points against where the target is, every 30 s.
+            // The next GoTo (and LOCATE's centre) is aimed by it; a jump past
+            // 0.05 deg on the same part of the sky is a slip: ALIGN on a star.
+            {
+                static double lastOffS = -1e18;
+                const bool held = lastGoTo.valid && tracker.GuideErrArcsec() < 5.0f &&
+                                  tracker.Stage() == raduk::core::AcquisitionStage::Locked;
+                const double nowS = (double)std::time(nullptr);
+                if (held && nowS - lastOffS >= 30.0 && mount && mount->IsConnected() &&
+                    raduk::core::RigConfig::Get().SiteIsSet()) {
+                    lastOffS = nowS;
+                    double ra = lastGoTo.raH, dec = lastGoTo.decDeg, ta = 0, tz = 0, ma = 0, mz = 0;
+                    gotoPanel.LookupNow(lastGoTo.name, ra, dec);
+                    altAzTrueNow(ra, dec, ta, tz);
+                    if (ta > 0 && mount->GetAltAz(ma, mz)) {
+                        raduk::core::PointingOffsetSample ps;
+                        ps.t = nowS; ps.dAltDeg = ma - ta;
+                        ps.dAzDeg = raduk::core::PointingOffsetKeeper::Wrap180(mz - tz);
+                        ps.altDeg = ta; ps.azDeg = tz; ps.target = lastGoTo.name;
+                        double step = 0;
+                        raduk::core::PointingOffsetKeeper::Note note;
+                        { std::lock_guard<std::mutex> lk(ptOffsetMx); note = ptOffset.Add(ps, &step); }
+                        if (note == raduk::core::PointingOffsetKeeper::Note::First)
+                            Log("[OFFSET] %s: the hand control says alt %.3f az %.3f, the target is at alt %.3f az %.3f: "
+                                "%+.1f' alt, %+.1f' az (%.2f deg on the sky); the next GoTo is aimed by it\n",
+                                ps.target.c_str(), ma, mz, ta, tz, ps.dAltDeg * 60.0, ps.dAzDeg * 60.0, ps.OnSkyDeg());
+                        else if (note == raduk::core::PointingOffsetKeeper::Note::Stepped) {
+                            Log("[OFFSET] %s: the hand control's offset jumped %.2f deg since the last centred lock "
+                                "(now %+.1f' alt, %+.1f' az): the drive slipped; ALIGN on a star when you can\n",
+                                ps.target.c_str(), step, ps.dAltDeg * 60.0, ps.dAzDeg * 60.0);
+                            slog.Mount("Pointing offset jumped %.2f deg: ALIGN on a star", step);
+                            wchar_t wb[200];
+                            swprintf(wb, 200, L"The mount's pointing jumped %.2f deg since the last lock (the drive slipped). "
+                                              L"GoTos are corrected for it; ALIGN on a star when you can.", step);
+                            notifBar.NotifyWarn(wb);
+                        } else if (note == raduk::core::PointingOffsetKeeper::Note::Refused)
+                            Log("[OFFSET] %s: %.1f deg from where the hand control says it points: not the target, not kept\n",
+                                ps.target.c_str(), ps.OnSkyDeg());
                     }
                 }
             }
