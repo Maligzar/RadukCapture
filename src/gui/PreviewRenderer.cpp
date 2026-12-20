@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+#include <ctime>     // 207.0: the clock under the lanes
 #include <vector>
 #include <wincodec.h>   // WIC — PNG encoder
 #pragma comment(lib, "windowscodecs.lib")
@@ -239,8 +240,12 @@ void PreviewRenderer::CycleDebayer() {
 bool PreviewRenderer::HandleMouseDown(float x, float y) {
     if (!m_hasLastRect) return false;
 
-    // Start ROI drag if inside frame
-    if (HitTest(x, y, m_lastDestRect)) {
+    // Start ROI drag if inside frame -- and not in the dock (207.0b: a zoomed
+    // image can run under the band, where the clicks are the instruments').
+    const auto& dk = m_layout.dock;
+    const bool inDock = !dk.Empty() &&
+        HitTest(x, y, D2D1::RectF(m_lastPreviewX + dk.x, dk.y, m_lastPreviewX + dk.R(), dk.B()));
+    if (!inDock && HitTest(x, y, m_lastDestRect)) {
         m_dragState  = DragState::Dragging;
         m_dragStartX = x;
         m_dragStartY = y;
@@ -659,11 +664,14 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
                      && (int)frame->height == m_frameHeight
                      && (size_t)frame->width * frame->height * 3 <= m_rgbBufferSize);
 
-    float topMargin = 36.0f, bottomMargin = 30.0f;
-    float availW = pw, availH = ph - topMargin - bottomMargin;
-    float reticleCX = px + availW / 2.0f;
-    float reticleCY = topMargin + availH / 2.0f;
-    float reticleW  = availW, reticleH = availH;
+    // Phase 207.0: where the image and the instruments go this pass
+    // (core/ViewLayout.h). CalculateZoomedRect and DrawSidePanels read it.
+    DecideLayout(hasFrame, hasFrame ? (int)frame->width : 0, hasFrame ? (int)frame->height : 0, pw, ph);
+    m_carryFps = false;   // 207.0b: set again only if the dock's FRAMES line is drawn
+    if (!m_showOverlays) m_readoutReport = L"hidden";   // 207.0c
+    float reticleCX = px + m_layout.area.x + m_layout.area.w / 2.0f;
+    float reticleCY = m_layout.area.y + m_layout.area.h / 2.0f;
+    float reticleW  = m_layout.area.w, reticleH = m_layout.area.h;
 
     // Phases 27 & 28: calibrate into a scratch buffer, once, before
     // either debayer path reads the frame. frame->data is deliberately
@@ -1043,6 +1051,20 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
             m_renderTarget->DrawBitmap(m_bitmap, destRect, 1.0f,
                 D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
 
+        // Phase 207.0: the instrument band or column, a shade off the void
+        // with a hairline on its image side, so it reads as part of the
+        // window and not as more sky.
+        if (m_layout.mode != raduk::core::viewlayout::Mode::Overlay && m_panelBgBrush) {
+            const auto& d = m_layout.dock;
+            m_renderTarget->FillRectangle(D2D1::RectF(px + d.x, d.y, px + d.R(), d.B()), m_panelBgBrush);
+            if (m_dimBrush) {
+                if (m_layout.mode == raduk::core::viewlayout::Mode::DockBottom)
+                    m_renderTarget->DrawLine(D2D1::Point2F(px + d.x, d.y + 0.5f), D2D1::Point2F(px + d.R(), d.y + 0.5f), m_dimBrush, 0.75f);
+                else
+                    m_renderTarget->DrawLine(D2D1::Point2F(px + d.x + 0.5f, d.y), D2D1::Point2F(px + d.x + 0.5f, d.B()), m_dimBrush, 0.75f);
+            }
+        }
+
         // ── Frame control bar (outside clip — drawn after PopClip below) ──
         // Store destRect for bar drawing and hit testing
         m_lastDestRect = destRect;
@@ -1088,8 +1110,12 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
         DrawADCOverlay(pw, ph);
 
     // Quality bar graph — per-frame sharpness history (Phase 25a)
-    if (m_showOverlays && m_showQualityGraph && m_qualCount > 0)
-        DrawQualityGraph(px, pw, ph);
+    if (m_showOverlays && m_showQualityGraph && m_qualCount > 0) {
+        if (!m_layout.qual.Empty())   // 207.0: in the dock, under the histogram
+            DrawQualityGraphAt(px + m_layout.qual.x, m_layout.qual.y, m_layout.qual.w, m_layout.qual.h);
+        else if (m_layout.mode == raduk::core::viewlayout::Mode::Overlay)
+            DrawQualityGraph(px, pw, ph);
+    }
 
     // HUD — caption, zoom hint, mode labels, pixel readout and the
     // LIVE status line, all inside this one block.
@@ -1107,130 +1133,12 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
         // title, which already carries the version. Each figure once.
         (void)debayerTag;
 
-        swprintf(buf, 32, L"ZOOM: %s", ZoomLabel());
-        D2D1_RECT_F zoomRect = D2D1::RectF(px+pw-140, 6, px+pw-8, 24);
-        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-        m_renderTarget->DrawText(buf, (UINT32)wcslen(buf), m_hudFont, zoomRect,
-            m_zoom == ZoomMode::Fit ? m_dimBrush : m_accentBrush);
-
-        D2D1_RECT_F hintRect = D2D1::RectF(px+pw-140, 26, px+pw-8, 40);
-        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-        m_renderTarget->DrawText(L"scroll = zoom", 13, m_hudFont, hintRect, m_dimBrush);
-
-        if (m_showReticle) {
-            D2D1_RECT_F rRect = D2D1::RectF(px+pw-140, 42, px+pw-8, 56);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(L"[+] RETICLE ON", 14,
-                                      m_hudFont, rRect, m_reticleBrush);
-        }
-
-        // Clipping warning — shown whenever clip > 0, flash state indicates severity
-        if (m_showClip && m_clipPct > 0.05f && m_redBrush) {
-            wchar_t clipBuf[32];
-            swprintf(clipBuf, 32, L"CLIP %.1f%%", m_clipPct);
-            bool labelFlash = (m_clipFlash / 8) % 2 == 0;
-            ID2D1SolidColorBrush* clipBrush = labelFlash ? m_redBrush : m_amberBrush;
-            D2D1_RECT_F clipRect = D2D1::RectF(px+pw-140, 58, px+pw-8, 72);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(clipBuf, (UINT32)wcslen(clipBuf),
-                                     m_hudFont, clipRect, clipBrush);
-        }
-
-        // RGB Align HUD — shown when enabled
-        if (m_rgbAlignEnabled && m_amberBrush) {
-            wchar_t rgbBuf[32];
-            swprintf(rgbBuf, 32, L"RGB ALIGN  %+d px", m_rgbAlignShift);
-            D2D1_RECT_F rgbRect = D2D1::RectF(px+pw-160, 74, px+pw-8, 88);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(rgbBuf, (UINT32)wcslen(rgbBuf),
-                                     m_hudFont, rgbRect, m_amberBrush);
-        }
-
-        // Phase 140.3: any stretch changes what the eye sees and nothing
-        // that is recorded, and the view must say so, or a brightened dim
-        // planet reads as a well exposed one.
-        if (StretchActive() && m_amberBrush) {
-            const wchar_t* st = m_stretchAuto ? L"DISPLAY STRETCHED (AUTO)" : L"DISPLAY STRETCHED";
-            D2D1_RECT_F stRect = D2D1::RectF(px+pw-220, 106, px+pw-8, 120);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(st, (UINT32)wcslen(st), m_hudFont, stRect, m_amberBrush);
-        }
-
-        // FX mode HUD — shown when not Normal
-        if (m_displayFX != DisplayFX::Normal && m_amberBrush) {
-            const wchar_t* fxLbl = DisplayFXLabel();
-            D2D1_RECT_F fxRect = D2D1::RectF(px+pw-120, 90, px+pw-8, 104);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(fxLbl, (UINT32)wcslen(fxLbl),
-                                     m_hudFont, fxRect, m_amberBrush);
-        }
-
-        // Phase 74: quick-look stacker readout. Two numbers from the
-        // SAME metric over the same window, so they can be compared:
-        // the live frame and the aligned stack of the best recent ones.
-        // Gated on the stacker having actually been FED, not merely on a
-        // stack mode being selected. The stacker only runs in the Color
-        // debayer branch, so in RAW mode this used to sit there reading
-        // "LIVE 0.00 learning..." next to an FX label saying
-        // "STACK 10 BEST" while nothing was being stacked at all.
-        if (m_fxN > 0 && m_amberBrush &&
-            m_debayerMode == DebayerMode::Color) {
-            wchar_t qb[96];
-            if (m_ql.Learning()) {
-                swprintf(qb, 96, L"LIVE %.2f  learning...", m_qlLive);
-            } else {
-                swprintf(qb, 96, L"LIVE %.2f  STACK %.2f  (%d)  %ls",
-                         m_qlLive, m_qlStack, m_fxFilled, SharpenLabel());
-            }
-            D2D1_RECT_F qRect = D2D1::RectF(px+pw-220, 154, px+pw-8, 168);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(qb, (UINT32)wcslen(qb),
-                                     m_hudFont, qRect, m_amberBrush);
-            // Phase 185.1: the finest period the stack holds, against
-            // what the aperture can pass at all.
-            if (m_detail.valid && m_detail.finestPeriodArcsec > 0.0) {
-                wchar_t db[96];
-                if (m_detail.opticalLimitArcsec > 0.0)
-                    swprintf(db, 96, L"DETAIL %.2f\"  limit %.2f\"",
-                             m_detail.finestPeriodArcsec, m_detail.opticalLimitArcsec);
-                else
-                    swprintf(db, 96, L"DETAIL %.2f\"", m_detail.finestPeriodArcsec);
-                D2D1_RECT_F dRect = D2D1::RectF(px+pw-220, 170, px+pw-8, 184);
-                m_renderTarget->DrawText(db, (UINT32)wcslen(db),
-                                         m_hudFont, dRect, m_amberBrush);
-            }
-        }
-
-        // Phase 188.1: seeing in arcseconds, in whatever mode rig.ini
-        // names; independent of the stack modes.
-        if (!m_seeingText.empty() && m_amberBrush) {
-            D2D1_RECT_F sRect = D2D1::RectF(px+pw-220, 186, px+pw-8, 200);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(m_seeingText.c_str(), (UINT32)m_seeingText.size(),
-                                     m_hudFont, sRect, m_amberBrush);
-        }
-
-        // Phase 26: Night Vision HUD label
-        if (m_nightVision && m_redBrush) {
-            D2D1_RECT_F nvRect = D2D1::RectF(px+pw-120, 106, px+pw-8, 120);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(L"NIGHT VISION", 12, m_hudFont, nvRect, m_redBrush);
-        }
-
-        // Phase 38: Single-Channel HUD label
-        if (m_channelMode != ChannelMode::All && m_accentBrush) {
-            const wchar_t* chLbl = ChannelLabel();
-            D2D1_RECT_F chRect = D2D1::RectF(px+pw-120, 122, px+pw-8, 136);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(chLbl, (UINT32)wcslen(chLbl), m_hudFont, chRect, m_accentBrush);
-        }
-
-        // Phase 29: Ghost Frame HUD label
-        if (m_ghostEnabled && m_amberBrush) {
-            D2D1_RECT_F ghRect = D2D1::RectF(px+pw-120, 138, px+pw-8, 152);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(L"GHOST", 5, m_hudFont, ghRect, m_amberBrush);
-        }
+        // Phase 207.0c: the view's states and readouts, each in its home
+        // (docs/View-Layout-Contract.md): the states in the tool row beside
+        // the view buttons, the measurements in the band's info lines (or,
+        // with no band, down the right under the tool row). None floats at
+        // an edge of the image any more.
+        DrawViewReadouts(px, pw);
 
         // Pixel Value Readout (Phase 24), now carrying the absolute
         // coordinate as well when a solve can supply one (Phase 47b).
@@ -1254,20 +1162,60 @@ void PreviewRenderer::RenderFrame(const raduk::core::FrameSlot* frame,
         } else {
             swprintf(buf, 64, L"WAITING FOR FRAMES...");
         }
+        const size_t framesLen = wcslen(buf);   // the clickable part
+        // 207.0b, the owner: "we can move frames up. also can show FPS there
+        // as well as write speed when recording". In the dock the line says
+        // the rate and, while recording, what reaches the disk each second.
+        std::wstring dockTail;
+        m_carryFps = false;
+        if (!m_layout.frames.Empty() && hasFrame) {
+            wchar_t t[96];
+            swprintf(t, 96, L"   %.1f FPS", fps);
+            dockTail = t;
+            m_carryFps = true;
+            if (m_writeMBs >= 0.0) {
+                swprintf(t, 96, m_writeMBs < 10.0 ? L"   WRITE %.1f MB/s" : L"   WRITE %.0f MB/s", m_writeMBs);
+                dockTail += t;
+            }
+        }
         float statusY = ph - 24.0f;
+        float statusX = px + 8.0f, statusR = px + pw - 8.0f;
+        if (!m_layout.frames.Empty()) {   // 207.0: at the foot of the dock's left column
+            statusX = px + m_layout.frames.x;
+            statusY = m_layout.frames.y;
+            statusR = px + m_layout.frames.R();
+        }
         // Store rect for hit testing — user can click it to get reset popup
-        m_hudStatusRect = D2D1::RectF(px+8, statusY, px+300, statusY+18);
-        D2D1_RECT_F statusRect = D2D1::RectF(px+8, statusY, px+pw-8, statusY+18);
+        m_hudStatusRect = D2D1::RectF(statusX, statusY, statusX + 292.0f, statusY+18);
+        D2D1_RECT_F statusRect = D2D1::RectF(statusX, statusY, statusR, statusY+18);
         m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
         // Highlight the clickable portion (resolution text) slightly brighter
         ID2D1SolidColorBrush* statusBrush = hasFrame ? m_accentBrush : m_dimBrush;
         m_renderTarget->DrawText(buf, (UINT32)wcslen(buf), m_hudFont, statusRect,
             statusBrush);
+        if (!dockTail.empty()) {
+            // After the count, in the strip's own FPS colours: accent above
+            // 30, amber below; WRITE in the text colour. Clipped to the box.
+            if (m_dwriteFactory) {
+                IDWriteTextLayout* lay = nullptr;
+                if (SUCCEEDED(m_dwriteFactory->CreateTextLayout(buf, (UINT32)framesLen, m_hudFont, 600.0f, 18.0f, &lay)) && lay) {
+                    DWRITE_TEXT_METRICS tm{};
+                    lay->GetMetrics(&tm);
+                    lay->Release();
+                    const float x0 = statusX + tm.widthIncludingTrailingWhitespace;
+                    ID2D1SolidColorBrush* fb = fps > 30.0 ? m_accentBrush : m_amberBrush;
+                    if (!fb) fb = m_textBrush;
+                    m_renderTarget->DrawText(dockTail.c_str(), (UINT32)dockTail.size(), m_hudFont,
+                                             D2D1::RectF(x0, statusY, statusR, statusY + 18), fb,
+                                             D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                }
+            }
+        }
         // Subtle underline on the resolution hit area to hint it's clickable
         if (hasFrame && m_dimBrush) {
             m_renderTarget->DrawLine(
-                D2D1::Point2F(px+8, statusY+17),
-                D2D1::Point2F(px+8 + (float)wcslen(buf)*7.2f, statusY+17),
+                D2D1::Point2F(statusX, statusY+17),
+                D2D1::Point2F(statusX + (float)framesLen*7.2f, statusY+17),
                 m_dimBrush, 0.5f);
         }
     }
@@ -1374,6 +1322,10 @@ void PreviewRenderer::DrawSidePanels(const raduk::core::AnalysisResult& analysis
                                      bool analysisValid,
                                      int previewX, int previewWidth,
                                      int windowHeight, int statusBarHeight) {
+    // 207.0: reset before the early returns, so a panel hidden with U never
+    // leaves the strip thinking it still shows the readings (or a tip on it).
+    m_histRect = m_tempRect = D2D1::RectF(0, 0, 0, 0);   // 181.3b: none until drawn
+    m_carryFocus = m_carryTemps = false;                  // 207.0: none until drawn
     if (!m_renderTarget || !m_hudFont) return;
     if (!m_showOverlays) return;
 
@@ -1381,7 +1333,28 @@ void PreviewRenderer::DrawSidePanels(const raduk::core::AnalysisResult& analysis
     const float pw = (float)previewWidth;
     const float ph = (float)(windowHeight - statusBarHeight);
 
-    m_histRect = m_tempRect = D2D1::RectF(0, 0, 0, 0);   // 181.3b: none until drawn
+    // Phase 207.0: docked. The instruments have the band or column the
+    // image could not use, so none of them is drawn over it. The ADC box,
+    // when there is a corrector, keeps its corner, and the telemetry gives
+    // way to it.
+    if (m_layout.mode != raduk::core::viewlayout::Mode::Overlay) {
+        namespace vl = raduk::core::viewlayout;
+        const vl::Box& hb = m_layout.hist;
+        if (!hb.Empty()) {
+            DrawHistogramPanel(analysis, analysisValid, px + hb.x, hb.y, hb.w, hb.h);
+            m_histRect = D2D1::RectF(px + hb.x, hb.y, px + hb.R(), hb.B());
+        }
+        vl::Box tb = m_layout.tele;
+        const bool adcUp = m_showADC && m_mountAltDeg > 0.0 && raduk::core::RigConfig::Get().adcFitted;
+        if (adcUp) {
+            if (m_layout.mode == vl::Mode::DockBottom) tb.w -= 114.0f + 14.0f + vl::kGap;
+            else tb.h -= 56.0f + 14.0f + 30.0f + vl::kGap;
+        }
+        if (!tb.Empty())
+            DrawTelemetryPanel(px + tb.R(), tb.B(), tb.w, tb.y, /*grow*/ true);
+        return;
+    }
+
     const float PANEL_W = 268.0f;
     const float HIST_H  = 104.0f;
     const float TEMP_H  = 116.0f;
@@ -1505,9 +1478,16 @@ void PreviewRenderer::SetFocusHud(raduk::core::focushud::Readout r) {
             pw.keys[i].push_back({ widthOf(s.key + L" " + s.now), widthOf(s.key) });
         pw.range[i] = widthOf(lanes[i]->range);
     }
-    if (p.spanMs > 0) {
-        pw.spanText = raduk::core::focushud::SpanText(p.spanMs);
-        pw.span = widthOf(pw.spanText);
+    // 207.0: the clock under the lanes replaced "last 25 min"; one label's
+    // width, in its smaller font, spaces the ticks.
+    if (m_dwriteFactory && m_barFont) {
+        IDWriteTextLayout* lay = nullptr;
+        if (SUCCEEDED(m_dwriteFactory->CreateTextLayout(L"00:00", 5, m_barFont, 400.0f, 18.0f, &lay)) && lay) {
+            DWRITE_TEXT_METRICS tm{};
+            lay->GetMetrics(&tm);
+            lay->Release();
+            pw.clock = tm.widthIncludingTrailingWhitespace;
+        }
     }
     m_panelW = std::move(pw);
 }
@@ -1543,113 +1523,169 @@ struct Dasher {
 };
 }  // namespace
 
-void PreviewRenderer::DrawTelemetryPanel(float right, float bottom, float w, float topLimit) {
+void PreviewRenderer::DrawTelemetryPanel(float right, float bottom, float w, float topLimit, bool grow) {
     namespace fh = raduk::core::focushud;
     if (!m_renderTarget || !m_hudFont) return;
     const fh::Panel& p = m_focusHud.panel;
     const float PAD = 8.0f, ROW = 18.0f, KEYROW = 20.0f, GAP = 6.0f;
+    // 207.0b: the words' rows a little taller in a dock, and a full gap
+    // before the first plot: the owner saw the Mirror line's foot cut by
+    // the plot's frame.
+    const float TROW = grow ? 20.0f : ROW;
+    const float FIRSTGAP = grow ? GAP + 2.0f : GAP * 0.5f;
     const float x = right - w;
     const float lw = w - 2.0f * PAD;
 
     // Nothing collected yet: say so, in the old chart's place and size.
     if (!p.Any()) {
         const float h = ROW + 2.0f * PAD, bw = (std::min)(w, 268.0f);
-        FillPanelBg(right - bw, bottom - h, bw, h);
+        const float by = grow ? topLimit : bottom - h;   // 207.0: a dock reads from the top
+        FillPanelBg(grow ? x : right - bw, by, bw, h);
         if (m_dimBrush) {
             m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+            const float bx = grow ? x : right - bw;
             m_renderTarget->DrawText(L"TEMP  collecting...", 19, m_hudFont,
-                                     D2D1::RectF(right - bw + PAD, bottom - h + PAD, right - PAD, bottom - PAD),
+                                     D2D1::RectF(bx + PAD, by + PAD, bx + bw - PAD, by + h - PAD),
                                      m_dimBrush);
         }
-        m_tempRect = D2D1::RectF(right - bw, bottom - h, right, bottom);
+        m_tempRect = D2D1::RectF(grow ? x : right - bw, by, (grow ? x : right - bw) + bw, by + h);
         return;
     }
+
+    // Phase 207.0: a wide panel (a dock below the image) puts each lane's
+    // key in a column at its right, two readings to a row, instead of a row
+    // under it: the 20 a lane saved goes to the plots, and the plots keep
+    // their full width for the time axis. Narrow, the keys stay under.
+    const bool sideKeys = lw >= 640.0f;
+    const float KEYCOL = sideKeys ? 264.0f : 0.0f;          // the key column, with its gap (207.0b: FOCUS 153948 fits)
+    const float plotW = lw - KEYCOL;
+    const float laneKeyRow = sideKeys ? 0.0f : KEYROW;
+    // The clock under the lanes (207.0), in the frame bar's smaller font.
+    const bool haveAxis = p.t1Ms > p.t0Ms && m_barFont;
+    const float AXIS = haveAxis ? 16.0f : 0.0f;
 
     // What there is, in the order it is dropped when the corner is short:
     // the AIR lane first, then the text lines from the bottom up, then the
     // FOCUS lane. The TEMP lane, the old chart, goes last.
-    struct LaneSlot { const fh::Lane* lane; int idx; float plotH; bool on; };
+    struct LaneSlot { const fh::Lane* lane; int idx; float plotH; float minH; bool on; };
     LaneSlot lanes[3] = {
-        { &p.focus, 0, 56.0f, p.focus.Valid() },
-        { &p.temp,  1, 64.0f, p.temp.Valid()  },
-        { &p.air,   2, 40.0f, p.air.Valid()   },
+        { &p.focus, 0, 56.0f, sideKeys ? 36.0f : 56.0f, p.focus.Valid() },
+        { &p.temp,  1, 64.0f, sideKeys ? 50.0f : 30.0f, p.temp.Valid()  },
+        { &p.air,   2, 40.0f, sideKeys ? 34.0f : 40.0f, p.air.Valid()   },
     };
     size_t nLines = (m_panelW.lines.size() == p.lines.size()) ? p.lines.size() : 0;
-    // The time axis rides on the first line's row when there is room, else
-    // has its own row above the plots.
-    auto spanOwnRow = [&]() -> bool {
-        if (m_panelW.span <= 0.0f) return false;
-        if (nLines == 0) return true;
-        const float first = (std::min)(m_panelW.lines[0].first, m_panelW.lines[0].second);
-        return first + 16.0f + m_panelW.span > lw;
+    // 207.0: the text lines flow along a row when they fit side by side, as
+    // they do across a dock; otherwise one to a row as before.
+    const float FLOWGAP = 28.0f;
+    auto lineRows = [&](size_t n) -> int {
+        if (n == 0) return 0;
+        int rows = 1; float used = 0.0f;
+        for (size_t i = 0; i < n; ++i) {
+            const float tw = m_panelW.lines[i].first <= lw ? m_panelW.lines[i].first
+                                                           : (std::min)(lw, m_panelW.lines[i].second);
+            if (used > 0.0f && used + FLOWGAP + tw > lw) { ++rows; used = tw; }
+            else used += (used > 0.0f ? FLOWGAP : 0.0f) + tw;
+        }
+        return rows;
     };
     auto height = [&]() -> float {
-        float h = 2.0f * PAD + (float)nLines * ROW + (spanOwnRow() ? ROW : 0.0f);
+        float h = 2.0f * PAD + (float)lineRows(nLines) * TROW;
         bool any = false;
         for (const auto& l : lanes)
-            if (l.on) { h += (any ? GAP : (nLines || spanOwnRow() ? GAP * 0.5f : 0.0f)) + l.plotH + KEYROW; any = true; }
+            if (l.on) { h += (any ? GAP : (nLines ? FIRSTGAP : 0.0f)) + l.plotH + laneKeyRow; any = true; }
+        if (any) h += AXIS;
         return h;
     };
     const float avail = bottom - topLimit;
+    if (sideKeys) {
+        // Shrink the plots toward their least before dropping anything.
+        for (auto& l : lanes) if (l.on && height() > avail) l.plotH = (std::max)(l.minH, l.plotH - (height() - avail));
+    }
     if (lanes[2].on && height() > avail) lanes[2].on = false;
     while (nLines > 0 && height() > avail) --nLines;
     if (lanes[0].on && height() > avail) lanes[0].on = false;
     if (lanes[1].on && height() > avail) lanes[1].plotH = (std::max)(30.0f, lanes[1].plotH - (height() - avail));
     if (height() > avail) return;
+    // 207.0: in a dock the plots take the spare height, shared by each
+    // lane's own size, up to three times it.
+    if (grow) {
+        float base = 0.0f;
+        for (const auto& l : lanes) if (l.on) base += l.plotH;
+        const float spare = avail - height();
+        if (base > 0.0f && spare > 0.0f) {
+            const float k = (std::min)(3.0f, 1.0f + spare / base);
+            for (auto& l : lanes) if (l.on) l.plotH *= k;
+        }
+    }
 
-    const float h = height();
-    const float y0 = bottom - h;
+    const float h = grow ? avail : height();
+    const float y0 = grow ? topLimit : bottom - h;
     FillPanelBg(x, y0, w, h);
-    m_tempRect = D2D1::RectF(x, y0, right, bottom);
+    m_tempRect = D2D1::RectF(x, y0, right, y0 + h);
 
     ID2D1SolidColorBrush* dim = m_dimBrush ? m_dimBrush : m_textBrush;
     float y = y0 + PAD;
     const float lx = x + PAD;
 
     // The text lines, each in its tone; the short form when the long one
-    // does not fit.
+    // does not fit. 207.0: along one row while they fit.
     m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-    for (size_t i = 0; i < nLines; ++i) {
-        const fh::Line& l = p.lines[i];
-        ID2D1SolidColorBrush* br = m_textBrush;
-        switch (l.tone) {
-            case fh::Tone::Accent: br = m_accentBrush; break;
-            case fh::Tone::Warn:   br = m_amberBrush;  break;
-            case fh::Tone::Dim:    br = m_dimBrush;    break;
-            default: break;
+    {
+        float cx = lx;
+        for (size_t i = 0; i < nLines; ++i) {
+            const fh::Line& l = p.lines[i];
+            ID2D1SolidColorBrush* br = m_textBrush;
+            switch (l.tone) {
+                case fh::Tone::Accent: br = m_accentBrush; break;
+                case fh::Tone::Warn:   br = m_amberBrush;  break;
+                case fh::Tone::Dim:    br = m_dimBrush;    break;
+                default: break;
+            }
+            if (!br) br = m_textBrush;
+            const bool full = m_panelW.lines[i].first <= lw;
+            const std::wstring& t = full ? l.text : l.shortText;
+            const float tw = (std::min)(lw, full ? m_panelW.lines[i].first : m_panelW.lines[i].second);
+            if (cx > lx && cx + tw > lx + lw) { cx = lx; y += TROW; }
+            m_renderTarget->DrawText(t.c_str(), (UINT32)t.size(), m_hudFont,
+                                     D2D1::RectF(cx, y, lx + lw, y + TROW), br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            cx += tw + FLOWGAP;
         }
-        if (!br) br = m_textBrush;
-        float room = lw - ((i == 0 && !spanOwnRow() && m_panelW.span > 0.0f) ? m_panelW.span + 16.0f : 0.0f);
-        const std::wstring& t = m_panelW.lines[i].first <= room ? l.text : l.shortText;
-        m_renderTarget->DrawText(t.c_str(), (UINT32)t.size(), m_hudFont,
-                                 D2D1::RectF(lx, y, lx + room, y + ROW), br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
-        if (i == 0 && !spanOwnRow() && m_panelW.span > 0.0f) {
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-            m_renderTarget->DrawText(m_panelW.spanText.c_str(), (UINT32)m_panelW.spanText.size(), m_hudFont,
-                                     D2D1::RectF(lx, y, lx + lw, y + ROW), dim);
-            m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-        }
-        y += ROW;
+        if (nLines) y += TROW;
     }
-    if (spanOwnRow()) {
-        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-        m_renderTarget->DrawText(m_panelW.spanText.c_str(), (UINT32)m_panelW.spanText.size(), m_hudFont,
-                                 D2D1::RectF(lx, y, lx + lw, y + ROW), dim);
-        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
-        y += ROW;
+
+    // The clock's ticks, once for every lane (207.0). Local time, from the
+    // offset at the axis's newest end.
+    std::vector<fh::Tick> ticks;
+    if (haveAxis) {
+        const std::time_t tt = (std::time_t)(p.t1Ms / 1000);
+        std::tm lt{};
+        localtime_s(&lt, &tt);
+        const int offMin = (int)((_mkgmtime(&lt) - tt) / 60);   // east of UTC
+        const float labelW = (m_panelW.clock > 0.0f ? m_panelW.clock : 40.0f) + 26.0f;
+        ticks = fh::TimeTicks(p.t0Ms, p.t1Ms, offMin, (std::max)(1, (int)(plotW / labelW)));
     }
 
     // The lanes: a framed plot over a key row, the old chart's design.
     bool first = true;
+    float plotsTop = 0.0f, plotsBottom = 0.0f;
     for (const auto& slot : lanes) {
         if (!slot.on) continue;
-        y += first ? ((nLines || spanOwnRow()) ? GAP * 0.5f : 0.0f) : GAP;
+        y += first ? (nLines ? FIRSTGAP : 0.0f) : GAP;
+        if (first) plotsTop = y;
         first = false;
         const fh::Lane& lane = *slot.lane;
         const float py = y, ph = slot.plotH;
-        m_renderTarget->DrawRectangle(D2D1::RectF(lx, py, lx + lw, py + ph), dim, 0.5f);
-        auto X = [&](float f) { return lx + f * lw; };
+        m_renderTarget->DrawRectangle(D2D1::RectF(lx, py, lx + plotW, py + ph), dim, 0.5f);
+        auto X = [&](float f) { return lx + f * plotW; };
         auto Y = [&](float f) { return py + ph - 2.0f - f * (ph - 4.0f); };
+
+        // 207.0: a faint line at each clock tick, through every lane.
+        if (m_seriesBrush) {
+            m_seriesBrush->SetColor(Theme::NVf(D2D1::ColorF(1.0f, 1.0f, 1.0f, 0.07f)));
+            for (const auto& t : ticks)
+                m_renderTarget->DrawLine(D2D1::Point2F(X(t.x), py + 1.0f), D2D1::Point2F(X(t.x), py + ph - 1.0f),
+                                         m_seriesBrush, 1.0f);
+        }
 
         // The marks first, so the lines read over them: AF in the signal
         // colour, a run not trusted in amber, a keeper move dim.
@@ -1679,15 +1715,51 @@ void PreviewRenderer::DrawTelemetryPanel(float right, float bottom, float w, flo
                 if (have) d.Line(m_renderTarget, prev, pt, m_seriesBrush, s.width);
                 prev = pt; have = true;
             }
+            // 207.0: where each line is now, a dot at its end.
+            if (have) m_renderTarget->FillEllipse(D2D1::Ellipse(prev, 2.6f, 2.6f), m_seriesBrush);
         }
 
-        // The key row: the range dim at the left; each line's key and its
-        // reading in that line's own colour at the right. Without the
-        // readings if they do not fit, without the range after that.
-        const float ky = py + ph + 1.0f;
+        // The key: the range dim, and each line's key and reading in that
+        // line's own colour. Under the plot: the range at the left, the
+        // keys at the right, without the readings if they do not fit,
+        // without the range after that. Beside it (207.0): the range on the
+        // first row of the column, the keys two to a row under it.
         const auto& kw = m_panelW.keys[slot.idx];
-        const float SEP = 14.0f;
-        if (kw.size() == lane.series.size()) {
+        bool shownNow = false;
+        if (kw.size() == lane.series.size() && sideKeys) {
+            const float kx0 = lx + plotW + 12.0f, colW = (KEYCOL - 12.0f) / 2.0f;
+            const float KR = 16.0f;
+            const int rows = 1 + (int)((lane.series.size() + 1) / 2);
+            const float ky0 = py + (std::max)(0.0f, (ph - rows * KR) * 0.5f);
+            // 207.0b: the lane's name heads its range here, beside the plot,
+            // not in the plot's corner where a new night's lines start (the
+            // owner's screenshot: "TEMP" over the traces). The FOCUS lane's
+            // first key already says FOCUS.
+            const std::wstring head = (lane.name != L"FOCUS" && !lane.name.empty())
+                                    ? lane.name + L"  " + lane.range : lane.range;
+            if (!head.empty())
+                m_renderTarget->DrawText(head.c_str(), (UINT32)head.size(), m_hudFont,
+                                         D2D1::RectF(kx0, ky0, kx0 + KEYCOL, ky0 + ROW), dim, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            shownNow = true;
+            for (size_t i = 0; i < lane.series.size(); ++i) {
+                const fh::Series& s = lane.series[i];
+                const bool withNow = kw[i].first <= colW - 6.0f;
+                if (!withNow) shownNow = false;
+                const std::wstring t = withNow ? s.key + L" " + s.now : s.key;
+                const float kx = kx0 + (float)(i % 2) * colW, ky = ky0 + KR * (float)(1 + i / 2);
+                if (ky + KR > py + ph + 2.0f) { shownNow = false; continue; }
+                if (m_seriesBrush) {
+                    m_seriesBrush->SetColor(Theme::NVf(D2D1::ColorF(((s.rgb >> 16) & 0xFF) / 255.0f,
+                                                                    ((s.rgb >> 8) & 0xFF) / 255.0f,
+                                                                    (s.rgb & 0xFF) / 255.0f, 1.0f)));
+                    m_renderTarget->DrawText(t.c_str(), (UINT32)t.size(), m_hudFont,
+                                             D2D1::RectF(kx, ky, kx + colW, ky + ROW), m_seriesBrush,
+                                             D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                }
+            }
+        } else if (kw.size() == lane.series.size()) {
+            const float ky = py + ph + 1.0f;
+            const float SEP = 14.0f;
             auto total = [&](bool withNow) {
                 float t = 0.0f;
                 for (size_t i = 0; i < kw.size(); ++i) t += (withNow ? kw[i].first : kw[i].second) + (i ? SEP : 0.0f);
@@ -1697,6 +1769,7 @@ void PreviewRenderer::DrawTelemetryPanel(float right, float bottom, float w, flo
             bool withNow = true, withRange = rangeW > 0.0f;
             if (total(true) + (withRange ? rangeW + SEP : 0.0f) > lw) withNow = false;
             if (total(withNow) + (withRange ? rangeW + SEP : 0.0f) > lw) withRange = false;
+            shownNow = withNow;
             if (withRange) {
                 m_renderTarget->DrawText(lane.range.c_str(), (UINT32)lane.range.size(), m_hudFont,
                                          D2D1::RectF(lx, ky, lx + rangeW + 4.0f, ky + ROW), dim);
@@ -1717,8 +1790,205 @@ void PreviewRenderer::DrawTelemetryPanel(float right, float bottom, float w, flo
                 kx += tw + SEP;
             }
         }
-        y = py + ph + KEYROW;
+        // 207.0: the status strip leaves out what this panel showed with its
+        // reading: the focuser's position (FOCUS lane), and the camera and
+        // focuser temperatures (TEMP lane).
+        if (shownNow) {
+            for (const auto& s : lane.series) {
+                if (slot.idx == 0 && s.key == L"FOCUS") m_carryFocus = true;
+            }
+            if (slot.idx == 1) {
+                bool foc = false, cam = false;
+                for (const auto& s : lane.series) { foc |= s.key == L"FOC"; cam |= s.key == L"CAM"; }
+                // Both, or the one the strip would show: CAM always, FOC with a focuser.
+                m_carryTemps = cam && (foc || !p.focus.Valid());
+            }
+        }
+        plotsBottom = py + ph;
+        y = py + ph + laneKeyRow;
     }
+
+    // 207.0: the clock under the lanes. Each tick's time centred under its
+    // line, none so near the right end that it meets "now".
+    if (haveAxis && plotsBottom > plotsTop) {
+        const float ay = sideKeys ? plotsBottom + 1.0f : y + 1.0f;
+        m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+        const float half = (m_panelW.clock > 0.0f ? m_panelW.clock : 40.0f) * 0.5f + 2.0f;
+        for (const auto& t : ticks) {
+            const float tx = lx + t.x * plotW;
+            if (tx + half > lx + plotW - 34.0f || tx - half < lx) continue;
+            m_renderTarget->DrawLine(D2D1::Point2F(tx, ay - 1.0f), D2D1::Point2F(tx, ay + 3.0f), dim, 1.0f);
+            m_renderTarget->DrawText(t.label.c_str(), (UINT32)t.label.size(), m_barFont,
+                                     D2D1::RectF(tx - half, ay + 1.0f, tx + half, ay + AXIS), dim);
+        }
+        m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+        ID2D1SolidColorBrush* nowBr = m_accentBrush ? m_accentBrush : dim;
+        m_renderTarget->DrawText(L"now", 3, m_barFont,
+                                 D2D1::RectF(lx + plotW - 60.0f, ay + 1.0f, lx + plotW, ay + AXIS), nowBr);
+        m_barFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+    }
+}
+
+// ── Phase 207.0c: the view's states and readouts, each in its home ──────
+//
+// The owner, 2026-12-19: "be intent driven with the redesign. We have lots of
+// other features that overlap into the UI. Clip. Ghost. the Reticle." The
+// contract is docs/View-Layout-Contract.md. Here:
+//
+//   - a view state with a button of its own (RETICLE, GHOST, CLIP's on/off,
+//     COLOR) is said by the button's lit state, so no text repeats it;
+//   - every other view state (zoom, the clipped share, night vision, one
+//     channel, RGB ALIGN, a stretch, a display FX) is a chip in the tool row,
+//     right of the view buttons, right-aligned to the image area;
+//   - the measurements (SEEING, DETAIL, LIVE/STACK) are the band's info lines
+//     under FRAMES, or, with no band, a column at the right under the tool row.
+//
+// Widths are measured (and cached), never guessed, so the report can say
+// whether everything fit; a chip that does not fit at its full form takes
+// its short form, and only then is one left out, which the report names.
+float PreviewRenderer::TextW(IDWriteTextFormat* f, const std::wstring& t) {
+    if (t.empty() || !f) return 0.0f;
+    std::wstring key = (f == m_barFont ? L"b|" : L"h|") + t;
+    auto it = m_widthCache.find(key);
+    if (it != m_widthCache.end()) return it->second;
+    float w = (float)t.size() * (f == m_barFont ? 7.3f : 9.1f);
+    if (m_dwriteFactory) {
+        IDWriteTextLayout* lay = nullptr;
+        if (SUCCEEDED(m_dwriteFactory->CreateTextLayout(t.c_str(), (UINT32)t.size(), f, 4000.0f, 20.0f, &lay)) && lay) {
+            DWRITE_TEXT_METRICS tm{};
+            lay->GetMetrics(&tm);
+            lay->Release();
+            w = tm.widthIncludingTrailingWhitespace;
+        }
+    }
+    if (m_widthCache.size() > 512) m_widthCache.clear();
+    m_widthCache.emplace(std::move(key), w);
+    return w;
+}
+
+void PreviewRenderer::DrawViewReadouts(float px, float pw) {
+    namespace vl = raduk::core::viewlayout;
+    struct Item { std::wstring text, shortText; ID2D1SolidColorBrush* br; };
+    std::vector<Item> chips, measures;
+    wchar_t b[128];
+
+    // The states, in the order they give way (the first is kept longest).
+    swprintf(b, 128, L"ZOOM %s", ZoomLabel());
+    chips.push_back({ b, ZoomLabel(), m_zoom == ZoomMode::Fit ? m_dimBrush : m_accentBrush });
+    if (m_showClip && m_clipPct > 0.05f && m_redBrush) {
+        swprintf(b, 128, L"CLIP %.1f%%", m_clipPct);
+        const bool flash = (m_clipFlash / 8) % 2 == 0;
+        chips.push_back({ b, b, flash ? m_redBrush : m_amberBrush });
+    }
+    if (m_nightVision && m_redBrush) chips.push_back({ L"NIGHT VISION", L"NIGHT", m_redBrush });
+    if (m_channelMode != ChannelMode::All && m_accentBrush) chips.push_back({ ChannelLabel(), ChannelLabel(), m_accentBrush });
+    if (m_rgbAlignEnabled && m_amberBrush) {
+        swprintf(b, 128, L"RGB ALIGN %+d px", m_rgbAlignShift);
+        std::wstring full = b;
+        swprintf(b, 128, L"RGB %+d", m_rgbAlignShift);
+        chips.push_back({ full, b, m_amberBrush });
+    }
+    // Phase 140.3: any stretch changes what the eye sees and nothing that is
+    // recorded, and the view must say so.
+    if (StretchActive() && m_amberBrush)
+        chips.push_back({ m_stretchAuto ? L"DISPLAY STRETCHED (AUTO)" : L"DISPLAY STRETCHED",
+                          m_stretchAuto ? L"STRETCH AUTO" : L"STRETCH", m_amberBrush });
+    if (m_displayFX != DisplayFX::Normal && m_amberBrush) chips.push_back({ DisplayFXLabel(), DisplayFXLabel(), m_amberBrush });
+
+    // The measurements.
+    if (!m_seeingText.empty() && m_amberBrush)   // phase 188.1
+        measures.push_back({ m_seeingText, m_seeingText, m_amberBrush });
+    // Phase 74: the stacker's readout, gated on it having been fed (only the
+    // Color debayer branch feeds it).
+    if (m_fxN > 0 && m_amberBrush && m_debayerMode == DebayerMode::Color) {
+        if (m_ql.Learning()) swprintf(b, 128, L"LIVE %.2f  learning...", m_qlLive);
+        else swprintf(b, 128, L"LIVE %.2f  STACK %.2f  (%d)  %ls", m_qlLive, m_qlStack, m_fxFilled, SharpenLabel());
+        measures.push_back({ b, b, m_amberBrush });
+        // Phase 185.1: the finest period the stack holds, against the aperture.
+        if (m_detail.valid && m_detail.finestPeriodArcsec > 0.0) {
+            if (m_detail.opticalLimitArcsec > 0.0)
+                swprintf(b, 128, L"DETAIL %.2f\"  limit %.2f\"", m_detail.finestPeriodArcsec, m_detail.opticalLimitArcsec);
+            else
+                swprintf(b, 128, L"DETAIL %.2f\"", m_detail.finestPeriodArcsec);
+            measures.push_back({ b, b, m_amberBrush });
+        }
+    }
+
+    // ── The chips, in the tool row ──
+    const vl::Box& tr = m_layout.toolRow;
+    IDWriteTextFormat* cf = m_hudFont;
+    const float CG = 18.0f;   // between two chips
+    const float avail = tr.w;
+    auto total = [&](bool shortForms, size_t n) {
+        float t = 0.0f;
+        for (size_t i = 0; i < n; ++i) t += TextW(cf, shortForms ? chips[i].shortText : chips[i].text) + (i ? CG : 0.0f);
+        return t;
+    };
+    size_t nChips = chips.size();
+    bool shortForms = total(false, nChips) > avail;
+    while (nChips > 0 && total(shortForms, nChips) > avail) --nChips;
+    std::wstring chipReport;
+    {
+        float x = px + tr.R();
+        cf->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        cf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        for (size_t i = 0; i < nChips; ++i) {
+            const std::wstring& t = shortForms ? chips[i].shortText : chips[i].text;
+            const float w = TextW(cf, t);
+            x -= w;
+            if (chips[i].br)
+                m_renderTarget->DrawText(t.c_str(), (UINT32)t.size(), cf,
+                                         D2D1::RectF(x, tr.y + 7.0f, x + w + 2.0f, tr.y + 27.0f), chips[i].br);
+            x -= CG;
+        }
+        cf->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+    }
+    swprintf(b, 128, L"%zu chips%s", chips.size(), shortForms ? L" (short)" : L"");
+    chipReport = b;
+    if (nChips < chips.size()) { swprintf(b, 128, L", %zu left out", chips.size() - nChips); chipReport += b; }
+
+    // ── The measurements, in the band's info lines or down the right ──
+    std::wstring measReport;
+    size_t placed = 0;
+    if (!m_layout.info.Empty()) {
+        IDWriteTextFormat* mf = m_barFont ? m_barFont : m_hudFont;
+        const vl::Box& ib = m_layout.info;
+        const float RH = 16.0f, MG = 16.0f;
+        const int rows = (std::max)(1, (int)(ib.h / RH));
+        int row = 0; float x = px + ib.x;
+        mf->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        mf->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+        for (const auto& m : measures) {
+            const float w = TextW(mf, m.text);
+            if (x > px + ib.x && x + w > px + ib.R()) { ++row; x = px + ib.x; }
+            if (row >= rows || w > ib.w) break;
+            const float y = ib.y + row * RH;
+            m_renderTarget->DrawText(m.text.c_str(), (UINT32)m.text.size(), mf,
+                                     D2D1::RectF(x, y, x + w + 2.0f, y + RH), m.br);
+            x += w + MG;
+            ++placed;
+        }
+        mf->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+    } else if (m_layout.mode == vl::Mode::Overlay) {
+        // No band (a preview too small for one): down the right, under the
+        // tool row, one a line, as the labels were.
+        float y = m_layout.toolRow.B() + 4.0f;
+        m_hudFont->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+        for (const auto& m : measures) {
+            m_renderTarget->DrawText(m.text.c_str(), (UINT32)m.text.size(), m_hudFont,
+                                     D2D1::RectF(px, y, px + pw - 8.0f, y + 18.0f), m.br);
+            y += 16.0f;
+            ++placed;
+        }
+        m_hudFont->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+        m_hudFont->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+    }
+    swprintf(b, 128, L"%zu readouts", measures.size());
+    measReport = b;
+    if (placed < measures.size()) { swprintf(b, 128, L", %zu left out", measures.size() - placed); measReport += b; }
+    const bool fits = nChips == chips.size() && placed == measures.size();
+    m_readoutReport = chipReport + L", " + measReport + (fits ? L", fits" : L", DOES NOT FIT");
 }
 
 // ── Phase 47b: how old is the solution, and which way is which ──
@@ -1769,8 +2039,10 @@ void PreviewRenderer::DrawDirectionRose(float px, float pw, float ph) {
 
     const float R    = 26.0f;            // arrow length
     const float BOX  = R * 2.0f + 22.0f;
-    const float left = px + 8.0f;
-    const float top  = 32.0f;
+    // 207.0c: an image-space mark, so in the image area's top-left corner,
+    // under the tool row (the view buttons sat on it at 32).
+    const float left = px + m_layout.area.x + 8.0f;
+    const float top  = m_layout.toolRow.B() + 4.0f;
     // The title reserves the right 200px of this strip; the rose needs
     // its box clear of that. The warning beside it needs more, and is
     // gated on its own below rather than suppressing the whole rose.
@@ -2017,6 +2289,31 @@ void PreviewRenderer::DrawQualityGraph(float px, float pw, float ph) {
     // No gridlines: across a 48px strip they would be noise.
     sharpness::Draw(m_renderTarget, m_hudFont, br, flat, n,
                     gx, gy, GRAPH_W + LABEL_W, GRAPH_H,
+                    LABEL_W, BAR_W, GAP, /*gridlines*/ false,
+                    m_starFigure, m_focusFigure);
+}
+
+// Phase 207.0: the same graph in a dock's box, on a panel like the
+// histogram's rather than the translucent backing it needs over the image.
+void PreviewRenderer::DrawQualityGraphAt(float gx, float gy, float w, float h) {
+    if (!m_renderTarget || w <= 0.0f || h <= 0.0f) return;
+    FillPanelBg(gx, gy, w, h);
+    const float LABEL_W = 84.0f, BAR_W = 1.5f, GAP = 0.5f, PAD = 4.0f;
+    float flat[QUAL_HISTORY];
+    const int n = m_qualCount;
+    for (int i = 0; i < n; i++)
+        flat[i] = m_qualHistory[(m_qualHead - n + i + QUAL_HISTORY) % QUAL_HISTORY];
+    sharpness::Brushes br;
+    br.green = m_greenBrush;
+    br.amber = m_amberBrush;
+    br.red   = m_redBrush;
+    br.dim   = m_dimBrush;
+    // 207.0b: the labels in the frame bar's 12 px font when the box is
+    // short of four 15 px rows (the star figure's HFD is the fourth), so
+    // they stay inside it; the owner saw RUN AF run out of the box.
+    IDWriteTextFormat* lf = (m_barFont && h - 2.0f * PAD < 4.0f * 15.0f * 1.3f) ? m_barFont : m_hudFont;
+    sharpness::Draw(m_renderTarget, lf, br, flat, n,
+                    gx + PAD, gy + PAD, w - 2.0f * PAD, h - 2.0f * PAD,
                     LABEL_W, BAR_W, GAP, /*gridlines*/ false,
                     m_starFigure, m_focusFigure);
 }
@@ -2427,12 +2724,43 @@ void PreviewRenderer::DrawADCOverlay(float previewW, float previewH) {
 
 // ── CalculateZoomedRect ───────────────────────────────────────
 
+// Phase 207.0: the margins (8 and 8, were 36 and 30) and the centre come
+// from this pass's layout: FIT is the layout's image box, and a zoom is
+// centred in the area the layout gives the image.
+void PreviewRenderer::DecideLayout(bool hasFrame, int frameW, int frameH, float pw, float ph) {
+    namespace vl = raduk::core::viewlayout;
+    vl::Input in;
+    in.pw = pw; in.ph = ph;
+    in.fit = m_zoom == ZoomMode::Fit;
+    in.overlays = m_showOverlays;
+    in.prefer = m_layout.mode;   // 207.0b: hold the dock through an ROI change
+    m_layoutPW = pw; m_layoutPH = ph;
+    if (hasFrame && frameW > 0 && frameH > 0) {
+        in.frameW = (float)frameW; in.frameH = (float)frameH;   // 207.0b
+        in.holdW = (float)m_viewHoldW; in.holdH = (float)m_viewHoldH;
+        const vl::Box a = vl::FitArea(pw, ph);
+        if (m_viewHoldW > 0 && m_viewHoldH > 0) {
+            // 2026-11-24: FIT as it was for the frame before the widen.
+            const float sc = (std::min)(a.w / (float)m_viewHoldW, a.h / (float)m_viewHoldH);
+            in.fitW = (float)frameW * sc; in.fitH = (float)frameH * sc;
+        } else {
+            vl::FitSize((float)frameW, (float)frameH, a.w, a.h, in.fitW, in.fitH);
+        }
+    }
+    m_layout = vl::Decide(in);
+}
+
 D2D1_RECT_F PreviewRenderer::CalculateZoomedRect(int frameW, int frameH,
                                                    int previewX, int previewW, int previewH) {
-    float topM=36.0f, botM=30.0f;
-    float availW=(float)previewW, availH=(float)previewH-topM-botM;
-    float cx=(float)previewX+availW/2.0f, cy=topM+availH/2.0f;
+    (void)previewW; (void)previewH;
+    const auto& A = m_layout.area;
+    float availW=A.w, availH=A.h;
+    float cx=(float)previewX+A.x+availW/2.0f, cy=A.y+availH/2.0f;
     float destW, destH;
+    if (m_zoom == ZoomMode::Fit && !m_layout.image.Empty()) {
+        const auto& I = m_layout.image;
+        return D2D1::RectF((float)previewX + I.x, I.y, (float)previewX + I.R(), I.B());
+    }
     switch (m_zoom) {
         case ZoomMode::One:  destW=(float)frameW;      destH=(float)frameH;      break;
         case ZoomMode::Two:  destW=(float)frameW*2.0f; destH=(float)frameH*2.0f; break;

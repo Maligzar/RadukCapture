@@ -12949,6 +12949,50 @@ static int RunApp(bool useEmulator) {
                 reportDialog.ScenarioSend(raduk::core::ToWide(a.arg.substr(12)));
                 break;
             }
+            // Phase 207.0: the main window at a given size, so the tour can
+            // photograph the main view's layout at the common screens.
+            // "WINDOW:SIZE 1920x1080" (the outer size, as a screen would hold it).
+            if (a.arg.rfind("WINDOW:SIZE ", 0) == 0) {
+                int ww = 0, wh = 0;
+                if (sscanf_s(a.arg.c_str() + 12, "%dx%d", &ww, &wh) != 2 || ww < 800 || wh < 560) {
+                    g_scenario->ActionFailed("WINDOW:SIZE wants WIDTHxHEIGHT, at least 800x560");
+                    break;
+                }
+                raduk::gui::Window::s_allowOversize = true;   // the runner's desktop may be smaller
+                ShowWindow(window.Handle(), SW_RESTORE);
+                SetWindowPos(window.Handle(), nullptr, 0, 0, ww, wh, SWP_NOZORDER | SWP_NOACTIVATE);
+                RECT wr{};
+                GetWindowRect(window.Handle(), &wr);
+                Log("[SCENARIO] window %ldx%ld (asked %dx%d)\n", wr.right - wr.left, wr.bottom - wr.top, ww, wh);
+                break;
+            }
+            // 207.0c: "VIEW:SIZE 1262x1000" sizes the main window so the preview
+            // itself is that many DIPs (the owner's screenshots are the preview;
+            // his panel is not beside it, while a runner's is).
+            if (a.arg.rfind("VIEW:SIZE ", 0) == 0) {
+                int vw = 0, vh = 0;
+                if (sscanf_s(a.arg.c_str() + 10, "%dx%d", &vw, &vh) != 2 || vw < 300 || vh < 300 ||
+                    !window.PreviewHandle()) {
+                    g_scenario->ActionFailed("VIEW:SIZE wants WIDTHxHEIGHT, at least 300x300");
+                    break;
+                }
+                raduk::gui::Window::s_allowOversize = true;
+                ShowWindow(window.Handle(), SW_RESTORE);
+                const float dpi = window.DpiScale();
+                // Twice: the panel and strips settle after the first resize.
+                for (int pass = 0; pass < 2; ++pass) {
+                    RECT wr{}, pr{};
+                    GetWindowRect(window.Handle(), &wr);
+                    GetClientRect(window.PreviewHandle(), &pr);
+                    const int ww = (wr.right - wr.left) + (int)(vw * dpi) - pr.right;
+                    const int wh = (wr.bottom - wr.top) + (int)(vh * dpi) - pr.bottom;
+                    SetWindowPos(window.Handle(), nullptr, 0, 0, ww, wh, SWP_NOZORDER | SWP_NOACTIVATE);
+                }
+                RECT pr{};
+                GetClientRect(window.PreviewHandle(), &pr);
+                Log("[SCENARIO] preview %dx%d (asked %dx%d)\n", (int)(pr.right / dpi), (int)(pr.bottom / dpi), vw, vh);
+                break;
+            }
             if (a.arg == "SKYRUN:SHOW") { skyRunWindow.Show(); break; }
             if (a.arg == "COLLIMATE:SHOW") {                                     // phase 187.1
                 collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
@@ -14343,11 +14387,30 @@ static int RunApp(bool useEmulator) {
         int   previewH  = (int)(pvRect.bottom / dpiScale);
         // statusBar height in DIPs
         int   stDIPs    = (int)(statusH / dpiScale);
+        // Phase 207.0b: lay out in the part of the preview the screen shows.
+        // The owner's window reached past the bottom and right of his screen
+        // (2026-12-19: FRAMES cut in half, the right-hand labels and the
+        // strip's [Venus] cut at the same edge), so the dock and labels went
+        // where nobody could see them. Off for a scenario that sizes the
+        // window past the screen on purpose (the UI tour).
+        int visClipW = 0, visClipH = 0;
+        if (window.PreviewHandle() && !raduk::gui::Window::s_allowOversize) {
+            RECT sr{};
+            GetWindowRect(window.PreviewHandle(), &sr);
+            MONITORINFO mi{}; mi.cbSize = sizeof(mi);
+            if (GetMonitorInfoW(MonitorFromWindow(window.PreviewHandle(), MONITOR_DEFAULTTONEAREST), &mi)) {
+                const LONG visR = (std::min)(sr.right, mi.rcWork.right), visB = (std::min)(sr.bottom, mi.rcWork.bottom);
+                if (visR > sr.left + 100 && visR < sr.right) visClipW = (int)((sr.right - visR) / dpiScale);
+                if (visB > sr.top + 100 && visB < sr.bottom) visClipH = (int)((sr.bottom - visB) / dpiScale);
+            }
+        }
+        previewW -= visClipW;
+        previewH -= visClipH;
         if (previewW < 100) previewW = 100;
         if (previewH < 100) previewH = 100;
 
         // windowHeight = full child height; statusBarHeight drawn at bottom
-        int windowH = previewW > 0 ? (int)(pvRect.bottom / dpiScale) : previewH + stDIPs;
+        int windowH = previewW > 0 ? (int)(pvRect.bottom / dpiScale) - visClipH : previewH + stDIPs;
 
         // ── Phase 93: where the render pass actually goes ─────
         //
@@ -14392,6 +14455,32 @@ static int RunApp(bool useEmulator) {
         // histogram shows its channels greyed rather than disappearing.
         preview.DrawSidePanels(lastAnalysis, lastAnalysis.valid,
                                0, previewW, windowH, stDIPs);
+        // Phase 207.0: one home for each reading. The strip leaves out the
+        // focuser's position and the temperatures while the panel shows them.
+        {
+            bool carryFocus = false, carryTemps = false;
+            preview.PanelCarries(carryFocus, carryTemps);
+            statusBar.SetPanelCarries(carryFocus, carryTemps);
+            statusBar.SetDockCarriesFps(preview.DockCarriesFps());   // 207.0b
+            // The layout in the log when it changes (and the tour's evidence).
+            static std::string lastMode;
+            const std::string mode = std::string(preview.LayoutModeName()) + " " +
+                                     std::to_string(previewW) + "x" + std::to_string(previewH) +
+                                     (preview.LayoutInside() ? " inside" : " clipped") +
+                                     (visClipW || visClipH ? " (screen edge " + std::to_string(visClipW) + "x" +
+                                                             std::to_string(visClipH) + " off)" : "");
+            if (mode != lastMode) {
+                lastMode = mode;
+                Log("[VIEW] layout %s\n", mode.c_str());
+            }
+            // 207.0c: whether every view state and measurement found its home
+            // ("3 chips, 2 readouts, fits"), when that changes.
+            static std::wstring lastReadouts;
+            if (preview.ReadoutReport() != lastReadouts) {
+                lastReadouts = preview.ReadoutReport();
+                Log("[VIEW] readouts %ls\n", lastReadouts.c_str());
+            }
+        }
         histWindow.Update(lastAnalysis);
         if (lastAnalysis.valid) sharpWindow.Push(lastAnalysis.sharpnessPct);
 
@@ -14550,6 +14639,9 @@ static int RunApp(bool useEmulator) {
                     const long long dBytes  = delta((long long)capturer.BytesWritten(), lastBytes);
                     if (rec) usbBurst.AddSecond(dDrops, dBytes);
                     else     usbBurst.Reset();
+                    // 207.0b: what reached the disk in that second, for the
+                    // dock's FRAMES line while recording (-1: not recording).
+                    preview.SetWriteRate(rec ? (double)dBytes / 1.0e6 : -1.0);
                     usbMinute.push_back({ dFrames, dDrops, dErrs });
                     while (usbMinute.size() > 60) usbMinute.pop_front();
 

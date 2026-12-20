@@ -1096,6 +1096,7 @@ LRESULT Window::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             AdjustWindowRect(&frame, GetWindowLong(m_hwnd, GWL_STYLE), FALSE);
             mmi->ptMinTrackSize.x = frame.right  - frame.left;
             mmi->ptMinTrackSize.y = frame.bottom - frame.top;
+            if (s_allowOversize) { mmi->ptMaxTrackSize.x = 4096; mmi->ptMaxTrackSize.y = 4096; }   // 207.0
             return 0;
         }
 

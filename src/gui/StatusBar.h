@@ -151,6 +151,18 @@ public:
     // width of window hides it.
     void SetSolarSession(bool on) { m_solar = on; }
 
+    // Phase 207.0, the owner: "There is also repeating of telemetry data that
+    // we should have removed." Each reading has one home on the main view.
+    // While the telemetry panel shows the focuser's position (its FOCUS key)
+    // or the camera and focuser temperatures (its TEMP keys) with their
+    // readings, this strip leaves them out; it carries them again whenever
+    // the panel is not showing them (hidden with U, a zoom, a small window).
+    // The focuser's MOVING stays here either way: it is a state, not a reading.
+    void SetPanelCarries(bool focus, bool temps) { m_panelFocus = focus; m_panelTemps = temps; }
+    // 207.0b: the dock's FRAMES line shows the frame rate (with the write
+    // speed while recording); the strip leaves its FPS out while it does.
+    void SetDockCarriesFps(bool on) { m_dockFps = on; }
+
     // Phase 204.0, the owner: "an indicator on the main view screen for
     // flight data and color green if active and red if down".
     // light: 0 off (switched off in rig.ini), 1 green, 2 red.
@@ -214,8 +226,10 @@ public:
             f.push_back({ buf, m_flightsLight == 1 ? m_greenBrush : m_flightsLight == 2 ? m_redBrush : m_dimBrush,
                           2, false, Tooltips::TipKey("status.flights") });
         }
-        swprintf(buf, 64, L"%.1f FPS", m_fps);
-        f.push_back({ buf, (m_fps > 30) ? m_accentBrush : m_amberBrush, 2, false, Tooltips::TipKey("status.fps") });
+        if (!m_dockFps) {   // 207.0b: once on the view
+            swprintf(buf, 64, L"%.1f FPS", m_fps);
+            f.push_back({ buf, (m_fps > 30) ? m_accentBrush : m_amberBrush, 2, false, Tooltips::TipKey("status.fps") });
+        }
         swprintf(buf, 64, L"DROPS %d", m_drops);
         f.push_back({ buf, (m_drops == 0) ? m_dimBrush : m_amberBrush, m_drops > 0 ? 3 : 6, false, Tooltips::TipKey("status.drops") });
         swprintf(buf, 64, (m_bitDepth == 16) ? L"%dx%d RAW16" : L"%dx%d RAW8", m_roiW, m_roiH);
@@ -224,11 +238,12 @@ public:
             swprintf(buf, 256, L"RA %hs  DEC %hs  %hs", m_ra.c_str(), m_dec.c_str(), m_tracking.c_str());
             f.push_back({ buf, m_textBrush, 3, false, Tooltips::TipKey("status.mount") });
         }
-        if (m_eafPos >= 0) {
-            swprintf(buf, 64, L"EAF %d%s", m_eafPos, m_eafMoving ? L"  MOVING" : L"");
+        if (m_eafPos >= 0 && (!m_panelFocus || m_eafMoving)) {   // 207.0: once on the view
+            if (m_panelFocus) swprintf(buf, 64, L"EAF MOVING");
+            else swprintf(buf, 64, L"EAF %d%s", m_eafPos, m_eafMoving ? L"  MOVING" : L"");
             f.push_back({ buf, m_eafMoving ? m_amberBrush : m_textBrush, 4, false, Tooltips::TipKey("status.focuser") });
         }
-        {
+        if (!m_panelTemps) {   // 207.0: the panel's TEMP keys say these when it shows
             std::wstring t = L"CAM " + raduk::core::Temp(m_sensorTemp);   // 2026-12-15: the unit in Settings
             if (m_eafPos >= 0) t += L"   FOC " + raduk::core::Temp(m_eafTemp);
             f.push_back({ t, m_dimBrush, 5, false, Tooltips::TipKey("status.temps") });
@@ -332,6 +347,9 @@ private:
     std::string m_profileName;
     bool        m_emulator    = false;
     bool        m_solar       = false;   // debt S4
+    bool        m_panelFocus  = false;   // 207.0: the telemetry panel shows the position
+    bool        m_panelTemps  = false;   // 207.0: ... and the CAM and FOC temperatures
+    bool        m_dockFps     = false;   // 207.0b: the dock's FRAMES line shows FPS
     std::string m_flightsText;           // phase 204.0
     int         m_flightsLight = 0;
     // Right edge the left-to-right run may not cross. Set per Draw, since

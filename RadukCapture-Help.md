@@ -1334,7 +1334,9 @@ lower right**, drawn the way the temperature chart was: each plot in a
 thin frame with a label row under it, the range dim on the left and a
 key for every line on the right, in that line's own colour, with its
 reading now beside it. It uses the corner's room: up to 520 wide, and
-down to just above the FRAMES line when no ADC box is showing.
+down to just above the FRAMES line when no ADC box is showing. Since
+207.0 it moves into the band under the image whenever the image leaves
+room for one (Where the instruments go, below).
 
 At the top, in words:
 
@@ -1346,7 +1348,9 @@ At the top, in words:
   trusted yet" until it is.
 - The focuser's **trend** over the last hour and **Tube-air**, how far
   the tube is from the air. It turns amber and says DEW RISK when the
-  weather does.
+  weather does. While the Mirror line below gives the tube against the
+  air (learning, steady), this line keeps the trend and leaves that
+  figure to it, so it is said once (207.0).
 - **Mirror** (phase 189.1): the app's estimate of the mirror against the
   air and when it will be at the night's temperature, learned from how
   fast this tube is cooling. Amber while it cools ("Mirror about +10°F
@@ -1360,7 +1364,11 @@ At the top, in words:
   on for the air temperature. Every run's observation file keeps the
   estimate as the run started, and Dash shows it on the EAF FOCUSER card.
   The forecast is a model, not a measurement, until a few nights check it.
-- At the right of the first line, how much time the plots cover.
+- Under the plots (207.0), a clock: local times on whole steps of 1, 2,
+  5, 10, 15 or 30 minutes or whole hours as the night grows, a faint line
+  at each through every plot, and **now** at the right end. Each line
+  ends in a dot at its newest reading. (Until 207.0 the first line said
+  "last 15 min" at its right instead.)
 
 Then three plots on one time axis, the same lines as the `Shift+T`
 window's lanes, from the same history (a point every 10 s, the whole
@@ -1384,6 +1392,68 @@ In a short window the Air plot goes first, then the words from the
 bottom up, then the Focus plot; the Temperature plot stays. In a
 narrow one the keys drop their readings, then the range. `U` hides the
 panel with everything else.
+
+### Where the instruments go (207.0)
+
+The owner, 2026-12-19: "allow more of the view field to be available",
+and no telemetry repeated. A frame rarely has the preview's shape, so a
+fitted image leaves spare room: above and below a wide frame, beside a
+square one. The view now uses it:
+
+- **Band below** (`[VIEW] layout dock-bottom` in the log): the image at
+  the top, and one band along the bottom: the histogram, the sharpness
+  graph and, right under them, the FRAMES line on the left, the focus
+  and temperature panel the rest. The FRAMES line also gives the frame
+  rate and, while recording, **WRITE** and the megabytes that reached the
+  disk in the last second (207.0b). In that width the panel's words run
+  along one row and each plot's key sits beside the plot, the plot's
+  name and range on top and two readings to a row under it. The plots
+  share out the band's height.
+- **Column beside** (`dock-right`): the same in a column at the right,
+  when that leaves the image larger (a square ROI on a wide screen). The
+  tool row's chips end at the column's edge.
+- **Corners** (`overlay`): only with `U`, or a preview too small for
+  either: the instruments float over the image in the corners, as before.
+
+Since 207.0b the band (or column) stays whatever the frame: an ROI
+change on a slew, a target's profile, a zoom. When the frame leaves
+room the band takes only that room and the image is as large as plain
+FIT; when it does not, the band keeps its standard height (244) and the
+image is fitted into what is left. A band stays a band through an ROI
+change unless a column would give the image a quarter more room, so the
+view does not jump. Nothing in a band or column is drawn over the image.
+The image starts under the 36 of the tool row and leaves 8 below (it was
+30). The "scroll = zoom" hint under ZOOM went.
+
+Since 207.0c every overlay and readout has one home (the full table is
+`docs/View-Layout-Contract.md`):
+
+- **The tool row**, the top 36 of the view: the view buttons on the left
+  (COLOR, RETICLE, CLIP, GHOST), and on the right the view's states as
+  short chips: ZOOM, CLIP n%, NIGHT VISION, the channel, RGB ALIGN,
+  DISPLAY STRETCHED and the display FX. A narrow window gets their short
+  forms (FIT, NIGHT, RGB +12, STRETCH). RETICLE ON and GHOST no longer
+  appear as text: their buttons light up.
+- **The image** carries only what belongs on the pixels: the reticle, the
+  clip flash, the ghost frame, the collimation ring, the ADC arrow, the
+  direction rose (top left, under the tool row) and the ROI box.
+- **The band's info lines**, under FRAMES: SEEING, LIVE/STACK and DETAIL,
+  in a smaller font, flowing from one line to the next.
+
+The view lays itself out in the part of the window your screen shows:
+when the window reaches past the screen's edge (or under the taskbar),
+the band and the right-hand labels stay on the visible part, and the
+`[VIEW]` line says how much was off.
+
+Each reading is on screen once. While the panel shows the focuser's
+position (its FOCUS key) and the camera and focuser temperatures (its
+TEMP keys) with their readings, the status strip leaves out `EAF
+<position>` and `CAM .. FOC ..`, and while the band's FRAMES line shows
+the frame rate the strip leaves out its FPS; whenever the panel or the
+line is not showing them (`U`, a small window) the strip carries them
+again. `EAF MOVING`
+stays in the strip either way. The UI tour photographs the main view at
+1280x720, 1600x900, 1920x1080 and 2560x1440 (`view1280` to `view2560`).
 
 ### Side panels — histogram and temperature (v1.2.4)
 

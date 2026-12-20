@@ -16,6 +16,7 @@
 #include <string>
 #include <vector>
 #include <deque>
+#include <unordered_map>
 #include <functional>
 #include "../sky/PixelWCS.h"
 #include "SharpnessDraw.h"
@@ -35,6 +36,7 @@
 #undef min
 #undef max
 #include "../core/FocusHud.h"
+#include "../core/ViewLayout.h"   // phase 207.0
 #pragma pop_macro("max")
 #pragma pop_macro("min")
 
@@ -91,6 +93,24 @@ public:
     // showing its last reading.
     // Phase 181.3b: the side panel under a point (DIPs), for the preview's
     // hover tips; nullptr over the image itself.
+    // Phase 207.0: whether the telemetry panel showed the focuser's position
+    // and the camera and focuser temperatures with their readings this pass.
+    // The status strip leaves out what the panel already says.
+    void PanelCarries(bool& focus, bool& temps) const { focus = m_carryFocus; temps = m_carryTemps; }
+    // 207.0b: the dock's FRAMES line also shows the frame rate, so the strip
+    // leaves its FPS out while that line is drawn.
+    bool DockCarriesFps() const { return m_carryFps; }
+    // 207.0b, the owner: "can show FPS there as well as write speed when
+    // recording". The bytes written in the last second, while recording;
+    // a negative rate when not recording.
+    void SetWriteRate(double mbPerSec) { m_writeMBs = mbPerSec; }
+    const char* LayoutModeName() const { return raduk::core::viewlayout::ModeName(m_layout.mode); }
+    // 207.0b: every box of this pass's layout inside the preview it was laid out in.
+    // 207.0c: "3 chips, 2 readouts, fits" -- whether every state and
+    // measurement found room in its home this pass.
+    const std::wstring& ReadoutReport() const { return m_readoutReport; }
+    bool LayoutInside() const { return raduk::core::viewlayout::AllInside(m_layout, m_layoutPW, m_layoutPH); }
+
     const char* TipKeyAt(float x, float y) const {
         auto in = [&](const D2D1_RECT_F& r) { return r.right > r.left && x >= r.left && x < r.right && y >= r.top && y < r.bottom; };
         if (in(m_histRect)) return Tooltips::TipKey("preview.histogram");
@@ -661,6 +681,15 @@ public:
 
 private:
     D2D1_RECT_F m_histRect{}, m_tempRect{};   // phase 181.3b, as last drawn
+    // Phase 207.0: this pass's layout (core/ViewLayout.h), decided in
+    // RenderFrame and used by DrawSidePanels; and which readings the panel
+    // showed with their values, so the status strip leaves them out.
+    raduk::core::viewlayout::Layout m_layout;
+    bool m_carryFocus = false, m_carryTemps = false;
+    bool m_carryFps = false;        // 207.0b
+    double m_writeMBs = -1.0;       // 207.0b: < 0 while not recording
+    float m_layoutPW = 0, m_layoutPH = 0;   // 207.0b: the size m_layout was decided for
+    void DecideLayout(bool hasFrame, int frameW, int frameH, float pw, float ph);
     void DebayerRGGB(const uint8_t* raw, uint8_t* rgb, int width, int height, int bitDepth);
     D2D1_RECT_F CalculateZoomedRect(int frameW, int frameH, int previewX, int previewW, int previewH);
     // Brush lifecycle, separate from Init/Release so a palette change
@@ -673,14 +702,22 @@ private:
     void DrawADCOverlay(float previewW, float previewH);
     void DrawCollimationOverlay();   // phase 187.1
     void DrawQualityGraph(float px, float pw, float ph);
+    void DrawQualityGraphAt(float gx, float gy, float w, float h);   // phase 207.0: in a dock
     void DrawHistogramPanel(const raduk::core::AnalysisResult& a, bool valid,
                             float x, float y, float w, float h);
     // Phase 174.10: the focus figures and the temperature chart, one
     // readout in the lower right. right/bottom: its corner; w: its width;
     // topLimit: how high it may reach. Sets m_tempRect.
-    void DrawTelemetryPanel(float right, float bottom, float w, float topLimit);
+    // Phase 207.0: grow -- in a dock it fills the box it is given (the
+    // plots take the spare height), where in a corner it is as short as
+    // its contents. Sets m_carryFocus and m_carryTemps.
+    void DrawTelemetryPanel(float right, float bottom, float w, float topLimit, bool grow = false);
     void FillPanelBg(float x, float y, float w, float h);
     void DrawPixelReadout(float px, float pw, float ph);
+    void DrawViewReadouts(float px, float pw);               // phase 207.0c
+    float TextW(IDWriteTextFormat* f, const std::wstring& t);   // 207.0c: cached width
+    std::unordered_map<std::wstring, float> m_widthCache;   // 207.0c
+    std::wstring m_readoutReport;                            // 207.0c: for the [VIEW] line
     void DrawDirectionRose(float px, float pw, float ph);
     raduk::sky::DirectionRose BuildRose() const;
     raduk::sky::SolveAge      PlateAge()  const;
@@ -817,8 +854,9 @@ private:
         std::vector<std::pair<float, float>> lines;          // each line's full and short width
         std::vector<std::pair<float, float>> keys[3];        // per lane: "KEY reading" and "KEY"
         float range[3] = {0, 0, 0};                          // per lane: the range label
-        float span = 0;                                      // "last 25 min"
+        float span = 0;                                      // "last 25 min" (unused since 207.0)
         std::wstring spanText;
+        float clock = 0;                                     // 207.0: "00:00" in the axis font
     } m_panelW;
     ID2D1SolidColorBrush*   m_seriesBrush   = nullptr;     // 174.10: recoloured per line
     double                  m_detArcsecPx   = 0.0;

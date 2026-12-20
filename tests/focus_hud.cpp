@@ -306,6 +306,64 @@ int main() {
               Has(dew.panel.lines[2].text, L"DEW RISK"));
     }
 
+    // 18. Phase 207.0: the tube against the air is said once. While the
+    //     mirror line is learning it carries the figure, so the trend line
+    //     keeps its trend and drops its "Tube-air" (the owner's screenshot,
+    //     2026-12-19: "Tube-air +4.1°F" over "Mirror: learning, tube +4.2°F").
+    {
+        focusenv::History y;
+        const int64_t s0 = 1797200000LL * 1000;
+        for (int i = 0; i <= 12; ++i) {          // two minutes: too short to fit
+            focusenv::Sample s; s.unixMs = s0 + i * 10000LL;
+            s.focPos = 153948; s.focC = 18.3 - 0.01 * i; s.airC = 16.0;
+            y.Push(s);
+        }
+        const auto rr = focushud::Build(y, nullptr, nullptr, s0 / 1000 + 120, "");
+        CHECK(focushud::ThermalSaysTube(rr.thermal));
+        int tubeFigures = 0;
+        for (const auto& l : rr.panel.lines) {
+            if (Has(l.text, L"Tube-air")) ++tubeFigures;
+            if (l.kind == focushud::Kind::Thermal && Has(l.text, L"tube")) ++tubeFigures;
+        }
+        CHECK(tubeFigures == 1);
+        CHECK(!rr.panel.lines.empty() && rr.panel.lines.back().kind == focushud::Kind::Thermal);
+        // The values stay on screen: the mirror line still has the figure.
+        CHECK(Has(rr.panel.lines.back().text, L"tube +"));
+    }
+
+    // 19. Phase 207.0: the clock under the lanes.
+    {
+        const int64_t base = 1797199200LL * 1000;   // a whole hour, UTC
+        // 15 minutes, room for 6 labels: every 5 minutes, on the minute.
+        auto k = focushud::TimeTicks(base + 2 * 60000, base + 17 * 60000, 0, 6);
+        CHECK(k.size() == 3);
+        if (k.size() == 3) {
+            CHECK(k[0].label.size() == 5 && k[0].label.substr(3) == L"05");
+            CHECK(k[1].label.substr(3) == L"10" && k[2].label.substr(3) == L"15");
+            CHECK(k[0].x > 0.19f && k[0].x < 0.21f && k[2].x > 0.86f && k[2].x < 0.88f);
+        }
+        // Local time: Phoenix is 7 hours behind UTC, all year.
+        auto p = focushud::TimeTicks(base, base + 60 * 60000, -7 * 60, 4);
+        CHECK(!p.empty() && p.size() <= 5);
+        for (size_t i = 1; i < p.size(); ++i) CHECK(p[i].x > p[i - 1].x);
+        for (const auto& t : p) CHECK(t.x >= 0.0f && t.x <= 1.0f);
+        const int hUtc = (int)((base / 3600000) % 24), hLoc = (hUtc + 24 - 7) % 24;
+        wchar_t want[8]; std::swprintf(want, 8, L"%02d:00", hLoc);
+        CHECK(!p.empty() && p[0].label == want);
+        // Hours of history: whole hours or more.
+        auto l = focushud::TimeTicks(base, base + 5LL * 3600000, 0, 4);
+        CHECK(!l.empty() && l.size() <= 5);
+        for (const auto& t : l) CHECK(t.label.substr(3) == L"00");
+        // Nothing to label.
+        CHECK(focushud::TimeTicks(base, base, 0, 4).empty());
+        CHECK(focushud::TimeTicks(base, base + 60000, 0, 0).empty());
+        // BuildPanel says when its axis starts and ends.
+        focusenv::History c;
+        for (int i = 0; i <= 30; ++i) { focusenv::Sample s; s.unixMs = base + i * 10000LL; s.camC = 21.0; c.Push(s); }
+        const auto pn = focushud::BuildPanel(c);
+        CHECK(pn.t0Ms == base && pn.t1Ms == base + 15 * 60000LL);
+    }
+
     std::printf(fails ? "focus_hud: %d FAILURE(S)\n" : "focus_hud: PASS (0 failures)\n", fails);
     return fails ? 1 : 0;
 }

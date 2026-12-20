@@ -236,6 +236,24 @@ jobs:
           }
           exit $rc
 
+      # Phase 207.0b: the main view's band holds through an ROI change
+      # (3840x2160 -> 640x480 -> full) at the owner's window size, a zoom
+      # keeps it, U hides it, and no box falls outside the preview. A gate:
+      # it checks the [VIEW] log lines, not pictures.
+      - name: View layout scenario
+        shell: pwsh
+        run: |
+          ./tests/run-scenarios.ps1 view-roi
+          $rc = $LASTEXITCODE
+          $box = Get-ChildItem test_runs -Directory -Filter "view-roi*" -ErrorAction SilentlyContinue |
+                 Sort-Object CreationTime | Select-Object -Last 1
+          if ($box) {
+            Get-Content (Join-Path $box.FullName "report.txt") -ErrorAction SilentlyContinue
+            Get-ChildItem $box.FullName -Recurse -Filter "raduk_log.txt" -ErrorAction SilentlyContinue |
+              Select-Object -First 1 | ForEach-Object { Select-String -Path $_.FullName -Pattern '\[VIEW\]|\[FORMAT\]|\[SCENARIO\]' | ForEach-Object { $_.Line } }
+          }
+          exit $rc
+
       # Phase 188.1b: seeing in arcseconds in the running emulator. A gate,
       # like the mutual event: it checks log lines (a figure, then a run's
       # median at the stop), not pictures.
