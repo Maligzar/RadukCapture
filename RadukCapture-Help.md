@@ -362,10 +362,10 @@ emergency stop.
 | `F11` *(in the Sky Map window)* | Fill the display the map is on, with no title bar. `Esc` or `F11` again to come back. See **Putting the Sky Map on its own screen**. |
 | `Ctrl+Shift+Home` | **Bring every window back to the main screen.** Works from anywhere, even with the app in the background. See **The multi-monitor workspace**. |
 | `Ctrl+Shift+End` | **Save the current arrangement** as the layout to open with. |
-| `Shift+H` | Close or reopen the **histogram window**. Open at startup. |
-| `Shift+Q` | Close or reopen the **sharpness window**. Open at startup. |
-| `Shift+T` | Close or reopen the **Focus and temperature window**: focus position, temperatures, humidity and cloud through the night, and focus against temperature. Open at startup. |
-| `Shift+D` | Close or reopen the **status window** — capture health and free space on every drive. |
+| `Shift+H` | Open the **Telemetry deck** (212.0); on the open deck, show its **histogram** alone, and again for all five panels. Not yet tried on the rig. |
+| `Shift+Q` | Open the **Telemetry deck**; on the open deck, its **sharpness and seeing** alone. |
+| `Shift+T` | Open the **Telemetry deck**; on the open deck, its **focus and temperature** ribbons alone. In the deck, `A` opens the **Focus and temperature window** (the AF run curve and focus against temperature). |
+| `Shift+D` | Open the **Telemetry deck**; on the open deck, its **capture** panel alone (buffer, retro ring, frame rate, write speed, frames, lost). |
 | `Ctrl+Shift+D` | **Run tonight's darks.** The first press shows which dark sets tonight's lights need; cap the scope and press again within a minute to record them. See *RUN DARKS* in the history. |
 | `Ctrl+Shift+T` | **Throughput test.** Cap the camera and stop any recording. The first press says what it will run: the full sensor at 8 bits three times, a smaller frame, and the full sensor at 16 bits, 60 s each at 0.1 ms with high-speed on and USB at its ceiling. Press again within a minute to run it. Each run becomes a row in `data\qualification_throughput.md`, in the shape of QUALIFICATION.md's frame-rate table, and the camera is put back as it was. ESC stops it. |
 | `Ctrl+Shift+K` | **Retro-record.** Save the last seconds the camera saw, kept in RAM while `rig.ini` `RetroSeconds` is above 0, to `<target>_retro_<time>.ser` in the captures folder, with an observation record marked `capture = retro`. Recording is not touched. Off until `RetroSeconds` is set. The status window (`Shift+D`) shows how many seconds are held. Not yet sky tested. |
@@ -1734,7 +1734,54 @@ was a fair worry when it opened over the imaging controls; it now sits
 on a screen of its own, well away from anything you touch during a
 capture. Press `G` if you would rather have it shut.
 
-### The Focus and temperature window (`Shift+T`, 174.4)
+### The Telemetry deck (212.0, not yet tried on the rig)
+
+The histogram, sharpness, Focus and temperature and status windows used
+to be four windows on the spare screen. They are one now, the
+**Telemetry** deck, and it is built to fill that screen (`F11`) and be
+read from across the room. It opens where the Focus and temperature window
+was; `Shift+H`, `Shift+Q`, `Shift+T` and `Shift+D` open it.
+
+Five panels, in 3D:
+
+- **1 Focus and temperature**: the main view's focus and temperature panel
+  (the same FOCUS, TEMP and AIR lines, keys, colours and readings) as lit
+  ribbons standing on a floor, the clock along it, each autofocus run and
+  keeper move a sheet of light through every line. The panel's lines (the
+  last AF, since AF, the trend) run along its title.
+- **2 Sky and mount**: the sky as a dome seen from the north, the planets'
+  side away from you; the tube a beam to where the mount says it points,
+  with its altitude, azimuth and airmass; the last half hour of where it
+  pointed as a trail on the dome, so a slip or a creep shows as a kink or a
+  drift.
+- **3 Histogram**: a frame's histogram once a second for a minute, newest
+  in front, on a log scale so a planet's few per cent of the frame shows;
+  clipping in red.
+- **4 Sharpness and seeing**: the live sharpness and the seeing in
+  arcseconds over the last ten minutes.
+- **5 Capture**: the write buffer and the retro ring as glass tanks (the
+  buffer turns amber at 60% and red at 85%; the ring is meant to be full),
+  the last minute's writing as bars, and the frame rate, write speed,
+  frames, lost, written and frame size.
+
+The header has only the clock and, while recording, REC with its timer.
+`1` to `5` shows one panel alone, `0` or `Esc` the five again; drag a
+panel to turn it, double-click to put it back; `Space` holds them still;
+`A` opens the Focus and temperature window below.
+
+It does not take from a recording. The 3D is drawn by the processor on a
+thread of its own at the lowest priority, so the graphics card stays the
+debayer's; up to 20 frames a second at rest and 5 while recording, and
+while recording the panels stand still and are drawn again only when a
+reading changes (about once a second). Hidden or minimised, it draws
+nothing. It measures what each frame cost and draws smaller or less often
+to stay under a quarter of one core at rest and 4% while recording; the
+log's `[DECK]` line says what it spent each minute. `rig.ini`
+`TelemetryDeckFps` and `TelemetryDeckRecFps` set the rates;
+`TelemetryDeckWhileRecording=0` holds the picture still until the
+recording ends. Clear-night item 152.
+
+### The Focus and temperature window (`Shift+T`, 174.4; 212.0: `A` in the Telemetry deck)
 
 What focus follows, through the night. As the tube cools, focus walks;
 this window shows it walk, beside the temperatures that drive it and the
