@@ -111,6 +111,7 @@
 #include "core/RelockPolicy.h"
 #include "core/SkyRates.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
+#include "core/SlewFrame.h"      // phase 217.0: the frame after a slew to a planet
 #include "core/DashboardLaunch.h" // [DASH]: open the dashboard with its token
 #include "core/Scenario.h"        // Phase 125: --scenario, the app tests itself
 #include "core/TestProbe.h"
@@ -1076,6 +1077,18 @@ static int RunApp(bool useEmulator) {
         Log("[SETTINGS] temperature unit: %s\n",
             raduk::core::TempUnitKey(raduk::core::CurrentTempUnit()));
     }
+    // Phase 217.0: the frame after a slew to a planet. Full unless rig.ini
+    // [Rig] SlewFrame says ProfileROI (core/SlewFrame.h).
+    raduk::core::SlewFrameMode slewFrameMode = raduk::core::SlewFrameMode::Full;
+    {
+        char sf[32] = {};
+        GetPrivateProfileStringA("Rig", "SlewFrame", "Full", sf, sizeof(sf),
+                                 raduk::core::RigConfig::PublicIniPath().c_str());
+        slewFrameMode = raduk::core::ParseSlewFrame(sf);
+        Log("[SETTINGS] frame after a slew to a planet: %s\n",
+            raduk::core::SlewFrameKey(slewFrameMode));
+    }
+    raduk::core::SlewFrameHold slewHold;
 
     SessionLog slog;
     slog.Open();
@@ -3202,8 +3215,40 @@ static int RunApp(bool useEmulator) {
     // Star for a star, DSO for a Messier/NGC/IC object, else the profile
     // in use. It is stamped with the connected camera, and among
     // profiles of the same name one for that camera is preferred.
-    std::function<void(const std::string&)> profileForTarget =
-        [&](const std::string& targetName) {
+    //
+    // Phase 217.0: fromSlew is true for a GoTo (the GoTo panel, the sky
+    // map, APEX, LOCATE's target), false for an ALIGN or the Moon map. A
+    // slew to a planet opens the full sensor unless PREFS says Profile ROI
+    // (core/SlewFrame.h); the profile's frame is kept for when the planet
+    // is locked or a recording starts.
+    auto slewFrameAfterApply = [&](const TargetProfile& p, const std::string& target, bool full) {
+        if (!full) {
+            if (slewHold.Pending())
+                Log("[SLEWFRAME] %s: the kept %dx%d frame for %s is dropped\n", target.c_str(),
+                    slewHold.ProfileW(), slewHold.ProfileH(), slewHold.Target().c_str());
+            slewHold.Disarm();
+            if (raduk::core::IsPlanetName(target))
+                Log("[SLEWFRAME] %s: the profile's frame (%s)\n", target.c_str(),
+                    slewFrameMode == raduk::core::SlewFrameMode::ProfileRoi
+                        ? "PREFS: Profile ROI" : "a recording is running");
+            return;
+        }
+        const auto& rgc = raduk::core::RigConfig::Get();
+        const int fw = cam.IsOpen() ? cam.MaxWidth()  : rgc.cameraWidth;
+        const int fh = cam.IsOpen() ? cam.MaxHeight() : rgc.cameraHeight;
+        if (slewHold.Arm(target, p.roiWidth, p.roiHeight, fw, fh)) {
+            slewHold.NoteApplied(roiWidth, roiHeight);
+            Log("[SLEWFRAME] %s: full frame %dx%d after the slew; the profile's %dx%d comes back "
+                "when the planet is locked or a recording starts with it in view\n",
+                target.c_str(), roiWidth, roiHeight, slewHold.ProfileW(), slewHold.ProfileH());
+            slog.System("Slew to %s: full frame (%dx%d), profile frame %dx%d kept", target.c_str(),
+                        roiWidth, roiHeight, slewHold.ProfileW(), slewHold.ProfileH());
+        } else {
+            Log("[SLEWFRAME] %s: the profile's frame is the full sensor already\n", target.c_str());
+        }
+    };
+    std::function<void(const std::string&, bool)> profileForTarget =
+        [&](const std::string& targetName, bool fromSlew) {
         // Typed coordinates name no object: there is nothing to keep a
         // profile for, so the one in use stays.
         if (targetName.empty() || _stricmp(targetName.c_str(), "Manual coords") == 0) return;
@@ -3259,9 +3304,23 @@ static int RunApp(bool useEmulator) {
             controls.SetProfileNames(names);
         }
 
+        // Phase 217.0: decided once, for both paths below.
+        const bool openFull = fromSlew &&
+            raduk::core::SlewOpensFull(slewFrameMode, targetName, capturer.IsRecording());
         if (idx == profiles.ActiveIndex() && profiles.Active() &&
             _stricmp(profiles.Active()->name.c_str(), want.c_str()) == 0) {
             controls.SetActiveProfile(idx);
+            // Phase 217.0: already on the profile, but a second GoTo to the
+            // same planet still opens full (that GoTo can miss as well).
+            if (fromSlew) {
+                if (openFull && profileHooks.setFormat) {
+                    const auto& rgc = raduk::core::RigConfig::Get();
+                    const int fw = cam.IsOpen() ? cam.MaxWidth()  : rgc.cameraWidth;
+                    const int fh = cam.IsOpen() ? cam.MaxHeight() : rgc.cameraHeight;
+                    if (roiWidth < fw || roiHeight < fh) profileHooks.setFormat(fw, fh, roiBits);
+                }
+                slewFrameAfterApply(profiles.Profiles()[idx], targetName, openFull);
+            }
             return;   // already on it: re-applying would move the focuser again
         }
         const TargetProfile p = profiles.Profiles()[idx];
@@ -3281,15 +3340,20 @@ static int RunApp(bool useEmulator) {
         if (!moveFocus && focuser.IsOpen())
             Log("[PROFILE] '%s': focuser left at %d (a GoTo does not move it; GoToMovesFocuser=0)\n",
                 p.name.c_str(), focuser.GetPosition());
-        ApplyProfile(p, &cam,
+        // Phase 217.0: everything the profile says, on the full sensor.
+        TargetProfile applied = p;
+        if (openFull) { applied.roiWidth = 0; applied.roiHeight = 0; }
+        ApplyProfile(applied, &cam,
             (moveFocus && focuser.IsOpen()) ? &focuser : nullptr,
             mount, slog, profileHooks);
+        if (fromSlew) slewFrameAfterApply(p, targetName, openFull);
+        else          slewHold.Disarm();   // ALIGN or the Moon map: the profile's frame, as it says
         controls.SetActiveProfile(idx);
         CaptureConfig cfg = capturer.Config();
         cfg.filePrefix = p.filePrefix.empty() ? p.name : p.filePrefix;
         capturer.SetConfig(cfg);
     };
-    gotoPanel.SetProfileAutoLoadCallback(profileForTarget);
+    gotoPanel.SetProfileAutoLoadCallback([&](const std::string& name) { profileForTarget(name, true); });
     gotoPanel.SetSyncCallback([&](double ra, double dec) {
         Log("[GOTO] Sync: RA=%.4fh Dec=%.4f\u00B0\n", ra, dec);
         recordPointing("sync", lastGoTo.valid ? lastGoTo.name : std::string("sync"), ra, dec);   // 176.0
@@ -4760,7 +4824,7 @@ static int RunApp(bool useEmulator) {
         else
             notifBar.NotifyError(L"Mount refused the sync - not aligned");
         // The scope is on this object now: its profile follows (2026-11-15).
-        if (synced) profileForTarget(name);
+        if (synced) profileForTarget(name, false);
     };
     mountCtrl.SetAlignCallback(doAlign);
 
@@ -4781,6 +4845,7 @@ static int RunApp(bool useEmulator) {
         profiles.SetActive(index);
         const TargetProfile* p = profiles.Active();
         if (!p) return;
+        slewHold.Disarm();   // phase 217.0: LOAD is the profile's frame, on purpose
         ApplyProfile(*p, &cam,
                      focuser.IsOpen()    ? &focuser : nullptr,
                      mount && mount->IsConnected() ? mount : nullptr, slog, profileHooks);
@@ -4818,8 +4883,18 @@ static int RunApp(bool useEmulator) {
 
             int aW = 0, aH = 0, aB = 1; ImageType aT = ImageType::Raw8;
             if (cam.GetRegion(aW, aH, aB, aT) && aW > 0 && aH > 0) {
-                p->roiWidth  = aW;
-                p->roiHeight = aH;
+                // Phase 217.0: the full frame a slew opened is not this
+                // profile's frame; SAVE keeps the frame it was holding.
+                if (slewHold.Pending() && aW == slewHold.FullW() && aH == slewHold.FullH() &&
+                    _stricmp(slewHold.Target().c_str(), p->name.c_str()) == 0) {
+                    Log("[PROFILE] %s: kept its %dx%d frame (the %dx%d frame is the one a slew opened)\n",
+                        p->name.c_str(), slewHold.ProfileW(), slewHold.ProfileH(), aW, aH);
+                    p->roiWidth  = slewHold.ProfileW();
+                    p->roiHeight = slewHold.ProfileH();
+                } else {
+                    p->roiWidth  = aW;
+                    p->roiHeight = aH;
+                }
                 p->binning   = aB;
                 p->imgType   = aT;  // phase 149.0b: the app's own format
             }
@@ -7585,6 +7660,61 @@ static int RunApp(bool useEmulator) {
 
     // lastAnalysis also captured by ROILock lambda — must be declared before it
     AnalysisResult lastAnalysis{};
+
+    // ── Phase 217.0: the profile's frame after a full-frame slew ──
+    // A GoTo to a planet opened the full sensor (profileForTarget); the
+    // profile's frame comes back on the planet once it is locked, or when
+    // a recording starts with it in view (core/SlewFrame.h). Here, after
+    // lastAnalysis, because a recording without a lock is centred on the
+    // analyser's centroid.
+    auto slewIn = [&]() {
+        raduk::core::SlewFrameHold::In in;
+        in.focusing   = core.afCtl.Busy();
+        in.locateBusy = locate.Active() || locateFrame.saved || locateFrame.restoreOnLock;
+        in.locked     = tracker.Stage() == raduk::core::AcquisitionStage::Locked;
+        in.roiW = roiWidth; in.roiH = roiHeight;
+        if (in.locked && tracker.LastCentroidValid()) {
+            in.centroidValid = true;
+            in.centroidX = roiStartX + (int)tracker.LastCentroidX();   // ROI-relative to sensor
+            in.centroidY = roiStartY + (int)tracker.LastCentroidY();
+        } else if (lastAnalysis.valid && lastAnalysis.centroidValid && !lastAnalysis.surfaceTracked &&
+                   (int)lastAnalysis.width == roiWidth && (int)lastAnalysis.height == roiHeight) {
+            in.centroidValid = true;
+            in.centroidX = roiStartX + (int)lastAnalysis.centroidX;
+            in.centroidY = roiStartY + (int)lastAnalysis.centroidY;
+        }
+        return in;
+    };
+    auto applySlew = [&](const raduk::core::SlewFrameHold::Out& o) {
+        using Act = raduk::core::SlewFrameHold::Act;
+        if (o.act == Act::None) return;
+        if (o.act == Act::Forget) {
+            Log("[SLEWFRAME] %s\n", o.why);
+            if (o.warn) {
+                slog.System("Recording the full frame: no planet in view to centre the profile's frame on");
+                notifBar.NotifyWarn(L"Recording the full frame: no planet in view to centre the "
+                                    L"profile's frame on");
+            }
+            return;
+        }
+        const int fromW = roiWidth, fromH = roiHeight;
+        applyFormat(o.w, o.h, roiBits, o.cx, o.cy, "the profile's frame after the slew");
+        Log("[SLEWFRAME] %s: %dx%d -> %dx%d at sensor (%d,%d)\n", o.why, fromW, fromH,
+            roiWidth, roiHeight, o.cx, o.cy);
+        slog.System("Slew frame: %s (%dx%d)", o.why, roiWidth, roiHeight);
+        wchar_t msg[96] = {};
+        swprintf(msg, 96, L"The profile's %dx%d frame, on the planet", roiWidth, roiHeight);
+        notifBar.NotifyInfo(msg);
+    };
+    auto stepSlewFrame = [&]() { applySlew(slewHold.Step(slewIn())); };
+    {
+        // The wide-acquire restore (phase 157.0c) first, then this one.
+        auto wideRestore = restoreBeforeRecording;
+        restoreBeforeRecording = [&, wideRestore]() {
+            wideRestore();
+            applySlew(slewHold.BeforeRecording(slewIn()));
+        };
+    }
     // Phase 145.2's fine-pass feed lives in AppCore (phase 153.0).
 
     // Phase 13: Survey frame delivery — wired here so lastFrameForSolve/lastAnalysis are in scope
@@ -12205,7 +12335,7 @@ static int RunApp(bool useEmulator) {
                 return refuse("finish what is running first");
             if (!moonMap.HasProject()) return refuse("no project: press NEW first");
             // The Moon's own settings and limit, before the run is sized.
-            profileForTarget("Moon");
+            profileForTarget("Moon", false);
             const auto fov = raduk::sky::FrameFov(roiWidth, roiHeight, rig.plateScaleArcsecPx);
             if (!raduk::sky::FrameHoldsSection(fov, moonMap.Active().PerSide(),
                                                raduk::sky::MOON_MAX_DIAMETER_ARCMIN, 0.0)) {
@@ -12665,6 +12795,18 @@ static int RunApp(bool useEmulator) {
         Log("[SETTINGS] recording cache safety stop: %d%%%s\n", pct,
             capturer.IsRecording() ? " (this recording too)" : "");
         settingsWin.SetCacheStopPct(pct);
+    });
+    // Phase 217.0: the frame after a slew to a planet, saved at once; it
+    // applies from the next slew (core/SlewFrame.h).
+    settingsWin.SetSlewFrameMode(slewFrameMode);
+    settingsWin.SetSlewFrameCallback([&](raduk::core::SlewFrameMode m) {
+        if (m == slewFrameMode) return;
+        slewFrameMode = m;
+        WritePrivateProfileStringA("Rig", "SlewFrame", raduk::core::SlewFrameKey(m),
+                                   raduk::core::RigConfig::PublicIniPath().c_str());
+        Log("[SETTINGS] frame after a slew to a planet: %s (from the next slew)\n",
+            raduk::core::SlewFrameKey(m));
+        slog.System("Frame after a slew to a planet: %s", raduk::core::SlewFrameKey(m));
     });
     toolbar.SetPrefsCallback([&]() { settingsWin.Show(window.Handle()); });
     toolsWin.SetSelfTestCallback([&]() { skyRunWindow.Show(); });   // phase 195.0
@@ -15981,6 +16123,7 @@ static int RunApp(bool useEmulator) {
                 }
             }
                 stepWide();   // phase 157.0c: back to the profile's frame when it ends
+                stepSlewFrame();   // phase 217.0: the profile's frame once the planet is locked
 
             {   // Phase 204.0: the FLIGHTS indicator
                 const auto fi = raduk::net::MakeFlightIndicator(flights.Get(), raduk::net::FlightClient::NowUnix());
