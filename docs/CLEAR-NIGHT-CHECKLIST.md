@@ -2595,7 +2595,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     Send both recordings' `[CAPTURE] Frames:` lines, the `[DECK]` lines and
     a screenshot of the deck.
 
-153. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
+154. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
     planet ALIGN bug; proven on the bench by `align_bodies`, not yet on
     the mount). Quick Align, then ALIGN on a bright star near your target
     so the mount starts out right. GoTo Jupiter or Saturn from the sky
@@ -2609,7 +2609,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     Moon once when it is up. Pass: its line matches the sky map's Moon.
     Send the log (`[Align]` and `[ALIGN]` lines).
 
-154. **Uranus and Neptune are where the map says** (2026-12-19, the
+155. **Uranus and Neptune are where the map says** (2026-12-19, the
     planet positions; proven on the bench by `align_bodies` against an
     independent ephemeris, not yet in the eyepiece). After a star ALIGN,
     GoTo Uranus from the sky map with the full sensor. Pass: Uranus is in
