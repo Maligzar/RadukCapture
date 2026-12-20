@@ -12,12 +12,20 @@
 name    Point solve: its own frame, settings back, an answer you can see
 timeout 150
 
-profile jupiter.ini roi width=640
-profile jupiter.ini roi height=480
-profile jupiter.ini roi img_type=0
+# A site, or the app asks for one at startup and the dialog waits for a
+# person (no Windows Location or GPS on CI); far north keeps Jupiter up at
+# any hour, as seeing-arcsec.scn does.
+rig     SiteLatDeg=85
+rig     SiteLonDeg=-112.15
+rig     SolveExposureMs=2000
+rig     SolveGain=350
 
 expect 30  [SCENARIO] Point solve
-wait   5
+wait   3
+# The 640x480 crop, as a planet profile would set it.
+press  640
+expect 15  [FORMAT] resolution button -> 640x480
+wait   3
 
 press  POINT SOLVE
 expect 10  [SOLVE] POINT SOLVE: taking a 2.0 s frame
