@@ -109,6 +109,7 @@ inline constexpr Row kRows[] = {
     {"135", "Recording that survives the disk and the process", "Written, untested", false},
     {"134", "Panels that dock together", "Written, untested", false},
     {"133", "Field proof for the 2026-11-07 night", "Written, untested", false},
+    {"215", "Jupiter turning on the object panel, from the owner's own images, and the Red Spot's next event always on screen", "Planned", false},
     {"164", "Does the night choose the exposure?", "Planned", false},
     {"160", "Player One cameras", "Planned", false},
     {"158", "Focus through the night", "Planned", false},
