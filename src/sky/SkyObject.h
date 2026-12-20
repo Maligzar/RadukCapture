@@ -3,8 +3,8 @@
 // SkyObject.h — Sky object catalog for Phase 6 GoTo tab
 //
 // Provides:
-//  - Solar System planet positions via simplified VSOP87
-//    (accurate to ~1 arcmin for 2000-2100)
+//  - Solar System planet positions from Planet94.h (Simon et al. 1994,
+//    with light time; within ~1.5 arcmin over 1990-2040, 2026-12-19)
 //  - Messier catalog (110 objects) with J2000 coordinates
 //  - NGC bright object subset (selected visual targets)
 //  - Search by name or RA/DEC
@@ -16,6 +16,7 @@
 #include "LunarSolarSize.h"
 #include "LunarGeometry.h"
 #include "LunarFeatures.h"
+#include "Planet94.h"       // 2026-12-19: the planets, with perturbations
 #include <vector>
 #include <cmath>
 #include <algorithm>
@@ -98,9 +99,11 @@ inline void PrecessDateToJ2000(double jd, double& ra_h, double& dec_deg) {
     dec_deg = dec_deg - dDec / 3600.0;
 }
 
-// ── Simplified planet ephemeris ────────────────────────────────
-// Based on Jean Meeus "Astronomical Algorithms" Ch.33
-// Accuracy: ~1 arcmin for 2000-2050 — sufficient for GoTo pointing
+// ── The planets ────────────────────────────────────────────────
+// Names, order and magnitudes for the catalogue. The elements are Meeus's
+// mean elements (Ch.31), kept for reference: since 2026-12-19 positions
+// come from Planet94.h, because these ignore the planets' pull on each
+// other and were up to a degree off for Uranus.
 
 struct PlanetElements {
     const char* name;
@@ -145,86 +148,29 @@ static const PlanetElements kPlanets[] = {
        1.769952,     0.0002257,131.784057,  -0.0061651, 48.123691,   1.4262677},
 };
 
-// Compute heliocentric ecliptic longitude/latitude/radius from orbital elements
-// Returns geocentric RA/Dec in J2000 (simplified — ignores proper aberration)
-// distanceAU, when asked for, receives the Earth-planet distance. It
-// was already being computed here -- it is the denominator of the dec
-// line below -- and then discarded, which is why nothing in the app
-// could say how big a planet looks tonight.
-// helioAU and sunAU, when asked for, receive the Sun-planet and
-// Earth-Sun distances: with distanceAU they are the triangle a phase
-// angle comes from (PlanetPhaseAt).
+// A planet's geocentric RA/Dec, J2000 (the app's standard), at jd (UT).
+// distanceAU, when asked for, receives the Earth-planet distance;
+// helioAU and sunAU the Sun-planet and Earth-Sun distances: with
+// distanceAU they are the triangle a phase angle comes from
+// (PlanetPhaseAt).
+//
+// 2026-12-19: positions come from Planet94.h (Simon et al. 1994, with
+// the planets' pull on each other and light time), not from the mean
+// elements in kPlanets, which put Uranus 1.0 degree and Neptune 0.6
+// degree from where they were. kPlanets keeps the names, the order and
+// the magnitudes; its elements are no longer used for positions.
 inline bool PlanetRADec(const PlanetElements& p, double jd,
                          double& ra_h, double& dec_deg,
                          double* distanceAU = nullptr,
                          double* helioAU = nullptr,
                          double* sunAU = nullptr) {
-    double T = JD_to_T(jd);
-
-    // Orbital elements at epoch
-    double L = NormDeg(p.L0 + p.Lr * T);
-    double e = p.e0 + p.er * T;
-    double i = Rad(p.i0 + p.ir * T);
-    double O = Rad(NormDeg(p.O0 + p.Or * T));
-    double w = Rad(NormDeg(p.w0 + p.wr * T));
-    double a = p.a;
-
-    // Mean anomaly
-    double M = Rad(NormDeg(L - Deg(w)));
-
-    // Solve Kepler's equation (5 iterations sufficient)
-    double E = M;
-    for (int k = 0; k < 5; k++)
-        E = E - (E - e * sin(E) - M) / (1.0 - e * cos(E));
-
-    // Heliocentric rectangular coordinates (ecliptic plane)
-    double xh = a * (cos(E) - e);
-    double yh = a * sqrt(1.0 - e*e) * sin(E);
-
-    // Rotate to ecliptic frame
-    double cosO = cos(O), sinO = sin(O);
-    double cosw = cos(w - O), sinw = sin(w - O);
-    double cosi = cos(i), sini = sin(i);
-
-    double x = xh * (cosO * cosw - sinO * sinw * cosi)
-             - yh * (cosO * sinw + sinO * cosw * cosi);
-    double y = xh * (sinO * cosw + cosO * sinw * cosi)
-             - yh * (sinO * sinw - cosO * cosw * cosi);
-    double z = xh * (sinw * sini) + yh * (cosw * sini);
-
-    // Sun's geocentric ecliptic longitude (Ler) and distance (re).
-    // (Xe, Ye) is therefore the GEOCENTRIC SUN vector, and Earth's
-    // heliocentric position is its negative.
-    double Le = NormDeg(280.46646 + 36000.76983 * T);
-    double Me = Rad(NormDeg(357.52911 + 35999.05029 * T));
-    double re = 1.000140 - 0.016708 * cos(Me) - 0.000141 * cos(2*Me);
-    double Ler = Rad(Le + 1.9146 * sin(Me) + 0.01997 * sin(2*Me));
-    double Xe = re * cos(Ler);
-    double Ye = re * sin(Ler);
-
-    // Geocentric ecliptic = helio_planet − helio_Earth = helio_planet + geo_Sun.
-    // (The previous `x - Xe` subtracted the geocentric Sun — i.e. placed Earth
-    // on the wrong side of the Sun — making planet RA/Dec wrong by up to tens
-    // of degrees for the inner planets.)
-    double gx = x + Xe;
-    double gy = y + Ye;
-    double gz = z;
-
-    // Obliquity of ecliptic
-    double eps = Rad(23.439291 - 0.013004 * T);
-
-    // Convert to equatorial
-    const double geoDist = sqrt(gx*gx + gy*gy + gz*gz);
-    if (distanceAU) *distanceAU = geoDist;
-    if (helioAU)    *helioAU    = sqrt(x*x + y*y + z*z);
-    if (sunAU)      *sunAU      = re;
-
-    double ra  = atan2(gy * cos(eps) - gz * sin(eps), gx);
-    double dec = asin((gy * sin(eps) + gz * cos(eps)) / geoDist);
-
-    ra_h    = NormDeg(Deg(ra)) / 15.0; // hours
-    dec_deg = Deg(dec);
-    PrecessDateToJ2000(jd, ra_h, dec_deg); // of-date → J2000 (app standard)
+    PlanetGeo g;
+    if (!GeocentricJ2000(p.name, jd, g)) return false;
+    ra_h    = g.raHours;
+    dec_deg = g.decDeg;
+    if (distanceAU) *distanceAU = g.distAU;
+    if (helioAU)    *helioAU    = g.helioAU;
+    if (sunAU)      *sunAU      = g.sunAU;
     return true;
 }
 

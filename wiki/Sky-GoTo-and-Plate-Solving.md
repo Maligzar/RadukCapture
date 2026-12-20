@@ -32,7 +32,7 @@ struct SkyObject {
 
 | Source | Contents |
 |--------|----------|
-| Simplified VSOP87 | Solar System planet positions, accurate to ~1 arcmin for 2000–2100 |
+| Simon et al. 1994 (`sky/Planet94.h`, from ERFA's `eraPlan94`) | Planet positions, geocentric astrometric J2000 with light time. Against PyEphem's VSOP87 over 1990–2040 the worst is 89" (Saturn); Uranus 47", Neptune 5". Until 2026-12-19 Meeus mean elements, which had Uranus 1.0° and Neptune 0.6° off. Gated by `align_bodies` |
 | Messier | 110 objects, J2000 |
 | NGC subset | Selected visual targets |
 | Yale BSC subset | ~100+ bright stars for the sky map (mag ≤ 4.5), up to ~9000 available |
