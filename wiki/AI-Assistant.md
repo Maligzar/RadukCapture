@@ -242,16 +242,66 @@ content for the selected target without a question being asked.
 
 ---
 
+## The object panel's facts (phase 213.0)
+
+[`src/core/ObjectFacts.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/ObjectFacts.h) ·
+[`src/core/FactWorker.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FactWorker.h) ·
+[`src/core/OllamaTransport.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/OllamaTransport.h)
+
+The object panel (`Shift+I`) shows one fact at a time and changes it with the
+screen rotation. The facts are the knowledge base's own sentences (summary,
+discovery notes, mythology, imaging notes) and sentences built from
+`telemetry.db` about this telescope's recordings of the target. The model's
+job is narrow: it is given four of them, picks the one a passer-by would find
+most interesting and words it in one sentence. The owner's rule, 2026-12-20:
+"I don't want anything making anything up."
+
+**The check, `GroundedIn`.** A worded line is used only if:
+
+- every number in it is a number in its source, in the source's order;
+- every content word in it is a word of its source (matched by stem:
+  `observed` and `observation`), in the source's order, apart from the
+  target's own name, which may stand where the source says "It";
+- it has exactly as many negations as its source (`n't` counts);
+- it is one sentence, at most 45 words and not more than 10 longer than its
+  source.
+
+Only a short list of function words (`the`, `of`, `is`, `has` ...) may be
+added. Anything that can change a claim (`more`, `only`, `first`, `largest`,
+`never`) is a content word and has to come from the source. A line that
+fails is not shown: the fact goes up word for word. What it cannot catch,
+said plainly: it is lexical. A line built only from the source's words in
+the source's order, numbers and negations intact, passes even if it shifts
+the meaning. The order rule stops the common case, a sentence that names
+Galileo first and Huygens later becoming "Huygens first saw the rings".
+`tests/object_facts.cpp` tries each known way a small model drifts.
+
+**Never in the way of a capture.** Three lines are made ahead; a rotation
+shows one at once and only then is the next asked for, so the panel never
+waits. No request is made while a recording runs, and one in flight is
+cancelled (the request handle is closed, and Ollama stops when its client
+goes). The worker thread runs in background mode, and the model is held to
+`FactThreads` CPU threads (2). After the model fails to answer it is left
+alone for 10 minutes. Not measured yet: what one request costs on
+StarMachine's CPU (clear-night item 153).
+
+**The database's own problem.** The summaries were fetched from Wikipedia
+by name, and 163 of 701 are another article: a disambiguation page, or a
+namesake (the star Ain got the French department, NGC 4435 the human eye).
+`SummaryUsable` keeps them off the screen; the hand-written fields stay.
+
+---
+
 ## Relationship to the advisory loop
 
-| | Chat panel | [Advisory loop](Advisors#advisory-loop) |
-|---|---|---|
-| Trigger | You ask | Rig state changed, interval elapsed, not recording |
-| Context | Full help file plus full snapshot | Compact digest |
-| Output | Streamed conversation | One short line in the notification bar |
-| Can act on the rig | No | **No — structurally.** Holds no device references at all |
-| Model decides what to say | Within the given context | **No.** Conditions are detected in C++; the model only phrases one |
-| Client | Its own | Its own, so the two never block each other |
+| | Chat panel | [Advisory loop](Advisors#advisory-loop) | Object panel facts |
+|---|---|---|---|
+| Trigger | You ask | Rig state changed, interval elapsed, not recording | The screen rotation; not recording |
+| Context | Full help file plus full snapshot | Compact digest | Four facts from the knowledge base and `telemetry.db` |
+| Output | Streamed conversation | One short line in the notification bar | One sentence on the object panel |
+| Can act on the rig | No | **No — structurally.** Holds no device references at all | No |
+| Model decides what to say | Within the given context | **No.** Conditions are detected in C++; the model only phrases one | Which fact; its words are checked against the fact |
+| Client | Its own | Its own, so the two never block each other | Its own (`OllamaTransport`), one request at a time |
 
 ---
 
