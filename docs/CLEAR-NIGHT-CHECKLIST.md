@@ -2545,3 +2545,21 @@ the bench already showed, so the night only has to confirm it. The plan is
     ghost, and the log says `[VIEW] readouts ... fits`. Check the band is
     red like the rest in night vision. Send a screenshot of each and the
     log.
+
+151. **PLANET LOCK on the Moon** (phase 211, added 2026-12-20; proven on the
+    bench and against the mount emulator, not yet on the sky). Pull, build
+    and start the hardware build. Load the Moon (GoTo or the profile), frame
+    it at 3840x2160 on the surface, focused. Press **PLANET LOCK**. Pass: the
+    bar says `Locking on the Moon's surface`, the log has `The target fills
+    the frame: guiding on the surface itself`, `Moon: the lock's rates
+    include its motion` and `base rates include the target's own motion`,
+    and it reaches LOCKED. Record three minutes on the terminator and three
+    on a mare (Tranquillitatis or Serenitatis, high Sun). Pass: the picture
+    holds still on the screen apart from the seeing, there is no `Centroid
+    lost`, and the log's `[GUIDE] LOCKED err` stays under about 3" most of
+    the time. Then start a recording with PLANET LOCK off. Pass: the
+    reminder `Moon recording without a lock` appears. Watch the log while a
+    4K run's backlog drains after you stop it: any `[LOOP] the window loop
+    stalled` line is wanted, with the time. Send the log and the two SERs'
+    names.
+

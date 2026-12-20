@@ -40,8 +40,16 @@ namespace raduk::core {
 // Is the target too big for a centroid? Bright pixels along the frame's
 // edge are the sign: a disc inside the frame has none, and one drifting
 // out touches a short stretch. Same sampling as FastCentroid.
+//
+// Phase 211: "bright" was over half the peak. On a simulated 4K frame of
+// Mare Tranquillitatis at high Sun, a bright crater sets the peak and the
+// mare sits at a third to a half of it: 14 frames in 40 read as full, so
+// the lock fell back to the centroid of the brightest crater most of the
+// time. A third of the peak passed all 40, and a disc inside the frame
+// still has an edge of sky, far under either. floorDiv sets it; the
+// analyzer holds a surface it already has down to a fifth (hysteresis).
 inline bool FrameIsFilled(const uint8_t* data, int width, int height,
-                          int bitDepth, int stride) {
+                          int bitDepth, int stride, int floorDiv = 3) {
     if (!data || width <= 0 || height <= 0 || stride < 1) return false;
     const int bytes = (bitDepth == 16) ? 2 : 1;
     const int high  = bytes - 1;
@@ -57,7 +65,7 @@ inline bool FrameIsFilled(const uint8_t* data, int width, int height,
     constexpr int kMinPeak = 32;
     if (peak < kMinPeak) return false;
 
-    const int floorV = peak / 2;
+    const int floorV = peak / (floorDiv < 2 ? 2 : floorDiv);
     int edge = 0, bright = 0;
     const auto sample = [&](int x, int y) {
         ++edge;
@@ -167,11 +175,22 @@ private:
     // about movement along itself.
     bool PickPatch(int& outX, int& outY) const {
         const int maxX = m_dw - m_patch, maxY = m_dh - m_patch;
-        const int stepX = (std::max)(1, maxX / 6);
-        const int stepY = (std::max)(1, maxY / 6);
+        // Phase 211: only where Maintain() will not call it near the edge.
+        // Candidates ran from 0 to the far edge, and on a real Moon the
+        // most detail is often in the outer column or row. Maintain() then
+        // found the patch near the edge, picked it again, and retook the
+        // reference on EVERY frame: the lock became a frame-to-frame sum
+        // that wandered, 49 px median off on a simulated 4K Moon, and a 2'
+        // slip was never found again. Kept inside the margin: 9 px, and
+        // the same spot 3.7 s after the slip (tests/surface_lock.cpp 9).
+        const int m  = kSearch + 1;
+        const int loX = (maxX > 2 * m) ? m : 0, hiX = (maxX > 2 * m) ? maxX - m : maxX;
+        const int loY = (maxY > 2 * m) ? m : 0, hiY = (maxY > 2 * m) ? maxY - m : maxY;
+        const int stepX = (std::max)(1, (hiX - loX) / 6);
+        const int stepY = (std::max)(1, (hiY - loY) / 6);
         float best = -1.0f;
-        for (int py = 0; py <= maxY; py += stepY) {
-            for (int px = 0; px <= maxX; px += stepX) {
+        for (int py = loY; py <= hiY; py += stepY) {
+            for (int px = loX; px <= hiX; px += stepX) {
                 float gx = 0.0f, gy = 0.0f;
                 for (int y = 0; y + 1 < m_patch; ++y)
                     for (int x = 0; x + 1 < m_patch; ++x) {

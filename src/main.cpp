@@ -7567,6 +7567,13 @@ static int RunApp(bool useEmulator) {
                            raduk::core::RigConfig::Get().siteLatDeg);
     Log("[GUIDE] base rates: %s\n", tracker.FeedForward() ? "from the sky model (LockFeedForward=1)"
                                                            : "measured at calibration (LockFeedForward=0)");
+    // Phase 211: on the Moon the base rates also carry the Moon's own
+    // motion (rig.ini MoonLockMotion, 1), and a loss holds them for
+    // MoonLostGraceSec (45) before handing tracking back.
+    const bool moonLockMotion = GetPrivateProfileIntA("Rig", "MoonLockMotion", 1,
+                                    raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+    const int moonLostGraceMs = 1000 * (std::max)(8, (int)GetPrivateProfileIntA("Rig", "MoonLostGraceSec", 45,
+                                    raduk::core::RigConfig::PublicIniPath().c_str()));
     {
         // Phase 175.2/175.3: the reversal hold and the zenith lockout.
         auto iniF = [](const char* key, float def) {
@@ -10484,7 +10491,14 @@ static int RunApp(bool useEmulator) {
             }
             Log("[ACQ] Auto-acquire started: searching\n");
             slog.Mount("Acquisition: auto (search -> calibrate -> centre -> lock)");
-            notifBar.NotifyInfo(L"Acquiring planet - searching...");
+            // Phase 211: on the Moon it locks on the surface, not a disc.
+            {
+                const TargetProfile* tp = profiles.Active();
+                const bool moonT = tp && raduk::core::IMount::RateForTarget(tp->name.c_str()) ==
+                                             raduk::core::IMount::RATE_LUNAR;
+                notifBar.NotifyInfo(moonT ? L"Locking on the Moon's surface - searching..."
+                                          : L"Acquiring planet - searching...");
+            }
             stepWide();   // phase 157.0c: before the next Tick can calibrate
             return true;
         }
@@ -13893,6 +13907,80 @@ static int RunApp(bool useEmulator) {
             seeing.Push(std::chrono::duration<double>(
                             std::chrono::steady_clock::now().time_since_epoch()).count(),
                         lastAnalysis.sharpnessPct, lastAnalysis.highlightDN);
+        }
+
+        // Phase 211: a stalled window loop, said out loud. 2026-12-19, 22:28
+        // and 22:33: no mount position was recorded for 67 s and 49 s while
+        // a 4K recording's backlog drained, and the jump the owner saw fell
+        // inside the second gap. Which part stopped is not known from that
+        // night's data. This loop feeds PLANET LOCK its positions, so if it
+        // is the part that stops, the lock loses the target with nothing
+        // wrong in the sky. The next night's log says which.
+        {
+            static auto s_loopLast = std::chrono::steady_clock::time_point{};
+            const auto nowLoop = std::chrono::steady_clock::now();
+            if (s_loopLast.time_since_epoch().count() != 0) {
+                const double gapS = std::chrono::duration<double>(nowLoop - s_loopLast).count();
+                if (gapS > 1.5)
+                    Log("[LOOP] the window loop stalled %.1f s (recording %s, %llu frames in RAM, "
+                        "lock %s)\n", gapS, capturer.IsRecording() ? "on" : "off",
+                        (unsigned long long)capturer.BufferPending(),
+                        raduk::core::AcquisitionStageName(tracker.Stage()));
+            }
+            s_loopLast = nowLoop;
+        }
+
+        // Phase 211: the Moon's own motion into the lock's base rates.
+        // 2026-12-19, 22:44 to 23:07: with nothing driving it the hand
+        // control ran 0.17 deg ahead in alt, which is the Moon's motion
+        // against the stars (9.4' predicted), and 0.60 deg in az, most of
+        // it the mount's own creep. The first is known in advance, so the
+        // lock starts with it instead of its integral finding it again
+        // after every calibration and every loss; the second is still the
+        // integral's. Every 30 s, because the rate changes with the hour.
+        {
+            static auto s_tmNext = std::chrono::steady_clock::time_point{};
+            static bool s_tmWas = false;
+            const auto nowTm = std::chrono::steady_clock::now();
+            if (nowTm >= s_tmNext) {
+                s_tmNext = nowTm + std::chrono::seconds(30);
+                const TargetProfile* tp = profiles.Active();
+                const bool moon = moonLockMotion && tp &&
+                    raduk::core::IMount::RateForTarget(tp->name.c_str()) ==
+                        raduk::core::IMount::RATE_LUNAR &&
+                    raduk::core::RigConfig::Get().SiteIsSet();
+                double raR = 0.0, decR = 0.0;
+                const bool on = moon && raduk::sky::MoonTopocentricRates(
+                    raduk::sky::PreciseJdNow(), raduk::gui::GoToPanel::SiteObserver(), raR, decR);
+                tracker.SetTargetMotion(on, raR, decR);
+                tracker.SetLostGraceMs(on ? moonLostGraceMs : 0);
+                if (on != s_tmWas) {
+                    s_tmWas = on;
+                    if (on) {
+                        Log("[GUIDE] Moon: the lock's rates include its motion (RA %+.3f Dec %+.3f \"/s, "
+                            "topocentric); a loss holds them %d s\n", raR, decR, moonLostGraceMs / 1000);
+                        slog.Mount("Moon lock: lunar motion in the rates, loss held %d s", moonLostGraceMs / 1000);
+                    } else {
+                        Log("[GUIDE] Not the Moon: the lock's rates are for a fixed point of the sky\n");
+                    }
+                }
+            }
+            // 2026-12-19, 22:20 to 22:43: five 4K Moon runs with PLANET LOCK
+            // never pressed, so nothing drove the mount and the Moon walked
+            // across the frame. PLANET LOCK has locked on a frame-filling
+            // surface since phase 126; say so when a Moon run starts without it.
+            static bool s_recWas = false;
+            const bool recNow = capturer.IsRecording();
+            if (recNow && !s_recWas &&
+                tracker.Stage() == raduk::core::AcquisitionStage::Off) {
+                const TargetProfile* tp = profiles.Active();
+                if (tp && raduk::core::IMount::RateForTarget(tp->name.c_str()) ==
+                              raduk::core::IMount::RATE_LUNAR) {
+                    Log("[GUIDE] A Moon recording started with PLANET LOCK off: only the hand control is tracking\n");
+                    notifBar.NotifyInfo(L"Moon recording without a lock: press PLANET LOCK to hold the surface");
+                }
+            }
+            s_recWas = recNow;
         }
 
         // Phase 107: following runs on a crop, while LOCKED or, since

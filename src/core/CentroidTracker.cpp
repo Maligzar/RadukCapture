@@ -578,6 +578,7 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         m_integAs[0] = m_integAs[1] = 0.0f;
         m_ffOffset[0] = m_ffOffset[1] = 0.0f;   // phase 175.0: a new calibration trusts the model again
         m_ffLogged = false;
+        m_tmLogged = false;
         m_pcLogged.store(false);   // 2026-12-19
         m_rateFold[0] = m_rateFold[1] = RateFoldState{};
         m_ratesValid = true;
@@ -1018,7 +1019,7 @@ void CentroidTracker::Run() {
                 if (m_appDriving.load()) _HoldRates(s.mount);
             }
             const bool graceOver = std::chrono::duration_cast<std::chrono::milliseconds>(
-                nowL - lostSince).count() >= LOST_GRACE_MS;
+                nowL - lostSince).count() >= m_lostGraceMs.load();
             if ((!m_appDriving.load() || graceOver) && !lostReported) {
                 lostReported = true;
                 // Do not fly the mount blind: tracking goes back to the
@@ -1200,8 +1201,17 @@ void CentroidTracker::Run() {
             // Phase 175.0: the base is the sky model's rate here and now plus
             // what the lock has learned on top of it.
             double pAlt = 0.0, pAz = 0.0;
+            // Phase 211: plus the target's own motion, for the Moon.
+            const bool tm = m_tmOn.load();
             const bool ff = m_ffOn.load() && havePointing &&
-                            AxisRatesAt(lastAltDeg, lastAzDeg, m_ffLatDeg.load(), pAlt, pAz);
+                            MovingAxisRatesAt(lastAltDeg, lastAzDeg, m_ffLatDeg.load(),
+                                              tm ? m_tmRa.load() : 0.0, tm ? m_tmDec.load() : 0.0,
+                                              pAlt, pAz);
+            if (ff && tm && !m_tmLogged) {
+                m_tmLogged = true;
+                CoreLog("[GUIDE] base rates include the target's own motion: RA %+.3f Dec %+.3f \"/s\n",
+                        m_tmRa.load(), m_tmDec.load());
+            }
             if (ff) {
                 if (!m_ffLogged) {
                     m_ffLogged = true;

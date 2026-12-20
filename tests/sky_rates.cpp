@@ -1,6 +1,7 @@
 // sky_rates: phase 175.0, the rate each alt-az axis must turn to hold a
 // fixed point of the sky.
 #include "core/SkyRates.h"
+#include "sky/LunarGeometry.h"
 #include <cstdio>
 
 using namespace raduk::core;
@@ -38,6 +39,43 @@ int main() {
     CHECK(std::fabs(rz) > 4.0 * w);
     // The zenith has no azimuth: refused, not a number.
     CHECK(!AxisRatesAt(90.0, 0.0, lat, ra, rz));
+    // Phase 211: a target with its own motion. No motion is the fixed point.
+    {
+        double a0, z0, a1, z1;
+        CHECK(AxisRatesAt(47.0, 123.0, lat, a0, z0));
+        CHECK(MovingAxisRatesAt(47.0, 123.0, lat, 0.0, 0.0, a1, z1));
+        CHECK(a0 == a1 && z0 == z1);
+        // Moving east at the sidereal rate is standing still against the
+        // ground: hour angle frozen, both axes still.
+        CHECK(MovingAxisRatesAt(47.0, 123.0, lat, w, 0.0, a1, z1));
+        CHECK(std::fabs(a1) < 1e-6 && std::fabs(z1) < 1e-6);
+    }
+    // The Moon on 2026-12-19 at 22:32 MST (05:32 UT), near the owner's site
+    // (33.87 N, 112.14 W, rounded), alt 59.52 az 244.97. Reference from
+    // astropy 8.0.3 (get_body, AltAz, no refraction), sidereal for the point
+    // the Moon occupied: lunar az +17.13 alt -10.93, sidereal az +17.28
+    // alt -11.33 "/s. The test holds the DIFFERENCE, which is what the
+    // Moon's motion adds, to 0.03 "/s.
+    {
+        raduk::sky::LunarObserver o;
+        o.latDeg = 33.87; o.lonDeg = -112.14; o.elevM = 550.0; o.set = true;
+        const double jd = 2461394.730556;   // 2026-12-20 05:32 UT
+        double raR = 0, decR = 0;
+        CHECK(raduk::sky::MoonTopocentricRates(jd, o, raR, decR));
+        double aM, zM, aS, zS;
+        CHECK(MovingAxisRatesAt(59.52, 244.97, 33.87, raR, decR, aM, zM));
+        CHECK(AxisRatesAt(59.52, 244.97, 33.87, aS, zS));
+        std::printf("  Moon 2026-12-20 05:32 UT: RA %+.3f Dec %+.3f \"/s; adds az %+.3f alt %+.3f \"/s\n",
+                    raR, decR, zM - zS, aM - aS);
+        CHECK(std::fabs((zM - zS) - (17.13 - 17.28)) < 0.03);
+        CHECK(std::fabs((aM - aS) - (-10.93 + 11.33)) < 0.03);
+        // Topocentric, not geocentric: from the geocentre the same instant
+        // reads about 0.57 "/s of RA, from the site about 0.38.
+        raduk::sky::LunarObserver g;
+        double raG = 0, decG = 0;
+        CHECK(raduk::sky::MoonTopocentricRates(jd, g, raG, decG));
+        CHECK(raG > raR + 0.1);
+    }
     std::printf("sky_rates: %s (%d failures)\n", fails ? "FAIL" : "PASS", fails);
     return fails ? 1 : 0;
 }

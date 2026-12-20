@@ -1057,6 +1057,19 @@ the rest:
    control: the lock re-sends the axis rates every quarter second, so a hand
    control press is undone.
 
+**On the Moon** (phase 211, not yet tried on the sky). PLANET LOCK works the
+same way when the Moon fills the frame: it holds a patch of the surface
+instead of a disc, and the log says `guiding on the surface itself`. With the
+Moon's profile loaded, the lock's rates also carry the Moon's own motion
+against the stars (about 0.4 "/s from here, worked out for this site every
+30 seconds), and if the surface drops out of sight, for a slip or while a 4K
+recording catches up, it keeps those rates for 45 seconds before handing
+tracking back, instead of 8. Starting a Moon recording without the lock puts
+up a reminder. `rig.ini`: `MoonLockMotion` (1; 0 for a fixed point),
+`MoonLostGraceSec` (45). The hand control tracks at the sidereal rate on its
+own: on 2026-12-19 it ran 23' off the Moon in 23 minutes with nothing else
+driving it.
+
 **Every ALIGN is a point** (since 2026-12-19, not yet tested on the
 mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in
 `telemetry.db` (table `align_point`): the target, where it really was,

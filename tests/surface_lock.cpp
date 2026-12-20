@@ -10,7 +10,9 @@
 
 #include "core/RoiFollower.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <random>
 #include <vector>
@@ -133,6 +135,17 @@ int main() {
         std::vector<uint8_t> dark(640 * 480, 10);
         Check(!FrameIsFilled(dark.data(), 640, 480, 8, 4), "darkness is not a target");
         Check(!FrameIsFilled(nullptr, 640, 480, 8, 4), "no frame, no answer");
+
+        // Phase 211: a mare at high Sun. Grey at 40% of a few bright
+        // crater rims: under half the peak, over a third.
+        std::vector<uint8_t> m(640 * 480, 84);
+        for (int y = 0; y < 480; ++y)
+            for (int x = 0; x < 640; ++x)
+                if (std::hypot(x - 200.0, y - 260.0) < 6.0 || std::hypot(x - 470.0, y - 150.0) < 4.0)
+                    m[(size_t)y * 640 + x] = 210;
+        Check(!FrameIsFilled(m.data(), 640, 480, 8, 4, 2), "phase 211: a mare fails the old half-peak line");
+        Check(FrameIsFilled(m.data(), 640, 480, 8, 4), "phase 211: and fills the frame at a third");
+        Check(!FrameIsFilled(f.data(), 640, 480, 8, 4, 5), "phase 211: a disc is not filled even at a fifth");
     }
 
     // ── Measuring ──────────────────────────────────────────────
@@ -343,6 +356,43 @@ int main() {
         link.Disarm();
         link.Arm(1600, 840, 640, 480, 3840, 2160);
         Check(link.CurrentMode() == RoiFollowLink::Mode::Unknown, "arming decides afresh");
+    }
+
+    {
+        // Phase 211: the detail is at one side of a 16:9 frame, as it is on
+        // the real Moon near the terminator or a crater field. The patch
+        // must be picked where Maintain() will keep it: before the fix the
+        // pick sat in the outer column, which Maintain() calls near the
+        // edge, so the reference was retaken on every frame and the lock
+        // summed frame-to-frame matches. Held still, the position must not
+        // wander and the reference must not be retaken.
+        const int w = 3840, h = 2160;
+        std::vector<uint8_t> f((size_t)w * h);
+        auto render = [&](float ox, float oy) {
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const float u = x + ox, v = y + oy;
+                    // smooth everywhere, fine craters only in the right fifth
+                    float val = 150.0f + 10.0f * std::sin(u * 0.002f) * std::cos(v * 0.0017f);
+                    if (x > w * 4 / 5)
+                        val += 30.0f * std::sin(u * 0.045f + 0.3f) * std::sin(v * 0.052f + 1.1f)
+                             + 18.0f * std::cos(u * 0.11f - v * 0.07f);
+                    f[(size_t)y * w + x] = (uint8_t)std::clamp(val, 0.0f, 255.0f);
+                }
+        };
+        SurfaceLock lock;
+        float x = 0, y = 0, maxOff = 0;
+        bool all = true;
+        for (int i = 0; i < 40; ++i) {
+            render((i % 3) * 0.7f, (i % 2) * 0.5f);   // sub-pixel shimmer, no motion
+            all = lock.Measure(f.data(), w, h, 8, x, y) && all;
+            maxOff = (std::max)(maxOff, std::hypot(x - w * 0.5f, y - h * 0.5f));
+        }
+        printf("  16:9, detail at one side: %d retakes in 40 frames, %.1f px at most\n",
+               lock.Refreshes(), maxOff);
+        Check(all, "phase 211: the detailed side is found and held");
+        Check(lock.Refreshes() <= 2, "phase 211: the reference is not retaken every frame");
+        Check(maxOff < 4.0f, "phase 211: held still, the position does not wander");
     }
 
     printf("\n%s\n", g_fail ? "FAILED" : "PASS");
