@@ -362,10 +362,10 @@ emergency stop.
 | `F11` *(in the Sky Map window)* | Fill the display the map is on, with no title bar. `Esc` or `F11` again to come back. See **Putting the Sky Map on its own screen**. |
 | `Ctrl+Shift+Home` | **Bring every window back to the main screen.** Works from anywhere, even with the app in the background. See **The multi-monitor workspace**. |
 | `Ctrl+Shift+End` | **Save the current arrangement** as the layout to open with. |
-| `Shift+H` | Close or reopen the **histogram window**. Open at startup. |
-| `Shift+Q` | Close or reopen the **sharpness window**. Open at startup. |
-| `Shift+T` | Close or reopen the **Focus and temperature window**: focus position, temperatures, humidity and cloud through the night, and focus against temperature. Open at startup. |
-| `Shift+D` | Close or reopen the **status window** — capture health and free space on every drive. |
+| `Shift+H` | Open the **Telemetry deck** (212.0); on the open deck, show its **histogram** alone, and again for all five panels. Not yet tried on the rig. |
+| `Shift+Q` | Open the **Telemetry deck**; on the open deck, its **sharpness and seeing** alone. |
+| `Shift+T` | Open the **Telemetry deck**; on the open deck, its **focus and temperature** ribbons alone. In the deck, `A` opens the **Focus and temperature window** (the AF run curve and focus against temperature). |
+| `Shift+D` | Open the **Telemetry deck**; on the open deck, its **capture** panel alone (buffer, retro ring, frame rate, write speed, frames, lost). |
 | `Ctrl+Shift+D` | **Run tonight's darks.** The first press shows which dark sets tonight's lights need; cap the scope and press again within a minute to record them. See *RUN DARKS* in the history. |
 | `Ctrl+Shift+T` | **Throughput test.** Cap the camera and stop any recording. The first press says what it will run: the full sensor at 8 bits three times, a smaller frame, and the full sensor at 16 bits, 60 s each at 0.1 ms with high-speed on and USB at its ceiling. Press again within a minute to run it. Each run becomes a row in `data\qualification_throughput.md`, in the shape of QUALIFICATION.md's frame-rate table, and the camera is put back as it was. ESC stops it. |
 | `Ctrl+Shift+K` | **Retro-record.** Save the last seconds the camera saw, kept in RAM while `rig.ini` `RetroSeconds` is above 0, to `<target>_retro_<time>.ser` in the captures folder, with an observation record marked `capture = retro`. Recording is not touched. Off until `RetroSeconds` is set. The status window (`Shift+D`) shows how many seconds are held. Not yet sky tested. |
@@ -1057,6 +1057,18 @@ the rest:
    control: the lock re-sends the axis rates every quarter second, so a hand
    control press is undone.
 
+**Where ALIGN says a planet is** (fixed 2026-12-19, not yet tested on
+the mount). The planets and the Moon in the ALIGN list come from the same
+ephemeris as the sky map's GoTo, so ALIGN on a planet the GoTo just
+centred tells the mount the position it slewed to. Before the fix the
+list kept its own table and ALIGN on Jupiter or Saturn was 0.39 degrees
+off, so the next GoTo missed. The Moon is seen from your site, as the map
+draws it. Since the same night the planets themselves are worked out with
+the planets' pull on each other (Simon et al. 1994): every planet is
+within about a minute of arc of where it really is, where the older mean
+elements had Uranus a whole degree off and Neptune 0.6. So ALIGN on any
+planet the camera has centred, Uranus included.
+
 **Every ALIGN is a point** (since 2026-12-19, not yet tested on the
 mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in
 `telemetry.db` (table `align_point`): the target, where it really was,
@@ -1239,6 +1251,54 @@ on; `T` now asks for on whenever the mode is not known.
   new home starts both over. The main panel's TELESCOPE section shows the
   same figures on its **Drift** row.
 - **Motion plot** (bottom) — see below.
+
+### LOCATE and CHASE (208.0)
+
+**LOCATE** on MOUNT CONTROL finds a planet that is not in the frame and hands it
+to PLANET LOCK. It does one of two things, and says which on the bar and in the
+log (`[LOCATE]` lines):
+
+- **It chases.** When PLANET LOCK was on and the planet left the frame in the
+  last 15 minutes (`ChaseMaxAgeSec`), the bar says so once ("The planet left the
+  frame ... Press LOCATE to chase it") and nothing moves until you press LOCATE.
+  LOCATE then works out what made it leave from the last frames, the lock's
+  calibration and where the hand control pointed: an altitude runaway, an
+  altitude stick-slip snap, a drift on the hand control's tracking, a drift
+  while PLANET LOCK drove, or a jolt. It searches where that says the planet has
+  gone first, along the path it was taking, never more than `ChaseMaxDeg`
+  (1.5 deg) from where it was last seen. A drift is followed while it searches.
+- **It searches round the target.** Otherwise, after a GoTo, it searches round
+  where the target really is now, aimed by the last centred lock's offset when
+  there is one (below), nearest first, in rings out to `LocateMaxDeg` (1 deg), stretched along azimuth, where most misses
+are.
+
+Either way it looks at the full sensor, settles a second at each point, and
+**goes back to the starting point and looks there after every look**
+(`LocateReturnHome=point`; `ring` goes back only between rings, `off` never). It
+stops at `LocateTimeLimitSec` (900 s), or when every point is refused (the
+horizon or a 10 degree floor, the slew bounds, cord wrap, the Sun guard), and
+ends back at the starting point. Pressing LOCATE again also goes back to the
+start before it stops; STOP stops where it is. A planet found off the middle of
+the frame is centred by one GoTo first, by the session's last lock calibration,
+because PLANET LOCK will not calibrate on a planet near the edge. Every frame is
+watched while the mount slews between looks too: a planet that crosses the frame
+mid-move ends that move, and LOCATE goes back to where the mount pointed then and
+looks there and around it (on 2026-12-20 Jupiter crossed the frame twice during a
+search and was never looked for there). Each look's offset and ring, where the
+hand control said it pointed, and every frame looked at, with why nothing was
+found, are in the log.
+
+**The last lock's offset.** Every 30 s of a held, centred PLANET LOCK, the app
+measures where the hand control says it points against where the target really
+is (`[OFFSET]` lines). The next GoTo is aimed by it, when the alt-az model is not
+applied (`GoToLockOffset=1`; no older than `GoToLockOffsetMaxMin`, 45 minutes, and
+no more than 2 degrees). A slow creep is fitted and carried forward (on 2026-12-19
+the azimuth crept about 0.015 deg a minute all evening, so a GoTo an hour later
+would have missed by nearly a degree). When it jumps by more than 0.05 deg beyond
+that creep on the same target, the drive has slipped (on 2026-12-19 each altitude slip added about 0.09 deg):
+the bar asks for an ALIGN on a star. An ALIGN or a sync starts it again.
+
+Not yet tested at the scope: clear-night items 145 and 146.
 
 ### Motion plot (v1.2.1)
 
@@ -1775,7 +1835,54 @@ was a fair worry when it opened over the imaging controls; it now sits
 on a screen of its own, well away from anything you touch during a
 capture. Press `G` if you would rather have it shut.
 
-### The Focus and temperature window (`Shift+T`, 174.4)
+### The Telemetry deck (212.0, not yet tried on the rig)
+
+The histogram, sharpness, Focus and temperature and status windows used
+to be four windows on the spare screen. They are one now, the
+**Telemetry** deck, and it is built to fill that screen (`F11`) and be
+read from across the room. It opens where the Focus and temperature window
+was; `Shift+H`, `Shift+Q`, `Shift+T` and `Shift+D` open it.
+
+Five panels, in 3D:
+
+- **1 Focus and temperature**: the main view's focus and temperature panel
+  (the same FOCUS, TEMP and AIR lines, keys, colours and readings) as lit
+  ribbons standing on a floor, the clock along it, each autofocus run and
+  keeper move a sheet of light through every line. The panel's lines (the
+  last AF, since AF, the trend) run along its title.
+- **2 Sky and mount**: the sky as a dome seen from the north, the planets'
+  side away from you; the tube a beam to where the mount says it points,
+  with its altitude, azimuth and airmass; the last half hour of where it
+  pointed as a trail on the dome, so a slip or a creep shows as a kink or a
+  drift.
+- **3 Histogram**: a frame's histogram once a second for a minute, newest
+  in front, on a log scale so a planet's few per cent of the frame shows;
+  clipping in red.
+- **4 Sharpness and seeing**: the live sharpness and the seeing in
+  arcseconds over the last ten minutes.
+- **5 Capture**: the write buffer and the retro ring as glass tanks (the
+  buffer turns amber at 60% and red at 85%; the ring is meant to be full),
+  the last minute's writing as bars, and the frame rate, write speed,
+  frames, lost, written and frame size.
+
+The header has only the clock and, while recording, REC with its timer.
+`1` to `5` shows one panel alone, `0` or `Esc` the five again; drag a
+panel to turn it, double-click to put it back; `Space` holds them still;
+`A` opens the Focus and temperature window below.
+
+It does not take from a recording. The 3D is drawn by the processor on a
+thread of its own at the lowest priority, so the graphics card stays the
+debayer's; up to 20 frames a second at rest and 5 while recording, and
+while recording the panels stand still and are drawn again only when a
+reading changes (about once a second). Hidden or minimised, it draws
+nothing. It measures what each frame cost and draws smaller or less often
+to stay under a quarter of one core at rest and 4% while recording; the
+log's `[DECK]` line says what it spent each minute. `rig.ini`
+`TelemetryDeckFps` and `TelemetryDeckRecFps` set the rates;
+`TelemetryDeckWhileRecording=0` holds the picture still until the
+recording ends. Clear-night item 152.
+
+### The Focus and temperature window (`Shift+T`, 174.4; 212.0: `A` in the Telemetry deck)
 
 What focus follows, through the night. As the tube cools, focus walks;
 this window shows it walk, beside the temperatures that drive it and the
@@ -2322,6 +2429,7 @@ A `_quality.txt` file is written alongside each SER with per-frame sharpness sco
 
 ### What protects a recording (phase 135)
 
+- **A recording stops before its memory cache overflows (phase 210.0).** Frames go from the camera into a cache in RAM (the write buffer, up to 4,096 frames and half the free memory), and from there to disk. When the disk cannot keep up the cache fills, and a full cache used to drop every new frame while the run went on. Now, when the cache reaches the **safety stop** (95% unless you change it in **Settings**, PREFS on the rail), the run stops taking frames and every frame already in the cache is written: the status line reads **FLUSHING** with the frames left and the time to go, the file closes whole with every frame counted, and the bar says "Recording stopped: the recording memory cache reached 95% because the disk could not keep up". Nothing is dropped, and nothing is stacked automatically, because the run ended early. The log has `[CAPTURE] Recording cache 95% full (...)` when it trips and `Stopped at the 95% recording cache safety stop` when the last frame is written, and the run's `_observation.txt` (and so `telemetry.db`) says `cache_stop_pct = 95`. While a run records, the RAM line under RECORD says how long until the stop at the rate the cache is filling, for example `stop at 95% in ~3:42`; it shows nothing while the disk keeps up.
 - **A disk that fails or fills stops the run, and says so.**
   - A failed write ends the run with an error on screen: the frames still in memory are lost, so check the drive.
   - The free space is checked once a second. Below the floor (the larger of 256 MB and what is still waiting in memory), nothing more is accepted, and every frame already captured is still written.
@@ -2563,13 +2671,28 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 
 ### Settings (PREFS on the rail)
 
-**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. For now there is one, the temperature unit.
+**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. There are three: the temperature unit, the recording safety stop and the frame after a slew to a planet.
 
 - **Fahrenheit (°F)** or **Celsius (°C)**. The one in use has a check mark. **Fahrenheit is the default.**
 - Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus and temperature panel at the lower right (its words, the temperature range and each line's reading), the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the weather window, STATUS's AIR row and Dash.
 - It takes effect at once and is saved in `rig.ini` as `TempUnit` under `[Rig]` (`F` or `C`).
 - Logs, `telemetry.db`, the focus history, sidecars and reports stay in Celsius, so changing it never changes what was recorded.
 - Font, font size and font colour will live here later; they are not here yet.
+
+**RECORDING SAFETY STOP** (phase 210.0): how full the recording's memory cache may get before the recording stops and writes everything in it to disk (see "What protects a recording").
+
+- **− 5%** and **+ 5%** move it in steps of 5%, from **50%** to **100%**; the line between them says the value in use, "Stop at 95% full". **95% is the default.**
+- It takes effect at once, on a recording already running too, and is saved in `rig.ini` as `CacheStopPct` under `[Rig]`. The log says `[SETTINGS] recording cache safety stop: 90%`.
+- Lower it if you want more room left for the end of the run to drain; 100% stops only when the cache is completely full, and still drops nothing, because the stop is raised by the frame that fills the last place.
+- A hand edit of `CacheStopPct` is held to 50 to 100, and a value that is not a number reads as 95, so the file cannot turn the safety stop off.
+
+**FRAME AFTER A SLEW TO A PLANET** (phase 217.0): whether a GoTo to a planet opens the whole sensor or the planet profile's frame. Not yet tried under the sky.
+
+- **Full** or **Profile ROI**. The one in use has a check mark. **Full is the default.**
+- **Full**: a GoTo to Mercury, Venus, Mars, Jupiter, Saturn, Uranus or Neptune applies everything in the planet's profile (gain, exposure, gamma, white balance, USB, bit depth, limit, prefix, note) but opens the camera on the whole sensor, so a GoTo that lands a few arcminutes off still has the planet in view. It does the same on a second GoTo to the planet whose profile is already on. The profile's own frame is kept and comes back on the planet: when PLANET LOCK reaches LOCKED, the frame narrows to the profile's size centred on the planet, and the bar says "The profile's 480x360 frame, on the planet". If you press RECORD first, the run is recorded on the profile's frame centred on the planet when the planet is in view, and on the full frame when it is not (the bar says so). LOCATE and a chase keep their own frames while they run; the profile's frame comes after them. Changing the frame yourself (a dragged box, **640**, **FULL**, **LOAD**) is left as it is. **SAVE** while the slew's full frame is up keeps the profile's own frame, not the full one.
+- **Profile ROI**: a GoTo sets the profile's frame straight away, as before.
+- The Moon, the Sun, stars and deep-sky objects keep their profiles' frames either way, an ALIGN never changes it, and a GoTo during a recording never opens the full frame.
+- It is saved in `rig.ini` as `SlewFrame` under `[Rig]` (`Full` or `ProfileROI`) and applies from the next GoTo. The log says `[SETTINGS] frame after a slew to a planet: Full` at start and on a change, and `[SLEWFRAME]` lines on each GoTo and narrowing.
 
 ### Databases (DB on the rail)
 
@@ -4083,7 +4206,7 @@ are drawn rather than made of controls.
 - `mount.jog` **N / S / E / W**: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same. More: Mount Controller (Floating Panel)
 - `mount.stop` **STOP**: halts all movement at once, and ends a LOCATE search. The Space key does the same. More: Mount Controller (Floating Panel)
 - `mount.align` **ALIGN**: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included. More: Mount Controller (Floating Panel)
-- `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. With no `SkyHorizon` set it keeps above 10 degrees (since 2026-12-06; before, it refused every point and stopped at once). If the target itself is outside those limits, LOCATE says so when pressed instead of starting. More: Mount Controller (Floating Panel)
+- `mount.locate` **LOCATE**: finds the target when it is not in the frame, then starts PLANET LOCK on it. After the planet has left the frame under PLANET LOCK it chases it: it works out from the last frames where it went and searches there first. Otherwise it searches in rings round where the last GoTo's target really is, going back to the start after every look. A planet found off the middle is centred first. Press again to stop: it goes back to the start. More: LOCATE and CHASE (208.0)
 - `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
 - `mount.home` **HOME**: turns the mount back to where Quick Align left it, unwinding the cables the way it came. Press again to stop. More: Mount Controller (Floating Panel)
 - `mount.set_home` **SET HOME**: makes where the mount points now its home, for when the tube is level and pointing north but HOME stopped elsewhere. More: Mount Controller (Floating Panel)
@@ -4102,7 +4225,7 @@ are drawn rather than made of controls.
 - `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
 - `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
 - `tb.db` **DB**: opens Databases: each database and its size, backups to a drive or a share, auto backup (off by default) and the size warning. More: Databases (DB on the rail)
-- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app. More: Settings (PREFS on the rail)
+- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app, the recording safety stop, and the frame after a slew to a planet. More: Settings (PREFS on the rail)
 - `tb.report` **REPORT**: describe a problem or mark what worked tonight; it is saved to GitHub for Claude to read later. Ctrl+Shift+R. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
 - `tb.help` **HELP**: shows or hides this Help. Key ?. F1 over a tooltip opens it at that control's section. More: Toolbar (top strip)
 - `tb.exit` **EXIT**: closes the app safely; asks first if a recording is running. More: Toolbar (top strip)
@@ -4241,6 +4364,10 @@ are drawn rather than made of controls.
 
 - `settings.fahrenheit` **Fahrenheit (°F)**: shows every temperature in the app in Fahrenheit (the default). More: Settings (PREFS on the rail)
 - `settings.celsius` **Celsius (°C)**: shows every temperature in the app in Celsius. Recorded data stays in Celsius either way. More: Settings (PREFS on the rail)
+- `settings.cachestop_down` **− 5%**: lowers the recording safety stop by 5% (not below 50%): a recording stops and writes out its memory cache when the cache is this full. More: Settings (PREFS on the rail)
+- `settings.cachestop_up` **+ 5%**: raises the recording safety stop by 5% (up to 100%, the whole cache). 95% is the default. More: Settings (PREFS on the rail)
+- `settings.slew_full` **Full**: a GoTo to a planet opens the whole sensor, so a GoTo that misses still has the planet in view; the profile's frame comes back on the planet once PLANET LOCK locks. The default. More: Settings (PREFS on the rail)
+- `settings.slew_profile_roi` **Profile ROI**: a GoTo to a planet sets the planet profile's frame straight away, as before phase 217. More: Settings (PREFS on the rail)
 
 ### REPORT
 

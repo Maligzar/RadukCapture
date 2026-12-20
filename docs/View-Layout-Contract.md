@@ -85,6 +85,15 @@ The `[VIEW]` log lines are the evidence: `[VIEW] layout dock-bottom
 readouts, fits` when what the view shows changes ("DOES NOT FIT" names a
 chip or readout left out).
 
+## The Telemetry deck (phase 212.0)
+
+The spare screen's four telemetry windows are one, `gui/TelemetryDeck.h`,
+built on this contract's data and rule: its focus and temperature panel is
+the dock's panel (the same lanes, keys, readings and clock), every reading
+has one home in it (the header carries only the clock and REC; FPS and
+WRITE live in its capture panel), and its text is measured, never guessed.
+It is a window of its own, so the main view's regions above are unchanged.
+
 ## Not yet under the contract
 
 The panel's tabs (CAMERA, FOCUS, MOUNT, OUTPUT) and the other windows. The

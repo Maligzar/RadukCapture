@@ -28,12 +28,14 @@
 #include "ImagingTrain.h"   // phase 149.0
 #include <windows.h>
 #include <string>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
 #include "CoreLog.h"
 #include "IniKeep.h"   // 2026-12-06: a hand edit is not overwritten
+#include "CacheGuard.h"   // phase 210.0
 
 namespace raduk::core {
 
@@ -316,6 +318,15 @@ struct RigConfig {
     bool        packageRename  = true;
     std::string observerCode;
 
+    // Phase 210.0: stop a recording when its RAM cache (the write buffer)
+    // is this full, percent, and write out what it holds (CacheGuard.h).
+    // Set in Settings (PREFS), 50 to 100 in 5% steps; 95 by default. A
+    // hand edit is held to 50..100: nothing in rig.ini turns it off.
+    int         cacheStopPct = kCacheStopDefaultPct;
+    void SaveCacheStop() const {
+        WriteOwn("CacheStopPct", std::to_string(cacheStopPct).c_str(), IniPath());
+    }
+
     // Phase 157.0c: an auto-acquire (PLANET LOCK) finds and calibrates on a
     // wide frame, then returns to the profile's frame once it ends. Max
     // 0 means the whole sensor.
@@ -438,6 +449,13 @@ struct RigConfig {
     // Phase 134.1: panels snap to each other and to the screen edge while
     // dragged or sized. PanelSnap=0 turns it off; Shift does it per drag.
     bool panelSnap = true;
+    // Phase 212.0: the telemetry deck's frame rates, at rest and while
+    // recording, and whether it draws at all while recording (0: it holds
+    // its last picture until the recording ends). It spends to a budget
+    // either way (core/DeckBudget.h).
+    int  telemetryDeckFps = 20;
+    int  telemetryDeckRecFps = 5;
+    bool telemetryDeckWhileRecording = true;
     // Preview overlay telemetry (histogram / temperature / sharpness
     // drawn on the image). Remembered, because on a multi-screen desk
     // it gets turned off once and should stay off.
@@ -836,6 +854,7 @@ struct RigConfig {
         ws("NameConvention", nameConvention);
         ws("PackageRename", packageRename ? "1" : "0");
         ws("ObserverCode", observerCode);
+        ws("CacheStopPct", std::to_string(cacheStopPct));   // phase 210.0
         ws("AcquireWide", acquireWide ? "1" : "0");
         wf("AcquireWideMaxW", acquireWideMaxW);
         wf("AcquireWideMaxH", acquireWideMaxH);
@@ -913,6 +932,9 @@ struct RigConfig {
         wf("DarkScrollbars", darkScrollbars ? 1.0 : 0.0);
         wf("DashboardAppWindow", dashboardAppWindow ? 1.0 : 0.0);
         wf("PanelSnap", panelSnap ? 1.0 : 0.0);
+        wf("TelemetryDeckFps", (double)telemetryDeckFps);
+        wf("TelemetryDeckRecFps", (double)telemetryDeckRecFps);
+        wf("TelemetryDeckWhileRecording", telemetryDeckWhileRecording ? 1.0 : 0.0);
         wf("OverlayTelemetry", overlayTelemetry ? 1.0 : 0.0);
         wf("ADCFitted", adcFitted ? 1.0 : 0.0);
         wf("AdvisoryEnabled",   advisoryEnabled ? 1.0 : 0.0);
@@ -1001,6 +1023,9 @@ private:
         cfg.darkScrollbars        = rf("DarkScrollbars", 1.0) != 0.0;
         cfg.dashboardAppWindow    = rf("DashboardAppWindow", 1.0) != 0.0;
         cfg.panelSnap             = rf("PanelSnap", 1.0) != 0.0;
+        cfg.telemetryDeckFps      = (std::max)(1, (std::min)(30, (int)rf("TelemetryDeckFps", 20.0)));
+        cfg.telemetryDeckRecFps   = (std::max)(1, (std::min)(30, (int)rf("TelemetryDeckRecFps", 5.0)));
+        cfg.telemetryDeckWhileRecording = rf("TelemetryDeckWhileRecording", 1.0) != 0.0;
         cfg.overlayTelemetry      = rf("OverlayTelemetry", 1.0) != 0.0;
         cfg.adcFitted             = rf("ADCFitted", 0.0) != 0.0;
         cfg.cameraZenithAngleDeg  = (float)rf("CameraZenithAngleDeg", cfg.cameraZenithAngleDeg);
@@ -1104,6 +1129,7 @@ private:
         cfg.nameConvention        = rs("NameConvention", cfg.nameConvention);
         cfg.packageRename         = rs("PackageRename", cfg.packageRename ? "1" : "0") == "1";
         cfg.observerCode          = rs("ObserverCode", cfg.observerCode);
+        cfg.cacheStopPct          = ParseCacheStopPct(rs("CacheStopPct", ""));   // phase 210.0
         cfg.acquireWide           = rs("AcquireWide", cfg.acquireWide ? "1" : "0") == "1";
         cfg.acquireWideMaxW       = (int)rf("AcquireWideMaxW", cfg.acquireWideMaxW);
         cfg.acquireWideMaxH       = (int)rf("AcquireWideMaxH", cfg.acquireWideMaxH);

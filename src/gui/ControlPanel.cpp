@@ -8,6 +8,7 @@
 #include "ButtonIcons.h"
 #include "ToolbarLayout.h"
 #include "ControlPanel.h"
+#include <chrono>   // phase 210.0: the RAM line's time to the safety stop
 #include "gui/PanelScroll.h"
 #include "core/TrackingConfirm.h"
 #include "core/TempText.h"
@@ -1640,10 +1641,20 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
 
     // Legacy text labels (keep for now — painted bars are primary display)
     if (m_lblRecBuffer && bufferTotal > 0) {
-        uint64_t free = bufferTotal - bufferUsed;
+        uint64_t free = bufferUsed < bufferTotal ? bufferTotal - bufferUsed : 0;
         swprintf(buf, 256, L"RAM: %llu/%llu slots  (%llu free)",
                  bufferUsed, bufferTotal, free);
-        SetWindowTextW(m_lblRecBuffer, buf);
+        // Phase 210.0: while it fills, how long until the safety stop.
+        std::wstring line = buf;
+        if (recording) {
+            const double now = std::chrono::duration<double>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+            line += raduk::core::CacheStopEta(m_cacheStopPct,
+                m_cacheWatch.Update(now, bufferUsed, (int)bufferTotal, m_cacheStopPct));
+        } else {
+            m_cacheWatch.Reset();
+        }
+        SetWindowTextW(m_lblRecBuffer, line.c_str());
     }
 
     if (m_lblDiskSpace) {

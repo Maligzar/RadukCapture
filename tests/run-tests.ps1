@@ -29,6 +29,7 @@ $Tests = @(
     @{ Name = "sky_conditions";     Sources = @() }
     @{ Name = "capture_thread_submit"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "capture_write_fail"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
+    @{ Name = "cache_guard";        Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }   # phase 210.0
     @{ Name = "ai_context_facts";   Sources = @() }
     @{ Name = "object_knowledge";   Sources = @() }
     @{ Name = "object_panel_text"; Sources = @() }
@@ -36,6 +37,7 @@ $Tests = @(
     @{ Name = "slew_variable";     Sources = @() }
     @{ Name = "mount_jog";         Sources = @() }
     @{ Name = "planet_apparent_size"; Sources = @() }
+    @{ Name = "align_bodies";      Sources = @() }   # 2026-12-19: planet ALIGN = the map's GoTo
     @{ Name = "profile_notes";     Sources = @() }
     @{ Name = "profile_per_target"; Sources = @() }
     @{ Name = "focus_verdict";     Sources = @() }
@@ -74,6 +76,7 @@ $Tests = @(
     @{ Name = "pointing_record"; Sources = @() }
     @{ Name = "hand_control_check"; Sources = @() }
     @{ Name = "locate_search";   Sources = @() }
+    @{ Name = "chase";           Sources = @() }   # 2026-12-20, phase 208: CHASE, LOCATE's legs, the pointing offset
     @{ Name = "altaz_pointing_model"; Sources = @() }
     @{ Name = "tool_runner";     Sources = @() }
     @{ Name = "stack_replay";    Sources = @() }
@@ -100,6 +103,7 @@ $Tests = @(
     @{ Name = "device_identity";   Sources = @() }
     @{ Name = "camera_replug";     Sources = @() }
     @{ Name = "acquire_frame";     Sources = @() }
+    @{ Name = "slew_frame";        Sources = @() }   # phase 217.0
     @{ Name = "fault_injection";   Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "app_headless";      Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "imaging_train";     Sources = @() }
@@ -133,6 +137,7 @@ $Tests = @(
     @{ Name = "af_run"; Sources = @() }   # phase 174.6
     @{ Name = "focus_hud"; Sources = @() }   # phase 174.7
     @{ Name = "view_layout"; Sources = @() }   # phase 207.0
+    @{ Name = "telemetry_deck"; Sources = @() }   # phase 212.0
     @{ Name = "telemetry"; Sources = @() }
     @{ Name = "pixel_samples"; Sources = @() }   # phase 196.2
     @{ Name = "ser_delete_view"; Sources = @() }   # phase 203.6
