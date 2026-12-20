@@ -2558,6 +2558,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     in the frame both times. Before this fix the sync was 0.39 degrees
     off for Jupiter and Saturn and the next GoTo missed. Then ALIGN on the
     Moon once when it is up. Pass: its line matches the sky map's Moon.
-    Do not judge Uranus or Neptune by this: the map's own positions for
-    them are still about 1.0 and 0.6 degrees off. Send the log
-    (`[Align]` and `[ALIGN]` lines).
+    Send the log (`[Align]` and `[ALIGN]` lines).
+
+148. **Uranus and Neptune are where the map says** (2026-12-19, the
+    planet positions; proven on the bench by `align_bodies` against an
+    independent ephemeris, not yet in the eyepiece). After a star ALIGN,
+    GoTo Uranus from the sky map with the full sensor. Pass: Uranus is in
+    the frame without LOCATE (before this fix the map put it a degree
+    away, five frame widths). Then GoTo Neptune (magnitude 8, use the
+    camera, not the finder). Pass: in the frame, or found by LOCATE within
+    its first ring. If Uranus is in the frame, ALIGN on it and GoTo
+    Saturn or Jupiter. Pass: in the frame. Send the log (`[GOTO]`,
+    `[Align]` and `[LOCATE]` lines).

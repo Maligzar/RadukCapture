@@ -1063,9 +1063,11 @@ ephemeris as the sky map's GoTo, so ALIGN on a planet the GoTo just
 centred tells the mount the position it slewed to. Before the fix the
 list kept its own table and ALIGN on Jupiter or Saturn was 0.39 degrees
 off, so the next GoTo missed. The Moon is seen from your site, as the map
-draws it. Uranus and Neptune are still about 1.0 and 0.6 degrees from
-where they really are, in the map and ALIGN alike, so for a sync that has
-to be right, ALIGN on a bright star, the Moon, Jupiter or Saturn.
+draws it. Since the same night the planets themselves are worked out with
+the planets' pull on each other (Simon et al. 1994): every planet is
+within about a minute of arc of where it really is, where the older mean
+elements had Uranus a whole degree off and Neptune 0.6. So ALIGN on any
+planet the camera has centred, Uranus included.
 
 **Every ALIGN is a point** (since 2026-12-19, not yet tested on the
 mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in

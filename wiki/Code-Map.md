@@ -214,7 +214,7 @@ See [Rendering and UI](Rendering-and-UI).
 | [`net/WebSocketServer.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/WebSocketServer.h) / `.cpp` | 146 / 389 | Winsock2 sockets, self-contained SHA-1, loopback default, token required (P5.6) |
 | [`net/WsProtocol.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/WsProtocol.h) | 370 | RFC 6455 frames, the upgrade handshake and the token check, with no sockets, so they can be tested and fuzzed |
 | [`net/APEXTelemetry.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/APEXTelemetry.h) / `.cpp` | 137 / 166 | Flat telemetry struct, `ToJSON()` via `ostringstream`, command parse |
-| [`sky/SkyObject.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/SkyObject.h) | 642 | VSOP87 planets, 110 Messier, NGC subset, bright stars, Julian date helpers |
+| [`sky/SkyObject.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/SkyObject.h) | 642 | Planets (positions from `Planet94.h`), 110 Messier, NGC subset, bright stars, Julian date helpers |
 | [`sky/ASTAPSolver.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/ASTAPSolver.h) | 334 | BMP export, ASTAP invocation with FOV hint, `.ini` parse, threaded |
 | [`sky/PointingModel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/PointingModel.h) | 284 | CSV history, inverse-distance-squared `GetCorrection()`. **Reports, does not apply** |
 | [`net/PreviewStreamer.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/net/PreviewStreamer.h) | 70 | Dashboard preview pictures. Paired with `PreviewStreamer.cpp` |
