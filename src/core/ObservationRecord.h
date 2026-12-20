@@ -175,6 +175,9 @@ struct ObservationRecord {
     // the run; "recovered" when the app stopped mid-write and the next
     // launch rebuilt the file from its journal (CaptureRecovery.h).
     std::string ended;
+    // Phase 210.0: the recording cache safety stop (CacheGuard.h) ended
+    // this run at this percent full; -1 when it did not.
+    int         cacheStopPct = -1;
     // 2026-12-14: the optics. train: the rig's train key (telescope,
     // camera, adapter and other optics, reducer or Barlow, ADC), which
     // FocalLengthCalibration.h matches runs on; the focal length the run
@@ -462,6 +465,7 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Num(o, "effective_fps",      r.effectiveFps, 2);
     Str(o, "rate_limit",         r.rateLimit);
     Str(o, "ended",              r.ended);
+    Int(o, "cache_stop_pct",     r.cacheStopPct,      r.cacheStopPct >= 0);
     Str(o, "train",              r.train);
     Num(o, "focal_length_mm",    r.focalLengthMm, 1);
     Str(o, "focal_source",       r.focalSource);
@@ -701,6 +705,7 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "effective_fps")       ToDouble(v, r.effectiveFps);
         else if (k == "rate_limit")          r.rateLimit = v;
         else if (k == "ended")               r.ended = v;
+        else if (k == "cache_stop_pct")      ToInt(v, r.cacheStopPct);
         else if (k == "train")               r.train = v;
         else if (k == "focal_length_mm")     ToDouble(v, r.focalLengthMm);
         else if (k == "focal_source")        r.focalSource = v;

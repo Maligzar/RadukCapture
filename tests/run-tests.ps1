@@ -29,6 +29,7 @@ $Tests = @(
     @{ Name = "sky_conditions";     Sources = @() }
     @{ Name = "capture_thread_submit"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "capture_write_fail"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
+    @{ Name = "cache_guard";        Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }   # phase 210.0
     @{ Name = "ai_context_facts";   Sources = @() }
     @{ Name = "object_knowledge";   Sources = @() }
     @{ Name = "object_panel_text"; Sources = @() }
