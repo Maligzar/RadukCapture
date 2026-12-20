@@ -14773,7 +14773,8 @@ static int RunApp(bool useEmulator) {
                     const bool smallFrame = cam.IsOpen() && (roiWidth < cam.MaxWidth() || roiHeight < cam.MaxHeight());
                     if (s_widen.Decide(tW, stage == raduk::core::AcquisitionStage::Searching,
                                        lastAnalysis.valid && (lastAnalysis.centroidValid || lastAnalysis.surfaceTracked),
-                                       smallFrame, capturer.IsRecording(), locate.Active() || locateFrame.saved)) {
+                                       smallFrame, capturer.IsRecording(), locate.Active() || locateFrame.saved,
+                                       (long long)roiWidth * 65536 + roiHeight)) {
                         Log("[ACQ] Search: nothing in the %dx%d frame for %.0f s - opening the full sensor (%dx%d); "
                             "your frame comes back when the lock locks\n", roiWidth, roiHeight,
                             s_widen.widenAfterSec, cam.MaxWidth(), cam.MaxHeight());

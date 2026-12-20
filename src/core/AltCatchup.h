@@ -198,13 +198,20 @@ struct SlackTakeUp {
 // full sensor opens (once per search; the owner's frame comes back when
 // the lock locks, as after LOCATE).
 // UNVERIFIED(item 168): a search in a small frame widens and finds the planet at the scope
+// A frame changed by hand during the search is the owner's choice and is
+// left alone for the rest of that search (frameKey: any number that
+// changes with the frame, such as width x 65536 + height; 0 = not given).
 struct SearchWiden {
     float widenAfterSec = 10.0f;
     bool  armed = true;          // once per search episode
     double emptySince = -1.0;
+    long long startKey = -1;
     // Returns true once, when the frame should open to the full sensor.
-    bool Decide(double now, bool searching, bool found, bool smallFrame, bool recording, bool locateOwns) {
-        if (!searching) { armed = true; emptySince = -1.0; return false; }
+    bool Decide(double now, bool searching, bool found, bool smallFrame, bool recording, bool locateOwns,
+                long long frameKey = 0) {
+        if (!searching) { armed = true; emptySince = -1.0; startKey = -1; return false; }
+        if (startKey < 0) startKey = frameKey;
+        else if (frameKey != startKey) armed = false;   // changed by hand: theirs
         if (found || !smallFrame || recording || locateOwns) { emptySince = -1.0; return false; }
         if (emptySince < 0.0) emptySince = now;
         if (armed && now - emptySince >= widenAfterSec) { armed = false; return true; }

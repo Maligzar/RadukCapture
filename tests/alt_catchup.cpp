@@ -448,6 +448,15 @@ int main() {
         SearchWiden g; any = false;
         for (double t = 0.0; t < 60.0; t += 0.5) any = any || g.Decide(t, true, std::fmod(t, 8.0) < 0.5, true, false, false);
         Check(!any, "the planet seen now and then: the 10 s start again each time", "");
+        // CI on 062e3c8 (the view-layout scenario): the search began on the
+        // full frame after a GoTo and the owner pressed 640; the widen undid
+        // their choice 10 s later. A frame changed by hand is theirs.
+        SearchWiden h; any = false;
+        for (double t = 0.0; t < 60.0; t += 0.5) any = any || h.Decide(t, true, false, t >= 5.0, false, false, t < 5.0 ? 1 : 2);
+        Check(!any, "a frame made small by hand during the search: left alone", "");
+        SearchWiden k; any = false;
+        for (double t = 0.0; t < 20.0; t += 0.5) any = any || k.Decide(t, true, false, true, false, false, 7);
+        Check(any, "a small frame the search began in: widened", "");
     }
 
     std::printf("8. The fold on a calm lock with ordinary seeing\n");

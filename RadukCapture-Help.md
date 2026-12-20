@@ -1210,7 +1210,8 @@ tube points (the GoTos after the 2026-12-20 loss missed by 1.7 degrees).
 PLANET LOCK searches in a frame smaller than the sensor and finds nothing
 for 10 seconds, the full sensor opens (`[ACQ] Search: nothing in the WxH
 frame for 10 s - opening the full sensor`), once per search, never while
-recording or while LOCATE has the frame. Your frame comes back, centred on
+recording or while LOCATE has the frame, and never when you changed the
+frame yourself during that search. Your frame comes back, centred on
 the planet, when the lock locks. Not yet sky tested (clear-night item
 168).
 
