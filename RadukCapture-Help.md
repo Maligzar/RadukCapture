@@ -2676,7 +2676,7 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 
 ### Settings (PREFS on the rail)
 
-**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. There are two: the temperature unit and the recording safety stop.
+**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. There are three: the temperature unit, the recording safety stop and the frame after a slew to a planet.
 
 - **Fahrenheit (°F)** or **Celsius (°C)**. The one in use has a check mark. **Fahrenheit is the default.**
 - Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus and temperature panel at the lower right (its words, the temperature range and each line's reading), the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the weather window, STATUS's AIR row and Dash.
@@ -2690,6 +2690,14 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 - It takes effect at once, on a recording already running too, and is saved in `rig.ini` as `CacheStopPct` under `[Rig]`. The log says `[SETTINGS] recording cache safety stop: 90%`.
 - Lower it if you want more room left for the end of the run to drain; 100% stops only when the cache is completely full, and still drops nothing, because the stop is raised by the frame that fills the last place.
 - A hand edit of `CacheStopPct` is held to 50 to 100, and a value that is not a number reads as 95, so the file cannot turn the safety stop off.
+
+**FRAME AFTER A SLEW TO A PLANET** (phase 217.0): whether a GoTo to a planet opens the whole sensor or the planet profile's frame. Not yet tried under the sky.
+
+- **Full** or **Profile ROI**. The one in use has a check mark. **Full is the default.**
+- **Full**: a GoTo to Mercury, Venus, Mars, Jupiter, Saturn, Uranus or Neptune applies everything in the planet's profile (gain, exposure, gamma, white balance, USB, bit depth, limit, prefix, note) but opens the camera on the whole sensor, so a GoTo that lands a few arcminutes off still has the planet in view. It does the same on a second GoTo to the planet whose profile is already on. The profile's own frame is kept and comes back on the planet: when PLANET LOCK reaches LOCKED, the frame narrows to the profile's size centred on the planet, and the bar says "The profile's 480x360 frame, on the planet". If you press RECORD first, the run is recorded on the profile's frame centred on the planet when the planet is in view, and on the full frame when it is not (the bar says so). LOCATE and a chase keep their own frames while they run; the profile's frame comes after them. Changing the frame yourself (a dragged box, **640**, **FULL**, **LOAD**) is left as it is. **SAVE** while the slew's full frame is up keeps the profile's own frame, not the full one.
+- **Profile ROI**: a GoTo sets the profile's frame straight away, as before.
+- The Moon, the Sun, stars and deep-sky objects keep their profiles' frames either way, an ALIGN never changes it, and a GoTo during a recording never opens the full frame.
+- It is saved in `rig.ini` as `SlewFrame` under `[Rig]` (`Full` or `ProfileROI`) and applies from the next GoTo. The log says `[SETTINGS] frame after a slew to a planet: Full` at start and on a change, and `[SLEWFRAME]` lines on each GoTo and narrowing.
 
 ### Databases (DB on the rail)
 
@@ -4222,7 +4230,7 @@ are drawn rather than made of controls.
 - `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
 - `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
 - `tb.db` **DB**: opens Databases: each database and its size, backups to a drive or a share, auto backup (off by default) and the size warning. More: Databases (DB on the rail)
-- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app, and the recording safety stop. More: Settings (PREFS on the rail)
+- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app, the recording safety stop, and the frame after a slew to a planet. More: Settings (PREFS on the rail)
 - `tb.report` **REPORT**: describe a problem or mark what worked tonight; it is saved to GitHub for Claude to read later. Ctrl+Shift+R. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
 - `tb.help` **HELP**: shows or hides this Help. Key ?. F1 over a tooltip opens it at that control's section. More: Toolbar (top strip)
 - `tb.exit` **EXIT**: closes the app safely; asks first if a recording is running. More: Toolbar (top strip)
@@ -4363,6 +4371,8 @@ are drawn rather than made of controls.
 - `settings.celsius` **Celsius (°C)**: shows every temperature in the app in Celsius. Recorded data stays in Celsius either way. More: Settings (PREFS on the rail)
 - `settings.cachestop_down` **− 5%**: lowers the recording safety stop by 5% (not below 50%): a recording stops and writes out its memory cache when the cache is this full. More: Settings (PREFS on the rail)
 - `settings.cachestop_up` **+ 5%**: raises the recording safety stop by 5% (up to 100%, the whole cache). 95% is the default. More: Settings (PREFS on the rail)
+- `settings.slew_full` **Full**: a GoTo to a planet opens the whole sensor, so a GoTo that misses still has the planet in view; the profile's frame comes back on the planet once PLANET LOCK locks. The default. More: Settings (PREFS on the rail)
+- `settings.slew_profile_roi` **Profile ROI**: a GoTo to a planet sets the planet profile's frame straight away, as before phase 217. More: Settings (PREFS on the rail)
 
 ### REPORT
 

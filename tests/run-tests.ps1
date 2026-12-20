@@ -103,6 +103,7 @@ $Tests = @(
     @{ Name = "device_identity";   Sources = @() }
     @{ Name = "camera_replug";     Sources = @() }
     @{ Name = "acquire_frame";     Sources = @() }
+    @{ Name = "slew_frame";        Sources = @() }   # phase 217.0
     @{ Name = "fault_injection";   Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "app_headless";      Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "imaging_train";     Sources = @() }
