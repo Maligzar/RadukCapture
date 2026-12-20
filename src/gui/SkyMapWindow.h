@@ -779,6 +779,10 @@ private:
             raduk::sky::scene::Scene under;
             raduk::sky::scene::BuildUnder(frame, under);
             m_scene2d.Draw(m_rt, m_dwrite, under.under, m_fontPx, cx, cy, R);
+            m_topItems = std::move(under.top);
+            m_keepOut.insert(m_keepOut.end(), under.marks.begin(), under.marks.end());
+        } else {
+            m_topItems.clear();
         }
 
         if (!allSky) {
@@ -873,6 +877,8 @@ private:
                 if (!starBrush) continue;
                 // Phase 213.0: a soft halo round the bright ones, as a
                 // planetarium draws them, so the eye finds them first.
+                // 213.0: labels keep off the star dots too.
+                if (obj.visible) m_keepOut.push_back({ obj.px - sz - 1.0f, obj.py - sz - 1.0f, obj.px + sz + 1.0f, obj.py + sz + 1.0f });
                 if (obj.mag < 2.5f && obj.visible && starHalo)
                     m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px, obj.py), sz * 2.4f, sz * 2.4f), starHalo);
                 m_rt->FillEllipse(
@@ -1099,6 +1105,7 @@ private:
             m_keepOut.insert(m_keepOut.end(), over.marks.begin(), over.marks.end());
             for (const auto& l : over.labels)
                 DrawObjectLabel(l.text.c_str(), l.x, l.y, l.c.r, l.c.g, l.c.b, l.c.a, l.priority);
+            m_scene2d.Draw(m_rt, m_dwrite, m_topItems, m_fontPx, cx, cy, R);   // the compass, on top
         }
 
         // ── Mount crosshair ────────────────────────────────────
@@ -2200,6 +2207,7 @@ private:
     struct ExtraHit { float x, y; std::wstring tip; };
     std::vector<ExtraHit>           m_extraHits;
     std::vector<raduk::sky::scene::Box> m_keepOut;   // where labels may not go, this frame
+    std::vector<raduk::sky::scene::Item> m_topItems; // the compass letters, drawn last
     raduk::sky::scene::Box          m_siteBox;
     std::wstring                    m_hoverExtra;
     float                           m_hoverExtraX = 0, m_hoverExtraY = 0;

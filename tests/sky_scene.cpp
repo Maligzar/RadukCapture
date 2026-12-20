@@ -464,6 +464,7 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
             if (o.magnitude > 4.5f) continue;
             const float sz = std::max(0.8f, 4.5f - o.magnitude * 0.55f);
             fprintf(g_out, "star\t%.2f\t%.2f\t%.2f\t%.2f\n", x, y, sz, o.magnitude);
+            keepOut.push_back({ x - sz - 1, y - sz - 1, x + sz + 1, y + sz + 1 });   // labels keep off the stars
         } else if (o.type == "Planet" || o.type == "Moon") {
             fprintf(g_out, "planet\t%.2f\t%.2f\t%s\t%.3f\n", x, y, o.name.c_str(), o.magnitude);
             if (o.type == "Moon") { keepOut.push_back({ x + 17, y - 10, x + 17 + f.fontPx * 2.4f, y + 10 }); continue; }
@@ -580,11 +581,13 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
     BuildOver(f, P, S, car, lms, card, n, over, scope);
     DumpItems(over.over);
     fprintf(g_out, "mount\t%.2f\t%.2f\n", mx, my);   // the crosshair, drawn over the scene as the map does
+    DumpItems(sc.top);   // the compass letters, on top of everything
     // The labels, placed as the map places them (PlaceLabels), clear of
     // the panels, the site block, the Moon's name and the status lines.
     for (const auto& i : over.over)
         if (i.type == Item::Type::Panel) keepOut.push_back({ i.x, i.y, i.x + i.x2, i.y + i.y2 });
     keepOut.insert(keepOut.end(), over.marks.begin(), over.marks.end());
+    keepOut.insert(keepOut.end(), sc.marks.begin(), sc.marks.end());   // the compass letters
     {
         // The site block, sized as the window sizes it (Space Mono, 0.6 em).
         const float bodyPx = f.fontPx * 0.95f;

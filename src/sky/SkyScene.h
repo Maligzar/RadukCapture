@@ -124,6 +124,7 @@ struct Box { float l = 0, t = 0, r = 0, b = 0; };
 struct Scene {
     std::vector<Item>  under;   // before the stars
     std::vector<Item>  over;    // after the planets
+    std::vector<Item>  top;     // last of all: the compass letters, never hidden
     std::vector<Label> labels;
     std::vector<Box>   marks;   // where the glyphs are: labels keep off them too
 };
@@ -316,8 +317,12 @@ inline void BuildUnder(const Frame& f, Scene& s) {
             const bool card = p.az % 90 == 0;
             const float rr = f.R - f.fontPx * (card ? 1.85f : 1.75f);
             const Font ft = card ? Font::LabelBold : Font::Small;
-            v.push_back(Text(f.cx + ux * rr, f.cy + uy * rr - f.fontPx * FontScale(ft) * 0.62f,
-                             p.t, ft, card ? Hex(pal::Accent, 0.95f) : Hex(pal::Dim, 0.75f), 1));
+            // On the top layer, so an aircraft passing the rim never hides
+            // a compass point, and marked so no label is put over one.
+            const float tx = f.cx + ux * rr, ty = f.cy + uy * rr - f.fontPx * FontScale(ft) * 0.62f;
+            const float hw = TextWidth(p.t, ft, f.fontPx) * 0.5f + 2.0f;
+            s.top.push_back(Text(tx, ty, p.t, ft, card ? Hex(pal::Accent, 0.95f) : Hex(pal::Dim, 0.75f), 1));
+            s.marks.push_back({ tx - hw, ty, tx + hw, ty + f.fontPx * FontScale(ft) * 1.2f });
         }
         // Dashed altitude rings, named on the north line.
         for (int alt : { 30, 60 }) {
