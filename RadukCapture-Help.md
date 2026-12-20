@@ -1057,6 +1057,16 @@ the rest:
    control: the lock re-sends the axis rates every quarter second, so a hand
    control press is undone.
 
+**Where ALIGN says a planet is** (fixed 2026-12-19, not yet tested on
+the mount). The planets and the Moon in the ALIGN list come from the same
+ephemeris as the sky map's GoTo, so ALIGN on a planet the GoTo just
+centred tells the mount the position it slewed to. Before the fix the
+list kept its own table and ALIGN on Jupiter or Saturn was 0.39 degrees
+off, so the next GoTo missed. The Moon is seen from your site, as the map
+draws it. Uranus and Neptune are still about 1.0 and 0.6 degrees from
+where they really are, in the map and ALIGN alike, so for a sync that has
+to be right, ALIGN on a bright star, the Moon, Jupiter or Saturn.
+
 **Every ALIGN is a point** (since 2026-12-19, not yet tested on the
 mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in
 `telemetry.db` (table `align_point`): the target, where it really was,

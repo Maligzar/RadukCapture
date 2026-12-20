@@ -2545,3 +2545,19 @@ the bench already showed, so the night only has to confirm it. The plan is
     ghost, and the log says `[VIEW] readouts ... fits`. Check the band is
     red like the rest in night vision. Send a screenshot of each and the
     log.
+
+147. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
+    planet ALIGN bug; proven on the bench by `align_bodies`, not yet on
+    the mount). Quick Align, then ALIGN on a bright star near your target
+    so the mount starts out right. GoTo Jupiter or Saturn from the sky
+    map and centre it on the camera. Open MOUNT CONTROL, press **★ ALIGN**
+    and pick the same planet. Pass: the log's `[Align] Syncing to:` line
+    gives the same RA and Dec (within 0.0005 h and 0.005 degrees) as the
+    sky map shows for the planet, the planet stays in the frame, and a
+    GoTo to a star 30 or more degrees away and back to the planet puts it
+    in the frame both times. Before this fix the sync was 0.39 degrees
+    off for Jupiter and Saturn and the next GoTo missed. Then ALIGN on the
+    Moon once when it is up. Pass: its line matches the sky map's Moon.
+    Do not judge Uranus or Neptune by this: the map's own positions for
+    them are still about 1.0 and 0.6 degrees off. Send the log
+    (`[Align]` and `[ALIGN]` lines).

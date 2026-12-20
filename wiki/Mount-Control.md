@@ -373,6 +373,17 @@ outcomes rather than one:
 - `Synced … mount refused tracking`
 - `Mount refused the sync`
 
+The planets and the Moon in the list come from the sky map's own
+ephemeris (`sky/AlignBodies.h`, 2026-12-19), so an ALIGN and a GoTo on the
+same body give the mount the same J2000 position, and the same equinox of
+date position at the hand control; `tests/align_bodies.cpp` holds them to
+it. Until then the list kept its own table, precessed Jupiter and Saturn
+twice, and synced the mount 0.39 degrees off them. The Moon is topocentric,
+as the map draws it. Uranus and Neptune are still about 1.0 and 0.6
+degrees off in the shared ephemeris (mean elements without the planets'
+pull on each other); ALIGN on a star, the Moon, Jupiter or Saturn when the
+sync must be right. Not yet tested on the mount (clear-night item 147).
+
 With `AltAzModel=1` an ALIGN adds a point to the alt-az pointing model in
 place of a hand-control sync; see
 [Sky, GoTo and Plate Solving](Sky-GoTo-and-Plate-Solving#alt-az-model-points-on-the-sky-2026-12-19).
