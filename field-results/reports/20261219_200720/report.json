@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261219_200720","night":"20261219","app":"3.3.293","stage":"alpha","emulator":false,
+"description":"successful applicatioon tracking by using Follow Auto",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"5.45 ms, gain 448",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.9 fps, 0 dropped",
+ "seeing":"planet: seeing about 169.62\" (r0 0.1 cm, jitter 27.44\" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"162108",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"CENTERING",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"9"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","rig_model.md"]
+}
