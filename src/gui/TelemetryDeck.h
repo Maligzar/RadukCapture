@@ -502,7 +502,7 @@ private:
             IDWriteTextFormat* title = Font(L"Barlow Condensed", true, L.titlePx * 1.25f);
             IDWriteTextFormat* hint = Font(L"Barlow Condensed", false, L.titlePx * 1.15f);
             IDWriteTextFormat* body = Font(L"Space Mono", false, L.textPx);
-            IDWriteTextFormat* small = Font(L"Space Mono", false, L.titlePx);
+            IDWriteTextFormat* smallF = Font(L"Space Mono", false, L.titlePx);
             IDWriteTextFormat* bigHead = Font(L"Space Mono", true, L.bigPx);
             // The header.
             const dl::Box hb{ L.header.x, L.header.y + cap, L.header.w, L.header.h };
@@ -553,7 +553,7 @@ private:
                     const float kx = fr.view.w / (float)fr.w, ky = fr.view.h / (float)fr.h;
                     IDWriteTextFormat* big = Font(L"Space Mono", true, fr.bigPx);
                     for (const auto& lb : fr.labels) {
-                        IDWriteTextFormat* f = lb.size == core::deckscene::Size::Small ? small
+                        IDWriteTextFormat* f = lb.size == core::deckscene::Size::Small ? smallF
                                              : lb.size == core::deckscene::Size::Big ? big : body;
                         const DWRITE_TEXT_ALIGNMENT al = lb.align == core::deckscene::Align::Center ? DWRITE_TEXT_ALIGNMENT_CENTER
                                                        : lb.align == core::deckscene::Align::Right ? DWRITE_TEXT_ALIGNMENT_TRAILING
@@ -567,14 +567,14 @@ private:
                 std::swprintf(num, 8, L"%d  ", s + 1);
                 const std::wstring t = std::wstring(num) + dl::SceneTitle(s);
                 Text(title, t, sb.x + L.pad * 1.4f, sb.y + L.pad * 0.7f, core::deckscene::look::Dim, 1.0f);
-                if (s == dl::Ribbons && small) {
+                if (s == dl::Ribbons && smallF) {
                     float lx = sb.x + L.pad * 1.4f + TextWidth(title, t) + L.pad * 3.0f;
                     for (const auto& ln : m_lines) {
-                        const float w = TextWidth(small, ln.text);
+                        const float w = TextWidth(smallF, ln.text);
                         const std::wstring& txt = lx + w <= sb.R() - L.pad ? ln.text : ln.shortText;
-                        const float w2 = TextWidth(small, txt);
+                        const float w2 = TextWidth(smallF, txt);
                         if (lx + w2 > sb.R() - L.pad) break;
-                        Text(small, txt, lx, sb.y + L.pad * 0.7f + L.titlePx * 0.18f, core::deckscene::ToneRgb(ln.tone), 1.0f);
+                        Text(smallF, txt, lx, sb.y + L.pad * 0.7f + L.titlePx * 0.18f, core::deckscene::ToneRgb(ln.tone), 1.0f);
                         lx += w2 + L.pad * 3.0f;
                     }
                 }
