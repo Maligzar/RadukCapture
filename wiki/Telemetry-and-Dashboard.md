@@ -299,6 +299,38 @@ Emulator sessions never count. Every REPORT carries the same model as
 (205.1) and refocusing ahead of the drift (205.2) are planned in
 `docs/Phase205-Plan-Rig-Model.md`. Clear-night item 140, indoors.
 
+## The Telemetry deck (phase 212.0, not yet tried on the rig)
+
+One window for what were four on the spare screen (Histogram, Sharpness,
+Focus and temperature, Status): `gui/TelemetryDeck.h`. Its data is the main
+view's panel (`core/FocusHud.h`'s `Panel`, phase 207.0), the status
+window's figures and, once a second, the frame's histogram, the sharpness,
+the seeing and the bytes that reached the disk. Five scenes
+(`core/TelemetryScene.h`): the focus, temperature and air lanes as ribbons
+over the night; the sky dome with the tube and its half-hour trail; the
+histogram as a minute-long landscape; sharpness and seeing over ten
+minutes; the buffer and retro ring as tanks with the capture figures. The
+layout (`core/DeckLayout.h`) scales from 1280x720 to 4K.
+
+The 3D is a z-buffered rasteriser in plain C++ (`core/Raster3D.h`) on a
+background-mode thread, not the graphics card, because the card already
+runs the debayer. It spends to a measured budget (`core/DeckBudget.h`):
+25% of one core at rest, 4% while recording, 20 and 5 frames a second,
+and while recording the scenes stand still and redraw only when their
+data changes. On a cloud x86 core (g++ -O2) a whole 1920x1080 deck took
+about 27 ms at full size and about 15 ms at the recording scale, so about
+1-2% of a core while recording when each scene redraws once a second;
+StarMachine's own figure is the `[DECK]` log line. rig.ini:
+
+| Key | Default | |
+|---|---|---|
+| `TelemetryDeckFps` | 20 | frames a second at rest (1-30) |
+| `TelemetryDeckRecFps` | 5 | frames a second while recording (1-30) |
+| `TelemetryDeckWhileRecording` | 1 | 0: hold the picture still while recording |
+
+Gated by `tests/telemetry_deck.cpp`; `--dump DIR --deck W H` writes the
+scenes for `tools/deck_mockup.py`, which made `docs/images/phase212`.
+
 ## Privacy and network posture
 
 The repository carries a

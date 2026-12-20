@@ -384,7 +384,7 @@ al. 1994, translated from ERFA's `eraPlan94`, with light time), within
 about a minute of arc for every planet; the mean elements it replaced had
 Uranus 1.0 and Neptune 0.6 degrees off. See
 [Sky, GoTo and Plate Solving](Sky-GoTo-and-Plate-Solving). Not yet tested
-on the mount (clear-night items 151 and 152).
+on the mount (clear-night items 153 and 154).
 
 With `AltAzModel=1` an ALIGN adds a point to the alt-az pointing model in
 place of a hand-control sync; see

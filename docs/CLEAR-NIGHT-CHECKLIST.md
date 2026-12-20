@@ -2570,8 +2570,32 @@ the bench already showed, so the night only has to confirm it. The plan is
     to 95% (press **+ 5%** seven times) and check `rig.ini` says
     `CacheStopPct=95`. Send the log, and say whether RA/Dec kept updating
     during the flush.
+152. **The telemetry deck, on its own screen, during a recording** (phase
+    212.0, added 2026-12-20; proven on the bench, by its mock-ups and by a
+    measured frame time on a cloud CPU, not yet on StarMachine). Pull,
+    build and start the hardware build. The Histogram, Sharpness, Focus
+    and temperature and Status windows no longer open; one **Telemetry**
+    window opens where the Focus and temperature window was. Drag it to
+    the spare screen and press `F11`. Pass, indoors: five panels, the
+    focus and temperature ribbons (the same lines, keys and readings as
+    the dock's panel, every temperature slot under its usual name), the
+    sky dome with the tube pointing where the mount says, the histogram
+    landscape, sharpness and seeing, and the capture tanks and numbers;
+    the clock and REC in the header; text sharp across the room. `1` to
+    `5` shows one panel alone, `0` or `Esc` brings the five back, a drag
+    turns a panel, a double-click puts it back, `Space` holds them still,
+    `A` opens the Focus and temperature window (the AF run curve).
+    `Shift+H`, `Shift+Q`, `Shift+T` and `Shift+D` open the deck. Night
+    vision turns all of it red. Then the part that matters: start a 4K
+    recording at the usual frame rate for two minutes with the deck full
+    screen. Pass: no more dropped frames than the same recording with the
+    deck closed (record both), the panels stop turning while recording and
+    still update about once a second, and the log's `[DECK]` line (one a
+    minute) shows `(still: redraw on change)` and under 5% of a core.
+    Send both recordings' `[CAPTURE] Frames:` lines, the `[DECK]` lines and
+    a screenshot of the deck.
 
-151. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
+153. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
     planet ALIGN bug; proven on the bench by `align_bodies`, not yet on
     the mount). Quick Align, then ALIGN on a bright star near your target
     so the mount starts out right. GoTo Jupiter or Saturn from the sky
@@ -2585,7 +2609,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     Moon once when it is up. Pass: its line matches the sky map's Moon.
     Send the log (`[Align]` and `[ALIGN]` lines).
 
-152. **Uranus and Neptune are where the map says** (2026-12-19, the
+154. **Uranus and Neptune are where the map says** (2026-12-19, the
     planet positions; proven on the bench by `align_bodies` against an
     independent ephemeris, not yet in the eyepiece). After a star ALIGN,
     GoTo Uranus from the sky map with the full sensor. Pass: Uranus is in

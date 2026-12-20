@@ -145,6 +145,7 @@
 #include "gui/SharpnessWindow.h"
 #include "gui/PlayerWindow.h"     // [PLAY]: look through a SER recording
 #include "gui/TemperatureWindow.h"
+#include "gui/TelemetryDeck.h"   // phase 212.0
 #include "gui/MoonMapWindow.h"    // phase 162: the Moon by quadrant and section
 #include "sky/LunarGazetteer.h"   // phase 162d: every named place on the Moon
 #include "sky/LunarFootprint.h"   // phase 162h: where on the Moon a frame was
@@ -3347,6 +3348,32 @@ static int RunApp(bool useEmulator) {
     // everything around it -- see StatusWindow.h.
     raduk::gui::StatusWindow statusWindow;
     statusWindow.Create(window.Handle(), 320, 320, 900, 220);
+
+    // Phase 212.0: the four windows above are one now. The owner,
+    // 2026-12-20: "The external temp focus and other telemetry panels that
+    // I display on the monitor need to be combined now into one telemetry
+    // panel. It should be high quality with 3d graphics." The deck draws
+    // all of it (gui/TelemetryDeck.h), its 3D on a background thread to a
+    // budget, so it never takes from a recording. The four still keep their
+    // data and stay hidden; their keys open the deck, and the Focus and
+    // temperature window (the AF run curve and the focus-temperature fit,
+    // drawn nowhere else) opens from the deck with A.
+    histWindow.Hide();
+    sharpWindow.Hide();
+    tempWindow.Hide();
+    statusWindow.Hide();
+    raduk::gui::TelemetryDeck deck;
+    deck.Create(window.Handle(), 200, 120, 1600, 900);
+    deck.SetLogCallback([](const std::string& s) { Log("%s\n", s.c_str()); });
+    deck.SetDetailHandler([&]() { tempWindow.Show(); });
+    {
+        raduk::core::deckbudget::Settings ds;
+        ds.restFps = RigConfig::Get().telemetryDeckFps;
+        ds.recFps = RigConfig::Get().telemetryDeckRecFps;
+        ds.whileRecording = RigConfig::Get().telemetryDeckWhileRecording;
+        deck.SetBudget(ds);
+    }
+    Log("[INIT] Telemetry deck ready\n");
     // Phase 156.2c: SKY RUN's own window (Shift+R). The app is the
     // instrument; Dash's card mirrors this one (the owner, 2026-11-21).
     raduk::gui::LinesWindow skyRunWindow;
@@ -3564,10 +3591,8 @@ static int RunApp(bool useEmulator) {
         { "mount",  mountCtrl.Handle() },
         { "help",   helpWindow.Handle()},
         { "aichat", aiChat.Handle()    },
-        { "histogram", histWindow.Handle() },
-        { "sharpness", sharpWindow.Handle() },
-        { "temperature", tempWindow.Handle() },
-        { "status", statusWindow.Handle() },
+        { "temperature", tempWindow.Handle() },   // 212.0: the detail window, opened from the deck
+        { "telemetry", deck.Handle() },           // 212.0: Histogram, Sharpness and Status are in it
         { "adcalign", adcAlignWindow.Handle() },
         { "share",  shareView.Handle()  },
         { "objectpanel", objectPanel.Handle() },
@@ -3600,10 +3625,7 @@ static int RunApp(bool useEmulator) {
         { "mount",       [&](bool v){ v ? mountCtrl.Show()      : mountCtrl.Hide(); } },
         { "help",        [&](bool v){ v ? helpWindow.Show()     : helpWindow.Hide(); } },
         { "aichat",      [&](bool v){ v ? aiChat.Show()         : aiChat.Hide(); } },
-        { "histogram",   [&](bool v){ v ? histWindow.Show()     : histWindow.Hide(); } },
-        { "sharpness",   [&](bool v){ v ? sharpWindow.Show()    : sharpWindow.Hide(); } },
-        { "temperature", [&](bool v){ v ? tempWindow.Show()     : tempWindow.Hide(); } },
-        { "status",      [&](bool v){ v ? statusWindow.Show()   : statusWindow.Hide(); } },
+        { "telemetry",   [&](bool v){ v ? deck.ShowNoActivate()  : deck.Hide(); } },   // 212.0
         { "adcalign",    [&](bool v){ v ? adcAlignWindow.Show() : adcAlignWindow.Hide(); } },
         { "share",       [&](bool v){ v ? shareView.Show()      : shareView.Hide(); } },
         { "objectpanel", [&](bool v){ v ? objectPanel.Show()    : objectPanel.Hide(); } },
@@ -3664,10 +3686,8 @@ static int RunApp(bool useEmulator) {
         { "main",        plainFull(window)         },
         { "skymap",      plainFull(skyMap)         },
         { "skymap2",     plainFull(skyMap2)        },
-        { "histogram",   plainFull(histWindow)     },
-        { "sharpness",   plainFull(sharpWindow)    },
         { "temperature", plainFull(tempWindow)     },
-        { "status",      plainFull(statusWindow)   },
+        { "telemetry",   plainFull(deck)           },   // 212.0
         { "adcalign",    plainFull(adcAlignWindow) },
         { "share",       audienceFull(shareView)   },
         { "objectpanel", audienceFull(objectPanel) },
@@ -3749,13 +3769,38 @@ static int RunApp(bool useEmulator) {
         }
     }
 
+    // Phase 212.0: a layout saved before the deck existed has the four
+    // windows it replaced, not it. Open the deck the first time where the
+    // Focus and temperature window was (or the histogram, the sharpness, the
+    // status, in that order), full screen if that one was, and open it at
+    // all only if one of them was open; a fresh start opens it, as the
+    // histogram and the temperature windows used to open by themselves.
+    if (workspace.StateFor("telemetry") == raduk::gui::WorkspaceLayout::SavedState::Unknown) {
+        using SS = raduk::gui::WorkspaceLayout::SavedState;
+        const char* olds[] = { "temperature", "histogram", "sharpness", "status" };
+        const char* from = nullptr;
+        bool anyKnown = false, anyOpen = false;
+        for (const char* r : olds) {
+            const SS st = workspace.StateFor(r);
+            anyKnown |= st != SS::Unknown;
+            if (st == SS::Open) { anyOpen = true; if (!from) from = r; }
+        }
+        if (!from) for (const char* r : olds) if (workspace.StateFor(r) != SS::Unknown) { from = r; break; }
+        if (from) workspace.Place(from, deck.Handle());
+        if (!anyKnown || anyOpen) {
+            deck.ShowNoActivate();
+            if (from && workspace.FullFor(from) == FullState::Fullscreen) deck.ToggleFullscreen();
+        }
+        Log("[LAYOUT] telemetry: no saved state; %s%s\n", anyKnown ? (anyOpen ? "opened where " : "closed, placed where ") : "opened (fresh start)",
+            from ? (std::string(from) + " was").c_str() : "");
+    }
+
     // Phase 134.1: the operator panels that dock. The audience screens
     // (share, objectpanel) and the topmost tools stay out, by the owner's
     // call on 2026-11-11. The player registers where it is created.
     for (const auto& [role, h] : std::initializer_list<std::pair<const char*, HWND>>{
              { "skymap", skyMap.Handle() }, { "skymap2", skyMap2.Handle() }, { "goto", gotoPanel.Handle() },
-             { "histogram", histWindow.Handle() }, { "sharpness", sharpWindow.Handle() },
-             { "temperature", tempWindow.Handle() }, { "status", statusWindow.Handle() },
+             { "temperature", tempWindow.Handle() }, { "telemetry", deck.Handle() },
              { "adcalign", adcAlignWindow.Handle() }, { "moonmap", moonMapWindow.Handle() },
              { "skyrun", skyRunWindow.Handle() }, { "weather", weatherWindow.Handle() } })
         raduk::gui::panel_dock::Register(h, role);
@@ -10383,10 +10428,13 @@ static int RunApp(bool useEmulator) {
         Log("[SHARE] view %s\n",
             shareView.IsFullscreen() ? "filling its screen" : "windowed");
     });
-    window.SetHistogramToggleHandler([&]()  { histWindow.Toggle();   });
-    window.SetSharpnessToggleHandler([&]()  { sharpWindow.Toggle();  });
-    window.SetTemperatureToggleHandler([&]() { tempWindow.Toggle(); });
-    window.SetStatusToggleHandler([&]()      { statusWindow.Toggle(); });
+    // Phase 212.0: the four old keys open the one deck; pressed again on an
+    // open deck, each shows its own scene alone, and again, the whole deck.
+    namespace dl212 = raduk::core::decklayout;
+    window.SetHistogramToggleHandler([&]()  { deck.OpenFor(dl212::Waterfall); });
+    window.SetSharpnessToggleHandler([&]()  { deck.OpenFor(dl212::Sharpness); });
+    window.SetTemperatureToggleHandler([&]() { deck.OpenFor(dl212::Ribbons); });
+    window.SetStatusToggleHandler([&]()      { deck.OpenFor(dl212::Capture); });
     window.SetSkyRunToggleHandler([&]()      { skyRunWindow.Toggle(); });   // phase 156.2c
     window.SetWeatherToggleHandler([&]()     { weatherWindow.Toggle(); });  // phase 166.1
     window.SetADCAlignHandler([&]() {
@@ -13025,6 +13073,12 @@ static int RunApp(bool useEmulator) {
             }
             if (a.arg == "WEATHER:SHOW") { weatherWindow.Show(); break; }
             if (a.arg == "TEMPERATURE:SHOW") { tempWindow.Show(); break; }   // phase 174.4
+            if (a.arg == "TELEMETRY:SHOW") { deck.SetZoom(-1); deck.Show(); break; }   // phase 212.0
+            if (a.arg.rfind("TELEMETRY:SCENE:", 0) == 0) {                          // phase 212.0: 1-5
+                deck.Show();
+                deck.SetZoom(std::atoi(a.arg.c_str() + 16) - 1);
+                break;
+            }
             if (a.arg.rfind("WEATHER:", 0) == 0) {
                 if (!weatherWindow.ScenarioPress(a.arg.substr(8)))
                     g_scenario->ActionFailed("the weather window's '" + a.arg.substr(8) + "' is not available now");
@@ -14661,6 +14715,11 @@ static int RunApp(bool useEmulator) {
                     // 207.0b: what reached the disk in that second, for the
                     // dock's FRAMES line while recording (-1: not recording).
                     preview.SetWriteRate(rec ? (double)dBytes / 1.0e6 : -1.0);
+                    // Phase 212.0: the deck's one-a-second series (histogram,
+                    // sharpness, seeing, what reached the disk).
+                    deck.PushSecond(lastAnalysis.valid ? &lastAnalysis : nullptr,
+                                    seeingNow.ok ? (double)seeingNow.arcsec : NAN,
+                                    rec ? (double)dBytes / 1.0e6 : NAN);
                     usbMinute.push_back({ dFrames, dDrops, dErrs });
                     while (usbMinute.size() > 60) usbMinute.pop_front();
 
@@ -15604,6 +15663,7 @@ static int RunApp(bool useEmulator) {
                 tempWindow.PushNow(es, wn, areaWx.dewRisk);
                 // Phase 174.7: the window's figures on the main view too.
                 auto hud = tempWindow.Hud((int64_t)std::time(nullptr));
+                deck.SetPanel(hud.panel);   // phase 212.0: the dock's lanes, in 3D
                 // Phase 189.1: thermal readiness in the log when its state
                 // changes, and every ten minutes while it has a verdict, for
                 // the sky check (the forecast against the Detail meter).
@@ -15849,6 +15909,7 @@ static int RunApp(bool useEmulator) {
                     strncpy_s(sd.seeing.value, ss.right.c_str(), _TRUNCATE);
                 }
                 statusWindow.Update(sd);
+                deck.SetStatus(sd);   // phase 212.0
 
                 // Every tick, not only while a panel is up:
                 // CurrentTargetName tells a GoTo from a profile pick by
