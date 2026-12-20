@@ -290,6 +290,26 @@ static void TestScene() {
     Check(rn == 1, "no glow in full night");
     Scene zoom; f.allSky = false; BuildUnder(f, zoom);
     Check(zoom.under.empty(), "zoomed in: the map's own grid, no bezel");
+    {
+        float gx, gy, gR;
+        DomeGeometry(1920, 1080, 24.5f, gx, gy, gR);
+        Check(gy + gR <= 1080 - FooterH(24.5f) - 19.0f, "the dome ends above the status lines", D(gy + gR));
+        // Two planets whose labels would sit on each other: the second moves.
+        std::vector<Label> L = { { "Saturn", 500, 500, {}, 0 }, { "Neptune", 505, 502, {}, 0 },
+                                 { "SAT 1", 505, 504, {}, 3 }, { "far", 900, 100, {}, 3 } };
+        const auto pl = PlaceLabels(L, 20, 1920, 1080, { { 0, 1040, 1920, 1080 } });
+        bool clear = pl.size() >= 3;
+        for (size_t i = 0; i < pl.size(); ++i)
+            for (size_t j = i + 1; j < pl.size(); ++j)
+                if (Overlap(LabelBox(L[pl[i].idx].text, pl[i].x, pl[i].y, 20), LabelBox(L[pl[j].idx].text, pl[j].x, pl[j].y, 20)))
+                    clear = false;
+        Check(clear, "crowded labels are moved apart, none overlapping", std::to_string(pl.size()) + " placed");
+        bool nepMoved = false;
+        for (const auto& p : pl) if (L[p.idx].text == "Neptune") nepMoved = p.moved;
+        Check(nepMoved, "the second planet's label moved to a clear spot");
+        const auto foot = PlaceLabels({ { "low", 100, 1050, {}, 3 } }, 20, 1920, 1080, { { 0, 1040, 1920, 1080 } });
+        Check(foot.size() == 1 && foot[0].y + 21 <= 1040, "a label is never put on the status lines");
+    }
     Check(RedrawIntervalMs(false, 5) == 1000 && RedrawIntervalMs(true, 5) == 2000 && RedrawIntervalMs(true, 40) == 4000,
           "redraw: 1 s, 2 s recording, doubled when a draw is slow");
 }
@@ -392,9 +412,9 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
     const double nowUnix = (jd - 2440587.5) * 86400.0;
     const double lst = LstHours(jd, kLon);
     const float capH = 0;   // the dump is the area under the caption
-    Frame f; f.w = (float)W; f.h = (float)H - capH; f.cx = f.w * 0.5f; f.cy = f.h * 0.5f;
-    f.R = std::min(f.cx, f.cy) - 20.0f;
+    Frame f; f.w = (float)W; f.h = (float)H - capH;
     f.fontPx = std::max(12.0f, std::min(30.0f, (float)H / 44.0f));
+    DomeGeometry(f.w, f.h, f.fontPx, f.cx, f.cy, f.R);
     f.statusH = 2 * (f.fontPx * 0.8f + 6.0f);
     f.showcase = true;
     fprintf(g_out, "frame\t%d\t%d\t%.2f\t%.2f\t%.2f\t%.2f\t%d\n", W, H, f.cx, f.cy, f.R, f.fontPx, night ? 1 : 0);
@@ -413,6 +433,12 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
 
     // The stars, deep-sky objects, Moon and planets, sized and coloured as
     // gui/SkyMapWindow.h draws them.
+    std::vector<Label> planetLabels;
+    std::vector<Box> keepOut;
+    keepOut.push_back({ 0.0f, f.h - FooterH(f.fontPx), f.w, f.h });
+    static const struct { const char* n; uint32_t c; float sz; } kPl[] = {
+        {"Mercury", 0xA0A0B0, 5}, {"Venus", 0xFFFFCC, 8}, {"Mars", 0xFF6633, 7}, {"Jupiter", 0xFFD280, 10},
+        {"Saturn", 0xC8A860, 9}, {"Uranus", 0x7FDFFF, 6}, {"Neptune", 0x4488FF, 6} };
     for (const auto& o : cat.Objects()) {
         if (o.type == "Sun" || o.type == "Lunar") continue;
         double alt, az; AltAz(o.ra, o.dec, lst, alt, az);
@@ -424,6 +450,9 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
             fprintf(g_out, "star\t%.2f\t%.2f\t%.2f\t%.2f\n", x, y, sz, o.magnitude);
         } else if (o.type == "Planet" || o.type == "Moon") {
             fprintf(g_out, "planet\t%.2f\t%.2f\t%s\t%.3f\n", x, y, o.name.c_str(), o.magnitude);
+            if (o.type == "Moon") { keepOut.push_back({ x + 17, y - 10, x + 17 + f.fontPx * 2.4f, y + 10 }); continue; }
+            for (const auto& k : kPl) if (o.name == k.n)
+                planetLabels.push_back({ o.name, x + k.sz + 3, y - 6, Hex(k.c, 0.85f), 0 });
         } else if (o.magnitude <= 4.5f) {   // the map's limit at zoom 1
             const float sz = std::max(2.0f, 7.0f - o.magnitude * 0.55f);
             fprintf(g_out, "dso\t%.2f\t%.2f\t%.2f\t%d\n", x, y, sz, (o.type == "GC" || o.type == "OC") ? 1 : 0);
@@ -529,10 +558,34 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
     Scene over;
     BuildOver(f, P, S, car, lms, card, n, over);
     DumpItems(over.over);
-    for (const auto& l : over.labels) {
-        fprintf(g_out, "label\t%.2f\t%.2f\t%d", l.x, l.y, l.priority);
+    // The labels, placed as the map places them (PlaceLabels), clear of
+    // the panels, the site block, the Moon's name and the status lines.
+    for (const auto& i : over.over)
+        if (i.type == Item::Type::Panel) keepOut.push_back({ i.x, i.y, i.x + i.x2, i.y + i.y2 });
+    keepOut.insert(keepOut.end(), over.marks.begin(), over.marks.end());
+    {
+        // The site block, sized as the window sizes it (Space Mono, 0.6 em).
+        const float bodyPx = f.fontPx * 0.95f;
+        const float tw = 36 * bodyPx * 0.6f;
+        keepOut.push_back({ 12, 10, 12 + tw + 22, 10 + 18 + f.fontPx * 1.35f + bodyPx * 1.4f * 3 });
+    }
+    std::vector<Label> all = planetLabels;
+    all.insert(all.end(), over.labels.begin(), over.labels.end());
+    const auto placed = PlaceLabels(all, f.fontPx, f.w, f.h, keepOut);
+    int moved = 0;
+    for (const auto& p : placed) {
+        const auto& l = all[p.idx];
+        if (p.moved) ++moved;
+        float x0, y0, x1, y1;
+        if (LeaderLine(l, p, f.fontPx, x0, y0, x1, y1)) {
+            Rgba c = l.c; c.a *= 0.45f;
+            fprintf(g_out, "line\t%.2f\t%.2f\t%.2f\t%.2f\t1.00\t0", x0, y0, x1, y1);
+            RgbaOut(c); fprintf(g_out, "\n");
+        }
+        fprintf(g_out, "label\t%.2f\t%.2f\t%d", p.x, p.y, l.priority);
         RgbaOut(l.c); fprintf(g_out, "\t%s\n", l.text.c_str());
     }
+    printf("labels: %zu asked, %zu placed, %d moved to a clear spot\n", all.size(), placed.size(), moved);
     // The status lines and the site panel, as the window words them.
     fprintf(g_out, "status\t%s LT   Left-click to GoTo  \xC2\xB7  Right-click object for Info  \xC2\xB7  Right-click sky to reset\n", night ? "20:40" : "17:50");
     fprintf(g_out, "status2\tSatellites up: %d (%d visible)   \xC2\xB7   NEOs: 2 brighter than mag 18 of 9, 1 up\n", n.sats, lit);

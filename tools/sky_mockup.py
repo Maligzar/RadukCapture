@@ -207,7 +207,6 @@ def main():
             dr.ellipse([x - sz, y - sz, x + sz, y + sz], fill=to8(hexc(col)))
             g = sz + 3 * SS
             dr.ellipse([x - g, y - g, x + g, y + g], outline=to8(hexc(col, 0.25)), width=int(1.5 * SS))
-            labels.append((x / SS + sz / SS + 3, y / SS - 6, 0, to8(hexc(col, 0.85)), name))
         elif t == 'mount':
             x, y = float(r[1]) * SS, float(r[2]) * SS
             c = to8(hexc('7DB38E', 0.9))
@@ -218,18 +217,14 @@ def main():
         elif t == 'label':
             labels.append((float(r[1]), float(r[2]), int(r[3]), to8(rgba(r[4])), r[5]))
 
-    # The map's label placer: by priority, skipping any that would overlap.
-    placed = []
+    # Labels: already placed by the map's own placer (SkyScene.h PlaceLabels) in the dump.
     ft = fonts['label']
-    for x, y, pr, c, s in sorted(labels, key=lambda l: l[2]):
-        bb = dr.textbbox((x * SS, y * SS), s, font=ft)
-        if pr > 0 and any(bb[0] < o[2] and o[0] < bb[2] and bb[1] < o[3] and o[1] < bb[3] for o in placed):
-            continue
-        placed.append(bb)
+    for x, y, pr, c, s in labels:
         dr.text((x * SS, y * SS), s, font=ft, fill=c)
 
     # The status lines and the site panel, as the window draws them.
     sh = fpx * 0.8 + 6
+    H_body = H
     for r in rows:
         if r[0] in ('status', 'status2'):
             yb = H - sh if r[0] == 'status' else H - 2 * sh

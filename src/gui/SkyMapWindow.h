@@ -417,13 +417,19 @@ private:
         if (sin(haR) > 0) azDeg = 360.0 - azDeg;
     }
 
+    // Phase 213.0: the dome's centre and radius, in the space above the
+    // status lines (sky/SkyScene.h DomeGeometry). Every projection, hit
+    // test and zoom uses this one answer.
+    void MapGeom(float& cx, float& cy, float& R) const {
+        raduk::sky::scene::DomeGeometry((float)m_w, (float)m_h, (std::max)(12.0f, m_fontPx), cx, cy, R);
+    }
+
     // Polar projection with zoom/pan support
     // At zoom=1: full sky, zenith at centre
     // At zoom>1: zoomed into m_centerAlt/Az, FOV = 90/zoom degrees
     void AltAzToXY(double altDeg, double azDeg, float& px, float& py) const {
-        float cx = m_w * 0.5f;
-        float cy = m_h * 0.5f;
-        float R  = std::min(cx, cy) - 20.0f;
+        float cx, cy, R;
+        MapGeom(cx, cy, R);   // 213.0: centred above the status lines
 
         // Phase 63: all-sky view is a real zenith-centred polar
         // (azimuthal-equidistant) projection.
@@ -473,9 +479,8 @@ private:
 
     // Screen pixel → approximate Alt/Az (for mouse hit test and drag)
     void XYToAltAz(float px, float py, float& altDeg, float& azDeg) const {
-        float cx = m_w * 0.5f;
-        float cy = m_h * 0.5f;
-        float R  = std::min(cx, cy) - 20.0f;
+        float cx, cy, R;
+        MapGeom(cx, cy, R);   // 213.0: centred above the status lines
         float fov = FOVDeg();
         float scale = R / fov;
 
@@ -735,10 +740,16 @@ private:
         m_rt->Clear(Theme::Color(Theme::BG_VOID));   // 132.3b: was deep-space blue
         m_labelQ.clear();
         m_queueLabels = true;   // 176.6: placed by FlushLabels below
+        // 213.0: where no label may go. The site block is last frame's.
+        m_keepOut.clear();
+        {
+            const float fp = (std::max)(12.0f, m_fontPx);
+            m_keepOut.push_back({ 0.0f, (float)m_h - raduk::sky::scene::FooterH(fp), (float)m_w, (float)m_h });
+            if (m_siteBox.r > m_siteBox.l) m_keepOut.push_back(m_siteBox);
+        }
 
-        float cx = m_w * 0.5f;
-        float cy = m_h * 0.5f;
-        float R  = std::min(cx, cy) - 20.0f;
+        float cx, cy, R;
+        MapGeom(cx, cy, R);   // 213.0: centred above the status lines
 
         // ── Phase 213.0: the all-sky view's sky, bezel and rings ──
         // From sky/SkyScene.h; the zoomed view keeps its grid below.
@@ -913,6 +924,7 @@ private:
                     D2D1_RECT_F r = D2D1::RectF(obj.px+sz+5, obj.py-10, obj.px+sz+80, obj.py+10);
                     m_titleFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                     m_rt->DrawText(L"Sun", 3, m_titleFormat, r, lb);
+                    m_keepOut.push_back({ r.left, r.top, r.left + m_fontPx * 1.8f, r.bottom });   // 213.0
                     lb->Release();
                 }
             }
@@ -965,6 +977,7 @@ private:
                     D2D1_RECT_F r = D2D1::RectF(obj.px+sz+5, obj.py-10, obj.px+sz+80, obj.py+10);
                     m_titleFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                     m_rt->DrawText(L"Moon", 4, m_titleFormat, r, lb);
+                    m_keepOut.push_back({ r.left, r.top, r.left + m_fontPx * 2.4f, r.bottom });   // 213.0
                     lb->Release();
                 }
             }
@@ -1060,6 +1073,10 @@ private:
             raduk::sky::scene::Scene over;
             BuildOverScene(frame, over);
             m_scene2d.Draw(m_rt, m_dwrite, over.over, m_fontPx, cx, cy, R);
+            for (const auto& it : over.over)
+                if (it.type == raduk::sky::scene::Item::Type::Panel)
+                    m_keepOut.push_back({ it.x, it.y, it.x + it.x2, it.y + it.y2 });
+            m_keepOut.insert(m_keepOut.end(), over.marks.begin(), over.marks.end());
             for (const auto& l : over.labels)
                 DrawObjectLabel(l.text.c_str(), l.x, l.y, l.c.r, l.c.g, l.c.b, l.c.a, l.priority);
         }
@@ -1088,7 +1105,7 @@ private:
                 // FOV circle: half the sensor's diagonal field, from the
                 // imaging train (phase 149.0), not one camera's 0.13 deg.
                 const double halfDiagDeg = raduk::core::RigConfig::Get().Train().FovDiagDeg() * 0.5;
-                float fovPx = (float)(halfDiagDeg / 90.0) * (std::min(cx,cy) - 20.0f) * 2;
+                float fovPx = (float)(halfDiagDeg / 90.0) * R * 2;
                 ID2D1SolidColorBrush* fovBrush = nullptr;
                 m_rt->CreateSolidColorBrush(Theme::Color(Theme::GREEN, 0.2f), &fovBrush);
                 if (fovBrush) {
@@ -1327,6 +1344,7 @@ private:
         const float y0    = 10.0f;
         const float w     = textW + pad * 2.0f + 4.0f;
         const float h     = pad * 2.0f + headPx * 1.35f + lineH * n;
+        m_siteBox = { x0, y0, x0 + w, y0 + h };   // 213.0: labels keep off it
 
         ID2D1SolidColorBrush* b = nullptr;
         m_rt->CreateSolidColorBrush(
@@ -1425,20 +1443,25 @@ private:
 
     void FlushLabels() {
         m_queueLabels = false;
-        std::stable_sort(m_labelQ.begin(), m_labelQ.end(),
-                         [](const QueuedLabel& l, const QueuedLabel& r) { return l.prio < r.prio; });
-        std::vector<D2D1_RECT_F> placed;
-        placed.reserve(m_labelQ.size());
-        for (const auto& q : m_labelQ) {
-            const D2D1_RECT_F rc = LabelRect(q.text, q.x, q.y);
-            if (q.prio > 0) {   // planets are always named
-                bool hit = false;
-                for (const auto& o : placed)
-                    if (rc.left < o.right && o.left < rc.right && rc.top < o.bottom && o.top < rc.bottom) { hit = true; break; }
-                if (hit) continue;
+        // Phase 213.0: each label is moved to a clear spot near its mark
+        // before any is dropped (sky/SkyScene.h PlaceLabels), and none is
+        // put under the site block, the legend, the launch card, the Sun's
+        // and Moon's names or the status lines.
+        std::vector<raduk::sky::scene::Label> in;
+        in.reserve(m_labelQ.size());
+        for (const auto& q : m_labelQ) in.push_back({ q.text, q.x, q.y, { q.r, q.g, q.b, q.a }, q.prio });
+        const auto placed = raduk::sky::scene::PlaceLabels(in, (std::max)(12.0f, m_fontPx),
+                                                           (float)m_w, (float)m_h, m_keepOut);
+        const float fp = (std::max)(12.0f, m_fontPx);
+        for (const auto& p : placed) {
+            const auto& q = m_labelQ[p.idx];
+            float x0, y0, x1, y1;
+            if (m_rt && raduk::sky::scene::LeaderLine(in[p.idx], p, fp, x0, y0, x1, y1)) {
+                ID2D1SolidColorBrush* lb = nullptr;
+                m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(q.r, q.g, q.b, q.a * 0.45f)), &lb);
+                if (lb) { m_rt->DrawLine(D2D1::Point2F(x0, y0), D2D1::Point2F(x1, y1), lb, 1.0f); lb->Release(); }
             }
-            placed.push_back(rc);
-            DrawLabelNow(q.text.c_str(), q.x, q.y, q.r, q.g, q.b, q.a);
+            DrawLabelNow(q.text.c_str(), p.x, p.y, q.r, q.g, q.b, q.a);
         }
         m_labelQ.clear();
     }
@@ -1878,11 +1901,12 @@ private:
                     self->m_centerAz  =  0.0f;
                 } else if (self->m_zoom != oldZoom) {
                     float offX = 0.0f, offY = 0.0f;   // where the focus should sit, from the middle
+                    float gcx, gcy, R;
+                    self->MapGeom(gcx, gcy, R);
                     if (!onTarget) {
-                        offX = mxc - self->m_w * 0.5f;
-                        offY = myc - self->m_h * 0.5f;
+                        offX = mxc - gcx;
+                        offY = myc - gcy;
                     }
-                    const float R     = std::min(self->m_w * 0.5f, self->m_h * 0.5f) - 20.0f;
                     const float scale = R / self->FOVDeg();                // pixels per degree, new zoom
                     const float cosA  = cosf(fAlt * (float)M_PI / 180.0f);
                     const float dAlt  = -offY / scale;
@@ -1929,8 +1953,8 @@ private:
                 if (self->m_dragging) {
                     // Pan: move centre so drag-start point follows mouse
                     float fov   = self->FOVDeg();
-                    float cx    = self->m_w * 0.5f, cy = self->m_h * 0.5f;
-                    float R     = std::min(cx, cy) - 20.0f;
+                    float cx, cy, R;
+                    self->MapGeom(cx, cy, R);
                     float scale = R / fov;
                     float dx = mx - self->m_dragStartX;
                     float dy = my - self->m_dragStartY;
@@ -2155,6 +2179,8 @@ private:
     // Where the last draw put each hoverable extra, and its tip.
     struct ExtraHit { float x, y; std::wstring tip; };
     std::vector<ExtraHit>           m_extraHits;
+    std::vector<raduk::sky::scene::Box> m_keepOut;   // where labels may not go, this frame
+    raduk::sky::scene::Box          m_siteBox;
     std::wstring                    m_hoverExtra;
     float                           m_hoverExtraX = 0, m_hoverExtraY = 0;
     std::function<void(const std::string&, float, float, float)> m_onInfo;

@@ -119,10 +119,13 @@ struct Item {
 // keeps labels off each other by priority (lower wins).
 struct Label { std::string text; float x = 0, y = 0; Rgba c; int priority = 3; };
 
+struct Box { float l = 0, t = 0, r = 0, b = 0; };
+
 struct Scene {
     std::vector<Item>  under;   // before the stars
     std::vector<Item>  over;    // after the planets
     std::vector<Label> labels;
+    std::vector<Box>   marks;   // where the glyphs are: labels keep off them too
 };
 
 // ── Palette ──────────────────────────────────────────────────
@@ -331,6 +334,7 @@ inline void BuildOver(const Frame& f, const std::vector<PlaneMark>& planes, cons
     const float k = f.fontPx / 14.0f;            // 1.0 in a 616 px tall window
     const Rgba outline = Hex(pal::Void, 0.85f);
     const Rgba none = Hex(0, 0.0f);
+    auto mark = [&](float x, float y, float r) { s.marks.push_back({ x - r, y - r, x + r, y + r }); };
 
     // Satellites first: they are the most and the smallest.
     for (const auto& t : sats) {
@@ -341,11 +345,13 @@ inline void BuildOver(const Frame& f, const std::vector<PlaneMark>& planes, cons
         v.push_back(Line(t.x, t.y, t.nx, t.ny, Hex(t.rocket ? pal::Rocket : pal::SatBody, 0.45f), 1.0f, true));
         const float hd = glyph::HeadingToward(t.x, t.y, t.nx, t.ny);
         if (t.rocket) {
+            mark(t.x, t.y, f.fontPx * 0.45f);
             v.push_back(Glyph(Kind::RocketBody, t.x, t.y, f.fontPx * 0.50f, hd, Hex(pal::Rocket), none, none,
                               Hex(pal::RocketB), none, outline, 0.8f));
             s.labels.push_back({ t.name, t.x + f.fontPx * 0.6f, t.y - f.fontPx * 0.45f, Hex(pal::Rocket, 0.8f), 4 });
         } else {
             const float sc = f.fontPx * (t.iss ? 0.95f : 0.55f);
+            mark(t.x, t.y, sc * 0.9f);
             if (t.iss) v.push_back(Circle(t.x, t.y, sc * 1.6f, Hex(pal::IssWing, 0.16f), true));
             v.push_back(Glyph(Kind::Satellite, t.x, t.y, sc, hd, Hex(pal::SatBody), Wing(t.iss), none, none,
                               none, outline, 0.8f));
@@ -357,6 +363,7 @@ inline void BuildOver(const Frame& f, const std::vector<PlaneMark>& planes, cons
     // A launch near enough to see: on the horizon at the pad's bearing.
     for (const auto& L : launches) {
         const float sc = f.fontPx * 0.95f;
+        mark(L.x, L.y, sc * 0.9f);
         if (L.liftoff) v.push_back(Circle(L.x, L.y, sc * 2.2f, Hex(pal::Flame, 0.22f), true));
         v.push_back(Glyph(L.liftoff ? Kind::Rocket : Kind::RocketBody, L.x, L.y, sc, L.heading,
                           Hex(0xEDEFF3), none, none, Hex(L.liftoff ? pal::Amber : 0xC23B3B), Hex(pal::Flame),
@@ -369,6 +376,7 @@ inline void BuildOver(const Frame& f, const std::vector<PlaneMark>& planes, cons
     if (car.has) {
         const float sc = f.fontPx * 0.95f;
         const float a = car.above ? 1.0f : 0.38f;
+        mark(car.x, car.y, sc * 0.9f);
         v.push_back(Circle(car.x, car.y, sc * 1.9f, Hex(pal::Car, 0.16f * a), true));
         v.push_back(Glyph(Kind::Car, car.x, car.y, sc, car.heading, Hex(pal::Car, a), Hex(pal::Glass, a),
                           Hex(pal::Tyre, a), Hex(pal::Helmet, a), none, Alpha(outline, 0.85f * a), 0.9f));
@@ -387,6 +395,7 @@ inline void BuildOver(const Frame& f, const std::vector<PlaneMark>& planes, cons
                              Hex(pal::Trail, 0.55f * t * t), 2.4f * k));
         }
         const float sc = f.fontPx * 0.95f;
+        mark(p.x, p.y, sc * 0.95f);
         if (p.nearScope) v.push_back(Circle(p.x, p.y, sc * 1.55f, Hex(pal::Amber, 0.9f), false, 1.6f));
         v.push_back(Glyph(Kind::Aircraft, p.x, p.y, sc, p.heading, Hex(pal::Plane), none, none, none, none,
                           outline, 0.9f));
@@ -472,6 +481,88 @@ inline void BuildOver(const Frame& f, const std::vector<PlaneMark>& planes, cons
         y += f.fontPx * 1.05f;
         v.push_back(Text(x0 + pad, y, card.seen, Font::Small, Hex(pal::Dim)));
     }
+}
+
+// ── Where the dome sits ──────────────────────────────────────
+//
+// The horizon circle is centred in the space above the two status lines,
+// not in the whole window, so the lines never run across the dome's rim.
+inline float FooterH(float fontPx) { return 2.0f * (fontPx * 0.8f + 6.0f) + 4.0f; }
+inline void DomeGeometry(float w, float h, float fontPx, float& cx, float& cy, float& R) {
+    cx = w * 0.5f;
+    cy = std::max(40.0f, (h - FooterH(fontPx)) * 0.5f);
+    R  = std::max(20.0f, std::min(cx, cy) - 20.0f);
+}
+
+// ── Labels kept off each other ───────────────────────────────
+//
+// The map names a lot at once: planets, aircraft, satellites, the car, a
+// launch. Each label is tried where it was asked for (right of its mark),
+// then above and below, then on the left of the mark, then further up and
+// down; the first spot that is on screen and clear of the labels already
+// placed and of the panels (the site block, the legend, the launch card,
+// the status lines) wins. Most important first (lower priority). A
+// priority-0 label (a planet, a launch, NEAR SCOPE) is always drawn, in
+// its own spot if nothing is clear; any other with no clear spot is left
+// out and named on hover instead.
+inline bool Overlap(const Box& a, const Box& b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; }
+
+// The same estimate the map has always used: Barlow Condensed averages
+// about 0.45 of its size per character.
+inline Box LabelBox(const std::string& text, float x, float y, float fontPx) {
+    int chars = 0;
+    for (unsigned char c : text) if ((c & 0xC0) != 0x80) ++chars;
+    return { x, y, x + chars * fontPx * 0.45f + 2.0f, y + fontPx * 1.05f };
+}
+
+struct Placed { size_t idx = 0; float x = 0, y = 0; bool moved = false; };
+
+inline std::vector<Placed> PlaceLabels(const std::vector<Label>& in, float fontPx, float w, float h,
+                                       const std::vector<Box>& keepOut) {
+    std::vector<size_t> order(in.size());
+    for (size_t i = 0; i < in.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return in[a].priority < in[b].priority; });
+    std::vector<Box> taken = keepOut;
+    std::vector<Placed> out;
+    const float lh = fontPx * 1.05f, gap = fontPx * 0.9f;
+    for (size_t i : order) {
+        const Label& L = in[i];
+        const Box b0 = LabelBox(L.text, L.x, L.y, fontPx);
+        const float bw = b0.r - b0.l;
+        const float left = L.x - bw - 2.0f * gap;
+        const float cand[8][2] = { { L.x, L.y }, { L.x, L.y - lh }, { L.x, L.y + lh }, { left, L.y },
+                                   { left, L.y - lh }, { left, L.y + lh }, { L.x, L.y - 2 * lh }, { L.x, L.y + 2 * lh } };
+        bool done = false;
+        for (int c = 0; c < 8 && !done; ++c) {
+            const Box b = LabelBox(L.text, cand[c][0], cand[c][1], fontPx);
+            if (b.l < 0 || b.t < 0 || b.r > w || b.b > h) continue;
+            bool hit = false;
+            for (const auto& t : taken) if (Overlap(b, t)) { hit = true; break; }
+            if (hit) continue;
+            taken.push_back(b);
+            out.push_back({ i, cand[c][0], cand[c][1], c != 0 });
+            done = true;
+        }
+        if (!done && L.priority == 0) {   // always named, even where it must overlap
+            taken.push_back(b0);
+            out.push_back({ i, L.x, L.y, false });
+        }
+    }
+    return out;
+}
+
+// A moved label gets a faint leader line back to its mark, so it is never
+// read as naming whatever it now sits beside. The mark is taken to be just
+// left of where the label was asked for (every caller puts its label a
+// glyph's width to the right of its mark).
+inline bool LeaderLine(const Label& asked, const Placed& p, float fontPx, float& x0, float& y0, float& x1, float& y1) {
+    if (!p.moved) return false;
+    x0 = asked.x - fontPx * 0.6f;
+    y0 = asked.y + fontPx * 0.55f;
+    const Box b = LabelBox(asked.text, p.x, p.y, fontPx);
+    x1 = std::max(b.l, std::min(x0, b.r));
+    y1 = std::max(b.t, std::min(y0, b.b));
+    return std::hypot(x1 - x0, y1 - y0) > fontPx * 0.8f;
 }
 
 // How often the map may redraw. 1 s as before; 2 s while recording, so it
