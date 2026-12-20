@@ -55,11 +55,10 @@ starting point** (the target's computed position, aimed by the last lock's
 offset; or, in a chase, the predicted position), not the mount's HOME
 position from Quick Align, which is a park and would cost minutes per look.
 Going back to the start keeps the pattern anchored on the target and looks
-there again, which also catches a planet that drifts back in. The default
-goes back after each **ring** of points (`LocateReturnHome=ring`); `point`
-goes back after every look, as literally asked, at about twice the slews;
-`off` is the old behaviour. If the owner meant something else, this is the
-one setting to change.
+there again, which also catches a planet that drifts back in. Asked whether
+after each ring or after every look, the owner answered (2026-12-20): "After
+every look". So `LocateReturnHome=point` is the default, at about twice the
+slews; `ring` goes back only between rings and `off` is the old behaviour.
 
 ## 208.0: CHASE inside LOCATE
 
@@ -87,7 +86,7 @@ one setting to change.
   from the last sighting; each move aimed at the prediction at the moment of
   the move (so a drift is followed), in the hand control's own frame (its
   position at the loss, moved by the change in alt/az); back to the start
-  between rings; the usual guards (horizon or a 10 degree floor, slew bounds,
+  after every look; the usual guards (horizon or a 10 degree floor, slew bounds,
   cord wrap, the Sun guard in the mount proxy, a refused GoTo skipped); time
   limit `LocateTimeLimitSec`; STOP ends it where it is.
 - **Found**: off the middle quarter of the frame, one GoTo by the

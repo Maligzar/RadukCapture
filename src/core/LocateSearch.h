@@ -78,10 +78,11 @@ public:
         // Phase 208.0 (the owner, 2026-12-19: "it should return home after
         // each slew so we can ensure the whole sky is searched"): go back to
         // the starting point, and look there, between legs, so the pattern
-        // stays anchored on the target. Ring: after each ring of points (the
-        // default); Point: after every point; Off: never (before 208.0).
+        // stays anchored on the target. Point: after every point (the default;
+        // the owner, 2026-12-20: "After every look"); Ring: after each ring of
+        // points; Off: never (before 208.0).
         enum class Home { Off, Ring, Point };
-        Home returnHome = Home::Ring;
+        Home returnHome = Home::Point;
     };
 
     // Hardware hooks, supplied by the caller.

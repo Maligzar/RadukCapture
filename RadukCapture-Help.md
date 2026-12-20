@@ -1260,8 +1260,8 @@ log (`[LOCATE]` lines):
   there is one (below), nearest first, in rings out to `LocateMaxDeg` (1 deg).
 
 Either way it looks at the full sensor, settles a second at each point, and
-**goes back to the starting point and looks there between rings**
-(`LocateReturnHome=ring`; `point` goes back after every look, `off` never). It
+**goes back to the starting point and looks there after every look**
+(`LocateReturnHome=point`; `ring` goes back only between rings, `off` never). It
 stops at `LocateTimeLimitSec` (900 s), or when every point is refused (the
 horizon or a 10 degree floor, the slew bounds, cord wrap, the Sun guard), and
 ends back at the starting point. Pressing LOCATE again also goes back to the
@@ -4069,7 +4069,7 @@ are drawn rather than made of controls.
 - `mount.jog` **N / S / E / W**: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same. More: Mount Controller (Floating Panel)
 - `mount.stop` **STOP**: halts all movement at once, and ends a LOCATE search. The Space key does the same. More: Mount Controller (Floating Panel)
 - `mount.align` **ALIGN**: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included. More: Mount Controller (Floating Panel)
-- `mount.locate` **LOCATE**: finds the target when it is not in the frame, then starts PLANET LOCK on it. After the planet has left the frame under PLANET LOCK it chases it: it works out from the last frames where it went and searches there first. Otherwise it searches in rings round where the last GoTo's target really is, going back to the start between rings. A planet found off the middle is centred first. Press again to stop: it goes back to the start. More: LOCATE and CHASE (208.0)
+- `mount.locate` **LOCATE**: finds the target when it is not in the frame, then starts PLANET LOCK on it. After the planet has left the frame under PLANET LOCK it chases it: it works out from the last frames where it went and searches there first. Otherwise it searches in rings round where the last GoTo's target really is, going back to the start after every look. A planet found off the middle is centred first. Press again to stop: it goes back to the start. More: LOCATE and CHASE (208.0)
 - `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
 - `mount.home` **HOME**: turns the mount back to where Quick Align left it, unwinding the cables the way it came. Press again to stop. More: Mount Controller (Floating Panel)
 - `mount.set_home` **SET HOME**: makes where the mount points now its home, for when the tube is level and pointing north but HOME stopped elsewhere. More: Mount Controller (Floating Panel)

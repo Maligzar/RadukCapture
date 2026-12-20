@@ -268,7 +268,8 @@ int main() {
         CHECK(std::fabs(pts[1].dx) < 1e-9);
     }
 
-    // LocateSearch goes back to the start between rings, and looks there.
+    // LocateSearch goes back to the start after every look (the default), or between rings, and looks there.
+    CHECK(LocateSearch::Config{}.returnHome == LocateSearch::Config::Home::Point);
     {
         auto run = [](LocateSearch::Config::Home h, double tx, double ty, int& homes, int& looks,
                       int& moves, double& lastX, double& lastY) {

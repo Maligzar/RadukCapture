@@ -2560,7 +2560,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     planet that lands out of the frame (or GoTo, then jog it 0.3 deg away
     and press LOCATE). Pass: `[LOCATE] searching around ... centre alt ..
     az ..` and the look points stay within 1 deg of it, with `back to the
-    starting point to look` between rings; it is found and locked; pressed
+    starting point to look` after every look; it is found and locked; pressed
     again during a search it goes back to the start before it stops. Send
     the log either way, found or not.
 

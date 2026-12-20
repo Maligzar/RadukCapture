@@ -388,7 +388,7 @@ each step a short hand-control GoTo (`core/LocateSearch.h`):
   aimed by the alt-az model or the last centred lock's offset (`core/PointingOffset.h`),
   in rings out to `LocateMaxDeg`.
 
-Between rings it goes back to the starting point and looks there
+After every look it goes back to the starting point and looks there
 (`LocateReturnHome`). The horizon or a 10 degree floor, the slew bounds, cord
 wrap and the Sun guard refuse points as before. A planet found off the middle
 quarter is centred by one GoTo before PLANET LOCK starts: on 2026-12-11 LOCATE

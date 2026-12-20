@@ -9085,7 +9085,8 @@ static int RunApp(bool useEmulator) {
     // runs along that path (core/ChaseSolve.h). Otherwise it searches round
     // the last GoTo's target, aimed by the last centred lock's offset when
     // one is fresh (208.1). Either way it goes back to the starting point and
-    // looks there between rings (rig.ini LocateReturnHome: ring, point, off).
+    // looks there after every look (rig.ini LocateReturnHome: point, ring, off;
+    // the owner, 2026-12-20: "After every look").
     locate.log = [&](const std::string& m) {
         Log("%s\n", m.c_str());
         slog.Mount("%s", m.c_str());
@@ -9247,10 +9248,10 @@ static int RunApp(bool useEmulator) {
         c.timeLimitSec = rigF("LocateTimeLimitSec", 900.0);
         c.settleSec    = rigF("LocateSettleSec", 1.0);
         {
-            const std::string h = rigS("LocateReturnHome", "ring");
-            c.returnHome = (h == "point" || h == "slew") ? raduk::core::LocateSearch::Config::Home::Point
+            const std::string h = rigS("LocateReturnHome", "point");
+            c.returnHome = h == "ring"                ? raduk::core::LocateSearch::Config::Home::Ring
                          : (h == "off" || h == "0")      ? raduk::core::LocateSearch::Config::Home::Off
-                                                         : raduk::core::LocateSearch::Config::Home::Ring;
+                                                         : raduk::core::LocateSearch::Config::Home::Point;
         }
         const double now = steadyNowS();
         std::vector<raduk::core::LocatePoint> pts;
@@ -9290,8 +9291,8 @@ static int RunApp(bool useEmulator) {
             Log("[LOCATE] searching around %s: centre alt %.2f az %.2f (the target is at alt %.2f az %.2f), "
                 "steps %.3f x %.3f deg, out to %.1f deg, %zu points, back to the centre %s, %.0f s at most\n",
                 lastGoTo.name.c_str(), a0, z0, ta, tz, c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, pts.size(),
-                c.returnHome == raduk::core::LocateSearch::Config::Home::Point ? "after every point"
-                : c.returnHome == raduk::core::LocateSearch::Config::Home::Off ? "never" : "after each ring",
+                c.returnHome == raduk::core::LocateSearch::Config::Home::Ring ? "after each ring"
+                : c.returnHome == raduk::core::LocateSearch::Config::Home::Off ? "never" : "after every look",
                 c.timeLimitSec);
             notifBar.NotifyInfo(L"LOCATE: searching around " + raduk::core::ToWide(lastGoTo.name));
         }
