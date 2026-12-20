@@ -1,0 +1,22 @@
+18:27:23.152 [EAFFocuser] position NOT TRUSTED: the focuser reports 153948 but was last at 160000: accept its number or put 160000 back before any automatic move
+18:27:23.152 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+18:27:23.154 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+18:27:23.154 [FOCUS] fine pass frames in 4 batch(es) 250 ms apart (AutofocusFineBatches); REFINE fit parabola (AutofocusRefineFit); verify after every sweep OFF (AutofocusVerifyAlways); focuser repeatability not measured (FocuserRepeatSteps)
+18:27:23.155 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+18:27:23.155 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 66 steps at f/10.0 (269 um, mechanical estimate)
+18:27:23.157 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+18:27:23.157 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+18:27:23.157 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+18:27:23.448 [NexStarMount] Watchdog started (timeout=8000ms)
+18:27:23.457 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+18:27:23.862 [ALIGN] Mount reports NOT aligned - showing Quick Align helper
+18:27:30.143 [FOCUS] at startup: position NOT TRUSTED: the focuser reports 153948 but was last at 160000: accept its number or put 160000 back before any automatic move
+18:27:30.148 [READY] 6 ok, 0 warn, 2 fail, 0 unknown, 4 to check by hand
+18:27:30.148 [READY]   Alignment  FAIL  mount reports NOT aligned - hand control, Align > Quick Align (needs no stars)
+18:27:30.148 [READY]   Tracking   FAIL  off - acquisition and guiding cannot work; the planet drifts out of the lock window in under a second
+18:27:31.655 [NexStarMount] *** WATCHDOG FIRED — heartbeat lost for 8207ms ***
+18:28:13.579 [GUIDE] base rates: from the sky model (LockFeedForward=1)
+18:28:13.966 [SEEING] planet: too few frames (need 128)
+18:28:15.379 [REPORT] opened from the REPORT button
+18:28:15.386 [REPORT] window shown at 640,220 (640x640)
+18:28:32.898 [REPORT] 20261219_182832: saved to D:\RadukCapture\reports\20261219_182832 (0 feature mark(s)); pushing to GitHub as report/20261219_182832

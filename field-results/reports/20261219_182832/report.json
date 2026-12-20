@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261219_182832","night":"20261219","app":"3.3.291","stage":"alpha","emulator":false,
+"description":"Recheck failed to detect the mount aligned ",
+"state":{
+ "target":"Jupiter",
+ "profile":"Jupiter",
+ "camera":"open",
+ "exposure":"1.02 ms, gain 331",
+ "frame":"3840x2160 8-bit",
+ "capture":"43.9 fps, 0 dropped",
+ "seeing":"planet: too few frames (need 128)",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"153948",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"OFF",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"9"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","rig_model.md"]
+}
