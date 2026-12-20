@@ -27,6 +27,7 @@
 #include "../core/IMount.h"
 #include "../core/FrameAnalyzer.h"
 #include "../core/TextConv.h"
+#include "../core/CacheGuard.h"   // phase 210.0
 #include "Tooltips.h"   // phase 181.1
 
 #pragma comment(lib, "comctl32.lib")
@@ -517,6 +518,9 @@ public:
     // The status line shows `line` (core/FlushStatus.h) and RECORD reads
     // FLUSHING in amber until it ends.
     void SetFlushStatus(bool flushing, const std::wstring& line);
+    // Phase 210.0: the recording cache safety stop in effect (Settings), so
+    // the RAM line can say how long until it, from the rate the buffer fills.
+    void SetCacheStopPct(int pct) { m_cacheStopPct = pct; }
     bool Flushing() const { return m_flushOn; }
     void UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
                               uint32_t framesDropped, double elapsedSec,
@@ -699,6 +703,8 @@ private:
     bool     m_recordPaused     = false;  // Phase 41: amber PAUSED state on RECORD button
     bool         m_flushOn = false;      // 2026-11-24
     std::wstring m_flushLine;
+    int          m_cacheStopPct = raduk::core::kCacheStopDefaultPct;   // phase 210.0
+    raduk::core::CacheFillWatch m_cacheWatch;
     uint32_t m_paintFrames      = 0;
     uint32_t m_paintDrops       = 0;
     double   m_paintElapsed     = 0.0;
