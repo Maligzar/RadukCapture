@@ -19,10 +19,12 @@ online is an optional extra with a local cache.
 Planetary imaging comes first. Deep-sky objects and stars, with the ASI678MC
 and the ZWO cameras that follow it, are planned (see [Status](#status)).
 
-**Alpha.** The first Alpha is tagged
-[`v3.3.125-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.3.125-alpha.1)
-(a source pre-release, no binaries); the title bar shows the exact build and
-the stage, for example "RadukCapture v3.3.126 alpha". It is not open to
+**Alpha.** The current release is
+[`v3.4.1-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.4.1-alpha.1),
+release 3.4, reliability and validation (a source pre-release, no binaries;
+[notes](docs/releases/v3.4.1-alpha.1.md)); the first Alpha was
+`v3.3.125-alpha.1`. The title bar shows the exact build and the stage, for
+example "RadukCapture v3.4.2 alpha". It is not open to
 testers yet, and code contributions are not accepted. First used under the sky
 on 2026-11-07. What has been shown, and how, is in
 [Status](#status): every feature is labelled by its evidence, from a script.
@@ -86,6 +88,11 @@ processing for each, are in the **[Gallery](gallery)**.
   disk stops the run cleanly and says so, the file's frame count is kept
   current on disk during the run, a stalled camera restarts in about 1.5 s,
   and an empty run leaves nothing behind
+- **A safety stop on the recording's memory cache** (210.0): when a disk
+  that cannot keep up fills the RAM cache to 95% (set in PREFS, 50 to
+  100%), the run stops and writes every frame in the cache, so nothing is
+  dropped; the RAM line says how long until the stop (not yet tried on the
+  rig)
 - **Records good enough to submit**: the filter, Jupiter's central meridians,
   the clock check and what was on the disc in every observation record and
   FITS header, and a nightly submission sheet
@@ -367,14 +374,11 @@ before launch (199.2) and the sky self-test (195). Their fixes through
 2026-12-19 are on master and wait for the next clear night.
 
 **What is next** is in [docs/ROADMAP-Next.md](docs/ROADMAP-Next.md), *Next, in
-order*: the owner's run of this build on the imaging PC (the UI tour and a
-long emulator soak), the UI tour's leftovers (178.4), the main program's
-remaining wiring moved into tested controllers (153.4 onward), a Galilean
-mutual event recorded this winter (141), then the clear-night list. After
-that, by release: 3.4 reliability, 3.5 planetary, 3.6 hardware (any ZWO
-camera, then QHY and Player One), 3.7 science, then 4.0, with deep sky (150)
-after 4.0 and the AI assistant (152) last.
-Where release 3.4 stands, and what is left before it is cut, is in
+order*: the next clear night for the fixes above, then by release: 3.5
+planetary, 3.6 hardware (any ZWO camera, then QHY and Player One), 3.7
+science, then 4.0, with deep sky (150) after 4.0 and the AI assistant (152)
+last. Release 3.4, and the one part of its acceptance still open (an
+unattended sky run), is in
 [docs/Release-3.4-Readiness.md](docs/Release-3.4-Readiness.md).
 
 Not built: deep-sky sequences, multi-star FWHM, a Bahtinov

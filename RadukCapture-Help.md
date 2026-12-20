@@ -2280,6 +2280,7 @@ A `_quality.txt` file is written alongside each SER with per-frame sharpness sco
 
 ### What protects a recording (phase 135)
 
+- **A recording stops before its memory cache overflows (phase 210.0).** Frames go from the camera into a cache in RAM (the write buffer, up to 4,096 frames and half the free memory), and from there to disk. When the disk cannot keep up the cache fills, and a full cache used to drop every new frame while the run went on. Now, when the cache reaches the **safety stop** (95% unless you change it in **Settings**, PREFS on the rail), the run stops taking frames and every frame already in the cache is written: the status line reads **FLUSHING** with the frames left and the time to go, the file closes whole with every frame counted, and the bar says "Recording stopped: the recording memory cache reached 95% because the disk could not keep up". Nothing is dropped, and nothing is stacked automatically, because the run ended early. The log has `[CAPTURE] Recording cache 95% full (...)` when it trips and `Stopped at the 95% recording cache safety stop` when the last frame is written, and the run's `_observation.txt` (and so `telemetry.db`) says `cache_stop_pct = 95`. While a run records, the RAM line under RECORD says how long until the stop at the rate the cache is filling, for example `stop at 95% in ~3:42`; it shows nothing while the disk keeps up.
 - **A disk that fails or fills stops the run, and says so.**
   - A failed write ends the run with an error on screen: the frames still in memory are lost, so check the drive.
   - The free space is checked once a second. Below the floor (the larger of 256 MB and what is still waiting in memory), nothing more is accepted, and every frame already captured is still written.
@@ -2521,13 +2522,20 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 
 ### Settings (PREFS on the rail)
 
-**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. For now there is one, the temperature unit.
+**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. There are two: the temperature unit and the recording safety stop.
 
 - **Fahrenheit (°F)** or **Celsius (°C)**. The one in use has a check mark. **Fahrenheit is the default.**
 - Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus and temperature panel at the lower right (its words, the temperature range and each line's reading), the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the weather window, STATUS's AIR row and Dash.
 - It takes effect at once and is saved in `rig.ini` as `TempUnit` under `[Rig]` (`F` or `C`).
 - Logs, `telemetry.db`, the focus history, sidecars and reports stay in Celsius, so changing it never changes what was recorded.
 - Font, font size and font colour will live here later; they are not here yet.
+
+**RECORDING SAFETY STOP** (phase 210.0): how full the recording's memory cache may get before the recording stops and writes everything in it to disk (see "What protects a recording").
+
+- **− 5%** and **+ 5%** move it in steps of 5%, from **50%** to **100%**; the line between them says the value in use, "Stop at 95% full". **95% is the default.**
+- It takes effect at once, on a recording already running too, and is saved in `rig.ini` as `CacheStopPct` under `[Rig]`. The log says `[SETTINGS] recording cache safety stop: 90%`.
+- Lower it if you want more room left for the end of the run to drain; 100% stops only when the cache is completely full, and still drops nothing, because the stop is raised by the frame that fills the last place.
+- A hand edit of `CacheStopPct` is held to 50 to 100, and a value that is not a number reads as 95, so the file cannot turn the safety stop off.
 
 ### Databases (DB on the rail)
 
@@ -4060,7 +4068,7 @@ are drawn rather than made of controls.
 - `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
 - `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
 - `tb.db` **DB**: opens Databases: each database and its size, backups to a drive or a share, auto backup (off by default) and the size warning. More: Databases (DB on the rail)
-- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app. More: Settings (PREFS on the rail)
+- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app, and the recording safety stop. More: Settings (PREFS on the rail)
 - `tb.report` **REPORT**: describe a problem or mark what worked tonight; it is saved to GitHub for Claude to read later. Ctrl+Shift+R. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
 - `tb.help` **HELP**: shows or hides this Help. Key ?. F1 over a tooltip opens it at that control's section. More: Toolbar (top strip)
 - `tb.exit` **EXIT**: closes the app safely; asks first if a recording is running. More: Toolbar (top strip)
@@ -4199,6 +4207,8 @@ are drawn rather than made of controls.
 
 - `settings.fahrenheit` **Fahrenheit (°F)**: shows every temperature in the app in Fahrenheit (the default). More: Settings (PREFS on the rail)
 - `settings.celsius` **Celsius (°C)**: shows every temperature in the app in Celsius. Recorded data stays in Celsius either way. More: Settings (PREFS on the rail)
+- `settings.cachestop_down` **− 5%**: lowers the recording safety stop by 5% (not below 50%): a recording stops and writes out its memory cache when the cache is this full. More: Settings (PREFS on the rail)
+- `settings.cachestop_up` **+ 5%**: raises the recording safety stop by 5% (up to 100%, the whole cache). 95% is the default. More: Settings (PREFS on the rail)
 
 ### REPORT
 

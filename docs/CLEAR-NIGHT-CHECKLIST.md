@@ -2546,7 +2546,32 @@ the bench already showed, so the night only has to confirm it. The plan is
     red like the rest in night vision. Send a screenshot of each and the
     log.
 
-147. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
+150. **A recording stops at the cache safety stop and drops nothing,
+    indoors** (phase 210.0, added 2026-12-20; proven on the bench with a
+    slow disk, not yet on your rig). No sky needed; cap the camera. Pull,
+    build and start the hardware build. Open PREFS on the rail. Pass:
+    RECORDING SAFETY STOP reads "Stop at 95% full"; press **− 5%** until
+    it reads 60%, and the log says `[SETTINGS] recording cache safety
+    stop: 60%`. Close Settings. Set FULL resolution, RAW16, the fastest
+    exposure, OUTPUT to a folder on the slowest drive you have (a USB
+    stick is ideal, S: will do), the limit by time at 30 minutes, and
+    press RECORD. Pass: the RAM line under RECORD soon shows `stop at 60%
+    in ~m:ss`, and the time falls as the cache fills. When it reaches it,
+    the run stops by itself, the bar says "Recording stopped: the
+    recording memory cache reached 60% because the disk could not keep
+    up", RECORD reads FLUSHING with the frames left, and the log has
+    `[CAPTURE] Recording cache 60% full (...)` and `[REC] stopped
+    (recording cache full)`. Watch the mount's RA/Dec on the status bar
+    while it flushes. When FLUSHING ends, pass: the log's `[CAPTURE]
+    Frames:` line shows 0 frames lost to the buffer, `Stopped at the 60%
+    recording cache safety stop: all N frames taken were written`, the
+    SER opens in PLAY with that many frames, and its `_observation.txt`
+    has `cache_stop_pct = 60` and `ended = complete`. Put the stop back
+    to 95% (press **+ 5%** seven times) and check `rig.ini` says
+    `CacheStopPct=95`. Send the log, and say whether RA/Dec kept updating
+    during the flush.
+
+151. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
     planet ALIGN bug; proven on the bench by `align_bodies`, not yet on
     the mount). Quick Align, then ALIGN on a bright star near your target
     so the mount starts out right. GoTo Jupiter or Saturn from the sky
@@ -2560,7 +2585,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     Moon once when it is up. Pass: its line matches the sky map's Moon.
     Send the log (`[Align]` and `[ALIGN]` lines).
 
-148. **Uranus and Neptune are where the map says** (2026-12-19, the
+152. **Uranus and Neptune are where the map says** (2026-12-19, the
     planet positions; proven on the bench by `align_bodies` against an
     independent ephemeris, not yet in the eyepiece). After a star ALIGN,
     GoTo Uranus from the sky map with the full sensor. Pass: Uranus is in
