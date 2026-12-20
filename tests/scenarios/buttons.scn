@@ -14,12 +14,14 @@ wait   3
 # answer reaches the log and the notification bar with the GoTo window
 # closed, and when it solves, it solves the live frame (640x480 here),
 # not a copy left from the last time the GoTo window was open.
+# 209.1: a press first takes its own 2 s frame, so the answer can take
+# several seconds.
 press  POINT SOLVE
-expect 10  [STATUS]
 expect 10  [SOLVE] POINT SOLVE
+expect 40  [STATUS]
 press  POINT SOLVE
-expect 10  [STATUS]
 expect 10  [SOLVE] POINT SOLVE
+expect 40  [STATUS]
 
 # PLANET LOCK after a GoTo runs the whole sequence (phase 125's fix).
 goto   Jupiter

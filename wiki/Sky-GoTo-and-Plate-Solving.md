@@ -150,10 +150,20 @@ window's copy, refreshed only while that window was open, and answered only
 in that window: two reports of solving "timing out" were ASTAP answering
 "Not enough stars" in half a second about a minutes-old frame.
 
-**It needs stars.** A planet exposure (a few milliseconds) shows almost
-none in this field of about 0.12 x 0.21 degrees, and the failure says so.
-Raise the exposure to a second or more on the full frame, beside the planet
-or on a star field, then solve. Not yet proven on the sky: clear-night
+**It takes its own frame** (phase 209.1,
+[`src/app/SolveShotController.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/app/SolveShotController.h)).
+A planet exposure (a few milliseconds) shows almost no stars in this field
+of about 0.12 x 0.21 degrees, and stars are what ASTAP matches. So POINT
+SOLVE and SOLVE TO ALIGN put the camera on the full sensor, 8-bit, at
+`SolveExposureMs` (default 2000) and `SolveGain` (350), AE off, with
+guiding held (the mount keeps its last rates), wait out the frames already
+in flight, take the first full-sensor frame after that, and put the frame
+size, the crop's centre, the bit depth, the exposure, the gain and AE back
+**before** ASTAP starts. Every way out puts them back: a frame taken, no
+frame in time, the emergency stop, a camera refusing the full sensor. It
+is refused while recording, during AUTO FOCUS or RUN DARKS, while a GoTo
+slews, or while a solve runs. `SolveExposureMs=0` turns it off and the
+live frame is solved as it is. Not yet proven on the sky: clear-night
 item 148.
 
 Runs on its own thread with an atomic cancel flag — a solve takes seconds

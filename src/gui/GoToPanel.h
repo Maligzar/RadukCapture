@@ -1136,6 +1136,33 @@ public:
 
     // A GoTo has been sent and has not arrived.
     bool GoToInFlight() const { return m_lastSlewing; }
+    bool SolveRunning() const { return m_solver.IsSolving(); }
+
+    // Phase 209.1: POINT SOLVE's own long frame. When set, SOLVE TO ALIGN
+    // and POINT SOLVE ask main to take that frame (SolveShotController)
+    // instead of solving the live one; main returns false when it is off
+    // (rig.ini SolveExposureMs=0) and the live frame is solved as before.
+    // Main hands the frame back through PlateSolveAndSyncWith.
+    void SetSolveShotRequest(std::function<bool()> fn) { m_solveShotRequest = std::move(fn); }
+
+    // The solve frame main took, already one byte per pixel; the camera is
+    // back on the operator's settings by now. Same solve and sync as the
+    // button, same answers.
+    void PlateSolveAndSyncWith(std::vector<uint8_t>&& mono8, uint32_t w, uint32_t h, double exposureMs) {
+        if (m_solver.IsSolving()) { SayRefused("a solve is already running"); return; }
+        if (!m_solver.IsAvailable()) {
+            SayRefused("ASTAP not found. Install it from hnsky.org/astap.htm");
+            return;
+        }
+        if (mono8.size() != (size_t)w * h || w == 0 || h == 0) { SayRefused("the solve frame was empty"); return; }
+        m_lastFrameData.swap(mono8);
+        m_lastFrameW = w;
+        m_lastFrameH = h;
+        m_solveExposureMs = exposureMs;
+        m_solveFrameAgeMs = 0;
+        SayStarted();
+        RunSolveAndSync();
+    }
 
     void SetAutoSolveCallback(
         std::function<void(bool, const std::string&, double, const std::string&)> cb) {
@@ -3881,6 +3908,9 @@ private:
         // Combined solve+sync for alignment — called from SOLVE TO ALIGN button
         // and the control panel's POINT SOLVE -> SYNC.
         // Uses the same solve path but marks mount as PlateSynced after success
+        // Phase 209.1: its own long frame, when main takes one.
+        if (m_solveShotRequest && m_solveShotRequest()) return;
+
         // The frame first, then ASTAP: the frame check is the part that
         // can be seen working on a machine with no ASTAP (the emulator).
         if (m_solver.IsSolving()) {
@@ -3894,7 +3924,11 @@ private:
             return;
         }
         SayStarted();
+        RunSolveAndSync();
+    }
 
+    // The solve and sync themselves, on the frame now in m_lastFrameData.
+    void RunSolveAndSync() {
         // Use current mount position as hint if available
         m_solver.SetSearchRadius(kManualSearchRadiusDeg);
         if (m_mount && m_mount->IsConnected()) {
@@ -4548,6 +4582,7 @@ private:
     std::vector<std::pair<SolveOutcome, std::string>> m_solveOutcomes;  // worker -> UI
     double             m_solveExposureMs = 0.0;   // exposure of the frame being solved
     uint64_t           m_solveFrameAgeMs = 0;     // its age at the press
+    std::function<bool()> m_solveShotRequest;     // phase 209.1
     uint64_t           m_slewEndedMs = 0;         // when the last GoTo arrived
 
     // Alignment state machine

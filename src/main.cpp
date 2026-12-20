@@ -175,6 +175,7 @@
 #include "gui/MountController.h"
 #include "gui/GamePad.h"          // Phase 172.0
 #include "app/DarkRunController.h"  // Phase 173
+#include "app/SolveShotController.h" // phase 209.1: POINT SOLVE's own frame
 #include "core/FocusHistory.h"       // Phase 174.0
 #include "core/FocusTempModel.h"     // Phase 174.1
 #include "core/FocusExpect.h"        // Phase 198.6
@@ -8040,6 +8041,12 @@ static int RunApp(bool useEmulator) {
                   L"If it leaves the frame, LOCATE chases it.");
     });
 
+    // Phase 209.0: what every solve says, on the notification bar and in the log.
+    auto solveSay = [&](bool warn, const std::string& line) {
+        Log("[SOLVE] %s\n", line.c_str());
+        const std::wstring w(line.begin(), line.end());
+        if (warn) notifBar.NotifyWarn(w); else notifBar.NotifyInfo(w);
+    };
     // Phase 209.0: every solve from the GoTo window or the control panel
     // takes the newest frame from here, and says what happened on the
     // notification bar, so the answer is seen with the GoTo window closed.
@@ -8059,10 +8066,69 @@ static int RunApp(bool useEmulator) {
     gotoPanel.SetSolveOutcomeCallback([&](raduk::gui::GoToPanel::SolveOutcome o,
                                           const std::string& line) {
         using O = raduk::gui::GoToPanel::SolveOutcome;
-        Log("[SOLVE] %s\n", line.c_str());
-        const std::wstring w(line.begin(), line.end());
-        if (o == O::Refused || o == O::Failed) notifBar.NotifyWarn(w);
-        else                                   notifBar.NotifyInfo(w);
+        solveSay(o == O::Refused || o == O::Failed, line);
+    });
+
+    // Phase 209.1: POINT SOLVE's own frame (the owner, 2026-12-20: "Build
+    // it now"). One frame on the full sensor at rig.ini SolveExposureMs and
+    // SolveGain, guiding held; then his frame, ROI centre, bit depth,
+    // exposure, gain and AE come back before the frame is solved.
+    int  solveShotCx = 0, solveShotCy = 0;   // the ROI's centre at the press
+    bool solveShotHeldGuiding = false;
+    raduk::app::SolveShotHooks shotHooks;
+    shotHooks.capture = [&] {
+        solveShotCx = roiStartX + roiWidth / 2;
+        solveShotCy = roiStartY + roiHeight / 2;
+        return darkHooks.capture();
+    };
+    shotHooks.applyFormat = [&](int w, int h, int bits) {
+        if (w == roiWidth && h == roiHeight && bits == roiBits) return true;
+        return applyFormat(w, h, bits, cam.MaxWidth() / 2, cam.MaxHeight() / 2, "solve frame");
+    };
+    shotHooks.setExposure = [&](double ms) { darkHooks.setExposure(ms); };
+    shotHooks.setGain = [&](double g) {
+        ControlRange r;
+        if (cam.GetControlRange(ControlId::Gain, r)) g = std::max((double)r.min, std::min((double)r.max, g));
+        darkHooks.setGain(g);
+    };
+    shotHooks.setAeAuto = [&](bool on) {
+        ae.SetEnabled(on);
+        if (!on) { controls.SetAEState(0); controls.SetAEStatus(L"AE: off for the solve frame"); }
+    };
+    shotHooks.restore = [&](const raduk::app::DarkCameraState& st) {
+        if (st.width > 0 && (st.width != roiWidth || st.height != roiHeight || st.bitDepth != roiBits))
+            applyFormat(st.width, st.height, st.bitDepth, solveShotCx, solveShotCy, "solve frame done");
+        cam.SetControlValue(ControlId::ExposureUs, (long)std::lround(st.exposureMs * 1000.0));
+        cam.SetControlValue(ControlId::Gain, (long)std::lround(st.gain));
+        controls.UpdateSlider(false, (int)std::lround(st.gain));
+        ae.SetEnabled(st.aeEnabled);
+        if (st.aeEnabled) ae.SetAuto(st.aeAuto);
+        controls.SetAEState(!st.aeEnabled ? 0 : (st.aeAuto ? 2 : 1));
+    };
+    shotHooks.holdGuiding = [&](bool hold) {
+        if (hold) {
+            if (tracker.IsRunning()) { tracker.SuspendCorrections(); solveShotHeldGuiding = true; }
+        } else if (solveShotHeldGuiding) {
+            tracker.ResumeCorrections();
+            solveShotHeldGuiding = false;
+        }
+    };
+    shotHooks.solve = [&](std::vector<uint8_t>&& px, uint32_t w, uint32_t h, double expMs) {
+        gotoPanel.PlateSolveAndSyncWith(std::move(px), w, h, expMs);
+    };
+    shotHooks.say = solveSay;
+    raduk::app::SolveShotController solveShot(shotHooks);
+    gotoPanel.SetSolveShotRequest([&]() -> bool {
+        const auto& rc = raduk::core::RigConfig::Get();
+        if (!(rc.solveExposureMs > 0) || !cam.IsOpen()) return false;   // the live frame, as before
+        raduk::app::SolveShotSettings ss;
+        ss.exposureMs = rc.solveExposureMs;
+        ss.gain = rc.solveGain;
+        ss.fullWidth = cam.MaxWidth();
+        ss.fullHeight = cam.MaxHeight();
+        solveShot.Start(ss, darkNow(), capturer.IsRecording() || darkRun.Running(),
+                        autofocus.IsRunning(), gotoPanel.GoToInFlight(), gotoPanel.SolveRunning());
+        return true;   // taken, or refused and said
     });
 
     // Phase 6.6: auto-solve callback — fires from worker thread after Stage 3 lock
@@ -9412,6 +9478,7 @@ static int RunApp(bool useEmulator) {
         autorun.Abort("emergency stop");
         moonMap.Stop("emergency stop");   // phase 162
         darkRun.Stop("emergency stop");   // phase 173
+        solveShot.Stop("emergency stop"); // phase 209.1: settings back, guiding released
         tputTest.Stop("emergency stop");  // phase 146.4
         nightPlan.Stop("emergency stop"); // phase 163
         park.Unpark("emergency stop");    // phase 156.2a: cancels a park slew
@@ -14182,6 +14249,8 @@ static int RunApp(bool useEmulator) {
                     lastFrameSolveW = frame->width;
                     lastFrameSolveH = frame->height;
                     lastFrameSolveMs = GetTickCount64();
+                    if (solveShot.Running())   // phase 209.1
+                        solveShot.OnFrame(darkNow(), lastFrameSolveW, lastFrameSolveH, lastFrameForSolve);
                 }
             }
             // The open GoTo window's own copy (push-to, the pixel readout)
@@ -17309,6 +17378,7 @@ static int RunApp(bool useEmulator) {
             }
 
             darkRun.Tick(darkNow());   // phase 173
+            solveShot.Tick(darkNow()); // phase 209.1
             tputTest.Tick(darkNow());  // phase 146.4
             // Phase 174.0: the conditions a sweep starts from (held while one
             // runs), and the owner's hand moves after one.

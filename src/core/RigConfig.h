@@ -650,6 +650,14 @@ struct RigConfig {
     std::string flightReceiverUrl;
     double      flightRadiusKm = 40.0;
 
+    // Phase 209.1: POINT SOLVE's own frame (the owner, 2026-12-20: "Build
+    // it now"). A press takes one frame on the full sensor at this exposure
+    // and gain, puts his settings back, and solves it.
+    //   SolveExposureMs=2000   0 = off: solve the live frame as it is
+    //   SolveGain=350
+    double      solveExposureMs = 2000.0;
+    double      solveGain = 350.0;
+
     // Phase 190.1: the TRANSITS tab. How many days ahead it searches
     // (up to 7: the elements are stale long before), and which
     // satellites, by NORAD catalog number, from the cached elements
@@ -1253,6 +1261,10 @@ private:
         cfg.flightReceiverUrl = rs("FlightReceiverUrl", "");
         cfg.flightRadiusKm    = rf("FlightRadiusKm", cfg.flightRadiusKm);
         if (!(cfg.flightRadiusKm >= 1.0 && cfg.flightRadiusKm <= 400.0)) cfg.flightRadiusKm = 40.0;
+        cfg.solveExposureMs   = rf("SolveExposureMs", cfg.solveExposureMs);
+        if (!(cfg.solveExposureMs >= 0.0 && cfg.solveExposureMs <= 30000.0)) cfg.solveExposureMs = 2000.0;
+        cfg.solveGain         = rf("SolveGain", cfg.solveGain);
+        if (!(cfg.solveGain >= 0.0 && cfg.solveGain <= 1000.0)) cfg.solveGain = 350.0;
         cfg.phemuSite   = rs("PhemuSite", cfg.phemuSite);
         if (cfg.phemuSite.empty()) cfg.phemuSite = "RadukCapture_8SE";
         cfg.transitDays       = rf("TransitDays", cfg.transitDays);
