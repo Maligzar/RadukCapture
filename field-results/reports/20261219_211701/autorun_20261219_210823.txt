@@ -1,0 +1,5 @@
+# RadukCapture sequence - best run first
+# Ended: stopped with RECORD
+# Scores are sharpness with the signal taken out, as a percentage
+# of the best run. They compare runs of this sequence only.
+ 1  run  1  100%    11498 frames  S:\Captures\Uranus\2026-12-20-0404_3-Uranus__20261219_210016_Light_480x360_8bit_0001.ser

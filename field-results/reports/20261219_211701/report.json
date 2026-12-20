@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261219_211701","night":"20261219","app":"3.3.293","stage":"alpha","emulator":false,
+"description":"plate solving seems to be timing out.  ",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"5.45 ms, gain 263",
+ "frame":"3840x2160 8-bit",
+ "capture":"44.0 fps, 0 dropped",
+ "seeing":"planet: seeing about 134.72\" (r0 0.1 cm, jitter 22.64\" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"153132",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"OFF",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"10"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","rig_model.md","autorun_20261219_210823.txt"]
+}
