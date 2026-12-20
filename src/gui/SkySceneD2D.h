@@ -103,7 +103,7 @@ public:
     }
 
 private:
-    static constexpr int kKinds = 5, kParts = 12;
+    static constexpr int kKinds = 6, kParts = 12;
 
     void SetColour(const raduk::sky::scene::Rgba& c) {
         m_brush->SetColor(Theme::NVf(D2D1::ColorF(c.r, c.g, c.b, c.a)));
@@ -156,7 +156,7 @@ private:
         const auto& parts = glyph::Parts(it.kind);
         const int k = (int)it.kind;
         if (k < 0 || k >= kKinds || it.scale <= 0.0f) return;
-        rt->SetTransform(D2D1::Matrix3x2F::Scale(it.scale, it.scale) *
+        rt->SetTransform(D2D1::Matrix3x2F::Scale(it.scale, it.scale * it.stretch) *
                          D2D1::Matrix3x2F::Rotation(it.heading * 57.2957795f) *
                          D2D1::Matrix3x2F::Translation(it.x, it.y) * base);
         const float w = it.w / it.scale;   // the stroke is scaled with the glyph

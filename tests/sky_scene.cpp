@@ -279,6 +279,22 @@ static void TestScene() {
     Check(height, "an aircraft's label carries its height");
     Check(car_, "the Roadster's label carries its distance");
     Check(credit, "adsb.fi is credited by name, as their terms ask");
+    {
+        Scene t; TelescopeMark sc0; sc0.has = true; sc0.pointing = true; sc0.tx = f.cx + 300; sc0.ty = f.cy; sc0.altDeg = 30;
+        BuildOver(f, {}, {}, CarMark(), {}, LaunchCard(), n, t, sc0);
+        int tel = 0, beam = 0; float stretch = 0, heading = 0;
+        for (const auto& i : t.over) {
+            if (i.type == Item::Type::Glyph && i.kind == glyph::Kind::Telescope) { ++tel; stretch = i.stretch; heading = i.heading; }
+            if (i.type == Item::Type::Line && i.dashed && Near(i.x, f.cx, 0.01) && Near(i.x2, f.cx + 300, 0.01)) ++beam;
+        }
+        Check(tel == 1 && beam == 1, "the telescope at the centre, a beam to where it points");
+        Check(Near(heading, 1.5708, 1e-3) && Near(stretch, std::cos(30 * 3.14159265 / 180), 1e-3),
+              "pointing east at 30 deg: turned east, shortened to cos 30", D(heading) + " " + D(stretch));
+        Scene z; Frame fz = f; fz.allSky = false;
+        BuildOver(fz, {}, {}, CarMark(), {}, LaunchCard(), n, z, sc0);
+        bool any = false; for (const auto& i : z.over) if (i.type == Item::Type::Glyph && i.kind == glyph::Kind::Telescope) any = true;
+        Check(!any, "zoomed in, no telescope: the centre is no longer the observer");
+    }
     Scene plain; f.showcase = false;
     BuildOver(f, P, S, car, { lm }, card, n, plain);
     int pp = 0; for (const auto& i : plain.over) if (i.type == Item::Type::Panel) ++pp;
@@ -375,7 +391,7 @@ static void DumpItems(const std::vector<scene::Item>& v) {
                 fprintf(g_out, "poly\t%.2f", i.w);
                 RgbaOut(c); RgbaOut(i.outline);
                 fprintf(g_out, "\t");
-                const auto pts = glyph::Placed(p, i.x, i.y, i.scale, i.heading);
+                const auto pts = glyph::Placed(p, i.x, i.y, i.scale, i.heading, i.stretch);
                 for (size_t k = 0; k < pts.size(); ++k) fprintf(g_out, "%s%.2f,%.2f", k ? ";" : "", pts[k].x, pts[k].y);
                 fprintf(g_out, "\n");
             }
@@ -459,13 +475,12 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
         }
     }
 
-    // The mount: on Jupiter's neighbourhood for the sample.
+    // The mount: on Saturn for the sample.
     float mx = f.cx + f.R * 0.30f, my = f.cy + f.R * 0.05f;
-    for (const auto& o : cat.Objects()) if (o.name == "Jupiter") {
+    for (const auto& o : cat.Objects()) if (o.name == "Saturn") {
         double alt, az; AltAz(o.ra, o.dec, lst, alt, az);
         if (alt > 5) xy(alt, az, mx, my);
     }
-    fprintf(g_out, "mount\t%.2f\t%.2f\n", mx, my);
 
     // The sample aircraft: a contrail of the last 90 s each.
     std::vector<PlaneMark> P;
@@ -555,9 +570,16 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
 
     Counts n; n.planes = (int)P.size(); n.sats = (int)S.size(); n.satsLit = lit; n.rocketBodies = rbs;
     n.flightsOn = true; n.flightCredit = "adsb.fi"; n.roadster = true; n.roadsterAu = 0.961;
+    TelescopeMark scope; scope.has = true; scope.pointing = true; scope.tx = mx; scope.ty = my;
+    {
+        float a = 0, z = 0;
+        AllSkyFromXY(mx, my, f.cx, f.cy, f.R, a, z);
+        scope.altDeg = a; scope.azDeg = z;
+    }
     Scene over;
-    BuildOver(f, P, S, car, lms, card, n, over);
+    BuildOver(f, P, S, car, lms, card, n, over, scope);
     DumpItems(over.over);
+    fprintf(g_out, "mount\t%.2f\t%.2f\n", mx, my);   // the crosshair, drawn over the scene as the map does
     // The labels, placed as the map places them (PlaceLabels), clear of
     // the panels, the site block, the Moon's name and the status lines.
     for (const auto& i : over.over)

@@ -41,7 +41,7 @@ struct Part {
     std::vector<P2> pts;   // closed, in order
 };
 
-enum class Kind { Aircraft, Satellite, RocketBody, Rocket, Car };
+enum class Kind { Aircraft, Satellite, RocketBody, Rocket, Car, Telescope };
 
 inline const char* KindName(Kind k) {
     switch (k) {
@@ -50,6 +50,7 @@ inline const char* KindName(Kind k) {
     case Kind::RocketBody: return "rocketbody";
     case Kind::Rocket:     return "rocket";
     case Kind::Car:        return "car";
+    case Kind::Telescope:  return "telescope";
     }
     return "?";
 }
@@ -142,6 +143,20 @@ inline std::vector<Part> MakeCar() {
     return v;
 }
 
+inline std::vector<Part> MakeTelescope() {
+    // The telescope at the centre of the dome, seen from straight above:
+    // the fork arm and the tube on it, its corrector end toward where it
+    // points (-y). The map squashes it along its length by the cosine of
+    // the altitude, so it shortens as the scope rises toward the zenith,
+    // as a tube seen from above does.
+    return {
+        Rect(Role::Dark,   0.24f, -0.22f,  0.40f,  0.30f),    // the fork arm
+        Rect(Role::Body,  -0.22f, -0.86f,  0.22f,  0.42f),    // the tube
+        Rect(Role::Accent,-0.26f, -1.00f,  0.26f, -0.84f),    // the corrector cell
+        Rect(Role::Dark,  -0.12f,  0.42f,  0.12f,  0.60f),    // the visual back
+    };
+}
+
 } // namespace detail
 
 // The parts of a glyph, in the order to draw them (back to front).
@@ -151,27 +166,33 @@ inline const std::vector<Part>& Parts(Kind k) {
     static const std::vector<Part> rb  = detail::MakeRocket(false);
     static const std::vector<Part> rk  = detail::MakeRocket(true);
     static const std::vector<Part> car = detail::MakeCar();
+    static const std::vector<Part> tel = detail::MakeTelescope();
     switch (k) {
     case Kind::Aircraft:   return air;
     case Kind::Satellite:  return sat;
     case Kind::RocketBody: return rb;
     case Kind::Rocket:     return rk;
     case Kind::Car:        return car;
+    case Kind::Telescope:  return tel;
     }
     return air;
 }
 
 // A glyph point on screen: rotate by heading (radians, clockwise from
 // screen up, so the nose at -y points along it), scale, move.
-inline P2 Place(P2 g, float cx, float cy, float scale, float headingRad) {
+// stretch scales the glyph along its length (y) before it turns: the
+// telescope's foreshortening. 1 for everything else.
+inline P2 Place(P2 g, float cx, float cy, float scale, float headingRad, float stretch = 1.0f) {
     const float c = std::cos(headingRad), s = std::sin(headingRad);
-    return { cx + scale * (g.x * c - g.y * s), cy + scale * (g.x * s + g.y * c) };
+    const float gy = g.y * stretch;
+    return { cx + scale * (g.x * c - gy * s), cy + scale * (g.x * s + gy * c) };
 }
 
-inline std::vector<P2> Placed(const Part& p, float cx, float cy, float scale, float headingRad) {
+inline std::vector<P2> Placed(const Part& p, float cx, float cy, float scale, float headingRad,
+                              float stretch = 1.0f) {
     std::vector<P2> out;
     out.reserve(p.pts.size());
-    for (const auto& g : p.pts) out.push_back(Place(g, cx, cy, scale, headingRad));
+    for (const auto& g : p.pts) out.push_back(Place(g, cx, cy, scale, headingRad, stretch));
     return out;
 }
 

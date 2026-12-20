@@ -107,7 +107,7 @@ struct Item {
     std::vector<Stop> stops;        // Radial
     // Glyph
     glyph::Kind kind = glyph::Kind::Aircraft;
-    float scale = 1.0f, heading = 0.0f;
+    float scale = 1.0f, heading = 0.0f, stretch = 1.0f;
     Rgba  body, panel, dark, accent, flame, outline;
     // Text
     std::string text;
@@ -224,6 +224,16 @@ struct LaunchMark {
     bool liftoff = false;
 };
 
+// The telescope at the centre of the dome: the observer's place in an
+// overhead, planetarium view, with the zenith straight above it. Drawn in
+// the whole-sky view only, pointing where the mount points.
+struct TelescopeMark {
+    bool  has = false;              // whole-sky view
+    bool  pointing = false;         // the mount's position is known
+    float tx = 0, ty = 0;           // where it points, on screen
+    double altDeg = 45, azDeg = 0;
+};
+
 struct LaunchCard {
     bool has = false;
     std::string countdown, name, sub, seen;
@@ -327,7 +337,7 @@ inline Rgba Wing(bool iss) { return Hex(iss ? pal::IssWing : pal::SatWing, 0.95f
 // What flies, and the wall map's legend and launch card: after the planets.
 inline void BuildOver(const Frame& f, const std::vector<PlaneMark>& planes, const std::vector<SatView>& sats,
                       const CarMark& car, const std::vector<LaunchMark>& launches, const LaunchCard& card,
-                      const Counts& n, Scene& s) {
+                      const Counts& n, Scene& s, const TelescopeMark& scope = TelescopeMark()) {
     using namespace detail;
     using glyph::Kind;
     auto& v = s.over;
@@ -358,6 +368,30 @@ inline void BuildOver(const Frame& f, const std::vector<PlaneMark>& planes, cons
             s.labels.push_back({ t.iss ? std::string("ISS") : t.name, t.x + sc + 3.0f, t.y - f.fontPx * 0.45f,
                                  t.iss ? Hex(pal::IssWing) : Hex(0x9FE8FF, 0.85f), t.iss ? 1 : 3 });
         }
+    }
+
+    // The telescope at the centre, where the observer stands: a dashed
+    // beam out to where it points, and the tube turned that way,
+    // shortened by the altitude as it is seen from overhead.
+    if (scope.has && f.allSky) {
+        const float sc = f.fontPx * 1.9f;
+        const Rgba live = Hex(pal::Green, scope.pointing ? 0.95f : 0.35f);
+        float hd = 0.0f;
+        if (scope.pointing) {
+            hd = glyph::HeadingToward(f.cx, f.cy, scope.tx, scope.ty);
+            if (std::hypot(scope.tx - f.cx, scope.ty - f.cy) > sc * 1.2f)
+                v.push_back(Line(f.cx, f.cy, scope.tx, scope.ty, Alpha(live, 0.55f), 1.4f * k, true));
+        }
+        v.push_back(Circle(f.cx, f.cy, sc * 1.15f, Hex(pal::Green, 0.10f), true));
+        v.push_back(Circle(f.cx, f.cy, sc * 1.15f, Alpha(live, 0.6f), false, 1.2f));
+        v.push_back(Circle(f.cx, f.cy, sc * 0.42f, Hex(0x1A1C20, 0.95f), true));     // the tripod head
+        const float stretch = scope.pointing
+            ? (float)std::max(0.45, std::cos(scope.altDeg * 3.14159265358979323846 / 180.0)) : 1.0f;
+        Item g = Glyph(Kind::Telescope, f.cx, f.cy, sc, hd, Hex(0xB8C0CC, scope.pointing ? 1.0f : 0.6f), none,
+                       Hex(0x2A2E35), Alpha(live, 1.0f), none, Hex(pal::Void, 0.9f), 1.0f);
+        g.stretch = stretch;
+        v.push_back(g);
+        mark(f.cx, f.cy, sc * 1.15f);
     }
 
     // A launch near enough to see: on the horizon at the pad's bearing.

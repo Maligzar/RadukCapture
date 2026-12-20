@@ -2578,7 +2578,9 @@ the bench already showed, so the night only has to confirm it. The plan is
     the wall map with `M` on its screen and `F11`. Pass: the sky inside
     the horizon is a gradient that darkens as the Sun sets, with a warm
     glow on the western side through twilight that is gone in full dark;
-    ticks round the rim, N, NE, E and the rest inside it, E on the right.
+    ticks round the rim, N, NE, E and the rest inside it, E on the right;
+    the telescope at the centre turned toward the crosshair with a dashed
+    beam to it, following the mount as it slews.
     Within a minute the log has a `[LAUNCHES] N launches; next ...` line
     and a `[ROADSTER] Horizons table: ...` line, the card at the upper
     right shows the next launch counting down, and the red car is where

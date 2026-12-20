@@ -710,9 +710,29 @@ private:
             m_extraHits.push_back({ m.x, m.y, Wide(L.name + "  " + L.countdown) });
         }
 
+        // The telescope at the centre of the dome (the owner, 2026-12-20:
+        // "The map should always be as a view overhead, with the telescope
+        // in the middle. Like a planetarium."), pointing where the mount does.
+        TelescopeMark scope;
+        scope.has = f.allSky;
+        if (m_mountValid && mAlt > -5.0) {
+            scope.pointing = true;
+            scope.altDeg = mAlt; scope.azDeg = mAz;
+            AltAzToXY(mAlt, mAz, scope.tx, scope.ty);
+        }
+        if (scope.has) {
+            char b[160];
+            if (scope.pointing)
+                std::snprintf(b, sizeof(b), "The telescope, at the centre of the sky: pointing %.0f\xC2\xB0 up, azimuth %.0f\xC2\xB0",
+                              mAlt, mAz);
+            else
+                std::snprintf(b, sizeof(b), "The telescope, at the centre of the sky: mount position not known");
+            m_extraHits.push_back({ f.cx, f.cy, Wide(b) });
+        }
+
         n.flightsOn = m_flightsOn;
         n.flightCredit = m_flightCredit;
-        BuildOver(f, planes, sats, car, launches, m_launchCard, n, sc);
+        BuildOver(f, planes, sats, car, launches, m_launchCard, n, sc, scope);
     }
 
     std::wstring ExtraTipAt(float mx, float my) {

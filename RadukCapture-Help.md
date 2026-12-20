@@ -1014,7 +1014,13 @@ the Sun (night, astronomical, nautical and civil twilight, day) with a
 warm glow on the Sun's side at dusk and dawn, a bezel round the horizon
 with a tick every 5 degrees of azimuth, all eight compass points inside
 the rim, dashed rings at 30 and 60 degrees, and a soft halo on the bright
-stars. Zoomed in, the map keeps its grid. Over the stars:
+stars. It is always the view from overhead, like a planetarium: the
+zenith at the centre and **the telescope drawn at the centre**, where you
+stand, seen from above, turned toward where the mount points with a
+dashed green beam out to the crosshair; the tube shortens as it rises,
+as a tube seen from above does (hover it for its altitude and azimuth).
+Zoomed in, the map keeps its grid and the telescope is left out, since
+the centre is then no longer where you stand. Over the stars:
 
 | Mark | What it is | Where it comes from |
 |---|---|---|
