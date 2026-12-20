@@ -1185,11 +1185,15 @@ gear teeth are already in contact on the driving side (`[CAL] altitude
 gears loaded upward` in the log). That night setup failed twice with "the
 altitude axis kept moving long after the motor stopped" until about 20
 up-jogs had loaded the gears. Where the altitude rate changes sign within
-the next minute, there is no push (`[CAL] no altitude preload`). And
-when the sky model says the altitude axis reverses during a lock, the
-motor is driven 20" the new way at 30 "/s at once, across the gears'
-slack, instead of creeping across it (`[GUIDE] altitude slack taken up the
-new way`; `LockAltSlackTakeUpAs`, 0 turns it off; clear-night item 167).
+the next minute, there is no push (`[CAL] no altitude preload`). A
+second, optional help at the meridian is off until the scope says how
+much slack the gears have: with `rig.ini` `LockAltSlackTakeUpAs` set (20
+to start), when the sky model says the altitude axis reverses during a
+lock, the motor is driven that many arcseconds the new way at 30 "/s at
+once, across the slack, instead of creeping across it (`[GUIDE] altitude
+slack taken up the new way`). On a mount with no slack the push carries
+the planet that far off and the lock pulls it back, which is why it is off
+by default (clear-night item 167).
 
 **A jog during setup** (phase 218.0). Pressing the arrows while PLANET
 LOCK measures used to fail it ("azimuth measurement failed or aborted")

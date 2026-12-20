@@ -7757,7 +7757,7 @@ static int RunApp(bool useEmulator) {
         // Phase 218.0 (core/AltCatchup.h).
         tracker.SetAltCatchup(GetPrivateProfileIntA("Rig", "LockAltCatchup", 1,
                               raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
-        tracker.SetAltSlackTakeUpAs(iniF("LockAltSlackTakeUpAs", 20.0f));
+        tracker.SetAltSlackTakeUpAs(iniF("LockAltSlackTakeUpAs", 0.0f));
         tracker.SetAltPreloadMs((int)iniF("LockAltPreloadMs", 1500.0f));
         tracker.SetZenithLockoutDeg(iniF("LockZenithLockoutDeg", 87.0f));
     }

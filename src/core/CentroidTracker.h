@@ -526,7 +526,7 @@ private:
     bool                         m_ffLogged = false;
     std::atomic<float>           m_revHoldSec{3.0f};    // phase 175.2
     std::atomic<bool>            m_cuOn{true};          // phase 218.0
-    std::atomic<float>           m_takeUpAs{20.0f};     // phase 218.0
+    std::atomic<float>           m_takeUpAs{0.0f};      // phase 218.0: off until the scope says how much slack (item 167)
     std::atomic<int>             m_preloadMs{1500};     // phase 218.0
     std::atomic<bool>            m_abortKeptCal{false}; // phase 218.0
     std::atomic<bool>            m_calPaused{false};    // phase 218.0: a jog paused the calibration

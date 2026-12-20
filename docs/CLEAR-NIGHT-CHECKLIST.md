@@ -2672,7 +2672,9 @@ the bench already showed, so the night only has to confirm it. The plan is
 
 167. **The altitude slack taken up at the meridian** (phase 218.0, added
     2026-12-20; on the bench by `alt_catchup` section 6, not yet on the
-    mount). Lock on a planet 10 to 20 minutes before it crosses the
+    mount). Off by default: set `LockAltSlackTakeUpAs=20` under `[Rig]` in
+    `rig.ini` first, and restart the app. Lock on a planet 10 to 20
+    minutes before it crosses the
     meridian and leave it locked until 10 minutes after. Pass: the log
     has `[GUIDE] the altitude axis reverses here` and, on the next line,
     `[GUIDE] altitude slack taken up the new way: 20" at 30 "/s`; the
@@ -2680,7 +2682,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     lock is not abandoned. If the planet jumps the new way and is pulled
     back, the take-up is larger than your slack: set `LockAltSlackTakeUpAs`
     in `rig.ini` lower (10); if it still drifts several minutes before
-    settling, try 30. Send the log.
+    settling, try 30; if neither helps, set it back to 0. Send the log.
 
 168. **A search in a small frame opens the full sensor** (phase 218.0,
     added 2026-12-20; on the bench by `alt_catchup` section 7, not yet at

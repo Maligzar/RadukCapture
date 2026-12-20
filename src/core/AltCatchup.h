@@ -165,9 +165,11 @@ inline int AltPreloadSign(float handRate, bool haveModel, float modelNow, float 
 // sign: the motor is driven takeUpAs the new way at takeUpRateAs, so it
 // crosses the slack in a second instead of creeping across it at the new
 // rate's fraction of an arcsecond per second while the tube stands still.
-// takeUpAs is deliberately under the bench's slack (tests/meridian_slack.cpp:
-// 40-60"): a take-up short of the slack costs a little of the benefit; one
-// past it pushes the tube by the excess, which the lock then pulls back.
+// A take-up short of the slack costs a little of the benefit; one past it
+// pushes the tube by the excess, which the lock then pulls back. Off by
+// default (rig.ini LockAltSlackTakeUpAs=0): on the emulated mount, which has
+// no slack, 20" carried the planet 90 px off in tracking_transit, and the
+// bench's gain with slack was small (alt_catchup section 6).
 // UNVERIFIED(item 167): the slack take-up at a real meridian crossing on the alt-az mount
 struct SlackTakeUp {
     float owedAs = 0.0f;         // still to deliver, signed
