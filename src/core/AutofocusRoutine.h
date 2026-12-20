@@ -2103,7 +2103,10 @@ private:
         // one side, or tonight's baseline is far from the start, walk that
         // way in growing steps until the score stops rising, then find the
         // peak inside that bracket, instead of refusing.
-        if (!fit.ok && mayWalk && m_params.refineWalkSteps > 0) {
+        // A fit too uncertain to move on (its error past a zone) found no
+        // peak either: the probes may be far out on a flat wing.
+        const bool noPeak = !fit.ok || fit.sigma > z.steps;
+        if (noPeak && mayWalk && m_params.refineWalkSteps > 0) {
             const refine::SlopeRead sl = refine::ReadSlope(xs, ys, ws);
             Emit("[REFINE] slope: %s\n", sl.why.c_str());
             int dir = 0, from = m_startPosition, step = z.steps, after = 0;
