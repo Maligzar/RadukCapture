@@ -2578,6 +2578,29 @@ the bench already showed, so the night only has to confirm it. The plan is
     0.015 deg a minute) does not; after the ALIGN the next lock starts again
     (`[OFFSET] ... the next GoTo is aimed by it`). Send the log.
 
+148. **POINT SOLVE takes its own frame, answers, and puts your settings
+    back** (phases 209.0 and 209.1, added 2026-12-20; proven on the bench
+    and in the emulator, not yet against ASTAP on the sky). Your two
+    reports (2026-12-12 and 2026-12-19) said solving seemed to time out;
+    ASTAP had answered "Not enough stars" in half a second, about an old
+    frame, to the closed GoTo window. On a planet with PLANET LOCK
+    holding it, a 640x480 crop at your planet exposure, the GoTo window
+    **closed**, press **POINT SOLVE** on the control panel. Pass: the
+    notification bar says at once `taking a 2.0 s frame at gain 350 on
+    the full sensor`; the view goes to the full sensor for a few seconds
+    and comes back to your 640x480 crop on the planet, at your exposure
+    and gain, AE as it was, the lock still holding; the log has `[FORMAT]
+    solve frame done -> 640x480`, `solve frame taken; settings back to
+    640x480 8-bit, <your ms>, gain <your gain>`, then `[ASTAP] Solved`
+    and `[SOLVE] POINT SOLVE: solved ... mount synced` (or a failure
+    that says why). Press it during a GoTo (Pass: refused, "the mount
+    is still slewing") and while recording (Pass: refused). Press it
+    once more and hit ESC during the shot. Pass: `stopped: emergency
+    stop; your settings are back` and the crop is back. If the 2 s frame
+    finds too few stars, raise `SolveExposureMs` in rig.ini (4000, then
+    8000) and say which one solved; if it blows out the planet so badly
+    the lock suffers, say so. Send the log and the REPORT.
+
 150. **A recording stops at the cache safety stop and drops nothing,
     indoors** (phase 210.0, added 2026-12-20; proven on the bench with a
     slow disk, not yet on your rig). No sky needed; cap the camera. Pull,

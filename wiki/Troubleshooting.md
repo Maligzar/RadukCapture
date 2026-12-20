@@ -127,7 +127,9 @@ which sent at least one session chasing the wrong fault.
 ### GoTo misses the target
 
 - Run `POINT SOLVE → SYNC` to correct the mount model at the current
-  position
+  position. It needs stars: raise the exposure to a second or more on the
+  full frame first. "Not enough stars" at a planet exposure is expected,
+  not a fault, and the notification bar says so
 - Ensure StarSense alignment was performed before the session
 - The [pointing model](Sky-GoTo-and-Plate-Solving#pointing-model) reports a
   predicted error but **deliberately does not apply it** — see that page for

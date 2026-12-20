@@ -1,0 +1,22 @@
+# Phase 209.0: POINT SOLVE with the GoTo window closed solves the live
+# frame, and says so. On 2026-12-19 it solved a 640x480 frame left from
+# seven minutes earlier while the camera streamed 3840x2160, and its
+# answer went to the closed GoTo window, so the press looked like a hang.
+#
+# CI has no ASTAP, so the solve itself is refused there; what this
+# proves is the frame it would have used and that the answer is heard.
+name    Point solve: the live frame, and an answer you can see
+timeout 120
+
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+
+expect 30  [SCENARIO] Point solve
+wait   5
+
+press  POINT SOLVE
+expect 10  [SOLVE] frame 640x480 from the live stream
+expect 10  [SOLVE] POINT SOLVE
+absent 3   [SOLVE] POINT SOLVE refused: no frame
+shot   answered

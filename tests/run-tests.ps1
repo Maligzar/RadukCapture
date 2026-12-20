@@ -188,6 +188,7 @@ $Tests = @(
     @{ Name = "ascom_driver_choice"; Sources = @() }
     @{ Name = "device_interfaces"; Sources = @() }
     @{ Name = "push_to";          Sources = @() }
+    @{ Name = "solve_frame";      Sources = @() }   # phase 209.0
     @{ Name = "pixel_wcs";        Sources = @() }
     @{ Name = "plate_scale_check"; Sources = @() }
     @{ Name = "emulator_target_size"; Sources = @() }

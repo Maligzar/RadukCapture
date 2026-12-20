@@ -7793,6 +7793,9 @@ static int RunApp(bool useEmulator) {
     // Updated every render tick to hold the latest RAW8 frame.
     std::vector<uint8_t> lastFrameForSolve;
     uint32_t lastFrameSolveW = 0, lastFrameSolveH = 0;
+    // Phase 209.0: when that copy was taken (GetTickCount64), so a solve
+    // can refuse a frame from before the camera stopped.
+    uint64_t lastFrameSolveMs = 0;
 
     // lastAnalysis also captured by ROILock lambda — must be declared before it
     AnalysisResult lastAnalysis{};
@@ -8035,6 +8038,31 @@ static int RunApp(bool useEmulator) {
                 : L"Guiding stopped: the planet was moving away. Tracking handed back to the mount; "
                   L"the lock tries again once the planet is steady and no run is recording. "
                   L"If it leaves the frame, LOCATE chases it.");
+    });
+
+    // Phase 209.0: every solve from the GoTo window or the control panel
+    // takes the newest frame from here, and says what happened on the
+    // notification bar, so the answer is seen with the GoTo window closed.
+    gotoPanel.SetFrameProvider([&](std::vector<uint8_t>& mono8, uint32_t& w, uint32_t& h,
+                                   uint64_t& takenMs, double& exposureMs) -> bool {
+        exposureMs = cam.GetControlValue(ControlId::ExposureUs) / 1000.0;
+        if (lastFrameForSolve.empty() || lastFrameSolveW == 0 || lastFrameSolveH == 0)
+            return false;
+        mono8 = lastFrameForSolve;
+        w = lastFrameSolveW;
+        h = lastFrameSolveH;
+        takenMs = lastFrameSolveMs;
+        Log("[SOLVE] frame %ux%u from the live stream, %.1f s old, exposure %.2f ms\n",
+            w, h, (double)(GetTickCount64() - takenMs) / 1000.0, exposureMs);
+        return true;
+    });
+    gotoPanel.SetSolveOutcomeCallback([&](raduk::gui::GoToPanel::SolveOutcome o,
+                                          const std::string& line) {
+        using O = raduk::gui::GoToPanel::SolveOutcome;
+        Log("[SOLVE] %s\n", line.c_str());
+        const std::wstring w(line.begin(), line.end());
+        if (o == O::Refused || o == O::Failed) notifBar.NotifyWarn(w);
+        else                                   notifBar.NotifyInfo(w);
     });
 
     // Phase 6.6: auto-solve callback — fires from worker thread after Stage 3 lock
@@ -14139,17 +14167,27 @@ static int RunApp(bool useEmulator) {
         // Submit latest frame to GoTo panel (for manual plate solving)
         // Also snapshot for Phase 6.6 auto-solve on Stage 3 lock
         if (frame) {
-            if (gotoPanel.IsVisible())
-                gotoPanel.SubmitFrame(frame->data, frame->width, frame->height);
-            // Always keep a fresh snapshot for auto-solve — small memcpy, ~0.9MB at ROI
-            if (frame->width != lastFrameSolveW || frame->height != lastFrameSolveH) {
-                lastFrameForSolve.resize((size_t)frame->width * frame->height);
-                lastFrameSolveW = frame->width;
-                lastFrameSolveH = frame->height;
+            // Always keep a fresh snapshot for auto-solve — small memcpy, ~0.9MB at ROI.
+            // Phase 209.0: one byte per pixel whatever the format (it copied
+            // width x height bytes of a 16-bit or RGB frame), and stamped,
+            // because POINT SOLVE now solves this copy and not the GoTo
+            // window's, which went stale whenever that window was closed.
+            {
+                const auto px = frame->imgType == raduk::core::ImageType::Rgb24
+                                    ? raduk::sky::SolvePixels::Rgb24
+                              : frame->bitDepth > 8 ? raduk::sky::SolvePixels::Mono16
+                                                    : raduk::sky::SolvePixels::Mono8;
+                if (raduk::sky::ToMono8(frame->data, frame->dataSize, frame->width,
+                                        frame->height, px, lastFrameForSolve)) {
+                    lastFrameSolveW = frame->width;
+                    lastFrameSolveH = frame->height;
+                    lastFrameSolveMs = GetTickCount64();
+                }
             }
-            if (!lastFrameForSolve.empty())
-                memcpy(lastFrameForSolve.data(), frame->data,
-                       lastFrameForSolve.size());
+            // The open GoTo window's own copy (push-to, the pixel readout)
+            // from the same one-byte-per-pixel snapshot, not the raw frame.
+            if (gotoPanel.IsVisible() && !lastFrameForSolve.empty())
+                gotoPanel.SubmitFrame(lastFrameForSolve.data(), lastFrameSolveW, lastFrameSolveH);
         }
 
         // Keep frame bar GoTo button in sync with panel visibility
