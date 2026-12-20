@@ -1025,11 +1025,17 @@ the Sun are small lit **globes** floating on soft shadows: each lit from
 the Sun's side at its real phase angle (Venus a crescent when it is one,
 the Moon at its phase), Jupiter with belts, Saturn with its rings, Mars
 with markings, the Moon with its maria, the Sun a limb-darkened disc in a
-glow. The phase and the lit side are real; the belts, markings and maria
-are a likeness drawn level on the screen, and Saturn's rings are drawn at
-a fixed modest opening, not that night's tilt. Each globe is rendered
-once and kept until its phase or lit side changes, so it costs nothing
-extra while recording. Over the stars:
+glow. Real: the phase, the side the light comes from, and each globe's
+orientation, its pole from the IAU's rotation elements turned through the
+map's own projection, so Saturn's rings open by that night's true tilt
+(edge-on when they are; -6.2 degrees on 2026-12-20, matching JPL), Jupiter's
+and Saturn's belts run along their real equators and both are flattened
+by their real oblateness, and the Moon's maria sit at their selenographic
+places through that night's libration. A likeness: the colours, the belt
+pattern, Mars's markings, Mercury's mottling and the Sun's face (no Great
+Red Spot is drawn, since its place that night is not known here). Each
+globe is rendered once and kept until its phase, lit side or orientation
+changes, so it costs nothing extra while recording. Over the stars:
 
 | Mark | What it is | Where it comes from |
 |---|---|---|

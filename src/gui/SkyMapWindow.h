@@ -759,19 +759,42 @@ private:
         m_globes.clear();
     }
     float GlobeScale() const { return (std::max)(12.0f, m_fontPx) / 14.0f; }
-    bool DrawGlobe(raduk::sky::globe::Body b, float x, float y, float r, double phaseDeg, float opacity) {
+    // The sky's north and east on the map at (raH, decDeg), measured by the
+    // map's own projection, for turning a globe as the sky is turned.
+    raduk::sky::globe::SkyFrame FrameAt(double raH, double decDeg) const {
+        const double lst = LST();
+        auto xy = [&](double ra, double dec, float& x, float& y) {
+            double alt = 0, az = 0;
+            RADecToAltAz(ra, dec, lst, OBS_LAT, alt, az);
+            AltAzToXY(alt, az, x, y);
+        };
+        float x0, y0, xn, yn, xe, ye;
+        xy(raH, decDeg, x0, y0);
+        xy(raH, (std::min)(89.9, decDeg + 0.2), xn, yn);
+        xy(raH + 0.2 / 15.0 / (std::max)(0.05, cos(decDeg * M_PI / 180.0)), decDeg, xe, ye);
+        raduk::sky::globe::SkyFrame f;
+        const float ln = sqrtf((xn - x0) * (xn - x0) + (yn - y0) * (yn - y0));
+        const float le = sqrtf((xe - x0) * (xe - x0) + (ye - y0) * (ye - y0));
+        if (ln > 1e-4f) { f.nx = (xn - x0) / ln; f.ny = (yn - y0) / ln; }
+        if (le > 1e-4f) { f.ex = (xe - x0) / le; f.ey = (ye - y0) / le; }
+        return f;
+    }
+
+    bool DrawGlobe(raduk::sky::globe::Body b, float x, float y, float r, double phaseDeg, float opacity,
+                   const raduk::sky::globe::Axes& ax = raduk::sky::globe::Axes()) {
         namespace gl = raduk::sky::globe;
         if (!m_rt) return false;
         float ux = 1.0f, uy = 0.0f;
         if (m_sunValid) { ux = m_sunPx - x; uy = m_sunPy - y; }
         const bool nv = Theme::NightVisionOn();
-        const gl::Key key = gl::MakeKey(b, r, phaseDeg, atan2f(uy, ux), nv);
+        const gl::Key key = gl::MakeKey(b, r, phaseDeg, atan2f(uy, ux), ax, nv);
         auto it = m_globes.find(key);
         if (it == m_globes.end()) {
             if (m_globes.size() > 48) ReleaseGlobes();
             // Drawn from the key's own steps, so the picture is the key's.
             const float qa = key.angleStep * 6.0f * (float)M_PI / 180.0f;
-            gl::Sprite sp = gl::Render(b, (float)key.radiusPx, key.phaseStep * 3.0, cosf(qa), sinf(qa));
+            gl::Sprite sp = gl::Render(b, (float)key.radiusPx, key.phaseStep * 3.0, cosf(qa), sinf(qa),
+                                       gl::AxesFromKey(key, ax));
             if (nv) {
                 for (size_t i = 0; i + 3 < sp.bgra.size(); i += 4) {
                     const int lum = Theme::NightLuminance(sp.bgra[i + 2], sp.bgra[i + 1], sp.bgra[i]);
@@ -993,7 +1016,19 @@ private:
             // phase angle 180 deg at new, 0 at full).
             const float sz = raduk::sky::globe::BaseRadius(raduk::sky::globe::Body::Moon) * GlobeScale();
             const double phaseAngle = acos(-cos(2.0 * M_PI * phase)) * 180.0 / M_PI;
-            DrawGlobe(raduk::sky::globe::Body::Moon, obj.px, obj.py, sz, phaseAngle, obj.visible ? 1.0f : 0.3f);
+            // Turned as it really is: its maria through the night's libration
+            // and pole angle (sky/LunarGeometry.h's body axes).
+            raduk::sky::globe::Axes moonAx;
+            {
+                const raduk::core::RigConfig& rig = raduk::core::RigConfig::Get();
+                const raduk::sky::LunarView lv = raduk::sky::LunarViewAt(raduk::sky::CurrentJD(),
+                    raduk::sky::LunarObserver{ OBS_LAT, OBS_LON, rig.siteElevationM, true });
+                moonAx = raduk::sky::globe::MoonAxes({ lv.axisX.x, lv.axisX.y, lv.axisX.z },
+                                                     { lv.axisY.x, lv.axisY.y, lv.axisY.z },
+                                                     { lv.axisZ.x, lv.axisZ.y, lv.axisZ.z },
+                                                     obj.ra, obj.dec, FrameAt(obj.ra, obj.dec));
+            }
+            DrawGlobe(raduk::sky::globe::Body::Moon, obj.px, obj.py, sz, phaseAngle, obj.visible ? 1.0f : 0.3f, moonAx);
 
             // Label
             if (m_titleFormat) {
@@ -1038,7 +1073,11 @@ private:
             if (raduk::sky::globe::BodyFromName(obj.name, gb)) {
                 const float gr = raduk::sky::globe::BaseRadius(gb) * GlobeScale();
                 const raduk::sky::PlanetPhase ph = raduk::sky::PlanetPhaseAt(obj.name, raduk::sky::CurrentJD());
-                if (DrawGlobe(gb, obj.px, obj.py, gr, ph.valid ? ph.phaseAngleDeg : 0.0, obj.visible ? 1.0f : 0.3f)) {
+                // Turned as it really is: its pole from the IAU elements, so
+                // Saturn's rings open by the night's true tilt.
+                const raduk::sky::globe::Axes pax = raduk::sky::globe::PlanetAxes(
+                    gb, raduk::sky::CurrentJD(), obj.ra, obj.dec, FrameAt(obj.ra, obj.dec));
+                if (DrawGlobe(gb, obj.px, obj.py, gr, ph.valid ? ph.phaseAngleDeg : 0.0, obj.visible ? 1.0f : 0.3f, pax)) {
                     sz = gb == raduk::sky::globe::Body::Saturn ? gr * 2.3f : gr * 1.1f;   // labels clear the rings
                     if (obj.visible && m_labelFormat)
                         DrawObjectLabel(obj.name.c_str(), obj.px + sz + 3, obj.py - 6, r/255.f, g/255.f, b/255.f, 0.85f, 0);

@@ -348,24 +348,69 @@ static void TestGlobes() {
           "the full Moon is lit across its face");
     const Sprite nm = Render(Body::Moon, r, 179, 1.0f, 0.0f);
     Check(lum(nm, 0, 0) < 15, "the new Moon is dark", D(lum(nm, 0, 0)));
-    const Sprite sat = Render(Body::Saturn, r, 5, 1.0f, 0.0f);
-    Check(sat.w >= (int)(2 * 2.27f * r) && lum(sat, 1.75f * r, 0.0f) > 40, "Saturn has its rings, lit beside the ball",
-          std::to_string(sat.w) + " px, " + D(lum(sat, 1.75f * r, 0)));
-    Check(lum(sat, 1.98f * r, 0.0f) < lum(sat, 1.75f * r, 0.0f), "with Cassini's division darker than the B ring");
-    const Sprite ju = Render(Body::Jupiter, r, 5, 1.0f, 0.0f);
+    // Saturn as JPL sees it on 2026-12-20: RA 00h 31m 58.1s, Dec +0 43' 17", sub-observer
+    // latitude -7.56 deg (Horizons, quantity 14). The IAU pole gives the same ring tilt.
+    const double satRa = (31 + 58.08 / 60.0) / 60.0, satDec = 43.28 / 60.0;
+    double spr = 0, spd = 0;
+    PoleRaDec(Body::Saturn, 2461394.5, spr, spd);
+    const double B = SubObserverLatDeg(satRa, satDec, spr, spd);
+    // Horizons gives the planetodetic latitude; the rings lie at the
+    // planetocentric one: tan(c) = tan(d) (1 - f)^2.
+    const double Bjpl = std::atan(std::tan(-7.55959 * 0.0174533) * (1 - 0.098) * (1 - 0.098)) / 0.0174533;
+    Check(Near(B, Bjpl, 0.1), "Saturn's ring tilt from the IAU pole matches JPL's (-6.16 deg)", D(B) + " vs " + D(Bjpl));
+    SkyFrame nu;   // north up, east right
+    const Axes sax = PlanetAxes(Body::Saturn, 2461394.5, satRa, satDec, nu);
+    Check(Near(std::asin(sax.pole.z) * 57.29578, B, 0.01) && sax.pole.y < 0, "the pole points up the map, tipped away from us");
+    const Sprite sat = Render(Body::Saturn, r, 5, 1.0f, 0.0f, sax);
+    // Along the rings' long axis, square to the pole on the screen.
+    const float pl = std::hypot(sax.pole.x, sax.pole.y), mx = -sax.pole.y / pl, my = sax.pole.x / pl;
+    Check(sat.w >= (int)(2 * 2.27f * r) && lum(sat, 1.75f * r * mx, 1.75f * r * my) > 40, "Saturn has its rings, lit beside the ball",
+          std::to_string(sat.w) + " px, " + D(lum(sat, 1.75f * r * mx, 1.75f * r * my)));
+    Check(lum(sat, 1.985f * r * mx, 1.985f * r * my) < lum(sat, 1.75f * r * mx, 1.75f * r * my),
+          "with Cassini's division darker than the B ring");
+    // Edge-on rings: a line, nothing above or below it.
+    Axes edge; edge.pole = { 0.0f, -1.0f, 0.0f };
+    const Sprite se = Render(Body::Saturn, r, 5, 1.0f, 0.0f, edge);
+    Check(lum(se, 1.75f * r, 0.0f) > 20 && lum(se, 1.75f * r, 0.3f * r) < 5, "edge-on rings are a thin line",
+          D(lum(se, 1.75f * r, 0.0f)) + " / " + D(lum(se, 1.75f * r, 0.3f * r)));
+    // Open by 6.2 deg the rings reach sin(6.2) x 2.27 = 0.25 radii either side of their long axis.
+    {
+        const float pl2 = std::hypot(sax.pole.x, sax.pole.y), ux = sax.pole.x / pl2, uy = sax.pole.y / pl2;
+        const float tx = -uy, ty = ux;   // the long axis
+        Check(lum(sat, (1.5f * tx + 0.15f * ux) * r, (1.5f * ty + 0.15f * uy) * r) > 15 &&
+              lum(sat, (1.5f * tx + 0.30f * ux) * r, (1.5f * ty + 0.30f * uy) * r) < 5,
+              "the rings open by their true tilt, no wider");
+    }
+    const Sprite ju = Render(Body::Jupiter, r, 5, 1.0f, 0.0f, nu.ny < 0 ? PlanetAxes(Body::Jupiter, 2461394.5, 9.0, 17.0, nu) : Axes());
     bool banded = false;
     for (int y = -15; y < 15; ++y) if (std::fabs(lum(ju, 0, (float)y) - lum(ju, 0, (float)y + 2)) > 12) banded = true;
     Check(banded, "Jupiter has belts");
+    // The Moon's maria where they are: Crisium (17 N, 59 E) is dark, the
+    // highlands south of Tycho (43 S, 11 W) bright, for a full Moon seen
+    // face-on, north up, lunar east to the right.
+    Axes mf; mf.pole = { 0, -1, 0 }; mf.meridian = { 0, 0, 1 }; mf.east = { 1, 0, 0 }; mf.hasMeridian = true;
+    const Sprite mm = Render(Body::Moon, 40, 0, 1.0f, 0.0f, mf);
+    const float cx = (float)(std::cos(17 * 0.01745) * std::sin(59 * 0.01745)), cy = (float)-std::sin(17 * 0.01745);
+    const float hx = (float)(std::cos(43 * 0.01745) * std::sin(-11 * 0.01745)), hy = (float)-std::sin(-43 * 0.01745);
+    Check(lum(mm, cx * 40, cy * 40) < lum(mm, hx * 40, hy * 40) - 40, "Mare Crisium is dark, the southern highlands bright",
+          D(lum(mm, cx * 40, cy * 40)) + " vs " + D(lum(mm, hx * 40, hy * 40)));
     // Premultiplied: no channel above alpha.
     bool pm = true;
     for (size_t i = 0; i + 3 < sat.bgra.size(); i += 4)
         if (sat.bgra[i] > sat.bgra[i + 3] + 1 || sat.bgra[i + 1] > sat.bgra[i + 3] + 1 || sat.bgra[i + 2] > sat.bgra[i + 3] + 1) pm = false;
     Check(pm, "pixels are premultiplied, as Direct2D takes them");
-    Check(!(MakeKey(Body::Mars, 12.2f, 9.2, 0.10f, false) < MakeKey(Body::Mars, 11.8f, 10.1, 0.12f, false)) &&
-          !(MakeKey(Body::Mars, 11.8f, 10.1, 0.12f, false) < MakeKey(Body::Mars, 12.2f, 9.2, 0.10f, false)),
+    const Axes a0;
+    Check(!(MakeKey(Body::Mars, 12.2f, 9.2, 0.10f, a0, false) < MakeKey(Body::Mars, 11.8f, 10.1, 0.12f, a0, false)) &&
+          !(MakeKey(Body::Mars, 11.8f, 10.1, 0.12f, a0, false) < MakeKey(Body::Mars, 12.2f, 9.2, 0.10f, a0, false)),
           "small changes in size, phase and light share one cached picture");
-    Check(MakeKey(Body::Mars, 12, 9, 0.1f, false) < MakeKey(Body::Mars, 12, 9, 0.1f, true) ||
-          MakeKey(Body::Mars, 12, 9, 0.1f, true) < MakeKey(Body::Mars, 12, 9, 0.1f, false), "night vision is its own picture");
+    Check(MakeKey(Body::Mars, 12, 9, 0.1f, a0, false) < MakeKey(Body::Mars, 12, 9, 0.1f, a0, true) ||
+          MakeKey(Body::Mars, 12, 9, 0.1f, a0, true) < MakeKey(Body::Mars, 12, 9, 0.1f, a0, false), "night vision is its own picture");
+    {
+        const Key kk = MakeKey(Body::Saturn, 20, 5, 0.0f, sax, false);
+        const Axes back = AxesFromKey(kk, sax);
+        Check(Near(back.pole.z, sax.pole.z, 0.005) && Near(back.pole.y, sax.pole.y, 0.04),
+              "a cached picture is drawn from its key's axes, within a step of the exact ones");
+    }
     const auto t0 = std::chrono::steady_clock::now();
     const float k = 30.0f / 14.0f;
     for (Body b : { Body::Mercury, Body::Venus, Body::Mars, Body::Jupiter, Body::Saturn, Body::Uranus, Body::Neptune,
@@ -473,6 +518,23 @@ static void AltAz(double raH, double decDeg, double lst, double& alt, double& az
     if (std::sin(ha) > 0) az = 360.0 - az;
 }
 
+// The sky's north and east on the map at a body, by the map's projection.
+static globe::SkyFrame FrameAt(double raH, double decDeg, double lst, const scene::Frame& f) {
+    double a0, z0, an, zn, ae, ze;
+    AltAz(raH, decDeg, lst, a0, z0);
+    AltAz(raH, std::min(89.9, decDeg + 0.2), lst, an, zn);
+    AltAz(raH + 0.2 / 15.0 / std::max(0.05, std::cos(decDeg * 0.0174533)), decDeg, lst, ae, ze);
+    float x0, y0, xn, yn, xe, ye;
+    AllSkyToXY(a0, z0, f.cx, f.cy, f.R, x0, y0);
+    AllSkyToXY(an, zn, f.cx, f.cy, f.R, xn, yn);
+    AllSkyToXY(ae, ze, f.cx, f.cy, f.R, xe, ye);
+    globe::SkyFrame fr;
+    const float ln = std::hypot(xn - x0, yn - y0), le = std::hypot(xe - x0, ye - y0);
+    if (ln > 1e-4f) { fr.nx = (xn - x0) / ln; fr.ny = (yn - y0) / ln; }
+    if (le > 1e-4f) { fr.ex = (xe - x0) / le; fr.ey = (ye - y0) / le; }
+    return fr;
+}
+
 static int Dump(const char* dir, int W, int H, const std::string& mode) {
     using namespace raduk::sky::scene;
     const std::string path = std::string(dir) + "/scene.tsv";
@@ -499,6 +561,41 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
     for (const auto& o : cat.Objects()) if (o.type == "Sun") AltAz(o.ra, o.dec, lst, sunAlt, sunAz);
     f.sunAltDeg = sunAlt;
     xy(std::max(0.0, sunAlt), sunAz, f.sunX, f.sunY);
+
+    // --dump DIR W H globes: tonight's globes, large, turned as the map turns them.
+    if (mode == "globes") {
+        const char* names[] = { "Moon", "Venus", "Mars", "Jupiter", "Saturn" };
+        float x = f.w * 0.11f;
+        for (const char* nm : names) {
+            for (const auto& o : cat.Objects()) {
+                if (o.name != nm) continue;
+                globe::Body gb; globe::BodyFromName(nm, gb);
+                double alt, az; AltAz(o.ra, o.dec, lst, alt, az);
+                const globe::SkyFrame fr = FrameAt(o.ra, o.dec, lst, f);
+                globe::Axes ax; double ph = 0;
+                if (o.type == "Moon") {
+                    const LunarView lv = LunarViewAt(jd, LunarObserver{ kLat, kLon, kElev, true });
+                    ax = globe::MoonAxes({ lv.axisX.x, lv.axisX.y, lv.axisX.z }, { lv.axisY.x, lv.axisY.y, lv.axisY.z },
+                                         { lv.axisZ.x, lv.axisZ.y, lv.axisZ.z }, o.ra, o.dec, fr);
+                    ph = std::acos(-std::cos(2.0 * 3.14159265358979 * o.magnitude)) * 180.0 / 3.14159265358979;
+                } else {
+                    ax = globe::PlanetAxes(gb, jd, o.ra, o.dec, fr);
+                    const PlanetPhase pp = PlanetPhaseAt(nm, jd); ph = pp.valid ? pp.phaseAngleDeg : 0.0;
+                }
+                float px, py, sx2, sy2; AllSkyToXY(alt, az, f.cx, f.cy, f.R, px, py);
+                AllSkyToXY(sunAlt, sunAz, f.cx, f.cy, f.R, sx2, sy2);
+                const float gr = f.h * (gb == globe::Body::Saturn ? 0.13f : gb == globe::Body::Moon ? 0.20f : 0.16f);
+                DumpSprite(globe::Render(gb, gr, ph, sx2 - px, sy2 - py, ax), x, f.h * 0.48f);
+                char lab[96];
+                std::snprintf(lab, sizeof(lab), "%s  phase %.0f\xC2\xB0  tilt %+.1f\xC2\xB0", nm, ph, std::asin(ax.pole.z) * 57.29578);
+                fprintf(g_out, "text\t%.2f\t%.2f\tlabel\t1\t0.886,0.886,0.875,1.000\t%s\n", x, f.h * 0.82f, lab);
+                x += gb == globe::Body::Saturn ? f.w * 0.26f : f.w * 0.19f;
+            }
+        }
+        fclose(g_out);
+        printf("wrote %s (globes)\n", path.c_str());
+        return 0;
+    }
 
     Scene sc;
     BuildUnder(f, sc);
@@ -531,7 +628,17 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
             if (o.type == "Moon") ph = std::acos(-std::cos(2.0 * 3.14159265358979 * o.magnitude)) * 180.0 / 3.14159265358979;
             else { const PlanetPhase pp = PlanetPhaseAt(o.name, jd); ph = pp.valid ? pp.phaseAngleDeg : 0.0; }
             float sxp = 0, syp = 0; AllSkyToXY(sunAlt, sunAz, f.cx, f.cy, f.R, sxp, syp);
-            DumpSprite(globe::Render(gb, gr, ph, sxp - x, syp - y), x, y);
+            // The body's axes through this map's projection, as the window does.
+            const globe::SkyFrame fr = FrameAt(o.ra, o.dec, lst, f);
+            globe::Axes ax;
+            if (o.type == "Moon") {
+                const LunarView lv = LunarViewAt(jd, LunarObserver{ kLat, kLon, kElev, true });
+                ax = globe::MoonAxes({ lv.axisX.x, lv.axisX.y, lv.axisX.z }, { lv.axisY.x, lv.axisY.y, lv.axisY.z },
+                                     { lv.axisZ.x, lv.axisZ.y, lv.axisZ.z }, o.ra, o.dec, fr);
+            } else {
+                ax = globe::PlanetAxes(gb, jd, o.ra, o.dec, fr);
+            }
+            DumpSprite(globe::Render(gb, gr, ph, sxp - x, syp - y, ax), x, y);
             if (o.type == "Moon") {
                 fprintf(g_out, "moonlabel\t%.2f\t%.2f\n", x + gr + 5, y - 10);
                 keepOut.push_back({ x + gr + 5, y - 10, x + gr + 5 + f.fontPx * 2.4f, y + 10 });
