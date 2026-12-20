@@ -2546,7 +2546,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     red like the rest in night vision. Send a screenshot of each and the
     log.
 
-153. **The object panel's rotating facts, indoors** (phase 213.0, added
+153. **The object panel's rotating facts, indoors** (phase 214.0, added
     2026-12-20; proven on the bench, not yet on the rig). Needs no sky.
     Pull, build and start the hardware build with Ollama running. Set
     `FactRotateMinutes=1` in `rig.ini` for the test (put it back to `0`

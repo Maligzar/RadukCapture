@@ -1,6 +1,6 @@
 #pragma once
 // ============================================================
-//  FactWorker.h -- phase 213.0: the object panel's facts, made off the
+//  FactWorker.h -- phase 214.0: the object panel's facts, made off the
 //  UI thread and off the capture path
 //
 //  One background thread does the two slow things the fact rotation needs

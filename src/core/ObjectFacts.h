@@ -1,6 +1,6 @@
 #pragma once
 // ============================================================
-//  ObjectFacts.h -- phase 213.0: one fact at a time on the object panel
+//  ObjectFacts.h -- phase 214.0: one fact at a time on the object panel
 //
 //  The owner, 2026-12-20, on a call: the knowledge the object panel shows
 //  should change "as often as we rotate the panels ... if somebody were to

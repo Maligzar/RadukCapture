@@ -1,5 +1,5 @@
 // ============================================================
-//  Phase 213.0: the object panel's rotating facts
+//  Phase 214.0: the object panel's rotating facts
 //
 //  What is checked, in the order a stranger at the screen depends on it:
 //
@@ -458,7 +458,7 @@ static void TestWorker() {
 
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
-    std::printf("\n=== Object panel facts (phase 213.0) ===\n");
+    std::printf("\n=== Object panel facts (phase 214.0) ===\n");
     TestKnowledge();
     TestCheck();
     TestProtocol();

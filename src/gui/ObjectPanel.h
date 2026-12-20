@@ -279,7 +279,7 @@ public:
         bool   havePlanetDisc   = false;
         bool   ringsIncluded    = false;   // Saturn: the two differ
 
-        // Phase 213.0: the fact up now (core/ObjectFacts.h). It takes the
+        // Phase 214.0: the fact up now (core/ObjectFacts.h). It takes the
         // narrative's place: the summary, discovery notes, mythology and
         // imaging notes come round one at a time, with the owner's own
         // record of the target among them. Empty: no fact for this target,
@@ -376,7 +376,7 @@ public:
 
     void SetContent(const Content& c) {
         const bool changed = (c.target != m_content.target);
-        // Phase 213.0: a new fact on the same target fades in on its own;
+        // Phase 214.0: a new fact on the same target fades in on its own;
         // the rest of the panel stays put.
         const bool factChanged = !changed && c.fact != m_content.fact;
         m_content = c;
@@ -907,7 +907,7 @@ private:
         const float yLeft  = y;
         const float yRight = (y < afterDiag) ? afterDiag : y;
 
-        // ── The fact up now (phase 213.0) ──
+        // ── The fact up now (phase 214.0) ──
         //
         // One fact at a time, changing with the screen rotation, in the
         // place the narrative had. A small label says where it came from,
@@ -940,7 +940,7 @@ private:
             Text(m_fBody, W("Not in the catalogue."), pad, yLeft, colW,
                  m_fontPx * 2.0f, dim, alpha);
         }
-        // Before 213.0 the whole narrative went here, in two columns
+        // Before 214.0 the whole narrative went here, in two columns
         // (summary beside mythology or discovery notes, fitted by phase
         // 103's FitBodyPx). Its text is now the facts above, one at a time.
 
@@ -1196,7 +1196,7 @@ private:
     bool  m_full = false;
     bool  m_wantFull = true;
     bool  m_fading = false;
-    bool  m_factFading = false;                       // 213.0: a new fact fading in
+    bool  m_factFading = false;                       // 214.0: a new fact fading in
     std::chrono::steady_clock::time_point m_factFadeStart{};
     IDWriteTextFormat*     m_fBodyFit   = nullptr;  // narrative, fitted
     float                  m_fBodyFitPx = 0.0f;

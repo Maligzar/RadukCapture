@@ -1570,7 +1570,7 @@ drifting in and out as it swings around.
 > the loop runs. Crop for frame rate when you want frame rate, not
 > because the display cannot keep up.
 
-### The object panel (`Shift+I`): one fact at a time (phase 213.0)
+### The object panel (`Shift+I`): one fact at a time (phase 214.0)
 
 The object panel is the caption to the share view's picture: what the
 target is, how big and bright it is tonight, and how much of the frame it
@@ -4668,10 +4668,10 @@ written as found.
 | `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
 | `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |
 | `QuickStackPercent` | Phase 183.2b: the share of frames PLAY's QUICK STACK keeps, 1 to 100. Default 25. |
-| `FactWording` | Phase 213.0: `1` (default) lets the local AI choose and word the object panel's next fact, checked against its source; `0` shows the knowledge base's words only. |
-| `FactModel` | Phase 213.0: the Ollama model that words them. Default `llama3.2:3b`, the assistant's. |
-| `FactThreads` | Phase 213.0: the CPU threads the model may use for them, 1 to 16. Default 2. |
-| `FactRotateMinutes` | Phase 213.0: `0` (default) changes the object panel's fact with the screen rotation (every 15 minutes if `ScreenRotateMinutes=0`); a number changes it on its own timer. |
+| `FactWording` | Phase 214.0: `1` (default) lets the local AI choose and word the object panel's next fact, checked against its source; `0` shows the knowledge base's words only. |
+| `FactModel` | Phase 214.0: the Ollama model that words them. Default `llama3.2:3b`, the assistant's. |
+| `FactThreads` | Phase 214.0: the CPU threads the model may use for them, 1 to 16. Default 2. |
+| `FactRotateMinutes` | Phase 214.0: `0` (default) changes the object panel's fact with the screen rotation (every 15 minutes if `ScreenRotateMinutes=0`); a number changes it on its own timer. |
 | `NightVision` | `1` restores night vision at launch. |
 | `AdvisoryEnabled` | `1` turns on occasional AI advice (`W`). |
 | `AdvisoryIntervalS` | Seconds between advice checks; 30-3600, default 180. |

@@ -204,7 +204,7 @@
 #include "core/SerRecord.h"          // phase 203 A.1: the SER record at the end of a run
 #include "core/PixelSamples.h"       // phase 196.2: pixel samples at the end of a run
 #include "core/TelemetrySqlite.h"    // phase 196.0: the store, sqlite3.dll
-#include "core/ObjectFacts.h"        // phase 213.0: the object panel's rotating facts
+#include "core/ObjectFacts.h"        // phase 214.0: the object panel's rotating facts
 #include "core/FactWorker.h"
 #include "core/OllamaTransport.h"
 #include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
@@ -3506,7 +3506,7 @@ static int RunApp(bool useEmulator) {
     objectPanel.Create(window.Handle(), 240, 240, 1100, 700);
     // The sink is wired further down, where `preview` exists.
 
-    // ── Phase 213.0: the object panel's facts, one at a time ───
+    // ── Phase 214.0: the object panel's facts, one at a time ───
     // The owner, 2026-12-20: the knowledge on the object panel changes with
     // the screen rotation, for every target, with his own record of it among
     // the facts, chosen and worded by the local AI -- and "I don't want
@@ -15020,7 +15020,7 @@ static int RunApp(bool useEmulator) {
                                    (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || GetCapture() != nullptr);
             if (screensDue)
                 rotateScreens();
-            // Phase 213.0: the object panel's next fact, with the screen
+            // Phase 214.0: the object panel's next fact, with the screen
             // rotation (or on its own timer: FactRotateMinutes, or the
             // rotation off). A string swap and a fade; it never waits on
             // the model, whose next line is asked for on the next readout.
@@ -15987,7 +15987,7 @@ static int RunApp(bool useEmulator) {
                     }
                     oc.rec = lastRec;
 
-                    // ── Phase 213.0: the fact up now ──
+                    // ── Phase 214.0: the fact up now ──
                     // A new target gets a fresh deck from the knowledge
                     // base, one of its facts up at once verbatim, and its
                     // history asked for off this thread.

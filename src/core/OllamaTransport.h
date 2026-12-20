@@ -1,6 +1,6 @@
 #pragma once
 // ============================================================
-//  OllamaTransport.h -- phase 213.0: one non-streaming request to the
+//  OllamaTransport.h -- phase 214.0: one non-streaming request to the
 //  local model, cancellable from another thread
 //
 //  The object panel's facts (core/FactWorker.h) ask the same Ollama server

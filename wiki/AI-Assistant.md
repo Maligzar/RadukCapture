@@ -242,7 +242,7 @@ content for the selected target without a question being asked.
 
 ---
 
-## The object panel's facts (phase 213.0)
+## The object panel's facts (phase 214.0)
 
 [`src/core/ObjectFacts.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/ObjectFacts.h) ·
 [`src/core/FactWorker.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FactWorker.h) ·

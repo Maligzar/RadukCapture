@@ -32,7 +32,7 @@ $Tests = @(
     @{ Name = "ai_context_facts";   Sources = @() }
     @{ Name = "object_knowledge";   Sources = @() }
     @{ Name = "object_panel_text"; Sources = @() }
-    @{ Name = "object_facts";      Sources = @() }   # phase 213.0: the object panel's rotating facts
+    @{ Name = "object_facts";      Sources = @() }   # phase 214.0: the object panel's rotating facts
     @{ Name = "slew_variable";     Sources = @() }
     @{ Name = "mount_jog";         Sources = @() }
     @{ Name = "planet_apparent_size"; Sources = @() }
