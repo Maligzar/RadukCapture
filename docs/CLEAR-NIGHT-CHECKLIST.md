@@ -2545,3 +2545,28 @@ the bench already showed, so the night only has to confirm it. The plan is
     ghost, and the log says `[VIEW] readouts ... fits`. Check the band is
     red like the rest in night vision. Send a screenshot of each and the
     log.
+
+152. **The telemetry deck, on its own screen, during a recording** (phase
+    212.0, added 2026-12-20; proven on the bench, by its mock-ups and by a
+    measured frame time on a cloud CPU, not yet on StarMachine). Pull,
+    build and start the hardware build. The Histogram, Sharpness, Focus
+    and temperature and Status windows no longer open; one **Telemetry**
+    window opens where the Focus and temperature window was. Drag it to
+    the spare screen and press `F11`. Pass, indoors: five panels, the
+    focus and temperature ribbons (the same lines, keys and readings as
+    the dock's panel, every temperature slot under its usual name), the
+    sky dome with the tube pointing where the mount says, the histogram
+    landscape, sharpness and seeing, and the capture tanks and numbers;
+    the clock and REC in the header; text sharp across the room. `1` to
+    `5` shows one panel alone, `0` or `Esc` brings the five back, a drag
+    turns a panel, a double-click puts it back, `Space` holds them still,
+    `A` opens the Focus and temperature window (the AF run curve).
+    `Shift+H`, `Shift+Q`, `Shift+T` and `Shift+D` open the deck. Night
+    vision turns all of it red. Then the part that matters: start a 4K
+    recording at the usual frame rate for two minutes with the deck full
+    screen. Pass: no more dropped frames than the same recording with the
+    deck closed (record both), the panels stop turning while recording and
+    still update about once a second, and the log's `[DECK]` line (one a
+    minute) shows `(still: redraw on change)` and under 5% of a core.
+    Send both recordings' `[CAPTURE] Frames:` lines, the `[DECK]` lines and
+    a screenshot of the deck.

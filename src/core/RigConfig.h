@@ -28,6 +28,7 @@
 #include "ImagingTrain.h"   // phase 149.0
 #include <windows.h>
 #include <string>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -438,6 +439,13 @@ struct RigConfig {
     // Phase 134.1: panels snap to each other and to the screen edge while
     // dragged or sized. PanelSnap=0 turns it off; Shift does it per drag.
     bool panelSnap = true;
+    // Phase 212.0: the telemetry deck's frame rates, at rest and while
+    // recording, and whether it draws at all while recording (0: it holds
+    // its last picture until the recording ends). It spends to a budget
+    // either way (core/DeckBudget.h).
+    int  telemetryDeckFps = 20;
+    int  telemetryDeckRecFps = 5;
+    bool telemetryDeckWhileRecording = true;
     // Preview overlay telemetry (histogram / temperature / sharpness
     // drawn on the image). Remembered, because on a multi-screen desk
     // it gets turned off once and should stay off.
@@ -913,6 +921,9 @@ struct RigConfig {
         wf("DarkScrollbars", darkScrollbars ? 1.0 : 0.0);
         wf("DashboardAppWindow", dashboardAppWindow ? 1.0 : 0.0);
         wf("PanelSnap", panelSnap ? 1.0 : 0.0);
+        wf("TelemetryDeckFps", (double)telemetryDeckFps);
+        wf("TelemetryDeckRecFps", (double)telemetryDeckRecFps);
+        wf("TelemetryDeckWhileRecording", telemetryDeckWhileRecording ? 1.0 : 0.0);
         wf("OverlayTelemetry", overlayTelemetry ? 1.0 : 0.0);
         wf("ADCFitted", adcFitted ? 1.0 : 0.0);
         wf("AdvisoryEnabled",   advisoryEnabled ? 1.0 : 0.0);
@@ -1001,6 +1012,9 @@ private:
         cfg.darkScrollbars        = rf("DarkScrollbars", 1.0) != 0.0;
         cfg.dashboardAppWindow    = rf("DashboardAppWindow", 1.0) != 0.0;
         cfg.panelSnap             = rf("PanelSnap", 1.0) != 0.0;
+        cfg.telemetryDeckFps      = (std::max)(1, (std::min)(30, (int)rf("TelemetryDeckFps", 20.0)));
+        cfg.telemetryDeckRecFps   = (std::max)(1, (std::min)(30, (int)rf("TelemetryDeckRecFps", 5.0)));
+        cfg.telemetryDeckWhileRecording = rf("TelemetryDeckWhileRecording", 1.0) != 0.0;
         cfg.overlayTelemetry      = rf("OverlayTelemetry", 1.0) != 0.0;
         cfg.adcFitted             = rf("ADCFitted", 0.0) != 0.0;
         cfg.cameraZenithAngleDeg  = (float)rf("CameraZenithAngleDeg", cfg.cameraZenithAngleDeg);
