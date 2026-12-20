@@ -2572,5 +2572,6 @@ the bench already showed, so the night only has to confirm it. The plan is
     lock` on each GoTo, and the planet lands in the frame. If the altitude
     axis slips (as it did on 2026-12-19) and the lock is taken again, the
     log and the bar say the offset jumped by more than 0.05 deg and ask for
-    an ALIGN on a star; after the ALIGN the next lock starts again
+    an ALIGN on a star, while the slow azimuth creep alone (about
+    0.015 deg a minute) does not; after the ALIGN the next lock starts again
     (`[OFFSET] ... the next GoTo is aimed by it`). Send the log.

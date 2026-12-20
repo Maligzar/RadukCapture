@@ -368,6 +368,37 @@ int main() {
         CHECK(!k.Aim(700 + 2000, 1800, 40, 100, a, z));                    // too old
         k.Reset();
         CHECK(!k.Have() && !k.Aim(700, 1800, 40, 100, a, z));
+        // 2026-12-19 evening: the azimuth crept ~-0.015 deg a minute with no
+        // slip. An hour of it, measured every 30 s, is never a step; a lock
+        // taken again 40 minutes later is not a slip either; aiming carries
+        // it forward; a 0.09 deg altitude step on top of it still is a step.
+        {
+            PointingOffsetKeeper c;
+            auto sat = [](double t, double dAlt, double dAz) {
+                PointingOffsetSample s; s.t = t; s.dAltDeg = dAlt; s.dAzDeg = dAz; s.altDeg = 45; s.azDeg = 200; s.target = "Saturn"; return s;
+            };
+            int stepped = 0;
+            for (int i = 0; i <= 40; ++i) {   // 20 minutes
+                const double t = i * 30.0;
+                if (c.Add(sat(t, 0.01, -0.015 * t / 60.0)) == PointingOffsetKeeper::Note::Stepped) ++stepped;
+            }
+            CHECK(stepped == 0);
+            double rA = 0, rZ = 0;
+            CHECK(c.Rate(rA, rZ) && std::fabs(rZ + 0.015) < 1e-6 && std::fabs(rA) < 1e-6);
+            // 40 minutes later, the creep has gone on: not a slip.
+            double step = 0;
+            const double t2 = 1200.0 + 2400.0;
+            CHECK(c.Add(sat(t2, 0.01, -0.015 * t2 / 60.0), &step) == PointingOffsetKeeper::Note::Same);
+            CHECK(step < 0.01);
+            // Aim 30 minutes after that carries it forward.
+            double ha = 0, hz = 0;
+            CHECK(c.Aim(t2 + 1800.0, 3600.0, 40.0, 100.0, ha, hz));
+            CHECK(std::fabs(hz - (100.0 - 0.015 * (t2 + 1800.0) / 60.0)) < 0.01);
+            // A slip on top of the creep.
+            const double t3 = t2 + 30.0;
+            CHECK(c.Add(sat(t3, 0.10, -0.015 * t3 / 60.0), &step) == PointingOffsetKeeper::Note::Stepped);
+            CHECK(std::fabs(step - 0.09) < 0.005);
+        }
         PointingOffsetKeeper big;
         big.Add(at(0, 3.0, 40, "Mars"));
         CHECK(!big.Aim(10, 1800, 40, 100, a, z));                           // over 2 deg: not aimed by

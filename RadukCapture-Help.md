@@ -1257,7 +1257,8 @@ log (`[LOCATE]` lines):
   (1.5 deg) from where it was last seen. A drift is followed while it searches.
 - **It searches round the target.** Otherwise, after a GoTo, it searches round
   where the target really is now, aimed by the last centred lock's offset when
-  there is one (below), nearest first, in rings out to `LocateMaxDeg` (1 deg).
+  there is one (below), nearest first, in rings out to `LocateMaxDeg` (1 deg), stretched along azimuth, where most misses
+are.
 
 Either way it looks at the full sensor, settles a second at each point, and
 **goes back to the starting point and looks there after every look**
@@ -1274,8 +1275,10 @@ offset and ring is in the log.
 measures where the hand control says it points against where the target really
 is (`[OFFSET]` lines). The next GoTo is aimed by it, when the alt-az model is not
 applied (`GoToLockOffset=1`; no older than `GoToLockOffsetMaxMin`, 45 minutes, and
-no more than 2 degrees). When it jumps by more than 0.05 deg on the same target,
-the drive has slipped (on 2026-12-19 each altitude slip added about 0.09 deg):
+no more than 2 degrees). A slow creep is fitted and carried forward (on 2026-12-19
+the azimuth crept about 0.015 deg a minute all evening, so a GoTo an hour later
+would have missed by nearly a degree). When it jumps by more than 0.05 deg beyond
+that creep on the same target, the drive has slipped (on 2026-12-19 each altitude slip added about 0.09 deg):
 the bar asks for an ALIGN on a star. An ALIGN or a sync starts it again.
 
 Not yet tested at the scope: clear-night items 145 and 146.

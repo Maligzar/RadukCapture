@@ -4649,7 +4649,10 @@ static int RunApp(bool useEmulator) {
                 if (mount->GetAltAz(ha, hz)) { row.hcAlt = ha; row.hcAz = hz; }
                 if (raduk::core::RigConfig::Get().SiteIsSet()) altAzTrueNow(ra_h, dec_deg, row.trueAlt, row.trueAz);
                 synced = mount->SyncRADec(ra_h, dec_deg);
-                if (synced) { std::lock_guard<std::mutex> lk(ptOffsetMx); ptOffset.Reset(); }   // 208.1: a new frame
+                // 208.1: a new frame, even when the reply says refused: on
+                // 2026-12-19 21:16 a garbled or timed-out sync reply was
+                // logged as refused, and the sync had been applied.
+                { std::lock_guard<std::mutex> lk(ptOffsetMx); ptOffset.Reset(); }
                 row.outcome = synced ? "synced" : "sync_refused";
                 if (altAzModelOn) row.detail = "the model could not take it (no site or no mount position), so the hand control was synced";
                 alignRow(row);
@@ -9281,8 +9284,12 @@ static int RunApp(bool useEmulator) {
                                 + L", left near the " + raduk::core::ToWide(loss.exitEdge) + L" edge)");
         } else {
             c.maxRadiusDeg = rigF("LocateMaxDeg", 1.0);
-            raduk::core::ChasePrediction rings;   // nearest first, in rings
-            rings.sigAlongAs = rings.sigAcrossAs = 0.0;
+            // Nearest first, in rings, stretched along azimuth: on 2026-12-19
+            // the hand control's azimuth crept ~0.015 deg a minute against the
+            // sky all evening, so a miss is most often in azimuth.
+            raduk::core::ChasePrediction rings;
+            rings.dirX = 1.0; rings.dirY = 0.0;
+            rings.sigAlongAs = 2.0 * c.stepXDeg * 3600.0; rings.sigAcrossAs = 0.0;
             pts = raduk::core::ChasePattern(rings, c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, 0.0, 0.0,
                                             c.maxRadiusDeg * 1.4143);
             double a0 = 0, z0 = 0, ta = 0, tz = 0;

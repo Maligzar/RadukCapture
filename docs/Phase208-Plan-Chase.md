@@ -102,9 +102,16 @@ target: the hand control's alt/az minus the target's computed alt/az
 (`core/PointingOffset.h`). The next GoTo is aimed by the newest one when the
 alt-az model is not applied (`GoToLockOffset=1`, offsets no older than
 `GoToLockOffsetMaxMin`, 45 min, and no larger than 2 deg), and so is
-LOCATE's centre. Two measurements on the same target within 5 deg and an
-hour that differ by more than 0.05 deg are a slip: the log and the bar say
-so and ask for an ALIGN on a star. A sync or an ALIGN starts it again.
+LOCATE's centre. The StarMachine session's reading of the good Saturn lock
+(21:18-21:49) found the azimuth offset creeping about -0.015 deg a minute all
+evening, apart from the slips: a GoTo an hour after a sync misses ~0.9 deg.
+So the creep is fitted from the measurements on one target since the last step
+(over at least 5 minutes) and carried forward up to an hour when aiming, and
+LOCATE's rings are stretched along azimuth. A new measurement more than
+0.05 deg from where the creep puts it is a slip: the log and the bar say so and
+ask for an ALIGN on a star. A sync or an ALIGN starts it again, even when the
+sync's reply reads as refused (21:16: a garbled reply was logged as refused,
+and the sync had been applied).
 
 Not in this phase: the planet ALIGN's double precession found the same night
 (`ComputePlanets` in `MountController.h`), offered separately; the altitude
