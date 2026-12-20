@@ -51,6 +51,8 @@
 #include "../sky/SkyChart.h"   // the all-sky projection, East right
 #include "../sky/SkyScene.h"   // phase 213.0: the wall view's look
 #include "../sky/AircraftSky.h"
+#include "../sky/PlanetGlobe.h"   // phase 213.0: the planets as lit globes
+#include <map>
 #include "SkySceneD2D.h"
 #include "../core/IMount.h"
 #include "../core/RigConfig.h"
@@ -747,6 +749,50 @@ private:
         return hit->tip;
     }
 
+    // ── Phase 213.0: the planets, the Moon and the Sun as lit globes ──
+    // Rendered once into a sprite (sky/PlanetGlobe.h) and kept as a
+    // bitmap until the size, the phase (3 deg) or the side the light
+    // comes from (6 deg) changes, so a frame costs one bitmap draw each.
+    struct GlobeEntry { ID2D1Bitmap* bmp; float ox, oy; int w, h; };
+    void ReleaseGlobes() {
+        for (auto& g : m_globes) if (g.second.bmp) g.second.bmp->Release();
+        m_globes.clear();
+    }
+    float GlobeScale() const { return (std::max)(12.0f, m_fontPx) / 14.0f; }
+    bool DrawGlobe(raduk::sky::globe::Body b, float x, float y, float r, double phaseDeg, float opacity) {
+        namespace gl = raduk::sky::globe;
+        if (!m_rt) return false;
+        float ux = 1.0f, uy = 0.0f;
+        if (m_sunValid) { ux = m_sunPx - x; uy = m_sunPy - y; }
+        const bool nv = Theme::NightVisionOn();
+        const gl::Key key = gl::MakeKey(b, r, phaseDeg, atan2f(uy, ux), nv);
+        auto it = m_globes.find(key);
+        if (it == m_globes.end()) {
+            if (m_globes.size() > 48) ReleaseGlobes();
+            // Drawn from the key's own steps, so the picture is the key's.
+            const float qa = key.angleStep * 6.0f * (float)M_PI / 180.0f;
+            gl::Sprite sp = gl::Render(b, (float)key.radiusPx, key.phaseStep * 3.0, cosf(qa), sinf(qa));
+            if (nv) {
+                for (size_t i = 0; i + 3 < sp.bgra.size(); i += 4) {
+                    const int lum = Theme::NightLuminance(sp.bgra[i + 2], sp.bgra[i + 1], sp.bgra[i]);
+                    sp.bgra[i + 2] = (uint8_t)(std::min)(lum, (int)sp.bgra[i + 3]);
+                    sp.bgra[i + 1] = (uint8_t)(std::min)((int)(lum * Theme::kNightGreenFraction), (int)sp.bgra[i + 3]);
+                    sp.bgra[i] = 0;
+                }
+            }
+            ID2D1Bitmap* bmp = nullptr;
+            m_rt->CreateBitmap(D2D1::SizeU((UINT32)sp.w, (UINT32)sp.h), sp.bgra.data(), (UINT32)sp.w * 4,
+                               D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                                                        D2D1_ALPHA_MODE_PREMULTIPLIED)), &bmp);
+            if (!bmp) return false;
+            it = m_globes.emplace(key, GlobeEntry{ bmp, sp.ox, sp.oy, sp.w, sp.h }).first;
+        }
+        const GlobeEntry& g = it->second;
+        m_rt->DrawBitmap(g.bmp, D2D1::RectF(x - g.ox, y - g.oy, x - g.ox + g.w, y - g.oy + g.h), opacity,
+                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        return true;
+    }
+
     // ── D2D rendering ──────────────────────────────────────────
     void Draw() {
         if (!m_rt) return;
@@ -775,6 +821,11 @@ private:
         // From sky/SkyScene.h; the zoomed view keeps its grid below.
         const bool allSky = m_zoom <= 1.01f;
         raduk::sky::scene::Frame frame = MakeFrame(cx, cy, R, allSky);
+        // 213.0: the Sun's place on the map, below the horizon too, for the
+        // side each globe is lit from.
+        m_sunValid = false;
+        for (const auto& o : m_objects)
+            if (o.type == "Sun") { AltAzToXY(o.altDeg, o.azDeg, m_sunPx, m_sunPy); m_sunValid = true; break; }
         if (allSky) {
             raduk::sky::scene::Scene under;
             raduk::sky::scene::BuildUnder(frame, under);
@@ -914,33 +965,9 @@ private:
         for (const auto& obj : m_objects) {
             if (obj.type != "Sun") continue;
             if (!InCircle(obj.px, obj.py)) continue;
-            float sz = 14.0f;
-            ID2D1SolidColorBrush *sunFill = nullptr, *sunGlow = nullptr, *sunRay = nullptr;
-            // Phase 132.3b: through NVf. This and the Sun's label, the
-            // Moon, every planet and every object label skipped night
-            // vision entirely: a yellow Sun and a blue Neptune at night.
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(1.0f, 0.92f, 0.2f,
-                                        obj.visible ? 1.0f : 0.25f)), &sunFill);
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(1.0f, 0.75f, 0.1f, 0.25f)), &sunGlow);
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(1.0f, 0.92f, 0.2f, 0.6f)), &sunRay);
-            if (sunGlow)
-                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px,obj.py), sz+8, sz+8), sunGlow);
-            if (sunFill) {
-                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px,obj.py), sz, sz), sunFill);
-                // Ray lines
-                if (sunRay) {
-                    float angles[] = {0,45,90,135,180,225,270,315};
-                    for (float ang : angles) {
-                        float ar = ang * (float)M_PI / 180.0f;
-                        float x1 = obj.px + cosf(ar)*(sz+3), y1 = obj.py + sinf(ar)*(sz+3);
-                        float x2 = obj.px + cosf(ar)*(sz+9), y2 = obj.py + sinf(ar)*(sz+9);
-                        m_rt->DrawLine(D2D1::Point2F(x1,y1), D2D1::Point2F(x2,y2), sunRay, 1.5f);
-                    }
-                    sunRay->Release();
-                }
-            }
-            if (sunFill)  sunFill->Release();
-            if (sunGlow)  sunGlow->Release();
+            // 213.0: a limb-darkened disc in its glow.
+            float sz = raduk::sky::globe::BaseRadius(raduk::sky::globe::Body::Sun) * GlobeScale();
+            DrawGlobe(raduk::sky::globe::Body::Sun, obj.px, obj.py, sz, 0.0, obj.visible ? 1.0f : 0.3f);
             // Label — use title format (bold)
             if (m_titleFormat) {
                 ID2D1SolidColorBrush* lb = nullptr;
@@ -962,37 +989,11 @@ private:
             if (!InCircle(obj.px, obj.py)) continue;
             // phase stored in magnitude field by UpdatePlanets
             double phase = obj.mag; // 0=new, 0.5=full
-            float sz = 12.0f;
-            float illum = (float)(0.5 - 0.5*cos(2.0*M_PI*phase)); // 0=new, 1=full
-
-            ID2D1SolidColorBrush *moonFill = nullptr, *moonShadow = nullptr, *moonGlow = nullptr;
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(0.85f,0.87f,0.90f,
-                                        obj.visible ? 1.0f : 0.25f)), &moonFill);
-            // The unlit limb is the map's own deep, so it reads as shadow
-            // on whatever palette the map is painted in.
-            m_rt->CreateSolidColorBrush(Theme::Color(Theme::DEEP,
-                                        obj.visible ? 0.85f : 0.2f), &moonShadow);
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(0.7f,0.75f,0.85f, 0.18f)), &moonGlow);
-
-            if (moonGlow)
-                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px,obj.py), sz+5, sz+5), moonGlow);
-            if (moonFill)
-                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px,obj.py), sz, sz), moonFill);
-            // Draw shadow crescent to indicate phase
-            // Shadow X offset: full moon = no shadow, new = full shadow
-            if (moonShadow && moonFill) {
-                float shadowX = obj.px + sz*(1.0f - 2.0f*illum);
-                // Clip shadow to moon circle via geometry is complex —
-                // approximate: draw shadow ellipse offset over the lit disk
-                float shadowRx = sz * fabsf(1.0f - 2.0f*illum);
-                if (shadowRx > 0.5f)
-                    m_rt->FillEllipse(
-                        D2D1::Ellipse(D2D1::Point2F(shadowX, obj.py), shadowRx, sz),
-                        moonShadow);
-            }
-            if (moonFill)   moonFill->Release();
-            if (moonShadow) moonShadow->Release();
-            if (moonGlow)   moonGlow->Release();
+            // 213.0: a lit globe at its real phase (phase 0 new, 0.5 full;
+            // phase angle 180 deg at new, 0 at full).
+            const float sz = raduk::sky::globe::BaseRadius(raduk::sky::globe::Body::Moon) * GlobeScale();
+            const double phaseAngle = acos(-cos(2.0 * M_PI * phase)) * 180.0 / M_PI;
+            DrawGlobe(raduk::sky::globe::Body::Moon, obj.px, obj.py, sz, phaseAngle, obj.visible ? 1.0f : 0.3f);
 
             // Label
             if (m_titleFormat) {
@@ -1031,6 +1032,20 @@ private:
             }
 
             float r = (col >> 16) & 0xFF, g = (col >> 8) & 0xFF, b = col & 0xFF;
+            // 213.0: a lit globe at its real phase angle, floating on its
+            // shadow; the flat disc below only if a globe cannot be made.
+            raduk::sky::globe::Body gb;
+            if (raduk::sky::globe::BodyFromName(obj.name, gb)) {
+                const float gr = raduk::sky::globe::BaseRadius(gb) * GlobeScale();
+                const raduk::sky::PlanetPhase ph = raduk::sky::PlanetPhaseAt(obj.name, raduk::sky::CurrentJD());
+                if (DrawGlobe(gb, obj.px, obj.py, gr, ph.valid ? ph.phaseAngleDeg : 0.0, obj.visible ? 1.0f : 0.3f)) {
+                    sz = gb == raduk::sky::globe::Body::Saturn ? gr * 2.3f : gr * 1.1f;   // labels clear the rings
+                    if (obj.visible && m_labelFormat)
+                        DrawObjectLabel(obj.name.c_str(), obj.px + sz + 3, obj.py - 6, r/255.f, g/255.f, b/255.f, 0.85f, 0);
+                    if (obj.visible) m_keepOut.push_back({ obj.px - sz, obj.py - gr, obj.px + sz, obj.py + gr });
+                    continue;
+                }
+            }
             ID2D1SolidColorBrush* pb = nullptr;
             m_rt->CreateSolidColorBrush(
                 Theme::NVf(D2D1::ColorF(r/255.f, g/255.f, b/255.f,
@@ -1808,6 +1823,7 @@ private:
 
     void ReleaseD2D() {
         m_scene2d.Release();   // 213.0: its brushes and geometries belong to this target
+        ReleaseGlobes();
         if (m_labelFormat)  { m_labelFormat->Release();  m_labelFormat  = nullptr; }
         if (m_statusFormat) { m_statusFormat->Release(); m_statusFormat = nullptr; }
         if (m_titleFormat)  { m_titleFormat->Release();  m_titleFormat  = nullptr; }
@@ -2208,6 +2224,9 @@ private:
     std::vector<ExtraHit>           m_extraHits;
     std::vector<raduk::sky::scene::Box> m_keepOut;   // where labels may not go, this frame
     std::vector<raduk::sky::scene::Item> m_topItems; // the compass letters, drawn last
+    std::map<raduk::sky::globe::Key, GlobeEntry> m_globes;
+    bool                            m_sunValid = false;
+    float                           m_sunPx = 0, m_sunPy = 0;
     raduk::sky::scene::Box          m_siteBox;
     std::wstring                    m_hoverExtra;
     float                           m_hoverExtraX = 0, m_hoverExtraY = 0;

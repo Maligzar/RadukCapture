@@ -36,6 +36,7 @@
 #include "sky/AircraftSky.h"
 #include "sky/SkyChart.h"
 #include "sky/SkyObject.h"
+#include "sky/PlanetGlobe.h"
 #include "net/LaunchFeed.h"
 
 #include <chrono>
@@ -330,6 +331,50 @@ static void TestScene() {
           "redraw: 1 s, 2 s recording, doubled when a draw is slow");
 }
 
+static void TestGlobes() {
+    printf("\n9. Globes\n");
+    using namespace raduk::sky::globe;
+    auto lum = [](const Sprite& s, float dx, float dy) {
+        const int x = (int)(s.ox + dx), y = (int)(s.oy + dy);
+        const uint8_t* p = &s.bgra[((size_t)y * s.w + x) * 4];
+        return 0.299 * p[2] + 0.587 * p[1] + 0.114 * p[0];
+    };
+    const float r = 20;
+    const Sprite v = Render(Body::Venus, r, 140, 1.0f, 0.0f);
+    Check(lum(v, 0.8f * r, 0) > 4 * lum(v, -0.6f * r, 0) + 10, "a crescent Venus lit from the right is dark on the left",
+          D(lum(v, 0.8f * r, 0)) + " vs " + D(lum(v, -0.6f * r, 0)));
+    const Sprite full = Render(Body::Moon, r, 0, 1.0f, 0.0f);
+    Check(Near(lum(full, 0.7f * r, 0.2f * r), lum(full, -0.7f * r, 0.2f * r), 60) && lum(full, 0, -0.1f * r) > 80,
+          "the full Moon is lit across its face");
+    const Sprite nm = Render(Body::Moon, r, 179, 1.0f, 0.0f);
+    Check(lum(nm, 0, 0) < 15, "the new Moon is dark", D(lum(nm, 0, 0)));
+    const Sprite sat = Render(Body::Saturn, r, 5, 1.0f, 0.0f);
+    Check(sat.w >= (int)(2 * 2.27f * r) && lum(sat, 1.75f * r, 0.0f) > 40, "Saturn has its rings, lit beside the ball",
+          std::to_string(sat.w) + " px, " + D(lum(sat, 1.75f * r, 0)));
+    Check(lum(sat, 1.98f * r, 0.0f) < lum(sat, 1.75f * r, 0.0f), "with Cassini's division darker than the B ring");
+    const Sprite ju = Render(Body::Jupiter, r, 5, 1.0f, 0.0f);
+    bool banded = false;
+    for (int y = -15; y < 15; ++y) if (std::fabs(lum(ju, 0, (float)y) - lum(ju, 0, (float)y + 2)) > 12) banded = true;
+    Check(banded, "Jupiter has belts");
+    // Premultiplied: no channel above alpha.
+    bool pm = true;
+    for (size_t i = 0; i + 3 < sat.bgra.size(); i += 4)
+        if (sat.bgra[i] > sat.bgra[i + 3] + 1 || sat.bgra[i + 1] > sat.bgra[i + 3] + 1 || sat.bgra[i + 2] > sat.bgra[i + 3] + 1) pm = false;
+    Check(pm, "pixels are premultiplied, as Direct2D takes them");
+    Check(!(MakeKey(Body::Mars, 12.2f, 9.2, 0.10f, false) < MakeKey(Body::Mars, 11.8f, 10.1, 0.12f, false)) &&
+          !(MakeKey(Body::Mars, 11.8f, 10.1, 0.12f, false) < MakeKey(Body::Mars, 12.2f, 9.2, 0.10f, false)),
+          "small changes in size, phase and light share one cached picture");
+    Check(MakeKey(Body::Mars, 12, 9, 0.1f, false) < MakeKey(Body::Mars, 12, 9, 0.1f, true) ||
+          MakeKey(Body::Mars, 12, 9, 0.1f, true) < MakeKey(Body::Mars, 12, 9, 0.1f, false), "night vision is its own picture");
+    const auto t0 = std::chrono::steady_clock::now();
+    const float k = 30.0f / 14.0f;
+    for (Body b : { Body::Mercury, Body::Venus, Body::Mars, Body::Jupiter, Body::Saturn, Body::Uranus, Body::Neptune,
+                    Body::Moon, Body::Sun })
+        (void)Render(b, BaseRadius(b) * k, 30, 0.6f, 0.8f);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    Check(ms < 60.0, "a whole set at 4K renders in a few ms, once", D(ms) + " ms");
+}
+
 static void TestCost() {
     printf("\n8. Cost\n");
     using namespace raduk::sky::scene;
@@ -400,6 +445,17 @@ static void DumpItems(const std::vector<scene::Item>& v) {
     }
 }
 
+static std::string g_dir;
+static int g_sprites = 0;
+static void DumpSprite(const globe::Sprite& sp, float x, float y) {
+    const std::string name = "sprite" + std::to_string(g_sprites++) + ".bgra";
+    FILE* f = fopen((g_dir + "/" + name).c_str(), "wb");
+    if (!f) return;
+    fwrite(sp.bgra.data(), 1, sp.bgra.size(), f);
+    fclose(f);
+    fprintf(g_out, "sprite\t%.2f\t%.2f\t%.2f\t%.2f\t%d\t%d\t%s\n", x, y, sp.ox, sp.oy, sp.w, sp.h, name.c_str());
+}
+
 static double LstHours(double jd, double lonDeg) {
     const double T = (jd - 2451545.0) / 36525.0;
     double g = 280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * T * T;
@@ -420,6 +476,7 @@ static void AltAz(double raH, double decDeg, double lst, double& alt, double& az
 static int Dump(const char* dir, int W, int H, const std::string& mode) {
     using namespace raduk::sky::scene;
     const std::string path = std::string(dir) + "/scene.tsv";
+    g_dir = dir; g_sprites = 0;
     g_out = fopen(path.c_str(), "w");
     if (!g_out) { printf("cannot write %s\n", path.c_str()); return 2; }
     const bool night = mode == "night" || mode == "liftoff";
@@ -466,10 +523,24 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
             fprintf(g_out, "star\t%.2f\t%.2f\t%.2f\t%.2f\n", x, y, sz, o.magnitude);
             keepOut.push_back({ x - sz - 1, y - sz - 1, x + sz + 1, y + sz + 1 });   // labels keep off the stars
         } else if (o.type == "Planet" || o.type == "Moon") {
-            fprintf(g_out, "planet\t%.2f\t%.2f\t%s\t%.3f\n", x, y, o.name.c_str(), o.magnitude);
-            if (o.type == "Moon") { keepOut.push_back({ x + 17, y - 10, x + 17 + f.fontPx * 2.4f, y + 10 }); continue; }
+            // The lit globe, as gui/SkyMapWindow.h draws it.
+            globe::Body gb;
+            if (!globe::BodyFromName(o.name, gb)) continue;
+            const float gr = globe::BaseRadius(gb) * f.fontPx / 14.0f;
+            double ph = 0;
+            if (o.type == "Moon") ph = std::acos(-std::cos(2.0 * 3.14159265358979 * o.magnitude)) * 180.0 / 3.14159265358979;
+            else { const PlanetPhase pp = PlanetPhaseAt(o.name, jd); ph = pp.valid ? pp.phaseAngleDeg : 0.0; }
+            float sxp = 0, syp = 0; AllSkyToXY(sunAlt, sunAz, f.cx, f.cy, f.R, sxp, syp);
+            DumpSprite(globe::Render(gb, gr, ph, sxp - x, syp - y), x, y);
+            if (o.type == "Moon") {
+                fprintf(g_out, "moonlabel\t%.2f\t%.2f\n", x + gr + 5, y - 10);
+                keepOut.push_back({ x + gr + 5, y - 10, x + gr + 5 + f.fontPx * 2.4f, y + 10 });
+                continue;
+            }
+            const float sz = gb == globe::Body::Saturn ? gr * 2.3f : gr * 1.1f;
+            keepOut.push_back({ x - sz, y - gr, x + sz, y + gr });
             for (const auto& k : kPl) if (o.name == k.n)
-                planetLabels.push_back({ o.name, x + k.sz + 3, y - 6, Hex(k.c, 0.85f), 0 });
+                planetLabels.push_back({ o.name, x + sz + 3, y - 6, Hex(k.c, 0.85f), 0 });
         } else if (o.magnitude <= 4.5f) {   // the map's limit at zoom 1
             const float sz = std::max(2.0f, 7.0f - o.magnitude * 0.55f);
             fprintf(g_out, "dso\t%.2f\t%.2f\t%.2f\t%d\n", x, y, sz, (o.type == "GC" || o.type == "OC") ? 1 : 0);
@@ -506,7 +577,7 @@ static int Dump(const char* dir, int W, int H, const std::string& mode) {
     // One crossing near the scope.
     {
         PlaneMark p; p.label = "SKW3304"; p.altFt = 8700; p.nearScope = true;
-        for (int k = 30; k >= 0; --k) p.trail.push_back({ mx - f.R * 0.006f * k - f.R * 0.035f, my + f.R * 0.0025f * k + f.R * 0.012f });
+        for (int k = 30; k >= 0; --k) p.trail.push_back({ mx - f.R * 0.006f * k - f.R * 0.045f, my + f.R * 0.0025f * k + f.R * 0.040f });
         p.x = p.trail.back().x; p.y = p.trail.back().y;
         p.heading = glyph::HeadingToward(p.trail[p.trail.size() - 2].x, p.trail[p.trail.size() - 2].y, p.x, p.y);
         P.push_back(p);
@@ -633,6 +704,7 @@ int main(int argc, char** argv) {
     TestSky();
     TestScene();
     TestCost();
+    TestGlobes();
     printf("\n%s (%d failed)\n", g_fail ? "FAIL" : "ALL PASS", g_fail);
     return g_fail ? 1 : 0;
 }

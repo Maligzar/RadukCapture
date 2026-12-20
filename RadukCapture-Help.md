@@ -1020,7 +1020,16 @@ stand, seen from above, turned toward where the mount points with a
 dashed green beam out to the crosshair; the tube shortens as it rises,
 as a tube seen from above does (hover it for its altitude and azimuth).
 Zoomed in, the map keeps its grid and the telescope is left out, since
-the centre is then no longer where you stand. Over the stars:
+the centre is then no longer where you stand. The planets, the Moon and
+the Sun are small lit **globes** floating on soft shadows: each lit from
+the Sun's side at its real phase angle (Venus a crescent when it is one,
+the Moon at its phase), Jupiter with belts, Saturn with its rings, Mars
+with markings, the Moon with its maria, the Sun a limb-darkened disc in a
+glow. The phase and the lit side are real; the belts, markings and maria
+are a likeness drawn level on the screen, and Saturn's rings are drawn at
+a fixed modest opening, not that night's tilt. Each globe is rendered
+once and kept until its phase or lit side changes, so it costs nothing
+extra while recording. Over the stars:
 
 | Mark | What it is | Where it comes from |
 |---|---|---|

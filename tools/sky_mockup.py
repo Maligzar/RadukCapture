@@ -189,6 +189,22 @@ def main():
                 dr.ellipse([x - sz, y - sz, x + sz, y + sz], outline=c, width=max(1, int(1.2 * SS)))
             else:
                 dr.ellipse([x - sz, y - sz, x + sz, y + sz], fill=c)
+        elif t == 'sprite':
+            # A lit globe from the map's own renderer (sky/PlanetGlobe.h).
+            x, y, ox, oy = (float(v) for v in r[1:5])
+            w, h, name = int(r[5]), int(r[6]), r[7]
+            raw = np.fromfile(path.rsplit('/', 1)[0] + '/' + name, dtype=np.uint8).reshape(h, w, 4).astype(np.float32)
+            a = raw[..., 3:4] / 255.0
+            rgb = np.where(a > 0, raw[..., [2, 1, 0]] / 255.0 / np.maximum(a, 1e-6), 0)
+            if nv:
+                lum = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+                rgb = np.stack([lum, lum * 0.10, lum * 0], axis=-1)
+            arr = np.concatenate([np.clip(rgb, 0, 1), a], axis=2)
+            spr = Image.fromarray((arr * 255).astype(np.uint8), 'RGBA').resize((w * SS, h * SS), Image.LANCZOS)
+            layer.alpha_composite(spr, (int(round((x - ox) * SS)), int(round((y - oy) * SS))))
+        elif t == 'moonlabel':
+            x, y = float(r[1]), float(r[2])
+            dr.text((x * SS, y * SS), 'Moon', font=fonts['title'], fill=to8(hexc('BFCCE6', 0.95)))
         elif t == 'planet':
             x, y, name, mag = float(r[1]) * SS, float(r[2]) * SS, r[3], float(r[4])
             if name == 'Moon':
