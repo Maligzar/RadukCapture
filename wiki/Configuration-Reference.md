@@ -73,6 +73,8 @@ FilterHighNm=700
 | `FlightSource` | internet | Phase 204.0: where live aircraft come from. `internet` = adsb.fi's open data (through `Offline`), `receiver` = a local ADS-B receiver, `off`. Never Leoben. Shown as `FLIGHTS` on the status strip, green while it answers, red while it does not |
 | `FlightReceiverUrl` | *(empty)* | `http://host:port/path` of a local receiver's `aircraft.json`, for `FlightSource=receiver` |
 | `FlightRadiusKm` | 40 | The circle round the site whose aircraft are kept, 1 to 400 km |
+| `SolveExposureMs` | 2000 | Phase 209.1: POINT SOLVE (and SOLVE TO ALIGN) takes its own frame on the full sensor, 8-bit, at this exposure, then puts the frame size, bit depth, exposure, gain and AE back before solving it. Guiding is held for the shot. `0` = off: the live frame is solved as it is. Up to 30000 |
+| `SolveGain` | 350 | The gain of that frame. Clamped to what the camera allows |
 
 #### Filter — the one that silently changes a number
 

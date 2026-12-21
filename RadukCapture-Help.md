@@ -658,7 +658,7 @@ recording runs.
 - **TRK ON/OFF** — Tracking state toggle.
 - **PLANET LOCK** — Engages planetary centroid lock mode.
 - **TGT / GOTO** — Type a target name (e.g. Jupiter) or coordinates and slew.
-- **POINT SOLVE → SYNC** — Run ASTAP plate solve on the current frame and sync mount coordinates.
+- **POINT SOLVE → SYNC** — Takes its own frame, plate-solves it with ASTAP and syncs the mount. A planet exposure shows almost no stars, so the press puts the camera on the full sensor at rig.ini `SolveExposureMs` (2 s) and `SolveGain` (350) for one frame, holds guiding, then puts your frame, crop, exposure, gain and AE back before it solves (a few seconds in all). It answers on the notification bar whether the GoTo window is open or not. It refuses while recording, during AUTO FOCUS, or while a GoTo is still slewing; ESC during the shot stops it and puts everything back. `SolveExposureMs=0` solves the live frame as it is.
 
 ### CAPTURE
 Holds the target profile and the recording settings together. They used to
@@ -4397,7 +4397,7 @@ are drawn rather than made of controls.
 - `panel.planet_lock` **PLANET LOCK**: the app drives the mount's axes itself to hold the planet centred. More: TELESCOPE
 - `panel.goto_target` **TGT**: a target name, such as Jupiter, or coordinates, for GOTO. More: TELESCOPE
 - `panel.goto` **GOTO**: slews to the target typed beside it. More: TELESCOPE
-- `panel.solve_sync` **POINT SOLVE, SYNC**: plate-solves the current frame with ASTAP and adds a point to the pointing model. More: TELESCOPE
+- `panel.solve_sync` **POINT SOLVE, SYNC**: takes one long frame on the full sensor, puts your settings back, plate-solves it with ASTAP, syncs the mount and adds a point to the pointing model. More: TELESCOPE
 - `panel.profile` **Target**: the profile for the target. Picking an object on the sky map or in GoTo loads its profile. More: Profiles
 - `panel.profile_load` **LOAD**: loads the chosen profile into the boxes. More: Profiles
 - `panel.profile_save` **SAVE**: saves the current settings into the chosen profile. More: Profiles

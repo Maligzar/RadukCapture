@@ -129,7 +129,7 @@ inline constexpr Tip kTips[] = {
     {"panel.rig_setup", "SETUP: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter.", "TELESCOPE"},
     {"panel.runs_count", "RUNS: how many runs RUN records. Each run is as long as the Frames or Sec limit above.", "CAPTURE"},
     {"panel.runs_go", "RUN: records the runs, one after another, on what is in the frame now with the focus and exposure it has. No GoTo or lock needed. Press again to stop.", "CAPTURE"},
-    {"panel.solve_sync", "POINT SOLVE, SYNC: plate-solves the current frame with ASTAP and adds a point to the pointing model.", "TELESCOPE"},
+    {"panel.solve_sync", "POINT SOLVE, SYNC: takes one long frame on the full sensor, puts your settings back, plate-solves it with ASTAP, syncs the mount and adds a point to the pointing model.", "TELESCOPE"},
     {"panel.tab_camera", "CAMERA tab: the image display, camera settings and capture format.", "Control Panel Sections"},
     {"panel.tab_focus", "FOCUS tab: the focuser, autofocus and the dispersion readout.", "Control Panel Sections"},
     {"panel.tab_mount", "MOUNT tab: the mount's position, PLANET LOCK, GoTo and the rig checks.", "Control Panel Sections"},
