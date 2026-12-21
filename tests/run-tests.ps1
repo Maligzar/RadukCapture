@@ -33,6 +33,7 @@ $Tests = @(
     @{ Name = "ai_context_facts";   Sources = @() }
     @{ Name = "object_knowledge";   Sources = @() }
     @{ Name = "object_panel_text"; Sources = @() }
+    @{ Name = "object_facts";      Sources = @() }   # phase 214.0: the object panel's rotating facts
     @{ Name = "slew_variable";     Sources = @() }
     @{ Name = "mount_jog";         Sources = @() }
     @{ Name = "planet_apparent_size"; Sources = @() }
@@ -68,6 +69,7 @@ $Tests = @(
     @{ Name = "meridian_slack"; Sources = @() }
     @{ Name = "alt_lag"; Sources = @() }
     @{ Name = "fast_alt_band"; Sources = @() }   # 2026-12-19: Jupiter past the meridian, 2026-12-17
+    @{ Name = "alt_catchup"; Sources = @() }   # phase 218.0: the altitude motor that falls behind, 2026-12-20
     @{ Name = "jupiter_sanity"; Sources = @() }
     @{ Name = "ini_keep"; Sources = @() }
     @{ Name = "track_learn"; Sources = @() }
@@ -171,6 +173,7 @@ $Tests = @(
     @{ Name = "focus_calibration"; Sources = @() }
     @{ Name = "focus_refine";      Sources = @() }
     @{ Name = "focus_refine_routine"; Sources = @() }
+    @{ Name = "focus_walk";        Sources = @() }   # phase 198.6: the slope, tonight's baseline, hand fixes
     @{ Name = "focus_approach"; Sources = @() }
     @{ Name = "focus_approach_routine"; Sources = @() }
     @{ Name = "af_fine_pass";      Sources = @() }
@@ -186,6 +189,8 @@ $Tests = @(
     @{ Name = "ascom_driver_choice"; Sources = @() }
     @{ Name = "device_interfaces"; Sources = @() }
     @{ Name = "push_to";          Sources = @() }
+    @{ Name = "solve_frame";      Sources = @() }   # phase 209.0
+    @{ Name = "solve_shot";       Sources = @() }   # phase 209.1
     @{ Name = "pixel_wcs";        Sources = @() }
     @{ Name = "plate_scale_check"; Sources = @() }
     @{ Name = "emulator_target_size"; Sources = @() }
@@ -213,6 +218,10 @@ $Tests = @(
     @{ Name = "rate_guide";       Sources = @() }
     @{ Name = "tracking_emulator"; Sources = @() }
     @{ Name = "tracking_transit"; Sources = @() }   # phase 175.0: a lock held through the meridian
+    @{ Name = "tracking_alt_lag"; Sources = @() }   # phase 218.0: the real lock with a slow altitude motor
+    @{ Name = "tracking_moon"; Sources = @() }      # phase 211: the Moon's motion in the lock's rates
+    @{ Name = "moon_register"; Sources = @() }      # phase 216: where on the Moon a frame is
+    @{ Name = "moon_anchor"; Sources = @() }        # phase 216: trust, the hold's aim, measured footprints
     @{ Name = "geometry_reuse"; Sources = @() }
     @{ Name = "rate_fold"; Sources = @() }
     @{ Name = "ae_rebalance"; Sources = @() }

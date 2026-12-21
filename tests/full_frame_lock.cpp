@@ -123,6 +123,30 @@ int main() {
     Check(rf.surfaceTracked && !rf.centroidValid,
           "no detail means no position, never the meaningless middle");
 
+    printf("\n5. Phase 211: a held surface survives a dim edge\n");
+    // Smooth maria: the edge drops between a fifth and a third of the peak
+    // on some frames. Held, the lock keeps its reference through them; a
+    // fresh frame that dim does not start a surface.
+    auto dimmed = [](std::vector<uint8_t> f) {
+        for (auto& v : f) v = (uint8_t)(v * 0.28f);   // ~48 of ~170
+        for (int y = 200; y < 206; ++y)                // one bright rim sets the peak
+            for (int x = 300; x < 306; ++x) f[(size_t)y * 640 + x] = 200;
+        return f;
+    };
+    Run(a, Frame(2000, 2000));
+    AnalysisResult h0 = Run(a, Frame(2000, 2000));
+    for (int step = 1; step <= 3; ++step) Run(a, Frame(2000 - 3.0f * step, 2000));
+    AnalysisResult hd = Run(a, dimmed(Frame(1991, 2000)));
+    AnalysisResult hb = Run(a, Frame(1988, 2000));
+    printf("    before (%.2f, %.2f), after the dim frame (%.2f, %.2f)\n",
+           h0.centroidX, h0.centroidY, hb.centroidX, hb.centroidY);
+    Check(hd.surfaceTracked, "the dim frame is still the surface");
+    Check(hb.centroidValid && std::fabs((hb.centroidX - h0.centroidX) - 12.0f) < 1.5f,
+          "and the position carries on from where it was, not from a new patch");
+    Run(a, Disc(200, 150));
+    AnalysisResult fresh = Run(a, dimmed(Frame(3000, 3000)));
+    Check(!fresh.surfaceTracked, "a dim frame with nothing held does not start a surface");
+
     a.Stop();
     printf("\n%s\n", g_fail ? "FAILED" : "All passed");
     return g_fail ? 1 : 0;

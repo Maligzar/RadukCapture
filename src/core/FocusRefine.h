@@ -621,4 +621,162 @@ inline void KeeperAfterMove(KeeperState& s, int steps, double ratioBefore, doubl
     }
 }
 
+// ── 198.6: a steady slope with no peak, and the walk that follows it ──
+// 2026-12-20 01:37 (Jupiter, the mechanical zone of 66 steps): REFINE's
+// five probes scored 0.349, 0.336, 0.314, 0.321, 0.300 from 161,595 up to
+// 161,859, rising every way toward lower numbers with every point kept.
+// The fit said "the scores do not rise to a peak" and REFINE left the
+// focuser where it was. Focus was 5,110 steps in (the owner moved there by
+// hand two minutes later). A steady slope with good signal says which way
+// focus is even when the probes never reach it, so REFINE now follows it.
+//
+// ReadSlope judges the probes. It says a direction only when all of these
+// hold, so a flat or noisy set, or a set whose low probes share one mirror
+// position (slack bigger than the take-up: the end pair reads the same),
+// never qualifies:
+//   - at least four kept points;
+//   - a weighted straight line through them is clear of zero by
+//     kSlopeMinT of its own error (inflated by any scatter beyond the
+//     points' own noise);
+//   - the scores' rank order follows position (Spearman |rho| at least
+//     kSlopeMinRho);
+//   - the best kept point is the end the slope rises toward;
+//   - that end is better than its neighbour by kSlopeEndSe of their
+//     combined error (the slope still rises at the edge, it is not a
+//     plateau).
+// UNVERIFIED(item 161): a steady slope with these thresholds on a real planet points at focus, and the walk finds the peak
+inline constexpr double kSlopeMinT   = 3.0;
+inline constexpr double kSlopeMinRho = 0.7;
+inline constexpr double kSlopeEndSe  = 1.0;
+
+struct SlopeRead {
+    int    dir = 0;          // +1: focus lies above the probes, -1: below, 0: no clear slope
+    double t = 0.0;          // the line's slope over its error
+    double rho = 0.0;        // Spearman's rank correlation of score with position
+    double endSe = 0.0;      // the rising end over its neighbour, in combined errors
+    int    n = 0;            // kept points
+    double from = 0.0;       // the best kept point (the end it rises toward)
+    double fromScore = 0.0;
+    std::string why;         // in words, why it does or does not say a direction
+};
+
+// xs: positions; ys: scores; ws: 1/se^2 (<= 0: left out).
+inline SlopeRead ReadSlope(const std::vector<double>& xs, const std::vector<double>& ys, const std::vector<double>& ws) {
+    SlopeRead r;
+    struct P { double x, y, w; };
+    std::vector<P> v;
+    for (size_t i = 0; i < xs.size() && i < ys.size() && i < ws.size(); ++i)
+        if (ws[i] > 0 && std::isfinite(ys[i]) && ys[i] > 0) v.push_back({xs[i], ys[i], ws[i]});
+    std::sort(v.begin(), v.end(), [](const P& a, const P& b) { return a.x < b.x; });
+    r.n = (int)v.size();
+    char b[220];
+    if (r.n < 4) { r.why = "fewer than four kept points: no slope read"; return r; }
+    // Weighted least squares, y = a + k x.
+    double sw = 0, sx = 0, sy = 0;
+    for (const P& p : v) { sw += p.w; sx += p.w * p.x; sy += p.w * p.y; }
+    const double mx = sx / sw, my = sy / sw;
+    double sxx = 0, sxy = 0;
+    for (const P& p : v) { sxx += p.w * (p.x - mx) * (p.x - mx); sxy += p.w * (p.x - mx) * (p.y - my); }
+    if (!(sxx > 0)) { r.why = "the points share one position"; return r; }
+    const double k = sxy / sxx;
+    double chi = 0;
+    for (const P& p : v) { const double e = p.y - (my + k * (p.x - mx)); chi += p.w * e * e; }
+    const double s2 = (std::max)(1.0, chi / (double)(r.n - 2));   // never deflated below the points' own noise
+    const double se = std::sqrt(s2 / sxx);
+    r.t = se > 0 ? k / se : 0.0;
+    // Spearman on ranks (ties share their mean rank).
+    auto ranks = [](std::vector<double> a) {
+        std::vector<size_t> idx(a.size());
+        for (size_t i = 0; i < idx.size(); ++i) idx[i] = i;
+        std::sort(idx.begin(), idx.end(), [&](size_t i, size_t j) { return a[i] < a[j]; });
+        std::vector<double> rk(a.size());
+        for (size_t i = 0; i < idx.size();) {
+            size_t j = i;
+            while (j + 1 < idx.size() && a[idx[j + 1]] == a[idx[i]]) ++j;
+            for (size_t q = i; q <= j; ++q) rk[idx[q]] = 0.5 * (double)(i + j);
+            i = j + 1;
+        }
+        return rk;
+    };
+    std::vector<double> px, py;
+    for (const P& p : v) { px.push_back(p.x); py.push_back(p.y); }
+    const std::vector<double> rx = ranks(px), ry = ranks(py);
+    double mrx = 0, mry = 0;
+    for (size_t i = 0; i < rx.size(); ++i) { mrx += rx[i]; mry += ry[i]; }
+    mrx /= (double)rx.size(); mry /= (double)ry.size();
+    double cxy = 0, cxx = 0, cyy = 0;
+    for (size_t i = 0; i < rx.size(); ++i) {
+        cxy += (rx[i] - mrx) * (ry[i] - mry); cxx += (rx[i] - mrx) * (rx[i] - mrx); cyy += (ry[i] - mry) * (ry[i] - mry);
+    }
+    r.rho = (cxx > 0 && cyy > 0) ? cxy / std::sqrt(cxx * cyy) : 0.0;
+    const int dir = k > 0 ? 1 : -1;
+    const P& end = dir > 0 ? v.back() : v.front();
+    const P& nb = dir > 0 ? v[v.size() - 2] : v[1];
+    size_t best = 0;
+    for (size_t i = 1; i < v.size(); ++i) if (v[i].y > v[best].y) best = i;
+    const double seEnd = std::sqrt(1.0 / end.w + 1.0 / nb.w);
+    r.endSe = seEnd > 0 ? (end.y - nb.y) / seEnd : 0.0;
+    r.from = end.x;
+    r.fromScore = end.y;
+    if (std::fabs(r.t) < kSlopeMinT) {
+        std::snprintf(b, sizeof b, "no clear slope: the line is %.1f of its error from flat (%.1f needed)", std::fabs(r.t), kSlopeMinT);
+        r.why = b; return r;
+    }
+    if (std::fabs(r.rho) < kSlopeMinRho) {
+        std::snprintf(b, sizeof b, "no steady slope: the scores follow position only %.2f in rank (%.2f needed)", std::fabs(r.rho), kSlopeMinRho);
+        r.why = b; return r;
+    }
+    if (&v[best] != &end) {
+        r.why = "the best probe is not at the end the slope rises toward";
+        return r;
+    }
+    if (r.endSe < kSlopeEndSe) {
+        std::snprintf(b, sizeof b, "the slope flattens at its end (the end probe is %.1f errors above its neighbour, %.1f needed): "
+                      "a plateau, or probes sharing one mirror position", r.endSe, kSlopeEndSe);
+        r.why = b; return r;
+    }
+    r.dir = dir;
+    std::snprintf(b, sizeof b, "a steady slope toward %s positions: %.1f errors from flat, rank %.2f, the end probe %.1f errors above its neighbour",
+                  dir > 0 ? "higher" : "lower", std::fabs(r.t), r.rho, r.endSe);
+    r.why = b;
+    return r;
+}
+
+// The walk's limits and how it grows. A step starts at a zone (or, toward a
+// far baseline, at the whole gap) and doubles while the score keeps rising,
+// up to kChaseMaxStepZones zones; the whole walk stays within `limit` steps
+// of where REFINE began and the focuser's bounds, and takes at most
+// kChaseMaxPoints measurements before the fine passes.
+inline constexpr int kChaseMaxStepZones = 16;
+inline constexpr int kChaseMaxPoints    = 12;
+inline constexpr int kChaseFinePasses   = 3;
+// A point whose light fell below this fraction of the previous point's is
+// cloud or a lost disc: it ends the walk and is left out of the fits.
+inline constexpr double kChaseLightDrop = 0.5;
+// A start this many zones from tonight's baseline (FocusExpect.h), and
+// beyond twice the baseline's sigma, is far: REFINE widens its search to
+// cover the gap instead of refusing.
+inline constexpr int kBaselineFarZones = 4;
+
+inline bool FarFromBaseline(int start, int basePos, double baseSigma, int zoneSteps) {
+    const double g = std::fabs((double)(basePos - start));
+    return g > (double)kBaselineFarZones * (double)(std::max)(1, zoneSteps) && g > 2.0 * baseSigma;
+}
+
+inline int ChaseNextStep(int step, int zone) {
+    return (std::min)(step * 2, kChaseMaxStepZones * (std::max)(1, zone));
+}
+
+// Fine-pass probes across [lo, hi]: five points, at least a zone apart,
+// centred on c, ordered to be walked the final way.
+inline std::vector<int> FinePassProbes(int c, int spacing, int finalDir, int minBound, int maxBound) {
+    std::vector<int> p;
+    for (int k = -2; k <= 2; ++k) {
+        const int pos = c + k * spacing;
+        if (pos >= minBound && pos <= maxBound) p.push_back(pos);
+    }
+    if (finalDir < 0) std::reverse(p.begin(), p.end());
+    return p;
+}
+
 }  // namespace raduk::core::refine

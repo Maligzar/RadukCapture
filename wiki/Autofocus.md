@@ -628,6 +628,62 @@ span put most fine points on the flat tails.
 
 ---
 
+### 9.6 No peak: the walk, and tonight's baseline (198.6)
+
+On 2026-12-20 at 01:37 REFINE on Jupiter, sized by the mechanical 66-step
+zone, probed 161,595 to 161,859 and scored 0.349, 0.336, 0.314, 0.321,
+0.300. The parabola through 1/score had no minimum inside the probes, so
+the fit refused and REFINE stood still. Focus was 5,110 steps in; the
+owner went there by hand two minutes later. The 00:19 Jupiter REFINE and
+Saturn's at 22:09 ended the same way.
+
+**Reading a slope** (`FocusRefine.h` `ReadSlope`). A weighted straight line
+through the kept probes, its error inflated by any scatter beyond the
+points' own noise. A direction is read only when all of these hold: at
+least four kept points; the line at least 3 of its errors from flat;
+Spearman's rank correlation of score with position at least 0.7; the best
+probe at the end the line rises toward; and that end at least one combined
+error above its neighbour. The last rule is what keeps a set whose low
+probes share one mirror position (slack bigger than the take-up: equal
+scores, then a fall) from being read as a slope. With an assumed 0.004
+error a probe, the night's five read t = 4.7, rho = -0.90, the end 2.3
+errors up; at three times that error they no longer qualify.
+
+**Tonight's baseline** (`FocusExpect.h`). The temperature model's own
+points (`PointsFromHistory`, 174.11's sources and sigmas): the newest one
+for the target, filter and train since noon. A sweep is believed to 15
+steps, a touch-up to 30, a hunt to 400, a hold to the 132-step hold
+tolerance; a keeper move and a refused REFINE with no hand move give
+nothing. It is moved by slope x dT when the model is confident and widened
+by 50 steps per degree when it is not, and by 20 steps an hour. A start is
+**far** from it past 4 zones and past twice its sigma.
+
+**The walk** (`AutofocusRoutine.h` `RunWalk`). From the best end (or, with
+no slope and a far baseline, from the probe nearest it, jumping first to
+the baseline and then stepping by its sigma) it steps one way, every point
+reached the final way after the take-up, doubling the step while the score
+rises, to at most 16 zones; at most 12 points, at most `AutofocusWalkSteps`
+from the start (or the gap to a far baseline plus three sigmas, if more),
+inside the focuser's bounds. A point whose light fell below half the last
+one's ends it (cloud). The first point that scores no better brackets the
+peak; up to three fine passes of five probes centred on the best point
+narrow it (the 1/score parabola is exact for this curve at any spacing),
+halving the spacing to a zone. The result is checked against the start's
+score, as REFINE's own correction is, and undone if worse. Without a slope,
+only a point the walk itself measured, beating where it began by three
+combined errors, may earn a move: a walk tests many points, and one of
+them beats a two-error bar by the seeing alone. The keeper's micro-REFINE
+never walks.
+
+Simulated (`tests/focus_refine_routine.cpp` sections 8 and 9): tonight's
+geometry with a curve whose wing still slopes 5,000 steps out ends within a
+few steps of focus; with the narrow edge curve over a flat floor and no
+baseline it refuses as before; with the owner's fix as the baseline it
+ends within a zone; a wrong baseline is not followed. What is not known:
+whether the real curve on this train is wide enough for the probes to see
+a slope from thousands of steps out (the night's probes did), and whether
+the score is sensitive enough at the focus exposure (clear-night item 161).
+
 ## 10. The error, in three parts
 
 A focus result has three different kinds of error, and adding them into one
@@ -1307,6 +1363,7 @@ second press. The fit only ever lowers the light. Gated by `af_controller`,
 |---|---|---|
 | `AutofocusMode` | refine | 4 |
 | `AutofocusRefineFit` | parabola (`asymmetric`: 7 probes, the fit of 9.3) | 9.4 |
+| `AutofocusWalkSteps` | 8,000 (0: REFINE never walks) | 9.6 |
 | `AutofocusFineBatches` | 4 | 7 |
 | `AutofocusFineBatchGapMs` | 250 | 7 |
 | `AutofocusChannel` | luminance (`green`) | 6 |
@@ -1339,6 +1396,10 @@ Full descriptions: [Configuration Reference](Configuration-Reference).
   (sections 5 and 12).
 - **Phase 174.6**: every run kept with its settings and a fit of its curve, and shown in `Shift+T` (section 14).
 - **Phase 198**: REFINE as the default, the robust parabola, the keeper.
+- **Phase 198.6** (2026-12-20): REFINE walks when its probes slope with no
+  peak (section 9.6), sizes its search from tonight's baseline, and the
+  owner's hand corrections reach the database and the next REFINE within
+  seconds.
 - **Phase 198.5** (2026-12-14): focus from far (MVP2). HFD's square is a
   parabola in defocus, so the approach reuses REFINE's weighted Huber fit
   on 1/HFD², with a lopsided variant (two slopes, golden-section search on

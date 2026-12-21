@@ -658,7 +658,7 @@ recording runs.
 - **TRK ON/OFF** — Tracking state toggle.
 - **PLANET LOCK** — Engages planetary centroid lock mode.
 - **TGT / GOTO** — Type a target name (e.g. Jupiter) or coordinates and slew.
-- **POINT SOLVE → SYNC** — Run ASTAP plate solve on the current frame and sync mount coordinates.
+- **POINT SOLVE → SYNC** — Takes its own frame, plate-solves it with ASTAP and syncs the mount. A planet exposure shows almost no stars, so the press puts the camera on the full sensor at rig.ini `SolveExposureMs` (2 s) and `SolveGain` (350) for one frame, holds guiding, then puts your frame, crop, exposure, gain and AE back before it solves (a few seconds in all). It answers on the notification bar whether the GoTo window is open or not. It refuses while recording, during AUTO FOCUS, or while a GoTo is still slewing; ESC during the shot stops it and puts everything back. `SolveExposureMs=0` solves the live frame as it is.
 
 ### CAPTURE
 Holds the target profile and the recording settings together. They used to
@@ -1116,6 +1116,19 @@ the rest:
    control: the lock re-sends the axis rates every quarter second, so a hand
    control press is undone.
 
+**On the Moon** (phase 211, not yet tried on the sky). PLANET LOCK works the
+same way when the Moon fills the frame: it holds a patch of the surface
+instead of a disc, and the log says `guiding on the surface itself`. With the
+Moon's profile loaded, the lock's rates also carry the Moon's own motion
+against the stars (about 0.4 "/s from here, worked out for this site every
+30 seconds), and if the surface drops out of sight, for a slip or while a 4K
+recording catches up, it keeps those rates for 45 seconds before handing
+tracking back, instead of 8. Starting a Moon recording without the lock puts
+up a reminder. `rig.ini`: `MoonLockMotion` (1; 0 for a fixed point),
+`MoonLostGraceSec` (45). The hand control tracks at the sidereal rate on its
+own: on 2026-12-19 it ran 23' off the Moon in 23 minutes with nothing else
+driving it.
+
 **Where ALIGN says a planet is** (fixed 2026-12-19, not yet tested on
 the mount). The planets and the Moon in the ALIGN list come from the same
 ephemeris as the sky map's GoTo, so ALIGN on a planet the GoTo just
@@ -1127,6 +1140,29 @@ the planets' pull on each other (Simon et al. 1994): every planet is
 within about a minute of arc of where it really is, where the older mean
 elements had Uranus a whole degree off and Neptune 0.6. So ALIGN on any
 planet the camera has centred, Uranus included.
+
+**The Moon map as the reference** (phase 216, not yet tried on the sky). With
+the Moon's profile loaded and the surface filling the frame, every 15 seconds
+a frame is matched against tonight's Moon drawn from the map's picture (the
+LRO WAC mosaic), in the background. The log says where the frame is
+(`[MOONMAP] frame matched: lat .. lon .., camera up at .. deg`) and how far
+the mount's own idea of where it points is off. A match is used only when the
+next one agrees with it. Then:
+
+- A recording's place on the Moon map is where the picture says, with the
+  camera's angle, so the map draws the frame's rectangle instead of a circle,
+  and the observation record says `moon_pointing_source = image`.
+- **Hold.** GoTo a feature (`Moon - Copernicus`), press PLANET LOCK, and once
+  the picture is matched the lock moves its aim, 25 pixels a second, until
+  the feature is in the middle. GoTo the Moon itself and it holds wherever
+  PLANET LOCK first locked. If the scope slips, or the lock finds the surface
+  again somewhere else, the next matches bring it back
+  (`[MOONMAP] Copernicus is .. px from the middle: moving the aim`).
+- Near the terminator the map has no shadows, so fewer frames match there;
+  the bench found no wrong matches accepted, only fewer answers.
+
+`rig.ini`: `MoonAnchor` (1; 0 off), `MoonAnchorEverySec` (15),
+`MoonAnchorAgreeArcsec` (30), `MoonHoldTolPx` (25), `MoonHoldRampPxPerSec` (25).
 
 **Every ALIGN is a point** (since 2026-12-19, not yet tested on the
 mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in
@@ -1198,6 +1234,90 @@ calibration there fails in the gears' slack (`[RELOCK] waiting: the planet's
 altitude rate is ...` in the log). The hand control keeps tracking meanwhile,
 and the wait uses up no try. High up this can be half an hour after the
 meridian. Not yet sky tested (clear-night item 95).
+
+**When the altitude motor falls behind** (phase 218.0, since 2026-12-20,
+not yet sky tested, clear-night item 166). At 03:40 that morning Jupiter
+was locked at 1 to 2" when the altitude motor itself stopped keeping up:
+the app asked for about 7.5 "/s and the mount's own altitude reading
+slowed to 3.6 "/s. The lock barely raised its command and gave up 51
+seconds later, and threw its calibration away. Now the lock reads the
+mount's altitude every 2 seconds while it drives, and compares it with
+what it asked for:
+
+- When the motor is more than 1 "/s behind on two readings in a row, the
+  lock adds the shortfall to the altitude command, up to the axis's own
+  rate (never more than double speed) and 8 "/s at most, and lets the
+  image correction use that much more room too (`[GUIDE] alt catch-up: the
+  motor reads ...` in the log). The moment the motor runs ahead, most of
+  the push is taken off, so the planet is not carried past.
+- This is not the tube lag above: there the motor turns as asked and the
+  tube hangs behind it, and pushing harder makes it worse. The lock tells
+  the two apart by the mount's reading, so a lagging tube is steered
+  exactly as before.
+- While that push is still building, the "corrections were making it
+  worse" check waits for it, for 40 seconds at most and never with the
+  planet near the edge of the frame.
+- If the lock is lost anyway, it says `the altitude motor fell behind its
+  command ... calibration kept`. The calibration was not what went wrong,
+  so it is kept, and two seconds later the lock takes the axes back and
+  centres the planet with no calibration moves, so it does this even
+  while a run records (`[RELOCK] ... the lock resumes on the kept
+  calibration`). If that cannot start (the planet has left the frame),
+  the wait above follows.
+- The lock's learned rate now moves into its base rate after a minute of
+  ordinary seeing, judged on the error smoothed over 10 seconds. That
+  night the raw error never stayed under 2" for a minute, so 2.3 "/s of the
+  model's error stayed in the slow-acting part of the correction and left
+  0.3 "/s of room when altitude fell behind.
+- Each `[GUIDE]` line now ends with `alt motor N "/s`, the mount's own
+  altitude rate.
+- `rig.ini` `[Rig] LockAltCatchup=0` turns it off.
+
+**Loading the altitude gears before setup** (phase 218.0). Before the
+setup measurement, the lock now gives the altitude axis a short push the
+way it is turning (10 "/s more for 1.5 seconds, `LockAltPreloadMs`), so the
+gear teeth are already in contact on the driving side (`[CAL] altitude
+gears loaded upward` in the log). That night setup failed twice with "the
+altitude axis kept moving long after the motor stopped" until about 20
+up-jogs had loaded the gears. Where the altitude rate changes sign within
+the next minute, there is no push (`[CAL] no altitude preload`). A
+second, optional help at the meridian is off until the scope says how
+much slack the gears have: with `rig.ini` `LockAltSlackTakeUpAs` set (20
+to start), when the sky model says the altitude axis reverses during a
+lock, the motor is driven that many arcseconds the new way at 30 "/s at
+once, across the slack, instead of creeping across it (`[GUIDE] altitude
+slack taken up the new way`). On a mount with no slack the push carries
+the planet that far off and the lock pulls it back, which is why it is off
+by default (clear-night item 167).
+
+**A jog during setup** (phase 218.0). Pressing the arrows while PLANET
+LOCK measures used to fail it ("azimuth measurement failed or aborted")
+and end the auto-acquire. Now the measurement pauses, and when the jog
+ends tracking goes back to the hand control for a moment and the
+measurement starts again from the beginning (`[CAL] paused by a jog` and
+`[CAL] the jog ended: measuring again`). Three pauses in one acquisition
+are allowed; a fourth jog fails it as before. A jog at speed 9 while the
+lock holds the planet puts a warning on the bar once per lock: a fast jog
+can slip the clutch, and the mount's count then no longer says where the
+tube points (the GoTos after the 2026-12-20 loss missed by 1.7 degrees).
+
+**A search that finds nothing in a small frame** (phase 218.0). When
+PLANET LOCK searches in a frame smaller than the sensor and finds nothing
+for 10 seconds, the full sensor opens (`[ACQ] Search: nothing in the WxH
+frame for 10 s - opening the full sensor`), once per search, never while
+recording or while LOCATE has the frame, and never when you changed the
+frame yourself during that search. Your frame comes back, centred on
+the planet, when the lock locks. Not yet sky tested (clear-night item
+168).
+
+**A pointing model whose points disagree** (phase 218.0). A model fitted
+through points that disagree corrects nothing: that night it held 10 points
+at an rms of 158.6' and the GoTos it aimed missed by 1.7 degrees. Over 10'
+rms (`PointingModelMaxRmsArcmin`) the model is now held back (`[POINT]
+model: held back` in the log), GoTos go where the hand control says, and
+your next ALIGN starts the model again from that one point, so all its
+points are measured in one frame; the old points are kept beside it as
+`data\pointing_model_<date>.csv`. Not yet sky tested (clear-night item 169).
 
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
@@ -1688,6 +1808,60 @@ drifting in and out as it swings around.
 > emulator. On the real camera the whole sensor previews at the rate
 > the loop runs. Crop for frame rate when you want frame rate, not
 > because the display cannot keep up.
+
+### The object panel (`Shift+I`): one fact at a time (phase 214.0)
+
+The object panel is the caption to the share view's picture: what the
+target is, how big and bright it is tonight, and how much of the frame it
+fills. Under those figures it shows **one fact at a time**, and a new one
+comes up each time the screens rotate (every 15 minutes, `ScreenRotateMinutes`),
+so someone who stays to watch keeps learning something new. No fact comes
+round again until every one has been shown, and pointing at a new target
+puts one of its facts up straight away.
+
+**Where the facts come from.** Two places, and a small label over each fact
+says which:
+
+- **FROM THE KNOWLEDGE BASE**: `object_knowledge.db`'s own words about the
+  target (its summary, how it was discovered, its mythology and how it is
+  imaged), a sentence or two at a time. Most planets have 10 to 13 of
+  these (Mercury only 4, because its summary is another article), the Moon
+  and the Sun 11; a named star has 2 or 3 on average, and many deep-sky
+  objects have none, only figures.
+- **FROM THIS TELESCOPE'S LOG**: what `telemetry.db` holds about your own
+  recordings of it: how many times and on how many nights, the first and
+  latest nights, how many frames and hours, how many are stacked and how many
+  are kept as golden. One recording is one SER, counted as the SER record
+  counts it, and darks, flats and bias frames are left out. The panel says
+  "this telescope", not your name. A target you have never recorded gets no
+  line rather than "0 times".
+
+**The local AI chooses and words them, and makes nothing up.** Three facts
+are kept ready ahead. When the screens rotate one of them goes up at once,
+and only then is the AI (the assistant's Ollama model on this PC) asked for
+the next: it is shown four facts, picks the one a passer-by would find most
+interesting and rewords it in one sentence. Before that sentence can reach
+the screen it is checked against the fact it came from: every number and
+every word that says something must be in the fact, in the fact's order,
+with the same "not"s. If it fails, the fact goes up in the knowledge base's
+own words, and the label then has no **WORDED BY THE LOCAL AI** on it. The
+same happens when the model is not running (it is left alone for 10
+minutes) and while you record.
+
+**It never gets in the way of a capture.** Nothing is asked of the model
+while a recording runs; starting one cancels a request already out, and the
+panel carries on with the knowledge base's words. The rest of the time the
+model gets 2 CPU threads (`FactThreads`) and the work runs at background
+priority. A rotation itself only swaps one line of text.
+
+**What changed.** The panel used to show the whole summary at once. 163 of
+the knowledge base's 701 summaries turned out to be another Wikipedia
+article that shares the name (a disambiguation page, or the French
+department Ain for the star Ain); those are no longer shown.
+
+Settings in `rig.ini` `[Rig]`: `FactWording=0` shows the knowledge base's
+words only, `FactModel` picks the model, `FactRotateMinutes` gives the facts
+their own interval. Logged as `[FACTS]`.
 
 ### Reading the histogram (v1.2.7)
 
@@ -2326,6 +2500,34 @@ figure scatters widely. To check it:
 3. Count the steps until the image first changes: that is the slack.
 4. Set `FocuserBacklashSteps` in rig.ini a little above it, and leave the
    EAF's own backlash at 0, which the app already does while connected.
+
+**When REFINE's probes find no peak (phase 198.6).** REFINE probes two
+focus zones either side of where the focuser is. If the sharpness keeps
+rising toward one side with no peak, as it did on Jupiter at 1:37 AM on
+20 December (focus was 5,110 steps in), REFINE no longer gives up. When
+the rise is steady and clear of the seeing's noise, it walks that way from
+the best probe in steps that double while the sharpness keeps rising (one
+zone, two, four, up to sixteen), and once a step reads no better it has
+the peak between two points and narrows it with short passes, then checks
+the new position against where it began and goes back if it is worse. It
+also remembers tonight: the newest autofocus result or hand correction for
+this target, filter and optical train since the evening began, moved for
+the temperature when the temperature model is confident (widened when it
+is not). When REFINE starts far from that, with no clear slope, it looks
+there first. The picture always wins: a peak near the start, or a slope
+the other way, beats the memory. It walks at most `AutofocusWalkSteps`
+steps (8,000, about 1.4 turns; 0 turns walking off) and never during the
+in-run keeper's small checks. The log's `[REFINE] slope:`, `walking`,
+`walk`, `fine` and `baseline` lines say each step and why.
+
+**Your hand corrections teach it.** After every autofocus, the app watches
+the focuser for 15 minutes. Each place you set it by hand and leave it for
+five seconds is written to the focus history and the database at once (a
+`[FOCUSHIST] hand correction` line), marked with the run it corrects and
+what that run decided, and counted as a touch-up (200 steps or less) or a
+hunt (more). The next REFINE uses it as tonight's baseline straight away,
+and the temperature model weighs it as a touch-up or a hunt, as it always
+has. Not yet sky tested (clear-night items 161 and 162).
 
 **Focus from far: when the planet is a blur.** Hold `Shift` and click
 **AUTO FOCUS**. For a planet the focuser is a long way from, hundreds or
@@ -4290,7 +4492,7 @@ are drawn rather than made of controls.
 - `panel.planet_lock` **PLANET LOCK**: the app drives the mount's axes itself to hold the planet centred. More: TELESCOPE
 - `panel.goto_target` **TGT**: a target name, such as Jupiter, or coordinates, for GOTO. More: TELESCOPE
 - `panel.goto` **GOTO**: slews to the target typed beside it. More: TELESCOPE
-- `panel.solve_sync` **POINT SOLVE, SYNC**: plate-solves the current frame with ASTAP and adds a point to the pointing model. More: TELESCOPE
+- `panel.solve_sync` **POINT SOLVE, SYNC**: takes one long frame on the full sensor, puts your settings back, plate-solves it with ASTAP, syncs the mount and adds a point to the pointing model. More: TELESCOPE
 - `panel.profile` **Target**: the profile for the target. Picking an object on the sky map or in GoTo loads its profile. More: Profiles
 - `panel.profile_load` **LOAD**: loads the chosen profile into the boxes. More: Profiles
 - `panel.profile_save` **SAVE**: saves the current settings into the chosen profile. More: Profiles
@@ -4800,6 +5002,10 @@ written as found.
 | `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
 | `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |
 | `QuickStackPercent` | Phase 183.2b: the share of frames PLAY's QUICK STACK keeps, 1 to 100. Default 25. |
+| `FactWording` | Phase 214.0: `1` (default) lets the local AI choose and word the object panel's next fact, checked against its source; `0` shows the knowledge base's words only. |
+| `FactModel` | Phase 214.0: the Ollama model that words them. Default `llama3.2:3b`, the assistant's. |
+| `FactThreads` | Phase 214.0: the CPU threads the model may use for them, 1 to 16. Default 2. |
+| `FactRotateMinutes` | Phase 214.0: `0` (default) changes the object panel's fact with the screen rotation (every 15 minutes if `ScreenRotateMinutes=0`); a number changes it on its own timer. |
 | `NightVision` | `1` restores night vision at launch. |
 | `AdvisoryEnabled` | `1` turns on occasional AI advice (`W`). |
 | `AdvisoryIntervalS` | Seconds between advice checks; 30-3600, default 180. |

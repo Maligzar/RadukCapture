@@ -25,9 +25,11 @@
 // nights without the app. Pure: the caller writes the line.
 // ============================================================
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -103,8 +105,26 @@ struct Followup {
     int64_t sweepUnix = 0;
     int sweepResult = 0;
     std::vector<Rest> rests;      // each position the focuser came to rest at, by hand
-    std::string endedBy;          // "window" | "autofocus" | "app closing"
+    std::string endedBy;          // "window" | "autofocus" | "app closing" | "open" (198.6: still watching)
+    // Phase 198.6: what the run was and what it decided, so a hand move after
+    // it reads as a correction OF that run ("refine" that "refused", ...).
+    std::string runKind, runDecision;
 };
+
+// Phase 198.6: a hand move after an autofocus is the owner's correction of
+// it. How far the hand went (the move, or any rest on the way) says how it
+// is trusted, by the temperature model's own rule (FocusTempModel.h
+// Minimums::touchSteps, phase 174.11): up to this many steps a touch-up,
+// believed closely; beyond it a hunt, kept but believed far less.
+inline constexpr int kCorrectionTouchSteps = 200;
+
+// "none" | "touch" | "search".
+inline const char* CorrectionKind(const Followup& f) {
+    if (f.rests.empty() || f.rests.back().pos == f.sweepResult) return "none";
+    int reach = 0;
+    for (const Rest& r : f.rests) reach = (std::max)(reach, std::abs(r.pos - f.sweepResult));
+    return reach > kCorrectionTouchSteps ? "search" : "touch";
+}
 
 // ── JSON, by hand (no dependency; the format is small and fixed) ──────
 
@@ -194,7 +214,11 @@ inline std::string FollowupJson(const Followup& f) {
            ",\"sweep_unix\":" + std::to_string(f.sweepUnix) + ",\"sweep_result\":" + std::to_string(f.sweepResult) +
            ",\"rests\":" + r + ",\"settled\":" + std::to_string(settled) +
            ",\"moved_from_result\":" + std::to_string(settled - f.sweepResult) +
-           ",\"ended_by\":" + Str(f.endedBy) + "}";
+           ",\"ended_by\":" + Str(f.endedBy) +
+           // Phase 198.6: the run it corrects, and what kind of correction.
+           (f.runKind.empty() ? std::string() : ",\"run_kind\":" + Str(f.runKind)) +
+           (f.runDecision.empty() ? std::string() : ",\"run_decision\":" + Str(f.runDecision)) +
+           ",\"correction\":" + Str(CorrectionKind(f)) + "}";
 }
 
 // ── The followup: what the owner did with the focuser after a sweep ──
@@ -209,11 +233,27 @@ public:
     static constexpr int64_t kWindowSec = 15 * 60;
     static constexpr int64_t kRestSec = 5;
 
-    void SweepEnded(const std::string& id, int64_t unixSec, int result) {
+    void SweepEnded(const std::string& id, int64_t unixSec, int result,
+                    const std::string& runKind = {}, const std::string& runDecision = {}) {
         m_open = true;
         m_f = Followup{};
         m_f.sweepId = id; m_f.sweepUnix = unixSec; m_f.sweepResult = result;
+        m_f.runKind = runKind; m_f.runDecision = runDecision;
         m_lastPos = result; m_lastMoveUnix = unixSec; m_restRecorded = true;
+        m_newRest = false;
+    }
+
+    // Phase 198.6: true once after each new hand rest, so the app can write
+    // the correction as it stands within seconds (the whole followup still
+    // closes after kWindowSec, or when a new autofocus starts).
+    bool TakeNewRest() { const bool r = m_newRest; m_newRest = false; return r; }
+    // Phase 198.6: the followup still open, as it stands ("open"), so the
+    // next REFINE can use a correction made minutes ago. False when none.
+    bool Peek(Followup& out) const {
+        if (!m_open) return false;
+        out = m_f;
+        out.endedBy = "open";
+        return true;
     }
 
     // Returns true and fills `out` when a followup is complete.
@@ -224,6 +264,7 @@ public:
         else if (!m_restRecorded && unixSec - m_lastMoveUnix >= kRestSec) {
             m_f.rests.push_back({unixSec, pos, sharpnessPct});
             m_restRecorded = true;
+            m_newRest = true;
         } else if (m_restRecorded && !m_f.rests.empty() && m_f.rests.back().pos == pos &&
                    std::isfinite(sharpnessPct)) {
             // While it rests, keep the best reading there: the first one can
@@ -249,6 +290,7 @@ private:
     int m_lastPos = 0;
     int64_t m_lastMoveUnix = 0;
     bool m_restRecorded = true;
+    bool m_newRest = false;
 };
 
 } // namespace raduk::core::focushist

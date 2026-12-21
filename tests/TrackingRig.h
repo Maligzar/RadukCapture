@@ -31,6 +31,16 @@ struct Rig {
     MountEmulator m;
     CentroidTracker t;
     double pRA = 0, pDec = 0;            // the planet, fixed on the sky
+    // Phase 211 (tests/tracking_moon.cpp): a target with its own motion,
+    // "/s of RA and of Dec from when Start() was called. 0 for a planet.
+    double raRateAs = 0, decRateAs = 0;
+    clk::time_point t0 = clk::now();
+    std::atomic<bool> blind{false};      // true: the camera sees nothing
+    void Now(double& ra, double& dec) const {
+        const double s = std::chrono::duration<double>(clk::now() - t0).count();
+        ra  = pRA + raRateAs * s / 3600.0 / 15.0;
+        dec = pDec + decRateAs * s / 3600.0;
+    }
     std::atomic<bool> feed{true};
     std::atomic<float> ex{0}, ey{0};     // last error from centre, px
     std::atomic<bool> inFrame{false};
@@ -42,7 +52,9 @@ struct Rig {
     bool Pixel(float& x, float& y) {
         double aM = 0, zM = 0, aP = 0, zP = 0;
         if (!m.GetAltAz(aM, zM)) return false;
-        RADecToAltAzNow(pRA, pDec, aP, zP);
+        double ra = 0, dec = 0;
+        Now(ra, dec);
+        RADecToAltAzNow(ra, dec, aP, zP);
         const double scale = RigConfig::Get().plateScaleArcsecPx;
         const double dx = ShortestTurnDeg(zM, zP) * std::cos(aM * 0.0174533) * 3600.0 / scale;
         const double dy = -(aP - aM) * 3600.0 / scale;
@@ -50,10 +62,11 @@ struct Rig {
         return x > 0 && x < W && y > 0 && y < H;
     }
     void Start() {
+        t0 = clk::now();
         feeder = std::thread([this] {
             while (feed.load()) {
                 float x, y;
-                const bool ok = Pixel(x, y);
+                const bool ok = Pixel(x, y) && !blind.load();
                 inFrame.store(ok);
                 if (ok) { t.SubmitCentroid(x, y, W, H); ex.store(x - W * 0.5f); ey.store(y - H * 0.5f); }
                 else t.SubmitCentroidLost();

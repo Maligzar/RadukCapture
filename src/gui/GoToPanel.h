@@ -38,6 +38,7 @@
 #include "../sky/ASTAPSolver.h"
 #include "../sky/PlateScaleCheck.h"
 #include "../sky/PushTo.h"
+#include "../sky/SolveFrame.h"   // phase 209.0
 #include "../sky/MosaicPlan.h"
 #include "../sky/MosaicRunner.h"
 #include "../core/SatDesk.h"
@@ -478,6 +479,15 @@ public:
     // Used by APEX remote commands and sky map auto-GoTo.
     // 2026-11-15: main.cpp sends a lunar feature to the Moon's profile.
     bool TargetIsLunarFeature(const std::string& name) const { return IsLunarFeature(name); }
+    // Phase 216: where a lunar feature is, for the Moon anchor's hold.
+    bool LunarFeaturePlace(const std::string& name, double& latDeg, double& lonDeg) const {
+        for (const auto& o : m_catalog.Objects())
+            if (o.name == name && o.isLunarFeature()) {
+                latDeg = o.lunarLatDeg; lonDeg = o.lunarLonDeg;
+                return true;
+            }
+        return false;
+    }
 
     void RequestGoToByName(const std::string& name) {
         RefreshSky();
@@ -604,7 +614,7 @@ public:
     // the sky-map-click GoTo flow relies on m_onGoToComplete to arm the
     // post-slew acquisition sequence, and the panel is hidden by default.
     // main.cpp calls this every readout tick when the panel is not visible.
-    void TickSlewStatus() { UpdateSlewStatus(); SatTick(); }
+    void TickSlewStatus() { UpdateSlewStatus(); SatTick(); DeliverSolveOutcomes(); }
 
     // ── Phase 116: satellite passes ────────────────────────────
     raduk::core::SatDesk& Satellites() { return m_sat; }
@@ -644,6 +654,7 @@ public:
         UpdateSlewStatus();
         SatTick();
         UpdateAlignmentState();
+        DeliverSolveOutcomes();
 
         // Apply any sync results posted from the solver worker thread
         // All Win32 UI calls must happen here on the main thread
@@ -1108,6 +1119,59 @@ public:
     // running) and reports each one through SetStatus, so a second
     // entry point needs no checks of its own.
     void PlateSolveAndSync() { DoPlateSolveAndSync(); }
+
+    // Phase 209.0. That was true of the checks and false of the frame:
+    // the frame came from SubmitFrame, which main.cpp calls only while
+    // this window is open, so a press with it closed solved whatever
+    // was left from the last time it was open -- on 2026-12-19 a
+    // 640x480 frame from seven minutes before, taken mid-slew. Main
+    // now hands over its own copy of the newest frame on every solve.
+    //
+    // The provider runs on the UI thread, at the press. It fills an
+    // 8-bit mono copy of the newest frame (SolveFrame.h's ToMono8),
+    // its size, when it was taken on the GetTickCount64 clock, and
+    // the exposure, and returns false if there is no frame at all.
+    using FrameProvider = std::function<bool(std::vector<uint8_t>& mono8,
+                                             uint32_t& w, uint32_t& h,
+                                             uint64_t& takenMs, double& exposureMs)>;
+    void SetFrameProvider(FrameProvider fn) { m_frameProvider = std::move(fn); }
+
+    // Every solve's answer, on the UI thread: Started at the press,
+    // then Solved or Failed. Main shows it on the notification bar and
+    // logs it, so the answer is seen with this window closed too.
+    enum class SolveOutcome { Started, Refused, Solved, Failed };
+    using SolveOutcomeFn = std::function<void(SolveOutcome, const std::string&)>;
+    void SetSolveOutcomeCallback(SolveOutcomeFn fn) { m_onSolveOutcome = std::move(fn); }
+
+    // A GoTo has been sent and has not arrived.
+    bool GoToInFlight() const { return m_lastSlewing; }
+    bool SolveRunning() const { return m_solver.IsSolving(); }
+
+    // Phase 209.1: POINT SOLVE's own long frame. When set, SOLVE TO ALIGN
+    // and POINT SOLVE ask main to take that frame (SolveShotController)
+    // instead of solving the live one; main returns false when it is off
+    // (rig.ini SolveExposureMs=0) and the live frame is solved as before.
+    // Main hands the frame back through PlateSolveAndSyncWith.
+    void SetSolveShotRequest(std::function<bool()> fn) { m_solveShotRequest = std::move(fn); }
+
+    // The solve frame main took, already one byte per pixel; the camera is
+    // back on the operator's settings by now. Same solve and sync as the
+    // button, same answers.
+    void PlateSolveAndSyncWith(std::vector<uint8_t>&& mono8, uint32_t w, uint32_t h, double exposureMs) {
+        if (m_solver.IsSolving()) { SayRefused("a solve is already running"); return; }
+        if (!m_solver.IsAvailable()) {
+            SayRefused("ASTAP not found. Install it from hnsky.org/astap.htm");
+            return;
+        }
+        if (mono8.size() != (size_t)w * h || w == 0 || h == 0) { SayRefused("the solve frame was empty"); return; }
+        m_lastFrameData.swap(mono8);
+        m_lastFrameW = w;
+        m_lastFrameH = h;
+        m_solveExposureMs = exposureMs;
+        m_solveFrameAgeMs = 0;
+        SayStarted();
+        RunSolveAndSync();
+    }
 
     void SetAutoSolveCallback(
         std::function<void(bool, const std::string&, double, const std::string&)> cb) {
@@ -3449,6 +3513,7 @@ private:
             break;
         case raduk::core::SlewWatch::State::TimedOut:
             m_lastSlewing = false;
+            m_slewEndedMs = GetTickCount64();
             m_mount->CancelGoTo();
             m_mount->StopSlew(0);
             m_mount->StopSlew(1);
@@ -3459,6 +3524,7 @@ private:
             break;
         default:   // arrived
             m_lastSlewing = false;
+            m_slewEndedMs = GetTickCount64();   // phase 209.0: settle before a solve
             m_slewWatch.Cancel();
             SetWindowTextW(m_lblStatus, L"SLEW COMPLETE — consider plate solving");
             if (m_onGoToComplete) m_onGoToComplete(m_currentTarget);
@@ -3712,36 +3778,110 @@ private:
     // month. Five per cent is the pessimistic end of that.
     static constexpr double LUNAR_RATE_RESIDUAL = 0.05;
 
+    // ── Phase 209.0: the frame a solve uses, and its answer ─────
+    //
+    // UI thread. Refreshes m_lastFrameData from main's newest frame and
+    // checks it is fit to solve. With no provider (the bench, or a
+    // build that never set one) it keeps the old behaviour: whatever
+    // SubmitFrame left.
+    bool RefreshSolveFrame(std::string& why) {
+        m_solveExposureMs = 0.0;
+        m_solveFrameAgeMs = 0;
+        if (!m_frameProvider) {
+            if (m_lastFrameData.empty()) { why = "no frame from the camera yet; start the camera and press it again"; return false; }
+            return true;
+        }
+        std::vector<uint8_t> mono;
+        uint32_t w = 0, h = 0;
+        uint64_t takenMs = 0;
+        double expMs = 0.0;
+        raduk::sky::SolveFrameState st;
+        st.haveFrame    = m_frameProvider(mono, w, h, takenMs, expMs) &&
+                          w > 0 && h > 0 && mono.size() == (size_t)w * h;
+        st.frameMs      = takenMs;
+        st.nowMs        = GetTickCount64();
+        st.exposureMs   = expMs;
+        st.goToInFlight = m_lastSlewing;
+        st.slewEndedMs  = m_slewEndedMs;
+        why = raduk::sky::SolveFrameRefusal(st);
+        if (!why.empty()) return false;
+        m_lastFrameData.swap(mono);
+        m_lastFrameW = w;
+        m_lastFrameH = h;
+        m_solveExposureMs = expMs;
+        m_solveFrameAgeMs = st.nowMs - takenMs;
+        return true;
+    }
+    void SayStarted() {
+        if (m_onSolveOutcome)
+            m_onSolveOutcome(SolveOutcome::Started,
+                raduk::sky::DescribeSolveStart(m_lastFrameW, m_lastFrameH,
+                                               m_solveFrameAgeMs, m_solveExposureMs));
+    }
+
+    // UI thread: say it now. Worker thread: queue it for the next Tick
+    // (or TickSlewStatus, which runs with this window closed).
+    void SayRefused(const std::string& why) {
+        const std::string line = "POINT SOLVE refused: " + why;
+        std::wstring w(line.begin(), line.end());
+        SetStatus(w.c_str());
+        if (m_onSolveOutcome) m_onSolveOutcome(SolveOutcome::Refused, line);
+    }
+    void QueueSolveOutcome(SolveOutcome o, const std::string& line) {
+        std::lock_guard<std::mutex> lk(m_solveOutcomeMx);
+        m_solveOutcomes.emplace_back(o, line);
+    }
+    void DeliverSolveOutcomes() {
+        std::vector<std::pair<SolveOutcome, std::string>> todo;
+        {
+            std::lock_guard<std::mutex> lk(m_solveOutcomeMx);
+            todo.swap(m_solveOutcomes);
+        }
+        for (auto& [o, line] : todo) {
+            raduk::core::ProbeW("[STATUS]", std::wstring(line.begin(), line.end()).c_str());
+            if (m_onSolveOutcome) m_onSolveOutcome(o, line);
+        }
+    }
+
+    // A manual solve searches wide. AutoSolveOnLock narrows the radius
+    // to one degree and nothing ever widened it again, so after one
+    // auto-solve a press with the mount a few degrees out could not
+    // succeed. 30 is what it was before any auto-solve.
+    static constexpr float kManualSearchRadiusDeg = 30.0f;
+
     void DoPlateSolve() {
-        if (m_lastFrameData.empty()) {
-            SetStatus(L"No frame available — wait for camera");
-            return;
-        }
-        if (!m_solver.IsAvailable()) {
-            SetStatus(L"ASTAP not found. Install from hnsky.org/astap.htm");
-            return;
-        }
+        // The frame first, then ASTAP: the frame check is the part that
+        // can be seen working on a machine with no ASTAP (the emulator).
         if (m_solver.IsSolving()) {
-            SetStatus(L"Solve already in progress...");
+            SayRefused("a solve is already running");
             return;
         }
+        std::string why;
+        if (!RefreshSolveFrame(why)) { SayRefused(why); return; }
+        if (!m_solver.IsAvailable()) {
+            SayRefused("ASTAP not found. Install it from hnsky.org/astap.htm");
+            return;
+        }
+        SayStarted();
 
         // Hint solver with current mount position
+        m_solver.SetSearchRadius(kManualSearchRadiusDeg);
         if (m_mount && m_mount->IsConnected()) {
             double ra, dec;
             if (m_mount->GetRADec(ra, dec))
                 m_solver.SetHint(ra, dec);
         }
 
-        SetStatus(L"Plate solving... (may take 5-30s)");
+        SetStatus(L"Plate solving...");
         printf("[GoToPanel] Starting plate solve\n");
 
         uint32_t fw = m_lastFrameW, fh = m_lastFrameH;
         auto* data = m_lastFrameData.data();
+        const double expMs = m_solveExposureMs;
 
         const int gen = WcsGen();
         m_solver.SolveAsync(data, fw, fh,
-            [this, fw, fh, gen](raduk::sky::SolveResult result) {
+            [this, fw, fh, gen, expMs](raduk::sky::SolveResult result) {
                 // Called from worker thread — post to main thread via message
                 if (result.solved) {
                     m_solvedRA  = result.ra;
@@ -3754,47 +3894,67 @@ private:
                     PostSolveStatus(msg);
                     PublishWcs(result, (int)fw, (int)fh, gen);
                     ReportPlateScale(result, fw);
+                    char line[160];
+                    snprintf(line, sizeof(line),
+                             "SOLVE: solved RA %.4fh Dec %+.4f, field %.3f deg (not synced)",
+                             result.ra, result.dec, result.fovW);
+                    QueueSolveOutcome(SolveOutcome::Solved, line);
                     printf("[GoToPanel] Plate solve OK: RA=%.4fh Dec=%.4f°\n",
                            result.ra, result.dec);
                 } else {
+                    const std::string line = raduk::sky::DescribeSolveFailure(result.error, expMs);
                     wchar_t msg[128];
                     MultiByteToWideChar(CP_UTF8, 0,
                         result.error.c_str(), -1, msg, 128);
                     PostSolveStatus(msg);
                     m_hasSolution = false;
+                    QueueSolveOutcome(SolveOutcome::Failed, line);
                 }
             });
     }
 
     void DoPlateSolveAndSync() {
         // Combined solve+sync for alignment — called from SOLVE TO ALIGN button
+        // and the control panel's POINT SOLVE -> SYNC.
         // Uses the same solve path but marks mount as PlateSynced after success
-        if (m_lastFrameData.empty()) {
-            SetStatus(L"No frame yet — wait for camera to stream");
-            return;
-        }
-        if (!m_solver.IsAvailable()) {
-            SetStatus(L"ASTAP not found — install from hnsky.org/astap.htm");
-            return;
-        }
-        if (m_solver.IsSolving()) {
-            SetStatus(L"Solve already running...");
-            return;
-        }
+        // Phase 209.1: its own long frame, when main takes one.
+        if (m_solveShotRequest && m_solveShotRequest()) return;
 
+        // The frame first, then ASTAP: the frame check is the part that
+        // can be seen working on a machine with no ASTAP (the emulator).
+        if (m_solver.IsSolving()) {
+            SayRefused("a solve is already running");
+            return;
+        }
+        std::string why;
+        if (!RefreshSolveFrame(why)) { SayRefused(why); return; }
+        if (!m_solver.IsAvailable()) {
+            SayRefused("ASTAP not found. Install it from hnsky.org/astap.htm");
+            return;
+        }
+        SayStarted();
+        RunSolveAndSync();
+    }
+
+    // The solve and sync themselves, on the frame now in m_lastFrameData.
+    void RunSolveAndSync() {
         // Use current mount position as hint if available
+        m_solver.SetSearchRadius(kManualSearchRadiusDeg);
         if (m_mount && m_mount->IsConnected()) {
             double ra, dec;
             if (m_mount->GetRADec(ra, dec))
                 m_solver.SetHint(ra, dec);
         }
 
-        SetStatus(L"Solving... (works great pointed at Jupiter, Saturn, or any bright star)");
+        // Phase 209.0: not "works great pointed at Jupiter, Saturn". A
+        // planet exposure shows almost no stars; it is the stars that solve.
+        SetStatus(L"Solving the live frame (needs stars: a second or more of exposure)...");
 
         const uint32_t sfw = m_lastFrameW, sfh = m_lastFrameH;
         const int sgen = WcsGen();
+        const double expMs = m_solveExposureMs;
         m_solver.SolveAsync(m_lastFrameData.data(), sfw, sfh,
-            [this, sfw, sfh, sgen](raduk::sky::SolveResult result) {
+            [this, sfw, sfh, sgen, expMs](raduk::sky::SolveResult result) {
                 // WORKER THREAD — only touch thread-safe state here.
                 // No Win32 UI calls (EnableWindow, SetWindowText etc).
                 // Tick() runs on main thread and applies pending UI changes.
@@ -3804,10 +3964,12 @@ private:
                     m_hasSolution = true;
 
                     // Sync mount — serial I/O is mutex-protected, thread-safe
+                    bool synced = false;
                     if (m_mount && m_mount->IsConnected()) {
                         if (!(m_syncOverride && m_syncOverride(result.ra, result.dec, "solve")))
                             m_mount->SyncRADec(result.ra, result.dec);
                         m_alignPoints++;
+                        synced = true;
                     }
 
                     // Signal main thread to update UI via Tick()
@@ -3820,13 +3982,21 @@ private:
                         L"ALIGNED via plate solve — RA=%.4fh Dec=%.4f° — GoTo enabled",
                         result.ra, result.dec);
                     PostSolveStatus(msg);
+                    char line[200];
+                    snprintf(line, sizeof(line),
+                             "POINT SOLVE: solved RA %.4fh Dec %+.4f, field %.3f deg; %s",
+                             result.ra, result.dec, result.fovW,
+                             synced ? "mount synced" : "no mount connected, nothing synced");
+                    QueueSolveOutcome(SolveOutcome::Solved, line);
                     printf("[GoToPanel] Alignment via plate solve OK\n");
                     if (m_onSync) m_onSync(result.ra, result.dec);
                 } else {
+                    const std::string line = raduk::sky::DescribeSolveFailure(result.error, expMs);
                     wchar_t msg[128];
                     MultiByteToWideChar(CP_UTF8, 0,
                         result.error.c_str(), -1, msg, 128);
                     PostSolveStatus(msg);
+                    QueueSolveOutcome(SolveOutcome::Failed, line);
                 }
             });
     }
@@ -4412,6 +4582,17 @@ private:
     double m_solvedRA    = 0.0;
     double m_solvedDec   = 0.0;
     std::atomic<bool> m_pendingSyncSuccess{false}; // set by solver thread, cleared by Tick()
+
+    // Phase 209.0: the live frame on request, and every solve's answer
+    // to main.cpp (start, success, failure) wherever it was pressed.
+    FrameProvider      m_frameProvider;
+    SolveOutcomeFn     m_onSolveOutcome;
+    std::mutex         m_solveOutcomeMx;
+    std::vector<std::pair<SolveOutcome, std::string>> m_solveOutcomes;  // worker -> UI
+    double             m_solveExposureMs = 0.0;   // exposure of the frame being solved
+    uint64_t           m_solveFrameAgeMs = 0;     // its age at the press
+    std::function<bool()> m_solveShotRequest;     // phase 209.1
+    uint64_t           m_slewEndedMs = 0;         // when the last GoTo arrived
 
     // Alignment state machine
     AlignState m_alignState = AlignState::Unknown;

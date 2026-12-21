@@ -273,6 +273,26 @@ jobs:
           }
           exit $rc
 
+      # Phase 209.0: POINT SOLVE with the GoTo window closed uses the live
+      # frame and answers on the log and the notification bar. A gate: it
+      # checks log lines only. CI has no ASTAP, so the solve is refused
+      # after the frame check, which is the part being proved.
+      - name: Point solve scenario
+        shell: pwsh
+        run: |
+          ./tests/run-scenarios.ps1 point-solve
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            $box = Get-ChildItem test_runs -Directory -Filter "point-solve_*" -ErrorAction SilentlyContinue |
+                   Sort-Object CreationTime | Select-Object -Last 1
+            if ($box) {
+              Get-Content (Join-Path $box.FullName "report.txt") -ErrorAction SilentlyContinue
+              Get-ChildItem $box.FullName -Recurse -Filter "raduk_log.txt" -ErrorAction SilentlyContinue |
+                Select-Object -First 1 | ForEach-Object { Get-Content $_.FullName -Tail 150 }
+            }
+          }
+          exit $rc
+
       # Phase 157.2: recordings written by the app's own writers, read back
       # by readers that share no code with them: astropy for FITS, and a
       # SER reader written from the specification. astropy comes from
