@@ -219,6 +219,8 @@ $Tests = @(
     @{ Name = "tracking_transit"; Sources = @() }   # phase 175.0: a lock held through the meridian
     @{ Name = "tracking_alt_lag"; Sources = @() }   # phase 218.0: the real lock with a slow altitude motor
     @{ Name = "tracking_moon"; Sources = @() }      # phase 211: the Moon's motion in the lock's rates
+    @{ Name = "moon_register"; Sources = @() }      # phase 216: where on the Moon a frame is
+    @{ Name = "moon_anchor"; Sources = @() }        # phase 216: trust, the hold's aim, measured footprints
     @{ Name = "geometry_reuse"; Sources = @() }
     @{ Name = "rate_fold"; Sources = @() }
     @{ Name = "ae_rebalance"; Sources = @() }
