@@ -451,7 +451,18 @@ void FrameAnalyzer::Run() {
         // so calibration, centring and the lock work unchanged: they now
         // hold the surface where it was when the search began.
         {
-            const bool filled = FrameIsFilled(buf.data(), (int)w, (int)h, bd, 8);
+            // Phase 211: a surface already held stays held while a quarter
+            // of the edge is over a fifth of the peak; to start one it must
+            // be over a third (FrameIsFilled). On smooth maria a bright
+            // crater sets the peak and the edge falls under the entry line
+            // on some frames: each of those threw the reference away, and
+            // the lock quietly moved to a new patch. A disc inside the
+            // frame has an edge of sky, under both lines, so it is released
+            // on its first frame as before.
+            const bool held = m_surface.HasReference() &&
+                              w == m_surfaceW && h == m_surfaceH;
+            const bool filled = FrameIsFilled(buf.data(), (int)w, (int)h, bd, 8) ||
+                                (held && FrameIsFilled(buf.data(), (int)w, (int)h, bd, 8, 5));
             if (!filled || w != m_surfaceW || h != m_surfaceH) {
                 if (m_surface.HasReference()) m_surface.Reset();
                 m_surfaceW = w; m_surfaceH = h;

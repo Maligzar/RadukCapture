@@ -261,6 +261,22 @@ public:
         m_pointingCorrector = std::move(f);
     }
     bool FeedForward() const          { return m_ffOn.load(); }
+    // Phase 211: the target's own motion against the stars, topocentric,
+    // in seconds of arc per second of RA (+ east) and of Dec (+ north),
+    // added to the sky model's rates (SkyRates.h MovingAxisRatesAt). main.cpp
+    // sets it for the Moon every half minute; off for everything fixed on
+    // the sky. Only acts with the feed-forward on.
+    void SetTargetMotion(bool on, double raRateAs, double decRateAs) {
+        m_tmRa.store(raRateAs); m_tmDec.store(decRateAs); m_tmOn.store(on);
+    }
+    bool TargetMotion() const         { return m_tmOn.load(); }
+    // Phase 211: how long a loss holds the tracking rates before tracking
+    // goes back to the hand control. 8 s for a planet (LOST_GRACE_MS). The
+    // Moon gets longer: its rates are modelled, and its lock is a patch of
+    // surface that a 4K recording's backlog or a slip can hide for longer
+    // without the scope going anywhere it cannot be found again.
+    void SetLostGraceMs(int ms)       { m_lostGraceMs.store(ms > 0 ? ms : LOST_GRACE_MS); }
+    int  LostGraceMs() const          { return m_lostGraceMs.load(); }
     // Phase 175.2: seconds the integral is held when the sky model's alt
     // rate changes sign (the gears take up their slack). Phase 175.3: above
     // this altitude the lock makes no image corrections (the zenith).
@@ -524,6 +540,10 @@ private:
     std::atomic<double>          m_ffLatDeg{0.0};
     float                        m_ffOffset[2] = { 0.0f, 0.0f };   // learned on top of the model, under m_mutex
     bool                         m_ffLogged = false;
+    std::atomic<bool>            m_tmOn{false};         // phase 211: the target's own motion
+    std::atomic<double>          m_tmRa{0.0}, m_tmDec{0.0};
+    bool                         m_tmLogged = false;
+    std::atomic<int>             m_lostGraceMs{LOST_GRACE_MS};
     std::atomic<float>           m_revHoldSec{3.0f};    // phase 175.2
     std::atomic<bool>            m_cuOn{true};          // phase 218.0
     std::atomic<float>           m_takeUpAs{0.0f};      // phase 218.0: off until the scope says how much slack (item 167)
