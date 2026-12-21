@@ -10,7 +10,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 66 |
+| Emulator-tested | 67 |
 | Written, untested | 29 |
 | Planned | 12 |
 
@@ -21,11 +21,12 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 197 | USB telemetry: what is plugged in, where, and whether it causes trouble | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-06 |
 | 182 | RUNS that know when to stop, started from GoTo | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-12 |
 | 144 | Jupiter's events put to work | Partly sky-proven | NEW | written 2; confirmed at the scope 2026-12-12 |
-| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 5; failed at the scope 2026-12-11 |
+| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 6; failed at the scope 2026-12-11 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Failed on the sky | NEW | gated 2; failed at the scope 2026-12-06 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 209 | POINT SOLVE: the live frame, and an answer you can see | Emulator-tested | NEW | gated 2 |
 | 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
 | 204 | Flights overhead: live aircraft near the site, named | Emulator-tested | NEW | gated 1 |

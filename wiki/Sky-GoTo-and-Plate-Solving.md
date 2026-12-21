@@ -51,8 +51,9 @@ install for GoTo itself (ASTAP has its own catalog requirement).
   first. Objects below the horizon are greyed out.
 - **GOTO** — slew to the selection.
 - **Manual RA/Dec** — enter coordinates directly.
-- **Plate Solve → Sync** — run ASTAP on the current frame, compute actual
-  pointing, sync the mount.
+- **Plate Solve → Sync** — run ASTAP on the newest camera frame, compute
+  actual pointing, sync the mount. The control panel's **POINT SOLVE** runs
+  the same solve with this window closed (phase 209.0).
 - Public entry point `RequestGoTo(ra, dec, name)`, used by the sky map.
 
 **Hidden by default.** That is deliberate: an always-visible GoTo panel is
@@ -135,6 +136,35 @@ ASTAP is a free, fast, local plate solver. The wrapper:
 ASTAP must be installed at one of the default paths or a configured one,
 and its star catalog (H18 or D80) must be downloaded. Absent, solve
 requests fail with a clear message rather than hanging.
+
+**Which frame, and where the answer goes** (phase 209.0,
+[`src/sky/SolveFrame.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/SolveFrame.h)).
+Every manual solve takes the newest frame from the camera at the press,
+as one byte per pixel whatever the format. It is refused, with the reason,
+while a GoTo is in flight, in the second after one lands, when the newest
+frame is older than 3 s (or three exposures and a second), or when there is
+no frame. The start, the result and every refusal go to the notification
+bar and to the log as `[SOLVE]` lines, so the answer is seen with the GoTo
+window closed. Before this the control panel's button solved the GoTo
+window's copy, refreshed only while that window was open, and answered only
+in that window: two reports of solving "timing out" were ASTAP answering
+"Not enough stars" in half a second about a minutes-old frame.
+
+**It takes its own frame** (phase 209.1,
+[`src/app/SolveShotController.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/app/SolveShotController.h)).
+A planet exposure (a few milliseconds) shows almost no stars in this field
+of about 0.12 x 0.21 degrees, and stars are what ASTAP matches. So POINT
+SOLVE and SOLVE TO ALIGN put the camera on the full sensor, 8-bit, at
+`SolveExposureMs` (default 2000) and `SolveGain` (350), AE off, with
+guiding held (the mount keeps its last rates), wait out the frames already
+in flight, take the first full-sensor frame after that, and put the frame
+size, the crop's centre, the bit depth, the exposure, the gain and AE back
+**before** ASTAP starts. Every way out puts them back: a frame taken, no
+frame in time, the emergency stop, a camera refusing the full sensor. It
+is refused while recording, during AUTO FOCUS or RUN DARKS, while a GoTo
+slews, or while a solve runs. `SolveExposureMs=0` turns it off and the
+live frame is solved as it is. Not yet proven on the sky: clear-night
+item 148.
 
 Runs on its own thread with an atomic cancel flag — a solve takes seconds
 and must not block the render loop.

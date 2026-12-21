@@ -278,6 +278,16 @@ public:
         double planetDiscArcmin = 0.0;
         bool   havePlanetDisc   = false;
         bool   ringsIncluded    = false;   // Saturn: the two differ
+
+        // Phase 214.0: the fact up now (core/ObjectFacts.h). It takes the
+        // narrative's place: the summary, discovery notes, mythology and
+        // imaging notes come round one at a time, with the owner's own
+        // record of the target among them. Empty: no fact for this target,
+        // and no narrative is drawn either (the summaries that fail
+        // ObjectFacts' checks are the wrong Wikipedia article).
+        std::string fact;
+        int         factKind   = 0;        // 1 the knowledge base, 2 this telescope's log
+        bool        factWorded = false;    // the local AI's wording, checked against its source
     };
 
     bool Create(HWND parent, int x, int y, int w, int h) {
@@ -366,7 +376,16 @@ public:
 
     void SetContent(const Content& c) {
         const bool changed = (c.target != m_content.target);
+        // Phase 214.0: a new fact on the same target fades in on its own;
+        // the rest of the panel stays put.
+        const bool factChanged = !changed && c.fact != m_content.fact;
         m_content = c;
+        if (factChanged) {
+            m_factFadeStart = std::chrono::steady_clock::now();
+            m_factFading    = true;
+            if (m_hwnd && IsVisible())
+                SetTimer(m_hwnd, TIMER_FADE, Theme::Motion::FRAME_MS, nullptr);
+        }
         FillPlanetSize(m_content);
         if (changed) {
             m_fadeStart = std::chrono::steady_clock::now();
@@ -660,11 +679,16 @@ private:
             const double ms = std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - m_fadeStart).count();
             alpha = Theme::Motion::FadeIn(ms, FADE_MS);
-            if (alpha >= 1.0f) {
-                m_fading = false;
-                if (m_hwnd) KillTimer(m_hwnd, TIMER_FADE);
-            }
+            if (alpha >= 1.0f) m_fading = false;
         }
+        float factAlpha = alpha;
+        if (m_factFading) {
+            const double ms = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - m_factFadeStart).count();
+            factAlpha = (std::min)(alpha, Theme::Motion::FadeIn(ms, FADE_MS));
+            if (Theme::Motion::FadeIn(ms, FADE_MS) >= 1.0f) m_factFading = false;
+        }
+        if (!m_fading && !m_factFading && m_hwnd) KillTimer(m_hwnd, TIMER_FADE);
 
         m_rt->BeginDraw();
         m_rt->SetTransform(D2D1::Matrix3x2F::Translation(
@@ -883,70 +907,32 @@ private:
         const float yLeft  = y;
         const float yRight = (y < afterDiag) ? afterDiag : y;
 
-        // ── Narrative ──
+        // ── The fact up now (phase 214.0) ──
         //
-        // Drawn only when there is one. No heading over an empty box,
-        // no "no data available".
-        if (r.HasNarrative()) {
-            const float left = (float)m_h - yLeft - pad;
-            if (left > m_fontPx * 2.0f) {
-                // ── Two columns ──
-                //
-                // Not only to fit both paragraphs, though stacking
-                // them did push the mythology off a 1080p screen. A
-                // single column across 1920 pixels is about 110
-                // characters a line, which is half as wide again as
-                // anything comfortable to read; two columns bring it
-                // back to roughly seventy and use the width that the
-                // diagram does not.
-                //
-                // The second column takes the mythology, which is the
-                // part about people rather than photometry and the
-                // part an audience actually remembers.
-                const std::string& aside =
-                    !r.mythology.empty() ? r.mythology : r.discoveryNotes;
-                const float gut = m_fontPx * 1.4f;
-                const float cw2 = aside.empty() ? colW
-                                                : (colW - gut) * 0.5f;
-                const float rightH = (float)m_h - yRight - pad;
-
-                // Phase 103. This is what ran off the bottom of the
-                // window. Both columns were drawn at the full body
-                // size into whatever height happened to be left, and
-                // nothing clipped, so a long narrative carried on past
-                // the edge. Jupiter has the longest summary and a
-                // mythology beside it, so it had the most to spill.
-                //
-                // Both columns take the SAME fitted size, the smaller
-                // of the two each needs. Sizing them independently
-                // would put two different body sizes side by side,
-                // which reads as a mistake even when both fit.
-                const float fit =
-                    (std::min)(objectpanel::FitBodyPx(r.summary.size(),
-                                                      cw2, left, m_bodyPx),
-                               aside.empty()
-                                   ? m_bodyPx
-                                   : objectpanel::FitBodyPx(aside.size(),
-                                                 cw2, rightH, m_bodyPx));
-                if (aside.empty()) {
-                    // B1, closed 2026-11-12: one column, so it must not reach under
-                    // the diagram. Beside it (the derived lines' width)
-                    // or below it (full width), whichever fits larger.
-                    const auto solo = objectpanel::PlaceSoloColumn(
-                        r.summary.size(), derivedW, left, colW, rightH, m_bodyPx);
-                    if (solo.beside)
-                        Text(BodyAt(solo.px), W(r.summary), pad, yLeft, derivedW, left,
-                             fg, alpha * 0.92f);
-                    else if (rightH > m_fontPx * 2.0f)
-                        Text(BodyAt(solo.px), W(r.summary), pad, yRight, colW, rightH,
-                             fg, alpha * 0.92f);
-                } else {
-                    IDWriteTextFormat* bf = BodyAt(fit);
-                    Text(bf, W(r.summary), pad, yLeft, cw2, left,
-                         fg, alpha * 0.92f);
-                    Text(bf, W(aside), pad + cw2 + gut, yRight, cw2,
-                         rightH, ac, alpha * 0.85f);
-                }
+        // One fact at a time, changing with the screen rotation, in the
+        // place the narrative had. A small label says where it came from,
+        // which is a label and not decoration: a stranger is told whether
+        // they are reading the knowledge base or this telescope's own log,
+        // and when the local AI worded it. Beside the scale diagram or
+        // below it, whichever fits larger (B1's rule).
+        if (!m_content.fact.empty()) {
+            namespace T = Theme::Type;
+            std::string label = m_content.factKind == 2 ? "FROM THIS TELESCOPE'S LOG"
+                                                        : "FROM THE KNOWLEDGE BASE";
+            if (m_content.factWorded) label += "  \xC2\xB7  WORDED BY THE LOCAL AI";
+            const float labelH = T::Scaled(m_bodyPx, T::S_MICRO) * 1.6f;
+            const std::wstring wf = W(m_content.fact);
+            const float besideH = (float)m_h - yLeft - labelH - pad;
+            const float belowH  = (float)m_h - yRight - labelH - pad;
+            const auto solo = objectpanel::PlaceSoloColumn(
+                wf.size(), derivedW, besideH, colW, belowH, m_bodyPx);
+            const float fx = pad;
+            const float fy = solo.beside ? yLeft : yRight;
+            const float fw = solo.beside ? derivedW : colW;
+            const float fh = solo.beside ? besideH : belowH;
+            if (fh > m_fontPx * 1.5f) {
+                Text(m_fLabel, W(label), fx, fy, fw, labelH, dim, factAlpha);
+                Text(BodyAt(solo.px), wf, fx, fy + labelH, fw, fh, fg, factAlpha * 0.95f);
             }
         } else if (derived.empty() && !r.found) {
             // Nothing at all is known. Say that plainly rather than
@@ -954,6 +940,9 @@ private:
             Text(m_fBody, W("Not in the catalogue."), pad, yLeft, colW,
                  m_fontPx * 2.0f, dim, alpha);
         }
+        // Before 214.0 the whole narrative went here, in two columns
+        // (summary beside mythology or discovery notes, fitted by phase
+        // 103's FitBodyPx). Its text is now the facts above, one at a time.
 
         m_rt->PopAxisAlignedClip();
         m_rt->SetTransform(D2D1::Matrix3x2F::Identity());
@@ -1207,6 +1196,8 @@ private:
     bool  m_full = false;
     bool  m_wantFull = true;
     bool  m_fading = false;
+    bool  m_factFading = false;                       // 214.0: a new fact fading in
+    std::chrono::steady_clock::time_point m_factFadeStart{};
     IDWriteTextFormat*     m_fBodyFit   = nullptr;  // narrative, fitted
     float                  m_fBodyFitPx = 0.0f;
     std::chrono::steady_clock::time_point m_fadeStart{};
