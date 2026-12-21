@@ -2105,7 +2105,25 @@ private:
              ? (std::string("focus at ") + std::to_string((int)std::lround(fit.vertex)) + " +/- " +
                 std::to_string((int)std::lround(fit.sigma)) + " steps").c_str()
              : fit.why.c_str());
-        if (fit.ok && baseFar)
+        // And with tonight's baseline far away, a fit through probes that
+        // barely differ (best and worst within three of their combined
+        // errors) is the seeing, not a peak: the probes are on a flat wing.
+        double contrast = 0.0;
+        {
+            int hi = -1, lo = -1;
+            for (size_t i = 0; i < xs.size(); ++i) {
+                if (!(ws[i] > 0)) continue;
+                if (hi < 0 || ys[i] > ys[(size_t)hi]) hi = (int)i;
+                if (lo < 0 || ys[i] < ys[(size_t)lo]) lo = (int)i;
+            }
+            if (hi >= 0 && lo >= 0 && hi != lo)
+                contrast = (ys[(size_t)hi] - ys[(size_t)lo]) / std::sqrt(1.0 / ws[(size_t)hi] + 1.0 / ws[(size_t)lo]);
+        }
+        const bool flatProbes = baseFar && contrast < 3.0;
+        if (fit.ok && flatProbes)
+            Emit("[REFINE] the probes barely differ (best over worst %.1f combined errors) and tonight's baseline is far: "
+                 "the fit is the seeing, not a peak\n", contrast);
+        if (fit.ok && baseFar && !flatProbes && fit.sigma <= z.steps)
             Emit("[REFINE] the probes found focus near the start although tonight's baseline is %+d steps away: "
                  "the picture wins\n", tb.pos - m_startPosition);
 
@@ -2115,7 +2133,7 @@ private:
         // peak inside that bracket, instead of refusing.
         // A fit too uncertain to move on (its error past a zone) found no
         // peak either: the probes may be far out on a flat wing.
-        const bool noPeak = !fit.ok || fit.sigma > z.steps;
+        const bool noPeak = !fit.ok || fit.sigma > z.steps || flatProbes;
         if (noPeak && mayWalk && m_params.refineWalkSteps > 0) {
             const refine::SlopeRead sl = refine::ReadSlope(xs, ys, ws);
             Emit("[REFINE] slope: %s\n", sl.why.c_str());
