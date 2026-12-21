@@ -124,8 +124,20 @@ public:
     int    TermsUsed() const { return m_nTerms; }
     double Param(int i) const { return m_p[i]; }
     double RmsArcmin() const { return m_rms * 60.0; }
-    // Applied to GoTos and the crosshair: fitted, and not on probation.
-    bool   Active() const { return m_nTerms > 0 && m_confirmed; }
+    // Applied to GoTos and the crosshair: fitted, not on probation, and
+    // fitting its own points. Phase 218.0: on 2026-12-20 the model held 10
+    // points at an rms of 158.6' (2.6 deg): points measured either side of
+    // clutch slips (fast jogs) disagree, and a fit through them corrects
+    // nothing. Two GoTos it aimed missed Jupiter by 1.7 deg. Over
+    // kMaxRmsArcmin it is held back and GoTos go where the hand control
+    // says; the next ALIGN starts the model again from that one point
+    // (main.cpp), so its points are in one frame again.
+    // UNVERIFIED(item 169): GoTos with the model held back, then restarted by an ALIGN, land in the frame
+    static constexpr double kMaxRmsArcmin = 10.0;
+    void   SetMaxRmsArcmin(double a) { m_maxRmsArcmin = a > 0.0 ? a : kMaxRmsArcmin; }
+    double MaxRmsArcmin() const { return m_maxRmsArcmin; }
+    bool   HeldByRms() const { return m_nTerms > 0 && m_confirmed && RmsArcmin() > m_maxRmsArcmin; }
+    bool   Active() const { return m_nTerms > 0 && m_confirmed && RmsArcmin() <= m_maxRmsArcmin; }
     bool   Fitted() const { return m_nTerms > 0; }
 
     // ── Probation for points loaded from the file (2026-12-19) ──
@@ -394,6 +406,7 @@ private:
     std::array<double, NTERMS> m_p{};
     int    m_nTerms = 0;
     double m_rms = 0;   // degrees
+    double m_maxRmsArcmin = kMaxRmsArcmin;   // phase 218.0
     std::string m_limit;
     bool m_confirmed = true;      // points taken in this launch are
     bool m_checkPending = false;  // the first new point tests the loaded ones

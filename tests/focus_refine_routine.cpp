@@ -285,7 +285,10 @@ int main() {
     {
         // A curve whose wing still slopes 5,000 steps out (half width 1,500
         // steps), as tonight's probes did: 0.349 to 0.300 across 264 steps.
-        Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.waitSec = 400;
+        // A Lorentzian can fall at most about 10% across 264 steps from
+        // 5,110 out, where tonight's probes fell 16%; 3% seeing noise
+        // stands in for tonight's signal over the noise.
+        Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.waitSec = 400; c.noise = 0.03;
         const Run r = Refine(c);
         Check(r.done && r.Saw("slope: a steady slope toward lower positions"), "the five probes read as a steady slope inward",
               r.res.message.substr(0, 120));
@@ -296,7 +299,7 @@ int main() {
         Check(r.lo >= -8000 - 1600, "it never went past its 8,000-step limit (plus the take-up)", std::to_string(r.lo));
     }
     {
-        Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.walkSteps = 0;
+        Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.walkSteps = 0; c.noise = 0.03;
         const Run r = Refine(c);
         Check(r.done && !r.res.success && std::abs(r.end) <= 1 && !r.Saw("walking"),
               "AutofocusWalkSteps=0: it refuses and stays put, as before", r.res.message.substr(0, 120));
@@ -305,6 +308,7 @@ int main() {
         // A limit shorter than the gap: it walks to the limit, still rising,
         // keeps the better position and says focus lies further.
         Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.walkSteps = 2000; c.waitSec = 300;
+        c.noise = 0.02;   // calm seeing: this case tests the limit, not whether a slope is read
         const Run r = Refine(c);
         Check(r.done && r.res.success && r.end < -1000 && r.end >= -2000 && r.res.message.find("focus lies further") != std::string::npos,
               "a 2,000-step limit: it stops at the limit, better than the start, and says focus lies further",

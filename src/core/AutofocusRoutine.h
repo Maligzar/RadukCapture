@@ -1873,6 +1873,16 @@ private:
                 if (spacing <= z.steps || fit.sigma <= z.steps) break;
                 spacing = (std::max)(z.steps, spacing / 2);
             }
+            // A fit is believed only when it is pinned to a zone and, toward a
+            // baseline with no slope, the walk itself found something better
+            // than where it began: in a flat stretch a fit can find a "peak"
+            // in the seeing alone.
+            if (fit.ok && (fit.sigma > z.steps || (!slopeLed && !improved))) {
+                Emit("[REFINE] the fine passes' fit (%.0f +/- %.0f) is not believed: %s\n", fit.vertex, fit.sigma,
+                     fit.sigma > z.steps ? "too uncertain" : "nothing the walk measured beat where it began");
+                fit.ok = false;
+                fit.why = "the fine passes' fit was not believed";
+            }
             if (fit.ok) {
                 target = (std::max)(m_params.minStepBound, (std::min)(m_params.maxStepBound, (int)std::lround(fit.vertex)));
                 rec.fitPos = fit.vertex; rec.fitSigma = fit.sigma;
