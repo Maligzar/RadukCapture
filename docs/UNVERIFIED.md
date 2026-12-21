@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-78 constants across 50 checklist items.
+82 constants across 54 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -335,3 +335,27 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `#include <cmath>` |  | `src/core/PointingOffset.h` | a GoTo aimed by the last centred lock's offset lands the planet in the frame |
+
+## Item 166: PLANET LOCK rides through an altitude motor that lags
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `struct AltCatchupParams {` |  | `src/core/AltCatchup.h` | a lock held through a real altitude motor shortfall at the scope |
+
+## Item 167: The altitude slack taken up at the meridian
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `struct SlackTakeUp {` |  | `src/core/AltCatchup.h` | the slack take-up at a real meridian crossing on the alt-az mount |
+
+## Item 168: A search in a small frame opens the full sensor
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `struct SearchWiden {` |  | `src/core/AltCatchup.h` | a search in a small frame widens and finds the planet at the scope |
+
+## Item 169: A pointing model whose points disagree steps aside
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kMaxRmsArcmin` | `10.0` | `src/core/AltAzPointingModel.h` | GoTos with the model held back, then restarted by an ALIGN, land in the frame |

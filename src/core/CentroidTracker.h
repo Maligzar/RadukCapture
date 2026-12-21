@@ -176,6 +176,8 @@ public:
     static constexpr int   CAL_SAMPLES         = 4;     // centroids averaged per measurement
     static constexpr int   CAL_SETTLE_MS       = 700;   // post-pulse settle before measuring
     static constexpr int   CAL_PRELOAD_MS      = 1500;  // 2026-12-06: a slow axis takes up its slack first
+    static constexpr float ALT_TAKEUP_RATE_AS  = 30.0f; // phase 218.0: the slack take-up's speed
+    static constexpr int   CAL_MAX_PAUSES      = 3;     // phase 218.0: jogs that pause one acquisition's calibration
     static constexpr int   CAL_SETTLE_STEP_MS  = 2000;  // 2026-12-06: between samples while the planet arrives (about 2.3 s with the averaging)
     static constexpr int   CAL_LAG_MAX_MS      = 12000; // 2026-12-06: still moving after this: refused
     static constexpr int   CAL_STEP_TIMEOUT_MS = 8000;  // max wait for samples per step
@@ -263,6 +265,25 @@ public:
     // rate changes sign (the gears take up their slack). Phase 175.3: above
     // this altitude the lock makes no image corrections (the zenith).
     void SetReversalHoldSec(float s)  { m_revHoldSec.store(s > 0.0f ? s : 0.0f); }
+    // Phase 218.0 (AltCatchup.h): push altitude harder when its encoder
+    // falls behind the command (rig.ini LockAltCatchup, default on), and
+    // the slack taken up at the model's altitude reversal (rig.ini
+    // LockAltSlackTakeUpAs, 0 = off). Before a calibration the altitude
+    // gears are loaded in the direction the target needs (rig.ini
+    // LockAltPreloadMs, 0 = off).
+    void SetAltCatchup(bool on)         { m_cuOn.store(on); }
+    void SetAltSlackTakeUpAs(float a)   { m_takeUpAs.store(a > 0.0f ? (a < 120.0f ? a : 120.0f) : 0.0f); }
+    void SetAltPreloadMs(int ms)        { m_preloadMs.store(ms > 0 ? (ms < 5000 ? ms : 5000) : 0); }
+    bool AltCatchup() const             { return m_cuOn.load(); }
+    // Phase 218.0: the last abandon kept its calibration (the altitude
+    // motor fell behind; the calibration did not send it the wrong way).
+    bool LastAbortKeptCalibration() const { return m_abortKeptCal.load(); }
+    // Phase 218.0: how many times a jog paused this acquisition's calibration.
+    int  CalibrationPauses() const { return m_calPauses.load(); }
+    // Phase 218.0: after such an abandon, take the axes again and centre
+    // on the kept calibration, with no calibration moves (so it may run
+    // while a recording does). False, with why, when it cannot.
+    bool ResumeKeptLock(std::string& why);
     void SetZenithLockoutDeg(float d) { m_zenithDeg.store(d); }
     // Phase 175.1: how many times tracking has been handed back to the hand
     // control; the app watches the mount's RA/Dec after each one.
@@ -382,7 +403,7 @@ public:
     bool IsAppDriving() const { return m_appDriving.load(); }
 
     // ── Jog suspend ───────────────────────────────────────────
-    void SuspendCorrections() { m_suspended.store(true);  }
+    void SuspendCorrections() { m_suspendGen.fetch_add(1); m_suspended.store(true);  }
     void ResumeCorrections()  { m_suspended.store(false); }
 
     // ── Feed from main thread, ONCE PER NEW ANALYSIS RESULT ───
@@ -504,6 +525,15 @@ private:
     float                        m_ffOffset[2] = { 0.0f, 0.0f };   // learned on top of the model, under m_mutex
     bool                         m_ffLogged = false;
     std::atomic<float>           m_revHoldSec{3.0f};    // phase 175.2
+    std::atomic<bool>            m_cuOn{true};          // phase 218.0
+    std::atomic<float>           m_takeUpAs{0.0f};      // phase 218.0: off until the scope says how much slack (item 167)
+    std::atomic<int>             m_preloadMs{1500};     // phase 218.0
+    std::atomic<bool>            m_abortKeptCal{false}; // phase 218.0
+    std::atomic<bool>            m_calPaused{false};    // phase 218.0: a jog paused the calibration
+    std::atomic<int>             m_calPauses{0};        // phase 218.0: this acquisition's
+    std::atomic<unsigned>        m_calJogGen{0};        // phase 218.0: m_suspendGen when this calibration began
+    std::atomic<unsigned>        m_suspendGen{0};       // phase 218.0: bumped by every jog
+    std::atomic<bool>            m_resumeReset{false};  // phase 218.0: ResumeKeptLock asks Run to reset its watch
     std::atomic<float>           m_zenithDeg{87.0f};    // phase 175.3
     std::atomic<unsigned>        m_handBacks{0};        // phase 175.1    // the model against the calibration, once per calibration
     std::atomic<bool>            m_calSuccess{false};
@@ -538,8 +568,9 @@ private:
     std::string       m_abortMessage;   // guarded by m_mutex
 
     // Correction thread only: stop both axes, discard the calibration,
-    // drop back to Searching and end auto-acquire.
-    void _AbortGuiding(IMount* mount, const std::string& why);
+    // drop back to Searching and end auto-acquire. Phase 218.0: keepCal
+    // keeps the calibration and the rates (the altitude motor fell behind).
+    void _AbortGuiding(IMount* mount, const std::string& why, bool keepCal = false);
 };
 
 } // namespace raduk::core
