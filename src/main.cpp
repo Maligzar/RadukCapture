@@ -109,6 +109,7 @@
 #include "core/HardwareLink.h" // phase 46: what the [HW] button shows and says
 #include "core/RoiFollower.h"
 #include "core/RelockPolicy.h"
+#include "core/AltCatchup.h"        // phase 218.0: SearchWiden
 #include "core/SkyRates.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
 #include "core/SlewFrame.h"      // phase 217.0: the frame after a slew to a planet
@@ -176,6 +177,7 @@
 #include "app/DarkRunController.h"  // Phase 173
 #include "core/FocusHistory.h"       // Phase 174.0
 #include "core/FocusTempModel.h"     // Phase 174.1
+#include "core/FocusExpect.h"        // Phase 198.6
 #include "core/FocusEnv.h"           // Phase 174.4
 #include "core/AfRun.h"             // Phase 174.6
 #include "core/ScreenRotation.h"     // screen-burn rotation
@@ -1396,6 +1398,9 @@ static int RunApp(bool useEmulator) {
         ap.fineBatchGapMs = rig.autofocusFineBatchGapMs;
         ap.verifyAlways = rig.autofocusVerifyAlways;
         ap.refineAsymFit = rig.autofocusRefineFit == "asymmetric";
+        ap.refineWalkSteps = rig.autofocusWalkSteps;   // phase 198.6
+        Log("[FOCUS] REFINE walks toward focus when its probes slope with no peak: %s (AutofocusWalkSteps)\n",
+            rig.autofocusWalkSteps > 0 ? (std::to_string(rig.autofocusWalkSteps) + " steps at most").c_str() : "off");
         ap.mechRepeatSteps = rig.focuserRepeatSteps;
         Log("[FOCUS] fine pass frames in %d batch(es) %d ms apart (AutofocusFineBatches); REFINE fit %s "
             "(AutofocusRefineFit); verify after every sweep %s (AutofocusVerifyAlways); focuser repeatability %s\n",
@@ -2683,6 +2688,13 @@ static int RunApp(bool useEmulator) {
     const bool altAzModelOn = GetPrivateProfileIntA("Rig", "AltAzModel", 1,
                                   raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
     raduk::core::AltAzPointingModel altAzModel;
+    {   // Phase 218.0: over this rms the model is held back (rig.ini, arcminutes).
+        char b[32] = {};
+        GetPrivateProfileStringA("Rig", "PointingModelMaxRmsArcmin", "", b, sizeof b,
+                                 raduk::core::RigConfig::PublicIniPath().c_str());
+        const double v = b[0] ? atof(b) : raduk::core::AltAzPointingModel::kMaxRmsArcmin;
+        altAzModel.SetMaxRmsArcmin(std::isfinite(v) ? v : raduk::core::AltAzPointingModel::kMaxRmsArcmin);
+    }
     raduk::core::TrackLearner trackLearn;   // 2026-12-06: points along a held lock
     std::mutex altAzMx;   // the solve worker queues points
     struct AltAzPending { double raJ, decJ, mAlt, mAz; std::string src, target; };
@@ -2720,7 +2732,8 @@ static int RunApp(bool useEmulator) {
                 altAzModel.MarkLoaded(nowS);
                 Log("%s (loaded, newest %.1f h old; %s)\n", altAzModel.Summary().c_str(),
                     altAzModel.NewestAgeHours(nowS),
-                    altAzModel.Confirmed() ? "applied; the first new point checks them"
+                    altAzModel.HeldByRms() ? "held back: its rms is over the limit, so the next ALIGN starts it again"
+                    : altAzModel.Confirmed() ? "applied; the first new point checks them"
                                            : "not applied until a new point agrees with them");
             }
         } else if (GetFileAttributesA(altAzPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
@@ -2819,12 +2832,37 @@ static int RunApp(bool useEmulator) {
                 altAzAdvice = "Pointing model: the saved points did not fit this alignment, so it starts "
                               "again from this point. The old points are kept beside it.";   // the next tick shows it
             }
+            // Phase 218.0: a model held back for its rms (its points
+            // disagree: a clutch slip or a re-alignment between them) is
+            // started again by an ALIGN, so its points share one frame.
+            if (!restarted && p.src == "align" && altAzModel.HeldByRms()) {
+                std::time_t tt = std::time(nullptr); std::tm lt{}; localtime_s(&lt, &tt);
+                char stamp[32]; std::strftime(stamp, sizeof stamp, "%Y%m%d_%H%M%S", &lt);
+                const std::string arch = raduk::core::Paths::Data() + "\\pointing_model_" + stamp + ".csv";
+                CopyFileA(altAzPath.c_str(), arch.c_str(), FALSE);
+                Log("[POINT] model: held back at rms %.1f' over %zu points (limit %.0f'): this ALIGN starts it again; "
+                    "the old points are kept in %s\n", altAzModel.RmsArcmin(), altAzModel.Points().size(),
+                    altAzModel.MaxRmsArcmin(), arch.c_str());
+                altAzModel.Clear();
+                restarted = true;
+                altAzAdvice = "Pointing model: its points disagreed, so this ALIGN starts it again. "
+                              "The old points are kept beside it.";
+            }
             // 176.6: a point within a degree of one already held replaces
             // it, so repeated locks on one planet do not stack up there.
             const bool replaced = altAzModel.AddMerging(pt, 1.0);
             altAzModel.Trim(40);
+            const bool heldBefore = altAzModel.HeldByRms();
             altAzModel.Fit();
             altAzSave();
+            if (altAzModel.HeldByRms() && !heldBefore) {
+                Log("[POINT] model: held back - %zu points fit to %.1f' rms, over %.0f' (they disagree: a clutch "
+                    "slip or a re-alignment between them). GoTos go where the hand control says until an ALIGN "
+                    "starts the model again\n", altAzModel.Points().size(), altAzModel.RmsArcmin(),
+                    altAzModel.MaxRmsArcmin());
+                altAzAdvice = "Pointing model held back: its points disagree (rms over 10'). GoTos use the hand "
+                              "control; your next ALIGN on a star or the Moon starts the model again.";
+            }
             altAzPushToMapsLocked(true);   // 176.4; 176.6: shown for a minute
             Log("[POINT] model: %s %s point%s%s, %.1f' off before\n", replaced ? "~ (replaced the one near it)" : "+",
                 p.src.c_str(), p.target.empty() ? "" : " on ", p.target.c_str(), sep * 60.0);
@@ -3397,12 +3435,20 @@ static int RunApp(bool useEmulator) {
         slog.Mount("Jog rate %dx (from main panel)", r);
     });
 
+    // Phase 218.0: 2026-12-20, the GoTos after a run of preset-9 jogs
+    // missed Jupiter by 1.7 deg, and the ALIGN that followed moved the
+    // mount's reading by 3.6 deg in azimuth: a fast jog can slip the
+    // clutch, and the mount's count then no longer says where the tube
+    // points. Said once per lock (the bar, then the log), never refused.
+    // Assigned once the notification bar exists (below).
+    std::function<void(int)> warnFastJog = [](int) {};
     mountCtrl.SetJogCallback([&](int axis, int dir, bool start, int rate) {
         if (!mount) return;
         if (start) {
             if (!mount->IsConnected()) return;
             homeAbort("a jog");   // phase 199.0: the person has taken over
             rigAbort("a jog from the mount panel");   // phase 200.0
+            warnFastJog(rate);   // phase 218.0
             { std::lock_guard<std::mutex> lk(homeMx); homeMoves.SetCause("jog"); }   // 199.1
             mount->SlewFixed(axis, dir, rate);
             suspendTrackerForJog(true);
@@ -4265,6 +4311,22 @@ static int RunApp(bool useEmulator) {
 
     // Phase 40: Notification Bar
     raduk::gui::NotificationBar notifBar;
+    warnFastJog = [&](int preset) {
+        static unsigned s_saidFor = ~0u;
+        if (preset < 9) return;
+        const auto st = tracker.Stage();
+        const bool tracking = tracker.IsAppDriving() || st == raduk::core::AcquisitionStage::Locked ||
+                              st == raduk::core::AcquisitionStage::Centering ||
+                              st == raduk::core::AcquisitionStage::Calibrating;
+        if (!tracking) return;
+        const unsigned lockId = tracker.HandBackCount();
+        Log("[MOUNT] jog at preset 9 while PLANET LOCK holds the planet: a fast jog can slip the clutch "
+            "and leave the pointing wrong\n");
+        if (s_saidFor == lockId) return;
+        s_saidFor = lockId;
+        notifBar.NotifyWarn(L"Jog at speed 9 while locked: it can slip the clutch and throw off GoTos. "
+                            L"Speed 5 to 7 is safer for nudging.");
+    };
 
     // Phase P5.3: a simulated mount must never be a quiet fact.
     //
@@ -7365,6 +7427,33 @@ static int RunApp(bool useEmulator) {
                             f, raduk::core::focusenv::BuildScatter(pts, f));
         tempWindow.SetRuns(raduk::core::afrun::RunsFromHistory(text, rigTag, train), f.ok ? f.slope : NAN);
     };
+    // Phase 198.6: before each REFINE, tonight's baseline for the target:
+    // the newest autofocus result or hand correction tonight on this train
+    // (a correction still being watched counts), at this temperature.
+    {
+        auto hk = core.afCtl.Hooks();
+        hk.beforeRefine = [&](int pos) {
+            namespace fx = raduk::core::focusexpect;
+            namespace fh = raduk::core::focushist;
+            std::string text = readFocusHistory();
+            raduk::core::focushist::Conditions at;
+            fh::Followup open;
+            bool haveOpen;
+            {
+                std::lock_guard<std::mutex> lk(focusCtx.mx);
+                at = focusCtx.at;
+                haveOpen = focusFollow.Peek(open);
+            }
+            if (haveOpen) text += "\n" + fh::FollowupJson(open) + "\n";
+            const fx::Expect e = fx::Find(text, at.target, at.filter, FocusTrainNow(), (int64_t)std::time(nullptr),
+                                          at.focuserTempC);
+            raduk::core::AutofocusRoutine::RefineBaseline b;
+            b.ok = e.ok; b.pos = e.pos; b.sigma = e.sigma; b.source = e.source; b.why = e.why;
+            autofocus.SetRefineBaseline(b);
+            Log("[AF] REFINE from %d: tonight's baseline for %s: %s\n", pos, at.target.c_str(), e.why.c_str());
+        };
+        core.afCtl.SetHooks(hk);
+    }
     autofocus.SetOnComplete([&](raduk::core::AFResult result) {
         // Phase 155.4: every autofocus result, on the sweep's own thread.
         {
@@ -7539,7 +7628,14 @@ static int RunApp(bool useEmulator) {
                 tempWindow.AddMarker(mk);
                 refreshFocusModel(sw.at.target, sw.at.filter);
             }
-            { std::lock_guard<std::mutex> lk(focusCtx.mx); focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition); }
+            {
+                // Phase 198.6: the followup knows what run it follows and what
+                // that run decided, so a hand move after it is a correction OF it.
+                const auto& rr6 = autofocus.LastRefine();
+                const std::string decision = rr6.ran ? rr6.decision : (result.success ? "moved" : "failed");
+                std::lock_guard<std::mutex> lk(focusCtx.mx);
+                focusFollow.SweepEnded(sw.id, sw.unixSec, result.bestPosition, sw.runKind, decision);
+            }
             Log("[FOCUSHIST] sweep %s written (%s, %d -> %d)\n", sw.id.c_str(),
                 result.success ? "ok" : "failed", result.startPosition, result.bestPosition);
             // Phase 174.1: what the temperature model would have said, beside
@@ -7900,6 +7996,11 @@ static int RunApp(bool useEmulator) {
             return std::isfinite(v) ? v : def;
         };
         tracker.SetReversalHoldSec(iniF("LockReversalHoldSec", 3.0f));
+        // Phase 218.0 (core/AltCatchup.h).
+        tracker.SetAltCatchup(GetPrivateProfileIntA("Rig", "LockAltCatchup", 1,
+                              raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
+        tracker.SetAltSlackTakeUpAs(iniF("LockAltSlackTakeUpAs", 0.0f));
+        tracker.SetAltPreloadMs((int)iniF("LockAltPreloadMs", 1500.0f));
         tracker.SetZenithLockoutDeg(iniF("LockZenithLockoutDeg", 87.0f));
     }
     tracker.SetCalibrationCallback([&](bool ok, const std::string& msg) {
@@ -7918,16 +8019,22 @@ static int RunApp(bool useEmulator) {
         }
     });
     tracker.SetAbortCallback([&](const std::string& msg) {
+        // Phase 218.0: an altitude motor that fell behind keeps the calibration.
+        const bool kept = tracker.LastAbortKeptCalibration();
         Log("[ACQ] Guiding abandoned: %s — axes stopped and tracking handed back, "
-            "calibration discarded, back to SEARCHING\n", msg.c_str());
-        slog.Mount("Guiding abandoned: %s - tracking handed back, calibration discarded",
-                   msg.c_str());
+            "calibration %s, back to SEARCHING\n", msg.c_str(), kept ? "kept" : "discarded");
+        slog.Mount("Guiding abandoned: %s - tracking handed back, calibration %s",
+                   msg.c_str(), kept ? "kept" : "discarded");
         // Phase 202.2: the lock is tried again by itself (RelockPolicy.h).
-        relock.OnAbandon(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
+        relock.OnAbandon(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                         kept);
         if (relock.tries < raduk::core::kRelockMaxTries)
-            notifBar.NotifyWarn(L"Guiding stopped: the planet was moving away. Tracking handed back to the mount; "
-                                L"the lock tries again once the planet is steady and no run is recording. "
-                                L"If it leaves the frame, LOCATE chases it.");
+            notifBar.NotifyWarn(kept
+                ? L"Guiding stopped: the altitude motor fell behind. The lock takes the planet back in a few seconds "
+                  L"on the calibration it kept."
+                : L"Guiding stopped: the planet was moving away. Tracking handed back to the mount; "
+                  L"the lock tries again once the planet is steady and no run is recording. "
+                  L"If it leaves the frame, LOCATE chases it.");
     });
 
     // Phase 6.6: auto-solve callback — fires from worker thread after Stage 3 lock
@@ -12986,6 +13093,7 @@ static int RunApp(bool useEmulator) {
             // preset than a jog that does nothing.
             const int    preset = controls.JogRate();
             const double rateAs = raduk::core::JogRateArcsecPerSec(preset);
+            warnFastJog(preset);   // phase 218.0
             bool moved = false;
             if (mount->SupportsVariableRate())
                 moved = mount->SlewVariable(axis, dir, rateAs);
@@ -14767,6 +14875,31 @@ static int RunApp(bool useEmulator) {
                     slog.Mount("%s", sb);
                 }
 
+                // Phase 218.0 (core/AltCatchup.h SearchWiden): a search that
+                // finds nothing in a frame smaller than the sensor opens the
+                // full sensor once; the owner's frame comes back when the lock
+                // locks, as after LOCATE.
+                {
+                    static raduk::core::SearchWiden s_widen;
+                    const double tW = std::chrono::duration<double>(nowS.time_since_epoch()).count();
+                    const bool smallFrame = cam.IsOpen() && (roiWidth < cam.MaxWidth() || roiHeight < cam.MaxHeight());
+                    if (s_widen.Decide(tW, stage == raduk::core::AcquisitionStage::Searching,
+                                       lastAnalysis.valid && (lastAnalysis.centroidValid || lastAnalysis.surfaceTracked),
+                                       smallFrame, capturer.IsRecording(), locate.Active() || locateFrame.saved,
+                                       (long long)roiWidth * 65536 + roiHeight)) {
+                        Log("[ACQ] Search: nothing in the %dx%d frame for %.0f s - opening the full sensor (%dx%d); "
+                            "your frame comes back when the lock locks\n", roiWidth, roiHeight,
+                            s_widen.widenAfterSec, cam.MaxWidth(), cam.MaxHeight());
+                        slog.Mount("Search: nothing in the %dx%d frame - full sensor opened", roiWidth, roiHeight);
+                        locateFrame.saved = true; locateFrame.restoreOnLock = true;
+                        locateFrame.w = roiWidth; locateFrame.h = roiHeight;
+                        locateFrame.cx = roiStartX + roiWidth / 2; locateFrame.cy = roiStartY + roiHeight / 2;
+                        applyFormat(cam.MaxWidth(), cam.MaxHeight(), roiBits,
+                                    cam.MaxWidth() / 2, cam.MaxHeight() / 2, "search widened");
+                        notifBar.NotifyInfo(L"Nothing in the small frame: searching the full sensor");
+                    }
+                }
+
                 // Stages advance only on explicit user button press ([LOCK] and [ROI]).
                 // Auto-advance removed — user must confirm each stage transition.
                 // toolbar.UpdateStates() below lights up the buttons when ready.
@@ -15999,6 +16132,21 @@ static int RunApp(bool useEmulator) {
                         Log("[RELOCK] could not lock again: %s\n", why.c_str());
                         slog.Mount("Could not lock again after the hand-back: %s", why.c_str());
                     }
+                } else if (step == raduk::core::RelockStep::Resume) {
+                    // Phase 218.0: the calibration was kept; nothing moves the
+                    // mount to measure, so a recording may go on.
+                    std::string why;
+                    if (tracker.ResumeKeptLock(why)) {
+                        Log("[RELOCK] try %d of %d: the lock resumes on the kept calibration (no calibration moves)\n",
+                            relock.tries, raduk::core::kRelockMaxTries);
+                        slog.Mount("Lock resumed on the kept calibration (try %d of %d)", relock.tries,
+                                   raduk::core::kRelockMaxTries);
+                        notifBar.NotifyInfo(L"Lock resumed: the altitude motor fell behind, and the lock took the planet back");
+                    } else {
+                        Log("[RELOCK] could not resume on the kept calibration: %s - waiting to calibrate instead\n", why.c_str());
+                        slog.Mount("Could not resume the lock: %s", why.c_str());
+                        relock.OnResumeFailed();
+                    }
                 } else if (step == raduk::core::RelockStep::SlowAlt) {
                     Log("[RELOCK] waiting: the planet's altitude rate is %.2f \"/s, under %.1f, so a calibration "
                         "would fail in the gears' slack; the hand control tracks meanwhile\n",
@@ -17131,6 +17279,8 @@ static int RunApp(bool useEmulator) {
                 const bool afBusy = core.afCtl.Busy();
                 fh::Followup fu;
                 bool done = false;
+                fh::Followup open;      // phase 198.6
+                bool openNew = false;
                 {
                     std::lock_guard<std::mutex> lk(focusCtx.mx);
                     if (!afBusy) {
@@ -17168,6 +17318,17 @@ static int RunApp(bool useEmulator) {
                     done = focusFollow.Tick((int64_t)std::time(nullptr), afBusy,
                                             focuser.IsOpen() ? focuser.GetPosition() : 0,
                                             lastAnalysis.valid ? (double)lastAnalysis.sharpnessPct : NAN, fu);
+                    // Phase 198.6: a hand rest after an autofocus is written at
+                    // once, as it stands, so the database and the next REFINE
+                    // see the correction within seconds, not after the window.
+                    openNew = !done && focusFollow.TakeNewRest() && focusFollow.Peek(open) && !open.rests.empty();
+                }
+                if (openNew) {
+                    tel::Emit(tel::FocusFollowupRow(open, fh::FollowupJson(open)));
+                    Log("[FOCUSHIST] hand correction after %s %s (%s): rested at %d, %+d steps from its result (a %s)\n",
+                        open.runKind.empty() ? "sweep" : open.runKind.c_str(), open.sweepId.c_str(),
+                        open.runDecision.empty() ? "?" : open.runDecision.c_str(), open.rests.back().pos,
+                        open.rests.back().pos - open.sweepResult, fh::CorrectionKind(open));
                 }
                 if (done) {
                     appendFocusLine(fh::FollowupJson(fu));

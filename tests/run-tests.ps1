@@ -68,6 +68,7 @@ $Tests = @(
     @{ Name = "meridian_slack"; Sources = @() }
     @{ Name = "alt_lag"; Sources = @() }
     @{ Name = "fast_alt_band"; Sources = @() }   # 2026-12-19: Jupiter past the meridian, 2026-12-17
+    @{ Name = "alt_catchup"; Sources = @() }   # phase 218.0: the altitude motor that falls behind, 2026-12-20
     @{ Name = "jupiter_sanity"; Sources = @() }
     @{ Name = "ini_keep"; Sources = @() }
     @{ Name = "track_learn"; Sources = @() }
@@ -171,6 +172,7 @@ $Tests = @(
     @{ Name = "focus_calibration"; Sources = @() }
     @{ Name = "focus_refine";      Sources = @() }
     @{ Name = "focus_refine_routine"; Sources = @() }
+    @{ Name = "focus_walk";        Sources = @() }   # phase 198.6: the slope, tonight's baseline, hand fixes
     @{ Name = "focus_approach"; Sources = @() }
     @{ Name = "focus_approach_routine"; Sources = @() }
     @{ Name = "af_fine_pass";      Sources = @() }
@@ -213,6 +215,7 @@ $Tests = @(
     @{ Name = "rate_guide";       Sources = @() }
     @{ Name = "tracking_emulator"; Sources = @() }
     @{ Name = "tracking_transit"; Sources = @() }   # phase 175.0: a lock held through the meridian
+    @{ Name = "tracking_alt_lag"; Sources = @() }   # phase 218.0: the real lock with a slow altitude motor
     @{ Name = "geometry_reuse"; Sources = @() }
     @{ Name = "rate_fold"; Sources = @() }
     @{ Name = "ae_rebalance"; Sources = @() }

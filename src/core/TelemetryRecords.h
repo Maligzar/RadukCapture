@@ -199,7 +199,9 @@ inline Record FocusSweepRow(const focushist::Sweep& s, const std::string& json, 
 inline Record FocusFollowupRow(const focushist::Followup& f, const std::string& json) {
     Record r;
     r.table = "focus_followup";
-    r.conflict = OnConflict::Ignore;
+    // Phase 198.6: written as it stands at each hand rest ("open") and again
+    // when it closes, under the same key: the newest replaces the last.
+    r.conflict = OnConflict::Replace;
     const int settled = f.rests.empty() ? f.sweepResult : f.rests.back().pos;
     r.Set("sweep_id", Value::T(f.sweepId)).Set("t_utc_ms", Value::I((long long)f.sweepUnix * 1000))
      .Set("settled_pos", Value::I(settled)).Set("json", Value::T(json)).Set("source", Value::T("app"));

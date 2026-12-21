@@ -1140,6 +1140,90 @@ altitude rate is ...` in the log). The hand control keeps tracking meanwhile,
 and the wait uses up no try. High up this can be half an hour after the
 meridian. Not yet sky tested (clear-night item 95).
 
+**When the altitude motor falls behind** (phase 218.0, since 2026-12-20,
+not yet sky tested, clear-night item 166). At 03:40 that morning Jupiter
+was locked at 1 to 2" when the altitude motor itself stopped keeping up:
+the app asked for about 7.5 "/s and the mount's own altitude reading
+slowed to 3.6 "/s. The lock barely raised its command and gave up 51
+seconds later, and threw its calibration away. Now the lock reads the
+mount's altitude every 2 seconds while it drives, and compares it with
+what it asked for:
+
+- When the motor is more than 1 "/s behind on two readings in a row, the
+  lock adds the shortfall to the altitude command, up to the axis's own
+  rate (never more than double speed) and 8 "/s at most, and lets the
+  image correction use that much more room too (`[GUIDE] alt catch-up: the
+  motor reads ...` in the log). The moment the motor runs ahead, most of
+  the push is taken off, so the planet is not carried past.
+- This is not the tube lag above: there the motor turns as asked and the
+  tube hangs behind it, and pushing harder makes it worse. The lock tells
+  the two apart by the mount's reading, so a lagging tube is steered
+  exactly as before.
+- While that push is still building, the "corrections were making it
+  worse" check waits for it, for 40 seconds at most and never with the
+  planet near the edge of the frame.
+- If the lock is lost anyway, it says `the altitude motor fell behind its
+  command ... calibration kept`. The calibration was not what went wrong,
+  so it is kept, and two seconds later the lock takes the axes back and
+  centres the planet with no calibration moves, so it does this even
+  while a run records (`[RELOCK] ... the lock resumes on the kept
+  calibration`). If that cannot start (the planet has left the frame),
+  the wait above follows.
+- The lock's learned rate now moves into its base rate after a minute of
+  ordinary seeing, judged on the error smoothed over 10 seconds. That
+  night the raw error never stayed under 2" for a minute, so 2.3 "/s of the
+  model's error stayed in the slow-acting part of the correction and left
+  0.3 "/s of room when altitude fell behind.
+- Each `[GUIDE]` line now ends with `alt motor N "/s`, the mount's own
+  altitude rate.
+- `rig.ini` `[Rig] LockAltCatchup=0` turns it off.
+
+**Loading the altitude gears before setup** (phase 218.0). Before the
+setup measurement, the lock now gives the altitude axis a short push the
+way it is turning (10 "/s more for 1.5 seconds, `LockAltPreloadMs`), so the
+gear teeth are already in contact on the driving side (`[CAL] altitude
+gears loaded upward` in the log). That night setup failed twice with "the
+altitude axis kept moving long after the motor stopped" until about 20
+up-jogs had loaded the gears. Where the altitude rate changes sign within
+the next minute, there is no push (`[CAL] no altitude preload`). A
+second, optional help at the meridian is off until the scope says how
+much slack the gears have: with `rig.ini` `LockAltSlackTakeUpAs` set (20
+to start), when the sky model says the altitude axis reverses during a
+lock, the motor is driven that many arcseconds the new way at 30 "/s at
+once, across the slack, instead of creeping across it (`[GUIDE] altitude
+slack taken up the new way`). On a mount with no slack the push carries
+the planet that far off and the lock pulls it back, which is why it is off
+by default (clear-night item 167).
+
+**A jog during setup** (phase 218.0). Pressing the arrows while PLANET
+LOCK measures used to fail it ("azimuth measurement failed or aborted")
+and end the auto-acquire. Now the measurement pauses, and when the jog
+ends tracking goes back to the hand control for a moment and the
+measurement starts again from the beginning (`[CAL] paused by a jog` and
+`[CAL] the jog ended: measuring again`). Three pauses in one acquisition
+are allowed; a fourth jog fails it as before. A jog at speed 9 while the
+lock holds the planet puts a warning on the bar once per lock: a fast jog
+can slip the clutch, and the mount's count then no longer says where the
+tube points (the GoTos after the 2026-12-20 loss missed by 1.7 degrees).
+
+**A search that finds nothing in a small frame** (phase 218.0). When
+PLANET LOCK searches in a frame smaller than the sensor and finds nothing
+for 10 seconds, the full sensor opens (`[ACQ] Search: nothing in the WxH
+frame for 10 s - opening the full sensor`), once per search, never while
+recording or while LOCATE has the frame, and never when you changed the
+frame yourself during that search. Your frame comes back, centred on
+the planet, when the lock locks. Not yet sky tested (clear-night item
+168).
+
+**A pointing model whose points disagree** (phase 218.0). A model fitted
+through points that disagree corrects nothing: that night it held 10 points
+at an rms of 158.6' and the GoTos it aimed missed by 1.7 degrees. Over 10'
+rms (`PointingModelMaxRmsArcmin`) the model is now held back (`[POINT]
+model: held back` in the log), GoTos go where the hand control says, and
+your next ALIGN starts the model again from that one point, so all its
+points are measured in one frame; the old points are kept beside it as
+`data\pointing_model_<date>.csv`. Not yet sky tested (clear-night item 169).
+
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
 acknowledge a tracking command but do not answer the mode query right after
@@ -2321,6 +2405,34 @@ figure scatters widely. To check it:
 3. Count the steps until the image first changes: that is the slack.
 4. Set `FocuserBacklashSteps` in rig.ini a little above it, and leave the
    EAF's own backlash at 0, which the app already does while connected.
+
+**When REFINE's probes find no peak (phase 198.6).** REFINE probes two
+focus zones either side of where the focuser is. If the sharpness keeps
+rising toward one side with no peak, as it did on Jupiter at 1:37 AM on
+20 December (focus was 5,110 steps in), REFINE no longer gives up. When
+the rise is steady and clear of the seeing's noise, it walks that way from
+the best probe in steps that double while the sharpness keeps rising (one
+zone, two, four, up to sixteen), and once a step reads no better it has
+the peak between two points and narrows it with short passes, then checks
+the new position against where it began and goes back if it is worse. It
+also remembers tonight: the newest autofocus result or hand correction for
+this target, filter and optical train since the evening began, moved for
+the temperature when the temperature model is confident (widened when it
+is not). When REFINE starts far from that, with no clear slope, it looks
+there first. The picture always wins: a peak near the start, or a slope
+the other way, beats the memory. It walks at most `AutofocusWalkSteps`
+steps (8,000, about 1.4 turns; 0 turns walking off) and never during the
+in-run keeper's small checks. The log's `[REFINE] slope:`, `walking`,
+`walk`, `fine` and `baseline` lines say each step and why.
+
+**Your hand corrections teach it.** After every autofocus, the app watches
+the focuser for 15 minutes. Each place you set it by hand and leave it for
+five seconds is written to the focus history and the database at once (a
+`[FOCUSHIST] hand correction` line), marked with the run it corrects and
+what that run decided, and counted as a touch-up (200 steps or less) or a
+hunt (more). The next REFINE uses it as tonight's baseline straight away,
+and the temperature model weighs it as a touch-up or a hunt, as it always
+has. Not yet sky tested (clear-night items 161 and 162).
 
 **Focus from far: when the planet is a blur.** Hold `Shift` and click
 **AUTO FOCUS**. For a planet the focuser is a long way from, hundreds or

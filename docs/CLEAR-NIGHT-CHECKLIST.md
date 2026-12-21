@@ -2675,7 +2675,6 @@ the bench already showed, so the night only has to confirm it. The plan is
     Saturn or Jupiter. Pass: in the frame. Send the log (`[GOTO]`,
     `[Align]` and `[LOCATE]` lines).
 
-
 156. **A GoTo to a planet opens the full frame, then narrows on the lock**
     (phase 217.0, added 2026-12-20; proven on the bench, not yet under
     the sky). Pull, build and start the hardware build on a planet night.
@@ -2695,3 +2694,87 @@ the bench already showed, so the night only has to confirm it. The plan is
     ROI** (`rig.ini` says `SlewFrame=ProfileROI`) and GoTo the planet once
     more. Pass: the profile's frame straight away, as before. Put it back
     to Full. Send the log, and say how far off the GoTos landed.
+
+161. **REFINE follows a steady slope to focus** (2026-12-20, from the
+    01:37 Jupiter REFINE that refused while focus was 5,110 steps in;
+    proven on the bench by `focus_walk` and `focus_refine_routine`
+    sections 8 and 9, not yet on the sky). On Jupiter or Saturn, focus by
+    hand, then turn the focuser 2,000 steps outward with the FOCUSER
+    panel and press **AUTO FOCUS**. Pass: the log shows `[REFINE] slope: a
+    steady slope toward lower positions`, then `[REFINE] walking inward`,
+    and REFINE ends `walked` within about 200 steps of where you had
+    focus, sharper than where it began. If instead it says `no clear
+    slope` or `plateau`, the five probes could not see focus from there:
+    say so, with the five `probe` lines, because that is the answer to
+    whether the sharpness score is sensitive enough at the focus exposure.
+    Then turn 1,000 steps inward of focus and press it again: it should
+    walk outward. Send the log (`[REFINE]` lines) and the REPORT.
+
+162. **A hand correction becomes tonight's baseline** (2026-12-20;
+    proven on the bench by `focus_walk`). After any AUTO FOCUS, set focus
+    by hand and leave the focuser still for five seconds. Pass: the log
+    shows `[FOCUSHIST] hand correction after refine ...` within seconds,
+    with the run's decision and `touch` or `search`. Then move the
+    focuser 3,000 steps away (FOCUSER panel) and press **AUTO FOCUS**.
+    Pass: `[AF] REFINE from ...: tonight's baseline for <planet>: hand
+    ... at <your position>` and `[REFINE] tonight's baseline: ... far`,
+    and REFINE ends near your position. Whether 50 steps a degree is
+    enough to widen an hour-old baseline is the open question: if a
+    baseline from earlier in the night leads REFINE to the wrong place,
+    say how old it was and how far the temperature had moved. Send the
+    log and the REPORT.
+
+166. **PLANET LOCK rides through an altitude motor that lags** (phase
+    218.0, added 2026-12-20, from that night's 03:40 loss on Jupiter;
+    proven on the bench by `alt_catchup` and on the emulated 8SE
+    by `tracking_alt_lag`, not yet on the mount). Lock on Jupiter or Saturn
+    with the profile's small frame and leave it locked, ideally from about
+    an hour before its meridian, with autorun recording. Nothing to press.
+    Pass: the log's `[GUIDE] ... LOCKED` lines now end with `alt motor N
+    "/s`, and while the lock holds that number stays within about 1 "/s of
+    the altitude command (the second figure after `alt`, plus the third).
+    If the altitude axis falls behind again, pass: an `[GUIDE] alt
+    catch-up: the motor reads ...` line, the command rises, `[GUIDE] base
+    rate follows the lock` lines appear in calm stretches, and the lock
+    holds; or, if it is lost, the abandon line says `the altitude motor
+    fell behind its command ... calibration kept`, followed within a few
+    seconds by `[RELOCK] ... the lock resumes on the kept calibration` and
+    `Planet centred`, with the recording carrying on. Send the log and the
+    times of anything you saw.
+
+167. **The altitude slack taken up at the meridian** (phase 218.0, added
+    2026-12-20; on the bench by `alt_catchup` section 6, not yet on the
+    mount). Off by default: set `LockAltSlackTakeUpAs=20` under `[Rig]` in
+    `rig.ini` first, and restart the app. Lock on a planet 10 to 20
+    minutes before it crosses the
+    meridian and leave it locked until 10 minutes after. Pass: the log
+    has `[GUIDE] the altitude axis reverses here` and, on the next line,
+    `[GUIDE] altitude slack taken up the new way: 20" at 30 "/s`; the
+    `LOCKED err` figures in the minute after stay under about 25" and the
+    lock is not abandoned. If the planet jumps the new way and is pulled
+    back, the take-up is larger than your slack: set `LockAltSlackTakeUpAs`
+    in `rig.ini` lower (10); if it still drifts several minutes before
+    settling, try 30; if neither helps, set it back to 0. Send the log.
+
+168. **A search in a small frame opens the full sensor** (phase 218.0,
+    added 2026-12-20; on the bench by `alt_catchup` section 7, not yet at
+    the scope). With a planet's profile loaded (its small ROI up), press
+    PLANET LOCK with the planet just outside the frame (nudge it out with
+    the arrows at speed 5 first). Pass: after about 10 s of `Search:
+    nothing found` the log has `[ACQ] Search: nothing in the WxH frame for
+    10 s - opening the full sensor`, the preview shows the whole sensor,
+    the search then finds the planet, and once the lock says LOCKED the
+    profile's frame comes back centred on it. Send the log.
+
+169. **A pointing model whose points disagree steps aside** (phase
+    218.0, added 2026-12-20; an ALIGN starts it again; on the bench by
+    `altaz_pointing_model`, not yet on the mount). On 2026-12-20 the
+    model held 10 points at an rms of 158.6' and its GoTos missed Jupiter
+    by 1.7 deg. Start the app and read the `[POINT] model:` line. Pass:
+    with an rms over 10' it says `held back`, and a GoTo to Jupiter goes
+    where the hand control says (the log's `[GOTO]` line has no model
+    correction). ALIGN on a bright star. Pass: `[POINT] model: held back
+    at rms ...: this ALIGN starts it again` and the model then shows 1
+    point. ALIGN on a second star 60 degrees or more away in azimuth, then
+    GoTo Jupiter. Pass: in the frame. Send the log (`[POINT]`, `[ALIGN]`
+    and `[GOTO]` lines).
