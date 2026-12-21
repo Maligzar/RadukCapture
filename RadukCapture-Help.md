@@ -1714,6 +1714,60 @@ drifting in and out as it swings around.
 > the loop runs. Crop for frame rate when you want frame rate, not
 > because the display cannot keep up.
 
+### The object panel (`Shift+I`): one fact at a time (phase 214.0)
+
+The object panel is the caption to the share view's picture: what the
+target is, how big and bright it is tonight, and how much of the frame it
+fills. Under those figures it shows **one fact at a time**, and a new one
+comes up each time the screens rotate (every 15 minutes, `ScreenRotateMinutes`),
+so someone who stays to watch keeps learning something new. No fact comes
+round again until every one has been shown, and pointing at a new target
+puts one of its facts up straight away.
+
+**Where the facts come from.** Two places, and a small label over each fact
+says which:
+
+- **FROM THE KNOWLEDGE BASE**: `object_knowledge.db`'s own words about the
+  target (its summary, how it was discovered, its mythology and how it is
+  imaged), a sentence or two at a time. Most planets have 10 to 13 of
+  these (Mercury only 4, because its summary is another article), the Moon
+  and the Sun 11; a named star has 2 or 3 on average, and many deep-sky
+  objects have none, only figures.
+- **FROM THIS TELESCOPE'S LOG**: what `telemetry.db` holds about your own
+  recordings of it: how many times and on how many nights, the first and
+  latest nights, how many frames and hours, how many are stacked and how many
+  are kept as golden. One recording is one SER, counted as the SER record
+  counts it, and darks, flats and bias frames are left out. The panel says
+  "this telescope", not your name. A target you have never recorded gets no
+  line rather than "0 times".
+
+**The local AI chooses and words them, and makes nothing up.** Three facts
+are kept ready ahead. When the screens rotate one of them goes up at once,
+and only then is the AI (the assistant's Ollama model on this PC) asked for
+the next: it is shown four facts, picks the one a passer-by would find most
+interesting and rewords it in one sentence. Before that sentence can reach
+the screen it is checked against the fact it came from: every number and
+every word that says something must be in the fact, in the fact's order,
+with the same "not"s. If it fails, the fact goes up in the knowledge base's
+own words, and the label then has no **WORDED BY THE LOCAL AI** on it. The
+same happens when the model is not running (it is left alone for 10
+minutes) and while you record.
+
+**It never gets in the way of a capture.** Nothing is asked of the model
+while a recording runs; starting one cancels a request already out, and the
+panel carries on with the knowledge base's words. The rest of the time the
+model gets 2 CPU threads (`FactThreads`) and the work runs at background
+priority. A rotation itself only swaps one line of text.
+
+**What changed.** The panel used to show the whole summary at once. 163 of
+the knowledge base's 701 summaries turned out to be another Wikipedia
+article that shares the name (a disambiguation page, or the French
+department Ain for the star Ain); those are no longer shown.
+
+Settings in `rig.ini` `[Rig]`: `FactWording=0` shows the knowledge base's
+words only, `FactModel` picks the model, `FactRotateMinutes` gives the facts
+their own interval. Logged as `[FACTS]`.
+
 ### Reading the histogram (v1.2.7)
 
 Each row is one colour channel. The bars are the distribution of pixel
@@ -4853,6 +4907,10 @@ written as found.
 | `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
 | `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |
 | `QuickStackPercent` | Phase 183.2b: the share of frames PLAY's QUICK STACK keeps, 1 to 100. Default 25. |
+| `FactWording` | Phase 214.0: `1` (default) lets the local AI choose and word the object panel's next fact, checked against its source; `0` shows the knowledge base's words only. |
+| `FactModel` | Phase 214.0: the Ollama model that words them. Default `llama3.2:3b`, the assistant's. |
+| `FactThreads` | Phase 214.0: the CPU threads the model may use for them, 1 to 16. Default 2. |
+| `FactRotateMinutes` | Phase 214.0: `0` (default) changes the object panel's fact with the screen rotation (every 15 minutes if `ScreenRotateMinutes=0`); a number changes it on its own timer. |
 | `NightVision` | `1` restores night vision at launch. |
 | `AdvisoryEnabled` | `1` turns on occasional AI advice (`W`). |
 | `AdvisoryIntervalS` | Seconds between advice checks; 30-3600, default 180. |

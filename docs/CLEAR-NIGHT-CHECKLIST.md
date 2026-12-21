@@ -2627,6 +2627,29 @@ the bench already showed, so the night only has to confirm it. The plan is
     Send both recordings' `[CAPTURE] Frames:` lines, the `[DECK]` lines and
     a screenshot of the deck.
 
+153. **The object panel's rotating facts, indoors** (phase 214.0, added
+    2026-12-20; proven on the bench, not yet on the rig). Needs no sky.
+    Pull, build and start the hardware build with Ollama running. Set
+    `FactRotateMinutes=1` in `rig.ini` for the test (put it back to `0`
+    after), open the object panel with `Shift+I` and pick Jupiter. Pass:
+    a fact from the knowledge base is up at once with the label FROM THE
+    KNOWLEDGE BASE, and the log has `[FACTS] Jupiter: 13 fact(s) from the
+    knowledge base` and a line from `telemetry.db` with your recording
+    count. Within a minute or two the log shows `[FACTS] queued a checked
+    wording` (or `a fact verbatim` with the reason). Watch five changes.
+    Pass: each fact is new, a worded one carries WORDED BY THE LOCAL AI and
+    says only what its source says (tell me any that adds something), and
+    one of them is FROM THIS TELESCOPE'S LOG with numbers you recognise.
+    Open Task Manager while the model answers and note its CPU and how long
+    it runs (`[FACTS] queued` lines show when each answer came). Start a
+    10 second recording while a request is out. Pass: the log shows
+    `queued a fact verbatim: cancelled: recording`, Ollama's CPU drops at
+    once, and the recording's drop ledger shows no drops. Stop Ollama and
+    wait for a change. Pass: a verbatim fact and one `the model did not
+    answer` line, no second one for 10 minutes. Pick Saturn. Pass: a
+    Saturn fact at once. Send the log (`[FACTS]` lines) and a photo of the
+    panel.
+
 154. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
     planet ALIGN bug; proven on the bench by `align_bodies`, not yet on
     the mount). Quick Align, then ALIGN on a bright star near your target

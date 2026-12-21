@@ -188,6 +188,10 @@ The full list, with every key, is the help file's
 | `ArchiveKeep` | `all` | `all` keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack (183.7) |
 | `ArchiveAfterMinutes` | `30` | How old a recording must be before it moves (183.7) |
 | `QuickStackPercent` | `25` | The share of frames PLAY's QUICK STACK keeps, 1 to 100 (183.2b) |
+| `FactWording` | `1` | The object panel's facts (214.0): `1` lets the local AI choose and word each one, checked against its source; `0` shows the knowledge base's words only |
+| `FactModel` | `llama3.2:3b` | The Ollama model that words them, on this PC (the assistant's server, localhost:11434) |
+| `FactThreads` | `2` | The CPU threads the model may use for them, 1 to 16 |
+| `FactRotateMinutes` | `0` | `0` changes the fact with the screen rotation (`ScreenRotateMinutes`, or every 15 minutes if that is off); a number changes it on its own timer |
 
 ### Databases (phase 206.0, section `[Databases]`)
 

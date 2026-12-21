@@ -210,6 +210,9 @@
 #include "core/SerRecord.h"          // phase 203 A.1: the SER record at the end of a run
 #include "core/PixelSamples.h"       // phase 196.2: pixel samples at the end of a run
 #include "core/TelemetrySqlite.h"    // phase 196.0: the store, sqlite3.dll
+#include "core/ObjectFacts.h"        // phase 214.0: the object panel's rotating facts
+#include "core/FactWorker.h"
+#include "core/OllamaTransport.h"
 #include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
 #include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
@@ -3708,6 +3711,77 @@ static int RunApp(bool useEmulator) {
     raduk::gui::ObjectPanel objectPanel;
     objectPanel.Create(window.Handle(), 240, 240, 1100, 700);
     // The sink is wired further down, where `preview` exists.
+
+    // ── Phase 214.0: the object panel's facts, one at a time ───
+    // The owner, 2026-12-20: the knowledge on the object panel changes with
+    // the screen rotation, for every target, with his own record of it among
+    // the facts, chosen and worded by the local AI -- and "I don't want
+    // anything making anything up". The deck and the check are in
+    // core/ObjectFacts.h; the worker thread in core/FactWorker.h asks the
+    // same Ollama the assistant uses, never while a recording runs.
+    // rig.ini [Rig]: FactWording (1; 0 = the knowledge base's words only),
+    // FactModel (llama3.2:3b), FactThreads (2: the CPU threads the model
+    // may use), FactRotateMinutes (0 = with the screen rotation).
+    namespace ofx = raduk::core::objectfacts;
+    ofx::FactRotation objectFacts;
+    const std::string factIni = raduk::core::RigConfig::PublicIniPath();
+    const bool factWording = GetPrivateProfileIntA("Rig", "FactWording", 1, factIni.c_str()) != 0;
+    std::string factModel;
+    {
+        char b[96] = {};
+        GetPrivateProfileStringA("Rig", "FactModel", "llama3.2:3b", b, sizeof(b), factIni.c_str());
+        factModel = b[0] ? b : "llama3.2:3b";
+    }
+    const int factThreads = (std::max)(1, (std::min)(16, (int)GetPrivateProfileIntA(
+                                "Rig", "FactThreads", 2, factIni.c_str())));
+    const int factRotateMin = (std::max)(0, (int)GetPrivateProfileIntA(
+                                "Rig", "FactRotateMinutes", 0, factIni.c_str()));
+    // The local UTC offset in minutes, for the history's dates and nights.
+    const int factUtcOffsetMin = []() {
+        TIME_ZONE_INFORMATION tz{};
+        const DWORD r = GetTimeZoneInformation(&tz);
+        const long bias = tz.Bias + (r == TIME_ZONE_ID_DAYLIGHT ? tz.DaylightBias : tz.StandardBias);
+        return (int)-bias;
+    }();
+    // The transport before the worker: the worker is destroyed first and
+    // stops its thread while the transport it calls still exists.
+    ofx::OllamaTransport factTransport;
+    ofx::FactWorker factWorker;
+    factWorker.Start(
+        [&factTransport](const std::string& body, std::string& reply, std::string& why,
+                         const std::atomic<bool>& cancel) {
+            return factTransport.Post(body, reply, why, cancel);
+        },
+        [&factTransport]() { factTransport.Cancel(); },
+        [factUtcOffsetMin](const std::vector<std::string>& names, const std::string& target) {
+            // A read-only connection of its own, opened and closed here, as
+            // the SER delete screen does (TelemetrySqlite.h SqliteReader).
+            raduk::core::telemetry::SqliteReader reader(
+                raduk::core::Paths::TelemetryDir() + "\\telemetry.db");
+            std::string why;
+            if (!reader.Open(why)) {
+                Log("[FACTS] no history for %s: telemetry.db not readable (%s)\n", target.c_str(), why.c_str());
+                return std::vector<ofx::Fact>{};
+            }
+            const auto h = ofx::ReadCaptureHistory(
+                [&reader](const std::string& sql, ofx::Rows& out) { return reader.Rows(sql, out); },
+                names, factUtcOffsetMin);
+            Log("[FACTS] %s in telemetry.db: %d recording(s) on %d night(s), %d stacked, %d golden\n",
+                target.c_str(), h.recordings, h.nights, h.stacked, h.golden);
+            return ofx::HistoryFacts(h, target, factUtcOffsetMin);
+        },
+        [](const std::string& m) { Log("%s\n", m.c_str()); },
+        // Below the SER writer for CPU, disk and memory, as the deck's
+        // renderer is: this thread only ever waits on the model or the db.
+        []() { SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN); });
+    raduk::core::rotation::RotationTimer factTimer;
+    factTimer.Configure(factRotateMin > 0 ? factRotateMin : 15);
+    Log("[FACTS] object panel facts: %s, new fact %s\n",
+        factWording ? ("chosen and worded by " + factModel + " (checked against the source; "
+                       + std::to_string(factThreads) + " CPU threads; never while recording)").c_str()
+                    : "the knowledge base's words only (FactWording=0)",
+        factRotateMin > 0 ? ("every " + std::to_string(factRotateMin) + " min").c_str()
+                          : "with the screen rotation (every 15 min if that is off)");
 
     // ── Phase 162: the Moon map ───────────────────────────────
     // Hidden until Y. Its model and its commands are wired with the
@@ -15685,9 +15759,24 @@ static int RunApp(bool useEmulator) {
 
             // Screen-burn rotation: put off while a mouse button is held
             // (something is being dragged or resized).
-            if (screenRotation.Due(steadySec(),
-                                   (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || GetCapture() != nullptr))
+            const bool screensDue = screenRotation.Due(steadySec(),
+                                   (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || GetCapture() != nullptr);
+            if (screensDue)
                 rotateScreens();
+            // Phase 214.0: the object panel's next fact, with the screen
+            // rotation (or on its own timer: FactRotateMinutes, or the
+            // rotation off). A string swap and a fade; it never waits on
+            // the model, whose next line is asked for on the next readout.
+            {
+                const bool own = factRotateMin > 0 || !screenRotation.Enabled();
+                const bool factDue = own ? factTimer.Due(steadySec(), false) : screensDue;
+                if (factDue && objectFacts.Advance())
+                    Log("[FACTS] next fact on %s: %s (%zu queued)\n", objectFacts.Target().c_str(),
+                        objectFacts.Current().kind == ofx::FactKind::History ? "this telescope's log"
+                        : objectFacts.Current().worded ? "the knowledge base, worded by the local AI"
+                                                       : "the knowledge base, verbatim",
+                        objectFacts.Queued());
+            }
 
             // Phase 140.3: the display stretch from the target, twice a
             // second. Display only: the analyser, histogram and recording
@@ -16658,6 +16747,64 @@ static int RunApp(bool useEmulator) {
                                           : "not in the catalogue");
                     }
                     oc.rec = lastRec;
+
+                    // ── Phase 214.0: the fact up now ──
+                    // A new target gets a fresh deck from the knowledge
+                    // base, one of its facts up at once verbatim, and its
+                    // history asked for off this thread.
+                    static std::string factsFor;
+                    if (oc.target != factsFor) {
+                        factsFor = oc.target;
+                        std::string shown = !lastRec.commonName.empty() ? lastRec.commonName
+                                          : (!lastRec.name.empty() ? lastRec.name : oc.target);
+                        if (const size_t comma = shown.find(','); comma != std::string::npos)
+                            shown = shown.substr(0, comma);
+                        ofx::KnowledgeText kt;
+                        kt.summary   = lastRec.summary;
+                        kt.discovery = lastRec.discoveryNotes;
+                        kt.mythology = lastRec.mythology;
+                        kt.imaging   = lastRec.imagingNotes;
+                        auto facts = ofx::KnowledgeFacts(kt);
+                        const size_t nk = facts.size();
+                        const bool summaryRefused = !lastRec.summary.empty() &&
+                                                    !ofx::SummaryUsable(lastRec.summary);
+                        const uint64_t gen = objectFacts.SetTarget(shown, std::move(facts),
+                                                                   (uint32_t)GetTickCount());
+                        factWorker.PostHistory(gen, { oc.target, lastRec.name, shown }, shown);
+                        Log("[FACTS] %s: %zu fact(s) from the knowledge base%s\n", shown.c_str(), nk,
+                            summaryRefused ? " (its summary is another article's and is not shown)" : "");
+                    }
+                    // The answers: history joins the deck, a worded line or
+                    // its source joins the queue.
+                    {
+                        ofx::FactWorker::Result fr;
+                        while (factWorker.Poll(fr)) {
+                            if (fr.history) {
+                                const size_t n = fr.facts.size();
+                                objectFacts.AddFacts(fr.gen, std::move(fr.facts));
+                                if (n && fr.gen == objectFacts.Generation())
+                                    Log("[FACTS] %zu fact(s) from this telescope's log\n", n);
+                            } else {
+                                objectFacts.Worded(fr.gen, fr.factId, fr.line, fr.worded);
+                                Log("[FACTS] queued %s%s%s\n", fr.worded ? "a checked wording" : "a fact verbatim",
+                                    fr.why.empty() ? "" : ": ", fr.why.c_str());
+                            }
+                        }
+                    }
+                    // Never while recording: cancel one in flight, ask for
+                    // none. Otherwise keep three ready; a new one is asked
+                    // for only after a rotation takes one.
+                    if (capturer.IsRecording()) {
+                        if (factWorker.WordingBusy()) factWorker.CancelWording();
+                    } else if (factWording) {
+                        std::vector<ofx::Fact> cands;
+                        if (objectFacts.WantWording(cands))
+                            factWorker.PostWording(objectFacts.Generation(), objectFacts.Target(),
+                                                   std::move(cands), factModel, factThreads);
+                    }
+                    oc.fact       = objectFacts.Current().text;
+                    oc.factKind   = (int)objectFacts.Current().kind;
+                    oc.factWorded = objectFacts.Current().worded;
 
                     oc.haveAltitude = sd.sky.valid;
                     oc.altitudeDeg  = sd.sky.altitudeDeg;
