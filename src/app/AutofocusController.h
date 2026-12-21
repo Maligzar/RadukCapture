@@ -83,6 +83,11 @@ struct AutofocusHooks {
     // Without them (older tests) none of that happens.
     std::function<bool(double& ms, int& gain)> readExposure;
     std::function<void(double ms, int gain)>   setExposure;
+    // Phase 198.6: called with the start position just before a REFINE
+    // starts, so the app can hand the routine tonight's baseline for the
+    // target (core/FocusExpect.h). Not called for a sweep, a calibration
+    // or focus from far.
+    std::function<void(int pos)>               beforeRefine;
 };
 
 template <class Routine, class Ae>
@@ -418,6 +423,7 @@ public:
             std::snprintf(b, sizeof(b), "AutoFocus REFINE: from pos=%d", pos);
             Session(b);
             Status("Refining focus (probes one focus zone apart), exposure held");
+            if (m_hooks.beforeRefine) m_hooks.beforeRefine(pos);   // phase 198.6
             if (!m_af.StartRefine(pos)) {
                 if (m_hooks.running) m_hooks.running(false);
                 Status("Autofocus could not start");

@@ -167,6 +167,7 @@ The full list, with every key, is the help file's
 | `AutofocusChannel` | `luminance` | What the fine pass scores: `luminance` or `green` (the two green Bayer sites) (161.5b) |
 | `AutofocusMode` | `refine` | What AUTO FOCUS does: `refine` takes probes one focus zone apart around a planet already in focus and moves only when the fit calls for it, and the in-run keeper makes micro moves during RUNS; `sweep` is the old coarse-and-fine sweep. Not yet sky tested (198) |
 | `AutofocusRefineFit` | `parabola` | How REFINE turns its probes into a position: `parabola` is the weighted parabola through 1/score (198); `asymmetric` takes 7 probes and fits the asymmetric Lorentzian with a floor that the sweep's fine pass uses. Off by default until a night compares them, clear-night item 82 (2026-12-13) |
+| `AutofocusWalkSteps` | `8000` | How far REFINE may walk from where it began when its probes slope steadily with no peak, or it starts far from tonight's baseline (phase 198.6). `0` never walks: REFINE refuses as before. Clear-night item 161 (2026-12-20) |
 | `AutofocusFineBatches` | `4` | The sweep's fine pass takes each point's frames in this many batches spread over time, and its error from the scatter between them; `1` is one burst (2026-12-13) |
 | `AutofocusFineBatchGapMs` | `250` | The wait between those batches, ms (2026-12-13) |
 | `AutofocusVerifyAlways` | `0` | `1`: after every sweep, re-measure the start and the result under the same sky and keep the better, not only when the result reads under 90% of the start (2026-12-13) |
