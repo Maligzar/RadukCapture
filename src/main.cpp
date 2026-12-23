@@ -167,6 +167,7 @@
 #include "gui/LinesWindow.h"       // phases 156.2c, 166.1: SKY RUN and the weather, in the app
 #include "gui/ReportDialog.h"      // phase 171: report a problem to Claude
 #include "core/ProblemReport.h"
+#include "core/ReportOutbox.h"   // 2026-12-23: an unsent REPORT is sent again
 #include "core/RunsReport.h"   // 2026-12-06: the whole RUNS night in a report
 #include "app/WeatherView.h"
 #include "app/SkyRunView.h"         // phase 156.2c: what the SKY RUN window says
@@ -12711,6 +12712,121 @@ static int RunApp(bool useEmulator) {
         std::lock_guard<std::mutex> lk(reportNotices.mx);
         reportNotices.q.push_back({warn, t});
     };
+    // 2026-12-23: the outbox (core/ReportOutbox.h). A report whose hand-off
+    // failed keeps reports\<stamp>\send.pending and is sent again, on a
+    // backoff, at start-up and while the app runs; REPORT reads UNSENT
+    // while any wait. One hand-off at a time, the first send's included.
+    struct ReportOutbox { std::mutex mx; bool busy = false; int waiting = -1; };
+    static ReportOutbox& reportOutbox = *new ReportOutbox;   // a detached hand-off may outlive main
+    auto readFileAll = [](const std::string& p) {
+        std::string out;
+        if (FILE* f = fopen(p.c_str(), "rb")) {
+            char buf[65536]; size_t n;
+            while ((n = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n);
+            fclose(f);
+        }
+        return out;
+    };
+    auto writeFileAll = [](const std::string& p, const std::string& t) {
+        if (FILE* f = fopen(p.c_str(), "wb")) { fwrite(t.data(), 1, t.size(), f); fclose(f); return true; }
+        return false;
+    };
+    // Runs tools\sky_handoff.py on a saved report folder and waits. Returns
+    // 1 pushed, 0 failed (why says how), -1 the app is closing (it carries on
+    // by itself). The marker is moved here: send.done when pushed, the next
+    // try written into send.pending when not.
+    auto runHandoff = [readFileAll, writeFileAll, &workers](const std::string& dir, const std::string& logsDir,
+                                                            const std::string& iniPath, bool runClaude,
+                                                            std::string& why) -> int {
+        namespace rep = raduk::core::report;
+        const std::string pendingPath = dir + "\\" + rep::kPendingFile;
+        auto failed = [&](const std::string& w) {
+            why = w;
+            const rep::Pending p = rep::AfterFailure(rep::ParsePending(readFileAll(pendingPath)),
+                                                     (int64_t)_time64(nullptr), w);
+            writeFileAll(pendingPath, rep::FormatPending(p));
+            return 0;
+        };
+        // The hand-off lives in the clone the app was built from:
+        // tools\sky_handoff.py, a few folders above the exe.
+        std::string tools, base = raduk::core::Paths::ExeDir();
+        for (int up = 0; up < 5 && tools.empty(); ++up) {
+            const std::string cand = base + "\\tools\\sky_handoff.py";
+            if (GetFileAttributesA(cand.c_str()) != INVALID_FILE_ATTRIBUTES) tools = cand;
+            const size_t sl = base.find_last_of("\\/");
+            if (sl == std::string::npos) break;
+            base.resize(sl);
+        }
+        if (tools.empty()) return failed("tools\\sky_handoff.py was not found beside this build");
+        const std::string cmd = "python \"" + tools + "\" \"" + dir + "\" --logs \"" + logsDir + "\" --rig \"" + iniPath + "\"" +
+                                (runClaude ? "" : " --no-claude");
+        SECURITY_ATTRIBUTES sa{ sizeof(sa), nullptr, TRUE };
+        HANDLE out = CreateFileA((dir + "\\handoff.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa,
+                                 CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        STARTUPINFOA si{}; si.cb = sizeof(si);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdOutput = out; si.hStdError = out; si.hStdInput = nullptr;
+        PROCESS_INFORMATION pi{};
+        std::vector<char> line(cmd.begin(), cmd.end()); line.push_back('\0');
+        const BOOL ok = CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
+                                       nullptr, nullptr, &si, &pi);
+        const DWORD startErr = ok ? 0 : GetLastError();
+        if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+        if (!ok) return failed("Python would not start (error " + std::to_string(startErr) + ")");
+        // Debt C4: the hand-off can run for minutes; at close, leave it
+        // running on its own rather than hold the window open for it. The
+        // marker stays, so the next start sends it again if it did not land.
+        while (WaitForSingleObject(pi.hProcess, 250) == WAIT_TIMEOUT) {
+            if (workers.Stopping()) {
+                Log("[REPORT] closing while the hand-off runs; it carries on by itself (see handoff.log)\n");
+                CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+                return -1;
+            }
+        }
+        DWORD code = 1;
+        GetExitCodeProcess(pi.hProcess, &code);
+        CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
+        // The hand-off's last [HANDOFF] line says how it ended; a Python
+        // error has none, and its last line is the exception.
+        std::string last, lastAny;
+        const std::string hl = readFileAll(dir + "\\handoff.log");
+        for (size_t p = 0; p < hl.size();) {
+            size_t e = hl.find('\n', p);
+            if (e == std::string::npos) e = hl.size();
+            std::string l = hl.substr(p, e - p);
+            if (!l.empty() && l.back() == '\r') l.pop_back();
+            if (!l.empty()) lastAny = l;
+            if (l.find("[HANDOFF]") != std::string::npos) last = l.substr(l.find("[HANDOFF]"));
+            p = e + 1;
+        }
+        // rig.ini Offline=1 ends with exit 0 and nothing pushed: still owed.
+        if (code != 0 || last.find("nothing pushed") != std::string::npos)
+            return failed(!last.empty() && code == 0 ? last
+                          : lastAny.empty() ? "the hand-off ended with exit " + std::to_string(code)
+                          : lastAny);
+        why = last.empty() ? std::string("see handoff.log in the report folder") : last;
+        const std::string done = readFileAll(pendingPath) + "sent_utc=" + std::to_string((long long)_time64(nullptr)) + "\n";
+        writeFileAll(dir + "\\" + rep::kDoneFile, done);
+        DeleteFileA(pendingPath.c_str());   // its lines live on in send.done
+        return 1;
+    };
+    // The reports still owed to GitHub, oldest first.
+    auto pendingReports = []() {
+        std::vector<std::string> dirs;
+        const std::string root = raduk::core::Paths::EnsureSub("reports");
+        WIN32_FIND_DATAA fd{};
+        HANDLE h = FindFirstFileA((root + "\\*").c_str(), &fd);
+        if (h == INVALID_HANDLE_VALUE) return dirs;
+        do {
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || fd.cFileName[0] == '.') continue;
+            const std::string d = root + "\\" + fd.cFileName;
+            if (GetFileAttributesA((d + "\\" + raduk::core::report::kPendingFile).c_str()) != INVALID_FILE_ATTRIBUTES)
+                dirs.push_back(d);
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+        std::sort(dirs.begin(), dirs.end());
+        return dirs;
+    };
 
     // 2026-12-14, the owner's design: the focal length starts from what the
     // rig is (telescope, T-adapter, camera), is set once from an earlier
@@ -12873,12 +12989,27 @@ static int RunApp(bool useEmulator) {
 
         const std::string dir = raduk::core::Paths::EnsureSub("reports") + "\\" + st.stamp;
         CreateDirectoryA(dir.c_str(), nullptr);
+        // 2026-12-23: the words and the state are on disk before anything
+        // else, and the folder is marked as owed to GitHub until a hand-off
+        // pushes it (core/ReportOutbox.h). Whatever fails after this, the
+        // outbox sends it again.
+        const std::string desc = raduk::core::ToUtf8(text);
+        {
+            const bool wroteWords = writeFileAll(dir + "\\words.txt", desc);
+            writeFileAll(dir + "\\report.json", rep::ReportJson(desc, st));
+            writeFileAll(dir + "\\" + rep::kPendingFile, rep::FormatPending(rep::Pending{}));
+            if (!wroteWords) {
+                Log("[REPORT] %s: the report folder %s could not be written (error %lu)\n",
+                    st.stamp.c_str(), dir.c_str(), (unsigned long)GetLastError());
+                notifBar.NotifyError(L"REPORT could not be saved in " + raduk::core::ToWide(dir) +
+                                     L" - see the log ([REPORT])");
+            }
+        }
         if (shots) {
             // One PNG per visible window; the dialog is already hidden.
             const int n = raduk::gui::ShotAllWindows(raduk::core::ToWide(dir), L"screen");
             add("screenshots", std::to_string(n));
         }
-        const std::string desc = raduk::core::ToUtf8(text);
         // Phase 180.1: what the owner marked in the feature checklist.
         int marked = 0;
         {
@@ -12908,7 +13039,8 @@ static int RunApp(bool useEmulator) {
         const std::string logsDir = raduk::core::Paths::Logs();
         const std::string iniPath = raduk::core::RigConfig::PublicIniPath();
         const std::string capDir = controls.GetOutputDir();   // 2026-12-06: tonight's autorun_*.txt
-        workers.Spawn([st, desc, dir, logPath, logsDir, iniPath, capDir, reportNotice, runClaude, &workers]() mutable {
+        workers.Spawn([st, desc, dir, logPath, logsDir, iniPath, capDir, reportNotice, runClaude, runHandoff,
+                       &workers]() mutable {
             auto readAll = [](const std::string& p) {
                 std::string out;
                 if (FILE* f = fopen(p.c_str(), "rb")) {
@@ -12964,61 +13096,24 @@ static int RunApp(bool useEmulator) {
                 st.stamp.c_str(), dropped, seqLines, st.files.size());
             writeAll(dir + "\\report.json", rep::ReportJson(desc, st));
 
-            // The hand-off lives in the clone the app was built from:
-            // tools\sky_handoff.py, a few folders above the exe.
-            std::string tools, base = raduk::core::Paths::ExeDir();
-            for (int up = 0; up < 5 && tools.empty(); ++up) {
-                const std::string cand = base + "\\tools\\sky_handoff.py";
-                if (GetFileAttributesA(cand.c_str()) != INVALID_FILE_ATTRIBUTES) tools = cand;
-                const size_t sl = base.find_last_of("\\/");
-                if (sl == std::string::npos) break;
-                base.resize(sl);
-            }
-            if (tools.empty()) {
-                reportNotice(true, L"Report saved in " + raduk::core::ToWide(dir) +
-                             L", but tools\\sky_handoff.py was not found beside this build: send it by hand");
-                return;
-            }
-            const std::string cmd = "python \"" + tools + "\" \"" + dir + "\" --logs \"" + logsDir + "\" --rig \"" + iniPath + "\"" +
-                                    (runClaude ? "" : " --no-claude");
-            SECURITY_ATTRIBUTES sa{ sizeof(sa), nullptr, TRUE };
-            HANDLE out = CreateFileA((dir + "\\handoff.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa,
-                                     CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-            STARTUPINFOA si{}; si.cb = sizeof(si);
-            si.dwFlags = STARTF_USESTDHANDLES;
-            si.hStdOutput = out; si.hStdError = out; si.hStdInput = nullptr;
-            PROCESS_INFORMATION pi{};
-            std::vector<char> line(cmd.begin(), cmd.end()); line.push_back('\0');
-            const BOOL ok = CreateProcessA(nullptr, line.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
-                                           nullptr, nullptr, &si, &pi);
-            if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
-            if (!ok) {
-                reportNotice(true, L"Report saved in " + raduk::core::ToWide(dir) +
-                             L", but Python would not start: run tools\\sky_handoff.py on it by hand");
-                return;
-            }
-            // Debt C4: the hand-off can run for minutes; at close, leave it
-            // running on its own rather than hold the window open for it.
-            while (WaitForSingleObject(pi.hProcess, 250) == WAIT_TIMEOUT) {
-                if (workers.Stopping()) {
-                    Log("[REPORT] closing while the hand-off runs; it carries on by itself (see handoff.log)\n");
-                    CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
-                    return;
+            // 2026-12-23: one hand-off at a time (a retry from the outbox may
+            // be running); then the shared hand-off, which moves the marker.
+            for (;;) {
+                {
+                    std::lock_guard<std::mutex> lk(reportOutbox.mx);
+                    if (!reportOutbox.busy) { reportOutbox.busy = true; break; }
                 }
+                if (workers.Stopping()) return;   // send.pending stays: the next start sends it
+                Sleep(250);
             }
-            DWORD code = 1;
-            GetExitCodeProcess(pi.hProcess, &code);
-            CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
-            // The hand-off's last [HANDOFF] line says how it ended.
-            std::string last;
-            const std::string hl = readAll(dir + "\\handoff.log");
-            for (size_t p = hl.find("[HANDOFF]"); p != std::string::npos; p = hl.find("[HANDOFF]", p + 1)) {
-                const size_t e = hl.find('\n', p);
-                last = hl.substr(p, e == std::string::npos ? std::string::npos : e - p);
-            }
-            if (!last.empty() && last.back() == '\r') last.pop_back();
-            reportNotice(code != 0, (code == 0 ? L"Report on GitHub: " : L"Report saved here, pushing failed: ") +
-                         raduk::core::ToWide(last.empty() ? std::string("see handoff.log in the report folder") : last));
+            std::string why;
+            const int sent = runHandoff(dir, logsDir, iniPath, runClaude, why);
+            { std::lock_guard<std::mutex> lk(reportOutbox.mx); reportOutbox.busy = false; reportOutbox.waiting = -1; }
+            if (sent == 1)
+                reportNotice(false, L"Report on GitHub: " + raduk::core::ToWide(why));
+            else if (sent == 0)
+                reportNotice(true, L"Report " + raduk::core::ToWide(st.stamp) + L" saved here but NOT on GitHub (" +
+                             raduk::core::ToWide(why) + L"); it will be sent again by itself - REPORT shows UNSENT until then");
         });
     };
     reportDialog.SetSendCallback([&](const std::wstring& text, bool shots) { sendReport(text, shots); });
@@ -16381,6 +16476,77 @@ static int RunApp(bool useEmulator) {
                         Log("[REPORT] %s\n", raduk::core::ToUtf8(t).c_str());
                         if (warn) notifBar.NotifyWarn(t); else notifBar.NotifyInfo(t);
                     }
+                }
+                {   // 2026-12-23: the outbox. 20 s after start, then every 30 s:
+                    // count the reports still owed to GitHub (REPORT reads
+                    // UNSENT while any are) and send the oldest one that is due.
+                    // Not while recording: the hand-off writes a git worktree.
+                    static auto nextOutbox = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+                    const auto nowOutbox = std::chrono::steady_clock::now();
+                    if (nowOutbox >= nextOutbox) {
+                        nextOutbox = nowOutbox + std::chrono::seconds(30);
+                        bool start = false;
+                        {
+                            std::lock_guard<std::mutex> lk(reportOutbox.mx);
+                            if (!reportOutbox.busy) { reportOutbox.busy = true; start = true; }
+                        }
+                        if (start) {
+                            const bool mayPush = !capturer.IsRecording();
+                            const std::string logsDir = raduk::core::Paths::Logs();
+                            const std::string iniPath = raduk::core::RigConfig::PublicIniPath();
+                            const bool runClaude = GetPrivateProfileIntA("Rig", "ReportRunsClaude", 0, iniPath.c_str()) != 0;
+                            workers.Spawn([mayPush, logsDir, iniPath, runClaude, pendingReports, runHandoff,
+                                           readFileAll, reportNotice]() {
+                                namespace rep = raduk::core::report;
+                                auto dirs = pendingReports();
+                                const int64_t now = (int64_t)_time64(nullptr);
+                                std::string due;
+                                for (const auto& d : dirs) {
+                                    const std::string pf = d + "\\" + rep::kPendingFile;
+                                    const rep::Pending p = rep::ParsePending(readFileAll(pf));
+                                    if (!rep::Due(p, now)) continue;
+                                    // Not yet tried: its first send may still be gathering
+                                    // files. Only one left over (the app closed mid-send)
+                                    // is taken, ten minutes on.
+                                    if (p.attempts == 0) {
+                                        WIN32_FILE_ATTRIBUTE_DATA fa{};
+                                        if (!GetFileAttributesExA(pf.c_str(), GetFileExInfoStandard, &fa)) continue;
+                                        ULARGE_INTEGER t; t.LowPart = fa.ftLastWriteTime.dwLowDateTime;
+                                        t.HighPart = fa.ftLastWriteTime.dwHighDateTime;
+                                        const int64_t writtenUtc = (int64_t)(t.QuadPart / 10000000ULL) - 11644473600LL;
+                                        if (now - writtenUtc < 600) continue;
+                                    }
+                                    due = d;
+                                    break;
+                                }
+                                int waiting = (int)dirs.size();
+                                if (mayPush && !due.empty()) {
+                                    const std::string stamp = due.substr(due.find_last_of('\\') + 1);
+                                    const rep::Pending before = rep::ParsePending(readFileAll(due + "\\" + rep::kPendingFile));
+                                    Log("[REPORT] outbox: %d report(s) not on GitHub; sending %s (try %d)\n",
+                                        waiting, stamp.c_str(), before.attempts + 1);
+                                    std::string why;
+                                    const int sent = runHandoff(due, logsDir, iniPath, runClaude, why);
+                                    if (sent == 1) {
+                                        --waiting;
+                                        reportNotice(false, L"Report " + raduk::core::ToWide(stamp) +
+                                                     L" sent to GitHub on a retry: " + raduk::core::ToWide(why));
+                                    } else if (sent == 0) {
+                                        const rep::Pending p = rep::ParsePending(readFileAll(due + "\\" + rep::kPendingFile));
+                                        reportNotice(true, L"Report " + raduk::core::ToWide(stamp) + L" still NOT on GitHub (try " +
+                                                     std::to_wstring(p.attempts) + L": " + raduk::core::ToWide(why) +
+                                                     L"); trying again in " + std::to_wstring(rep::RetryDelaySec(p.attempts) / 60) + L" min");
+                                    }
+                                }
+                                std::lock_guard<std::mutex> lk(reportOutbox.mx);
+                                reportOutbox.busy = false;
+                                reportOutbox.waiting = waiting;
+                            });
+                        }
+                    }
+                    int waiting;
+                    { std::lock_guard<std::mutex> lk(reportOutbox.mx); waiting = reportOutbox.waiting; }
+                    if (waiting >= 0) toolbar.SetReportsWaiting(waiting);
                 }
                 // Phase 203.6: the delete screen, while its work runs.
                 if (serDeleteWindow.IsVisible()) serDeleteWindow.Update(serDelete.View());

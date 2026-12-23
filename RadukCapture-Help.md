@@ -2851,6 +2851,7 @@ Behind the scenes, the app:
 2. **Removes your site and anything secret before anything leaves the PC:** the site lines in the log and `rig.ini`, the Dash token, keys, passwords and Leoben's address.
 3. **Sends it to Claude Code on this PC** (`tools\sky_handoff.py`). The report goes on its own branch, `report/<date_time>`, without the screenshots. Claude Code then looks into it, fixes the cause if the evidence is clear, and opens a draft pull request for you to review. It never merges.
 4. **A notice says how it went:** sent; saved but not sent, and why; or kept on the PC if you're running with `Offline=1`.
+5. **A report that did not go is sent again by itself** (since 2026-12-23). Your words are on disk the moment you press SEND, and the folder holds `send.pending` until a send lands, when it becomes `send.done`. The app tries again 1, 2, 5 and 10 minutes later, then every 15 minutes, also after a restart, never while recording. While any report waits, the **REPORT** button reads **UNSENT**; each retry says on screen whether it went and, if not, why and when it tries next. Each step is logged under `[REPORT] outbox`.
 
 Sending needs Python, git and Claude Code on this PC, and the app built from a clone of the repository (it finds the tools there). Without them, the report is still saved, and the notice says where.
 

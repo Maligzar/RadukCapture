@@ -26,6 +26,7 @@
 #include "../core/HardwareLink.h"   // Phase 46: what the [HW] button shows
 #include "../core/TestProbe.h"      // Phase 125: scenarios read the labels
 #include "../core/RigConfig.h"
+#include "../core/ReportOutbox.h"   // 2026-12-23: REPORT reads UNSENT while reports wait
 #include "Tooltips.h"                // phase 181.1
 #include <windows.h>
 #include <commctrl.h>
@@ -323,6 +324,13 @@ public:
         Toggle(ID_TB_HELP,    L"HELP",                helpVisible);
         Toggle(ID_TB_AI,      L"AI",                  aiVisible);
         Toggle(ID_TB_GHOST,   L"GHOST",               ghostActive);
+    }
+
+    // 2026-12-23: REPORT reads UNSENT, amber, while any report waits to be
+    // sent to GitHub (core/ReportOutbox.h); the button still opens REPORT.
+    void SetReportsWaiting(int waiting) {
+        if (!m_hwnd) return;
+        Show(ID_TB_REPORT, raduk::core::report::WaitingLabel(waiting), waiting > 0 ? State::Ready : State::Idle);
     }
 
     // Handle WM_COMMAND forwarded from main window — returns true if consumed

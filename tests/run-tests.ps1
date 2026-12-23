@@ -150,6 +150,7 @@ $Tests = @(
     @{ Name = "usb_telemetry"; Sources = @() }   # phase 197.0
     @{ Name = "screen_rotation"; Sources = @() }
     @{ Name = "problem_report"; Sources = @() }
+    @{ Name = "report_outbox";  Sources = @() }   # 2026-12-23: an unsent REPORT is kept and sent again
     @{ Name = "mutual_events";     Sources = @() }
     @{ Name = "sntp_offset";       Sources = @() }
     @{ Name = "phemu_sheet";       Sources = @() }
