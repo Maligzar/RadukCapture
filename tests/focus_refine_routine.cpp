@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <mutex>
 #include <random>
@@ -54,6 +55,7 @@ struct Case {
     double baselineSigma = 400.0;
     int    walkSteps = 8000;
     int    waitSec = 60;
+    bool   fineTune = false;   // 2026-12-23: the button's fine-tune, not REFINE
 };
 struct Run {
     bool done = false; AFResult res; int end = 0, lo = 0, hi = 0;
@@ -125,7 +127,7 @@ static Run Refine(const Case& c) {
         b.why = "test baseline";
         af.SetRefineBaseline(b);
     }
-    if (!af.StartRefine(startPos)) { feed.store(false); feeder.join(); f.Close(); return out; }
+    if (!(c.fineTune ? af.StartFineTune(startPos) : af.StartRefine(startPos))) { feed.store(false); feeder.join(); f.Close(); return out; }
     for (int i = 0; i < c.waitSec * 100 && !done.load(); ++i) Ms(10);
     out.done = done.load();
     feed.store(false);
@@ -365,6 +367,53 @@ int main() {
     }
 
     KeeperTests();
+
+    // 2026-12-23 (the owner, Dec 21: on a Good or Excellent focus the
+    // button "makes large adjustments and ruins focus"; it should
+    // "fine-tune an already focused image").
+    std::printf("\n10. The button's fine-tune: one zone each side, at most a zone's correction, no walk\n");
+    auto probeOffsets = [](const Run& r, int& worst, int& count) {
+        worst = 0; count = 0;
+        for (const auto& l : r.log) {
+            const size_t k = l.find("[REFINE] probe pos=");
+            if (k == std::string::npos) continue;
+            const size_t o = l.find("offset=");
+            if (o == std::string::npos) continue;
+            worst = std::max(worst, std::abs(std::atoi(l.c_str() + o + 7)));
+            ++count;
+        }
+    };
+    {
+        int kept = 0, worstProbe = 0, probes = 0;
+        for (unsigned s = 1; s <= 5; ++s) {
+            Case c; c.focusOffset = 10; c.seed = s; c.fineTune = true;
+            const Run r = Refine(c);
+            if (r.done && r.res.success && std::abs(r.end) <= 1) ++kept;
+            int w = 0, n = 0; probeOffsets(r, w, n);
+            worstProbe = std::max(worstProbe, w); probes = std::max(probes, n);
+            if (s == 1) Check(r.Saw("[AF] fine-tune from pos="), "the log says it is a fine-tune");
+        }
+        Check(kept >= 4, "already in focus (10 steps off): no move, in 4 of 5 seeds or more", std::to_string(kept) + " of 5");
+        Check(worstProbe <= kZone, "every probe within one zone of the start (REFINE's reach two)",
+              "worst " + std::to_string(worstProbe) + ", up to " + std::to_string(probes) + " probes");
+    }
+    for (int off : {+60, -90}) {
+        Case c; c.focusOffset = off; c.seed = 17 + (unsigned)(off + 100); c.fineTune = true;
+        const Run r = Refine(c);
+        Check(r.done && std::abs(r.end) <= kZone, ("focus " + std::to_string(off) + " steps away: the correction is at most a zone").c_str(),
+              "ended " + std::to_string(r.end) + ": " + r.res.message.substr(0, 120));
+        Check(std::abs(r.end - off) < std::abs(off), "and it is toward focus", "ended " + std::to_string(r.end));
+    }
+    {
+        // Far out on a sloping wing: REFINE would walk 5,000 steps; the
+        // fine-tune never does, and leaves the mirror where it was.
+        Case c; c.focusOffset = -5110; c.widthZones = 1500.0 / kZone; c.seed = 61; c.noise = 0.03; c.fineTune = true;
+        c.haveBaseline = true; c.baselineOffset = -5000; c.baselineSigma = 100;
+        const Run r = Refine(c);
+        Check(r.done && !r.Saw("walking") && !r.Saw("tonight's baseline:") && std::abs(r.end) <= kZone,
+              "far from focus: no walk, no widening toward tonight's baseline, the mirror stays",
+              "ended " + std::to_string(r.end) + ": " + r.res.message.substr(0, 120));
+    }
 
     if (g_fail) { std::printf("\nfocus_refine_routine: %d FAILED\n", g_fail); return 1; }
     std::printf("\nfocus_refine_routine: all passed\n");

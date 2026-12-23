@@ -40,6 +40,9 @@ struct FakeRoutine {
     // Phase 198.1.
     int refineStarts = 0;
     bool StartRefine(int pos) { ++refineStarts; lastPos = pos; running = true; return true; }
+    // 2026-12-23: the button's fine-tune.
+    int fineTuneStarts = 0;
+    bool StartFineTune(int pos) { ++fineTuneStarts; lastPos = pos; running = true; return true; }
     // Phase 198.5: focus from far.
     int approachStarts = 0;
     bool StartApproach(int pos) { ++approachStarts; lastPos = pos; running = true; return true; }
@@ -663,6 +666,50 @@ int main() {
         r.c.OnComplete(Result{true, 154000, 0.0f, 0.0f, "keeper"});
         r.c.Deliver();
         Check(cam.ms == 2.0 && cam.sets == 0, "RUNS keeper: exposure untouched");
+    }
+    {
+        // 2026-12-23 (the owner, Dec 21): the AUTO FOCUS button in REFINE
+        // mode fine-tunes at the owner's exposure, as RUNS does: no
+        // standard exposure, no AE change, no wait, no REFINE's wide run.
+        Rig r; Cam cam; camHooks(r, cam, 12.0, 350);
+        r.f.pos = 161088;
+        r.ae.enabled = true; r.ae.autoMode = false;
+        r.c.SetRefineMode(true);
+        r.c.Press(true, true, "");
+        Check(r.af.fineTuneStarts == 1 && r.af.refineStarts == 0 && r.af.starts == 0 && r.af.lastPos == 161088,
+              "the button: a fine-tune from where the focuser is, at once");
+        Check(!r.c.WaitingForAE() && r.ae.enabled && !r.ae.autoMode, "the button: AE left as the owner had it");
+        Check(cam.ms == 2.0 && cam.gain == 300 && cam.sets == 0, "the button: exposure and gain untouched (not the 12 ms, gain 350 standard)");
+        Check(r.ui.Saw("fine-tune pressed at pos=161088: exposure 2 ms, gain 300 as set, held"), "the log names the exposure it held");
+        Check(r.LastStatus().find("Fine-tuning focus") == 0 && !r.sessions.empty() &&
+              r.sessions.back() == "AutoFocus fine-tune: from pos=161088", "the fine-tune says so", r.LastStatus());
+        r.af.running = false;
+        r.c.OnComplete(Result{true, 161088, 0.0f, 0.0f, "refine: not moving"});
+        r.c.Deliver();
+        Check(cam.sets == 0 && r.ae.enabled && !r.ae.autoMode, "and nothing is put back, since nothing was changed");
+    }
+    {
+        // Autorun and the remote command still come in by Start(): the
+        // standard exposure and the full REFINE, as before.
+        Rig r; Cam cam; camHooks(r, cam, 5.0, 300);
+        r.c.SetRefineMode(true);
+        r.c.Start();
+        r.clk.Advance(1.1);
+        Check(r.c.Tick(false, false, true) && r.af.refineStarts == 1 && r.af.fineTuneStarts == 0,
+              "Start(): the full REFINE after the standard exposure");
+    }
+    {
+        // In sweep mode the button is as before.
+        Rig r; r.c.Press(true, true, "");
+        Check(r.af.fineTuneStarts == 0 && r.c.WaitingForAE(), "sweep mode: the button settles AE for a sweep, no fine-tune");
+    }
+    {
+        // A position that cannot be read refuses the fine-tune with the reason.
+        Rig r; r.c.SetRefineMode(true);
+        r.f.readFails = true;
+        r.c.Press(true, true, "");
+        Check(r.af.fineTuneStarts == 0 && r.LastStatus().find("The focuser's position could not be read") == 0,
+              "fine-tune: refused when the position cannot be read", r.LastStatus());
     }
     if (g_fail) { printf("af_controller: %d FAILED\n", g_fail); return 1; }
     printf("af_controller: all passed\n");

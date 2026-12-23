@@ -329,6 +329,20 @@ public:
     }
     bool Trimming() const { return m_runTrim && IsRunning(); }
 
+    // 2026-12-23 (the owner, of the AUTO FOCUS button: "its main purpose
+    // should be to fine-tune an already focused image"): REFINE narrowed
+    // to a fine-tune. Probes one zone each side, a correction of at most
+    // one zone, never a walk or a widened search toward tonight's
+    // baseline. Exposure is whatever the camera has (the owner's).
+    bool StartFineTune(int currentPosition) {
+        m_refineNext = true;
+        m_fineTuneNext = true;
+        const bool ok = Start(currentPosition, false);
+        if (!ok) { m_refineNext = false; m_fineTuneNext = false; }
+        return ok;
+    }
+    bool FineTuning() const { return m_runFineTune && IsRunning(); }
+
     // Phase 198.1: REFINE from where the focuser is. Exposure was set for
     // the focused planet before this (inside the target's range) and is
     // held while it runs. Completes like a sweep.
@@ -434,6 +448,8 @@ public:
         m_trimNext = false;
         m_runRefine = m_refineNext;        // phase 198.1
         m_refineNext = false;
+        m_runFineTune = m_fineTuneNext;    // 2026-12-23
+        m_fineTuneNext = false;
         m_runKeep = m_keepNext;            // phase 198.2
         m_keepNext = false;
         m_runApproach = m_approachNext;    // phase 198.5
@@ -613,7 +629,7 @@ private:
         if (m_runCalibration) { RunCalibration(); return; }
         if (m_runTrim) { RunTrim(); return; }
         if (m_runApproach) { RunApproach(); return; }
-        if (m_runRefine) { RunRefine(); return; }
+        if (m_runRefine) { if (m_runFineTune) RunFineTune(); else RunRefine(); return; }
         if (m_runKeep) { RunKeep(); return; }
         if (m_fineOnly) { RunFineOnly(); return; }
 
@@ -2440,6 +2456,28 @@ private:
         m_keepRec = rec;
     }
 
+    // 2026-12-23: the button's fine-tune. The keeper's micro-REFINE
+    // without the keeper: one zone each side, the correction capped at a
+    // zone, no walk (RunRefine(false) also drops tonight's baseline, so
+    // nothing widens the search). Focus that is already good stays put:
+    // a fit inside half a zone moves nothing, and a correction that
+    // scores worse is undone by REFINE itself.
+    static int FineTuneCap(int refineCap, int zoneSteps) { return (std::max)(1, (std::min)(refineCap, zoneSteps)); }
+    void RunFineTune() {
+        refine::Zone z = refine::ResolveZone(10.0, 0, m_params.refineZoneSteps);
+        const int savedCap = m_params.refineCap, savedEach = m_params.refineEach;
+        const bool savedAsym = m_params.refineAsymFit;
+        m_params.refineCap = FineTuneCap(savedCap, z.steps);
+        m_params.refineEach = 1;
+        m_params.refineAsymFit = false;   // its three-each-side probes are not a fine-tune
+        Emit("[AF] fine-tune from pos=%d: probes one zone (%d steps) each side, a correction of at most %d steps, "
+             "no walk; exposure and gain as the camera has them\n", m_startPosition, z.steps, m_params.refineCap);
+        RunRefine(false);
+        m_params.refineCap = savedCap;
+        m_params.refineEach = savedEach;
+        m_params.refineAsymFit = savedAsym;
+    }
+
     // The Moon, or anything else that fills the frame: no disc, so no
     // coarse HFD sweep. The fine pass alone, round the start, wider.
     void RunFineOnly() {
@@ -3028,6 +3066,8 @@ private:
     bool             m_trimNext = false;        // the next Start() is a trim
     bool             m_runTrim = false;         // this run is one
     bool             m_refineNext = false;      // 198.1: the next Start() is a REFINE
+    bool             m_fineTuneNext = false;    // 2026-12-23: and a fine-tune (the button)
+    bool             m_runFineTune = false;
     std::mutex       m_baseMx;
     RefineBaseline   m_refineBaselineNext;      // 198.6: read once by the next REFINE
     bool             m_runRefine = false;       // this run is one

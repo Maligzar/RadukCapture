@@ -2393,6 +2393,23 @@ modes because they looked worse, that was why, and it is fixed.
 
 ## Autofocus Routine
 
+**Your press fine-tunes, at your exposure.** (2026-12-23, after the
+2026-12-21 night: autofocus "works well during Runs but poorly on a
+manual click".) In REFINE mode (the default), the AUTO FOCUS button, the
+`A` key and Dash's autofocus focus the way Runs keep focus: at the
+exposure and gain you have on the camera, held, with no standard
+exposure and no wait for auto-exposure. They fine-tune an image that is
+already focused: probes one focus zone (66 steps) either side instead of
+two, a correction of at most one zone, and never the long walk or the
+search widened toward tonight's baseline. Focus inside half a zone is
+left alone. The log says `[AF] fine-tune pressed at pos=... exposure ...
+as set, held`. The focuser still makes its slack take-up trip
+(`FocuserOvershootSteps`, 1,500 steps until the slack is measured) before
+the probes, so the image goes soft for a moment and comes back. For a
+planet far from focus use Shift+click (focus from far). Autorun and the
+Moon map still run the full REFINE at the target's standard exposure,
+as described next. Not yet sky tested.
+
 **Exposure first, then focus.** On the seven planets and the Moon,
 AUTO FOCUS sets the target's standard exposure and gain before the first
 measurement and holds it for the whole run, so the brightness cannot
@@ -4485,7 +4502,7 @@ are drawn rather than made of controls.
 - `panel.focus_stop` **STOP**: stops the focuser. More: FOCUSER
 - `panel.focus_target` **MOVE TO**: a focuser position to go to. Press GO TO to send it. More: FOCUSER
 - `panel.focus_goto` **GO TO**: moves the focuser to the position typed beside it. More: FOCUSER
-- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet, the Moon or a star it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. Shift+click: focus from far out, for a planet the focuser is a long way from (it walks on the disc's size, then refines). More: Autofocus Routine
+- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. In REFINE mode (the default) a press fine-tunes focus at your own exposure and gain (one zone each side, at most a zone's correction). In sweep mode, on a planet, the Moon or a star it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. Shift+click: focus from far out, for a planet the focuser is a long way from (it walks on the disc's size, then refines). More: Autofocus Routine
 - `panel.mount_ctrl` **MOUNT CTRL**: opens the floating MOUNT CONTROL window. More: TELESCOPE
 - `panel.cables` **CABLES OK**: press after dressing the cables; the cord-wrap count starts again from here. More: Cord wrap
 - `panel.rig_setup` **SETUP**: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter. More: TELESCOPE

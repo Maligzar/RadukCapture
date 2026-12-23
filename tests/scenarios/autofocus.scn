@@ -3,6 +3,10 @@
 name    Autofocus: AE settles, holds, and stays on
 timeout 400
 
+# 2026-12-23: in REFINE mode (the default) the button fine-tunes at the
+# owner's exposure (autofocus-finetune.scn); this is the sweep's AE path.
+rig     AutofocusMode=sweep
+
 profile jupiter.ini roi width=640
 profile jupiter.ini roi height=480
 profile jupiter.ini roi img_type=0
