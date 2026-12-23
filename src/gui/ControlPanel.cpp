@@ -156,6 +156,12 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                 return TRUE;
             }
 
+            // 2026-12-23: the USB block, drawn.
+            if (dis->hwndItem && dis->hwndItem == self->m_usbPanel) {
+                self->DrawUsbPanel(dis);
+                return TRUE;
+            }
+
             // ── Section header owner-draw ──────────────────────
             if (self->m_sectionHeaders.count(dis->hwndItem)) {
                 HDC  hdc = dis->hDC;
@@ -473,18 +479,6 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                     : Theme::NV(Theme::Rgb::TEXT_DIM)); // --dim
                 HBRUSH hTgtBg = Theme::Brush(Theme::Rgb::DEEP);
                 return (LRESULT)hTgtBg;
-            } else if (const int uid = GetDlgCtrlID(ctrl);
-                       uid >= ID_LBL_USB_FIRST && uid < ID_LBL_USB_FIRST + kUsbLines &&
-                       ctrl == self->m_lblUsb[uid - ID_LBL_USB_FIRST]) {
-                // Phase 197.0: a USB line's tone. Caution and bad are the
-                // colours 132.3 kept for exactly that; most lines stay dim.
-                const int k = uid - ID_LBL_USB_FIRST;
-                const int tone = k < (int)self->m_usbLines.size() ? self->m_usbLines[k].second : 0;
-                SetTextColor(hdc, Theme::NV(tone == 4 ? Theme::Rgb::RED
-                                          : tone == 3 ? Theme::Rgb::AMBER
-                                          : tone == 2 ? Theme::Rgb::GREEN
-                                          : tone == 1 ? Theme::Rgb::TEXT
-                                          :             Theme::Rgb::TEXT_DIM));
             } else if (it != self->m_ctrlSection.end()) {
                 // Phase 132.3: a section's labels no longer wear its
                 // colour. Camera cyan, focuser amber and mount green were
@@ -776,16 +770,8 @@ bool ControlPanel::Create(HWND mainHwnd,
             {ID_RADIO_TIME, "panel.limit_time"}, {ID_EDIT_LIMIT_TIME, "panel.limit_time"},
             {ID_EDIT_GATE_THRESHOLD, "panel.gate_threshold"}, {ID_BTN_GATE_ENABLE, "panel.gate"},
             {ID_BTN_RECORD, "panel.record"},
-            // Phase 197.0: every USB line has the same tip.
-            {ID_LBL_USB_FIRST + 0, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 1, "panel.usb_telemetry"},
-            {ID_LBL_USB_FIRST + 2, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 3, "panel.usb_telemetry"},
-            {ID_LBL_USB_FIRST + 4, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 5, "panel.usb_telemetry"},
-            {ID_LBL_USB_FIRST + 6, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 7, "panel.usb_telemetry"},
-            {ID_LBL_USB_FIRST + 8, "panel.usb_telemetry"},  {ID_LBL_USB_FIRST + 9, "panel.usb_telemetry"},
-            {ID_LBL_USB_FIRST + 10, "panel.usb_telemetry"}, {ID_LBL_USB_FIRST + 11, "panel.usb_telemetry"},
-            {ID_LBL_USB_FIRST + 12, "panel.usb_telemetry"}, {ID_LBL_USB_FIRST + 13, "panel.usb_telemetry"},
-            {ID_LBL_USB_FIRST + 14, "panel.usb_telemetry"}, {ID_LBL_USB_FIRST + 15, "panel.usb_telemetry"},
-            {ID_LBL_USB_FIRST + 16, "panel.usb_telemetry"}, {ID_LBL_USB_FIRST + 17, "panel.usb_telemetry"},
+            // Phase 197.0, drawn 2026-12-23: the USB block's tip.
+            {ID_USB_PANEL, "panel.usb_telemetry"},
         };
         m_tips.Create(m_panelHwnd, GetPrivateProfileIntA("Rig", "Tooltips", 1,
                           raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
@@ -838,6 +824,29 @@ void ControlPanel::ResyncScroll(int totalH, int pageH) {
 }
 
 void ControlPanel::OnMainWindowMoved() { SnapToMainWindow(); }
+
+bool ControlPanel::ScrollToUsb() {
+    ShowSection(Section::Usb);
+    if (!m_panelHwnd || !m_usbPanel) return false;
+    RECT r = {};
+    GetWindowRect(m_usbPanel, &r);
+    MapWindowPoints(nullptr, m_panelHwnd, reinterpret_cast<POINT*>(&r), 2);
+    SCROLLINFO si = {};
+    si.cbSize = sizeof(si);
+    si.fMask  = SIF_ALL;
+    GetScrollInfo(m_panelHwnd, SB_VERT, &si);
+    const int maxPos = (std::max)(0, si.nMax - (int)si.nPage + 1);
+    const int pos = (std::max)(0, (std::min)(maxPos, m_scrollY + (int)r.top - 40));
+    if (pos == m_scrollY) return true;
+    si.fMask = SIF_POS;
+    si.nPos  = pos;
+    SetScrollInfo(m_panelHwnd, SB_VERT, &si, TRUE);
+    const int delta = m_scrollY - pos;
+    m_scrollY = pos;
+    ScrollWindowEx(m_panelHwnd, 0, delta, nullptr, nullptr, nullptr, nullptr,
+                   SW_SCROLLCHILDREN | SW_INVALIDATE | SW_ERASE);
+    return true;
+}
 
 // ── Phase 100: docking is gone ─────────────────────────────────
 //
@@ -2249,7 +2258,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_btnAutofocus   = m_lblAFStatus     = nullptr;
     m_lblADCStatus   = nullptr;
     m_btnAEAuto      = m_lblAEStatus     = nullptr;
-    for (HWND& h : m_lblUsb) h = nullptr;
+    m_usbPanel = nullptr;
     m_lblMountRA = m_lblMountDec = m_lblMountTrack = m_lblMountControl = nullptr;
     m_lblMountAz = m_lblMountAlt = m_lblMountHA = m_lblMountConnected = nullptr;
     m_btnTracking = m_btnPark = m_btnMountStop = nullptr;
@@ -2543,18 +2552,13 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     // plain labels so the panel's scroll, tabs and night vision apply.
     secC("USB", Section::Usb);
     if (InTab(Section::Usb)) {
-        for (int i = 0; i < kUsbLines; ++i) {
-            const wchar_t* t = i < (int)m_usbLines.size() ? m_usbLines[i].first.c_str()
-                             : i == 0 ? L"USB: looking at what is plugged in..." : L"";
-            m_lblUsb[i] = MakeLabel(t, x, y, w, SH, ID_LBL_USB_FIRST + i);
-            // One line each, cut with "..." rather than wrapped out of sight.
-            SetWindowLongPtrW(m_lblUsb[i], GWL_STYLE,
-                (GetWindowLongPtrW(m_lblUsb[i], GWL_STYLE) & ~(LONG_PTR)SS_TYPEMASK) |
-                SS_LEFTNOWORDWRAP | SS_ENDELLIPSIS);
-            TagControl(m_lblUsb[i], Section::Usb);
-            y += SH;
-        }
-        y += 4;
+        // 2026-12-23: one drawn block where the 18 lines were.
+        m_usbPanel = CreateWindowExW(0, L"STATIC", L"",
+            WS_CHILD | WS_VISIBLE | SS_OWNERDRAW | SS_NOTIFY,
+            x, y, w, kUsbLines * SH, m_panelHwnd, (HMENU)(INT_PTR)ID_USB_PANEL,
+            GetModuleHandle(nullptr), nullptr);
+        TagControl(m_usbPanel, Section::Usb);
+        y += kUsbLines * SH + 4;
     }
 
     // ── FOCUSER ───────────────────────────────────────────────────
@@ -3093,6 +3097,262 @@ bool ControlPanel::OpenTabByName(const std::string& name) {
     for (int i = 0; i < 4; ++i)
         if (_stricmp(kTabNames[i], name.c_str()) == 0) { SetTab(i); return true; }
     return false;
+}
+
+// ── 2026-12-23: the USB block, drawn ─────────────────────────────
+// The owner: "update the USB activity panel with graphic representations".
+// From core/UsbTelemetry.h UsbPicture: the advice with its tone, the
+// camera's stream as a bar against its link with the USB % ceiling
+// marked, then each controller as a trunk with a branch to each device,
+// a tick on the branch for each hub it is behind, a speed badge, and its
+// flag. Night vision through Theme like every other control.
+namespace {
+COLORREF UsbMix(COLORREF a, COLORREF b, double t) {
+    auto m = [t](int x, int y) { return (BYTE)std::lround(x + (y - x) * t); };
+    return RGB(m(GetRValue(a), GetRValue(b)), m(GetGValue(a), GetGValue(b)), m(GetBValue(a), GetBValue(b)));
+}
+void UsbFill(HDC dc, int l, int t, int r, int b, COLORREF c) {
+    RECT rc = { l, t, r, b };
+    if (r > l && b > t) FillRect(dc, &rc, Theme::Brush(c));
+}
+void UsbFrame(HDC dc, int l, int t, int r, int b, COLORREF c) {
+    RECT rc = { l, t, r, b };
+    if (r > l && b > t) FrameRect(dc, &rc, Theme::Brush(c));
+}
+int UsbText(HDC dc, HFONT f, COLORREF c, const std::string& s, int l, int t, int r, int b, UINT fmt) {
+    HGDIOBJ old = SelectObject(dc, f);
+    SetTextColor(dc, Theme::NV(c));
+    RECT rc = { l, t, r, b };
+    const std::wstring w = raduk::core::ToWide(s);
+    const int h = DrawTextW(dc, w.c_str(), -1, &rc, fmt | DT_NOPREFIX);
+    SelectObject(dc, old);
+    return h;
+}
+int UsbTextWidth(HDC dc, HFONT f, const std::string& s) {
+    HGDIOBJ old = SelectObject(dc, f);
+    RECT rc = { 0, 0, 2000, 100 };
+    const std::wstring w = raduk::core::ToWide(s);
+    DrawTextW(dc, w.c_str(), -1, &rc, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    SelectObject(dc, old);
+    return rc.right - rc.left;
+}
+COLORREF UsbToneRgb(raduk::core::usb::Tone t) {
+    using T = raduk::core::usb::Tone;
+    return t == T::Bad ? Theme::Rgb::RED : t == T::Caution ? Theme::Rgb::AMBER
+         : t == T::Good ? Theme::Rgb::GREEN : t == T::Normal ? Theme::Rgb::TEXT : Theme::Rgb::TEXT_DIM;
+}
+// A small drawing of what the device is, in a 14 x 12 box at (x, y).
+void UsbGlyph(HDC dc, raduk::core::usb::Role r, int x, int y, COLORREF c) {
+    using R = raduk::core::usb::Role;
+    HPEN pen = CreatePen(PS_SOLID, 1, Theme::NV(c));
+    HGDIOBJ op = SelectObject(dc, pen);
+    HGDIOBJ ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+    switch (r) {
+        case R::Camera:     // a body and its lens
+            Rectangle(dc, x, y + 3, x + 11, y + 12);
+            Ellipse(dc, x + 3, y + 5, x + 9, y + 11);
+            Rectangle(dc, x + 11, y + 5, x + 14, y + 10);
+            break;
+        case R::Focuser:    // a knob with its grip
+            Ellipse(dc, x + 1, y + 1, x + 12, y + 12);
+            Ellipse(dc, x + 4, y + 4, x + 9, y + 9);
+            break;
+        case R::Mount:      // a head on a tripod
+            Rectangle(dc, x + 4, y, x + 10, y + 4);
+            MoveToEx(dc, x + 7, y + 4, nullptr); LineTo(dc, x + 1, y + 12);
+            MoveToEx(dc, x + 7, y + 4, nullptr); LineTo(dc, x + 13, y + 12);
+            MoveToEx(dc, x + 7, y + 4, nullptr); LineTo(dc, x + 7, y + 12);
+            break;
+        case R::Storage:    // a drum
+            Ellipse(dc, x + 1, y, x + 13, y + 4);
+            MoveToEx(dc, x + 1, y + 2, nullptr); LineTo(dc, x + 1, y + 10);
+            MoveToEx(dc, x + 12, y + 2, nullptr); LineTo(dc, x + 12, y + 10);
+            Arc(dc, x + 1, y + 8, x + 13, y + 12, x + 1, y + 10, x + 13, y + 10);
+            break;
+        case R::Keyboard:   // keys
+            Rectangle(dc, x, y + 3, x + 14, y + 11);
+            for (int k = 0; k < 4; ++k) SetPixel(dc, x + 3 + k * 3, y + 6, Theme::NV(c));
+            MoveToEx(dc, x + 4, y + 8, nullptr); LineTo(dc, x + 10, y + 8);
+            break;
+        case R::Mouse:
+            Ellipse(dc, x + 3, y + 1, x + 11, y + 12);
+            MoveToEx(dc, x + 7, y + 1, nullptr); LineTo(dc, x + 7, y + 5);
+            break;
+        case R::Serial:     // a plug
+            Rectangle(dc, x + 2, y + 4, x + 12, y + 11);
+            MoveToEx(dc, x + 5, y + 1, nullptr); LineTo(dc, x + 5, y + 4);
+            MoveToEx(dc, x + 9, y + 1, nullptr); LineTo(dc, x + 9, y + 4);
+            break;
+        default:
+            Ellipse(dc, x + 3, y + 3, x + 10, y + 10);
+            break;
+    }
+    SelectObject(dc, ob);
+    SelectObject(dc, op);
+    DeleteObject(pen);
+}
+COLORREF UsbSevRgb(raduk::core::usb::Sev s) {
+    using S = raduk::core::usb::Sev;
+    return s == S::Act ? Theme::Rgb::RED : s == S::Watch ? Theme::Rgb::AMBER : Theme::Rgb::TEXT;
+}
+} // namespace
+
+void ControlPanel::DrawUsbPanel(const DRAWITEMSTRUCT* dis) {
+    namespace usb = raduk::core::usb;
+    const RECT rcAll = dis->rcItem;
+    const int W = rcAll.right - rcAll.left, H = rcAll.bottom - rcAll.top;
+    if (W <= 0 || H <= 0) return;
+    HDC dc = CreateCompatibleDC(dis->hDC);
+    HBITMAP bmp = CreateCompatibleBitmap(dis->hDC, W, H);
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    SetBkMode(dc, TRANSPARENT);
+    UsbFill(dc, 0, 0, W, H, Theme::Rgb::DEEP);
+
+    auto font = [](int px, bool bold, const wchar_t* face) {
+        return CreateFontW(-px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
+    };
+    HFONT fBody = font(15, false, Theme::FONT_LABEL);
+    HFONT fBold = font(15, true, Theme::FONT_LABEL);
+    HFONT fMono = font(10, true, Theme::FONT_DATA);
+    const UINT one = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
+    const int R = 17;   // one device row
+    int y = 2;
+
+    if (!m_usbHave) {
+        UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, "USB: looking at what is plugged in...", 4, y, W - 2, y + R, one | DT_LEFT);
+    } else {
+        const usb::UsbPicture& p = m_usbPic;
+        // The advice: a dot in its tone, the sentence wrapped (two lines at most).
+        const COLORREF adv = UsbToneRgb(p.adviceTone);
+        UsbFill(dc, 4, y + 5, 11, y + 12, adv);
+        RECT calc = { 0, 0, W - 18, 1000 };
+        {
+            HGDIOBJ o = SelectObject(dc, fBody);
+            const std::wstring w = raduk::core::ToWide(p.advice);
+            DrawTextW(dc, w.c_str(), -1, &calc, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+            SelectObject(dc, o);
+        }
+        const int advH = (std::min)((int)(calc.bottom - calc.top), 2 * R);
+        UsbText(dc, fBody, adv, p.advice, 16, y, W - 2, y + advH, DT_WORDBREAK | DT_END_ELLIPSIS | DT_LEFT);
+        y += advH + 3;
+        std::string sum = p.summary;
+        if (p.emulator) sum += "  (emulator: the camera is simulated, not on USB)";
+        UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, sum, 4, y, W - 2, y + R, one | DT_LEFT);
+        y += R;
+
+        // The camera's stream against its link, the USB % ceiling marked.
+        if (p.haveStream && p.linkMBs > 0) {
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, p.streamText, 4, y, W - 2, y + R, one | DT_LEFT);
+            y += R;
+            const int bx0 = 4, bx1 = W - 4, bh = 8;
+            const double full = (std::max)(p.linkMBs, p.needMBs);
+            auto X = [&](double v) { return bx0 + (int)std::lround((bx1 - bx0) * (std::min)(1.0, v / full)); };
+            UsbFill(dc, bx0, y, bx1, y + bh, Theme::Rgb::PANEL);
+            const COLORREF fc = p.needMBs > p.ceilingMBs ? Theme::Rgb::RED
+                              : p.needMBs > 0.9 * p.ceilingMBs ? Theme::Rgb::AMBER : Theme::Rgb::ACCENT;
+            UsbFill(dc, bx0, y, X(p.needMBs), y + bh, fc);
+            UsbFrame(dc, bx0, y, bx1, y + bh, Theme::Rgb::BORDER);
+            if (p.usbPercent > 0 && p.usbPercent < 100) {
+                const int xc = X(p.ceilingMBs);
+                UsbFill(dc, xc - 1, y - 3, xc + 1, y + bh + 3, Theme::Rgb::AMBER);
+            }
+            y += bh + 5;
+        }
+
+        // Controllers and their devices.
+        size_t total = 0, drawn = 0;
+        for (const auto& c : p.ctrls) total += c.devices.size() + 1;
+        total += p.gone.size();
+        bool cut = false;
+        for (const auto& c : p.ctrls) {
+            if (y + 2 * R > H) { cut = true; break; }
+            // The controller: a block, its number, its name.
+            UsbFill(dc, 4, y + 3, 14, y + R - 3, Theme::Rgb::ACCENT);
+            const std::string cn = "C" + std::to_string(c.index);
+            UsbText(dc, fBold, Theme::Rgb::TEXT, cn, 18, y, 44, y + R, one | DT_LEFT);
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, c.name, 44, y, W - 2, y + R, one | DT_LEFT);
+            ++drawn;
+            const int trunkTop = y + R - 3;
+            y += R;
+            int lastMid = trunkTop;
+            for (size_t k = 0; k < c.devices.size(); ++k) {
+                if (y + R > H - (k + 1 < c.devices.size() ? R : 0)) { cut = true; break; }
+                const usb::PicDevice& d = c.devices[k];
+                const int mid = y + R / 2;
+                lastMid = mid;
+                // Branch off the trunk, a tick for each hub on the way.
+                const int bx = 9, ex = 20 + d.hubs * 9;
+                UsbFill(dc, bx, mid, ex, mid + 1, Theme::Rgb::BORDER);
+                for (int h = 0; h < d.hubs; ++h) {
+                    const int hx = 17 + h * 9;
+                    UsbFrame(dc, hx - 2, mid - 3, hx + 3, mid + 4, Theme::Rgb::TEXT_DIM);
+                }
+                // A flag: a bar down the row's left edge.
+                const COLORREF sc = UsbSevRgb(d.sev);
+                int x = ex + 2;
+                if (d.sev >= usb::Sev::Watch) UsbFill(dc, x, y + 2, x + 2, y + R - 2, sc);
+                x += 4;
+                // The speed badge.
+                const int bw = 66;
+                const COLORREF badge = d.slowForIt ? Theme::Rgb::AMBER
+                                     : d.speedTier == 3 ? Theme::Rgb::GREEN
+                                     : d.speedTier == 2 ? Theme::Rgb::ACCENT
+                                     : Theme::Rgb::TEXT_DIM;
+                if (!d.speed.empty()) {
+                    if (d.speedTier >= 2 || d.slowForIt) UsbFill(dc, x, y + 2, x + bw, y + R - 2, UsbMix(Theme::Rgb::DEEP, badge, 0.35));
+                    UsbFrame(dc, x, y + 2, x + bw, y + R - 2, badge);
+                    UsbText(dc, fMono, badge, d.speed, x, y + 2, x + bw, y + R - 2, one | DT_CENTER);
+                }
+                x += bw + 5;
+                // What it is, drawn; the app's own devices in the signal colour.
+                const bool ours = d.detail.find("in use") != std::string::npos;
+                const COLORREF gc = d.sev >= usb::Sev::Watch ? sc : ours ? Theme::Rgb::ACCENT : Theme::Rgb::TEXT_DIM;
+                UsbGlyph(dc, d.role, x, y + 2, gc);
+                x += 19;
+                // Role, name, what it is to the app; the flag's words at the right.
+                const COLORREF rc = d.sev >= usb::Sev::Watch ? sc : Theme::Rgb::TEXT;
+                const int rw = UsbTextWidth(dc, fBold, d.roleText);
+                UsbText(dc, fBold, rc, d.roleText, x, y, x + rw + 1, y + R, one | DT_LEFT);
+                x += rw + 6;
+                int right = W - 2;
+                std::string tail = !d.tag.empty() ? d.tag : d.detail;
+                if (!tail.empty()) {
+                    const int tw = (std::min)(UsbTextWidth(dc, fBody, tail), (W - x) / 2);
+                    UsbText(dc, fBody, !d.tag.empty() && d.sev >= usb::Sev::Watch ? sc : Theme::Rgb::TEXT_DIM, tail,
+                            right - tw, y, right, y + R, one | DT_RIGHT);
+                    right -= tw + 6;
+                }
+                UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, d.name, x, y, right, y + R, one | DT_LEFT);
+                y += R;
+                ++drawn;
+            }
+            UsbFill(dc, 9, trunkTop, 10, lastMid + 1, Theme::Rgb::BORDER);
+            if (cut) break;
+            y += 2;
+        }
+        for (const auto& g : p.gone) {
+            if (cut || y + R > H) { cut = true; break; }
+            UsbText(dc, fBold, Theme::Rgb::AMBER, "GONE", 6, y, 44, y + R, one | DT_LEFT);
+            UsbGlyph(dc, g.role, 46, y + 2, Theme::Rgb::AMBER);
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, g.roleText + "  " + g.name + "  unplugged " + g.goneAgo,
+                    66, y, W - 2, y + R, one | DT_LEFT);
+            y += R;
+            ++drawn;
+        }
+        if (cut && drawn < total) {
+            char b[96];
+            snprintf(b, sizeof(b), "+%zu more: see the log's [USB] lines", total - drawn);
+            UsbFill(dc, 0, H - R, W, H, Theme::Rgb::DEEP);
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, b, 4, H - R, W - 2, H, one | DT_LEFT);
+        }
+    }
+
+    BitBlt(dis->hDC, rcAll.left, rcAll.top, W, H, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    DeleteObject(fBody); DeleteObject(fBold); DeleteObject(fMono);
 }
 
 } // namespace raduk::gui

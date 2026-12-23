@@ -41,6 +41,7 @@
 #include "Telemetry.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <deque>
@@ -426,6 +427,10 @@ inline Verdict Analyze(const Inputs& in) {
         if (n.role == Role::Storage) drives.push_back(&n);
     }
 
+    // 2026-12-23 (the owner): advice names only a fix this PC can carry
+    // out. "Another controller" is said only when there is one.
+    const bool twoCtrl = ctrl.size() >= 2;
+
     // What Windows reports, for every device: these are facts, not stand-ins.
     for (const auto& n : in.nodes) {
         if (n.role == Role::Hub) continue;
@@ -434,7 +439,8 @@ inline Verdict Analyze(const Inputs& in) {
             const std::string st = ConnStatusText(n.connStatus);
             std::string fix = n.connStatus == 4 || n.connStatus == 5
                 ? "use a powered hub or a port on the PC itself"
-                : n.connStatus == 6 ? "move it to another controller or lower USB %"
+                : n.connStatus == 6 ? (twoCtrl ? "move it to a port on the other controller, or lower USB %"
+                                               : "lower USB % by 10")
                 : n.connStatus == 8 ? "use a USB3 hub or a port on the PC"
                 : "unplug it, wait 5 s, and try another port or cable";
             char b[64];
@@ -481,6 +487,10 @@ inline Verdict Analyze(const Inputs& in) {
     }
 
     // Sharing: the camera and a drive on one controller, or one hub.
+    // 2026-12-23 (the owner): sharing alone is a fact, not trouble. It is
+    // advice only when frames drop in step with the drive's writes, and
+    // then the fix offered is one this PC has: the other controller when
+    // there is one, else recording to a drive that is not on USB.
     if (cam && !cam->rootId.empty()) {
         for (const Node* d : drives) {
             const bool sameCtrl = d->rootId == cam->rootId;
@@ -488,7 +498,7 @@ inline Verdict Analyze(const Inputs& in) {
             if (!cam->hubs.empty() && !d->hubs.empty())
                 for (const auto& h1 : cam->hubs) for (const auto& h2 : d->hubs) if (h1.id == h2.id) sameHub = true;
             if (!sameCtrl) continue;
-            // Another controller to suggest: the one with the fewest devices.
+            // The other controller: the one with the fewest devices.
             std::map<std::string, int> load;
             for (const auto& [id, k] : ctrl) load[id] = 0;
             for (const auto& n : in.nodes) if (n.role != Role::Hub && !n.rootId.empty()) load[n.rootId]++;
@@ -496,31 +506,28 @@ inline Verdict Analyze(const Inputs& in) {
             int best = 1 << 30;
             for (const auto& [id, k] : load)
                 if (id != cam->rootId && k < best) { best = k; other = id; }
-            const std::string where = other.empty()
-                ? "a port on a different controller (a PCIe USB card gives the camera its own)"
-                : "a port on controller C" + std::to_string(ctrl[other]);
-            const bool act = in.recording && in.burst.linesUp;
             const std::string tagC = std::string(sameHub ? "shares a hub with " : "shares C") +
                                      (sameHub ? DriveName(*d) : std::to_string(ctrl[cam->rootId]) + " with " + DriveName(*d));
-            const std::string core = std::string("camera shares ") + (sameHub ? "a hub" : "a controller") + " with " +
-                                     DriveName(*d) + ": move one of them to " + where + ".";
-            add(act ? Sev::Act : Sev::Watch, cam->id, tagC,
-                act ? "Dropped frames line up with disk writes, and the " + core : "The " + core);
+            const bool linesUp = in.recording && in.burst.linesUp;
+            if (!linesUp) {
+                add(Sev::Info, cam->id, tagC,
+                    "The camera shares " + std::string(sameHub ? "a hub" : "controller C" + std::to_string(ctrl[cam->rootId])) +
+                    " with " + DriveName(*d) + "; no frames dropped in step with its writes.");
+                continue;
+            }
+            const std::string fix = sameHub && twoCtrl
+                ? "plug " + DriveName(*d) + " into a port on controller C" + std::to_string(ctrl[other]) + ", off the camera's hub"
+                : sameHub ? "plug " + DriveName(*d) + " into a port on the PC, off the camera's hub"
+                : !other.empty() ? "plug " + DriveName(*d) + " into a port on controller C" + std::to_string(ctrl[other])
+                : "record to a drive that is not on USB (this PC has one USB controller)";
+            add(Sev::Act, cam->id, tagC,
+                "Dropped frames line up with writes to " + DriveName(*d) + ", on the camera's " +
+                (sameHub ? std::string("hub") : std::string("controller")) + ": " + fix + ".");
             if (in.usbPercent >= 90) {
                 add(Sev::Info, cam->id, "",
                     "USB % is " + std::to_string(in.usbPercent) + " with " + DriveName(*d) +
-                    " on the same controller: 70 to 80 leaves the drive room.");
+                    " on the same controller: set it to 80 to leave the drive room.");
             }
-        }
-        // A low-traffic device on the camera's hub: usually fine, noted.
-        for (const auto& n : in.nodes) {
-            if (&n == cam || n.role == Role::Hub || n.role == Role::Storage || cam->hubs.empty()) continue;
-            bool shared = false;
-            for (const auto& h1 : cam->hubs)
-                for (const auto& h2 : n.hubs) shared = shared || h1.id == h2.id;
-            if (shared)
-                add(Sev::Info, n.id, "on the camera's hub",
-                    std::string("The ") + Lower(RoleName(n.role)) + " is on the camera's hub: low traffic, usually fine.");
         }
     }
 
@@ -530,8 +537,10 @@ inline Verdict Analyze(const Inputs& in) {
         if (pct >= 0.5) {
             char b[200];
             if (in.burst.linesUp)
-                snprintf(b, sizeof(b), "The camera dropped %lld frames in the last minute (%.1f%%), in step with disk writes: write to another drive or move the drive to another controller.",
-                         in.dropsLastMin, pct);
+                snprintf(b, sizeof(b), "The camera dropped %lld frames in the last minute (%.1f%%), in step with disk writes: %s.",
+                         in.dropsLastMin, pct,
+                         twoCtrl ? "record to another drive, or plug the drive into the other controller"
+                                 : "record to a drive that is not on USB");
             else
                 snprintf(b, sizeof(b), "The camera dropped %lld frames in the last minute (%.1f%%): try USB %% 10 lower, or a shorter cable.",
                          in.dropsLastMin, pct);
@@ -739,6 +748,186 @@ inline std::vector<Line> PanelLines(const Inputs& in, const Verdict& v, size_t m
         out.push_back({ b, Tone::Dim });
     }
     return out;
+}
+
+// ── 2026-12-23: the panel drawn ─────────────────────────────
+//
+// The owner: "update the USB activity panel with graphic representations".
+// What the CAMERA tab's USB block draws (gui/ControlPanel UsbPanel): the
+// advice on top, the camera's stream against its link and the USB %
+// ceiling as a bar, then each controller as a trunk with its devices off
+// it, each with a speed badge, the hubs it sits behind and its flag.
+// A pure function of the same Inputs and Verdict as the text, so it is
+// tested on the bench.
+struct PicDevice {
+    Role role = Role::Other;
+    std::string roleText;        // "CAMERA"
+    std::string name;            // "ZWO ASI678MC"
+    std::string detail;          // "E:", "COM4", "open in RadukCapture"
+    std::string speed;           // "USB3 5G"
+    int speedTier = 0;           // 0 unknown, 1 USB1, 2 USB2, 3 USB3 and up
+    bool slowForIt = false;      // a USB3 device running at USB2
+    int hubs = 0;                // external hubs between it and the controller
+    int port = 0;
+    Sev sev = Sev::Ok;
+    std::string tag;             // the worst finding's tag (an Info one is a fact, drawn dim)
+    bool gone = false;
+    std::string goneAgo;
+};
+struct PicController {
+    int index = 0;
+    std::string name;            // "Intel(R) USB 3.20 eXtensible Host Controller"
+    std::vector<PicDevice> devices;
+};
+struct UsbPicture {
+    std::string advice;
+    Tone adviceTone = Tone::Good;
+    std::string summary;         // "8 devices on 1 controller"
+    bool emulator = false;
+    // The camera's stream, when there is one to show.
+    bool haveStream = false;
+    double needMBs = 0, linkMBs = 0, ceilingMBs = 0;
+    int usbPercent = 0;
+    std::string streamText;      // "camera ~312 MB/s of ~400 on USB3 5G"
+    long long dropsLastMin = 0;
+    std::vector<PicController> ctrls;
+    std::vector<PicDevice> gone;
+    bool operator==(const UsbPicture& o) const;
+};
+
+inline bool operator==(const PicDevice& a, const PicDevice& b) {
+    return a.role == b.role && a.name == b.name && a.detail == b.detail && a.speed == b.speed &&
+           a.slowForIt == b.slowForIt && a.hubs == b.hubs && a.port == b.port && a.sev == b.sev &&
+           a.tag == b.tag && a.gone == b.gone && a.goneAgo == b.goneAgo;
+}
+inline bool UsbPicture::operator==(const UsbPicture& o) const {
+    if (advice != o.advice || adviceTone != o.adviceTone || summary != o.summary || emulator != o.emulator ||
+        haveStream != o.haveStream || std::lround(needMBs) != std::lround(o.needMBs) ||
+        std::lround(ceilingMBs) != std::lround(o.ceilingMBs) || usbPercent != o.usbPercent ||
+        dropsLastMin != o.dropsLastMin || ctrls.size() != o.ctrls.size() || gone.size() != o.gone.size())
+        return false;
+    for (size_t i = 0; i < ctrls.size(); ++i) {
+        if (ctrls[i].index != o.ctrls[i].index || ctrls[i].name != o.ctrls[i].name ||
+            ctrls[i].devices.size() != o.ctrls[i].devices.size()) return false;
+        for (size_t k = 0; k < ctrls[i].devices.size(); ++k)
+            if (!(ctrls[i].devices[k] == o.ctrls[i].devices[k])) return false;
+    }
+    for (size_t i = 0; i < gone.size(); ++i) if (!(gone[i] == o.gone[i])) return false;
+    return true;
+}
+
+inline int SpeedTier(Speed s) {
+    return s == Speed::Low || s == Speed::Full ? 1 : s == Speed::High ? 2 : s == Speed::Super || s == Speed::SuperPlus ? 3 : 0;
+}
+
+inline UsbPicture BuildPicture(const Inputs& in, const Verdict& v) {
+    UsbPicture p;
+    p.advice = v.advice;
+    p.adviceTone = v.worst == Sev::Act ? Tone::Bad : v.worst == Sev::Watch ? Tone::Caution : Tone::Good;
+    p.emulator = in.emulator;
+    p.dropsLastMin = in.dropsLastMin;
+    auto ctrl = ControllerIndex(in.nodes);
+
+    auto worstFor = [&](const std::string& id, std::string& tag) {
+        Sev w = Sev::Ok;
+        for (const auto& f : v.findings)
+            if (f.deviceId == id && (int)f.sev > (int)w) { w = f.sev; tag = f.tag; }
+        return w;
+    };
+    size_t nDev = 0;
+    const Node* cam = nullptr;
+    for (const auto& [id, k] : ctrl) {
+        PicController c;
+        c.index = k;
+        for (const auto& n : in.nodes) if (n.rootId == id && !n.rootName.empty()) { c.name = n.rootName; break; }
+        if (c.name.empty()) c.name = "host controller";
+        std::vector<const Node*> dev;
+        for (const auto& n : in.nodes) if (n.rootId == id && n.role != Role::Hub) dev.push_back(&n);
+        std::stable_sort(dev.begin(), dev.end(), [](const Node* a, const Node* b) {
+            return RoleOrder(a->role) < RoleOrder(b->role);
+        });
+        for (const Node* n : dev) {
+            if (n->role == Role::Camera && !cam) cam = n;
+            PicDevice d;
+            d.role = n->role;
+            d.roleText = RoleName(n->role);
+            d.name = n->portOnly ? std::string("(no device on this port)") : DisplayName(*n);
+            std::string det;
+            if (!n->drives.empty()) det = n->drives;
+            if (!n->comPort.empty()) det += (det.empty() ? "" : " ") + n->comPort;
+            const bool mine = (n->role == Role::Camera && in.cameraOpen) || (n->role == Role::Focuser && in.focuserOpen) ||
+                              n->role == Role::Mount;
+            if (mine) det += std::string(det.empty() ? "" : ", ") + "in use";
+            d.detail = det;
+            d.speed = n->portOnly ? std::string() : SpeedText(n->speed);
+            d.speedTier = n->portOnly ? 0 : SpeedTier(n->speed);
+            d.slowForIt = n->superCapable && d.speedTier == 2;
+            d.hubs = (int)n->hubs.size();
+            d.port = n->port;
+            std::string tag;
+            d.sev = worstFor(n->id, tag);
+            if (d.sev >= Sev::Info) d.tag = tag;
+            c.devices.push_back(d);
+            ++nDev;
+        }
+        p.ctrls.push_back(std::move(c));
+    }
+    char b[160];
+    snprintf(b, sizeof(b), "%zu device%s on %zu controller%s", nDev, nDev == 1 ? "" : "s",
+             ctrl.size(), ctrl.size() == 1 ? "" : "s");
+    p.summary = b;
+
+    // The stream against the link and the USB % ceiling.
+    const double need = in.cameraFps * in.frameBytes / 1.0e6;
+    if (cam && need > 0) {
+        p.haveStream = true;
+        p.needMBs = need;
+        p.linkMBs = UsableMBs(cam->speed);
+        p.usbPercent = in.usbPercent;
+        p.ceilingMBs = in.usbPercent > 0 ? p.linkMBs * in.usbPercent / 100.0 : p.linkMBs;
+        snprintf(b, sizeof(b), "camera ~%.0f MB/s of ~%.0f on %s%s", need, p.linkMBs, SpeedText(cam->speed),
+                 in.usbPercent > 0 ? (", USB " + std::to_string(in.usbPercent) + "%").c_str() : "");
+        p.streamText = b;
+    }
+
+    if (in.churn) {
+        for (const auto& g : in.churn->Recent(in.nowMs)) {
+            bool present = false;
+            for (const auto& n : in.nodes) if (n.id == g.id) present = true;
+            if (present) continue;
+            PicDevice d;
+            d.role = g.role; d.roleText = RoleName(g.role); d.name = g.name;
+            d.gone = true; d.goneAgo = AgoText(in.nowMs - g.t);
+            p.gone.push_back(d);
+        }
+    }
+    return p;
+}
+
+// The emulator's stand-in for a real rig's USB (RADUK_EMU_USB_RIG=1), so
+// a scenario can draw the panel with a camera, a drive behind a hub and a
+// mount on it: the layout of the 2026-12-21 log, one controller.
+inline std::vector<Node> StandInRig(const std::string& mountPort) {
+    auto mk = [](const char* id, const char* name, int port, Speed sp, bool sup, const char* svc) {
+        Node n;
+        n.id = id; n.name = name; n.port = port; n.speed = sp; n.superCapable = sup; n.service = svc;
+        n.rootId = "PCI\\VEN_8086&DEV_STANDIN"; n.rootName = "Intel(R) USB 3.20 eXtensible Host Controller";
+        ParseVidPid(n.id, n.vid, n.pid);
+        return n;
+    };
+    std::vector<Node> v;
+    v.push_back(mk("USB\\VID_03C3&PID_678B\\SI0", "ZWO ASI678MC Camera", 18, Speed::Super, true, "ASICAMUSB3"));
+    v.push_back(mk("USB\\VID_03C3&PID_1F10\\SI1", "USB Input Device", 1, Speed::Full, false, "HidUsb"));
+    Node m = mk("USB\\VID_067B&PID_23A3\\SI2", "Prolific PL2303GL USB Serial COM Port", 2, Speed::Full, false, "plser");
+    m.comPort = mountPort.empty() ? "COM4" : mountPort;
+    v.push_back(m);
+    Node d = mk("USB\\VID_174C&PID_55AA\\SI3", "USB Attached SCSI (UAS) Mass Storage Device", 1, Speed::Super, true, "UASPStor");
+    d.drives = "E:"; d.hubs = { { "USB\\VID_174C&PID_3074\\SIH", "USB hub", 21 } };
+    v.push_back(d);
+    v.push_back(mk("USB\\VID_046D&PID_C246\\SI4", "USB Composite Device", 8, Speed::Full, false, "usbccgp"));
+    v.push_back(mk("USB\\VID_8087&PID_0032\\SI5", "Intel(R) Wireless Bluetooth(R)", 12, Speed::Full, false, "BTHUSB"));
+    for (auto& n : v) n.role = Classify(n, m.comPort);
+    return v;
 }
 
 // One line for the session log, per device.
