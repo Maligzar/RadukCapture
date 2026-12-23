@@ -1,0 +1,17 @@
+{
+ "format": "raduk-problem-report",
+ "version": 1,
+ "stamp": "20261221_recovered_tracking",
+ "night": "20261221",
+ "app": "3.4.14",
+ "stage": "alpha",
+ "emulator": false,
+ "description": "RECOVERED REPORT. On 2026-12-21 the owner pressed REPORT about this and it never reached GitHub; nothing was saved on the PC (no report folder, no [REPORT] log line, no telemetry row). These are his words, written again on 2026-12-23.\n\nTracking:  Tracking still fails at high altitudes.  The log would be very helpful here to see the series of steps that I went through to try and fix tracking and then how it continued to struggle.  I also had to turn the AltZMODE back to 0 because it would not pickup at all with it at 1.",
+ "state": {
+  "recovered": "written 2026-12-23 from the owner's words, the Dec 21 logs and telemetry.db"
+ },
+ "files": [
+  "evidence.md",
+  "sequence.txt"
+ ]
+}

@@ -1,0 +1,545 @@
+--- raduk_log_20261221-184831.txt
+18:09:21.124 [POINT] hand control: clock -5 s vs PC; site lat +0.000 deg, lon +0.000 deg vs rig.ini
+18:09:21.228 [POINT] hand control: clock +0 s vs PC; site lat +0.000 deg, lon +0.000 deg vs rig.ini
+18:09:21.233 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+18:09:21.545 [ALIGN] The mount was already aligned when the app started (Quick Align on the hand control before launch)
+18:09:27.232 [HOME] counting in the encoder frame
+18:09:27.242 [HOME] restored the home and turn count saved when the app last ran
+18:09:27.242 [HOME] home_restored: from mount_home.txt
+18:09:27.243 [HOME] home_dropped: the mount is 49 degrees from where the app last saw it, so the saved home is from another setup
+18:09:27.243 [HOME] home_set: where Quick Align left the mount
+18:09:38.434 [POINT] goto Moon at 2026-12-22T01:09:38Z: app alt 35.83 az 81.19, mount alt -0.00 az 359.99, off -35.83 alt -81.20 az (82.87 deg); target J2000 3.8693h +25.343, of date 3.8964h +25.422; LST 23.7289h
+18:09:58.961 [GOTO] Slew to 'Moon' complete — starting acquisition in 3s
+18:09:59.047 [POINT] arrive Moon at 2026-12-22T01:09:58Z: app alt 35.90 az 81.23, mount alt 35.92 az 81.23, off +0.02 alt -0.00 az (0.02 deg); target J2000 3.8693h +25.343, of date 3.8964h +25.422; LST 23.7346h
+18:10:02.054 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+18:10:03.000 [HOME] move by goto: az 719.98 -> 801.23, alt -0.00 -> 35.93 in 23 s; home is -81 deg of azimuth back
+18:10:12.060 [ACQ] Search: nothing in the 1280x960 frame for 10 s - opening the full sensor (3840x2160); your frame comes back when the lock locks
+18:10:13.335 [HOME] move: az 801.23 -> 787.65, alt 35.93 -> 35.96 in 8 s; home is -68 deg of azimuth back
+18:10:19.499 [GOTO] GoTo to Moon finished, but it is not in the frame. If the mount or tube moved since the hand control was last aligned, its alignment is stale: power-cycle the mount and run Quick Align.
+18:10:28.851 [CHASE] the planet left the frame: altitude runaway; left near the left edge at (43, 1157) px moving 1190 px/s; 242"/s on the sky (az -16.2, alt -241.0), 72 frames, 0% while PLANET LOCK drove; no calibration, so where it went is not known, only around where it left
+18:10:35.934 [HOME] move: az 787.65 -> 777.65, alt 35.96 -> 35.27 in 21 s; home is -58 deg of azimuth back
+18:10:38.628 [CHASE] the planet left the frame: a jolt (wind or a knock); left near the right edge at (3263, 891) px moving 2572 px/s; 522"/s on the sky (az -411.0, alt +322.0), 79 frames, 0% while PLANET LOCK drove; no calibration, so where it went is not known, only around where it left
+18:10:41.835 [CHASE] the planet left the frame: altitude runaway; left near the left edge at (83, 198) px moving 81 px/s; 54"/s on the sky (az +45.4, alt -29.8), 87 frames, 0% while PLANET LOCK drove; no calibration, so where it went is not known, only around where it left
+18:10:46.257 [HOME] move: az 777.65 -> 776.56, alt 35.27 -> 33.41 in 10 s; home is -57 deg of azimuth back
+18:10:55.724 [ACQ] The target fills the frame: guiding on the surface itself
+18:11:03.027 [HOME] move: az 776.56 -> 776.58, alt 33.41 -> 34.41 in 8 s; home is -57 deg of azimuth back
+18:11:12.494 [HOME] move: az 776.58 -> 777.21, alt 34.41 -> 34.21 in 7 s; home is -57 deg of azimuth back
+18:11:37.024 [CHASE] the planet left the frame: altitude runaway; left near the bottom edge at (1586, 2023) px moving 704 px/s; 570"/s on the sky (az +354.1, alt -446.2), 446 frames, 0% while PLANET LOCK drove; no calibration, so where it went is not known, only around where it left
+18:11:40.382 [HOME] move: az 777.21 -> 776.94, alt 34.21 -> 34.45 in 9 s; home is -57 deg of azimuth back
+18:12:27.529 [ALIGN] One-point align on Moon (RA=3.9267h Dec=25.0096)
+18:12:27.803 [ALIGN] kept as a pointing-model point; the hand control is not synced (AltAzModel=1)
+18:12:28.061 [ALIGN] sync=ok tracking=ALT-AZ sent, confirming
+18:12:28.292 [POINT] model: align point refused - 20.0 deg from where the mount says it is
+18:14:24.057 [HOME] tracking: az 776.94 -> 777.11, alt 34.45 -> 34.92 in 164 s; home is -57 deg of azimuth back
+18:15:10.153 [FOLLOW] armed at (1280,600) on 1280x960
+18:15:10.164 [FOLLOW] following the disc
+18:17:08.097 [HOME] tracking: az 777.11 -> 777.27, alt 34.92 -> 35.40 in 164 s; home is -57 deg of azimuth back
+18:19:52.404 [HOME] tracking: az 777.27 -> 777.43, alt 35.40 -> 35.87 in 164 s; home is -57 deg of azimuth back
+18:22:36.333 [HOME] tracking: az 777.43 -> 777.59, alt 35.87 -> 36.35 in 164 s; home is -58 deg of azimuth back
+18:25:05.601 [POINT] goto Saturn at 2026-12-22T01:25:05Z: app alt 56.07 az 164.52, mount alt 36.79 az 57.73, off -19.28 alt -106.79 az (68.42 deg); target J2000 0.5352h +0.744, of date 0.5583h +0.893; LST 23.9871h
+18:25:31.531 [GOTO] Slew to 'Saturn' complete — starting acquisition in 3s
+18:25:31.620 [POINT] arrive Saturn at 2026-12-22T01:25:31Z: app alt 56.09 az 164.71, mount alt 56.10 az 164.72, off +0.01 alt +0.01 az (0.01 deg); target J2000 0.5352h +0.744, of date 0.5583h +0.893; LST 23.9944h
+18:25:34.663 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+18:25:35.682 [HOME] move by goto: az 777.59 -> 884.74, alt 36.35 -> 56.10 in 28 s; home is -165 deg of azimuth back
+18:25:37.190 [ACQ] The target fills the frame: guiding on the surface itself
+18:25:45.736 [SAFETY] MountCtrl: STOP pressed
+18:25:51.758 [GOTO] GoTo to Saturn finished, but it is not in the frame - the second GoTo in a row to miss. The mount's alignment is almost certainly stale: power-cycle the mount, level the tube, point it north and run Quick Align on the hand control.
+18:26:41.131 [HOME] move by jog: az 884.74 -> 730.12, alt 56.10 -> 1.74 in 53 s; home is -10 deg of azimuth back
+18:27:33.423 [HOME] move by jog: az 730.12 -> 719.93, alt 1.74 -> 1.77 in 8 s; home is 0 deg of azimuth back
+18:27:43.864 [HOME] move by jog: az 719.93 -> 718.60, alt 1.77 -> 1.77 in 4 s; home is 1 deg of azimuth back
+18:27:52.228 [HOME] move by jog: az 718.60 -> 714.53, alt 1.77 -> 1.76 in 6 s; home is 5 deg of azimuth back
+18:28:06.875 [HOME] move by jog: az 714.53 -> 714.56, alt 1.76 -> 2.92 in 4 s; home is 5 deg of azimuth back
+18:28:13.078 [HOME] move by jog: az 714.56 -> 714.57, alt 2.92 -> 0.33 in 6 s; home is 5 deg of azimuth back
+18:28:33.896 [HOME] move by jog: az 714.57 -> 716.48, alt 0.33 -> 0.32 in 6 s; home is 4 deg of azimuth back
+18:28:42.198 [HOME] move by jog: az 716.48 -> 717.24, alt 0.32 -> 0.32 in 8 s; home is 3 deg of azimuth back
+18:28:46.352 [HOME] move by jog: az 717.24 -> 718.33, alt 0.32 -> 0.32 in 4 s; home is 2 deg of azimuth back
+18:28:50.607 [HOME] move: az 718.33 -> 718.70, alt 0.32 -> 0.32 in 4 s; home is 1 deg of azimuth back
+18:28:58.966 [HOME] move by jog: az 718.70 -> 719.67, alt 0.32 -> 0.32 in 6 s; home is 0 deg of azimuth back
+18:29:00.529 [HOME] home_set: SET HOME
+18:29:12.749 [POINT] goto Saturn at 2026-12-22T01:29:12Z: app alt 56.29 az 166.34, mount alt 0.32 az 359.70, off -55.96 alt -166.63 az (122.37 deg); target J2000 0.5352h +0.744, of date 0.5583h +0.893; LST 0.0560h
+18:29:49.637 [GOTO] Slew to 'Saturn' complete — starting acquisition in 3s
+18:29:49.720 [POINT] arrive Saturn at 2026-12-22T01:29:49Z: app alt 56.32 az 166.61, mount alt 56.32 az 166.62, off +0.01 alt +0.01 az (0.01 deg); target J2000 0.5352h +0.744, of date 0.5583h +0.893; LST 0.0663h
+18:29:52.724 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+18:29:53.811 [HOME] move by goto: az 719.67 -> 886.63, alt 0.32 -> 56.32 in 40 s; home is -167 deg of azimuth back
+18:29:54.817 [ACQ] The target fills the frame: guiding on the surface itself
+18:30:10.148 [GOTO] GoTo to Saturn finished, but it is not in the frame - the second GoTo in a row to miss. The mount's alignment is almost certainly stale: power-cycle the mount, level the tube, point it north and run Quick Align on the hand control.
+18:30:56.552 [HOME] move: az 886.63 -> 864.36, alt 56.32 -> 55.12 in 13 s; home is -145 deg of azimuth back
+18:31:46.650 [HOME] move by jog: az 864.36 -> 864.98, alt 55.12 -> 54.97 in 25 s; home is -145 deg of azimuth back
+18:32:06.233 [HOME] move by jog: az 864.98 -> 861.36, alt 54.97 -> 54.40 in 15 s; home is -142 deg of azimuth back
+18:32:25.662 [HOME] move: az 861.36 -> 864.22, alt 54.40 -> 55.66 in 15 s; home is -145 deg of azimuth back
+18:32:32.635 [CHASE] the planet left the frame: altitude runaway; left near the top edge at (354, 90) px moving 12494 px/s; 2536"/s on the sky (az +657.8, alt +2449.6), 3 frames, 0% while PLANET LOCK drove; no calibration, so where it went is not known, only around where it left
+18:32:38.226 [CHASE] the planet left the frame: altitude runaway; left near the left edge at (13, 777) px moving 15 px/s; 17"/s on the sky (az -5.3, alt -16.6), 54 frames, 0% while PLANET LOCK drove; no calibration, so where it went is not known, only around where it left
+18:32:40.821 [HOME] move by jog: az 864.22 -> 864.32, alt 55.66 -> 55.79 in 10 s; home is -145 deg of azimuth back
+18:33:00.239 [ALIGN] One-point align on Saturn (RA=0.5352h Dec=0.7445)
+18:33:00.497 [ALIGN] kept as a pointing-model point; the hand control is not synced (AltAzModel=1)
+18:33:00.755 [ALIGN] sync=ok tracking=ALT-AZ sent, confirming
+18:33:00.824 [POINT] model: align point refused - 12.9 deg from where the mount says it is
+18:33:03.404 [HOME] move by jog: az 864.32 -> 864.79, alt 55.79 -> 55.87 in 20 s; home is -145 deg of azimuth back
+18:33:16.219 [ACQ] Auto-acquire started: searching
+18:33:16.719 [CentroidTracker] Calibration: app-driven axes
+18:33:21.201 [HOME] move by planet lock: az 864.79 -> 864.90, alt 55.87 -> 55.91 in 4 s; home is -145 deg of azimuth back
+18:34:08.307 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+18:34:08.307 [CentroidTracker] Calibration FAILED: the two axes moved the planet only 14 deg apart (they should be near 90)
+18:34:08.603 [ACQ] Calibration FAILED: the two axes moved the planet only 14 deg apart (they should be near 90) — back to SEARCHING
+18:34:25.497 [HOME] move by jog: az 864.90 -> 865.41, alt 55.91 -> 55.93 in 9 s; home is -146 deg of azimuth back
+18:34:28.425 [ACQ] LOCK: calibrating guide axes
+18:34:28.826 [CentroidTracker] Calibration: app-driven axes
+18:35:00.082 [HOME] move by planet lock: az 865.41 -> 865.65, alt 55.93 -> 56.00 in 5 s; home is -146 deg of azimuth back
+18:35:08.756 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+18:35:08.756 [CentroidTracker] Calibration FAILED: the azimuth axis kept moving long after the motor stopped (it lags its motor)
+18:35:08.896 [ACQ] Calibration FAILED: the azimuth axis kept moving long after the motor stopped (it lags its motor) — back to SEARCHING
+18:35:16.690 [HOME] move: az 865.65 -> 865.76, alt 56.00 -> 56.04 in 4 s; home is -146 deg of azimuth back
+18:35:17.644 [ACQ] Cancelled — reset to Off
+18:35:21.555 [ACQ] Auto-acquire started: searching
+18:35:22.556 [CentroidTracker] Calibration: app-driven axes
+18:35:50.065 [GUIDE] hand control tracking restored (ALT-AZ): the calibration paused for a jog
+18:35:50.214 [HOME] move by jog: az 865.76 -> 865.98, alt 56.04 -> 56.11 in 5 s; home is -146 deg of azimuth back
+18:35:51.268 [CentroidTracker] Calibration: app-driven axes
+18:35:51.421 [CentroidTracker] Calibration FAILED: the planet is near the edge of the frame (1360, 54 of 3840x2160) and calibration moves it a few hundred pixels - centre it roughly, then press again
+18:35:51.763 [ACQ] Calibration FAILED: the planet is near the edge of the frame (1360, 54 of 3840x2160) and calibration moves it a few hundred pixels - centre it roughly, then press again — back to SEARCHING
+18:35:54.850 [HOME] move by jog: az 865.98 -> 866.01, alt 56.11 -> 56.06 in 5 s; home is -146 deg of azimuth back
+18:36:05.525 [HOME] move by jog: az 866.01 -> 866.18, alt 56.06 -> 56.06 in 11 s; home is -147 deg of azimuth back
+18:36:08.569 [ACQ] Cancelled — reset to Off
+18:36:37.216 [HOME] move by jog: az 866.18 -> 866.42, alt 56.06 -> 56.05 in 7 s; home is -147 deg of azimuth back
+18:37:00.139 [ACQ] Auto-acquire started: searching
+18:37:00.640 [CentroidTracker] Calibration: app-driven axes
+18:37:44.480 [HOME] move by planet lock: az 866.42 -> 866.87, alt 56.05 -> 56.19 in 4 s; home is -147 deg of azimuth back
+18:37:47.085 [CentroidTracker] Calibration OK: app-driven: axes 86 deg apart; a 10"/s offset moved the planet 6.2"/s in az (expect 5.6) and 9.9"/s in alt (expect 10.0); tracking az 23.6 alt 6.7"/s; axis signs +1 +1
+18:37:47.088 [ACQ] Calibration OK: app-driven: axes 86 deg apart; a 10"/s offset moved the planet 6.2"/s in az (expect 5.6) and 9.9"/s in alt (expect 10.0); tracking az 23.6 alt 6.7"/s; axis signs +1 +1 — Stage 2: CENTERING
+18:38:05.194 [HOME] move by planet lock: az 866.87 -> 867.11, alt 56.19 -> 56.21 in 16 s; home is -147 deg of azimuth back
+18:38:37.573 [HOME] move by planet lock: az 867.11 -> 867.36, alt 56.21 -> 56.22 in 4 s; home is -148 deg of azimuth back
+18:39:44.692 [HOME] tracking: az 867.36 -> 867.87, alt 56.22 -> 56.24 in 67 s; home is -148 deg of azimuth back
+18:40:09.832 [ACQ] Dwell condition met - planet is centred
+18:40:09.832 [ACQ] Auto-acquire complete - LOCKED, guiding active
+18:40:09.921 [POINT] locked Saturn at 2026-12-22T01:40:09Z: app alt 56.73 az 171.25, mount alt 56.25 az 148.08, off -0.48 alt -23.16 az (12.74 deg); target J2000 0.5352h +0.744, of date 0.5583h +0.893; LST 0.2390h
+18:40:10.252 [FOLLOW] armed at (1592,838) on 640x480
+18:40:10.336 [POINT] model: lock point refused - 12.7 deg from where the mount says it is
+18:40:12.333 [FOLLOW] following the disc
+18:40:49.041 [HOME] tracking: az 867.87 -> 868.38, alt 56.24 -> 56.28 in 64 s; home is -149 deg of azimuth back
+18:40:49.973 [CHASE] the planet went from view 207 px inside the frame, not out of it (cloud, dew or focus?): drift while PLANET LOCK drove; left near the top edge at (1972, 993) px moving 13 px/s; 1"/s on the sky (az -0.3, alt -1.2), 1859 frames, 100% while PLANET LOCK drove
+18:40:53.270 [ACQ] The target fills the frame: guiding on the surface itself
+18:41:02.306 [GUIDE] hand control tracking restored (ALT-AZ): guiding abandoned
+18:41:02.306 [CentroidTracker] Guiding abandoned: the altitude motor fell behind its command (1.6 "/s short at worst, catch-up +0.0 "/s) and the planet kept moving away (330 px, best was 131 px) - calibration kept
+18:41:02.334 [ACQ] Guiding abandoned: the altitude motor fell behind its command (1.6 "/s short at worst, catch-up +0.0 "/s) and the planet kept moving away (330 px, best was 131 px) - calibration kept — axes stopped and tracking handed back, calibration kept, back to SEARCHING
+18:41:04.791 [RELOCK] try 1 of 2: the lock resumes on the kept calibration (no calibration moves)
+18:41:11.234 [HOME] move by planet lock: az 868.38 -> 868.55, alt 56.28 -> 56.30 in 4 s; home is -149 deg of azimuth back
+18:41:20.348 [HOME] move by planet lock: az 868.55 -> 868.62, alt 56.30 -> 56.30 in 4 s; home is -149 deg of azimuth back
+18:41:31.795 [HOME] move by planet lock: az 868.62 -> 868.71, alt 56.30 -> 56.31 in 4 s; home is -149 deg of azimuth back
+18:41:34.058 [GUIDE] hand control tracking restored (ALT-AZ): guiding abandoned
+18:41:34.058 [CentroidTracker] Guiding abandoned: the planet kept moving away from centre (168 px, best was 22 px) - corrections were making it worse
+18:41:34.398 [ACQ] Guiding abandoned: the planet kept moving away from centre (168 px, best was 22 px) - corrections were making it worse — axes stopped and tracking handed back, calibration discarded, back to SEARCHING
+18:41:54.884 [RELOCK] try 2 of 2 after the hand-back: calibrating and locking again
+18:41:55.584 [CentroidTracker] Calibration: app-driven axes
+18:41:59.052 [HOME] move by jog: az 868.71 -> 868.89, alt 56.31 -> 56.25 in 6 s; home is -149 deg of azimuth back
+18:42:07.159 [GUIDE] hand control tracking restored (ALT-AZ): the calibration paused for a jog
+18:42:08.361 [CentroidTracker] Calibration: app-driven axes
+18:42:10.002 [HOME] move by jog: az 868.89 -> 868.97, alt 56.25 -> 56.21 in 4 s; home is -149 deg of azimuth back
+18:42:46.968 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+18:42:46.968 [CentroidTracker] Calibration FAILED: the azimuth axis kept moving long after the motor stopped (it lags its motor)
+18:42:47.228 [ACQ] Calibration FAILED: the azimuth axis kept moving long after the motor stopped (it lags its motor) — back to SEARCHING
+18:43:04.194 [FOLLOW] on, centring: window
+18:43:07.538 [FOLLOW] off, centring: center
+18:43:08.532 [FOLLOW] on, centring: center
+18:43:12.295 [FOLLOW] on, centring: auto
+18:43:12.953 [FOLLOW] on, centring: window
+18:43:13.328 [FOLLOW] off, centring: center
+18:43:14.697 [ACQ] Cancelled — reset to Off
+18:43:16.239 [ACQ] Auto-acquire started: searching
+18:43:17.241 [CentroidTracker] Calibration: app-driven axes
+18:43:20.983 [HOME] tracking: az 868.97 -> 869.45, alt 56.21 -> 56.34 in 71 s; home is -150 deg of azimuth back
+18:43:57.690 [GUIDE] hand control tracking restored (ALT-AZ): the calibration paused for a jog
+18:43:58.892 [CentroidTracker] Calibration: app-driven axes
+18:43:59.045 [CentroidTracker] Calibration FAILED: the planet is near the edge of the frame (824, 198 of 3840x2160) and calibration moves it a few hundred pixels - centre it roughly, then press again
+18:43:59.414 [ACQ] Calibration FAILED: the planet is near the edge of the frame (824, 198 of 3840x2160) and calibration moves it a few hundred pixels - centre it roughly, then press again — back to SEARCHING
+18:44:02.024 [HOME] move by jog: az 869.45 -> 869.74, alt 56.34 -> 56.31 in 7 s; home is -150 deg of azimuth back
+18:44:07.460 [ACQ] Cancelled — reset to Off
+18:44:10.487 [HOME] move by jog: az 869.74 -> 869.94, alt 56.31 -> 56.29 in 8 s; home is -150 deg of azimuth back
+18:44:13.215 [ACQ] Auto-acquire started: searching
+18:44:13.715 [CentroidTracker] Calibration: app-driven axes
+18:44:17.088 [CentroidTracker] Calibration FAILED: the mount did not report its position
+18:44:17.316 [ACQ] Calibration FAILED: the mount did not report its position — back to SEARCHING
+18:44:23.922 [ACQ] Cancelled — reset to Off
+18:44:24.926 [ACQ] Auto-acquire started: searching
+18:44:25.426 [CentroidTracker] Calibration: app-driven axes
+18:44:56.315 [HOME] move by planet lock: az 869.94 -> 870.26, alt 56.29 -> 56.38 in 4 s; home is -151 deg of azimuth back
+18:45:05.717 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+18:45:05.717 [CentroidTracker] Calibration FAILED: the azimuth axis kept moving long after the motor stopped (it lags its motor)
+18:45:06.233 [ACQ] Calibration FAILED: the azimuth axis kept moving long after the motor stopped (it lags its motor) — back to SEARCHING
+18:45:10.812 [FOLLOW] on, centring: center
+18:45:19.768 [ACQ] LOCK: calibrating guide axes
+18:45:20.233 [CentroidTracker] Calibration: app-driven axes
+18:45:46.002 [GUIDE] hand control tracking restored (ALT-AZ): the calibration paused for a jog
+18:45:46.691 [ACQ] Cancelled — reset to Off
+18:45:48.436 [ACQ] Auto-acquire started: searching
+18:45:48.632 [HOME] move by jog: az 870.26 -> 870.73, alt 56.38 -> 56.39 in 10 s; home is -151 deg of azimuth back
+18:45:49.437 [CentroidTracker] Calibration: app-driven axes
+18:46:42.622 [CentroidTracker] Calibration OK: app-driven: axes 71 deg apart; a 10"/s offset moved the planet 4.6"/s in az (expect 5.5) and 15.0"/s in alt (expect 10.0); tracking az 24.7 alt 6.1"/s; axis signs +1 +1
+18:46:42.948 [ACQ] Calibration OK: app-driven: axes 71 deg apart; a 10"/s offset moved the planet 4.6"/s in az (expect 5.5) and 15.0"/s in alt (expect 10.0); tracking az 24.7 alt 6.1"/s; axis signs +1 +1 — Stage 2: CENTERING
+18:46:43.452 [HOME] move by planet lock: az 870.73 -> 871.11, alt 56.39 -> 56.50 in 5 s; home is -151 deg of azimuth back
+18:46:52.091 [CHASE] the planet left the frame: drift while PLANET LOCK drove; left near the top edge at (2858, 15) px moving 19 px/s; 9"/s on the sky (az -6.9, alt -5.1), 333 frames, 100% while PLANET LOCK drove
+18:46:55.647 [GUIDE] hand control tracking restored (ALT-AZ): target lost
+18:46:55.660 [ACQ] Centroid lost — resetting to Off
+18:47:13.379 [HOME] requested from the mount window
+18:47:13.784 [HOME] start: azimuth -151.65 deg and altitude -56.22 deg to go, the way it came
+18:47:13.784 [HOME] home_start: moving
+18:47:57.796 [HOME] at home: azimuth -0.018, altitude -0.017 deg off, in 44 s
+18:47:57.894 [HOME] home_end: at home
+18:47:57.894 [HOME] the hand control reads alt 0.34 az 359.75 at home (0.32 when home was set; 0.08 deg apart)
+18:48:00.517 [HOME] move by home: az 871.11 -> 719.69, alt 56.50 -> 0.34 in 49 s; home is 0 deg of azimuth back
+--- raduk_log_20261221-185216.txt
+18:48:47.586 [POINT] hand control: clock +1 s vs PC; site lat +0.000 deg, lon +0.000 deg vs rig.ini
+18:48:47.686 [POINT] hand control: clock +0 s vs PC; site lat +0.000 deg, lon +0.000 deg vs rig.ini
+18:48:47.695 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+18:48:48.005 [ALIGN] The mount was already aligned when the app started (Quick Align on the hand control before launch)
+18:48:48.153 [POINT] model: off (rig.ini AltAzModel=0): each ALIGN syncs the hand control and replaces the last sync; ALIGN points are still recorded in telemetry.db (align_point)
+18:48:53.951 [HOME] counting in the encoder frame
+18:48:53.952 [HOME] restored the home and turn count saved when the app last ran
+18:48:53.952 [HOME] home_restored: from mount_home.txt
+18:49:02.187 [POINT] goto Saturn at 2026-12-22T01:49:02Z: app alt 56.95 az 175.29, mount alt 0.34 az 359.69, off -56.61 alt -175.60 az (122.61 deg); target J2000 0.5353h +0.745, of date 0.5583h +0.893; LST 0.3873h
+18:49:41.982 [GOTO] Slew to 'Saturn' complete — starting acquisition in 3s
+18:49:42.071 [POINT] arrive Saturn at 2026-12-22T01:49:41Z: app alt 56.96 az 175.60, mount alt 56.96 az 175.60, off +0.01 alt -0.00 az (0.01 deg); target J2000 0.5353h +0.745, of date 0.5583h +0.893; LST 0.3984h
+18:49:45.073 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+18:49:47.171 [HOME] move by goto: az 719.69 -> 895.62, alt 0.34 -> 56.96 in 44 s; home is -176 deg of azimuth back
+18:49:48.331 [ACQ] The target fills the frame: guiding on the surface itself
+18:50:02.558 [GOTO] GoTo to Saturn finished, but it is not in the frame. If the mount or tube moved since the hand control was last aligned, its alignment is stale: power-cycle the mount and run Quick Align.
+18:50:08.844 [SAFETY] Mount moves locked: the mount stopped answering (no answer of any kind for 20 s)
+18:50:31.077 [HOME] move: az 895.62 -> 897.37, alt 56.96 -> 56.97 in 42 s; home is -178 deg of azimuth back
+18:50:47.525 [HOME] move: az 897.37 -> 872.24, alt 56.97 -> 56.30 in 16 s; home is -153 deg of azimuth back
+18:51:52.086 [HOME] move by jog: az 872.24 -> 876.23, alt 56.30 -> 56.40 in 7 s; home is -157 deg of azimuth back
+18:51:58.847 [HOME] move: az 876.23 -> 870.68, alt 56.40 -> 56.41 in 7 s; home is -151 deg of azimuth back
+18:52:00.802 [HOME] requested from the mount window
+18:52:01.614 [HOME] start: azimuth -151.03 deg and altitude -56.10 deg to go, the way it came
+18:52:01.614 [HOME] home_start: moving
+18:52:07.694 [HOME] failed: the azimuth axis is not moving (151.0 deg from home); check the clutch and the cables
+18:52:07.914 [HOME] home_end: failed: the azimuth axis is not moving (151.0 deg from home); check the clutch and the cables
+--- raduk_log_20261221-185406.txt
+18:53:55.882 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+18:53:56.201 [ALIGN] Mount reports NOT aligned - showing Quick Align helper
+18:53:58.290 [POINT] model: off (rig.ini AltAzModel=0): each ALIGN syncs the hand control and replaces the last sync; ALIGN points are still recorded in telemetry.db (align_point)
+--- raduk_log_20261221-202109.txt
+18:54:34.609 [POINT] hand control: clock -5 s vs PC; site lat +0.000 deg, lon +0.000 deg vs rig.ini
+18:54:34.710 [POINT] hand control: clock +0 s vs PC; site lat +0.000 deg, lon +0.000 deg vs rig.ini
+18:54:34.716 [SAFETY] Heartbeat watchdog armed (timeout=8000ms)
+18:54:35.031 [ALIGN] The mount was already aligned when the app started (Quick Align on the hand control before launch)
+18:54:35.179 [POINT] model: off (rig.ini AltAzModel=0): each ALIGN syncs the hand control and replaces the last sync; ALIGN points are still recorded in telemetry.db (align_point)
+18:54:40.289 [HOME] counting in the encoder frame
+18:54:40.290 [HOME] restored the home and turn count saved when the app last ran
+18:54:40.290 [HOME] home_restored: from mount_home.txt
+18:54:40.290 [HOME] home_dropped: the mount is 155 degrees from where the app last saw it, so the saved home is from another setup
+18:54:40.291 [HOME] home_set: where Quick Align left the mount
+18:54:46.757 [HOME] home_set: SET HOME
+18:54:56.927 [POINT] goto Saturn at 2026-12-22T01:54:56Z: app alt 57.02 az 178.01, mount alt 0.00 az 359.93, off -57.02 alt -178.08 az (122.96 deg); target J2000 0.5353h +0.745, of date 0.5583h +0.893; LST 0.4861h
+18:55:37.493 [GOTO] Slew to 'Saturn' complete — starting acquisition in 3s
+18:55:37.580 [POINT] arrive Saturn at 2026-12-22T01:55:37Z: app alt 57.02 az 178.32, mount alt 57.03 az 178.33, off +0.00 alt +0.00 az (0.00 deg); target J2000 0.5353h +0.745, of date 0.5583h +0.893; LST 0.4974h
+18:55:40.584 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+18:55:42.739 [HOME] move by goto: az 719.97 -> 898.35, alt 0.00 -> 57.03 in 44 s; home is -178 deg of azimuth back
+18:55:52.766 [ACQ] The target fills the frame: guiding on the surface itself
+18:55:57.740 [GOTO] GoTo to Saturn finished, but it is not in the frame. If the mount or tube moved since the hand control was last aligned, its alignment is stale: power-cycle the mount and run Quick Align.
+18:56:34.049 [HOME] move: az 898.35 -> 878.58, alt 57.03 -> 54.35 in 17 s; home is -159 deg of azimuth back
+18:56:39.912 [ACQ] Cancelled — reset to Off
+18:56:42.898 [FOLLOW] on, centring: auto
+18:56:43.190 [FOLLOW] on, centring: window
+18:56:43.711 [FOLLOW] off, centring: center
+18:57:14.123 [HOME] move by jog: az 878.58 -> 879.23, alt 54.35 -> 54.43 in 21 s; home is -159 deg of azimuth back
+18:57:35.083 [HOME] move: az 879.23 -> 881.51, alt 54.43 -> 53.98 in 8 s; home is -162 deg of azimuth back
+18:57:53.934 [HOME] move: az 881.51 -> 878.82, alt 53.98 -> 54.31 in 10 s; home is -159 deg of azimuth back
+18:58:17.109 [HOME] move: az 878.82 -> 880.20, alt 54.31 -> 53.86 in 21 s; home is -160 deg of azimuth back
+18:58:31.773 [HOME] move: az 880.20 -> 880.47, alt 53.86 -> 54.25 in 15 s; home is -161 deg of azimuth back
+18:58:40.203 [HOME] move: az 880.47 -> 879.31, alt 54.25 -> 54.44 in 8 s; home is -159 deg of azimuth back
+18:59:44.562 [HOME] move by jog: az 879.31 -> 885.39, alt 54.44 -> 49.95 in 54 s; home is -165 deg of azimuth back
+19:00:05.214 [HOME] move: az 885.39 -> 880.21, alt 49.95 -> 54.31 in 15 s; home is -160 deg of azimuth back
+19:00:19.708 [HOME] move: az 880.21 -> 880.27, alt 54.31 -> 54.25 in 10 s; home is -160 deg of azimuth back
+19:00:27.985 [HOME] move: az 880.27 -> 880.33, alt 54.25 -> 53.72 in 8 s; home is -160 deg of azimuth back
+19:00:44.543 [HOME] move: az 880.33 -> 879.82, alt 53.72 -> 54.67 in 17 s; home is -160 deg of azimuth back
+19:00:56.975 [HOME] move: az 879.82 -> 880.40, alt 54.67 -> 53.92 in 10 s; home is -160 deg of azimuth back
+19:02:01.734 [HOME] move by jog: az 880.40 -> 872.97, alt 53.92 -> 54.53 in 35 s; home is -153 deg of azimuth back
+19:02:24.579 [HOME] move: az 872.97 -> 881.67, alt 54.53 -> 54.56 in 15 s; home is -162 deg of azimuth back
+19:02:34.168 [ALIGN] One-point align on Saturn (RA=0.5353h Dec=0.7447)
+19:02:34.726 [ALIGN] sync=ok tracking=ALT-AZ sent, confirming
+19:02:39.439 [HOME] move: az 881.67 -> 901.54, alt 54.56 -> 57.03 in 4 s; home is -182 deg of azimuth back
+19:03:46.416 [HOME] tracking: az 901.54 -> 902.05, alt 57.03 -> 57.03 in 67 s; home is -182 deg of azimuth back
+19:04:19.969 [ACQ] Auto-acquire started: searching
+19:04:20.971 [CentroidTracker] Calibration: app-driven axes
+19:04:50.274 [HOME] move by planet lock: az 902.05 -> 902.55, alt 57.03 -> 57.02 in 5 s; home is -183 deg of azimuth back
+19:05:10.354 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+19:05:10.354 [CentroidTracker] Calibration FAILED: the altitude axis did not follow its motor: a 40" move shifted the planet 20 of 197 px (altitude rate -0.4"/s here)
+19:05:10.683 [ACQ] Calibration FAILED: the altitude axis did not follow its motor: a 40" move shifted the planet 20 of 197 px (altitude rate -0.4"/s here) — back to SEARCHING
+19:05:19.012 [FOLLOW] on, centring: center
+19:05:21.464 [ACQ] LOCK: calibrating guide axes
+19:05:21.863 [CentroidTracker] Calibration: app-driven axes
+19:05:51.607 [HOME] move by planet lock: az 902.55 -> 903.02, alt 57.02 -> 56.99 in 6 s; home is -183 deg of azimuth back
+19:06:13.127 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+19:06:13.127 [CentroidTracker] Calibration FAILED: the altitude axis did not follow its motor: a 40" move shifted the planet 29 of 197 px (altitude rate -0.6"/s here)
+19:06:13.464 [ACQ] Calibration FAILED: the altitude axis did not follow its motor: a 40" move shifted the planet 29 of 197 px (altitude rate -0.6"/s here) — back to SEARCHING
+19:06:24.764 [ACQ] The target fills the frame: guiding on the surface itself
+19:06:26.757 [CHASE] the planet left the frame: altitude stick-slip snap; left near the bottom edge at (1998, 1887) px moving 176 px/s; 36"/s on the sky (az -13.6, alt -33.1), 452 frames, 43% while PLANET LOCK drove; no calibration, so where it went is not known, only around where it left
+19:06:30.410 [CHASE] the planet went from view 695 px inside the frame, not out of it (cloud, dew or focus?): altitude runaway; left near the bottom edge at (2122, 1465) px moving 546 px/s; 111"/s on the sky (az -36.1, alt -104.8), 372 frames, 29% while PLANET LOCK drove; no calibration, so where it went is not known, only around where it left
+19:06:32.247 [HOME] move by jog: az 903.02 -> 903.33, alt 56.99 -> 56.85 in 6 s; home is -183 deg of azimuth back
+19:06:36.996 [HOME] move by jog: az 903.33 -> 903.37, alt 56.85 -> 56.99 in 5 s; home is -183 deg of azimuth back
+19:06:49.399 [ALIGN] One-point align on Saturn (RA=0.5353h Dec=0.7447)
+19:06:50.226 [ALIGN] sync=ok tracking=ALT-AZ sent, confirming
+19:06:51.838 [HOME] move by jog: az 903.37 -> 903.44, alt 56.99 -> 57.01 in 5 s; home is -183 deg of azimuth back
+19:07:04.683 [ACQ] Auto-acquire started: searching
+19:07:05.183 [CentroidTracker] Calibration: app-driven axes
+19:07:16.569 [HOME] move by planet lock: az 903.44 -> 903.66, alt 57.01 -> 56.99 in 4 s; home is -184 deg of azimuth back
+19:07:30.781 [HOME] move by planet lock: az 903.66 -> 903.77, alt 56.99 -> 56.99 in 4 s; home is -184 deg of azimuth back
+19:07:56.764 [HOME] move by planet lock: az 903.77 -> 903.98, alt 56.99 -> 56.97 in 4 s; home is -184 deg of azimuth back
+19:07:59.899 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+19:07:59.899 [CentroidTracker] Calibration FAILED: the altitude axis kept moving long after the motor stopped (it lags its motor)
+19:08:00.384 [ACQ] Calibration FAILED: the altitude axis kept moving long after the motor stopped (it lags its motor) — back to SEARCHING
+19:08:11.095 [ACQ] Cancelled — reset to Off
+19:08:13.133 [FOLLOW] on, centring: auto
+19:08:13.626 [HOME] move: az 903.98 -> 904.10, alt 56.97 -> 56.96 in 4 s; home is -184 deg of azimuth back
+19:08:19.423 [ACQ] Auto-acquire started: searching
+19:08:19.923 [CentroidTracker] Calibration: app-driven axes
+19:08:49.301 [HOME] move by planet lock: az 904.10 -> 904.39, alt 56.96 -> 56.95 in 4 s; home is -184 deg of azimuth back
+19:09:09.101 [GUIDE] hand control tracking restored (ALT-AZ): calibration failed
+19:09:09.101 [CentroidTracker] Calibration FAILED: the altitude axis did not follow its motor: a 40" move shifted the planet 11 of 197 px (altitude rate -1.0"/s here)
+19:09:09.531 [ACQ] Calibration FAILED: the altitude axis did not follow its motor: a 40" move shifted the planet 11 of 197 px (altitude rate -1.0"/s here) — back to SEARCHING
+19:09:29.616 [ACQ] Cancelled — reset to Off
+19:09:37.131 [HOME] move by jog: az 904.39 -> 904.72, alt 56.95 -> 56.91 in 5 s; home is -185 deg of azimuth back
+19:09:49.852 [ACQ] Auto-acquire started: searching
+19:09:50.353 [CentroidTracker] Calibration: app-driven axes
+19:09:59.769 [HOME] move by planet lock: az 904.72 -> 904.89, alt 56.91 -> 56.88 in 4 s; home is -185 deg of azimuth back
+19:10:21.356 [HOME] move by planet lock: az 904.89 -> 905.07, alt 56.88 -> 56.87 in 7 s; home is -185 deg of azimuth back
+19:10:47.888 [CentroidTracker] Calibration OK: app-driven: axes 88 deg apart; a 10"/s offset moved the planet 6.4"/s in az (expect 5.5) and 15.0"/s in alt (expect 10.0); tracking az 27.2 alt -1.0"/s; axis signs +1 +1
+19:10:48.183 [ACQ] Calibration OK: app-driven: axes 88 deg apart; a 10"/s offset moved the planet 6.4"/s in az (expect 5.5) and 15.0"/s in alt (expect 10.0); tracking az 27.2 alt -1.0"/s; axis signs +1 +1 — Stage 2: CENTERING
+19:11:25.454 [HOME] move by planet lock: az 905.07 -> 905.53, alt 56.87 -> 56.89 in 5 s; home is -186 deg of azimuth back
+19:11:35.348 [HOME] move by planet lock: az 905.53 -> 905.62, alt 56.89 -> 56.91 in 4 s; home is -186 deg of azimuth back
+19:12:17.769 [ACQ] Dwell condition met - planet is centred
+19:12:17.770 [ACQ] Auto-acquire complete - LOCKED, guiding active
+19:12:17.855 [POINT] locked Saturn at 2026-12-22T02:12:17Z: app alt 56.89 az 185.99, mount alt 56.92 az 185.95, off +0.02 alt -0.04 az (0.03 deg); target J2000 0.5353h +0.745, of date 0.5583h +0.893; LST 0.7760h
+19:12:18.074 [FOLLOW] armed at (1600,844) on 640x480
+19:12:18.090 [FOLLOW] following the disc
+19:12:24.633 [ACQ] The target fills the frame: guiding on the surface itself
+19:12:43.308 [HOME] tracking: az 905.62 -> 906.12, alt 56.91 -> 56.91 in 68 s; home is -186 deg of azimuth back
+19:13:18.568 [HOME] move by planet lock: az 906.12 -> 906.39, alt 56.91 -> 56.89 in 4 s; home is -186 deg of azimuth back
+19:13:19.138 [FOLLOW] handing the centring to the window: the mount is not bringing it back to the middle (alt 56.9)
+19:14:24.158 [HOME] tracking: az 906.39 -> 906.89, alt 56.89 -> 56.86 in 66 s; home is -187 deg of azimuth back
+19:14:36.588 [FOLLOW] near the sensor's top edge at (1784,208) - PLANET LOCK centres it
+19:14:36.590 [FOLLOW] handing the centring back to the mount: the window is near the sensor's edge (alt 56.9)
+19:14:41.931 [GUIDE] hand control tracking restored (ALT-AZ): guiding abandoned
+19:14:41.931 [CentroidTracker] Guiding abandoned: the altitude motor fell behind its command (3.2 "/s short at worst, catch-up +0.0 "/s) and the planet kept moving away (347 px, best was 1 px) - calibration kept
+19:14:41.933 [FOLLOW] stopped: 19 moves, 19 landed, slowest 4 frames
+19:14:42.314 [ACQ] Guiding abandoned: the altitude motor fell behind its command (3.2 "/s short at worst, catch-up +0.0 "/s) and the planet kept moving away (347 px, best was 1 px) - calibration kept — axes stopped and tracking handed back, calibration kept, back to SEARCHING
+19:14:44.638 [RELOCK] try 1 of 2: the lock resumes on the kept calibration (no calibration moves)
+19:14:52.491 [HOME] move by planet lock: az 906.89 -> 907.12, alt 56.86 -> 56.83 in 4 s; home is -187 deg of azimuth back
+19:15:39.632 [HOME] move by planet lock: az 907.12 -> 907.47, alt 56.83 -> 56.80 in 4 s; home is -188 deg of azimuth back
+19:15:44.359 [ACQ] Dwell condition met - planet is centred
+19:15:44.359 [ACQ] Auto-acquire complete - LOCKED, guiding active
+19:15:44.442 [POINT] locked Saturn at 2026-12-22T02:15:44Z: app alt 56.81 az 187.56, mount alt 56.79 az 187.51, off -0.01 alt -0.04 az (0.03 deg); target J2000 0.5353h +0.745, of date 0.5583h +0.893; LST 0.8336h
+19:15:44.661 [FOLLOW] armed at (1592,812) on 640x480
+19:15:44.670 [FOLLOW] following the disc
+19:16:46.445 [HOME] tracking: az 907.47 -> 907.97, alt 56.80 -> 56.78 in 67 s; home is -188 deg of azimuth back
+19:17:53.953 [HOME] tracking: az 907.97 -> 908.48, alt 56.78 -> 56.75 in 68 s; home is -189 deg of azimuth back
+19:19:01.969 [HOME] tracking: az 908.48 -> 908.99, alt 56.75 -> 56.72 in 68 s; home is -189 deg of azimuth back
+19:20:07.486 [HOME] tracking: az 908.99 -> 909.50, alt 56.72 -> 56.68 in 66 s; home is -190 deg of azimuth back
+19:21:14.968 [HOME] tracking: az 909.50 -> 910.01, alt 56.68 -> 56.64 in 67 s; home is -190 deg of azimuth back
+19:22:22.503 [HOME] tracking: az 910.01 -> 910.52, alt 56.64 -> 56.60 in 68 s; home is -191 deg of azimuth back
+19:23:30.023 [HOME] tracking: az 910.52 -> 911.02, alt 56.60 -> 56.56 in 68 s; home is -191 deg of azimuth back
+19:24:38.835 [HOME] tracking: az 911.02 -> 911.53, alt 56.56 -> 56.51 in 69 s; home is -192 deg of azimuth back
+19:25:19.885 [HOME] move by planet lock: az 911.53 -> 911.84, alt 56.51 -> 56.49 in 4 s; home is -192 deg of azimuth back
+19:26:28.085 [HOME] tracking: az 911.84 -> 912.35, alt 56.49 -> 56.44 in 68 s; home is -192 deg of azimuth back
+19:27:48.071 [HOME] tracking: az 912.35 -> 912.90, alt 56.44 -> 56.38 in 80 s; home is -193 deg of azimuth back
+19:29:00.702 [HOME] tracking: az 912.90 -> 913.44, alt 56.38 -> 56.31 in 73 s; home is -193 deg of azimuth back
+19:30:13.835 [HOME] tracking: az 913.44 -> 913.98, alt 56.31 -> 56.25 in 73 s; home is -194 deg of azimuth back
+19:30:34.044 [FOLLOW] near the sensor's top edge at (1320,212) - PLANET LOCK centres it
+19:30:35.718 [CHASE] the planet left the frame: drift while PLANET LOCK drove; left near the bottom edge at (1835, 994) px moving 11 px/s; 0"/s on the sky (az +0.1, alt +0.2), 2920 frames, 100% while PLANET LOCK drove
+19:30:42.142 [GUIDE] hand control tracking restored (ALT-AZ): target lost
+19:30:42.588 [ACQ] Centroid lost — resetting to Off
+19:30:50.161 [HOME] move: az 913.98 -> 914.29, alt 56.25 -> 56.20 in 5 s; home is -194 deg of azimuth back
+19:31:58.367 [HOME] tracking: az 914.29 -> 914.79, alt 56.20 -> 56.15 in 68 s; home is -195 deg of azimuth back
+19:32:32.990 [ACQ] Auto-acquire started: searching
+19:32:33.991 [CentroidTracker] Calibration: app-driven axes
+19:32:48.550 [CentroidTracker] Calibration OK: quick: response kept from 22 min ago (same frame, same axis directions); tracking az 26.2 alt -3.2"/s re-measured
+19:32:48.901 [ACQ] Calibration OK: quick: response kept from 22 min ago (same frame, same axis directions); tracking az 26.2 alt -3.2"/s re-measured — Stage 2: CENTERING
+19:32:57.576 [HOME] move by planet lock: az 914.79 -> 915.25, alt 56.15 -> 56.09 in 6 s; home is -195 deg of azimuth back
+19:34:06.205 [HOME] tracking: az 915.25 -> 915.75, alt 56.09 -> 56.02 in 69 s; home is -196 deg of azimuth back
+19:34:25.283 [ACQ] Dwell condition met - planet is centred
+19:34:25.283 [ACQ] Auto-acquire complete - LOCKED, guiding active
+19:34:25.398 [POINT] locked Saturn at 2026-12-22T02:34:25Z: app alt 56.02 az 195.90, mount alt 56.00 az 195.90, off -0.02 alt -0.00 az (0.02 deg); target J2000 0.5353h +0.745, of date 0.5583h +0.893; LST 1.1458h
+19:34:25.597 [FOLLOW] armed at (1688,896) on 480x360
+19:34:25.608 [FOLLOW] following the disc
+19:35:22.230 [HOME] tracking: az 915.75 -> 916.25, alt 56.02 -> 55.95 in 76 s; home is -196 deg of azimuth back
+19:36:02.694 [GUIDE] hand control tracking restored (ALT-AZ): guiding abandoned
+19:36:02.694 [CentroidTracker] Guiding abandoned: the planet kept moving away from centre (253 px, best was 0 px) - corrections were making it worse
+19:36:02.696 [FOLLOW] stopped: 7 moves, 7 landed, slowest 3 frames
+19:36:03.024 [ACQ] Guiding abandoned: the planet kept moving away from centre (253 px, best was 0 px) - corrections were making it worse — axes stopped and tracking handed back, calibration discarded, back to SEARCHING
+19:36:21.507 [ACQ] The target fills the frame: guiding on the surface itself
+19:36:28.828 [CHASE] the planet left the frame: drift on the hand control's tracking; left near the top edge at (2164, 652) px moving 6 px/s; 1"/s on the sky (az -0.6, alt -1.2), 2210 frames, 0% while PLANET LOCK drove
+19:36:31.306 [RELOCK] waiting: the planet's altitude rate is 3.61 "/s, under 5.0, so a calibration would fail in the gears' slack; the hand control tracks meanwhile
+19:36:35.466 [HOME] move: az 916.25 -> 916.82, alt 55.95 -> 55.86 in 9 s; home is -197 deg of azimuth back
+19:36:51.081 [ACQ] LOCK: calibrating guide axes
+19:36:51.258 [CentroidTracker] Calibration: app-driven axes
+19:36:52.397 [HOME] move by jog: az 916.82 -> 916.95, alt 55.86 -> 55.79 in 5 s; home is -197 deg of azimuth back
+19:37:02.388 [HOME] move by planet lock: az 916.95 -> 917.02, alt 55.79 -> 55.78 in 4 s; home is -197 deg of azimuth back
+19:37:14.392 [HOME] move by planet lock: az 917.02 -> 917.10, alt 55.78 -> 55.76 in 5 s; home is -197 deg of azimuth back
+19:37:42.270 [CentroidTracker] Calibration OK: app-driven: axes 82 deg apart; a 10"/s offset moved the planet 5.7"/s in az (expect 5.6) and 8.6"/s in alt (expect 10.0); tracking az 25.9 alt -3.8"/s; axis signs +1 +1
+19:37:42.352 [ACQ] Calibration OK: app-driven: axes 82 deg apart; a 10"/s offset moved the planet 5.7"/s in az (expect 5.6) and 8.6"/s in alt (expect 10.0); tracking az 25.9 alt -3.8"/s; axis signs +1 +1 — Stage 2: CENTERING
+19:37:54.361 [ACQ] Dwell condition met - planet is centred
+19:38:15.845 [ACQ] Dwell condition met - planet is centred
+19:38:17.433 [ACQ] Dwell condition met - planet is centred
+19:38:22.289 [HOME] move by planet lock: az 917.10 -> 917.60, alt 55.76 -> 55.68 in 4 s; home is -198 deg of azimuth back
+19:38:23.291 [ACQ] Dwell condition met - planet is centred
+19:38:26.926 [ACQ] Dwell condition met - planet is centred
+19:38:31.076 [ACQ] Dwell condition met - planet is centred
+19:38:34.717 [HOME] move by planet lock: az 917.60 -> 917.69, alt 55.68 -> 55.67 in 4 s; home is -198 deg of azimuth back
+19:38:43.565 [ACQ] Dwell condition met - planet is centred
+19:38:47.753 [ACQ] Dwell condition met - planet is centred
+19:38:57.608 [ACQ] Dwell condition met - planet is centred
+19:39:01.812 [ACQ] Dwell condition met - planet is centred
+19:39:04.858 [ACQ] Dwell condition met - planet is centred
+19:39:05.439 [ACQ] Dwell condition met - planet is centred
+19:39:08.957 [ACQ] Dwell condition met - planet is centred
+19:39:14.008 [ACQ] Dwell condition met - planet is centred
+19:39:31.700 [ACQ] Dwell condition met - planet is centred
+19:39:35.233 [ACQ] Dwell condition met - planet is centred
+19:39:40.293 [ACQ] Dwell condition met - planet is centred
+19:39:42.813 [ACQ] Dwell condition met - planet is centred
+19:39:46.343 [ACQ] Dwell condition met - planet is centred
+19:39:51.402 [HOME] tracking: az 917.69 -> 918.20, alt 55.67 -> 55.59 in 77 s; home is -198 deg of azimuth back
+19:39:56.475 [ACQ] Dwell condition met - planet is centred
+19:39:58.498 [ACQ] Dwell condition met - planet is centred
+19:40:30.863 [ACQ] Dwell condition met - planet is centred
+19:40:52.630 [ACQ] Dwell condition met - planet is centred
+19:41:04.285 [HOME] tracking: az 918.20 -> 918.71, alt 55.59 -> 55.51 in 73 s; home is -199 deg of azimuth back
+19:41:22.023 [ACQ] Dwell condition met - planet is centred
+19:41:25.566 [ACQ] Dwell condition met - planet is centred
+19:41:31.159 [ACQ] Dwell condition met - planet is centred
+19:41:35.209 [ACQ] Dwell condition met - planet is centred
+19:41:37.227 [ACQ] Dwell condition met - planet is centred
+19:41:58.444 [ACQ] Dwell condition met - planet is centred
+19:42:14.618 [ACQ] Dwell condition met - planet is centred
+19:42:17.160 [ACQ] Dwell condition met - planet is centred
+19:42:17.163 [HOME] tracking: az 918.71 -> 919.23, alt 55.51 -> 55.44 in 73 s; home is -199 deg of azimuth back
+19:42:18.665 [ACQ] Dwell condition met - planet is centred
+19:42:26.748 [ACQ] Dwell condition met - planet is centred
+19:42:31.322 [ACQ] Dwell condition met - planet is centred
+19:43:15.809 [CHASE] the planet left the frame: drift while PLANET LOCK drove; left near the bottom edge at (1811, 1255) px moving 24 px/s; 2"/s on the sky (az +0.3, alt +2.0), 2250 frames, 100% while PLANET LOCK drove
+19:43:22.138 [GUIDE] hand control tracking restored (ALT-AZ): target lost
+19:43:22.395 [ACQ] Centroid lost — resetting to Off
+19:43:29.747 [HOME] move: az 919.23 -> 919.78, alt 55.44 -> 55.37 in 8 s; home is -200 deg of azimuth back
+19:43:36.018 [HOME] move by jog: az 919.78 -> 919.82, alt 55.37 -> 55.28 in 4 s; home is -200 deg of azimuth back
+19:43:46.512 [HOME] move by jog: az 919.82 -> 919.91, alt 55.28 -> 55.22 in 8 s; home is -200 deg of azimuth back
+19:44:03.746 [POINT] goto Moon at 2026-12-22T02:44:03Z: app alt 54.61 az 92.63, mount alt 55.20 az 200.04, off +0.58 alt +107.41 az (55.21 deg); target J2000 3.9398h +25.530, of date 3.9670h +25.607; LST 1.3069h
+19:44:26.313 [FOLLOW] armed at (1280,600) on 1280x960
+19:44:26.322 [FOLLOW] following the disc
+19:44:32.866 [GOTO] Slew to 'Moon' complete — starting acquisition in 3s
+19:44:32.957 [POINT] arrive Moon at 2026-12-22T02:44:32Z: app alt 54.72 az 92.70, mount alt 54.69 az 92.71, off -0.03 alt +0.01 az (0.03 deg); target J2000 3.9398h +25.530, of date 3.9670h +25.607; LST 1.3150h
+19:44:35.959 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+19:44:35.961 [FOLLOW] stopped: 0 moves, 0 landed, slowest 0 frames
+19:44:36.947 [HOME] move by goto: az 919.91 -> 812.71, alt 55.22 -> 54.69 in 31 s; home is -93 deg of azimuth back
+19:44:53.205 [GOTO] GoTo to Moon finished, but it is not in the frame - the second GoTo in a row to miss. The mount's alignment is almost certainly stale: power-cycle the mount, level the tube, point it north and run Quick Align on the hand control.
+19:45:05.873 [CHASE] the planet left the frame: altitude stick-slip snap; left near the top edge at (81, 40) px moving 264 px/s; 93"/s on the sky (az -54.1, alt -75.3), 102 frames, 0% while PLANET LOCK drove
+19:45:14.781 [HOME] move: az 812.71 -> 812.44, alt 54.69 -> 53.87 in 23 s; home is -92 deg of azimuth back
+19:45:27.487 [HOME] move by jog: az 812.44 -> 812.69, alt 53.87 -> 53.92 in 6 s; home is -93 deg of azimuth back
+19:45:30.367 [ACQ] The target fills the frame: guiding on the surface itself
+19:45:32.561 [CHASE] the planet went from view 813 px inside the frame, not out of it (cloud, dew or focus?): altitude stick-slip snap; left near the top edge at (1016, 813) px moving 101 px/s; 24"/s on the sky (az -0.4, alt -23.8), 374 frames, 0% while PLANET LOCK drove
+19:45:39.046 [ALIGN] One-point align on Moon (RA=3.9814h Dec=25.3060)
+19:45:40.080 [ALIGN] sync=ok tracking=ALT-AZ sent, confirming
+19:45:44.717 [HOME] move: az 812.69 -> 812.85, alt 53.92 -> 54.36 in 4 s; home is -93 deg of azimuth back
+19:46:43.281 [ACQ] Auto-acquire started: searching
+19:46:43.285 [ACQ] The target fills the frame: guiding on the surface itself
+19:47:29.321 [CentroidTracker] Calibration: app-driven axes
+19:47:41.409 [HOME] tracking: az 812.85 -> 813.15, alt 54.36 -> 54.77 in 117 s; home is -93 deg of azimuth back
+19:47:43.855 [CentroidTracker] Calibration OK: quick: response kept from 10 min ago (same frame, same axis directions); tracking az 9.3 alt 12.5"/s re-measured
+19:47:43.965 [ACQ] Calibration OK: quick: response kept from 10 min ago (same frame, same axis directions); tracking az 9.3 alt 12.5"/s re-measured — Stage 2: CENTERING
+19:47:54.197 [ACQ] Dwell condition met - planet is centred
+19:47:54.198 [ACQ] Auto-acquire complete - LOCKED, guiding active
+19:47:54.284 [POINT] locked Moon at 2026-12-22T02:47:54Z: app alt 55.41 az 93.22, mount alt 54.81 az 93.20, off -0.60 alt -0.03 az (0.60 deg); target J2000 3.9398h +25.530, of date 3.9670h +25.607; LST 1.3711h
+19:49:36.297 [HOME] tracking: az 813.15 -> 813.47, alt 54.77 -> 55.16 in 115 s; home is -94 deg of azimuth back
+19:51:25.715 [HOME] tracking: az 813.47 -> 813.77, alt 55.16 -> 55.57 in 109 s; home is -94 deg of azimuth back
+19:53:20.930 [HOME] tracking: az 813.77 -> 814.11, alt 55.57 -> 55.94 in 115 s; home is -94 deg of azimuth back
+19:55:23.107 [HOME] tracking: az 814.11 -> 814.46, alt 55.94 -> 56.31 in 122 s; home is -95 deg of azimuth back
+19:57:13.065 [HOME] tracking: az 814.46 -> 814.77, alt 56.31 -> 56.71 in 110 s; home is -95 deg of azimuth back
+19:58:58.590 [HOME] move by jog: az 814.77 -> 815.28, alt 56.71 -> 57.09 in 9 s; home is -95 deg of azimuth back
+19:59:09.069 [HOME] move by jog: az 815.28 -> 815.33, alt 57.09 -> 56.83 in 10 s; home is -95 deg of azimuth back
+19:59:15.329 [HOME] move by jog: az 815.33 -> 815.23, alt 56.83 -> 56.87 in 6 s; home is -95 deg of azimuth back
+19:59:25.763 [HOME] move by jog: az 815.23 -> 815.22, alt 56.87 -> 56.83 in 4 s; home is -95 deg of azimuth back
+19:59:32.053 [HOME] move by jog: az 815.22 -> 815.23, alt 56.83 -> 56.90 in 4 s; home is -95 deg of azimuth back
+19:59:47.418 [FOLLOW] armed at (1600,840) on 640x480
+19:59:47.445 [FOLLOW] the frame is full, following the surface
+19:59:58.095 [FOLLOW] near the sensor's top edge at (1504,212) - PLANET LOCK centres it
+19:59:59.559 [HOME] move by jog: az 815.23 -> 815.32, alt 56.90 -> 57.05 in 5 s; home is -95 deg of azimuth back
+20:00:01.337 [CHASE] the planet left the frame: altitude stick-slip snap; left near the top edge at (1787, -186) px moving 530 px/s; 144"/s on the sky (az +0.7, alt -144.4), 1362 frames, 100% while PLANET LOCK drove
+20:00:05.222 [FOLLOW] armed at (1416,0) on 640x480
+20:00:05.228 [FOLLOW] the frame is full, following the surface
+20:00:09.668 [HOME] move by jog: az 815.32 -> 815.36, alt 57.05 -> 57.13 in 4 s; home is -95 deg of azimuth back
+20:00:38.536 [FOLLOW] handing the centring to the window: the mount is not bringing it back to the middle (alt 57.2)
+20:00:38.549 [FOLLOW] handing the centring back to the mount: the window is near the sensor's edge (alt 57.2)
+20:00:47.258 [GUIDE] hand control tracking restored (ALT-AZ): guiding abandoned
+20:00:47.258 [CentroidTracker] Guiding abandoned: the altitude motor fell behind its command (2.7 "/s short at worst, catch-up +0.7 "/s) and the planet kept moving away (356 px, best was 18 px) - calibration kept
+20:00:47.266 [FOLLOW] stopped: 21 moves, 21 landed, slowest 4 frames
+20:00:47.266 [FOLLOW] surface: 18 frames lost, 9 references retaken
+20:00:47.633 [ACQ] Guiding abandoned: the altitude motor fell behind its command (2.7 "/s short at worst, catch-up +0.7 "/s) and the planet kept moving away (356 px, best was 18 px) - calibration kept — axes stopped and tracking handed back, calibration kept, back to SEARCHING
+20:00:49.975 [RELOCK] try 1 of 2: the lock resumes on the kept calibration (no calibration moves)
+20:00:50.766 [ACQ] Dwell condition met - planet is centred
+20:00:50.766 [ACQ] Auto-acquire complete - LOCKED, guiding active
+20:00:50.888 [POINT] locked Moon at 2026-12-22T03:00:50Z: app alt 58.10 az 95.34, mount alt 57.26 az 95.49, off -0.84 alt +0.15 az (0.85 deg); target J2000 3.9398h +25.530, of date 3.9670h +25.607; LST 1.5874h
+20:00:51.085 [FOLLOW] armed at (1592,844) on 640x480
+20:00:51.097 [FOLLOW] the frame is full, following the surface
+20:00:52.151 [FOLLOW] on, centring: window
+20:00:52.158 [FOLLOW] handing the centring to the window: the FOLLOW setting changed (alt 57.2)
+20:00:52.775 [FOLLOW] off, centring: center
+20:00:52.779 [FOLLOW] stopped: 0 moves, 0 landed, slowest 0 frames
+20:00:52.779 [FOLLOW] surface: 0 frames lost, 4 references retaken
+20:01:06.441 [HOME] move by jog: az 815.36 -> 815.54, alt 57.13 -> 57.31 in 6 s; home is -96 deg of azimuth back
+20:01:23.089 [HOME] move by jog: az 815.54 -> 815.62, alt 57.31 -> 57.24 in 6 s; home is -96 deg of azimuth back
+20:01:31.457 [HOME] move by jog: az 815.62 -> 815.66, alt 57.24 -> 57.36 in 6 s; home is -96 deg of azimuth back
+20:01:52.406 [HOME] move by jog: az 815.66 -> 815.71, alt 57.36 -> 57.34 in 5 s; home is -96 deg of azimuth back
+20:02:07.230 [HOME] move by jog: az 815.71 -> 815.74, alt 57.34 -> 57.45 in 11 s; home is -96 deg of azimuth back
+20:02:18.727 [HOME] move by jog: az 815.74 -> 815.73, alt 57.45 -> 57.38 in 5 s; home is -96 deg of azimuth back
+20:02:19.077 [GUIDE] hand control tracking restored (ALT-AZ): guiding abandoned
+20:02:19.077 [CentroidTracker] Guiding abandoned: the altitude motor fell behind its command (2.5 "/s short at worst, catch-up +1.6 "/s) and the planet kept moving away (1213 px, best was 905 px) - calibration kept
+20:02:19.228 [ACQ] Guiding abandoned: the altitude motor fell behind its command (2.5 "/s short at worst, catch-up +1.6 "/s) and the planet kept moving away (1213 px, best was 905 px) - calibration kept — axes stopped and tracking handed back, calibration kept, back to SEARCHING
+20:02:21.647 [RELOCK] try 2 of 2: the lock resumes on the kept calibration (no calibration moves)
+20:02:32.792 [HOME] move by planet lock: az 815.73 -> 815.82, alt 57.38 -> 57.51 in 9 s; home is -96 deg of azimuth back
+20:02:49.921 [ACQ] Dwell condition met - planet is centred
+20:02:49.921 [ACQ] Auto-acquire complete - LOCKED, guiding active
+20:02:50.010 [POINT] locked Moon at 2026-12-22T03:02:49Z: app alt 58.51 az 95.68, mount alt 57.62 az 95.87, off -0.90 alt +0.19 az (0.90 deg); target J2000 3.9398h +25.530, of date 3.9670h +25.607; LST 1.6206h
+20:03:03.352 [POINT] goto Saturn at 2026-12-22T03:03:03Z: app alt 53.79 az 207.79, mount alt 57.66 az 95.90, off +3.87 alt -111.89 az (55.67 deg); target J2000 0.5353h +0.745, of date 0.5584h +0.894; LST 1.6243h
+20:03:04.173 [GUIDE] hand control tracking restored (ALT-AZ): a GoTo started
+20:03:04.242 [ACQ] Centroid lost — resetting to Off
+20:03:30.281 [GOTO] Slew to 'Saturn' complete — starting acquisition in 3s
+20:03:30.375 [POINT] arrive Saturn at 2026-12-22T03:03:30Z: app alt 53.75 az 207.97, mount alt 53.56 az 208.37, off -0.19 alt +0.40 az (0.31 deg); target J2000 0.5353h +0.745, of date 0.5584h +0.894; LST 1.6318h
+20:03:33.397 [ACQ] Auto-start: Stage 1 SEARCHING (post-GoTo settle)
+20:03:33.405 [CHASE] the planet went from view 1077 px inside the frame, not out of it (cloud, dew or focus?): unknown; left near the top edge at (1918, 1077) px moving 0 px/s; 0"/s on the sky (az +0.0, alt +0.0), 1 frames, 100% while PLANET LOCK drove
+20:03:34.959 [HOME] move by goto: az 815.82 -> 928.39, alt 57.51 -> 53.55 in 30 s; home is -208 deg of azimuth back
+20:03:49.538 [ACQ] The target fills the frame: guiding on the surface itself
+20:03:50.826 [GOTO] GoTo to Saturn finished, but it is not in the frame - the second GoTo in a row to miss. The mount's alignment is almost certainly stale: power-cycle the mount, level the tube, point it north and run Quick Align on the hand control.
+20:03:51.457 [CHASE] the planet left the frame: unknown; left near the top edge at (973, 122) px moving 0 px/s; 0"/s on the sky (az +0.0, alt +0.0), 1 frames, 0% while PLANET LOCK drove
+20:06:27.649 [HOME] move by goto: az 928.39 -> 928.97, alt 53.55 -> 52.73 in 151 s; home is -209 deg of azimuth back
+20:08:15.123 [HOME] move by goto: az 928.97 -> 930.30, alt 52.73 -> 52.94 in 107 s; home is -210 deg of azimuth back
+20:08:47.869 [HOME] move by goto: az 930.30 -> 930.21, alt 52.94 -> 52.98 in 33 s; home is -210 deg of azimuth back
+20:09:19.578 [HOME] move by goto: az 930.21 -> 930.41, alt 52.98 -> 52.83 in 32 s; home is -210 deg of azimuth back
+20:09:32.223 [HOME] move by goto: az 930.41 -> 930.79, alt 52.83 -> 52.90 in 13 s; home is -211 deg of azimuth back
+20:09:51.396 [HOME] move: az 930.79 -> 932.24, alt 52.90 -> 52.84 in 8 s; home is -212 deg of azimuth back
+20:10:12.165 [HOME] move: az 932.24 -> 932.60, alt 52.84 -> 52.51 in 19 s; home is -213 deg of azimuth back
+20:10:29.854 [HOME] move: az 932.60 -> 929.61, alt 52.51 -> 53.18 in 18 s; home is -210 deg of azimuth back
+20:10:53.348 [HOME] move by jog: az 929.61 -> 929.71, alt 53.18 -> 53.14 in 4 s; home is -210 deg of azimuth back
+20:11:20.620 [HOME] move by jog: az 929.71 -> 931.59, alt 53.14 -> 54.63 in 27 s; home is -212 deg of azimuth back
+20:11:26.892 [HOME] move by jog: az 931.59 -> 931.75, alt 54.63 -> 54.62 in 6 s; home is -212 deg of azimuth back
+20:12:02.343 [HOME] move by jog: az 931.75 -> 931.15, alt 54.62 -> 53.39 in 29 s; home is -211 deg of azimuth back
+20:12:03.670 [ACQ] Auto-acquire started: searching
+20:12:04.170 [CentroidTracker] Calibration: app-driven axes
+20:12:18.710 [CentroidTracker] Calibration OK: quick: response kept from 24 min ago (same frame, same axis directions); tracking az 22.6 alt -6.5"/s re-measured
+20:12:18.820 [ACQ] Calibration OK: quick: response kept from 24 min ago (same frame, same axis directions); tracking az 22.6 alt -6.5"/s re-measured — Stage 2: CENTERING
+20:12:29.609 [HOME] move by planet lock: az 931.15 -> 931.28, alt 53.39 -> 53.28 in 4 s; home is -211 deg of azimuth back
+20:12:38.346 [HOME] move by planet lock: az 931.28 -> 931.28, alt 53.28 -> 53.19 in 4 s; home is -211 deg of azimuth back
+20:12:43.469 [ACQ] Dwell condition met - planet is centred
+20:12:43.469 [ACQ] Auto-acquire complete - LOCKED, guiding active
+20:12:43.558 [POINT] locked Saturn at 2026-12-22T03:12:43Z: app alt 52.80 az 211.49, mount alt 53.18 az 211.32, off +0.39 alt -0.17 az (0.40 deg); target J2000 0.5353h +0.745, of date 0.5584h +0.894; LST 1.7859h
+20:14:02.647 [HOME] tracking: az 931.28 -> 931.76, alt 53.19 -> 53.04 in 84 s; home is -212 deg of azimuth back
+20:15:23.757 [HOME] tracking: az 931.76 -> 932.26, alt 53.04 -> 52.90 in 81 s; home is -212 deg of azimuth back
+20:16:08.070 [CHASE] the planet left the frame: altitude runaway; left near the bottom edge at (1777, 1245) px moving 68 px/s; 16"/s on the sky (az +10.5, alt +12.1), 3643 frames, 100% while PLANET LOCK drove
+20:16:14.466 [GUIDE] hand control tracking restored (ALT-AZ): target lost
+20:16:14.610 [ACQ] Centroid lost — resetting to Off
+20:16:44.348 [HOME] tracking: az 932.26 -> 932.75, alt 52.90 -> 52.77 in 81 s; home is -213 deg of azimuth back
+20:17:02.295 [HOME] move: az 932.75 -> 932.90, alt 52.77 -> 52.72 in 4 s; home is -213 deg of azimuth back
+20:17:27.998 [HOME] move by jog: az 932.90 -> 933.05, alt 52.72 -> 52.60 in 4 s; home is -213 deg of azimuth back
+20:17:38.295 [HOME] move by jog: az 933.05 -> 933.15, alt 52.60 -> 52.48 in 8 s; home is -213 deg of azimuth back
+20:17:44.471 [HOME] move by jog: az 933.15 -> 933.17, alt 52.48 -> 52.71 in 6 s; home is -213 deg of azimuth back
+20:17:53.355 [HOME] move by jog: az 933.17 -> 933.68, alt 52.71 -> 52.67 in 9 s; home is -214 deg of azimuth back
+20:18:05.976 [HOME] move: az 933.68 -> 933.91, alt 52.67 -> 51.98 in 8 s; home is -214 deg of azimuth back
+20:19:27.095 [HOME] tracking: az 933.91 -> 934.40, alt 51.98 -> 51.82 in 81 s; home is -214 deg of azimuth back
+20:20:48.741 [HOME] tracking: az 934.40 -> 934.88, alt 51.82 -> 51.66 in 82 s; home is -215 deg of azimuth back

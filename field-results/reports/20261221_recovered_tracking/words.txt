@@ -1,0 +1,1 @@
+Tracking:  Tracking still fails at high altitudes.  The log would be very helpful here to see the series of steps that I went through to try and fix tracking and then how it continued to struggle.  I also had to turn the AltZMODE back to 0 because it would not pickup at all with it at 1.
