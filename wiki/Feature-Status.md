@@ -10,7 +10,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 67 |
+| Emulator-tested | 69 |
 | Written, untested | 29 |
 | Planned | 12 |
 
@@ -26,6 +26,8 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 216 | The Moon map as the reference: where a frame is, its angle, a place held | Emulator-tested | NEW | gated 1 |
+| 211 | PLANET LOCK holds the Moon, at the Moon's own rate | Emulator-tested | NEW | gated 1 |
 | 209 | POINT SOLVE: the live frame, and an answer you can see | Emulator-tested | NEW | gated 2 |
 | 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
