@@ -1,6 +1,7 @@
 # Release 3.4 readiness (2026-12-15, cut 2026-12-20)
 
-**Bottom line.** Release 3.4 was cut on 2026-12-20 as v3.4.1-alpha.1, at the
+**Bottom line.** Release 3.4's version was cut on 2026-12-20 (3.4.1), and the
+release is taken as v3.4.15-alpha.1 after the work of 2026-12-20/21, at the
 owner's word: he is the only user, and the release lets anyone interested
 pull the current build. The code is written, every fault in phase 157's
 table has a check on CI (#384), and the real camera has now recorded at full
@@ -77,6 +78,7 @@ nights.
 One pull request raised `RADUK_VERSION_MINOR` to 4 in `src/Version.h` and set
 `RADUK_PATCH_ZERO_COUNT` to what `python tools/app_version.py --zero-count`
 printed on an up-to-date, unshallow checkout, so its merge builds as 3.4.1.
-The tag `v3.4.1-alpha.1` and its GitHub pre-release point at that merge. The
-release notes are [`releases/v3.4.1-alpha.1.md`](releases/v3.4.1-alpha.1.md),
+The release is tagged `v3.4.15-alpha.1`, on the merge that brought the
+notes up to date with the work of 2026-12-20/21. The release notes are
+[`releases/v3.4.15-alpha.1.md`](releases/v3.4.15-alpha.1.md),
 in the shape of [`releases/v3.3.125-alpha.1.md`](releases/v3.3.125-alpha.1.md).

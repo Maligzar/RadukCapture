@@ -14,6 +14,8 @@ inline constexpr Row kRows[] = {
     {"176", "GoTo that is still right two hours later (pointing over time)", "Failed on the sky", true},
     {"175", "PLANET LOCK through the meridian (feed-forward sky rates)", "Failed on the sky", true},
     {"77", "AutoStakkert handoff", "Rig-tested", false},
+    {"216", "The Moon map as the reference: where a frame is, its angle, a place held", "Emulator-tested", true},
+    {"211", "PLANET LOCK holds the Moon, at the Moon's own rate", "Emulator-tested", true},
     {"209", "POINT SOLVE: the live frame, and an answer you can see", "Emulator-tested", true},
     {"208", "CHASE: the planet followed back after it leaves the frame, and LOCATE refined", "Emulator-tested", true},
     {"205", "The rig model: what telemetry.db says about this scope, fitted ahead of time", "Emulator-tested", true},

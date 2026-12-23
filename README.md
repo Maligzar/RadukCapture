@@ -20,11 +20,11 @@ Planetary imaging comes first. Deep-sky objects and stars, with the ASI678MC
 and the ZWO cameras that follow it, are planned (see [Status](#status)).
 
 **Alpha.** The current release is
-[`v3.4.1-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.4.1-alpha.1),
+[`v3.4.15-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.4.15-alpha.1),
 release 3.4, reliability and validation (a source pre-release, no binaries;
-[notes](docs/releases/v3.4.1-alpha.1.md)); the first Alpha was
+[notes](docs/releases/v3.4.15-alpha.1.md)); the first Alpha was
 `v3.3.125-alpha.1`. The title bar shows the exact build and the stage, for
-example "RadukCapture v3.4.2 alpha". It is not open to
+example "RadukCapture v3.4.16 alpha". It is not open to
 testers yet, and code contributions are not accepted. First used under the sky
 on 2026-11-07. What has been shown, and how, is in
 [Status](#status): every feature is labelled by its evidence, from a script.
@@ -141,6 +141,21 @@ processing for each, are in the **[Gallery](gallery)**.
   from where the model says the tube points (not yet sky tested)
 - **Sky map with North up and East right** at every zoom, so a scope pointed
   east shows on the right when you face north
+- **PLANET LOCK through a lagging altitude motor** (218.0): the lock reads
+  the altitude encoder, adds the shortfall when the motor falls behind, and
+  keeps its calibration through a loss so it can resume (not yet sky tested)
+- **PLANET LOCK on the Moon** (211): it holds a patch of surface at the
+  Moon's own rate, rides out 45 s with no surface in view, and a Moon
+  recording started without it puts up a reminder; with the Moon map as the
+  reference (216), frames are matched against tonight's Moon so a picked
+  crater stays centred and each recording's footprint is drawn where the
+  picture says (not yet sky tested)
+- **A GoTo to a planet opens the full frame** (217.0): the profile's ROI
+  comes back when the lock takes hold, so a GoTo that lands off centre still
+  shows the planet (PREFS: Full or Profile ROI)
+- **The Sky Map's wall view** (213.0): a sky that follows the Sun, aircraft
+  with headings and contrails, satellites, nearby rocket launches with a
+  countdown, and the Tesla Roadster
 
 ### Fast targets
 
@@ -214,6 +229,10 @@ processing for each, are in the **[Gallery](gallery)**.
   hand touch-ups, hand searches and keeper holds are trusted differently, and
   a slope drives the focus keeper only when it is plausible, precise and
   agreed by the other targets on the same tube (174.11)
+- **REFINE that walks to focus** (198.6): when its probes slope steadily it
+  steps that way in doubling steps until sharpness stops rising, sizes its
+  search from tonight's baseline, learns from hand corrections, and goes back
+  if the result is worse (`AutofocusWalkSteps`; not yet sky tested)
 - **Exposure set by the planet**: auto-exposure meters the target, not the
   frame, within a per-planet exposure band, and an automatic display stretch
   makes short exposures easy to see without touching the data
@@ -261,6 +280,9 @@ processing for each, are in the **[Gallery](gallery)**.
   read-only and says what it shows about this scope, term by term, with how
   many nights each figure rests on; every REPORT carries it as
   `rig_model.md` (205.0)
+- **The Telemetry deck** (212.0): one window on the spare screen with the
+  night's focus, temperature and air lanes, the sky dome and the mount as 3D
+  panels, kept to a small CPU budget and slowed further while recording
 - **Databases** (DB on the rail): the size of each database, a checked
   backup of `telemetry.db` to a drive or a share, an optional automatic
   backup (off by default) and a warning as the database grows (206.0; not
@@ -401,7 +423,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 67 |
+| Emulator-tested | 69 |
 | Written, untested | 29 |
 | Planned | 12 |
 
@@ -417,6 +439,8 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 216 | The Moon map as the reference: where a frame is, its angle, a place held | Emulator-tested | NEW | gated 1 |
+| 211 | PLANET LOCK holds the Moon, at the Moon's own rate | Emulator-tested | NEW | gated 1 |
 | 209 | POINT SOLVE: the live frame, and an answer you can see | Emulator-tested | NEW | gated 2 |
 | 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
