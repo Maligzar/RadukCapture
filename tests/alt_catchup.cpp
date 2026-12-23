@@ -513,6 +513,24 @@ int main() {
         Check(g.Decide(gi) == RelockStep::Resume, "seen again, even at a slow altitude rate: resumes (nothing to calibrate)", "");
     }
 
+    std::printf("10. Calibration takes up the slack until the planet moves\n");
+    {
+        // 2026-12-21 19:05: 15" pushes at 0.2"/px are due 75 px each.
+        CalSlackTakeUp t;
+        Check(t.Feed(4.0f, 75.0f), "push 1 moved 4 of 75 px: still in the slack, push again");
+        Check(t.Feed(9.0f, 75.0f), "push 2 moved 9 px: push again");
+        Check(!t.Feed(48.0f, 75.0f) && t.engaged && t.pushes == 3 && t.spentAs == 45.0f,
+              "push 3 moved 48 px (64%): engaged after 45\" (the old fixed 30\" stopped short)");
+        CalSlackTakeUp s;
+        Check(!s.Feed(70.0f, 75.0f) && s.engaged && s.pushes == 1, "engaged at once: one push, as before");
+        CalSlackTakeUp c;
+        int n = 0;
+        while (c.Feed(1.0f, 75.0f)) ++n;
+        Check(!c.engaged && c.spentAs <= c.capAs && c.pushes == 8, "never moves: stops at the 120\" cap (8 pushes)");
+        CalSlackTakeUp z; z.capAs = z.pushAs;
+        Check(!z.Feed(0.0f, 0.0f) && z.pushes == 1, "no plate scale: one push, as before");
+    }
+
     std::printf(g_fail ? "FAILED: %d\n" : "all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

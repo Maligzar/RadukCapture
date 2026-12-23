@@ -83,6 +83,11 @@ public:
         // points; Off: never (before 208.0).
         enum class Home { Off, Ring, Point };
         Home returnHome = Home::Point;
+        // 2026-12-23: how far from the move being made a mid-move sighting
+        // may be read and still be believed (sky degrees). On 2026-12-21 a
+        // 0.10 deg move read the hand control 4.8 deg away mid-slew and the
+        // search went there; the planet was by the start.
+        double midMoveSlackDeg = 1.0;   // a hand-control GoTo overshoots by up to about half a degree
     };
 
     // Hardware hooks, supplied by the caller.
@@ -118,6 +123,7 @@ public:
         m_idx = -1; m_looks = 0; m_hitsThisStep = 0; m_prevHit = false;
         m_skipped = 0; m_visited = 0; m_homeLooks = 0; m_t0 = now;
         m_backtracks = 0; m_movingFrames = 0;
+        m_fromX = m_fromY = m_toX = m_toY = 0.0;
         m_atHome = false; m_stopping = false; m_reason.clear();
         m_state = State::Moving;
         Advance(now);
@@ -174,15 +180,30 @@ public:
         LocatePoint p;
         if (!seenWhileMoving(p)) return;
         ++m_backtracks;
-        Say("[LOCATE] the planet showed in a frame during the move, near " + Fmt(p.dx) + ", " + Fmt(p.dy)
-            + " deg: going back to it (" + std::to_string(m_backtracks) + " of " + std::to_string(kMaxBacktracks) + ")");
-        if (cancelMove) cancelMove();
-        // There first, then its eight neighbours; ring -1: no trip back to the
-        // start between them.
         std::vector<LocatePoint> local;
-        local.push_back({p.dx, p.dy, -1});
-        for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i)
-            if (i || j) local.push_back({p.dx + i * m_cfg.stepXDeg, p.dy + j * m_cfg.stepYDeg, -1});
+        const double off = DistanceToMove(p.dx, p.dy);
+        if (off > SlackDeg()) {
+            // 2026-12-23: the position read mid-slew is not on the move:
+            // not believed. The planet crossed the field somewhere on the
+            // move, so look along it, its end first, then back to its start.
+            Say("[LOCATE] the planet showed in a frame during the move, but the hand control read " + Fmt(p.dx) + ", "
+                + Fmt(p.dy) + " deg, " + Fmt(off) + " deg off the move from " + Fmt(m_fromX) + ", " + Fmt(m_fromY)
+                + " to " + Fmt(m_toX) + ", " + Fmt(m_toY) + ": not believed; looking along the move ("
+                + std::to_string(m_backtracks) + " of " + std::to_string(kMaxBacktracks) + ")");
+            const double len = std::hypot((m_toX - m_fromX) / m_cfg.stepXDeg, (m_toY - m_fromY) / m_cfg.stepYDeg);
+            const int n = (std::min)(6, (std::max)(1, (int)std::ceil(len)));
+            for (int k = n; k >= 0; --k)
+                local.push_back({m_fromX + (m_toX - m_fromX) * k / n, m_fromY + (m_toY - m_fromY) * k / n, -1});
+        } else {
+            Say("[LOCATE] the planet showed in a frame during the move, near " + Fmt(p.dx) + ", " + Fmt(p.dy)
+                + " deg: going back to it (" + std::to_string(m_backtracks) + " of " + std::to_string(kMaxBacktracks) + ")");
+            // There first, then its eight neighbours; ring -1: no trip back to
+            // the start between them.
+            local.push_back({p.dx, p.dy, -1});
+            for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i)
+                if (i || j) local.push_back({p.dx + i * m_cfg.stepXDeg, p.dy + j * m_cfg.stepYDeg, -1});
+        }
+        if (cancelMove) cancelMove();
         const int at = m_atHome ? m_idx + 1 : (std::max)(m_idx, 0);
         // The point being moved to is not looked at now: it comes after the local ones.
         m_pts.insert(m_pts.begin() + (std::min)(at, (int)m_pts.size()), local.begin(), local.end());
@@ -191,6 +212,11 @@ public:
         Advance(m_t0);
     }
     int Backtracks() const { return m_backtracks; }
+    // The move being made, sky degrees from the start (2026-12-23).
+    double FromX() const { return m_fromX; }
+    double FromY() const { return m_fromY; }
+    double ToX() const { return m_toX; }
+    double ToY() const { return m_toY; }
 
     // Report one examined frame while Looking.
     void OnLook(bool centroidFound) {
@@ -241,6 +267,7 @@ private:
             const bool away = was.dx != 0.0 || was.dy != 0.0;
             const bool leg = m_cfg.returnHome == Config::Home::Point || next.ring > was.ring;
             if (away && leg && next.ring >= 0 && moveTo && moveTo(0.0, 0.0)) {
+                NoteMove(0.0, 0.0);
                 m_atHome = true; ++m_homeLooks;
                 Say("[LOCATE] back to the starting point to look, before ring " + std::to_string(next.ring));
                 return;
@@ -249,6 +276,7 @@ private:
         while (++m_idx < (int)m_pts.size()) {
             const auto& p = m_pts[m_idx];
             if (moveTo && moveTo(p.dx, p.dy)) {
+                NoteMove(p.dx, p.dy);
                 Say("[LOCATE] look " + std::to_string(m_idx + 1) + " of " + std::to_string(m_pts.size())
                     + " at " + Fmt(p.dx) + ", " + Fmt(p.dy) + " deg (ring " + std::to_string(p.ring) + ")");
                 return;
@@ -272,6 +300,18 @@ private:
         }
     }
     void Say(const std::string& s) { if (log) log(s); }
+    // Each move starts where the last one was going (the first, at the start).
+    void NoteMove(double x, double y) { m_fromX = m_toX; m_fromY = m_toY; m_toX = x; m_toY = y; }
+    double SlackDeg() const {
+        return (std::max)(m_cfg.midMoveSlackDeg, 2.0 * (std::max)(m_cfg.stepXDeg, m_cfg.stepYDeg));
+    }
+    // From (x, y) to the nearest point of the move's segment, sky degrees.
+    double DistanceToMove(double x, double y) const {
+        const double ux = m_toX - m_fromX, uy = m_toY - m_fromY, L2 = ux * ux + uy * uy;
+        double t = L2 > 0 ? ((x - m_fromX) * ux + (y - m_fromY) * uy) / L2 : 0.0;
+        t = (std::max)(0.0, (std::min)(1.0, t));
+        return std::hypot(x - (m_fromX + t * ux), y - (m_fromY + t * uy));
+    }
     static std::string Fmt(double v) { char b[32]; std::snprintf(b, sizeof b, "%.2f", v); return b; }
 
     Config m_cfg;
@@ -281,6 +321,7 @@ private:
     bool   m_atHome = false, m_stopping = false;   // 208.0
     int    m_homeLooks = 0;
     int    m_backtracks = 0, m_movingFrames = 0;   // 208.0
+    double m_fromX = 0, m_fromY = 0, m_toX = 0, m_toY = 0;   // 2026-12-23: the move being made
     double m_t0 = 0, m_settleT0 = 0;
     State  m_state = State::Idle;
     std::string m_reason;

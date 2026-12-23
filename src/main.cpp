@@ -2626,6 +2626,10 @@ static int RunApp(bool useEmulator) {
     // the measurement behind "after an ALIGN, a slew back two hours later
     // misses by several degrees" (core/PointingRecord.h).
     struct { std::string name; double raH = 0, decDeg = 0; bool valid = false; } lastGoTo;
+    // 2026-12-23 (AltAzPointingModel.h LockTargetRef): the GoTo target's
+    // offset from the hand control at the arrival, for the lock's rates.
+    std::mutex lockRefMx;
+    raduk::core::LockTargetRef lockRef;
     // Phase 176.5: LOCATE. The search itself is pure (core/LocateSearch.h);
     // the frame the owner had is kept here and given back when it ends.
     raduk::core::LocateSearch locate;
@@ -2654,6 +2658,11 @@ static int RunApp(bool useEmulator) {
     // the middle by one GoTo before PLANET LOCK takes it (2026-12-11: found
     // 0.35 deg off at the edge, then calibration refused it there).
     struct { bool on = false; double t0 = 0; bool moved = false; } locateCentre;
+    // 2026-12-23 (the owner, 2026-12-21: LOCATE "should start from where the
+    // hand control moves the scope after he aligns it through the finder, not
+    // where the auto slew landed"): the hand control's position at the press,
+    // J2000 in its own frame, the centre of a search that is not a chase.
+    struct { bool on = false; double ra = 0, dec = 0; } locateHand;
     // Phase 208.1: the hand control against the sky, from centred locks.
     raduk::core::PointingOffsetKeeper ptOffset;
     std::mutex ptOffsetMx;
@@ -2694,6 +2703,13 @@ static int RunApp(bool useEmulator) {
         }
         Log("%s", raduk::core::PointingLogLine(r).c_str());
         tel::Emit(tel::PointingRow(r, tel::SessionId()));   // phase 196.1
+        if (std::string(kind) == "arrive" && std::isfinite(r.mountAlt) && std::isfinite(r.mountAz)) {
+            std::lock_guard<std::mutex> lk2(lockRefMx);
+            lockRef.Arrive(raH, decDeg, r.appAlt, r.appAz, r.mountAlt, r.mountAz);
+            if (!lockRef.valid)
+                Log("[GUIDE] %s: the hand control is over %.0f deg from it; the lock's rates will not use its position\n",
+                    target.c_str(), raduk::core::LockTargetRef::kMaxOffDeg);
+        }
         const std::string path = raduk::core::Paths::Data() + "\\pointing_log.csv";
         const bool fresh = GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES;
         FILE* f = nullptr;
@@ -2821,15 +2837,27 @@ static int RunApp(bool useEmulator) {
                     row.frameAlt = fa; row.frameAz = fz;
                 }
             }
-            // More than 10 degrees is a misidentified target, not pointing.
-            if (sep > 10.0) {
-                Log("[POINT] model: %s point refused - %.1f deg from where the mount says it is\n",
-                    p.src.c_str(), sep);
+            // A misidentified target, not pointing. 2026-12-23: judged against
+            // the model's prediction once it has confirmed terms; the first
+            // point of an alignment may be up to 40 deg off a hand control
+            // that was never synced (AltAzPointingModel::CheckPlausible).
+            raduk::core::AltAzPointingModel::Plausible pl;
+            { std::lock_guard<std::mutex> lk(altAzMx); pl = altAzModel.CheckPlausible(pt); }
+            if (!pl.ok) {
+                Log("[POINT] model: %s point refused - %.1f deg from where %s (over %.0f): the wrong target?\n",
+                    p.src.c_str(), pl.deg, pl.againstModel ? "the model predicts" : "the mount says it is", pl.limitDeg);
                 row.outcome = "refused";
-                row.detail = "over 10 deg from the mount's position: the wrong target";
+                char d[120];
+                std::snprintf(d, sizeof d, "%.1f deg from %s, over %.0f: the wrong target",
+                              pl.deg, pl.againstModel ? "the model's prediction" : "the mount's position", pl.limitDeg);
+                row.detail = d;
                 alignRow(row);
                 continue;
             }
+            if (!pl.againstModel && sep > 10.0)
+                Log("[POINT] model: %s point taken %.1f deg from where the hand control says it points: "
+                    "its alignment is that far off; the model's zero points take it, and the next point is checked against them\n",
+                    p.src.c_str(), sep);
             std::lock_guard<std::mutex> lk(altAzMx);
             // 2026-12-19: the first point of this launch tests the points
             // loaded from the file. Agreeing, they stand and apply; not,
@@ -2942,11 +2970,22 @@ static int RunApp(bool useEmulator) {
     // With the model on, ALIGN does not sync the hand control, so its own
     // alt/az keeps Quick Align's error. Guide thread: altAzMx only, which no
     // holder keeps while it waits on the tracker.
-    if (altAzModelOn)
-        tracker.SetPointingCorrector([&](double& alt, double& az) {
-            std::lock_guard<std::mutex> lk(altAzMx);
-            return altAzModel.CorrectedPosition(alt, az, 5.0);
-        });
+    // 2026-12-23: first the GoTo target's true position, while the hand
+    // control keeps the offset it had from the target at the arrival (on
+    // 2026-12-21 the hand control was 13-20 deg off and the lock's
+    // altitude rate 6.82"/s where 2.61 was right); else the model's.
+    tracker.SetPointingCorrector([&, altAzModelOn](double& alt, double& az) {
+        raduk::core::LockTargetRef ref;
+        { std::lock_guard<std::mutex> lk(lockRefMx); ref = lockRef; }
+        if (ref.valid) {
+            double ta = 0, tz = 0;
+            altAzTrueNow(ref.raJ, ref.decJ, ta, tz);
+            if (ref.StillOnTarget(alt, az, ta, tz)) { alt = ta; az = tz; return true; }
+        }
+        if (!altAzModelOn) return false;
+        std::lock_guard<std::mutex> lk(altAzMx);
+        return altAzModel.CorrectedPosition(alt, az, 5.0);
+    });
     gotoPanel.SetSyncOverride([&](double ra, double dec, const char* src) {
         const bool kept = altAzQueuePoint(ra, dec, src, lastGoTo.valid ? lastGoTo.name : std::string());
         if (!kept) { std::lock_guard<std::mutex> lk(ptOffsetMx); ptOffset.Reset(); }   // 208.1: the hand control is synced
@@ -9616,6 +9655,10 @@ static int RunApp(bool useEmulator) {
             az  = raduk::core::NormDeg360(z0 + P.offX / 3600.0 / (c > 0.05 ? c : 0.05));
             return true;
         }
+        if (locateHand.on) {   // 2026-12-23: where the owner aligned it
+            altAzTrueNow(locateHand.ra, locateHand.dec, alt, az);
+            return true;
+        }
         if (!lastGoTo.valid) return false;
         // The target where it really is now, aimed as a GoTo would be: the
         // alt-az model when it is applied, else the last centred lock's offset.
@@ -9652,17 +9695,21 @@ static int RunApp(bool useEmulator) {
         const auto fc = cordWrap.ForecastSlewTo(az);
         if (fc.usable && fc.wouldExceed) { locateRefusal = "the cable would wrap past its limit"; return false; }
         double ra = 0, dec = 0;
-        if (chaseRun.on && chaseRun.baseMount) {
-            // In the hand control's own frame: its position near the loss,
-            // moved by the change in alt/az (the round trip's error cancels).
+        const bool chaseBase = chaseRun.on && chaseRun.baseMount;
+        if (chaseBase || locateHand.on) {
+            // In the hand control's own frame: its position near the loss (a
+            // chase) or at the press (2026-12-23), moved by the change in
+            // alt/az (the round trip's error cancels).
+            const double bRa = chaseBase ? chaseRun.baseRa : locateHand.ra;
+            const double bDec = chaseBase ? chaseRun.baseDec : locateHand.dec;
             double a0 = 0, z0 = 0, r0 = 0, d0 = 0, r1 = 0, d1 = 0;
-            altAzTrueNow(chaseRun.baseRa, chaseRun.baseDec, a0, z0);
+            altAzTrueNow(bRa, bDec, a0, z0);
             altAzToGoTo(a0, z0, r0, d0);
             altAzToGoTo(alt, az, r1, d1);
             double dra = r1 - r0;
             if (dra > 12.0) dra -= 24.0; else if (dra < -12.0) dra += 24.0;
-            ra = std::fmod(chaseRun.baseRa + dra + 24.0, 24.0);
-            dec = chaseRun.baseDec + (d1 - d0);
+            ra = std::fmod(bRa + dra + 24.0, 24.0);
+            dec = bDec + (d1 - d0);
         } else {
             altAzToGoTo(alt, az, ra, dec);
         }
@@ -9775,8 +9822,11 @@ static int RunApp(bool useEmulator) {
                     cam.MaxWidth() / 2, cam.MaxHeight() / 2, "LOCATE full");
         raduk::core::LocateSearch::Config c;
         const double asPx = raduk::core::RigConfig::Get().plateScaleArcsecPx;
-        c.stepXDeg = 0.8 * cam.MaxWidth()  * asPx / 3600.0;
-        c.stepYDeg = 0.8 * cam.MaxHeight() * asPx / 3600.0;
+        // 2026-12-23 (the owner: "search a very small field in much smaller
+        // increments"): half a field a step (was 0.8), so looks overlap well.
+        const double stepFrac = std::clamp(rigF("LocateStepFrac", 0.5), 0.2, 0.9);
+        c.stepXDeg = stepFrac * cam.MaxWidth()  * asPx / 3600.0;
+        c.stepYDeg = stepFrac * cam.MaxHeight() * asPx / 3600.0;
         c.timeLimitSec = rigF("LocateTimeLimitSec", 900.0);
         c.settleSec    = rigF("LocateSettleSec", 1.0);
         {
@@ -9789,11 +9839,12 @@ static int RunApp(bool useEmulator) {
         std::vector<raduk::core::LocatePoint> pts;
         chaseRun.on = chase;
         locateCentre.on = false;
+        locateHand.on = false;
         if (chase) {
             chaseRun.baseMount = baseMount; chaseRun.baseRa = baseRa; chaseRun.baseDec = baseDec;
             chaseRun.loss = loss;
             chaseRun.tune.fallTauSec = rigF("ChaseFallTauSec", 3.0);
-            const double maxDeg = rigF("ChaseMaxDeg", 1.5);
+            const double maxDeg = rigF("ChaseMaxDeg", 0.75);   // 2026-12-23: was 1.5
             c.maxRadiusDeg = maxDeg;
             raduk::core::ChasePrediction pr;
             double lastDx = 0, lastDy = 0;
@@ -9812,7 +9863,15 @@ static int RunApp(bool useEmulator) {
             notifBar.NotifyInfo(L"LOCATE: chasing the planet (" + raduk::core::ToWide(raduk::core::ChaseCauseName(loss.cause))
                                 + L", left near the " + raduk::core::ToWide(loss.exitEdge) + L" edge)");
         } else {
-            c.maxRadiusDeg = rigF("LocateMaxDeg", 1.0);
+            c.maxRadiusDeg = rigF("LocateMaxDeg", 0.5);   // 2026-12-23: was 1.0
+            // 2026-12-23: round where the hand control points now (where the
+            // owner aligned it through the finder), not the target's computed
+            // place; rig.ini LocateFrom=target for the old way.
+            if (rigS("LocateFrom", "hand") != "target") {
+                double hr = 0, hd = 0;
+                if (mount->GetRADec(hr, hd)) { locateHand.on = true; locateHand.ra = hr; locateHand.dec = hd; }
+                else Log("[LOCATE] the hand control's position could not be read: searching round the target instead\n");
+            }
             // Nearest first, in rings, stretched along azimuth: on 2026-12-19
             // the hand control's azimuth crept ~0.015 deg a minute against the
             // sky all evening, so a miss is most often in azimuth.
@@ -9824,9 +9883,10 @@ static int RunApp(bool useEmulator) {
             double a0 = 0, z0 = 0, ta = 0, tz = 0;
             locateCentreAltAz(a0, z0);
             altAzTrueNow(lastGoTo.raH, lastGoTo.decDeg, ta, tz);
-            Log("[LOCATE] searching around %s: centre alt %.2f az %.2f (the target is at alt %.2f az %.2f), "
+            Log("[LOCATE] searching around %s from %s: centre alt %.2f az %.2f (the target is at alt %.2f az %.2f), "
                 "steps %.3f x %.3f deg, out to %.1f deg, %zu points, back to the centre %s, %.0f s at most\n",
-                lastGoTo.name.c_str(), a0, z0, ta, tz, c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, pts.size(),
+                lastGoTo.name.c_str(), locateHand.on ? "where the hand control points (as aligned)" : "the target's computed place",
+                a0, z0, ta, tz, c.stepXDeg, c.stepYDeg, c.maxRadiusDeg, pts.size(),
                 c.returnHome == raduk::core::LocateSearch::Config::Home::Ring ? "after each ring"
                 : c.returnHome == raduk::core::LocateSearch::Config::Home::Off ? "never" : "after every look",
                 c.timeLimitSec);

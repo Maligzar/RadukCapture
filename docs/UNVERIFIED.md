@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-84 constants across 56 checklist items.
+85 constants across 57 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -371,3 +371,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `kMaxRmsArcmin` | `10.0` | `src/core/AltAzPointingModel.h` | GoTos with the model held back, then restarted by an ALIGN, land in the frame |
+
+## Item 170: Calibration takes up the altitude slack until the planet moves
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `struct CalSlackTakeUp {` |  | `src/core/AltCatchup.h` | the take-up engages the altitude gears at the scope near the meridian |

@@ -613,8 +613,15 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         double pa = 0.0, pz = 0.0, pa2 = 0.0, pz2 = 0.0;
         bool haveModel = false;
         const double lat = m_ffLatDeg.load();
-        if (m_ffOn.load() && AxisRatesAt(alt1, az1, lat, pa, pz) &&
-            AxisRatesAt(alt1 + pa * 60.0 / 3600.0, az1 + pz * 60.0 / 3600.0, lat, pa2, pz2))
+        // 2026-12-23: where the tube points, not the hand control's claim.
+        double pAlt = alt1, pAz = az1;
+        {
+            std::function<bool(double&, double&)> pc;
+            { std::lock_guard<std::mutex> lk(m_pcMx); pc = m_pointingCorrector; }
+            if (pc) pc(pAlt, pAz);
+        }
+        if (m_ffOn.load() && AxisRatesAt(pAlt, pAz, lat, pa, pz) &&
+            AxisRatesAt(pAlt + pa * 60.0 / 3600.0, pAz + pz * 60.0 / 3600.0, lat, pa2, pz2))
             haveModel = true;
         const int sg = AltPreloadSign(rAlt, haveModel, (float)pa, (float)pa2);
         if (sg != 0) {
@@ -743,14 +750,42 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         // twice that night. A short move the same way first takes it up;
         // the step is measured from where that leaves the planet.
         if (std::fabs(base) < GuideLawParams{}.reverseGuardMinBase) {
-            _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
-            std::this_thread::sleep_for(std::chrono::milliseconds(CAL_PRELOAD_MS));
-            _DriveAxes(mount, rAz, rAlt);
-            if (!_CalSettle(CAL_SETTLE_MS)) return false;
-            if (!_WaitCentroidAvg(CAL_SAMPLES, fromX, fromY)) return false;
-            tFrom = clk::now();
-            CoreLog("[CAL] %s is slow (%.2f \"/s): slack taken up with %d ms first\n",
-                    axis == 0 ? "az" : "alt", base, CAL_PRELOAD_MS);
+            // 2026-12-23 (AltCatchup.h CalSlackTakeUp): pushes, each read in
+            // the image, until one moves the planet; 30" fixed was short of
+            // the slack near the meridian on 2026-12-21.
+            const float scale = RigConfig::Get().plateScaleArcsecPx;
+            CalSlackTakeUp tu;
+            tu.pushAs = GUIDE_OFFSET_AS * (float)CAL_PRELOAD_MS / 1000.0f;
+            if (!(scale > 0.0f)) tu.capAs = tu.pushAs;   // no scale: one push, as before
+            const float duePx = scale > 0.0f ? tu.pushAs / scale : 0.0f;
+            CoreLog("[CAL] %s is slow (%.2f \"/s): taking up the slack the way the step goes (%s), "
+                    "%.0f\" a push, up to %.0f\", until a push moves the planet\n",
+                    axis == 0 ? "az" : "alt", base, o > 0.0f ? "+" : "-", tu.pushAs, tu.capAs);
+            float px0 = fromX, py0 = fromY;
+            clk::time_point tp0 = tFrom;
+            bool more = true;
+            while (more) {
+                _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
+                std::this_thread::sleep_for(std::chrono::milliseconds(CAL_PRELOAD_MS));
+                _DriveAxes(mount, rAz, rAlt);
+                if (!_CalSettle(CAL_SETTLE_MS)) return false;
+                float px1, py1;
+                if (!_WaitCentroidAvg(CAL_SAMPLES, px1, py1)) return false;
+                const clk::time_point tp1 = clk::now();
+                const float dtp = secs(tp0, tp1);
+                const float mx = px1 - px0 - driftVx * dtp, my = py1 - py0 - driftVy * dtp;
+                const float moved = std::sqrt(mx * mx + my * my);
+                more = tu.Feed(moved, duePx);
+                if (duePx > 0.0f)
+                    CoreLog("[CAL] %s take-up push %d (%.0f\" so far): the planet moved %.0f of %.0f px%s\n",
+                            axis == 0 ? "az" : "alt", tu.pushes, tu.spentAs, moved, duePx,
+                            tu.engaged ? " - the gears are engaged" : (more ? " - still in the slack" : ""));
+                px0 = px1; py0 = py1; tp0 = tp1;
+            }
+            fromX = px0; fromY = py0; tFrom = tp0;
+            if (duePx > 0.0f && !tu.engaged)
+                CoreLog("[CAL] %s: %.0f\" of take-up and the planet has not followed; measuring the step anyway\n",
+                        axis == 0 ? "az" : "alt", tu.spentAs);
         }
         _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
         std::this_thread::sleep_for(std::chrono::milliseconds(offMs));
@@ -1223,7 +1258,7 @@ void CentroidTracker::Run() {
                 { std::lock_guard<std::mutex> lk(m_pcMx); pc = m_pointingCorrector; }
                 const double mAlt = alt, mAz = az;
                 if (pc && pc(alt, az) && !m_pcLogged.exchange(true)) {
-                    CoreLog("[GUIDE] position from the pointing model: alt %.2f az %.2f (the hand control says alt %.2f az %.2f)\n",
+                    CoreLog("[GUIDE] rates worked out at alt %.2f az %.2f, where the tube points (the GoTo target, or the pointing model); the hand control says alt %.2f az %.2f\n",
                             alt, az, mAlt, mAz);
                 }
                 lastAltDeg = (float)alt; lastAzDeg = az; havePointing = true;

@@ -219,4 +219,34 @@ struct SearchWiden {
     }
 };
 
+// ── 2026-12-23: calibration takes up the slack until the planet moves ──
+//
+// 2026-12-21 19:04-19:05, Saturn at about 57 deg near the meridian (alt
+// rate -0.39"/s): 15" of preload and 15" more of take-up, both fixed,
+// then the -40" step moved the planet 20 of 197 px and calibration failed
+// ("the altitude axis did not follow its motor"). Half an hour later, at
+// -3.76"/s, the same steps moved it 162 px. The slack near the meridian is
+// more than 30". Now the take-up goes on in short pushes, each read in the
+// image, until a push moves the planet by minShare of what it is due (the
+// gears are engaged), or capAs has been spent without that (then the
+// step is measured anyway, and its own check decides).
+// UNVERIFIED(item 170): the take-up engages the altitude gears at the scope near the meridian
+struct CalSlackTakeUp {
+    float pushAs   = 15.0f;   // one push: GUIDE_OFFSET_AS x the push time
+    float capAs    = 120.0f;  // most to spend
+    float minShare = 0.4f;    // of the push's due image motion
+    float spentAs  = 0.0f;
+    int   pushes   = 0;
+    bool  engaged  = false;
+    float lastShare = 0.0f;
+    // After each push: the image motion it made with the drift taken out
+    // (px), and what a push is due (px). Returns true to push again.
+    bool Feed(float movedPx, float duePx) {
+        spentAs += pushAs; ++pushes;
+        lastShare = duePx > 0.0f ? movedPx / duePx : 1.0f;
+        if (lastShare >= minShare) { engaged = true; return false; }
+        return spentAs + pushAs <= capAs + 1e-3f;
+    }
+};
+
 } // namespace raduk::core

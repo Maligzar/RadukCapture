@@ -2864,3 +2864,14 @@ the bench already showed, so the night only has to confirm it. The plan is
     point. ALIGN on a second star 60 degrees or more away in azimuth, then
     GoTo Jupiter. Pass: in the frame. Send the log (`[POINT]`, `[ALIGN]`
     and `[GOTO]` lines).
+
+170. **Calibration takes up the altitude slack until the planet moves**
+    (added 2026-12-23; on the bench by `alt_catchup` section 10, not yet
+    at the scope). On 2026-12-21 at 19:05, with Saturn near the meridian
+    at about 57 deg, calibration failed with `the altitude axis did not
+    follow its motor` after 30" of fixed take-up. Lock a planet within
+    an hour of its meridian crossing. Pass: the log has `[CAL] alt is
+    slow` followed by `take-up push N ... the gears are engaged` and the
+    calibration finishes. If it reports `has not followed` after 120",
+    the tube is slipping, not in slack: check the altitude clutch. Send
+    the log (`[CAL]` lines).

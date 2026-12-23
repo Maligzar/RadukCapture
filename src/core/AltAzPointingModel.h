@@ -167,6 +167,34 @@ public:
         missDeg = SepDeg(ph, pA, p.tAlt, p.tAz);
         return missDeg <= kFrameTolDeg ? Frame::Agrees : Frame::Disagrees;
     }
+    // 2026-12-23 (the owner, 2026-12-21: AltAzModel=1 "would not pick up",
+    // so he set it back to 0): every point was refused as over 10 deg from
+    // where the hand control said it pointed (20.0, 12.9 and 12.7 deg), a
+    // hand control never synced that night. That is a zero-point offset,
+    // which this model takes (IA, IE, uncapped). So a point is judged
+    // against the model's own prediction once confirmed terms are fitted
+    // (more than kWrongTargetDeg off it: the wrong target); before that,
+    // the first point of an alignment may be up to kFirstPointMaxDeg from
+    // the hand control's position, and the next point is judged against it.
+    static constexpr double kWrongTargetDeg   = 10.0;
+    static constexpr double kFirstPointMaxDeg = 40.0;
+    struct Plausible { bool ok = false; double deg = 0; bool againstModel = false; double limitDeg = 0; };
+    Plausible CheckPlausible(const AltAzPoint& p) const {
+        Plausible r;
+        if (m_nTerms > 0 && m_confirmed && !m_pts.empty()) {
+            double dh = 0, dA = 0;
+            Correction(p.mAlt, p.mAz, dh, dA);
+            r.deg = SepDeg(p.mAlt + dh, Wrap360(p.mAz + dA), p.tAlt, p.tAz);
+            r.againstModel = true;
+            r.limitDeg = kWrongTargetDeg;
+        } else {
+            r.deg = SepDeg(p.mAlt, p.mAz, p.tAlt, p.tAz);
+            r.limitDeg = kFirstPointMaxDeg;
+        }
+        r.ok = std::isfinite(r.deg) && r.deg <= r.limitDeg;
+        return r;
+    }
+
     // The first new point agreed: the loaded points stand and apply.
     void Confirm() { m_confirmed = true; m_checkPending = false; }
     double NewestAgeHours(double nowSec) const {
@@ -410,6 +438,44 @@ private:
     std::string m_limit;
     bool m_confirmed = true;      // points taken in this launch are
     bool m_checkPending = false;  // the first new point tests the loaded ones
+};
+
+// ── 2026-12-23: the lock's rates at the GoTo target's true position ──
+//
+// 2026-12-21 18:37 and 18:46: PLANET LOCK worked out its base rates where
+// the hand control said the tube pointed, 13-20 deg from the truth (never
+// synced), and drove altitude at 6.82"/s where 2.61 was right. The
+// model's correction did not help: it had no points, and over 5 deg it is
+// not applied at all. The GoTo's arrival knows both where the target truly
+// is and where the hand control says it is; while the hand control keeps
+// that same offset from the target (the tube still on it: tracked, nudged,
+// LOCATE'd), the target's true alt/az is where the tube points. Once the
+// offset has changed by more than maxMoveDeg the tube has gone elsewhere
+// and the reference is not used.
+struct LockTargetRef {
+    bool   valid = false;
+    double raJ = 0, decJ = 0;            // J2000, hours and degrees
+    double offAlt = 0, offAz = 0;        // hand control minus true, at the arrival
+    static constexpr double kMaxMoveDeg  = 3.0;
+    static constexpr double kMaxOffDeg   = 40.0;   // further than this is not the same target
+    void Arrive(double ra, double dec, double trueAlt, double trueAz, double hcAlt, double hcAz) {
+        offAlt = hcAlt - trueAlt;
+        offAz  = AltAzPointingModel::Wrap180(hcAz - trueAz);
+        raJ = ra; decJ = dec;
+        valid = std::isfinite(offAlt) && std::isfinite(offAz) &&
+                std::fabs(offAlt) <= kMaxOffDeg && std::fabs(offAz) * std::cos(trueAlt * 0.017453292519943295) <= kMaxOffDeg;
+    }
+    // hcAlt/hcAz: the hand control now; trueAlt/trueAz: the target now.
+    // How far the offset has moved since the arrival, in degrees on the sky.
+    double OffsetMovedDeg(double hcAlt, double hcAz, double trueAlt, double trueAz) const {
+        const double dAlt = (hcAlt - trueAlt) - offAlt;
+        const double dAz  = AltAzPointingModel::Wrap180(AltAzPointingModel::Wrap180(hcAz - trueAz) - offAz);
+        const double c = std::cos(trueAlt * 0.017453292519943295);
+        return std::sqrt(dAlt * dAlt + dAz * c * dAz * c);
+    }
+    bool StillOnTarget(double hcAlt, double hcAz, double trueAlt, double trueAz) const {
+        return valid && OffsetMovedDeg(hcAlt, hcAz, trueAlt, trueAz) <= kMaxMoveDeg;
+    }
 };
 
 } // namespace raduk::core
