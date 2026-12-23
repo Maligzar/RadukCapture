@@ -1,0 +1,17 @@
+{
+ "format": "raduk-problem-report",
+ "version": 1,
+ "stamp": "20261221_recovered_locate",
+ "night": "20261221",
+ "app": "3.4.14",
+ "stage": "alpha",
+ "emulator": false,
+ "description": "RECOVERED REPORT. On 2026-12-21 the owner pressed REPORT about this and it never reached GitHub; nothing was saved on the PC (no report folder, no [REPORT] log line, no telemetry row). These are his words, written again on 2026-12-23.\n\nLOCATE: should start from where the hand control moves the auto slew to, not from where the auto slew landed.  Locate should also move in much smaller increments.  Right now it is searching a wide FOV for no need.  Here is how I use LOCATE.  I click the Object on the map.  If it is not on screen I look through the finder on the scope.  If not aligned, I align it.  Once aligned manually, I then want to click LOCATE and have the scope search the very small FOV around the spot that I aligned it to.",
+ "state": {
+  "recovered": "written 2026-12-23 from the owner's words, the Dec 21 logs and telemetry.db"
+ },
+ "files": [
+  "evidence.md",
+  "sequence.txt"
+ ]
+}
