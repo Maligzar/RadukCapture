@@ -199,13 +199,27 @@ public:
         }
         m_data.seeingNow = s.seeing.show ? Wide(s.seeing.value) : std::wstring();
     }
+    // 2026-12-23: the drive the recordings go to (from the status window's
+    // drive scan, every few seconds): the CAPTURE scene's disk tank.
+    void SetCaptureDrive(char letter, unsigned long long totalBytes, unsigned long long freeBytes) {
+        std::lock_guard<std::mutex> lk(m_dataMx);
+        auto& k = m_data.cap;
+        const double total = totalBytes / 1e9, freeGB = freeBytes / 1e9;
+        if (k.diskLetter == letter && std::fabs(k.diskTotalGB - total) < 0.05 && std::fabs(k.diskFreeGB - freeGB) < 0.05) return;
+        k.diskLetter = totalBytes ? letter : 0;
+        k.diskTotalGB = total;
+        k.diskFreeGB = freeGB;
+        m_ver[core::decklayout::Capture]++;
+    }
     // Once a second, from the readout loop's one-second block: the newest
     // frame's analysis (null: none), the seeing in arcseconds (NaN: none) and
     // what reached the disk in that second in MB (NaN: not recording).
     void PushSecond(const core::AnalysisResult* a, double seeingArcsec, double writeMBs) {
         std::lock_guard<std::mutex> lk(m_dataMx);
         if (a && a->valid) {
-            m_data.hist.push_back(core::deckscene::RowFromHistogram(a->histogram.data(), a->clipPct));
+            // 2026-12-23: red, green and blue (the owner asked for the three channels).
+            m_data.hist.push_back(core::deckscene::RowFromChannels(a->histogram.data(), a->histR.data(), a->histG.data(),
+                                                                   a->histB.data(), a->clipPct, a->clipR, a->clipG, a->clipB));
             core::deckscene::KeepNewest(m_data.hist, 60);
             m_ver[core::decklayout::Waterfall]++;
         }

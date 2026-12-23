@@ -2035,12 +2035,19 @@ Five panels, in 3D:
   pointed as a trail on the dome, so a slip or a creep shows as a kink or a
   drift.
 - **3 Histogram**: a frame's histogram once a second for a minute, newest
-  in front, on a log scale so a planet's few per cent of the frame shows;
-  clipping in red.
+  in front, on a log scale so a planet's few per cent of the frame shows.
+  On a colour camera (2026-12-23) it is three see-through sheets, red,
+  green and blue, on one shared scale, the newest row outlined in each
+  colour, and the clipping line names the channel that clips
+  (`CLIP R 1.5%  B 0.2%`); a mono camera keeps the one sheet.
 - **4 Sharpness and seeing**: the live sharpness and the seeing in
   arcseconds over the last ten minutes.
 - **5 Capture**: the write buffer and the retro ring as glass tanks (the
   buffer turns amber at 60% and red at 85%; the ring is meant to be full),
+  and (2026-12-23) a third tank for the recording drive, filled to the
+  share in use, with its free space and size under it (`E: 413 GB`,
+  `free of 1.00 TB`); it turns amber under 100 GB free (about nine
+  minutes at 190 MB/s) and red under 20 GB,
   the last minute's writing as bars, and the frame rate, write speed,
   frames, lost, written and frame size.
 

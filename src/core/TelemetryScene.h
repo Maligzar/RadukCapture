@@ -59,6 +59,12 @@ namespace fh = raduk::core::focushud;
 struct HistRow {
     std::array<uint8_t, 128> v{};   // 0..255, a log scale, 128 bins across
     float clipPct = 0.0f;           // share of pixels at the top
+    // 2026-12-23 (the owner: "make the HISTOGRAM panel show red, green and
+    // blue channels"): the colour camera's three channels, on one shared
+    // log scale so their heights compare. rgb false: luminance only (v).
+    bool rgb = false;
+    std::array<uint8_t, 128> r{}, g{}, b{};
+    float clipR = 0.0f, clipG = 0.0f, clipB = 0.0f;
 };
 
 struct PoseSample {
@@ -81,7 +87,39 @@ struct Capture {
     double elapsedSec = 0.0, remainingSec = -1.0;
     int roiW = 0, roiH = 0, bitDepth = 8;
     std::vector<float> writeHist;    // MB/s, one a second, oldest first (NaN: not recording)
+    // 2026-12-23: the drive the recordings go to, as a third tank beside
+    // the write buffer: its fill is the share in use, its text what is left.
+    char   diskLetter = 0;           // 0: not known (no drive letter, or not scanned yet)
+    double diskTotalGB = 0.0, diskFreeGB = 0.0;
 };
+
+// The capture drive's tank: how full it is, and its two lines of text.
+struct DiskTank {
+    bool show = false;
+    float usedPct = 0.0f;
+    std::wstring a, b;               // "E: 412 GB", "free of 931 GB"
+    int warn = 0;                    // 0 fine, 1 under 100 GB free, 2 under 20 GB
+};
+inline std::wstring SizeText(double gb) {
+    wchar_t s[32];
+    if (gb >= 1000.0) std::swprintf(s, 32, L"%.2f TB", gb / 1000.0);
+    else if (gb >= 100.0) std::swprintf(s, 32, L"%.0f GB", gb);
+    else std::swprintf(s, 32, L"%.1f GB", gb);
+    return s;
+}
+inline DiskTank DiskTankOf(const Capture& k) {
+    DiskTank t;
+    if (k.diskLetter == 0 || !(k.diskTotalGB > 0.0)) return t;
+    const double freeGB = (std::max)(0.0, (std::min)(k.diskTotalGB, k.diskFreeGB));
+    t.show = true;
+    t.usedPct = (float)(100.0 * (k.diskTotalGB - freeGB) / k.diskTotalGB);
+    t.a = std::wstring(1, (wchar_t)k.diskLetter) + L": " + SizeText(freeGB);
+    t.b = L"free of " + SizeText(k.diskTotalGB);
+    // By what is left, not the share used: a big drive half full is fine,
+    // 100 GB is about nine minutes at 190 MB/s.
+    t.warn = freeGB < 20.0 ? 2 : freeGB < 100.0 ? 1 : 0;
+    return t;
+}
 
 struct Data {
     fh::Panel panel;                 // the dock's lanes (phase 207.0 baseline)
@@ -473,6 +511,28 @@ inline Rgba HistColour(float bin01, float h01) {
     return Scale(c, 0.45f + 0.75f * h01);
 }
 
+// 2026-12-23: the channel colours, for the key and anything that names a channel.
+inline constexpr uint32_t kChanRgb[3] = { 0xFF4A3D, 0x52F261, 0x578CFF };
+// What clips in a row: "CLIP R 1.2%  G 0.4%" for colour, "CLIP 1.2%" for
+// luminance, empty when nothing does.
+inline std::wstring ClipText(const HistRow& r) {
+    wchar_t b[64];
+    if (!r.rgb) {
+        if (!(r.clipPct > 0.0f)) return L"";
+        std::swprintf(b, 64, L"CLIP %.1f%%", r.clipPct);
+        return b;
+    }
+    std::wstring t;
+    const float cl[3] = { r.clipR, r.clipG, r.clipB };
+    const wchar_t* nm[3] = { L"R", L"G", L"B" };
+    for (int k = 0; k < 3; ++k) {
+        if (!(cl[k] > 0.0f)) continue;
+        std::swprintf(b, 64, L"%ls%ls %.1f%%", t.empty() ? L"CLIP " : L"  ", nm[k], cl[k]);
+        t += b;
+    }
+    return t;
+}
+
 inline Out DrawWaterfall(Canvas& c, const Data& d, double tSec, const View& v, const Style& st) {
     Out o;
     c.ResetCounts();
@@ -508,32 +568,68 @@ inline Out DrawWaterfall(Canvas& c, const Data& d, double tSec, const View& v, c
     }
     // Oldest at the back, newest in front; a surface between each pair.
     auto Zof = [&](size_t i) { return -(float)(N - 1 - i) * DZ; };
-    for (size_t i = 0; i + 1 < N; ++i) {
-        const HistRow& a = d.hist[i];
-        const HistRow& b = d.hist[i + 1];
-        const float za = Zof(i), zb = Zof(i + 1);
-        const float fade = 0.35f + 0.65f * (float)(i + 1) / (float)N;
-        for (int j = 0; j + 1 < 128; ++j) {
-            const float h00 = a.v[j] / 255.0f, h01 = a.v[j + 1] / 255.0f, h10 = b.v[j] / 255.0f, h11 = b.v[j + 1] / 255.0f;
-            if (h00 + h01 + h10 + h11 <= 0.0f) continue;
-            const bool clip = j >= 126 && (a.clipPct > 0.0f || b.clipPct > 0.0f);
-            auto col = [&](int bin, float h) {
-                Rgba cc = clip ? Scale(FromRgb(look::Fault), 0.6f + 0.6f * h) : HistColour(bin / 127.0f, h);
-                return Scale(cc, fade);
-            };
-            c.Quad({ X(j), h00 * H, za }, { X(j + 1), h01 * H, za }, { X(j + 1), h11 * H, zb }, { X(j), h10 * H, zb },
-                   col(j, h00), col(j + 1, h01), col(j + 1, h11), col(j, h10));
-        }
-    }
-    // The newest row as a bright line along its top, and a skirt to the floor.
     const HistRow& last = d.hist.back();
-    std::vector<V3> top;
-    for (int j = 0; j < 128; ++j) top.push_back({ X(j), last.v[j] / 255.0f * H, 0.0f });
-    for (int j = 0; j + 1 < 128; ++j) {
-        const Rgba a = WithA(HistColour(j / 127.0f, last.v[j] / 255.0f), 0.85f);
-        c.Quad({ X(j), 0, 0.0f }, { X(j + 1), 0, 0.0f }, top[j + 1], top[j], WithA(a, 0.25f), WithA(a, 0.25f), a, a, false);
+    if (last.rgb) {
+        // 2026-12-23: red, green and blue, each a translucent surface in its
+        // own colour, so where two or three overlap they mix as light does
+        // (the overlap of all three is near white). Drawn back to front.
+        const Rgba chan[3] = { { 1.00f, 0.28f, 0.24f, 1 }, { 0.32f, 0.95f, 0.38f, 1 }, { 0.34f, 0.55f, 1.00f, 1 } };
+        auto ch = [](const HistRow& r, int k) -> const std::array<uint8_t, 128>& { return k == 0 ? r.r : k == 1 ? r.g : r.b; };
+        for (size_t i = 0; i + 1 < N; ++i) {
+            const HistRow& a = d.hist[i];
+            const HistRow& b = d.hist[i + 1];
+            if (!a.rgb || !b.rgb) continue;
+            const float za = Zof(i), zb = Zof(i + 1);
+            const float fade = 0.30f + 0.70f * (float)(i + 1) / (float)N;
+            for (int k = 2; k >= 0; --k) {
+                const auto& av = ch(a, k);
+                const auto& bv = ch(b, k);
+                for (int j = 0; j + 1 < 128; ++j) {
+                    const float h00 = av[j] / 255.0f, h01 = av[j + 1] / 255.0f, h10 = bv[j] / 255.0f, h11 = bv[j + 1] / 255.0f;
+                    if (h00 + h01 + h10 + h11 <= 0.0f) continue;
+                    auto col = [&](float h) { return WithA(Scale(chan[k], 0.55f + 0.6f * h), (0.22f + 0.30f * h) * fade); };
+                    c.Quad({ X(j), h00 * H, za }, { X(j + 1), h01 * H, za }, { X(j + 1), h11 * H, zb }, { X(j), h10 * H, zb },
+                           col(h00), col(h01), col(h11), col(h10), false);
+                }
+            }
+        }
+        // The newest row: a bright line per channel along its top, and a faint skirt.
+        for (int k = 2; k >= 0; --k) {
+            const auto& lv = ch(last, k);
+            std::vector<V3> top;
+            for (int j = 0; j < 128; ++j) top.push_back({ X(j), lv[j] / 255.0f * H, 0.0f });
+            for (int j = 0; j + 1 < 128; ++j)
+                c.Quad({ X(j), 0, 0.0f }, { X(j + 1), 0, 0.0f }, top[j + 1], top[j], WithA(chan[k], 0.05f), WithA(chan[k], 0.05f),
+                       WithA(chan[k], 0.22f), WithA(chan[k], 0.22f), false);
+            c.Polyline(top, WithA(Mix(chan[k], { 1, 1, 1, 1 }, 0.25f), 0.95f), 1.8f * st.px);
+        }
+    } else {
+        for (size_t i = 0; i + 1 < N; ++i) {
+            const HistRow& a = d.hist[i];
+            const HistRow& b = d.hist[i + 1];
+            const float za = Zof(i), zb = Zof(i + 1);
+            const float fade = 0.35f + 0.65f * (float)(i + 1) / (float)N;
+            for (int j = 0; j + 1 < 128; ++j) {
+                const float h00 = a.v[j] / 255.0f, h01 = a.v[j + 1] / 255.0f, h10 = b.v[j] / 255.0f, h11 = b.v[j + 1] / 255.0f;
+                if (h00 + h01 + h10 + h11 <= 0.0f) continue;
+                const bool clip = j >= 126 && (a.clipPct > 0.0f || b.clipPct > 0.0f);
+                auto col = [&](int bin, float h) {
+                    Rgba cc = clip ? Scale(FromRgb(look::Fault), 0.6f + 0.6f * h) : HistColour(bin / 127.0f, h);
+                    return Scale(cc, fade);
+                };
+                c.Quad({ X(j), h00 * H, za }, { X(j + 1), h01 * H, za }, { X(j + 1), h11 * H, zb }, { X(j), h10 * H, zb },
+                       col(j, h00), col(j + 1, h01), col(j + 1, h11), col(j, h10));
+            }
+        }
+        // The newest row as a bright line along its top, and a skirt to the floor.
+        std::vector<V3> top;
+        for (int j = 0; j < 128; ++j) top.push_back({ X(j), last.v[j] / 255.0f * H, 0.0f });
+        for (int j = 0; j + 1 < 128; ++j) {
+            const Rgba a = WithA(HistColour(j / 127.0f, last.v[j] / 255.0f), 0.85f);
+            c.Quad({ X(j), 0, 0.0f }, { X(j + 1), 0, 0.0f }, top[j + 1], top[j], WithA(a, 0.25f), WithA(a, 0.25f), a, a, false);
+        }
+        c.Polyline(top, WithA({ 1, 1, 1, 1 }, 0.9f), 1.8f * st.px);
     }
-    c.Polyline(top, WithA({ 1, 1, 1, 1 }, 0.9f), 1.8f * st.px);
     {
         const P2 q = c.Project({ W + 0.3f, 0.0f, 0.0f });
         if (q.ok) o.labels.push_back({ q.x, q.y - st.smallH, L"now", look::Accent, 1.0f, Align::Left, Size::Small });
@@ -542,11 +638,21 @@ inline Out DrawWaterfall(Canvas& c, const Data& d, double tSec, const View& v, c
         std::swprintf(b, 24, L"-%d s", (int)(N - 1));
         if (r.ok && N > 5) o.labels.push_back({ r.x, r.y - st.smallH, b, look::Dim, 1.0f, Align::Left, Size::Small });
     }
-    if (last.clipPct > 0.0f) {
-        wchar_t b[32];
-        std::swprintf(b, 32, L"CLIP %.1f%%", last.clipPct);
+    // What clips, in the fault colour: each colour channel by name, or the luminance.
+    const std::wstring clipText = ClipText(last);
+    if (!clipText.empty()) {
         const P2 q = c.Project({ W, H * 1.05f, 0.0f });
-        if (q.ok) o.labels.push_back({ q.x, q.y - st.textH, b, look::Fault, 1.0f, Align::Right, Size::Body });
+        if (q.ok) o.labels.push_back({ q.x, q.y - st.textH, clipText, look::Fault, 1.0f, Align::Right, Size::Body });
+    }
+    if (last.rgb) {
+        // A key, so the three colours read as channels, not as heat.
+        const P2 q = c.Project({ -W, H * 1.05f, 0.0f });
+        if (q.ok) {
+            const float y = q.y - st.textH, w = 0.612f * st.textH;
+            o.labels.push_back({ q.x, y, L"R", kChanRgb[0], 1.0f, Align::Left, Size::Body });
+            o.labels.push_back({ q.x + w * 2.0f, y, L"G", kChanRgb[1], 1.0f, Align::Left, Size::Body });
+            o.labels.push_back({ q.x + w * 4.0f, y, L"B", kChanRgb[2], 1.0f, Align::Left, Size::Body });
+        }
     }
     o.tris = c.Tris(); o.lines = c.Lines();
     return o;
@@ -685,13 +791,16 @@ inline Out DrawCapture(Canvas& c, const Data& d, double tSec, const View& v, con
     c.SetMatrix(cam.ViewProj(aspect));
     // The half-width of the view at the target, so the columns follow the canvas.
     const float halfW = cam.distance * std::tan(cam.fovDeg * 3.14159265f / 360.0f) * aspect;
-    const float tanksX = -halfW * 0.64f, barsX0 = -halfW * 0.30f, barsX1 = -halfW * 0.02f;
+    // Three tanks (buffer, retro, disk) take a little of the bars' room.
+    const bool threeTanks = (k.retroShow ? 1 : 0) + (DiskTankOf(k).show ? 1 : 0) >= 2;
+    const float tanksX = -halfW * (threeTanks ? 0.58f : 0.64f), barsX0 = -halfW * (threeTanks ? 0.17f : 0.30f),
+                barsX1 = -halfW * 0.02f;
     const Rgba fl = look::Floor();
     c.Quad({ -halfW * 0.98f, 0, 1.5f }, { barsX1 + 0.3f, 0, 1.5f }, { barsX1 + 0.3f, 0, -1.5f }, { -halfW * 0.98f, 0, -1.5f },
            fl, fl, Scale(fl, 0.7f), Scale(fl, 0.7f));
     // The retro ring is meant to be full (it holds the last N seconds), so
     // it keeps the signal colour; only the write buffer warns as it fills.
-    struct T { float pct; std::wstring a, b; bool ring = false; };
+    struct T { float pct; std::wstring a, b; bool ring = false; int disk = -1; };
     std::vector<T> tanks;
     {
         wchar_t a[32], b[48];
@@ -705,11 +814,18 @@ inline Out DrawCapture(Canvas& c, const Data& d, double tSec, const View& v, con
         std::swprintf(a, 32, L"RETRO %.0f%%", k.retroPct);
         tanks.push_back({ k.retroPct, a, k.retroText, true });
     }
-    const float r = 0.50f, h = 2.0f, gap = halfW * 0.34f;
+    // 2026-12-23: the capture drive, filled to the share in use; it warns
+    // as it fills, as the write buffer does.
+    const DiskTank disk = DiskTankOf(k);
+    if (disk.show) tanks.push_back({ disk.usedPct, disk.a, disk.b, false, disk.warn });
+    const bool three = tanks.size() >= 3;
+    const float r = three ? 0.42f : 0.50f, h = 2.0f, gap = halfW * (three ? 0.33f : 0.34f);
     const float x0 = tanksX - gap * 0.5f * (float)(tanks.size() - 1);
     for (size_t i = 0; i < tanks.size(); ++i) {
         const V3 b{ x0 + gap * (float)i, 0.0f, 0.0f };
-        const uint32_t tone = tanks[i].ring ? look::Accent : FillTone(tanks[i].pct);
+        const uint32_t tone = tanks[i].ring ? look::Accent
+                            : tanks[i].disk >= 0 ? (tanks[i].disk == 2 ? look::Fault : tanks[i].disk == 1 ? look::Warn : look::Live)
+                            : FillTone(tanks[i].pct);
         DrawTank(c, b, r, h, tanks[i].pct, tone, st, !tanks[i].ring);
         const P2 q = c.Project(b + V3{ 0, 0, r + 0.25f });
         if (q.ok) {
@@ -855,6 +971,30 @@ inline HistRow RowFromHistogram(const uint32_t* bins256, float clipPct) {
     }
     for (int i = 0; i < 128; ++i) r.v[i] = (uint8_t)(hi > 0.0 ? (std::min)(255.0, v[i] / hi * 255.0 + 0.5) : 0);
     return r;
+}
+
+// 2026-12-23: the same, with the colour camera's three channels as well,
+// all three on one log scale (the highest bin of any channel is full
+// height), so a channel standing lower or ending further left reads as the
+// colour balance it is. v stays the luminance, for anything that wants it.
+inline HistRow RowFromChannels(const uint32_t* lum256, const uint32_t* r256, const uint32_t* g256,
+                               const uint32_t* b256, float clipPct, float clipR, float clipG, float clipB) {
+    HistRow row = RowFromHistogram(lum256, clipPct);
+    row.rgb = true;
+    row.clipR = clipR; row.clipG = clipG; row.clipB = clipB;
+    const uint32_t* src[3] = { r256, g256, b256 };
+    std::array<uint8_t, 128>* dst[3] = { &row.r, &row.g, &row.b };
+    double v[3][128];
+    double hi = 0.0;
+    for (int c = 0; c < 3; ++c)
+        for (int i = 0; i < 128; ++i) {
+            v[c][i] = std::log1p((double)src[c][2 * i] + (double)src[c][2 * i + 1]);
+            hi = (std::max)(hi, v[c][i]);
+        }
+    for (int c = 0; c < 3; ++c)
+        for (int i = 0; i < 128; ++i)
+            (*dst[c])[i] = (uint8_t)(hi > 0.0 ? (std::min)(255.0, v[c][i] / hi * 255.0 + 0.5) : 0);
+    return row;
 }
 
 // Keep at most cap of the newest, dropping from the front.

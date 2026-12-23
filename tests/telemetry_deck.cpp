@@ -73,7 +73,19 @@ static deckscene::Data Night() {
             bins[b] = (uint32_t)(sky + disc + ring);
         }
         if (s > 50) bins[255] = 400;
-        d.hist.push_back(deckscene::RowFromHistogram(bins, s > 50 ? 0.3f : 0.0f));
+        // 2026-12-23: the colour camera's three channels; Saturn is yellow,
+        // so red reaches furthest and blue stops short.
+        uint32_t ch[3][256] = {};
+        const double shift[3] = { 12.0, 0.0, -28.0 }, gain[3] = { 1.0, 1.1, 0.7 };
+        for (int k = 0; k < 3; ++k)
+            for (int b = 0; b < 256; ++b) {
+                const double sky = 900000.0 * std::exp(-b / 2.5);
+                const double disc = gain[k] * 4000.0 * std::exp(-0.5 * std::pow((b - 120.0 - shift[k] - 15.0 * std::sin(s * 0.2)) / 22.0, 2.0));
+                ch[k][b] = (uint32_t)(sky + disc);
+            }
+        if (s > 50) ch[0][255] = 400;
+        d.hist.push_back(deckscene::RowFromChannels(bins, ch[0], ch[1], ch[2], s > 50 ? 0.3f : 0.0f,
+                                                    s > 50 ? 0.3f : 0.0f, 0.0f, 0.0f));
     }
     for (int i = 0; i < 600; ++i) {
         d.sharp.push_back(60.0f + 12.0f * std::sin(i * 0.05f) + 6.0f * std::sin(i * 0.31f));
@@ -97,6 +109,7 @@ static deckscene::Data Night() {
     d.cap.elapsedSec = 133.0; d.cap.remainingSec = 47.0;
     d.cap.roiW = 3840; d.cap.roiH = 2160; d.cap.bitDepth = 8;
     for (int i = 0; i < 60; ++i) d.cap.writeHist.push_back(i < 8 ? NAN : 185.0f + 10.0f * std::sin(i * 0.7f));
+    d.cap.diskLetter = 'E'; d.cap.diskTotalGB = 1000.2; d.cap.diskFreeGB = 412.6;   // 2026-12-23: the capture drive
     return d;
 }
 
@@ -396,6 +409,49 @@ int main(int argc, char** argv) {
             uint32_t z[256] = {};
             const auto rz = deckscene::RowFromHistogram(z, 0.0f);
             CHECK(rz.v[0] == 0 && rz.v[127] == 0);
+        }
+        // 2026-12-23: the three channels share one scale; luminance stays.
+        {
+            uint32_t l[256] = {}, r[256] = {}, g[256] = {}, bl[256] = {};
+            l[100] = 1000; r[100] = 1000; g[100] = 100; bl[0] = 10;
+            const auto row = deckscene::RowFromChannels(l, r, g, bl, 0.0f, 1.5f, 0.0f, 0.25f);
+            CHECK(row.rgb && row.r[50] == 255 && row.g[50] > 0 && row.g[50] < row.r[50] && row.b[0] > 0 && row.b[0] < row.g[50]);
+            CHECK(row.v[50] == 255 && row.b[50] == 0);
+            CHECK(deckscene::ClipText(row) == L"CLIP R 1.5%  B 0.2%");
+            deckscene::HistRow mono; mono.clipPct = 2.0f;
+            CHECK(deckscene::ClipText(mono) == L"CLIP 2.0%");
+            CHECK(deckscene::ClipText(deckscene::HistRow{}).empty());
+            // The waterfall says which colour is which, and which channel clips.
+            r3d::Canvas c; c.Resize(640, 360);
+            const auto o = deckscene::Draw(decklayout::Waterfall, c, d, 0.0, {}, st);
+            int keys = 0;
+            bool clipR = false;
+            for (const auto& lb : o.labels) {
+                if (lb.text == L"R" || lb.text == L"G" || lb.text == L"B") ++keys;
+                if (lb.text == L"CLIP R 0.3%") clipR = true;
+            }
+            CHECK(keys == 3);
+            CHECK(clipR);
+        }
+        // 2026-12-23: the capture drive's tank beside the write buffer.
+        {
+            const auto t = deckscene::DiskTankOf(d.cap);
+            CHECK(t.show && std::fabs(t.usedPct - 58.75f) < 0.1f && t.a == L"E: 413 GB" && t.b == L"free of 1.00 TB");
+            deckscene::Capture none;
+            CHECK(!deckscene::DiskTankOf(none).show);
+            deckscene::Capture small; small.diskLetter = 'D'; small.diskTotalGB = 64.0; small.diskFreeGB = 70.0;
+            const auto ts = deckscene::DiskTankOf(small);
+            CHECK(ts.show && ts.usedPct == 0.0f && ts.a == L"D: 64.0 GB" && ts.b == L"free of 64.0 GB");
+            // It warns by what is left: 413 GB is fine, 64 GB amber, 12 GB red.
+            CHECK(t.warn == 0 && ts.warn == 1);
+            small.diskFreeGB = 12.0;
+            CHECK(deckscene::DiskTankOf(small).warn == 2);
+            r3d::Canvas c; c.Resize(640, 360);
+            const auto o = deckscene::Draw(decklayout::Capture, c, d, 0.0, {}, st);
+            int found = 0;
+            for (const auto& lb : o.labels)
+                if (lb.text == L"E: 413 GB" || lb.text == L"free of 1.00 TB" || lb.text == L"BUF 34%") ++found;
+            CHECK(found == 3);
         }
         // What a recording costs: the ribbons at the size the budget picks
         // while recording, on a 1920x1080 deck.
