@@ -1,0 +1,16 @@
+# 2026-12-23 (the owner: "the DATABASE button now returns a written
+# summary. Replace it with a graphical summary plus action buttons").
+# The DB window drawn: the gauge, a bar a database, the backup card and
+# the action buttons. REFRESH reads the sizes; WARN cycles the limit (in
+# the sandbox's rig.ini). A screenshot of each for the layout.
+name    Databases: the window drawn, its buttons pressed
+timeout 120
+
+expect 30  [SCENARIO] Databases
+wait   4
+press  DB:REFRESH
+wait   3
+shot   databases
+press  DB:WARN
+wait   1
+shot   databases-warn

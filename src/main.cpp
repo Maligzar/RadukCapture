@@ -224,6 +224,7 @@
 #include "core/SerDelete.h"           // phase 203.5: the Recycle Bin and the delete
 #include "app/SerDeleteView.h"        // phase 203.6: the SER delete screen
 #include "app/DatabasesView.h"        // phase 206.0: the DB button's window
+#include "gui/DatabasesWindow.h"      // 2026-12-23: drawn
 #include "core/DatabaseVaultWin.h"    // phase 206.0: checked backups of telemetry.db
 #include <shlobj.h>                   // phase 206.0: the backup destination's folder picker
 #include "app/CollimationView.h"      // phase 187.1: the COLLIMATE tool
@@ -3652,8 +3653,8 @@ static int RunApp(bool useEmulator) {
     // core/DatabaseVault.h; telemetry.db is only read, and SQLite never
     // touches the destination (it may be a share). Settings and the last
     // backup live in rig.ini [Databases].
-    raduk::gui::LinesWindow dbWindow;
-    dbWindow.Create(window.Handle(), L"RadukDatabases", L"Databases", 400, 260, 820, 560);
+    raduk::gui::DatabasesWindow dbWindow;   // 2026-12-23: drawn, no longer lines of text
+    dbWindow.Create(window.Handle(), 400, 260, 880, 520);
     const std::wstring dbIni = raduk::core::ToWide(raduk::core::RigConfig::PublicIniPath());
     auto dbIniGet = [dbIni](const char* key) {
         wchar_t buf[2048] = {};
@@ -3717,12 +3718,12 @@ static int RunApp(bool useEmulator) {
                 CoTaskMemFree(pidl);
             }
             if (SUCCEEDED(co)) CoUninitialize();
-            dbWindow.Update(dbVault.View());
+            dbWindow.Update(dbVault.Picture());
             return;
         }
         if (dbVault.Press(id)) {
             Log("[DATABASES] %s\n", id.c_str());
-            dbWindow.Update(dbVault.View());
+            dbWindow.Update(dbVault.Picture());
         }
     });
     dbVault.Press("REFRESH");   // the sizes, and the size warning, at launch
@@ -13200,7 +13201,7 @@ static int RunApp(bool useEmulator) {
     });
     toolbar.SetDbCallback([&]() {                                    // phase 206.0
         if (!dbVault.Busy()) dbVault.Press("REFRESH");
-        dbWindow.Update(dbVault.View());
+        dbWindow.Update(dbVault.Picture());
         dbWindow.Show();
     });
     toolsWin.SetDeleteSersCallback([&]() {                           // phase 203.6
@@ -13899,6 +13900,12 @@ static int RunApp(bool useEmulator) {
             if (a.arg.rfind("WEATHER:", 0) == 0) {
                 if (!weatherWindow.ScenarioPress(a.arg.substr(8)))
                     g_scenario->ActionFailed("the weather window's '" + a.arg.substr(8) + "' is not available now");
+                break;
+            }
+            if (a.arg.rfind("DB:", 0) == 0) {   // 2026-12-23: the Databases window's buttons
+                if (!dbWindow.IsVisible()) { dbWindow.Update(dbVault.Picture()); dbWindow.Show(); }
+                if (a.arg.size() > 3 && !dbWindow.ScenarioPress(a.arg.substr(3)))
+                    g_scenario->ActionFailed("the Databases window's '" + a.arg.substr(3) + "' is not available now");
                 break;
             }
             if (a.arg.rfind("SKYRUN:", 0) == 0) {
@@ -16558,7 +16565,7 @@ static int RunApp(bool useEmulator) {
                     if (n.warn) notifBar.NotifyWarn(raduk::core::ToWide(n.text));
                     else notifBar.NotifyInfo(raduk::core::ToWide(n.text));
                 }
-                if (dbWindow.IsVisible()) dbWindow.Update(dbVault.View());
+                if (dbWindow.IsVisible()) dbWindow.Update(dbVault.Picture());
                 if (collimateWindow.IsVisible()) collimateWindow.Update(raduk::app::BuildCollimationView(collimate));   // phase 187.1
                 if (rigModelWindow.IsVisible()) rigModelWindow.Update(rigModel.View(raduk::core::CurrentTempUnit()));   // phase 205.0
                 // Phase 166.1: the weather window, from the same reading the

@@ -25,6 +25,7 @@
 #include "app/DatabasesView.h"
 
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <map>
@@ -430,6 +431,70 @@ static void TestController() {
     Check(big.TakeNotices().empty(), "not again on the next read");
 }
 
+// 2026-12-23: the window's picture (gui/DatabasesWindow.h draws it).
+static void TestPicture() {
+    printf("The picture\n");
+    using T = ViewLine::Tone;
+    const long long H = 3600LL * 1000;
+    DatabasesState s;
+    vlt::DbFile tel; tel.name = "telemetry.db"; tel.exists = true; tel.bytes = 900'000'000LL; tel.walBytes = 100'000'000LL; tel.backedUp = true;
+    vlt::DbFile ref; ref.name = "object_knowledge.db"; ref.exists = true; ref.bytes = 250'000'000LL; ref.backedUp = false;
+    vlt::DbFile bak; bak.name = "telemetry_backup_1.db"; bak.exists = false;
+    s.files = { tel, ref, bak };
+    s.read = true;
+    s.settings.warnGb = 10;
+    const long long now = 1000 * H;
+
+    DatabasesPicture p = BuildDatabasesPicture(s, now);
+    Check(p.gaugeBig == "1.00 GB" && std::fabs(p.gaugeFrac - 0.1) < 1e-6 && p.gaugeTone == T::Good,
+          "the gauge: the growing databases against the warning", p.gaugeBig + " " + p.gaugeSmall);
+    Check(p.gaugeSmall == "of the 10 GB warning (10%)", "and says of what", p.gaugeSmall);
+    Check(p.bars.size() == 3 && p.bars[0].frac == 1.0 && std::fabs(p.bars[0].walFrac - 0.1) < 1e-6 && p.bars[0].note == "WAL 100 MB",
+          "a bar a database, scaled to the largest, its WAL the lighter end", p.bars[0].note);
+    Check(std::fabs(p.bars[1].frac - 0.25) < 1e-6 && !p.bars[1].grows && p.bars[1].note == "no backup needed", "the reference, dim, no backup needed");
+    Check(!p.bars[2].exists && p.bars[2].note == "not made yet", "one not made yet");
+    Check(p.ageBig == "never" && p.ageFrac == 1.0 && p.ageTone == T::Bad, "never backed up: a full red ring");
+    Check(p.dest == "no destination yet" && p.destTone == T::Warn && p.autoText == "AUTO OFF", "no destination, AUTO OFF");
+    Check(p.buttons.size() == 5 && p.buttons[0].id == "REFRESH" && p.buttons[1].id == "BACKUP" && !p.buttons[1].enabled,
+          "the action buttons are the controller's: BACK UP NOW off with no destination");
+    Check(p.progress < 0 && !p.running, "nothing running");
+
+    s.settings.destination = "\\\\ELMINSTER\\Backups";
+    s.settings.autoOn = true;
+    s.settings.everyHours = 24;
+    s.settings.lastOkMs = now - 6 * H;
+    s.settings.lastBytes = 1'000'000'000LL;
+    p = BuildDatabasesPicture(s, now);
+    Check(p.ageBig == "6 h" && std::fabs(p.ageFrac - 0.25) < 1e-6 && p.ageTone == T::Good, "6 h ago, a quarter of the 24 h ring, green", p.ageBig);
+    Check(p.dest.find("RadukCaptureBackups") != std::string::npos && p.dest.find("(network)") != std::string::npos, "the share, named", p.dest);
+    Check(p.autoText == "AUTO ON: every 24 h" && p.buttons[1].enabled, "AUTO ON, BACK UP NOW on");
+    s.settings.lastOkMs = now - 3 * 24 * H;
+    p = BuildDatabasesPicture(s, now);
+    Check(p.ageBig == "3 d" && p.ageFrac == 1.0 && p.ageTone == T::Warn, "3 days: past the interval, amber", p.ageBig);
+    s.settings.lastOkMs = now - 9 * 24 * H;
+    Check(BuildDatabasesPicture(s, now).ageTone == T::Bad, "9 days: red");
+    s.settings.lastTryMs = now - H;
+    s.settings.lastResult = "waiting for the destination: not connected";
+    Check(BuildDatabasesPicture(s, now).problem == "Last try: waiting for the destination: not connected", "a failed try is shown");
+    s.recording = true;
+    Check(BuildDatabasesPicture(s, now).problem.find("A recording is running") == 0, "the recording hold is shown first");
+    s.recording = false;
+
+    s.running = true; s.stage = vlt::Stage::Copy; s.copied = 50; s.copyTotal = 100;
+    p = BuildDatabasesPicture(s, now);
+    Check(p.running && std::fabs(p.progress - 0.575) < 1e-6 && p.stageText == "copying to the destination" &&
+          p.buttons[1].id == "CANCEL", "a run: its progress, stage and CANCEL", std::to_string(p.progress));
+    s.running = false;
+
+    tel.bytes = 8'500'000'000LL; tel.walBytes = 0; s.files[0] = tel;
+    p = BuildDatabasesPicture(s, now);
+    Check(p.gaugeTone == T::Warn && p.headTone == T::Warn, "over 80%: amber");
+    tel.bytes = 14'000'000'000LL; s.files[0] = tel;
+    p = BuildDatabasesPicture(s, now);
+    Check(p.gaugeTone == T::Bad && p.gaugeFrac == 1.25 && p.headTone == T::Bad, "past the warning: red, the gauge held at 125%");
+    Check(AgeText(40'000) == "40 s" && AgeText(12 * 60'000) == "12 min" && AgeText(47 * H) == "47 h" && AgeText(49 * H) == "2 d", "ages");
+}
+
 int main() {
     printf("Phase 206.0: databases, sizes and backups\n");
     TestSettings();
@@ -439,6 +504,7 @@ int main() {
     TestFailures();
     TestAuto();
     TestController();
+    TestPicture();
     printf("%s (%d failed)\n", g_fail ? "FAIL" : "PASS", g_fail);
     return g_fail ? 1 : 0;
 }
