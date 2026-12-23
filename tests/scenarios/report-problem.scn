@@ -7,10 +7,16 @@
 # started.
 
 name    Report a problem: saved and handed off from the app
-timeout 90
+timeout 150
 
 expect 30  [SCENARIO] Report
 wait   3
 press  REPORT:SEND The scenario's test report: autofocus went out of focus
 expect 15  [REPORT]
 shot   after-send
+
+# 2026-12-23: how the send ended is always said: "Report on GitHub", or
+# "Report <stamp> saved here but NOT on GitHub ... sent again by itself"
+# (core/ReportOutbox.h keeps send.pending until a hand-off pushes it).
+expect 75  [REPORT] Report
+shot   after-handoff
