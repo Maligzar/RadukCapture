@@ -1,0 +1,1 @@
+autofocus: this works well when Runs is going but works poorly when you click Autofocus. It still uses the wrong Exposure and Gains.  When presented with a Good or already Excellent focus, it will make large adjustments and ruin the focus entirely.  The primary purpose of Autofocus should be to fine tune an already focused image.  So lets build the fix from that position.

@@ -1,0 +1,314 @@
+--- raduk_log_20261221-184831.txt
+18:09:21.021 [EAFFocuser] position NOT TRUSTED: the focuser reports 164545 but was last at 167955: accept its number or put 167955 back before any automatic move
+18:09:21.021 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+18:09:21.023 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+18:09:21.024 [FOCUS] REFINE walks toward focus when its probes slope with no peak: 8000 steps at most (AutofocusWalkSteps)
+18:09:21.024 [FOCUS] fine pass frames in 4 batch(es) 250 ms apart (AutofocusFineBatches); REFINE fit parabola (AutofocusRefineFit); verify after every sweep OFF (AutofocusVerifyAlways); focuser repeatability not measured (FocuserRepeatSteps)
+18:09:21.024 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+18:09:21.025 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 66 steps at f/10.0 (269 um, mechanical estimate)
+18:09:21.025 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+18:09:21.025 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+18:09:21.025 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+18:09:22.759 [FOCUS] at startup: position NOT TRUSTED: the focuser reports 164545 but was last at 167955: accept its number or put 167955 back before any automatic move
+18:11:11.089 [EAFFocuser] hand step -5000: at 164545, from 164545 -> 159545
+18:11:25.461 [EAFFocuser] hand step -5000: at 159545, from 159545 -> 154545
+18:11:37.318 [EAFFocuser] hand step -5000: at 154545, from 154545 -> 149545
+18:11:47.981 [EAFFocuser] hand step -5000: at 149545, from 149545 -> 144545
+18:11:57.459 [EAFFocuser] stopped at 144857
+18:12:01.507 [EAFFocuser] hand step +1000: at 144851, from 144851 -> 145851
+18:12:04.449 [EAFFocuser] hand step +1000: at 145851, from 145851 -> 146851
+18:12:06.955 [EAFFocuser] hand step +1000: at 146851, from 146851 -> 147851
+18:12:10.176 [EAFFocuser] hand step +5000: at 147851, from 147851 -> 152851
+18:12:42.480 [EAFFocuser] hand step -1000: at 152851, from 152851 -> 151851
+18:12:45.148 [EAFFocuser] hand step -1000: at 151851, from 151851 -> 150851
+18:12:47.714 [EAFFocuser] hand step -1000: at 150851, from 150851 -> 149851
+18:12:50.243 [EAFFocuser] hand step -1000: at 149851, from 149851 -> 148851
+18:25:45.764 [EAFFocuser] stopped at 148851
+18:25:46.271 [EAFFocuser] stopped at 148851
+18:31:46.387 [EAFFocuser] hand step +5000: at 148851, from 148851 -> 153851
+18:33:07.348 [EAFFocuser] hand step +5000: at 153851, from 153851 -> 158851
+18:33:22.795 [EAFFocuser] hand step +5000: at 158851, from 158851 -> 163851
+18:33:35.474 [EAFFocuser] hand step +1000: at 163851, from 163851 -> 164851
+18:33:39.090 [EAFFocuser] hand step +1000: at 164851, from 164851 -> 165851
+18:33:43.005 [EAFFocuser] hand step +100: at 165851, from 165851 -> 165951
+18:33:43.931 [EAFFocuser] hand step +100: at 165951, from 165951 -> 166051
+18:33:44.667 [EAFFocuser] hand step +100: at 166051, from 166051 -> 166151
+18:33:45.464 [EAFFocuser] hand step +100: at 166151, from 166151 -> 166251
+18:33:46.295 [EAFFocuser] hand step +100: at 166251, from 166251 -> 166351
+18:33:47.037 [EAFFocuser] hand step +100: at 166351, from 166351 -> 166451
+18:33:47.888 [EAFFocuser] hand step +100: at 166451, from 166451 -> 166551
+18:36:13.254 [EAFFocuser] hand step +1000: at 166551, from 166551 -> 167551
+18:36:15.147 [EAFFocuser] stopped at 167447
+18:36:15.945 [EAFFocuser] hand step -1000: at 167453, from 167453 -> 166453
+18:36:18.862 [EAFFocuser] hand step -1000: at 166453, from 166453 -> 165453
+18:36:21.537 [EAFFocuser] hand step -1000: at 165453, from 165453 -> 164453
+18:36:24.187 [EAFFocuser] hand step -1000: at 164453, from 164453 -> 163453
+18:36:26.727 [EAFFocuser] hand step -1000: at 163453, from 163453 -> 162453
+18:36:34.318 [EAFFocuser] hand step -5000: at 162453, from 162453 -> 157453
+18:36:45.972 [EAFFocuser] hand step -5000: at 157453, from 157453 -> 152453
+18:36:51.889 [EAFFocuser] stopped at 154545
+18:40:25.497 [EAFFocuser] hand step -1000: at 154539, from 154539 -> 153539
+18:40:30.331 [EAFFocuser] hand step -100: at 153539, from 153539 -> 153439
+18:40:31.039 [EAFFocuser] hand step -100: at 153439, from 153439 -> 153339
+18:40:32.846 [EAFFocuser] hand step +1000: at 153339, from 153339 -> 154339
+18:40:36.320 [EAFFocuser] hand step +1000: at 154339, from 154339 -> 155339
+18:40:39.227 [EAFFocuser] hand step +1000: at 155339, from 155339 -> 156339
+18:40:43.140 [EAFFocuser] hand step -5000: at 156339, from 156339 -> 151339
+18:40:55.381 [EAFFocuser] hand step +5000: at 151339, from 151339 -> 156339
+18:41:14.809 [EAFFocuser] hand step -5000: at 156339, from 156339 -> 151339
+18:41:26.253 [EAFFocuser] hand step -5000: at 151339, from 151339 -> 146339
+18:41:46.792 [EAFFocuser] hand step +5000: at 146339, from 146339 -> 151339
+18:41:58.541 [EAFFocuser] hand step +5000: at 151339, from 151339 -> 156339
+18:42:09.527 [EAFFocuser] hand step +5000: at 156339, from 156339 -> 161339
+18:42:23.243 [EAFFocuser] hand step +1000: at 161339, from 161339 -> 162339
+18:42:26.339 [EAFFocuser] hand step +1000: at 162339, from 162339 -> 163339
+18:42:29.235 [EAFFocuser] hand step +1000: at 163339, from 163339 -> 164339
+18:42:34.908 [EAFFocuser] hand step +1000: at 164339, from 164339 -> 165339
+18:42:39.464 [EAFFocuser] hand step +1000: at 165339, from 165339 -> 166339
+18:42:44.300 [EAFFocuser] hand step +100: at 166339, from 166339 -> 166439
+18:42:46.278 [EAFFocuser] hand step +100: at 166439, from 166439 -> 166539
+18:48:31.011 [EAFFocuser] Closed: id=0
+--- raduk_log_20261221-185216.txt
+18:48:47.483 [EAFFocuser] position NOT TRUSTED: the focuser reports 166539 but was last at 167955: accept its number or put 167955 back before any automatic move
+18:48:47.483 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+18:48:47.486 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+18:48:47.486 [FOCUS] REFINE walks toward focus when its probes slope with no peak: 8000 steps at most (AutofocusWalkSteps)
+18:48:47.486 [FOCUS] fine pass frames in 4 batch(es) 250 ms apart (AutofocusFineBatches); REFINE fit parabola (AutofocusRefineFit); verify after every sweep OFF (AutofocusVerifyAlways); focuser repeatability not measured (FocuserRepeatSteps)
+18:48:47.486 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+18:48:47.487 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 66 steps at f/10.0 (269 um, mechanical estimate)
+18:48:47.487 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+18:48:47.487 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+18:48:47.487 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+18:48:48.916 [FOCUS] at startup: position NOT TRUSTED: the focuser reports 166539 but was last at 167955: accept its number or put 167955 back before any automatic move
+18:52:16.758 [EAFFocuser] Closed: id=0
+--- raduk_log_20261221-185406.txt
+18:53:55.576 [EAFFocuser] position NOT TRUSTED: the focuser reports 166539 but was last at 167955: accept its number or put 167955 back before any automatic move
+18:53:55.577 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+18:53:55.579 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+18:53:55.579 [FOCUS] REFINE walks toward focus when its probes slope with no peak: 8000 steps at most (AutofocusWalkSteps)
+18:53:55.579 [FOCUS] fine pass frames in 4 batch(es) 250 ms apart (AutofocusFineBatches); REFINE fit parabola (AutofocusRefineFit); verify after every sweep OFF (AutofocusVerifyAlways); focuser repeatability not measured (FocuserRepeatSteps)
+18:53:55.579 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+18:53:55.580 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 66 steps at f/10.0 (269 um, mechanical estimate)
+18:53:55.580 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+18:53:55.580 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+18:53:55.581 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+18:53:59.018 [FOCUS] at startup: position NOT TRUSTED: the focuser reports 166539 but was last at 167955: accept its number or put 167955 back before any automatic move
+18:54:05.738 [EAFFocuser] Closed: id=0
+--- raduk_log_20261221-202109.txt
+18:54:34.505 [EAFFocuser] position NOT TRUSTED: the focuser reports 166539 but was last at 167955: accept its number or put 167955 back before any automatic move
+18:54:34.505 [EAFFocuser] Opened: id=0, maxStep=600000, firmware backlash=0
+18:54:34.508 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+18:54:34.508 [FOCUS] REFINE walks toward focus when its probes slope with no peak: 8000 steps at most (AutofocusWalkSteps)
+18:54:34.508 [FOCUS] fine pass frames in 4 batch(es) 250 ms apart (AutofocusFineBatches); REFINE fit parabola (AutofocusRefineFit); verify after every sweep OFF (AutofocusVerifyAlways); focuser repeatability not measured (FocuserRepeatSteps)
+18:54:34.508 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+18:54:34.509 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 66 steps at f/10.0 (269 um, mechanical estimate)
+18:54:34.509 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+18:54:34.509 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+18:54:34.509 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+18:54:35.927 [FOCUS] at startup: position NOT TRUSTED: the focuser reports 166539 but was last at 167955: accept its number or put 167955 back before any automatic move
+19:02:41.520 [EAFFocuser] hand step -5000: at 166539, from 166539 -> 161539
+19:02:58.896 [EAFFocuser] hand step -5000: at 161539, from 161539 -> 156539
+19:03:06.217 [EAFFocuser] stopped at 157929
+19:03:12.730 [EAFFocuser] hand step +1000: at 157923, from 157923 -> 158923
+19:03:16.742 [EAFFocuser] hand step -5000: at 158923, from 158923 -> 153923
+19:03:28.179 [EAFFocuser] hand step -5000: at 153923, from 153923 -> 148923
+19:03:34.841 [EAFFocuser] stopped at 150642
+19:03:38.336 [EAFFocuser] hand step +5000: at 150637, from 150637 -> 155637
+19:03:49.634 [EAFFocuser] hand step +5000: at 155637, from 155637 -> 160637
+19:04:01.151 [EAFFocuser] hand step +5000: at 160637, from 160637 -> 165637
+19:04:13.620 [EAFFocuser] hand step +1000: at 165637, from 165637 -> 166637
+19:04:15.528 [EAFFocuser] stopped at 166540
+19:12:24.887 [EAFFocuser] hand step +100: at 166546, from 166546 -> 166646
+19:12:26.106 [EAFFocuser] hand step +100: at 166646, from 166646 -> 166746
+19:12:27.809 [EAFFocuser] hand step +100: at 166746, from 166746 -> 166846
+19:12:28.881 [EAFFocuser] hand step +100: at 166846, from 166846 -> 166946
+19:12:31.140 [EAFFocuser] hand step -1000: at 166946, from 166946 -> 165946
+19:12:34.297 [EAFFocuser] hand step -100: at 165946, from 165946 -> 165846
+19:12:36.446 [EAFFocuser] hand step -1000: at 165846, from 165846 -> 164846
+19:12:39.542 [EAFFocuser] hand step -1000: at 164846, from 164846 -> 163846
+19:12:42.358 [EAFFocuser] hand step -1000: at 163846, from 163846 -> 162846
+19:12:45.292 [EAFFocuser] hand step -1000: at 162846, from 162846 -> 161846
+19:12:48.239 [EAFFocuser] hand step -1000: at 161846, from 161846 -> 160846
+19:12:51.180 [EAFFocuser] hand step -1000: at 160846, from 160846 -> 159846
+19:12:56.768 [EAFFocuser] hand step -100: at 159846, from 159846 -> 159746
+19:12:57.855 [EAFFocuser] hand step -100: at 159746, from 159746 -> 159646
+19:12:58.571 [EAFFocuser] hand step -100: at 159646, from 159646 -> 159546
+19:12:59.231 [EAFFocuser] hand step -100: at 159546, from 159546 -> 159446
+19:12:59.966 [EAFFocuser] hand step -100: at 159446, from 159446 -> 159346
+19:13:00.763 [EAFFocuser] hand step -100: at 159346, from 159346 -> 159246
+19:13:01.429 [EAFFocuser] hand step -100: at 159246, from 159246 -> 159146
+19:13:01.966 [EAFFocuser] hand step -100: at 159146, from 159146 -> 159046
+19:13:02.677 [EAFFocuser] hand step -100: at 159046, from 159046 -> 158946
+19:13:03.392 [EAFFocuser] hand step -100: at 158946, from 158946 -> 158846
+19:13:04.097 [EAFFocuser] hand step -100: at 158846, from 158846 -> 158746
+19:13:04.940 [EAFFocuser] hand step -100: at 158746, from 158746 -> 158646
+19:13:05.683 [EAFFocuser] hand step -100: at 158646, from 158646 -> 158546
+19:13:06.434 [EAFFocuser] hand step -100: at 158546, from 158546 -> 158446
+19:13:07.109 [EAFFocuser] hand step -100: at 158446, from 158446 -> 158346
+19:13:08.284 [EAFFocuser] hand step -100: at 158346, from 158346 -> 158246
+19:13:08.992 [EAFFocuser] hand step -100: at 158246, from 158246 -> 158146
+19:13:09.683 [EAFFocuser] hand step -100: at 158146, from 158146 -> 158046
+19:13:10.399 [EAFFocuser] hand step -100: at 158046, from 158046 -> 157946
+19:13:11.059 [EAFFocuser] hand step -100: at 157946, from 157946 -> 157846
+19:13:11.724 [EAFFocuser] hand step -100: at 157846, from 157846 -> 157746
+19:13:12.348 [EAFFocuser] hand step -100: at 157746, from 157746 -> 157646
+19:13:13.005 [EAFFocuser] hand step -100: at 157646, from 157646 -> 157546
+19:13:13.633 [EAFFocuser] hand step -100: at 157546, from 157546 -> 157446
+19:13:14.293 [EAFFocuser] hand step -100: at 157446, from 157446 -> 157346
+19:13:21.829 [EAFFocuser] hand step -10: at 157346, from 157346 -> 157336
+19:14:35.975 [EAFFocuser] hand step -1000: at 157336, from 157336 -> 156336
+19:15:12.221 [EAFFocuser] hand step -5000: at 156336, from 156336 -> 151336
+19:15:16.279 [EAFFocuser] stopped at 154358
+19:15:19.379 [EAFFocuser] hand step +5000: at 154352, from 154352 -> 159352
+19:15:30.441 [EAFFocuser] hand step +5000: at 159352, from 159352 -> 164352
+19:15:41.797 [EAFFocuser] hand step +5000: at 164352, from 164352 -> 169352
+19:15:45.062 [EAFFocuser] stopped at 165934
+19:15:47.129 [EAFFocuser] hand step +1000: at 165940, from 165940 -> 166940
+19:15:49.003 [EAFFocuser] stopped at 166826
+19:15:51.978 [EAFFocuser] hand step -1000: at 166832, from 166832 -> 165832
+19:15:55.637 [EAFFocuser] hand step -1000: at 165832, from 165832 -> 164832
+19:15:59.802 [EAFFocuser] hand step -1000: at 164832, from 164832 -> 163832
+19:16:03.020 [EAFFocuser] hand step -1000: at 163832, from 163832 -> 162832
+19:16:06.254 [EAFFocuser] hand step -1000: at 162832, from 162832 -> 161832
+19:16:09.260 [EAFFocuser] hand step -1000: at 161832, from 161832 -> 160832
+19:16:12.322 [EAFFocuser] hand step -1000: at 160832, from 160832 -> 159832
+19:16:14.685 [EAFFocuser] stopped at 159832
+19:16:16.839 [EAFFocuser] hand step -100: at 159832, from 159832 -> 159732
+19:16:17.472 [EAFFocuser] hand step -100: at 159732, from 159732 -> 159632
+19:16:19.006 [EAFFocuser] hand step -1000: at 159632, from 159632 -> 158632
+19:16:22.333 [EAFFocuser] hand step -1000: at 158632, from 158632 -> 157632
+19:16:25.928 [EAFFocuser] hand step -1000: at 157632, from 157632 -> 156632
+19:16:26.900 [EAFFocuser] stopped at 157197
+19:22:22.078 [EAFFocuser] hand step -1000: at 157191, from 157191 -> 156191
+19:22:25.909 [EAFFocuser] hand step -1000: at 156191, from 156191 -> 155191
+19:22:29.402 [EAFFocuser] hand step -1000: at 155191, from 155191 -> 154191
+19:22:31.298 [EAFFocuser] stopped at 154294
+19:22:32.209 [EAFFocuser] stopped at 154288
+19:22:33.545 [EAFFocuser] hand step +5000: at 154288, from 154288 -> 159288
+19:22:44.678 [EAFFocuser] hand step +5000: at 159288, from 159288 -> 164288
+19:22:56.744 [EAFFocuser] hand step +5000: at 164288, from 164288 -> 169288
+19:23:01.742 [EAFFocuser] stopped at 166736
+19:23:06.970 [EAFFocuser] hand step -1000: at 166742, from 166742 -> 165742
+19:23:10.095 [EAFFocuser] hand step -1000: at 165742, from 165742 -> 164742
+19:23:13.169 [EAFFocuser] hand step -1000: at 164742, from 164742 -> 163742
+19:23:16.187 [EAFFocuser] hand step -1000: at 163742, from 163742 -> 162742
+19:23:19.189 [EAFFocuser] hand step -1000: at 162742, from 162742 -> 161742
+19:23:22.488 [EAFFocuser] hand step -1000: at 161742, from 161742 -> 160742
+19:23:30.132 [EAFFocuser] hand step +100: at 160742, from 160742 -> 160842
+19:23:30.850 [EAFFocuser] hand step +100: at 160842, from 160842 -> 160942
+19:23:31.667 [EAFFocuser] hand step +100: at 160942, from 160942 -> 161042
+19:23:32.476 [EAFFocuser] hand step +100: at 161042, from 161042 -> 161142
+19:23:34.035 [EAFFocuser] hand step +100: at 161142, from 161142 -> 161242
+19:23:35.018 [EAFFocuser] hand step +100: at 161242, from 161242 -> 161342
+19:23:35.735 [EAFFocuser] hand step +100: at 161342, from 161342 -> 161442
+19:23:36.540 [EAFFocuser] hand step +100: at 161442, from 161442 -> 161542
+19:23:37.257 [EAFFocuser] hand step +100: at 161542, from 161542 -> 161642
+19:23:38.154 [EAFFocuser] hand step +100: at 161642, from 161642 -> 161742
+19:23:38.875 [EAFFocuser] hand step +100: at 161742, from 161742 -> 161842
+19:23:39.653 [EAFFocuser] hand step +100: at 161842, from 161842 -> 161942
+19:23:41.068 [EAFFocuser] hand step +100: at 161942, from 161942 -> 162042
+19:23:41.744 [EAFFocuser] hand step +100: at 162042, from 162042 -> 162142
+19:23:42.360 [EAFFocuser] hand step +100: at 162142, from 162142 -> 162242
+19:23:43.444 [EAFFocuser] hand step +100: at 162242, from 162242 -> 162342
+19:23:44.151 [EAFFocuser] hand step +100: at 162342, from 162342 -> 162442
+19:23:44.826 [EAFFocuser] hand step +100: at 162442, from 162442 -> 162542
+19:23:45.505 [EAFFocuser] hand step +100: at 162542, from 162542 -> 162642
+19:23:46.155 [EAFFocuser] hand step +100: at 162642, from 162642 -> 162742
+19:23:46.862 [EAFFocuser] hand step +100: at 162742, from 162742 -> 162842
+19:23:47.536 [EAFFocuser] hand step +100: at 162842, from 162842 -> 162942
+19:23:48.185 [EAFFocuser] hand step +100: at 162942, from 162942 -> 163042
+19:23:50.151 [EAFFocuser] hand step +100: at 163042, from 163042 -> 163142
+19:23:50.779 [EAFFocuser] hand step +100: at 163142, from 163142 -> 163242
+19:23:52.041 [EAFFocuser] hand step +100: at 163242, from 163242 -> 163342
+19:23:52.728 [EAFFocuser] hand step +100: at 163342, from 163342 -> 163442
+19:23:54.382 [EAFFocuser] hand step +100: at 163442, from 163442 -> 163542
+19:23:55.114 [EAFFocuser] hand step +100: at 163542, from 163542 -> 163642
+19:23:55.765 [EAFFocuser] hand step +100: at 163642, from 163642 -> 163742
+19:23:56.497 [EAFFocuser] hand step +100: at 163742, from 163742 -> 163842
+19:23:57.255 [EAFFocuser] hand step +100: at 163842, from 163842 -> 163942
+19:23:57.973 [EAFFocuser] hand step +100: at 163942, from 163942 -> 164042
+19:23:58.699 [EAFFocuser] hand step +100: at 164042, from 164042 -> 164142
+19:23:59.403 [EAFFocuser] hand step +100: at 164142, from 164142 -> 164242
+19:24:00.970 [EAFFocuser] hand step +100: at 164242, from 164242 -> 164342
+19:24:01.657 [EAFFocuser] hand step +100: at 164342, from 164342 -> 164442
+19:24:17.437 [EAFFocuser] hand step +100: at 164442, from 164442 -> 164542
+19:24:18.165 [EAFFocuser] hand step +100: at 164542, from 164542 -> 164642
+19:24:18.841 [EAFFocuser] hand step +100: at 164642, from 164642 -> 164742
+19:24:19.571 [EAFFocuser] hand step +100: at 164742, from 164742 -> 164842
+19:24:20.302 [EAFFocuser] hand step +100: at 164842, from 164842 -> 164942
+19:24:21.023 [EAFFocuser] hand step +100: at 164942, from 164942 -> 165042
+19:24:21.793 [EAFFocuser] hand step +100: at 165042, from 165042 -> 165142
+19:24:22.610 [EAFFocuser] hand step +100: at 165142, from 165142 -> 165242
+19:24:23.357 [EAFFocuser] hand step +100: at 165242, from 165242 -> 165342
+19:24:24.115 [EAFFocuser] hand step +100: at 165342, from 165342 -> 165442
+19:24:30.442 [EAFFocuser] hand step +100: at 165442, from 165442 -> 165542
+19:24:32.615 [EAFFocuser] hand step +100: at 165542, from 165542 -> 165642
+19:24:33.303 [EAFFocuser] hand step +100: at 165642, from 165642 -> 165742
+19:24:33.990 [EAFFocuser] hand step +100: at 165742, from 165742 -> 165842
+19:24:34.669 [EAFFocuser] hand step +100: at 165842, from 165842 -> 165942
+19:24:35.335 [EAFFocuser] hand step +100: at 165942, from 165942 -> 166042
+19:24:36.001 [EAFFocuser] hand step +100: at 166042, from 166042 -> 166142
+19:24:36.606 [EAFFocuser] hand step +100: at 166142, from 166142 -> 166242
+19:24:37.265 [EAFFocuser] hand step +100: at 166242, from 166242 -> 166342
+19:24:37.916 [EAFFocuser] hand step +100: at 166342, from 166342 -> 166442
+19:24:38.614 [EAFFocuser] hand step +100: at 166442, from 166442 -> 166542
+19:24:39.353 [EAFFocuser] hand step +100: at 166542, from 166542 -> 166642
+19:24:40.005 [EAFFocuser] hand step +100: at 166642, from 166642 -> 166742
+19:24:40.653 [EAFFocuser] hand step +100: at 166742, from 166742 -> 166842
+19:24:41.253 [EAFFocuser] hand step +100: at 166842, from 166842 -> 166942
+19:24:41.903 [EAFFocuser] hand step +100: at 166942, from 166942 -> 167042
+19:24:43.545 [EAFFocuser] hand step +100: at 167042, from 167042 -> 167142
+19:24:44.555 [EAFFocuser] hand step +100: at 167142, from 167142 -> 167242
+19:24:45.237 [EAFFocuser] hand step +100: at 167242, from 167242 -> 167342
+19:24:47.783 [EAFFocuser] hand step -5000: at 167342, from 167342 -> 162342
+19:24:59.623 [EAFFocuser] hand step -5000: at 162342, from 162342 -> 157342
+19:25:12.315 [EAFFocuser] hand step -5000: at 157342, from 157342 -> 152342
+19:25:14.237 [EAFFocuser] stopped at 156431
+19:25:17.011 [EAFFocuser] hand step -1000: at 156425, from 156425 -> 155425
+19:25:18.349 [EAFFocuser] stopped at 155807
+19:25:20.848 [EAFFocuser] hand step -100: at 155801, from 155801 -> 155701
+19:25:21.590 [EAFFocuser] hand step -100: at 155701, from 155701 -> 155601
+19:25:22.347 [EAFFocuser] hand step -100: at 155601, from 155601 -> 155501
+19:25:23.517 [EAFFocuser] hand step -100: at 155501, from 155501 -> 155401
+19:25:24.257 [EAFFocuser] hand step -100: at 155401, from 155401 -> 155301
+19:25:24.985 [EAFFocuser] hand step -100: at 155301, from 155301 -> 155201
+19:25:25.716 [EAFFocuser] hand step -100: at 155201, from 155201 -> 155101
+19:26:04.669 [EAFFocuser] hand step -100: at 155101, from 155101 -> 155001
+19:26:47.625 [AUTORUN] RUN from the OUTPUT tab: 10 runs, on what is in the frame
+19:26:47.626 [RUNS] baseline for Saturn: focus 155001, sharpness 22.8%, focuser 20.0 C, altitude 56.4 deg, target at (306, 272) px, 4.24 ms gain 298
+19:26:47.626 [RUNS] no sweep before run 1: it starts from the focus it has
+19:26:47.626 [AUTORUN] start: 10 runs of 462 s, gap 15 s, focus every 3, floor 20 deg, seeing bar 80%
+19:26:47.690 [FOCUS] reference 22.8% for Saturn
+19:26:49.068 [AUTORUN] run 1 of 10
+19:26:49.069 [RUNS] run 1 against the baseline: focus +0 steps, sharpness 102% of it, focuser +0.0 C, altitude +0.0 deg, target 3 px from its spot, 4.24 ms gain 298
+19:30:45.185 [AUTORUN] end: 0 of 10 runs, 0 empty, 0 focus failed, 0 without the seeing, 0 with a sweep put off: stopped with RECORD
+19:30:45.189 [AUTORUN] runs ranked in E:\Captures_E_1TB\Saturn\autorun_20261221_193045.txt, best is run 1
+19:34:00.006 [AUTORUN] RUN from the OUTPUT tab: 10 runs, on what is in the frame
+19:34:00.007 [RUNS] baseline for Saturn: focus 155001, sharpness 18.4%, focuser 18.0 C, altitude 56.0 deg, target at (1926, 1063) px, 4.24 ms gain 298
+19:34:00.007 [RUNS] no sweep before run 1: it starts from the focus it has
+19:34:00.007 [AUTORUN] start: 10 runs of 462 s, gap 15 s, focus every 3, floor 20 deg, seeing bar 80%
+19:34:00.094 [AUTORUN] waiting for acquisition to end before focus or a run
+19:34:00.391 [FOCUS] reference 19.6% for Saturn
+19:34:26.020 [AUTORUN] run 1 of 10
+19:34:26.021 [RUNS] run 1 against the baseline: focus +0 steps, sharpness 104% of it, focuser +0.0 C, altitude -0.0 deg, target 1903 px from its spot, 4.24 ms gain 298
+19:34:26.021 [AUTORUN] acquisition has ended: going on
+19:36:28.740 [AUTORUN] end: 0 of 10 runs, 0 empty, 0 focus failed, 0 without the seeing, 0 with a sweep put off: stopped with RECORD
+19:36:28.746 [AUTORUN] runs ranked in E:\Captures_E_1TB\Saturn\autorun_20261221_193628.txt, best is run 1
+19:36:28.746 [AUTORUN] the last run is still being written: its file goes on the list once it is on disk
+19:36:29.245 [AUTORUN] runs ranked in E:\Captures_E_1TB\Saturn\autorun_20261221_193628.txt, best is run 1
+19:44:04.446 [FOCUS] target Saturn -> Moon: reference dropped
+20:13:52.542 [AUTORUN] RUN from the OUTPUT tab: 10 runs, on what is in the frame
+20:13:52.543 [RUNS] baseline for Saturn: focus 155001, sharpness 49.4%, focuser 17.0 C, altitude 53.1 deg, target at (241, 187) px, 4.14 ms gain 336
+20:13:52.543 [RUNS] no sweep before run 1: it starts from the focus it has
+20:13:52.543 [AUTORUN] start: 10 runs of 420 s, gap 15 s, focus every 3, floor 20 deg, seeing bar 80%
+20:13:52.553 [AUTORUN] seeing 0.0 against tonight's best 0.0: waiting
+20:13:52.554 [AUTORUN] run 1 waits for the seeing: 180 s at most, then it goes anyway (AutorunSeeingPct=0 never waits)
+20:13:52.610 [FOCUS] reference 49.4% for Saturn
+20:13:53.164 [AUTORUN] run 1 of 10
+20:13:53.164 [RUNS] run 1 against the baseline: focus +0 steps, sharpness 98% of it, focuser +0.0 C, altitude +0.0 deg, target 3 px from its spot, 4.14 ms gain 336
+20:13:53.165 [AUTORUN] seeing 137.5 against tonight's best 140.5: going
+20:16:56.441 [AUTORUN] end: 0 of 10 runs, 0 empty, 0 focus failed, 0 without the seeing, 0 with a sweep put off: stopped with RECORD
+20:16:56.448 [AUTORUN] runs ranked in E:\Captures_E_1TB\Saturn\autorun_20261221_201656.txt, best is run 1
+20:16:56.448 [AUTORUN] the last run is still being written: its file goes on the list once it is on disk
+20:16:56.949 [AUTORUN] runs ranked in E:\Captures_E_1TB\Saturn\autorun_20261221_201656.txt, best is run 1
+20:21:09.429 [EAFFocuser] Closed: id=0

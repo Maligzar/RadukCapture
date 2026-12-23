@@ -1,0 +1,17 @@
+{
+ "format": "raduk-problem-report",
+ "version": 1,
+ "stamp": "20261221_recovered_autofocus",
+ "night": "20261221",
+ "app": "3.4.14",
+ "stage": "alpha",
+ "emulator": false,
+ "description": "RECOVERED REPORT. On 2026-12-21 the owner pressed REPORT about this and it never reached GitHub; nothing was saved on the PC (no report folder, no [REPORT] log line, no telemetry row). These are his words, written again on 2026-12-23.\n\nautofocus: this works well when Runs is going but works poorly when you click Autofocus. It still uses the wrong Exposure and Gains.  When presented with a Good or already Excellent focus, it will make large adjustments and ruin the focus entirely.  The primary purpose of Autofocus should be to fine tune an already focused image.  So lets build the fix from that position.",
+ "state": {
+  "recovered": "written 2026-12-23 from the owner's words, the Dec 21 logs and telemetry.db"
+ },
+ "files": [
+  "evidence.md",
+  "sequence.txt"
+ ]
+}
