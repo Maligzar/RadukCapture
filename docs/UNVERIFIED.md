@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-87 constants across 59 checklist items.
+88 constants across 60 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -389,3 +389,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `inline bool AltFastBandOn(bool locked, bool centring, bool centredOnce) {` |  | `src/core/GuideLaw.h` | a long centred CENTERING at the scope holds without the 20:15 runaway |
+
+## Item 176: An azimuth that lags its motor is named on screen
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <string>` |  | `src/core/AzLagWarning.h` | the text was written from the 12-17 and 12-19 logs; |

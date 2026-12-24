@@ -116,6 +116,9 @@ struct GuideCalibration {
     // altitude step ended (GuideLaw.h StepSettle); 0 = it stopped with the
     // motor. Non-zero turns on move-and-wait for a slow altitude axis.
     float altLagSec = 0.0f;
+    // Phase 219.1: the same for the azimuth step; only said on screen
+    // (AzLagWarning.h), the guide law does not use it.
+    float azLagSec = 0.0f;
 };
 
 class CentroidTracker {

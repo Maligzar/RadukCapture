@@ -864,6 +864,8 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     float ex, ey, e2x, e2y; clk::time_point tE;
     if (!measure(0, b2x, b2y, tB2, ex, ey, e2x, e2y, tE))
         return finish(false, stepWhy ? stepWhy : "azimuth measurement failed or aborted");
+    // Phase 219.1: kept before the altitude step overwrites it (AzLagWarning.h).
+    const float azLag = stepLagSec >= kCalLagMinSec ? stepLagSec : 0.0f;
     float nx, ny, n2x, n2y; clk::time_point tN;
     if (!measure(1, e2x, e2y, tE, nx, ny, n2x, n2y, tN))
         return finish(false, stepWhy ? stepWhy : "altitude measurement failed or aborted");
@@ -945,6 +947,7 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     cal.when = clk::now();
     cal.altDeg = (float)alt1;
     cal.altLagSec = altLag;   // 2026-12-06, second look: move-and-wait if non-zero
+    cal.azLagSec  = azLag;    // phase 219.1: said on screen (AzLagWarning.h)
     {
         std::lock_guard<std::mutex> lk(m_mutex);
         cal.frameW = m_frameW; cal.frameH = m_frameH;          // finding 11

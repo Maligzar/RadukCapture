@@ -1359,6 +1359,21 @@ centred (`[GUIDE] centred: the altitude correction now stays within 50%
 of its rate` in the log), until the lock starts again. The pull-in from a
 GoTo before that is as fast as before.
 
+**When the azimuth base lags its motor** (phase 219.1, since 2026-12-24,
+not yet sky tested, clear-night item 176). The lock's setup steps each
+axis and waits for the planet to stop. If azimuth keeps moving long after
+its motor went back to its rate, the base is dragging or slipping: a
+loose azimuth clutch, a cable or dew strap catching the base as it turns,
+or a scope out of balance. On 2026-12-17 three calibrations in a row
+failed this way, and the bar said only to press PLANET LOCK again, which
+failed the same way. Now the bar says what it is and what to check; a
+second such failure within half an hour says how many times it has
+happened and that a retry will not fix it. A calibration that passes but
+saw azimuth keep moving for two seconds or more says so too (`Calibrated,
+but the azimuth axis kept moving N s`), since guiding may fall behind in
+azimuth. Each is logged with `[AZLAG]`. The app cannot free the axis: the
+fix is at the mount.
+
 **Loading the altitude gears before setup** (phase 218.0). Before the
 setup measurement, the lock now gives the altitude axis a short push the
 way it is turning (10 "/s more for 1.5 seconds, `LockAltPreloadMs`), so the
