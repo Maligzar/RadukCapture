@@ -211,6 +211,19 @@ public:
         k.diskFreeGB = freeGB;
         m_ver[core::decklayout::Capture]++;
     }
+    // 2026-12-24: every fixed drive the status window's scan saw, set back
+    // behind the CAPTURE tanks; the capture drive stays in front.
+    void SetDrives(const std::vector<core::deckscene::Capture::Drive>& drives) {
+        std::lock_guard<std::mutex> lk(m_dataMx);
+        auto& k = m_data.cap;
+        bool same = k.drives.size() == drives.size();
+        for (size_t i = 0; same && i < drives.size(); ++i)
+            same = k.drives[i].letter == drives[i].letter && std::fabs(k.drives[i].totalGB - drives[i].totalGB) < 0.05
+                && std::fabs(k.drives[i].freeGB - drives[i].freeGB) < 0.05;
+        if (same) return;
+        k.drives = drives;
+        m_ver[core::decklayout::Capture]++;
+    }
     // Once a second, from the readout loop's one-second block: the newest
     // frame's analysis (null: none), the seeing in arcseconds (NaN: none) and
     // what reached the disk in that second in MB (NaN: not recording).

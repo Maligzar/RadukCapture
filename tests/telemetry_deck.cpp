@@ -453,6 +453,32 @@ int main(int argc, char** argv) {
                 if (lb.text == L"E: 413 GB" || lb.text == L"free of 1.00 TB" || lb.text == L"BUF 34%") ++found;
             CHECK(found == 3);
         }
+        // 2026-12-24: every drive set back behind the tanks, in letter
+        // order; the capture drive (E:) is not among them, it stands in front.
+        {
+            deckscene::Data dd = d;
+            dd.cap.drives = { { 'F', 2000.4, 1500.0 }, { 'C', 512.1, 61.0 }, { 'E', 1000.2, 412.6 }, { 'D', 256.0, 10.0 } };
+            const auto back = deckscene::BackDrivesOf(dd.cap);
+            CHECK(back.tanks.size() == 3 && back.more == 0);
+            CHECK(back.tanks[0].a == L"C: 61.0 GB" && back.tanks[1].a == L"D: 10.0 GB" && back.tanks[2].a == L"F: 1.50 TB");
+            CHECK(back.tanks[0].warn == 1 && back.tanks[1].warn == 2 && back.tanks[2].warn == 0);
+            r3d::Canvas c; c.Resize(640, 360);
+            const auto o = deckscene::Draw(decklayout::Capture, c, dd, 0.0, {}, st);
+            int backs = 0, front = 0;
+            for (const auto& lb : o.labels) {
+                if (lb.text == L"C: 61.0 GB" || lb.text == L"D: 10.0 GB" || lb.text == L"F: 1.50 TB") ++backs;
+                if (lb.text == L"E: 413 GB") ++front;
+            }
+            CHECK(backs == 3 && front == 1);
+            // No capture drive known: every drive stays at the back.
+            deckscene::Capture none = dd.cap; none.diskLetter = 0;
+            CHECK(deckscene::BackDrivesOf(none).tanks.size() == 4);
+            // More than eight: the rest are counted.
+            deckscene::Capture many;
+            for (char l = 'C'; l <= 'M'; ++l) many.drives.push_back({ l, 100.0, 50.0 });
+            const auto bm = deckscene::BackDrivesOf(many);
+            CHECK(bm.tanks.size() == 8 && bm.more == 3);
+        }
         // What a recording costs: the ribbons at the size the budget picks
         // while recording, on a 1920x1080 deck.
         {

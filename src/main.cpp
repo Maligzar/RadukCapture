@@ -17355,6 +17355,11 @@ static int RunApp(bool useEmulator) {
                     unsigned long long total = 0, freeB = 0;
                     if (capDrive && statusWindow.DriveSpace(capDrive, total, freeB)) deck.SetCaptureDrive(capDrive, total, freeB);
                     else deck.SetCaptureDrive(0, 0, 0);
+                    // 2026-12-24: and every other drive, set back behind it.
+                    std::vector<raduk::core::deckscene::Capture::Drive> all;
+                    for (const auto& dv : statusWindow.Drives())
+                        all.push_back({ dv.letter, dv.totalBytes / 1e9, dv.freeBytes / 1e9 });
+                    deck.SetDrives(all);
                 }
 
                 // Every tick, not only while a panel is up:

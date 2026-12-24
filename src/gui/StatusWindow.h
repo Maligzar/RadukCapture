@@ -147,6 +147,9 @@ public:
             if (d.letter == letter) { totalBytes = d.totalBytes; freeBytes = d.freeBytes; return true; }
         return false;
     }
+    // 2026-12-24: every fixed drive the last scan saw (the deck sets them
+    // back behind the CAPTURE tanks).
+    std::vector<DriveInfo> Drives() { return DrivesSnapshot(); }
 
     bool Create(HWND parent, int x, int y, int w, int h) {
         WNDCLASSEXW wc = {};
