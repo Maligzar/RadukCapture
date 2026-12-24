@@ -170,7 +170,9 @@ int main() {
         port.stale = true;
         fromLoss = port.Count();
         Check(WaitFor([&] { return mount.LinkLost(); }, 5000), "the link is lost");
-        Check(!mount.MoveLockReason().empty(), "and moves lock", mount.MoveLockReason());
+        // The lock is latched just after the link is marked lost (NoteLinkEdge).
+        const bool locked = WaitFor([&] { return !mount.MoveLockReason().empty(); }, 1000);
+        Check(locked, "and moves lock", mount.MoveLockReason());
         const bool tried = WaitFor([&] { return port.reopenCalls.load() >= 2; }, 6000);
         Check(tried, "reopens are tried while it is away", std::to_string(port.reopenCalls.load()));
         Check(mount.LinkLost() && mount.PortReopens() == 0, "none opens it, and the link stays lost");
