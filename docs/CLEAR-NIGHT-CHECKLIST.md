@@ -2976,3 +2976,48 @@ the bench already showed, so the night only has to confirm it. The plan is
     refused until you press Space or Esc, and works after. If Windows gave
     the adapter a different COM port, note it: the reopen tries only the
     old one. Send the log (`[NexStarMount]` and `[SAFETY]` lines).
+
+178. **A GoTo ends lifting the front-heavy tube**
+    (phase 219.3, added 2026-12-24, from the owner's balance check; on the
+    bench by `alt_approach` on the emulated 8SE, not yet at the scope).
+    GoTo a planet or a bright star between about 20 and 60 deg up. Pass:
+    after the hand control's slew the tube moves down a little and back up
+    (about 6 s, 360" each way), the log has `[GOTO] altitude approach
+    done: down 360" then up 360" ... ending upward; at altitude N the
+    tube's weight holds M% ...`, and the target is where it was before the
+    two moves. Then press PLANET LOCK: note the `[CAL] alt take-up push`
+    lines, if any (fewer pushes than on 2026-12-21 means the slack was
+    already taken up), and whether the first centring moves in altitude go
+    the right way at once. Once above 70 deg, the line should end `(weak
+    this high ...)`; above 85 deg it should say `not done`. If the tube
+    rocks or the target ends somewhere else, set `GoToAltApproach=off` in
+    rig.ini and send the log (`[GOTO]`, `[CAL]` and `[GUIDE]` lines).
+
+179. **COLLIMATE on the stock secondary screws: the baseline**
+    (added 2026-12-24 at the owner's request: "I won't swap the screws
+    until we prove [collimation] with the app works"; item 131 on this
+    rig, before Bob's Knobs). Same night set-up as item 131: a bright star
+    high up, cooled down, PLANET LOCK holding it. Name the screws A, B and
+    C clockwise from the top seen from the front, and write down which
+    stock screw is which. TOOLS > COLLIMATE..., START, then the three
+    learning eighths and the coach's rounds, NEXT after each. Pass, as in
+    item 131: the last `[COLLIMATE] measure:` offset is under 0.05 of the
+    radius within three rounds, a sharp planet afterwards looks at least as
+    good as before, and the focuser went back. Record the baseline: the
+    first and last offsets (size and direction) from the log, the ring's
+    size, how many rounds it took, and whether any screw was stiff or
+    jumped. Do not touch the screws after the last round. Send the log
+    and the notes; they are what item 180 compares against.
+
+180. **COLLIMATE again after Bob's Knobs: compared with the baseline**
+    (added 2026-12-24; only after item 179 passed). Swap the stock screws
+    for the knobs one at a time, each knob in and snug before the next
+    screw comes out, so the secondary does not shift more than it must. Then the same
+    star, set-up and screw names as item 179, and START. Pass: the first
+    `[COLLIMATE] measure:` offset says how far the swap moved the
+    secondary (compare it with item 179's last offset); LEARN AGAIN before
+    coaching, since the knobs turn differently from the screws; the coach
+    brings it under 0.05 of the radius within three rounds, as before; a
+    planet looks at least as sharp as after item 179. Note anything that
+    differed: the learning turns' size on screen, rounds needed, knobs
+    that slip. Send the log and notes beside item 179's.
