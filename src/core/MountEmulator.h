@@ -440,7 +440,11 @@ private:
                         // from one end to the other and no lower.
                         double alt = 0.0, az = 0.0, gAlt = 0.0, gAz = 0.0;
                         RADecToAltAzNow(m_raHours, m_decDeg, alt, az);
-                        RADecToAltAzNow(m_gotoRA, m_gotoDec, gAlt, gAz);
+                        // 2026-12-24: toward the waypoint while overshooting. It
+                        // stepped toward the target while arrival was judged at
+                        // the waypoint, so an overshooting GoTo never arrived
+                        // (locate-crossing failed so on every run).
+                        RADecToAltAzNow(aimRA, aimDec, gAlt, gAz);
                         const double dAz  = ShortestTurnDeg(az, gAz);
                         const double dAlt = gAlt - alt;
                         auto stepOf = [&](double d) {
