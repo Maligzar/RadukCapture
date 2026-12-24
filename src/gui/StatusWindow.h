@@ -143,7 +143,7 @@ public:
     // it (false: not scanned yet, or not a fixed drive). The telemetry
     // deck's disk tank reads the capture drive here.
     // 2026-12-23: every fixed drive as last scanned, for the OUTPUT tab's
-    // storage picture.
+    // storage picture and (2026-12-24) the deck's back row of drives.
     std::vector<DriveInfo> Drives() { return DrivesSnapshot(); }
 
     bool DriveSpace(char letter, unsigned long long& totalBytes, unsigned long long& freeBytes) {
@@ -151,10 +151,6 @@ public:
             if (d.letter == letter) { totalBytes = d.totalBytes; freeBytes = d.freeBytes; return true; }
         return false;
     }
-    // 2026-12-24: every fixed drive the last scan saw (the deck sets them
-    // back behind the CAPTURE tanks).
-    std::vector<DriveInfo> Drives() { return DrivesSnapshot(); }
-
     bool Create(HWND parent, int x, int y, int w, int h) {
         WNDCLASSEXW wc = {};
         wc.cbSize        = sizeof(wc);
