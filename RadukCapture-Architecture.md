@@ -13,6 +13,11 @@ what evidence, read [`docs/PHASE-STATUS.md`](docs/PHASE-STATUS.md) and the
 generated [`wiki/Feature-Status.md`](wiki/Feature-Status.md); for what comes
 next, [`docs/ROADMAP-Next.md`](docs/ROADMAP-Next.md). (Noted 2026-12-10.)
 
+**How the code evolves from here** (the capture engine's contract, the target
+module boundaries and the staged migration, including `RunApp`, which has
+grown to 18,686 lines of `main.cpp` since the figures below) is in
+[`docs/ARCHITECTURE-PLAN.md`](docs/ARCHITECTURE-PLAN.md). (Noted 2026-12-24.)
+
 This file describes how the application is built, what exists, and what is
 left to do. It was rewritten because its old build plan had stopped at about
 phase 50 and still described ASCOM as retired, RTSP streaming as planned, and
