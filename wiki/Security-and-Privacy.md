@@ -147,7 +147,7 @@ The token is never written to the log, because the assistant reads the log.
 - No real-world location ships. The site defaults to 0,0 and is set in
   `rig.ini`, which is gitignored, as are logs, captures and observation history.
 - The dashboard asks for a location rather than defaulting to one.
-- **One finding from the [2026-07-11 security review](https://github.com/Maligzar/RadukCapture/blob/master/docs/SECURITY_REVIEW_2026-07-11.md)
+- **One finding from the [2026-07-11 security review](https://github.com/RadukIRL/RadukCapture/blob/master/docs/SECURITY_REVIEW_2026-07-11.md)
   is still open**: §2, about what the git history holds. Read it before
   treating the repository as fully sanitised.
 

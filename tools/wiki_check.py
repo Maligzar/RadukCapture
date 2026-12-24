@@ -35,10 +35,10 @@ from urllib.parse import unquote
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 WIKI = os.path.join(ROOT, "wiki")
 IMAGES = os.path.join(WIKI, "images")
-REPO = "Maligzar/RadukCapture"
+REPO = "RadukIRL/RadukCapture"
 # The repository's earlier name; GitHub redirects it, the pages still use it in places.
 REPO_LINK_RE = re.compile(
-    r"https://github\.com/Maligzar/Raduk-?Capture/(blob|tree)/master/([^)\s#>`]+)(?:#L(\d+)(?:-L(\d+))?)?")
+    r"https://github\.com/(?:RadukIRL|Maligzar)/Raduk-?Capture/(blob|tree)/master/([^)\s#>`]+)(?:#L(\d+)(?:-L(\d+))?)?")
 LINK_RE = re.compile(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)")
 CMD_RE = re.compile(r'rc\.cmd\s*==\s*"([A-Za-z0-9_]+)"')
 
@@ -292,9 +292,9 @@ def pin_links(text, ref):
     """Links to a file on master, under either repository name, now name
     ref. Folder links (tree/master, such as the footer's "edit here") and
     links to the repository itself keep the current name and stay on master."""
-    text = re.sub(r"https://github\.com/Maligzar/Raduk-?Capture/blob/master/",
+    text = re.sub(r"https://github\.com/(?:RadukIRL|Maligzar)/Raduk-?Capture/blob/master/",
                   "https://github.com/%s/blob/%s/" % (REPO, ref), text)
-    return re.sub(r"https://github\.com/Maligzar/Raduk-Capture\b", "https://github.com/" + REPO, text)
+    return re.sub(r"https://github\.com/(?:RadukIRL|Maligzar)/Raduk-Capture\b", "https://github.com/" + REPO, text)
 
 
 def stamp_line(version, sha, pinned, today):
@@ -371,10 +371,10 @@ def self_test():
 
     root = os.path.dirname(os.path.abspath(__file__))
     me = os.path.basename(__file__)
-    pages = {"P": "[a](https://github.com/Maligzar/Raduk-Capture/blob/master/tools/%s#L3) "
-                  "[b](https://github.com/Maligzar/RadukCapture/blob/master/tools/nope.py) "
-                  "[d](https://github.com/Maligzar/RadukCapture/blob/master/tools/wiki%%5Fcheck.py) "
-                  "[c](https://github.com/Maligzar/RadukCapture/blob/master/tools/%s#L999999)" % (me, me)}
+    pages = {"P": "[a](https://github.com/RadukIRL/Raduk-Capture/blob/master/tools/%s#L3) "
+                  "[b](https://github.com/RadukIRL/RadukCapture/blob/master/tools/nope.py) "
+                  "[d](https://github.com/RadukIRL/RadukCapture/blob/master/tools/wiki%%5Fcheck.py) "
+                  "[c](https://github.com/RadukIRL/RadukCapture/blob/master/tools/%s#L999999)" % (me, me)}
     got = check_repo_links(pages, os.path.dirname(root))
     expect(len(got) == 2 and "nope.py" in got[0] and "past the end" in got[1], "repo links: %r" % got)
 
@@ -395,8 +395,8 @@ def self_test():
     page = screenshots_page(["goto.png", "stray.png"])
     expect("images/goto.png" in page and "stray" not in page and "No pictures" not in page, "screenshots page")
 
-    t = ("[a](https://github.com/Maligzar/Raduk-Capture/blob/master/src/x.h#L4) "
-         "[b](https://github.com/Maligzar/RadukCapture/tree/master/wiki)")
+    t = ("[a](https://github.com/RadukIRL/Raduk-Capture/blob/master/src/x.h#L4) "
+         "[b](https://github.com/RadukIRL/RadukCapture/tree/master/wiki)")
     pinned = pin_links(t, "abc123")
     expect("RadukCapture/blob/abc123/src/x.h#L4" in pinned and "RadukCapture/tree/master/wiki" in pinned
            and "Raduk-Capture" not in pinned, "pin links: %s" % pinned)

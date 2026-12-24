@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish wiki/*.md to the GitHub wiki for Maligzar/RadukCapture.
+# Publish wiki/*.md to the GitHub wiki for RadukIRL/RadukCapture.
 #
 # The GitHub wiki is a separate git repository (<repo>.wiki.git) with no
 # REST API, so publishing is a clone, copy, commit, push.
@@ -9,7 +9,7 @@
 #
 # Prerequisites:
 #   - The wiki must exist. If it does not, create one page once via the
-#     web UI: https://github.com/Maligzar/RadukCapture/wiki
+#     web UI: https://github.com/RadukIRL/RadukCapture/wiki
 #   - Push access to the wiki repo (git credentials or gh auth).
 #
 # Usage:
@@ -20,7 +20,7 @@ set -euo pipefail
 # Never wait on the keyboard: no terminal credential prompt, no pager.
 export GIT_TERMINAL_PROMPT=0
 
-REPO_SLUG="${WIKI_REPO:-Maligzar/RadukCapture}"
+REPO_SLUG="${WIKI_REPO:-RadukIRL/RadukCapture}"
 WIKI_URL="${WIKI_URL:-https://github.com/${REPO_SLUG}.wiki.git}"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRY_RUN=0

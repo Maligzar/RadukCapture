@@ -49,3 +49,26 @@ pull request's title or Phase History row names it.
 | 11 | No commit found. |
 | 13 | Merged: #308. |
 | 14 | Recorded 2026-12-10: the night is in `docs/sky_sessions.json`, and the RUNS pass (041110) is in `docs/sky_confirmations.jsonl`. 221706, 042948 and 052603 are not filed there: no single phase is clearly theirs. |
+
+## Item 5, 2026-12-24
+
+Built as phase 199.3, bench only (clear-night item 172), from the tail of
+report 20261205_202509 alone:
+
+- **The startup watchdog's false stop.** The NexStar watchdog was armed at
+  connect (20:23:28.203), but its heartbeat comes from the window's frame
+  loop, which first ran after the layout was set up at 20:23:42.97. It
+  fired at 20:23:36.401, 8,198 ms in, with nothing moving. On `master`
+  since debt S5 that fire would also have latched the move lock until
+  STOP. Now armed by the first heartbeat, as the ASCOM path's always was.
+- **The lost alignment, inferred.** At connect the app asked the hand
+  control once whether it was aligned and took anything else as "not
+  aligned", then pushed the site and clock, which phase 64 found can cost
+  a Celestron its alignment. 3.3.166 counted any reply but a clean 1 as
+  "not aligned", so a lost or out-of-step first reply after a Quick Align
+  made before launch would read exactly as that log does. 199.2 fixed the
+  poll but not the connect, where no answer still read as "not aligned".
+  Now: up to four tries, two "not aligned" answers needed, and no answer
+  leaves the hand control untouched. Not proven to be that night's cause:
+  the 3.3.166 log cannot tell a lost reply from a real loss.
+
