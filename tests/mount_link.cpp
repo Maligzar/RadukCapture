@@ -529,7 +529,10 @@ int main() {
             const bool clock = CountFrom(w, 0, isClock) > 0;
             char d[96];
             std::snprintf(d, sizeof d, "J x%d, W x%d, H x%d", CountFrom(w, 0, isJ), CountFrom(w, 0, isSite), CountFrom(w, 0, isClock));
-            Check(m6.IsAligned() == c.aligned && site == c.site, c.what, d);
+            // "Pushed" is seen by the clock ('H'): the site ('W') goes only
+            // when rig.ini or the mount knows one, which this bench does
+            // not. When nothing may be pushed, neither goes.
+            Check(m6.IsAligned() == c.aligned && (c.site ? clock : !site), c.what, d);
             if (!c.aligned && !c.site) {
                 Check(!clock, "  and the clock is left alone too", d);
                 Check(!m6.HandControlWarning().empty(), "  and the app says why", m6.HandControlWarning());
