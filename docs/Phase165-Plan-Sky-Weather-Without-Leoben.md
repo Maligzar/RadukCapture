@@ -22,7 +22,7 @@ This phase moves the astroweather into RadukCapture itself, so the imaging PC fe
 
   The port takes the site from `RigConfig` (`siteLatDeg`, `siteLonDeg`, `siteElevationM`) and the focal length from the imaging train (149.0). No site, rig or camera constant is copied in.
 
-## What Leoben does today, read from its source (2026-11-19, `maligzar/leoben` at `164566e`)
+## What Leoben does today, read from its source (2026-11-19, `RadukIRL/Leoben` at `164566e`)
 
 - **`/weather/current`** (`routers/anthem_astro.py`) returns `weather_live.get_current_weather_live()`. The values are:
   - one Open-Meteo `current` reading: cloud, humidity, wind, gust, temperature, dew point, sea-level pressure and visibility;
