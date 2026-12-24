@@ -1662,10 +1662,11 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
         }
     }
 
-    // Legacy text labels (keep for now — painted bars are primary display)
-    if (m_lblRecBuffer && bufferTotal > 0) {
+    // The memory buffer. 2026-12-23 (the owner): drawn in the storage
+    // picture under NOTES, not as a line under CAPTURE.
+    if (bufferTotal > 0) {
         uint64_t free = bufferUsed < bufferTotal ? bufferTotal - bufferUsed : 0;
-        swprintf(buf, 256, L"RAM: %llu/%llu slots  (%llu free)",
+        swprintf(buf, 256, L"%llu of %llu frame slots in use  (%llu free)",
                  bufferUsed, bufferTotal, free);
         // Phase 210.0: while it fills, how long until the safety stop.
         std::wstring line = buf;
@@ -1677,7 +1678,10 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
         } else {
             m_cacheWatch.Reset();
         }
-        SetWindowTextW(m_lblRecBuffer, line.c_str());
+        if (line != m_ramText || bufferUsed != m_ramUsed || bufferTotal != m_ramTotal || recording != m_ramRecording) {
+            m_ramText = line; m_ramUsed = bufferUsed; m_ramTotal = bufferTotal; m_ramRecording = recording;
+            if (m_storagePanel) InvalidateRect(m_storagePanel, nullptr, FALSE);
+        }
     }
 
     if (m_lblDiskSpace) {
@@ -2924,15 +2928,9 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_lblRecFrames = MakeValueLabel(L"", x, y, w, SH, ID_LBL_REC_FRAMES);
     TagControl(m_lblRecFrames, Section::Capture);
     y += SH + 2;
-    // Phase 99: the THIRD label of that family, and my own loose end.
-    // Phase 98 wired UpdateCaptureStatus and created two of the three
-    // labels it writes to, so its RAM line stayed a silent no-op under
-    // a null guard. During a capture the slots in hand against the
-    // slots there are is the number that says whether the write buffer
-    // is keeping up.
-    m_lblRecBuffer = MakeValueLabel(L"", x, y, w, SH, ID_LBL_REC_BUFFER);
-    TagControl(m_lblRecBuffer, Section::Capture);
-    y += SH + 3;
+    // Phase 99's RAM line (the frame slots in use against the slots there
+    // are) is drawn in the storage picture under NOTES since 2026-12-23.
+    y += 1;
     } // end Capture
 
     // ── STILL IMAGE (TIFF) ───────────────────────────────────────
@@ -3465,6 +3463,32 @@ void ControlPanel::DrawStoragePanel(const DRAWITEMSTRUCT* dis) {
         } else {
             UsbText(dc, fBody, Theme::Rgb::AMBER, p.noCapture, 4, y, W - 4, y + 18, one | DT_LEFT);
             y += 24;
+        }
+        // The memory buffer: frames held in RAM on their way to the drive,
+        // with the safety stop marked.
+        if (m_ramTotal > 0 && y + 44 < H) {
+            const double f = (double)m_ramUsed / (double)m_ramTotal;
+            const double stopF = (m_cacheStopPct > 0 && m_cacheStopPct < 100) ? m_cacheStopPct / 100.0 : 0.0;
+            UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "MEMORY BUFFER", 4, y, W / 2, y + 14, one | DT_LEFT);
+            char pctT[48];
+            snprintf(pctT, sizeof(pctT), "%.0f%% full%s", f * 100.0, m_ramRecording ? "" : "  (not recording)");
+            const COLORREF rc = f > 0.8 ? Theme::Rgb::RED : f > 0.5 ? Theme::Rgb::AMBER
+                              : m_ramRecording ? Theme::Rgb::GREEN : Theme::Rgb::TEXT_DIM;
+            UsbText(dc, fBold, rc, pctT, W / 2, y - 1, W - 4, y + 15, one | DT_RIGHT);
+            y += 17;
+            const int bx0 = 4, bx1 = W - 4, bh = 12;
+            UsbFill(dc, bx0, y, bx1, y + bh, Theme::Rgb::PANEL);
+            UsbFill(dc, bx0, y, bx0 + (int)std::lround((bx1 - bx0) * (std::min)(1.0, f)), y + bh, rc);
+            UsbFrame(dc, bx0, y, bx1, y + bh, Theme::Rgb::BORDER);
+            if (stopF > 0) {
+                const int xs = bx0 + (int)std::lround((bx1 - bx0) * stopF);
+                UsbFill(dc, xs - 1, y - 3, xs + 1, y + bh + 3, Theme::Rgb::RED);
+            }
+            y += bh + 3;
+            std::string ramLine = raduk::core::ToUtf8(m_ramText);
+            if (stopF > 0) ramLine += "   | safety stop at " + std::to_string(m_cacheStopPct) + "%";
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, ramLine, 4, y, W - 4, y + 17, one | DT_LEFT);
+            y += 22;
         }
         if (!p.others.empty() && y + 20 < H) {
             UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "OTHER DRIVES", 4, y, W - 2, y + 14, one | DT_LEFT);

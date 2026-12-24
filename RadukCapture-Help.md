@@ -813,6 +813,11 @@ is seen without opening anything.
   size times frame rate) can record into what is free.
 - **The plan**: its size and whether it fits, or how many of the runs would.
   With no limit set it says a run records until you stop it.
+- **Memory buffer**: the frames held in RAM on their way to the drive, as a
+  bar (green while recording, amber over half full, red over 80%), with the
+  **safety stop** (Settings, 95% unless changed) as a red tick, the slots in
+  use and free, and while it fills, how long until the stop. It was the RAM
+  line under CAPTURE until 2026-12-23.
 - **Other drives**: every other fixed drive, smaller, with what is free.
 
 Sizes are decimal (1 GB = 1,000,000,000 bytes). The drives are read every
@@ -2727,7 +2732,7 @@ A `_quality.txt` file is written alongside each SER with per-frame sharpness sco
 
 ### What protects a recording (phase 135)
 
-- **A recording stops before its memory cache overflows (phase 210.0).** Frames go from the camera into a cache in RAM (the write buffer, up to 4,096 frames and half the free memory), and from there to disk. When the disk cannot keep up the cache fills, and a full cache used to drop every new frame while the run went on. Now, when the cache reaches the **safety stop** (95% unless you change it in **Settings**, PREFS on the rail), the run stops taking frames and every frame already in the cache is written: the status line reads **FLUSHING** with the frames left and the time to go, the file closes whole with every frame counted, and the bar says "Recording stopped: the recording memory cache reached 95% because the disk could not keep up". Nothing is dropped, and nothing is stacked automatically, because the run ended early. The log has `[CAPTURE] Recording cache 95% full (...)` when it trips and `Stopped at the 95% recording cache safety stop` when the last frame is written, and the run's `_observation.txt` (and so `telemetry.db`) says `cache_stop_pct = 95`. While a run records, the RAM line under RECORD says how long until the stop at the rate the cache is filling, for example `stop at 95% in ~3:42`; it shows nothing while the disk keeps up.
+- **A recording stops before its memory cache overflows (phase 210.0).** Frames go from the camera into a cache in RAM (the write buffer, up to 4,096 frames and half the free memory), and from there to disk. When the disk cannot keep up the cache fills, and a full cache used to drop every new frame while the run went on. Now, when the cache reaches the **safety stop** (95% unless you change it in **Settings**, PREFS on the rail), the run stops taking frames and every frame already in the cache is written: the status line reads **FLUSHING** with the frames left and the time to go, the file closes whole with every frame counted, and the bar says "Recording stopped: the recording memory cache reached 95% because the disk could not keep up". Nothing is dropped, and nothing is stacked automatically, because the run ended early. The log has `[CAPTURE] Recording cache 95% full (...)` when it trips and `Stopped at the 95% recording cache safety stop` when the last frame is written, and the run's `_observation.txt` (and so `telemetry.db`) says `cache_stop_pct = 95`. While a run records, the MEMORY BUFFER bar in the STORAGE picture under NOTES (it was a RAM line under RECORD until 2026-12-23) says how long until the stop at the rate the cache is filling, for example `stop at 95% in ~3:42`; it shows nothing while the disk keeps up.
 - **A disk that fails or fills stops the run, and says so.**
   - A failed write ends the run with an error on screen: the frames still in memory are lost, so check the drive.
   - The free space is checked once a second. Below the floor (the larger of 256 MB and what is still waiting in memory), nothing more is accepted, and every frame already captured is still written.
@@ -4606,7 +4611,7 @@ are drawn rather than made of controls.
 - `panel.to_ser` **TO SER**: converts FITS recordings to SER. Press again to stop. More: CAPTURE
 - `panel.tiff_mode` **Data**: what TAKE TIFF writes, RAW (the frame as sent) or RGB (debayered). More: STILL IMAGE (TIFF)
 - `panel.take_tiff` **TAKE TIFF**: saves the next frame as a TIFF picture. Greyed out while a video records. More: STILL IMAGE (TIFF)
-- `panel.storage` **STORAGE**: the capture drive's free space as a bar with the CAPTURE plan laid on it (green fits, amber leaves under 100 GB, red does not fit), the recording time left at the current stream, and the other drives. More: STORAGE
+- `panel.storage` **STORAGE**: the capture drive's free space as a bar with the CAPTURE plan laid on it (green fits, amber leaves under 100 GB, red does not fit), the recording time left at the current stream, the memory buffer against its safety stop, and the other drives. More: STORAGE
 - `panel.limit_frames` **Frames**: stop the recording after a number of frames, set in the box. More: CAPTURE
 - `panel.limit_time` **Sec**: stop the recording after a number of seconds, set in the box. More: CAPTURE
 - `panel.gate_threshold` **MIN SEEING**: the seeing score a frame needs to be recorded, when GATE is on. More: CAPTURE

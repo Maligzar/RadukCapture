@@ -306,7 +306,7 @@ public:
     // tall, from core/UsbTelemetry.h BuildPicture. Cached, because a tab
     // switch rebuilds the controls. Call from the UI thread.
     static constexpr int kUsbLines = 18;
-    static constexpr int kStorageH = 250;   // the storage picture's height
+    static constexpr int kStorageH = 310;   // the storage picture's height
     void SetUsbPicture(const raduk::core::usb::UsbPicture& p) {
         if (m_usbHave && p == m_usbPic) return;   // most seconds nothing changes: no repaint
         m_usbPic = p;
@@ -898,6 +898,10 @@ private:
     raduk::core::storage::Picture m_storagePic;
     bool m_storageHave = false;
     void DrawStoragePanel(const DRAWITEMSTRUCT* dis);
+    // The memory buffer, drawn in the storage picture (was the RAM line under CAPTURE).
+    std::wstring m_ramText;
+    uint64_t m_ramUsed = 0, m_ramTotal = 0;
+    bool m_ramRecording = false;
     int m_usbPercent = 80;
 
     // ── Focuser controls ───────────────────────────────────────
@@ -983,7 +987,6 @@ private:
     HWND m_btnRecord       = nullptr;
     HWND m_lblRecStatus    = nullptr;
     HWND m_lblRecFrames    = nullptr;
-    HWND m_lblRecBuffer    = nullptr;
     HWND m_lblDiskSpace    = nullptr;
     HWND m_editOutputDir   = nullptr;
     HWND m_btnBrowseDir    = nullptr;
