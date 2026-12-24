@@ -1418,7 +1418,7 @@ pass checked each one against `master` (`8d21864`) and changed 25 of them,
 mostly items tagged new that are already built, planned or decided (11, 12, 15
 and 8, for example).
 
-**Counts:** 14 covered, 30 partial, 19 new candidates; 18 limited by this rig (RC2 partial since 219.0).
+**Counts:** 15 covered, 30 partial, 18 new candidates; 18 limited by this rig (RC2 partial since 219.0, RC1 covered since 219.1).
 
 ### The reference rig, and how its limits are recorded
 
@@ -1442,7 +1442,7 @@ same rows feed the wiki page Hardware Compatibility.
 | # | Review item | Match | Existing entry | Limited by this rig |
 |---|---|---|---|---|
 | 1 | Real-sky validation of planet lock, CHASE, LOCATE and autofocus | Partial | 208 (clear-night items 145, 146), 176, 211, 218, 198.5 (item 108), items 79 to 82. The code is on `master`; the sky checks are owed | Partly (AZ): some of the 2026-12-17 failures are mechanical; see 2 and 3 |
-| 2 | Azimuth lag during calibration, and a refused ALIGN shown on screen | New: **RC1** | Seen on 2026-12-17 ([results](Sky-Night-2026-12-17-results.md): "azimuth lags its motor"); 218 handles the altitude axis only | Yes (AZ): azimuth drag in the 8SE's gear train |
+| 2 | Azimuth lag during calibration, and a refused ALIGN shown on screen | Covered: **RC1**, built as **219.1** (2026-12-24) | Seen on 2026-12-17 ([results](Sky-Night-2026-12-17-results.md): "azimuth lags its motor"). A refused ALIGN already warns on the bar (`doAlign`). 219.1 names an azimuth-lag calibration failure as drag at the mount (clutch, cables, dew strap, balance), says on a repeat that a retry will not fix it, and warns when a passing calibration saw azimuth lag (`AzLagWarning.h`, `GuideCalibration::azLagSec`); clear-night item 176 | Yes (AZ): azimuth drag in the 8SE's gear train; the fix is mechanical |
 | 3 | Altitude anti-windup and gear preload | Partial: **RC2**, software half built as **219.0** (2026-12-24) | Builds on 218.0 (altitude catch-up and the calibration preload) and `LockAltSlackTakeUpAs`. 219.0 gives a centring left centred the fast band LOCKED has, the gear train's windup brake (`AltFastBandOn`; the 2026-12-19 20:15 runaway); clear-night item 175. Preload is the owner's, at the mount | Yes (AZ): altitude gear slack. Preload is a mechanical fix, not code |
 | 4 | Hardware recovery hardening: camera, mount, EAF | Partial | 46 (`[HW]`), `ICamera::Reconnect` (3.3.25), 157.0e (EAF reopen), #354 (a lost NexStar link locks moves), 157's fault table. Left: the mount gets no automatic reconnect | Partly (EAF): no position across a power loss |
 | 5 | A reproducible session record: settings, target, pointing, quality, focus, processing | Partial | 48 (observation record), 143, 196 (`telemetry.db`), 203 (SER records), 185.1b and 188.1b (detail and seeing in the record). Processing settings follow 183 | No |

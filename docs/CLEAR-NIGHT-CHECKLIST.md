@@ -2944,3 +2944,19 @@ the bench already showed, so the night only has to confirm it. The plan is
     worse` abandon. If the tube stalls anyway, the swing it makes should be
     a few tens of arcseconds, not the night's 300 px snap. Send the log
     (`[GUIDE]` lines).
+
+176. **An azimuth that lags its motor is named on screen** (phase 219.1,
+    added 2026-12-24, from the three failed calibrations of 2026-12-17; on
+    the bench by `tracking_az_lag`, not yet at the scope). Nothing extra
+    to do: watch the notification bar whenever a lock calibrates. Pass:
+    if a calibration fails on `the azimuth axis kept moving long after the
+    motor stopped`, the bar names the azimuth clutch, a cable or dew strap
+    at the base, and balance (not just "press PLANET LOCK to try again"),
+    and a second such failure the same night says `again (2 times
+    tonight)` and that a retry will not fix it; if a calibration passes
+    with `[CAL] az: the planet kept moving N s ... (lag)` in the log, the
+    bar says `Calibrated, but the azimuth axis kept moving N s`. Either
+    way the log has an `[AZLAG]` line with the same words. If you then
+    free the base (tighten the clutch, move a cable) and the next
+    calibration passes with no `[AZLAG]` line, note that too. Send the log
+    (`[CAL]`, `[ACQ]` and `[AZLAG]` lines).

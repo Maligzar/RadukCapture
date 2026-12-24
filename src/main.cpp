@@ -111,6 +111,7 @@
 #include "core/RoiFollower.h"
 #include "core/RelockPolicy.h"
 #include "core/AltCatchup.h"        // phase 218.0: SearchWiden
+#include "core/AzLagWarning.h"      // phase 219.1
 #include "core/SkyRates.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
 #include "core/SlewFrame.h"      // phase 217.0: the frame after a slew to a planet
@@ -8151,19 +8152,36 @@ static int RunApp(bool useEmulator) {
         tracker.SetAltPreloadMs((int)iniF("LockAltPreloadMs", 1500.0f));
         tracker.SetZenithLockoutDeg(iniF("LockZenithLockoutDeg", 87.0f));
     }
+    static raduk::core::AzLagTally azLagTally;   // phase 219.1
     tracker.SetCalibrationCallback([&](bool ok, const std::string& msg) {
         ++skyCalSeq; skyCalOk = ok; skyCalMsg = msg;
         if (ok) {
             Log("[ACQ] Calibration OK: %s — Stage 2: CENTERING\n", msg.c_str());
             slog.Mount("Calibration OK: %s", msg.c_str());
+            // Phase 219.1: an azimuth axis that dragged, said on screen.
+            const float azLag = tracker.Calibration().azLagSec;
+            if (raduk::core::AzLagWorthWarning(azLag)) {
+                const std::string say = raduk::core::AzLagPassText(azLag);
+                Log("[AZLAG] %s\n", say.c_str());
+                notifBar.NotifyWarn(raduk::core::ToWide(say));
+            }
         } else {
             Log("[ACQ] Calibration FAILED: %s — back to SEARCHING\n", msg.c_str());
             slog.Mount("Calibration failed: %s", msg.c_str());
-            // It used to say "mount stopped", which was never what
-            // happened: the axes go back to the hand control's tracking.
-            notifBar.NotifyWarn(L"Calibration failed: " + raduk::core::ToWide(msg) +
-                                L". Tracking handed back to the mount - "
-                                L"press PLANET LOCK to try again.");
+            if (raduk::core::IsAzLagFailure(msg)) {
+                // Phase 219.1: a fault of the mount, and a retry fails the same way.
+                const int nth = azLagTally.OnFailure(std::chrono::duration<double>(
+                    std::chrono::steady_clock::now().time_since_epoch()).count());
+                const std::string say = raduk::core::AzLagFailText(nth);
+                Log("[AZLAG] failure %d tonight: %s\n", nth, say.c_str());
+                notifBar.NotifyWarn(raduk::core::ToWide(say));
+            } else {
+                // It used to say "mount stopped", which was never what
+                // happened: the axes go back to the hand control's tracking.
+                notifBar.NotifyWarn(L"Calibration failed: " + raduk::core::ToWide(msg) +
+                                    L". Tracking handed back to the mount - "
+                                    L"press PLANET LOCK to try again.");
+            }
         }
     });
     tracker.SetAbortCallback([&](const std::string& msg) {
