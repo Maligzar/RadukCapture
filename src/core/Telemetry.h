@@ -436,6 +436,45 @@ inline std::string& RigRef() { static std::string rig = "sky"; return rig; }
 inline long long SessionId() { return SessionIdRef(); }
 inline const std::string& Rig() { return RigRef(); }
 
+// Phase 205.0b: what the app is doing right now, for rows written by core
+// code that does not know it (the lock does not know the target's name or
+// the seeing). main.cpp sets each part as it learns it; a row builder
+// takes a copy. The seeing is the normalised score of the last analysed
+// frame, and counts only while it is fresh (kSeeingFreshMs), so a sample
+// taken after analysis stopped is not stamped with an old value.
+struct Context {
+    std::string target;
+    double seeing = NAN;          // SeeingMonitor::Normalised, 0..10
+    long long seeingUtcMs = 0;
+    double exposureMs = NAN;
+    double gain = NAN;
+};
+inline constexpr long long kSeeingFreshMs = 10000;
+inline std::mutex& ContextMutex() { static std::mutex m; return m; }
+inline Context& ContextRef() { static Context c; return c; }
+inline void SetContextTarget(const std::string& target) {
+    std::lock_guard<std::mutex> lk(ContextMutex());
+    ContextRef().target = target;
+}
+inline void SetContextSeeing(double seeing, long long tUtcMs) {
+    std::lock_guard<std::mutex> lk(ContextMutex());
+    ContextRef().seeing = seeing;
+    ContextRef().seeingUtcMs = tUtcMs;
+}
+inline void SetContextCamera(double exposureMs, double gain) {
+    std::lock_guard<std::mutex> lk(ContextMutex());
+    ContextRef().exposureMs = exposureMs;
+    ContextRef().gain = gain;
+}
+// The context as of nowUtcMs: a stale seeing reads as NAN.
+inline Context ContextAt(long long nowUtcMs) {
+    std::lock_guard<std::mutex> lk(ContextMutex());
+    Context c = ContextRef();
+    if (!(c.seeingUtcMs > 0 && nowUtcMs >= c.seeingUtcMs && nowUtcMs - c.seeingUtcMs <= kSeeingFreshMs))
+        c.seeing = NAN;
+    return c;
+}
+
 // ── Builders ────────────────────────────────────────────────
 
 inline Record SessionStart(long long startUtcMs, const std::string& version, const std::string& rig) {

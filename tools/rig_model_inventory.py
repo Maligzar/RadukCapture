@@ -31,6 +31,20 @@ EXPORTS = {
     "eaf_move": "SELECT session_id, t_utc_ms, commanded, reached, backlash, duration_ms, from_pos, leg, result FROM eaf_move",
     "align_point": "SELECT * FROM align_point",
 }
+
+# The columns each term of the model leans on, and how full they are: a
+# column that stays empty here is telemetry to fix, not data to fit.
+COVERAGE = [
+    ("focus_sweep", "focuser_temp_c"), ("focus_sweep", "alt_deg"), ("focus_sweep", "seeing"),
+    ("track_sample", "alt_deg"), ("track_sample", "az_deg"), ("track_sample", "err_arcsec"),
+    ("lock_event", "target"), ("lock_event", "reason"),
+    ("align_point", "target"), ("align_point", "outcome"), ("align_point", "sep_arcmin"),
+    ("run", "target"), ("run", "exposure_ms"), ("run", "focuser_temp_c"), ("run", "alt_deg"),
+    ("seeing", "forecast_7timer"), ("seeing", "jet200_kmh"),
+    ("frame", "t_utc_ms"),
+]
+# 205.0b: what was true beside the lock's samples, as env_sample quantities.
+LOCK_CONTEXT = ("lock_seeing", "lock_exposure_ms", "lock_gain", "lock_app_driving")
 SITE_KEYS = ("site_lat", "site_lon", "lat_deg", "lon_deg", "latitude", "longitude")
 
 
@@ -105,6 +119,28 @@ def main():
         by[(night(t), k)] += 1
     for k in sorted(by):
         print("  ", k[0], k[1], by[k])
+
+    print("\n== coverage of the columns the model needs (filled / rows)")
+    for t, c in COVERAGE:
+        if t not in tables:
+            print("  %-14s %-16s (no such table in this schema)" % (t, c))
+            continue
+        cols = [r[1] for r in con.execute("PRAGMA table_info(%s)" % t)]
+        if c not in cols:
+            print("  %-14s %-16s (no such column)" % (t, c))
+            continue
+        n, filled = con.execute("SELECT COUNT(*), COUNT(NULLIF(%s, '')) FROM %s" % (c, t)).fetchone()
+        print("  %-14s %-16s %9d / %-9d %s" % (t, c, filled, n, ("%d%%" % (100 * filled // n)) if n else "-"))
+    if "env_sample" in tables:
+        print("  lock context (env_sample, 205.0b), rows and nights:")
+        for q in LOCK_CONTEXT:
+            ts = [r[0] for r in con.execute("SELECT t_utc_ms FROM env_sample WHERE quantity = ?", (q,))]
+            print("    %-18s %8d  nights=%d" % (q, len(ts), len({night(t) for t in ts if t})))
+    # Whole degrees only is a sensor limit, not a gap; say it so nobody fits a slope to it unawares.
+    if "temperature" in tables:
+        r = con.execute("SELECT COUNT(*), SUM(celsius = ROUND(celsius)) FROM temperature WHERE sensor = 'focuser'").fetchone()
+        if r[0]:
+            print("  focuser temperature: %d of %d readings are whole degrees" % (r[1] or 0, r[0]))
 
     os.makedirs(a.out, exist_ok=True)
     print("\n== export to", os.path.abspath(a.out))

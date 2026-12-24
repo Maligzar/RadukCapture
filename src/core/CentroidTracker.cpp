@@ -14,9 +14,11 @@
 namespace raduk::core {
 
 // Phase 196.1: a lock event into the telemetry database (a no-op unless
-// the app installed the store; never for the emulator).
+// the app installed the store; never for the emulator). Phase 205.0b: with
+// the target the app says it is on (telemetry::Context); it was always empty.
 static void TelLock(const char* kind, const std::string& reason = std::string()) {
-    telemetry::Emit(telemetry::LockEventRow(kind, reason, std::string(), telemetry::UtcMsNow(),
+    const long long t = telemetry::UtcMsNow();
+    telemetry::Emit(telemetry::LockEventRow(kind, reason, telemetry::ContextAt(t).target, t,
                                             telemetry::SessionId()));
 }
 
@@ -1304,13 +1306,21 @@ void CentroidTracker::Run() {
         // Phase 196.1: the lock's error once a second, into telemetry.
         {
             static telemetry::Every every(1000);
+            static telemetry::LockContextSampler ctxSampler;   // phase 205.0b
             const long long nowMs = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
                 now.time_since_epoch()).count();
-            if (every.Due(nowMs))
+            if (every.Due(nowMs)) {
+                const long long tUtc = telemetry::UtcMsNow();
                 telemetry::Emit(telemetry::TrackSampleRow(
                     stage == AcquisitionStage::Locked ? "locked" : "centering", s.avgX, s.avgY, dxPx, dyPx,
                     cal.arcsecPerPx, havePointing ? lastAltDeg : NAN, havePointing ? lastAzDeg : NAN,
-                    telemetry::UtcMsNow(), telemetry::SessionId()));
+                    tUtc, telemetry::SessionId()));
+                // Phase 205.0b: the seeing, exposure, gain and who drives the
+                // axes beside it (env_sample, same time), for the rig model.
+                for (auto& r : ctxSampler.Take(telemetry::ContextAt(tUtc), m_appDriving.load() ? 1 : 0,
+                                               tUtc, telemetry::SessionId()))
+                    telemetry::Emit(std::move(r));
+            }
         }
 
         // 2026-11-07: centring on a bad calibration pushed the planet
