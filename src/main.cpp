@@ -17248,6 +17248,11 @@ static int RunApp(bool useEmulator) {
                 }
                 statusWindow.Update(sd);
                 deck.SetStatus(sd);   // phase 212.0
+                {   // 2026-12-23: the capture drive's size and free space, for the deck's disk tank
+                    unsigned long long total = 0, freeB = 0;
+                    if (capDrive && statusWindow.DriveSpace(capDrive, total, freeB)) deck.SetCaptureDrive(capDrive, total, freeB);
+                    else deck.SetCaptureDrive(0, 0, 0);
+                }
 
                 // Every tick, not only while a panel is up:
                 // CurrentTargetName tells a GoTo from a profile pick by

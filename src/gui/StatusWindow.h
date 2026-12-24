@@ -139,6 +139,15 @@ public:
         unsigned long long freeBytes  = 0;
     };
 
+    // 2026-12-23: one drive's size and what is free, as the last scan saw
+    // it (false: not scanned yet, or not a fixed drive). The telemetry
+    // deck's disk tank reads the capture drive here.
+    bool DriveSpace(char letter, unsigned long long& totalBytes, unsigned long long& freeBytes) {
+        for (const DriveInfo& d : DrivesSnapshot())
+            if (d.letter == letter) { totalBytes = d.totalBytes; freeBytes = d.freeBytes; return true; }
+        return false;
+    }
+
     bool Create(HWND parent, int x, int y, int w, int h) {
         WNDCLASSEXW wc = {};
         wc.cbSize        = sizeof(wc);
