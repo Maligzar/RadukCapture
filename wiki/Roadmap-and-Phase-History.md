@@ -164,6 +164,37 @@ Release 3.4's acceptance, item by item, and what is left before it is cut: [docs
 > partially-wired feature waiting to surprise you, with one exception noted
 > below.
 
+### Review candidates (2026-12-23)
+
+The owner's platform review of 2026-12-23 was aligned with the roadmap in
+[`ROADMAP-Next.md`](https://github.com/Maligzar/RadukCapture/blob/master/docs/ROADMAP-Next.md#platform-review-2026-12-23): 43 of its 63 items point at a phase that already
+carries the work, and these 20 had no home. They are candidates, not queued
+work, and not all will be built. The last column says whether the reference
+rig limits the idea (see [Hardware Compatibility](Hardware-Compatibility#what-this-rig-limits)).
+
+| Candidate | Review item | Idea | Limited by this rig |
+|---|---|---|---|
+| RC1 | 2 | Azimuth lag during calibration, and a refused ALIGN shown on screen | Alt-az |
+| RC2 | 3 | Altitude anti-windup in the guide law (gear preload is mechanical) | Alt-az |
+| RC3 | 18 | Raw frame, live stack and final image side by side | - |
+| RC4 | 19 | Comparison against a labeled reference image | - |
+| RC5 | 23 | Native multi-video derotation (WinJUPOS does it today) | - |
+| RC6 | 29 | Presenter controls for an audience session | - |
+| RC7 | 31 | A public image refreshed every 10 to 30 seconds | - |
+| RC8 | 32 | Tonight's gallery with a QR take-home page | - |
+| RC9 | 34 | Telescope Tour Mode | - |
+| RC10 | 35 | Presenter script at three levels | - |
+| RC11 | 36 | Visitors submit questions | - |
+| RC12 | 37 | Visitor achievements (low value for one operator) | - |
+| RC13 | 42 | Moving-object detection against registered star fields | Small field |
+| RC14 | 43 | Astrometry: WCS centroids, mid-exposure UTC, residuals | Small field, alt-az |
+| RC15 | 44 | MPC-format export (needs RC14 and an observatory code) | As RC14 |
+| RC16 | 45 | Orbit visualizer with a time slider | - |
+| RC17 | 50 | Meridian flip, recorded for an equatorial mount | Alt-az: not applicable |
+| RC18 | 54 | Native deep-sky processing | Alt-az, uncooled |
+| RC19 | 62 | Plugin architecture | - |
+| RC20 | 63 | Optional community gallery (low value for one operator) | - |
+
 ### Tier 5 — competitive position
 
 Added 2026-10-19, out of the product comparison written up in
