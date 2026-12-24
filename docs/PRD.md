@@ -1,7 +1,8 @@
 # RadukCapture: master product requirements
 
-Written 2026-12-24 against `master` `3d49c51`. Deliverable 1 of the four the
-owner asked for on 2026-12-23:
+Written 2026-12-24 against `master` `3d49c51`; the owner answered its eight
+open decisions the same day ([section 15](#15-decisions-taken-by-the-owner)).
+Deliverable 1 of the four the owner asked for on 2026-12-23:
 
 > "Master Product Requirements Document (PRD): Exactly what RadukCapture
 > should become, including all three imaging disciplines and the public
@@ -104,8 +105,8 @@ requirement below that conflicts with one of them is wrong, not the rule.
 change.** It adds the NEO Observatory, Deep Sky and the Public Observatory as
 named pillars with their own requirements. It does not change the order:
 planetary capture remains the first purpose, and deep sky stays after
-release 4.0 (owner, 2026-11-13). Where the Public Observatory lands in the
-release order is open decision **OD-1** (section 15).
+release 4.0 (owner, 2026-11-13). The Public Observatory gets its own
+milestone after release 3.5 and before 4.0 (**OD-1**, decided 2026-12-24).
 
 ## 3. Users and situations
 
@@ -128,10 +129,10 @@ The UI spec lays these out; this section fixes what each one *is*.
 | **NEO Observatory** | The discipline mode for fast and near-Earth targets: what is up and observable, acquire, follow, record, measure | Operator | The Passes tab (116 to 118), Horizons targets (121), image-only tracking (122), NEOs and satellites on the sky map (128, 130, 131), flights overhead (204) |
 | **Deep Sky** | The discipline mode for long-integration targets: frame, focus on stars, sequence, calibrate, integrate | Operator | Outlined only (150); RUN DARKS (173), plate solving (47b, 110, 209) |
 | **Public Observatory** | The audience mode laid over any discipline: an **audience wall** (large screens), a **presenter strip** inside Operator Studio, and **guest viewers** on phones and tablets | Visitors; the presenter strip is the operator's | The share view and its caption (89, 104), Dash on the LAN (166, 154.0a) |
-| **Dash** | Secondary mirror for an iPhone or iPad, and the automated-test surface | Operator | Dash, under D5 |
+| **Dash**, to be renamed **Browser** (Browser mode) | Secondary mirror for an iPhone or iPad, and the automated-test surface. It stays the operator's; guest viewers are a separate read-only role beside it (OD-4) | Operator | Dash, under D5; the rename is backlog item B5 in the roadmap |
 
 **A discipline is a mode of Operator Studio, not a separate program**
-*(proposed)*. Switching discipline changes the tools, defaults and dock
+(OD-2, decided 2026-12-24). Switching discipline changes the tools, defaults and dock
 contents; the capture engine, devices, sky model and records stay the same.
 Public Observatory is orthogonal: it can be on during any discipline.
 
@@ -155,7 +156,9 @@ limited in the way the table says, and the product must state that limit to
 the operator. `Needs: <hardware>` means the requirement is a **gated goal**:
 specified now, built to fit, and not promised until that hardware is on the
 rig. When hardware changes, the roadmap's rule applies: add a column, do not
-edit the old one.
+edit the old one. No hardware is added for this PRD's sake: the owner holds
+hardware additions until a need arises (OD-7), so the gated goals stay
+specified and unpromised until then.
 
 ## 6. Requirements: foundation (all pillars)
 
@@ -220,7 +223,7 @@ checked against the eye.
 
 ## 9. Requirements: NEO Observatory
 
-Scope *(proposed, OD-3)*: everything that moves against the stars fast
+Scope (OD-3, decided 2026-12-24): everything that moves against the stars fast
 enough to need its own prediction: near-Earth asteroids and comets from JPL,
 satellites and rocket bodies from CelesTrak, and aircraft awareness so a
 plane in frame is known.
@@ -234,7 +237,7 @@ plane in frame is known.
 | NE-5 | Aircraft overhead named, and a plane in frame flagged on the record | P1 | Exists (204) | — |
 | NE-6 | Moving-object detection against the registered star field (R42) | P2 | New (RC13) | SF |
 | NE-7 | Astrometry: WCS centroids, mid-exposure UTC, residuals (R43) | P2 | New (RC14) | SF, AZ |
-| NE-8 | MPC-format export, once the astrometry and an observatory code exist (R44) | P2 | New (RC15) | inherits NE-7 |
+| NE-8 | MPC-format export, once the astrometry and an observatory code exist (R44) | P2 | New (RC15); the observatory code waits for NE-7 (OD-6) | inherits NE-7 |
 | NE-9 | Orbit view with a time slider, usable on the audience wall (R45) | P2 | New (RC16) | — |
 | NE-10 | Element sets kept current through OMM, so new objects stay trackable | P0 | Partial (136 written) | — |
 
@@ -334,7 +337,7 @@ the patio. It adds three things and changes nothing about the capture:
 | PO-6 | Object explanation at child, beginner and enthusiast level, from the object knowledge already in the app (R28, R35) | P0 | Partial (92, 214); levels New (RC10) | — |
 | PO-7 | Guest viewers: a read-only page served on the LAN, joined by QR code, showing the wall's image and explanation at the guest's chosen level; a guest cannot stop or command anything (R30) | P0 | Partial (Dash, 154.0a); guest role New | — |
 | PO-8 | A public image refreshed every 10 to 30 seconds, decoupled from acquisition, for the guest viewers and any second wall (R31) | P1 | New (RC7) | — |
-| PO-9 | Tonight's gallery: stills the presenter saves, with target, time and gear, saved to a guest's phone over the LAN (R32) | P1 | New (RC8); take-home route is OD-5 | — |
+| PO-9 | Tonight's gallery: stills the presenter saves, with target, time and gear, saved to a guest's phone over the LAN (R32) | P1 | New (RC8); the take-home route is deferred (OD-5) | — |
 | PO-10 | Presenter actions in Operator Studio: next stop, hold the wall, choose the explanation level, show a still, show the map, answer a question, blank the wall (R29) | P0 | New (RC6) | — |
 | PO-11 | Tour mode: the tour order, and per stop announce, map, slew (operator-confirmed), explain, live, save (R33, R34) | P1 | Partial (163, 213, 182); tour New (RC9) | — |
 | PO-12 | Motion warning: the wall and the presenter strip announce before the mount moves, and say it is moving, for people near the telescope *(proposed)* | P0 | New | AZ (a fork mount swings near people) |
@@ -398,24 +401,29 @@ where marked)*.
 | Release 3.4 | The foundation is reliable (FD-1, FD-2) | Current |
 | Release 3.5 | Planetary excellence (PL-2, PL-3, PL-5 on the sky) | Current |
 | Release 3.6, 3.7 | Hardware breadth (FD-9) and science (PL-11, FD-4) | Current |
-| **Public Observatory 1** *(proposed, OD-1)* | PO-1 to PO-3, PO-6, PO-7, PO-10, PO-12, PO-14, PO-17: a public night run honestly, from the wall and phones | Planetary; nothing gated by hardware |
+| **Public Observatory 1** (OD-1: after 3.5, before 4.0) | PO-1 to PO-3, PO-6, PO-7, PO-10, PO-12, PO-14, PO-17: a public night run honestly, from the wall and phones | Planetary; nothing gated by hardware |
 | Release 4.0 | The platform (153, 154), the operator shell (OS-1), the target model (FD-5) | — |
 | NEO Observatory | NE-1, NE-2 complete; detection and astrometry as the rig allows | Mostly built today |
 | Deep Sky A | DS-1 to DS-8 on the reference rig | After 4.0 |
 | Deep Sky B | DS-10 to DS-13 | Each on its hardware gate |
 
-## 15. Open decisions for the owner
+## 15. Decisions taken by the owner
 
-| # | Decision | This document's suggestion |
+Raised as open decisions when this PRD was drafted, and answered by the owner
+on 2026-12-24: "1 yes, 2 yes, 3 yes, 4 yes and rename Dash to Browser for
+Browser mode. 5 delay this one... we are nowhere close. 6 yes wait, 7 hold on
+hardware adds until I have a need, 8 second presenter later".
+
+| # | Decision | Answer |
 |---|---|---|
-| OD-1 | **Where Public Observatory 1 lands in the release order.** It needs no new hardware and builds mostly on planetary. | Its own milestone after release 3.5, ahead of 4.0, so it is designed in while the planetary UI is still being shaped (207.1) |
-| OD-2 | **Is a discipline a mode of one window (OS-1), or its own window set?** | A mode of Operator Studio; the architecture plan should confirm the cost |
-| OD-3 | **Does the NEO Observatory include satellites, rocket bodies and aircraft**, or only asteroids and comets? | Include them: they are bright targets you already rank first (D2) |
-| OD-4 | **Does the guest viewer replace Dash on the LAN, or sit beside it?** | Beside it: Dash stays the operator's mirror; guests get a separate read-only role |
-| OD-5 | **How a guest takes images home.** Saved to the phone on the LAN only, or also published to a public page (an outward publish each night) | LAN only by default; a public page only if you choose it per night |
-| OD-6 | **An MPC observatory code**, needed before NE-8 means anything | Decide when NE-7 exists |
-| OD-7 | **Which hardware comes first, if any:** an equatorial mount, a cooled camera, a guide camera | Nothing is required for this PRD; the gate columns show what each would lift |
-| OD-8 | **Whether the presenter can be a second person** (a helper on a tablet with presenter rights, not operator rights) | Allow it later through FD-10's presenter role; start with the operator as presenter |
+| OD-1 | Where Public Observatory 1 lands in the release order | Its own milestone after release 3.5 and before 4.0 |
+| OD-2 | A discipline as a mode of one window (OS-1), or its own window set | A mode of Operator Studio. The architecture plan sets the cost |
+| OD-3 | Whether the NEO Observatory includes satellites, rocket bodies and aircraft | Yes, all of them |
+| OD-4 | Whether the guest viewer replaces Dash on the LAN, or sits beside it | Beside it. Dash is renamed **Browser**, for Browser mode (roadmap backlog B5) |
+| OD-5 | How a guest takes images home: on the LAN only, or also a public page | **Deferred**: "we are nowhere close". PO-9's route is decided when the gallery is planned |
+| OD-6 | An MPC observatory code, needed before NE-8 means anything | Wait until RadukCapture measures positions (NE-7) |
+| OD-7 | Which hardware comes first, if any | None until there is a need; the gates in section 5 stay as they are |
+| OD-8 | Whether the presenter can be a second person on a tablet | Later; the operator is the presenter for now |
 
 ## 16. Glossary
 

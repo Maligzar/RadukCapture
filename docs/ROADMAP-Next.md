@@ -97,8 +97,9 @@ RadukCapture becomes: planetary imaging, the NEO Observatory and deep sky as
 three disciplines inside one Operator Studio, and the Public Observatory as a
 fourth pillar designed in from the start (the owner, 2026-12-23). It queues
 nothing: its requirements marked New, like the candidates above, become work
-only with a row in [Next, in order](#next-in-order). Its open decisions
-(OD-1 to OD-8) are the owner's.
+only with a row in [Next, in order](#next-in-order). The owner answered its
+eight open decisions on 2026-12-24 (its section 15), adding the Dash rename,
+B5 below.
 
 ---
 
@@ -3015,6 +3016,19 @@ pass. A readiness line that warns when the clock is more than about 2 s
 from a time server. Size S. **Promoted 2026-11-11 into 141.1**: a
 mutual-event light curve is a timing measurement, so the clock is no
 longer category 6.
+
+#### B5 · Dash renamed Browser, for Browser mode
+
+Raised 2026-12-24 by the owner, answering the PRD's decision OD-4: "rename
+Dash to Browser for Browser mode". Dash keeps its role (the operator's
+secondary mirror on an iPhone or iPad, and the automated-test surface; the
+app first, Dash second), and the Public Observatory's guest viewers sit
+beside it as a separate read-only role. The rename reaches the app's
+labels and messages, the served page's title, `docs/TESTING.md` and
+`tests/web`, the README, the Help and the wiki. Code identifiers and file
+names can follow in the same change or later; the user-facing name comes
+first. Size S. Not queued until it has a row in
+[Next, in order](#next-in-order).
 
 ### Unstarted features, not yet scheduled
 
