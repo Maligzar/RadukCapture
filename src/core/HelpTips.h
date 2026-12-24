@@ -137,6 +137,7 @@ inline constexpr Tip kTips[] = {
     {"panel.runs_count", "RUNS: how many runs RUN records. Each run is as long as the Frames or Sec limit above.", "CAPTURE"},
     {"panel.runs_go", "RUN: records the runs, one after another, on what is in the frame now with the focus and exposure it has. No GoTo or lock needed. Press again to stop.", "CAPTURE"},
     {"panel.solve_sync", "POINT SOLVE, SYNC: takes one long frame on the full sensor, puts your settings back, plate-solves it with ASTAP, syncs the mount and adds a point to the pointing model.", "TELESCOPE"},
+    {"panel.storage", "STORAGE: the capture drive's free space as a bar with the CAPTURE plan laid on it (green fits, amber leaves under 100 GB, red does not fit), the recording time left at the current stream, the memory buffer against its safety stop, and the other drives.", "STORAGE"},
     {"panel.tab_camera", "CAMERA tab: the image display, camera settings and capture format.", "Control Panel Sections"},
     {"panel.tab_dew", "DEW tab: the Smart DewHeater Controller 2x: the dew ring against the dew point, each heater's mode and power, the 12 V output.", "DEW HEATER"},
     {"panel.tab_focus", "FOCUS tab: the focuser, autofocus and the dispersion readout.", "Control Panel Sections"},

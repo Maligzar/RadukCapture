@@ -167,6 +167,10 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
                 self->DrawDewPanel(dis);
                 return TRUE;
             }
+            if (dis->hwndItem && dis->hwndItem == self->m_storagePanel) {
+                self->DrawStoragePanel(dis);
+                return TRUE;
+            }
 
             // ── Section header owner-draw ──────────────────────
             if (self->m_sectionHeaders.count(dis->hwndItem)) {
@@ -790,6 +794,7 @@ bool ControlPanel::Create(HWND mainHwnd,
             {ID_DEW_POWER_1, "panel.dew_power"}, {ID_DEW_POWER_2, "panel.dew_power"},
             {ID_DEW_AGGR_1, "panel.dew_auto_level"}, {ID_DEW_AGGR_2, "panel.dew_auto_level"},
             {ID_DEW_12V, "panel.dew_12v"},
+            {ID_STORAGE_PANEL, "panel.storage"},
         };
         m_tips.Create(m_panelHwnd, GetPrivateProfileIntA("Rig", "Tooltips", 1,
                           raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
@@ -845,9 +850,18 @@ void ControlPanel::OnMainWindowMoved() { SnapToMainWindow(); }
 
 bool ControlPanel::ScrollToUsb() {
     ShowSection(Section::Usb);
-    if (!m_panelHwnd || !m_usbPanel) return false;
+    return ScrollToChild(m_usbPanel);
+}
+
+bool ControlPanel::ScrollToStorage() {
+    ShowSection(Section::Notes);
+    return ScrollToChild(m_storagePanel);
+}
+
+bool ControlPanel::ScrollToChild(HWND child) {
+    if (!m_panelHwnd || !child) return false;
     RECT r = {};
-    GetWindowRect(m_usbPanel, &r);
+    GetWindowRect(child, &r);
     MapWindowPoints(nullptr, m_panelHwnd, reinterpret_cast<POINT*>(&r), 2);
     SCROLLINFO si = {};
     si.cbSize = sizeof(si);
@@ -1668,10 +1682,11 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
         }
     }
 
-    // Legacy text labels (keep for now — painted bars are primary display)
-    if (m_lblRecBuffer && bufferTotal > 0) {
+    // The memory buffer. 2026-12-23 (the owner): drawn in the storage
+    // picture under NOTES, not as a line under CAPTURE.
+    if (bufferTotal > 0) {
         uint64_t free = bufferUsed < bufferTotal ? bufferTotal - bufferUsed : 0;
-        swprintf(buf, 256, L"RAM: %llu/%llu slots  (%llu free)",
+        swprintf(buf, 256, L"%llu of %llu frame slots in use  (%llu free)",
                  bufferUsed, bufferTotal, free);
         // Phase 210.0: while it fills, how long until the safety stop.
         std::wstring line = buf;
@@ -1683,7 +1698,10 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
         } else {
             m_cacheWatch.Reset();
         }
-        SetWindowTextW(m_lblRecBuffer, line.c_str());
+        if (line != m_ramText || bufferUsed != m_ramUsed || bufferTotal != m_ramTotal || recording != m_ramRecording) {
+            m_ramText = line; m_ramUsed = bufferUsed; m_ramTotal = bufferTotal; m_ramRecording = recording;
+            if (m_storagePanel) InvalidateRect(m_storagePanel, nullptr, FALSE);
+        }
     }
 
     if (m_lblDiskSpace) {
@@ -2284,6 +2302,7 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
         for (HWND& b : m_dewMode[h]) b = nullptr;
         m_dewPower[h] = m_dewAggr[h] = m_dewPowerLbl[h] = m_dewAggrLbl[h] = nullptr;
     }
+    m_storagePanel = nullptr;
     m_lblMountRA = m_lblMountDec = m_lblMountTrack = m_lblMountControl = nullptr;
     m_lblMountAz = m_lblMountAlt = m_lblMountHA = m_lblMountConnected = nullptr;
     m_btnTracking = m_btnPark = m_btnMountStop = nullptr;
@@ -2934,15 +2953,9 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_lblRecFrames = MakeValueLabel(L"", x, y, w, SH, ID_LBL_REC_FRAMES);
     TagControl(m_lblRecFrames, Section::Capture);
     y += SH + 2;
-    // Phase 99: the THIRD label of that family, and my own loose end.
-    // Phase 98 wired UpdateCaptureStatus and created two of the three
-    // labels it writes to, so its RAM line stayed a silent no-op under
-    // a null guard. During a capture the slots in hand against the
-    // slots there are is the number that says whether the write buffer
-    // is keeping up.
-    m_lblRecBuffer = MakeValueLabel(L"", x, y, w, SH, ID_LBL_REC_BUFFER);
-    TagControl(m_lblRecBuffer, Section::Capture);
-    y += SH + 3;
+    // Phase 99's RAM line (the frame slots in use against the slots there
+    // are) is drawn in the storage picture under NOTES since 2026-12-23.
+    y += 1;
     } // end Capture
 
     // ── STILL IMAGE (TIFF) ───────────────────────────────────────
@@ -2986,6 +2999,14 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
         (HMENU)(INT_PTR)ID_EDIT_NOTES, GetModuleHandle(nullptr), nullptr);
     TagControl(m_editNotes, Section::Notes);
     y += 72 + 4;
+    // 2026-12-23: the storage picture in the open space under NOTES.
+    y += 6;
+    m_storagePanel = CreateWindowExW(0, L"STATIC", L"",
+        WS_CHILD | WS_VISIBLE | SS_OWNERDRAW | SS_NOTIFY,
+        x, y, w, kStorageH, m_panelHwnd, (HMENU)(INT_PTR)ID_STORAGE_PANEL,
+        GetModuleHandle(nullptr), nullptr);
+    TagControl(m_storagePanel, Section::Notes);
+    y += kStorageH + 4;
     } // end Notes
 
     // ── DEW (2026-12-23): the Smart DewHeater Controller 2x ─────────
@@ -3702,6 +3723,145 @@ void ControlPanel::DrawDewPanel(const DRAWITEMSTRUCT* dis) {
     DeleteObject(bmp);
     DeleteDC(dc);
     DeleteObject(fBody); DeleteObject(fBold); DeleteObject(fMono);
+}
+
+// ── 2026-12-23: the storage picture under NOTES, drawn ─────────────
+// The owner: "a graphical view in this open space here of the storage
+// that is available". From core/StorageView.h: the capture drive as a
+// bar (used, then the CAPTURE plan laid on the free part, then free),
+// with ticks where 100 GB and 20 GB would be left; the recording time
+// the stream as it is now has left; the plan's size and whether it fits;
+// then the other fixed drives, smaller.
+void ControlPanel::DrawStoragePanel(const DRAWITEMSTRUCT* dis) {
+    namespace st = raduk::core::storage;
+    const RECT rcAll = dis->rcItem;
+    const int W = rcAll.right - rcAll.left, H = rcAll.bottom - rcAll.top;
+    if (W <= 0 || H <= 0) return;
+    HDC dc = CreateCompatibleDC(dis->hDC);
+    HBITMAP bmp = CreateCompatibleBitmap(dis->hDC, W, H);
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    SetBkMode(dc, TRANSPARENT);
+    UsbFill(dc, 0, 0, W, H, Theme::Rgb::DEEP);
+    auto font = [](int px, bool bold, const wchar_t* face) {
+        return CreateFontW(-px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
+    };
+    HFONT fBody = font(15, false, Theme::FONT_LABEL);
+    HFONT fBold = font(15, true, Theme::FONT_LABEL);
+    HFONT fBig  = font(26, true, Theme::FONT_LABEL);
+    HFONT fHead = font(12, true, Theme::FONT_LABEL);
+    const UINT one = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
+    auto toneRgb = [](st::Tone t) {
+        return t == st::Tone::Bad ? Theme::Rgb::RED : t == st::Tone::Caution ? Theme::Rgb::AMBER
+             : t == st::Tone::Dim ? Theme::Rgb::TEXT_DIM : Theme::Rgb::GREEN;
+    };
+    int y = 2;
+    UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "STORAGE", 4, y, W - 2, y + 14, one | DT_LEFT);
+    y += 18;
+    if (!m_storageHave) {
+        UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, "Reading the drives...", 4, y, W - 2, y + 18, one | DT_LEFT);
+    } else {
+        const st::Picture& p = m_storagePic;
+        if (p.haveCapture) {
+            // The capture drive: a drum, its letter large, what is free.
+            UsbGlyph(dc, raduk::core::usb::Role::Storage, 4, y + 8, Theme::Rgb::ACCENT);
+            const std::string letter = std::string(1, p.cap.letter) + ":";
+            UsbText(dc, fBig, Theme::Rgb::TEXT, letter, 24, y, 70, y + 30, one | DT_LEFT);
+            UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "CAPTURE DRIVE", 66, y + 2, W / 2, y + 16, one | DT_LEFT);
+            UsbText(dc, fBold, toneRgb(p.cap.tone), p.cap.freeText, W / 2, y, W - 4, y + 16, one | DT_RIGHT);
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, p.cap.totalText, W / 2, y + 15, W - 4, y + 31, one | DT_RIGHT);
+            y += 34;
+            // The bar: used, the plan, free.
+            const int bx0 = 4, bx1 = W - 4, bh = 22;
+            auto X = [&](double f) { return bx0 + (int)std::lround((bx1 - bx0) * (std::max)(0.0, (std::min)(1.0, f))); };
+            UsbFill(dc, bx0, y, bx1, y + bh, Theme::Rgb::PANEL);
+            const int xu = X(p.cap.usedFrac);
+            UsbFill(dc, bx0, y, xu, y + bh, UsbMix(Theme::Rgb::PANEL, Theme::Rgb::TEXT_DIM, 0.55));
+            if (p.havePlan) {
+                const COLORREF pc = toneRgb(p.planTone);
+                const int xp = X(p.cap.usedFrac + p.planFrac);
+                UsbFill(dc, xu, y + 3, (std::max)(xp, xu + 2), y + bh - 3, pc);
+                if (!p.planFits) UsbFill(dc, bx1 - 3, y - 3, bx1, y + bh + 3, Theme::Rgb::RED);   // past the end
+            }
+            // Where 100 GB and 20 GB would be left.
+            UsbFrame(dc, bx0, y, bx1, y + bh, Theme::Rgb::BORDER);
+            if (p.cap.totalBytes > 0) {
+                const double t = p.cap.totalBytes;
+                if (t > st::kCautionFreeBytes) { const int x = X(1.0 - st::kCautionFreeBytes / t); UsbFill(dc, x, y - 3, x + 1, y + bh + 3, Theme::Rgb::AMBER); }
+                if (t > st::kBadFreeBytes)     { const int x = X(1.0 - st::kBadFreeBytes / t);     UsbFill(dc, x, y - 3, x + 1, y + bh + 3, Theme::Rgb::RED); }
+            }
+            y += bh + 4;
+            // The key.
+            int kx = 4;
+            auto key = [&](COLORREF c, const char* t) {
+                UsbFill(dc, kx, y + 4, kx + 10, y + 12, c);
+                const int tw = UsbTextWidth(dc, fBody, t);
+                UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, t, kx + 14, y, kx + 14 + tw + 2, y + 16, one | DT_LEFT);
+                kx += 14 + tw + 14;
+            };
+            char usedT[32]; snprintf(usedT, sizeof(usedT), "used %.0f%%", p.cap.usedFrac * 100.0);
+            key(UsbMix(Theme::Rgb::PANEL, Theme::Rgb::TEXT_DIM, 0.55), usedT);
+            if (p.havePlan) key(toneRgb(p.planTone), "this plan");
+            key(Theme::Rgb::PANEL, "free");
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, "| 100 GB  | 20 GB left", kx, y, W - 4, y + 16, one | DT_LEFT);
+            y += 20;
+            UsbText(dc, fBody, Theme::Rgb::TEXT, p.rateText, 4, y, W - 4, y + 18, one | DT_LEFT);
+            y += 18;
+            UsbText(dc, fBody, toneRgb(p.planTone), p.planText, 4, y, W - 4, y + 18, one | DT_LEFT);
+            y += 24;
+        } else {
+            UsbText(dc, fBody, Theme::Rgb::AMBER, p.noCapture, 4, y, W - 4, y + 18, one | DT_LEFT);
+            y += 24;
+        }
+        // The memory buffer: frames held in RAM on their way to the drive,
+        // with the safety stop marked.
+        if (m_ramTotal > 0 && y + 44 < H) {
+            const double f = (double)m_ramUsed / (double)m_ramTotal;
+            const double stopF = (m_cacheStopPct > 0 && m_cacheStopPct < 100) ? m_cacheStopPct / 100.0 : 0.0;
+            UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "MEMORY BUFFER", 4, y, W / 2, y + 14, one | DT_LEFT);
+            char pctT[48];
+            snprintf(pctT, sizeof(pctT), "%.0f%% full%s", f * 100.0, m_ramRecording ? "" : "  (not recording)");
+            const COLORREF rc = f > 0.8 ? Theme::Rgb::RED : f > 0.5 ? Theme::Rgb::AMBER
+                              : m_ramRecording ? Theme::Rgb::GREEN : Theme::Rgb::TEXT_DIM;
+            UsbText(dc, fBold, rc, pctT, W / 2, y - 1, W - 4, y + 15, one | DT_RIGHT);
+            y += 17;
+            const int bx0 = 4, bx1 = W - 4, bh = 12;
+            UsbFill(dc, bx0, y, bx1, y + bh, Theme::Rgb::PANEL);
+            UsbFill(dc, bx0, y, bx0 + (int)std::lround((bx1 - bx0) * (std::min)(1.0, f)), y + bh, rc);
+            UsbFrame(dc, bx0, y, bx1, y + bh, Theme::Rgb::BORDER);
+            if (stopF > 0) {
+                const int xs = bx0 + (int)std::lround((bx1 - bx0) * stopF);
+                UsbFill(dc, xs - 1, y - 3, xs + 1, y + bh + 3, Theme::Rgb::RED);
+            }
+            y += bh + 3;
+            std::string ramLine = raduk::core::ToUtf8(m_ramText);
+            if (stopF > 0) ramLine += "   | safety stop at " + std::to_string(m_cacheStopPct) + "%";
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, ramLine, 4, y, W - 4, y + 17, one | DT_LEFT);
+            y += 22;
+        }
+        if (!p.others.empty() && y + 20 < H) {
+            UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "OTHER DRIVES", 4, y, W - 2, y + 14, one | DT_LEFT);
+            y += 16;
+            for (const auto& r : p.others) {
+                if (y + 18 > H) break;
+                const std::string l = std::string(1, r.letter) + ":";
+                UsbText(dc, fBold, Theme::Rgb::TEXT, l, 4, y, 28, y + 18, one | DT_LEFT);
+                const int bx0 = 30, bx1 = W - 150;
+                UsbFill(dc, bx0, y + 6, bx1, y + 12, Theme::Rgb::PANEL);
+                UsbFill(dc, bx0, y + 6, bx0 + (int)std::lround((bx1 - bx0) * r.usedFrac), y + 12,
+                        r.tone == st::Tone::Good ? UsbMix(Theme::Rgb::PANEL, Theme::Rgb::TEXT_DIM, 0.55) : toneRgb(r.tone));
+                UsbFrame(dc, bx0, y + 6, bx1, y + 12, Theme::Rgb::BORDER);
+                UsbText(dc, fBody, toneRgb(r.tone) == Theme::Rgb::GREEN ? Theme::Rgb::TEXT_DIM : toneRgb(r.tone),
+                        r.freeText + " " + r.totalText, bx1 + 6, y, W - 4, y + 18, one | DT_RIGHT);
+                y += 19;
+            }
+        }
+    }
+    BitBlt(dis->hDC, rcAll.left, rcAll.top, W, H, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    DeleteObject(fBody); DeleteObject(fBold); DeleteObject(fBig); DeleteObject(fHead);
 }
 
 } // namespace raduk::gui
