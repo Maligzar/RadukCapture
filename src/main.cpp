@@ -13837,6 +13837,17 @@ static int RunApp(bool useEmulator) {
             // Phase 208.0: MOUNT CONTROL's LOCATE (which chases after a loss).
             if (a.arg == "LOCATE") { doLocate(); break; }
             // 2026-12-23: the CAMERA tab scrolled to the drawn USB block.
+            if (a.arg == "SHOW STORAGE") {
+                if (!controls.ScrollToStorage()) g_scenario->ActionFailed("no storage picture on the panel");
+                else {
+                    const auto& sp = controls.StoragePictureShown();
+                    Log("[STORAGE] panel shown: %s; %s; %s\n",
+                        sp.haveCapture ? (std::string(1, sp.cap.letter) + ": " + sp.cap.freeText + " " + sp.cap.totalText).c_str()
+                                       : sp.noCapture.c_str(),
+                        sp.rateText.c_str(), sp.planText.c_str());
+                }
+                break;
+            }
             if (a.arg == "SHOW USB") {
                 if (!controls.ScrollToUsb()) g_scenario->ActionFailed("no USB block on the panel");
                 else Log("[USB] panel shown: %s\n", controls.UsbPictureShown().summary.c_str());
@@ -17334,6 +17345,20 @@ static int RunApp(bool useEmulator) {
                     unsigned long long total = 0, freeB = 0;
                     if (capDrive && statusWindow.DriveSpace(capDrive, total, freeB)) deck.SetCaptureDrive(capDrive, total, freeB);
                     else deck.SetCaptureDrive(0, 0, 0);
+                }
+                {   // 2026-12-23: the storage picture under NOTES on OUTPUT
+                    namespace stg = raduk::core::storage;
+                    stg::Inputs si;
+                    for (const auto& d : statusWindow.Drives()) si.drives.push_back({ d.letter, d.totalBytes, d.freeBytes });
+                    si.captureDrive = capDrive;
+                    si.fps = fps;
+                    si.frameBytes = (double)roiWidth * roiHeight * (roiBits == 16 ? 2.0 : 1.0);
+                    si.byFrames = controls.GetLimitByFrames();
+                    si.limitFrames = controls.GetLimitFrames();
+                    si.limitSec = controls.GetLimitTimeSec();
+                    si.runs = controls.GetRunCount();
+                    si.recording = capturer.IsRecording();
+                    controls.SetStoragePicture(stg::Build(si));
                 }
 
                 // Every tick, not only while a panel is up:

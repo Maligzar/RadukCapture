@@ -142,6 +142,10 @@ public:
     // 2026-12-23: one drive's size and what is free, as the last scan saw
     // it (false: not scanned yet, or not a fixed drive). The telemetry
     // deck's disk tank reads the capture drive here.
+    // 2026-12-23: every fixed drive as last scanned, for the OUTPUT tab's
+    // storage picture.
+    std::vector<DriveInfo> Drives() { return DrivesSnapshot(); }
+
     bool DriveSpace(char letter, unsigned long long& totalBytes, unsigned long long& freeBytes) {
         for (const DriveInfo& d : DrivesSnapshot())
             if (d.letter == letter) { totalBytes = d.totalBytes; freeBytes = d.freeBytes; return true; }

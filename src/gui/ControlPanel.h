@@ -29,6 +29,7 @@
 #include "../core/TextConv.h"
 #include "../core/CacheGuard.h"   // phase 210.0
 #include "../core/UsbTelemetry.h" // 2026-12-23: the USB block drawn
+#include "../core/StorageView.h"  // 2026-12-23: the storage picture on OUTPUT
 #include "Tooltips.h"   // phase 181.1
 
 #pragma comment(lib, "comctl32.lib")
@@ -305,6 +306,7 @@ public:
     // tall, from core/UsbTelemetry.h BuildPicture. Cached, because a tab
     // switch rebuilds the controls. Call from the UI thread.
     static constexpr int kUsbLines = 18;
+    static constexpr int kStorageH = 250;   // the storage picture's height
     void SetUsbPicture(const raduk::core::usb::UsbPicture& p) {
         if (m_usbHave && p == m_usbPic) return;   // most seconds nothing changes: no repaint
         m_usbPic = p;
@@ -314,6 +316,18 @@ public:
     const raduk::core::usb::UsbPicture& UsbPictureShown() const { return m_usbPic; }
     // Scenarios ("press SHOW USB"): the CAMERA tab scrolled to the USB block.
     bool ScrollToUsb();
+    bool ScrollToStorage();   // "press SHOW STORAGE": OUTPUT, scrolled to the storage picture
+    bool ScrollToChild(HWND child);
+    // 2026-12-23 (the owner: "a graphical view in this open space here of
+    // the storage that is available"): the drawn block under NOTES on
+    // OUTPUT, from core/StorageView.h. Call from the UI thread.
+    void SetStoragePicture(const raduk::core::storage::Picture& p) {
+        if (m_storageHave && p == m_storagePic) return;
+        m_storagePic = p;
+        m_storageHave = true;
+        if (m_storagePanel) InvalidateRect(m_storagePanel, nullptr, FALSE);
+    }
+    const raduk::core::storage::Picture& StoragePictureShown() const { return m_storagePic; }
     // The CAMERA tab's USB %, for the bandwidth stand-in. The slider when
     // it exists (CAMERA showing), else the last value read.
     int UsbPercent() {
@@ -880,6 +894,10 @@ private:
     raduk::core::usb::UsbPicture m_usbPic;
     bool m_usbHave = false;
     void DrawUsbPanel(const DRAWITEMSTRUCT* dis);
+    HWND m_storagePanel = nullptr;  // 2026-12-23: the storage picture, drawn
+    raduk::core::storage::Picture m_storagePic;
+    bool m_storageHave = false;
+    void DrawStoragePanel(const DRAWITEMSTRUCT* dis);
     int m_usbPercent = 80;
 
     // ── Focuser controls ───────────────────────────────────────
@@ -1086,6 +1104,7 @@ private:
         ID_BTN_TAKE_TIFF,
         ID_LBL_TIFF_LAST,
         ID_USB_PANEL = 1950,     // 2026-12-23: the drawn USB block (was 18 labels from here)
+        ID_STORAGE_PANEL = 1951, // 2026-12-23: the drawn storage picture under NOTES
     };
 
     // ── Callbacks ─────────────────────────────────────────────

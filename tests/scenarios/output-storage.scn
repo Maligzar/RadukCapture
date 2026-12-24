@@ -1,0 +1,16 @@
+# 2026-12-23: the storage picture under NOTES on OUTPUT (the owner: "a
+# graphical view in this open space here of the storage that is
+# available"). The sandbox's output folder is on the PC's own drive; the
+# log line says what was drawn: the capture drive, the recording time at
+# the emulated stream, and the CAPTURE plan as the profile sets it.
+name    Output: the storage picture
+timeout 120
+
+expect 30  [SCENARIO] Output: the storage
+wait   6
+tab    OUTPUT
+wait   3
+press  SHOW STORAGE
+expect 10  [STORAGE] panel shown:
+wait   2
+shot   storage

@@ -797,6 +797,28 @@ going spare.
 ### NOTES  (saved with profile)
 - Free-text notes for the current session. **Saved and restored with the active profile** — click SAVE on the profile to persist, click LOAD to restore. Notes are also editable in the profile EDIT dialog.
 
+### STORAGE
+Under NOTES (2026-12-23): the drives, drawn, so how much room tonight has
+is seen without opening anything.
+
+- **The capture drive** (where the output folder is): its letter, what is
+  free and the drive's size, and a bar. Grey is used; then **this plan**,
+  what the CAPTURE card is set to record (FRAMES or SEC, times RUNS), laid on
+  the free part, green when it fits, amber when it would leave under 100 GB,
+  red when it does not fit (with a red end mark); the rest is free. Thin
+  amber and red ticks mark where 100 GB and 20 GB would be left, the same
+  marks the telemetry deck's disk tank uses. The free figure is amber under
+  100 GB and red under 20 GB.
+- **Recording time**: how long the camera's stream as it is now (frame
+  size times frame rate) can record into what is free.
+- **The plan**: its size and whether it fits, or how many of the runs would.
+  With no limit set it says a run records until you stop it.
+- **Other drives**: every other fixed drive, smaller, with what is free.
+
+Sizes are decimal (1 GB = 1,000,000,000 bytes). The drives are read every
+few seconds on their own thread, so a sleeping USB drive never stalls the
+preview; its numbers may be a few seconds old.
+
 ---
 
 ## The multi-monitor workspace (v1.2.4)
@@ -4584,6 +4606,7 @@ are drawn rather than made of controls.
 - `panel.to_ser` **TO SER**: converts FITS recordings to SER. Press again to stop. More: CAPTURE
 - `panel.tiff_mode` **Data**: what TAKE TIFF writes, RAW (the frame as sent) or RGB (debayered). More: STILL IMAGE (TIFF)
 - `panel.take_tiff` **TAKE TIFF**: saves the next frame as a TIFF picture. Greyed out while a video records. More: STILL IMAGE (TIFF)
+- `panel.storage` **STORAGE**: the capture drive's free space as a bar with the CAPTURE plan laid on it (green fits, amber leaves under 100 GB, red does not fit), the recording time left at the current stream, and the other drives. More: STORAGE
 - `panel.limit_frames` **Frames**: stop the recording after a number of frames, set in the box. More: CAPTURE
 - `panel.limit_time` **Sec**: stop the recording after a number of seconds, set in the box. More: CAPTURE
 - `panel.gate_threshold` **MIN SEEING**: the seeing score a frame needs to be recorded, when GATE is on. More: CAPTURE
