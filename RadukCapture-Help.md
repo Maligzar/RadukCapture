@@ -1993,6 +1993,38 @@ drifting in and out as it swings around.
 > the loop runs. Crop for frame rate when you want frame rate, not
 > because the display cannot keep up.
 
+### The object panel's profile: the target at a glance (phase 221.0)
+
+Under the object panel's figures and sentences, a short table says the
+rest of what you would look up before recording, one line each:
+
+- **AZIMUTH**, a card beside ALTITUDE NOW: the bearing and its compass
+  point ("157° SSE").
+- **WHERE**: the same in words, low (under 20°) or high (over 70°), and
+  whether it is rising, setting or below the horizon.
+- **LIT**, for Mercury, Venus and Mars: how much of the disc is lit and
+  the phase angle. The outer planets are always above 99%, so they get
+  no line.
+- For **Jupiter**:
+  - **CENTRAL MERIDIAN**: Systems I, II and III now.
+  - **RED SPOT**: how far it is from the meridian when it is near the
+    middle of the disc, otherwise the next time it crosses the meridian
+    that your site sees (Jupiter up and the Sun down), with its System II
+    longitude. If `rig.ini`'s Red Spot longitude is more than 60 days old
+    an amber line under it says so: the times may be minutes out.
+  - **ON THE DISC**: the moons and shadows crossing it now, and when each
+    ends; or "no moon or shadow crossing now".
+  - **NEXT**: the next two moon events in the coming 12 hours that your
+    site sees, with how long until each.
+  - When the moons' events have not been fetched from JPL Horizons yet
+    (the app was offline), one amber **MOONS** line says so and nothing
+    is guessed.
+
+Every line is computed from what the app already has (the ephemeris, the
+Red Spot model, the cached moon events). A line with nothing true to say
+is left out, and a line that would not fit the window is left off rather
+than squeezed.
+
 ### The object panel (`Shift+I`): one fact at a time (phase 214.0)
 
 The object panel is the caption to the share view's picture: what the

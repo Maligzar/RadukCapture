@@ -3034,3 +3034,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     length line matches when each run stops. Then on the Moon: no "no
     target" line. Note any line you disagreed with, and whether the notice
     was worth reading. Send the log (`[RECCHECK]` lines).
+182. **The object panel's profile matches the sky** (phase 221.0, added
+    2026-12-24; on the bench by `target_profile` and the emulator scenario
+    `target-profile`, not yet at the scope). With Jupiter up, open the
+    object panel (`Shift+I`). Check that AZIMUTH and WHERE agree with where
+    the tube points, and that rising or setting is right. On a night with a
+    Red Spot transit, compare the RED SPOT time with when the spot sits on
+    the meridian in the preview (within the few minutes the longitude's
+    age allows), and that ON THE DISC names a moon or shadow you can see
+    crossing. Then on Mars or Venus, compare LIT with the disc's shape.
+    Pass: each line agrees with the sky or the preview, and no line runs
+    past the panel's edge on the screen it is on. Note any line that was
+    wrong or not worth reading.

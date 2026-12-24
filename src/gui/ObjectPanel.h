@@ -52,6 +52,7 @@
 #include "D2DShadow.h"
 #include "../core/ObjectKnowledgeDB.h"
 #include "../core/ClockText.h"
+#include "../core/TargetProfile.h"   // phase 221
 #include "../sky/SkyObject.h"
 
 namespace raduk::gui {
@@ -288,6 +289,12 @@ public:
         std::string fact;
         int         factKind   = 0;        // 1 the knowledge base, 2 this telescope's log
         bool        factWorded = false;    // the local AI's wording, checked against its source
+
+        // Phase 221 (core/TargetProfile.h): the rest of the target's
+        // profile, one row each: where it is, how it is lit, and for
+        // Jupiter the central meridians, the Red Spot and the moons.
+        double azimuthDeg = 0.0;           // with haveAltitude
+        std::vector<raduk::core::ProfileRow> profile;
     };
 
     bool Create(HWND parent, int x, int y, int w, int h) {
@@ -575,6 +582,7 @@ private:
         const float px = (std::max)(14.0f, (std::min)(44.0f, (float)m_h / 26.0f));
         if (m_fTitle && px == m_fontPx) return;
         m_fontPx = px;
+        m_rowHeights.clear();   // measured with the old fonts
         // The tuned body size, kept -- floored at the ramp's anchor,
         // below which the scaled steps compress back under MIN_STEP
         // and the ramp stops being one.
@@ -610,6 +618,27 @@ private:
         if (m_brush) { m_brush->SetColor(Theme::NVf(c)); return m_brush; }
         m_rt->CreateSolidColorBrush(Theme::NVf(c), &m_brush);
         return m_brush;
+    }
+
+    // Phase 221: the profile's rows, measured rather than estimated. The
+    // estimate above errs tall by design, which for one-line rows put a
+    // blank line under each and pushed the moons off the bottom. Measured
+    // once per text and width (a handful of layouts when the target or a
+    // minute changes, not per frame), the estimate kept as the fallback.
+    float ProfileRowHeight(const std::wstring& s, float w) {
+        for (const auto& m : m_rowHeights)
+            if (m.w == w && m.text == s) return m.h;
+        float h = objectpanel::DerivedLineHeight(s.size(), w, m_bodyPx);
+        IDWriteTextLayout* lay = nullptr;
+        if (m_dwrite && m_fBody &&
+            SUCCEEDED(m_dwrite->CreateTextLayout(s.c_str(), (UINT32)s.size(), m_fBody, w, 100000.0f, &lay)) && lay) {
+            DWRITE_TEXT_METRICS tm{};
+            if (SUCCEEDED(lay->GetMetrics(&tm))) h = std::ceil(tm.height) + 2.0f;
+            lay->Release();
+        }
+        if (m_rowHeights.size() > 64) m_rowHeights.clear();
+        m_rowHeights.push_back({ s, w, h });
+        return h;
     }
 
     void Text(IDWriteTextFormat* f, const std::wstring& s, float x, float y,
@@ -786,6 +815,10 @@ private:
         if (m_content.haveAltitude) {
             char b[32]; snprintf(b, sizeof(b), "%.0f°", m_content.altitudeDeg);
             figs.push_back({ "ALTITUDE NOW", b });
+            // Phase 221: the other half of where it is.
+            snprintf(b, sizeof(b), "%.0f° %s", m_content.azimuthDeg,
+                     raduk::core::CompassPoint(m_content.azimuthDeg));
+            figs.push_back({ "AZIMUTH", b });
         }
         // Airmass only while the target is actually up. SkyConditions
         // saturates it at 40 below the horizon, and "40.00 AIR MASSES"
@@ -904,6 +937,29 @@ private:
         // clipped the summary mid-sentence.
         const float afterDiag = yDerivedTop + m_fontPx * 6.1f;
         if (!derived.empty()) y += m_fontPx * 0.5f;
+
+        // ── The profile (phase 221) ──
+        //
+        // A label column and one line each, in the left column beside the
+        // scale diagram, so the whole profile is read at once. A row that
+        // would not fit the window is left off rather than squeezed.
+        if (!m_content.profile.empty()) {
+            namespace T = Theme::Type;
+            const D2D1_COLOR_F amber = Theme::Raw(Theme::AMBER);
+            const float labelW = (std::min)(derivedW * 0.34f, m_fontPx * 9.0f);
+            const float textW  = derivedW - labelW;
+            const float labelH = T::Scaled(m_bodyPx, T::S_MICRO) * 1.6f;
+            for (const auto& row : m_content.profile) {
+                const std::wstring wt = W(row.text);
+                const float lh = ProfileRowHeight(wt, textW);
+                if (y + lh > (float)m_h - pad) break;
+                if (!row.label.empty())
+                    Text(m_fLabel, W(row.label), pad, y + (std::max)(0.0f, m_fontPx * 0.25f), labelW, labelH, dim, alpha);
+                Text(m_fBody, wt, pad + labelW, y, textW, lh, row.amber ? amber : fg, alpha);
+                y += (std::max)(m_fontPx * 1.15f, lh);
+            }
+            y += m_fontPx * 0.5f;
+        }
         const float yLeft  = y;
         const float yRight = (y < afterDiag) ? afterDiag : y;
 
@@ -1183,6 +1239,8 @@ private:
     ID2D1HwndRenderTarget* m_rt     = nullptr;
     CardShadow             m_shadow;   // 132.3e
     IDWriteFactory*        m_dwrite = nullptr;
+    struct RowHeight { std::wstring text; float w; float h; };
+    std::vector<RowHeight> m_rowHeights;   // phase 221: measured profile rows
     ID2D1SolidColorBrush*  m_brush  = nullptr;
     IDWriteTextFormat*     m_fTitle = nullptr;
     IDWriteTextFormat*     m_fKind  = nullptr;

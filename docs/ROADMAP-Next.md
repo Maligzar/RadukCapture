@@ -1418,7 +1418,7 @@ pass checked each one against `master` (`8d21864`) and changed 25 of them,
 mostly items tagged new that are already built, planned or decided (11, 12, 15
 and 8, for example).
 
-**Counts:** 17 covered, 28 partial, 18 new candidates; 18 limited by this rig (RC2 partial since 219.0, RC1 covered since 219.1, row 4 covered since 219.2, row 13 since 220.0).
+**Counts:** 18 covered, 27 partial, 18 new candidates; 18 limited by this rig (RC2 partial since 219.0, RC1 covered since 219.1, row 4 covered since 219.2, row 13 since 220.0, row 10 since 221.0).
 
 ### The reference rig, and how its limits are recorded
 
@@ -1455,7 +1455,7 @@ same rows feed the wiki page Hardware Compatibility.
 
 | # | Review item | Match | Existing entry | Limited by this rig |
 |---|---|---|---|---|
-| 10 | Target profile on selection: diameter, alt/az, central meridian, Red Spot, moons, shadow transits | Partial | 92 (object panel), 3 (apparent size), 137 (central meridians, Red Spot, moon and shadow events), 141, 214, 215.0 (the Red Spot's next event, always on screen; planned). Left: all of it on the panel at once | No |
+| 10 | Target profile on selection: diameter, alt/az, central meridian, Red Spot, moons, shadow transits | Covered: built as **221.0** (2026-12-24) | 92 (object panel), 3 (apparent size), 137 (central meridians, Red Spot, moon and shadow events), 141, 214; 221.0 puts them on the object panel at once (AZIMUTH, WHERE, LIT, CENTRAL MERIDIAN, RED SPOT, ON THE DISC, NEXT). 215.0 (the Red Spot's own events and the main view's dock line) stays planned | No |
 | 11 | Capture length from rotation, and a starting exposure and gain | Covered | 108 (the derotation limit), 140.2 (per-planet exposure bands), 198 | No |
 | 12 | Atmospheric dispersion guidance by altitude | Covered | 35 (the ADC window), 168 (RGB ALIGN corrects the dispersion it computes) | No |
 | 13 | Guided capture checklist: ROI, focus, histogram and clipping, derotation-aware plan | Covered: built as **220.0** (2026-12-24) | P1.1 (READY), 139.3 (NOT NOW), 36, 108. 220.0 puts them in one list before REC (`RecChecklist.h`, `E`), which never blocks RECORD; clear-night item 181 | No |
