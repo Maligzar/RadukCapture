@@ -2875,3 +2875,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     calibration finishes. If it reports `has not followed` after 120",
     the tube is slipping, not in slack: check the altitude clutch. Send
     the log (`[CAL]` lines).
+
+171. **The lock's events and samples say what was true** (phase 205.0b,
+    added 2026-12-19; proven on the bench only). A normal night: GoTo a
+    planet and let PLANET LOCK lock and hold for a few minutes, once with
+    the app driving the axes. Then run
+    `python tools/rig_model_inventory.py --db <telemetry.db> --out <folder>`.
+    Pass: `lock_event target` is no longer 0 (it was 0 of 740 on
+    2026-12-19) and that night's lock events name the planet;
+    `lock_seeing` has about one row a second while locked and frames were
+    analysed; `lock_exposure_ms`, `lock_gain` and `lock_app_driving` have
+    a row at the start and about one a minute after, and
+    `lock_app_driving` reads 1 while the app drove the axes. Send the
+    inventory printout.

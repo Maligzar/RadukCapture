@@ -15084,6 +15084,27 @@ static int RunApp(bool useEmulator) {
             seeingTally.Measured(raduk::core::SeeingMonitor::Normalised(
                                      lastAnalysis.sharpnessPct, lastAnalysis.highlightDN),
                                  targetNow());
+        // Phase 205.0b: what the app is on, for rows written by code that does
+        // not know it (the lock's events and samples). The seeing only from a
+        // fresh analysis outside a sweep, as the tally takes it; the Context
+        // lets it go stale on its own.
+        {
+            namespace tel = raduk::core::telemetry;
+            static tel::Every ctxEvery(1000);   // the camera reads go to the SDK: once a second
+            if (ctxEvery.Due((long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now().time_since_epoch()).count())) {
+                tel::SetContextTarget(targetNow());
+                if (cam.IsOpen())
+                    tel::SetContextCamera(cam.GetControlValue(ControlId::ExposureUs) / 1000.0,
+                                          (double)cam.GetControlValue(ControlId::Gain));
+                else
+                    tel::SetContextCamera(NAN, NAN);
+            }
+            if (freshAnalysis && lastAnalysis.valid && !core.afCtl.Busy())
+                tel::SetContextSeeing(raduk::core::SeeingMonitor::Normalised(
+                                          lastAnalysis.sharpnessPct, lastAnalysis.highlightDN),
+                                      tel::UtcMsNow());
+        }
         if (seeingTally.Due((int64_t)std::time(nullptr))) {
             // Phase 165.2: the forecast counts while it covers the hour,
             // from whichever source gives it.
