@@ -1,0 +1,24 @@
+# Phase 219.0: the altitude band once centred, before LOCKED.
+# 2026-12-19, 20:05:32: after two failed auto calibrations the owner
+# pressed LOCK on the toolbar. That calibrates and centres, and LOCKED
+# comes only with ROI, so the lock stayed in CENTERING for ten minutes,
+# under the full centring law, until a stalled altitude axis wound up and
+# was abandoned at 20:15:46. Now the band applies from the first centring.
+name    Centred band: LOCK from a plain search stays banded in CENTERING
+timeout 300
+
+profile star.ini focuser position=168000
+
+expect 30  [SCENARIO] Centred band
+wait   3
+goto   Kochab
+expect 30  [PROFILE] Created 'kochab.ini' for 'Kochab' from the Star profile
+expect 120 SEARCHING
+wait   5
+press  LOCK
+expect 10  [ACQ] LOCK: calibrating guide axes
+expect 120 Calibration OK
+expect 90  [GUIDE] centred: the altitude correction now stays within 50% of its rate
+absent 60  Stage -> LOCKED
+absent 1   Guiding abandoned
+shot   centred-band

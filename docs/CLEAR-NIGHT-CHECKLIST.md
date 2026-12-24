@@ -2916,3 +2916,17 @@ the bench already showed, so the night only has to confirm it. The plan is
     should match the diagonal (fitted: mirrored). A `probe lost it` once is
     fine; `both ways` or `did not follow` is a fail. Send the log
     (`[LOCATE]` lines).
+
+175. **A centring left centred keeps the altitude band** (phase 219.0,
+    added 2026-12-24, from 2026-12-19 20:05-20:15 on Saturn; on the bench
+    by `centred_band` and the emulator scenario `centred-band`, not yet at
+    the scope). GoTo Jupiter or Saturn so a plain search starts, then press
+    LOCK on the toolbar (not PLANET LOCK, and not ROI afterwards), and leave
+    it centring for at least ten minutes. Pass: once `[ACQ] Dwell condition
+    met` appears, the log has `[GUIDE] centred: the altitude correction now
+    stays within 50% of its rate`, and from then on the altitude figure
+    after the base in each `[GUIDE] CENTERING` line (`alt -6.1-0.4 "/s`)
+    stays within half the base either way; no `corrections were making it
+    worse` abandon. If the tube stalls anyway, the swing it makes should be
+    a few tens of arcseconds, not the night's 300 px snap. Send the log
+    (`[GUIDE]` lines).

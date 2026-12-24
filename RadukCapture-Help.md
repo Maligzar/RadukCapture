@@ -1345,6 +1345,20 @@ what it asked for:
   altitude rate.
 - `rig.ini` `[Rig] LockAltCatchup=0` turns it off.
 
+**Centred, not yet LOCKED** (phase 219.0, since 2026-12-24, not yet sky
+tested, clear-night item 175). LOCK on the toolbar calibrates and centres
+but goes to LOCKED only with ROI, so a planet can stay centred in CENTERING
+for as long as you leave it. On 2026-12-19 Saturn did, for ten minutes,
+under the centring law, which may drive the altitude motor at up to 30 "/s
+to pull a GoTo's error in. When the altitude axis stalled at 20:15 the
+correction climbed to four times its rate while the planet drifted the
+other way, the gears wound up, and the lock was abandoned. Now the limit
+LOCKED already has (on a fast axis the altitude correction stays within
+half its rate either way) applies from the moment the planet is first
+centred (`[GUIDE] centred: the altitude correction now stays within 50%
+of its rate` in the log), until the lock starts again. The pull-in from a
+GoTo before that is as fast as before.
+
 **Loading the altitude gears before setup** (phase 218.0). Before the
 setup measurement, the lock now gives the altitude axis a short push the
 way it is turning (10 "/s more for 1.5 seconds, `LockAltPreloadMs`), so the

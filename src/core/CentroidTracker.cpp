@@ -1093,6 +1093,9 @@ void CentroidTracker::Run() {
     // +2.3 "/s the model was short, which left the fast band (half the
     // model's 5.17) 0.3 "/s of room when altitude fell behind at 03:40.
     float  foldEmaAs = 1e9f;
+    // Phase 219.0 (GuideLaw.h AltFastBandOn): the planet has been centred
+    // in this centring, so the altitude band applies before LOCKED too.
+    bool   centredOnce = false;
     auto cuForget = [&]() { cuHavePrev = false; cuCmdInt = 0.0; cuCmdSec = 0.0f; };
 
     while (m_threadRunning.load()) {
@@ -1110,6 +1113,7 @@ void CentroidTracker::Run() {
             if (cu.Active() || cu.everActive) AltCatchupReset(cu);
             takeUp = SlackTakeUp{};
             cuForget();
+            centredOnce = false;   // phase 219.0
             continue;
         }
         // Phase 218.0: ResumeKeptLock took the axes again; the watch and
@@ -1166,6 +1170,7 @@ void CentroidTracker::Run() {
 
         // Phase 51: run the calibration sequence in-line
         if (stage == AcquisitionStage::Calibrating) {
+            centredOnce = false;   // phase 219.0: a new centring follows
             _RunCalibration(s.mount);
             continue;
         }
@@ -1511,7 +1516,17 @@ void CentroidTracker::Run() {
             // altitude axis is corrected within half its rate either way,
             // so the motor never nears a stop or doubles. Centring keeps
             // the full range: a GoTo's 250" is pulled in at 30 "/s.
-            if (stage == AcquisitionStage::Locked) {
+            // Phase 219.0 (GuideLaw.h AltFastBandOn): and once the planet
+            // has been centred in this centring, before LOCKED. On
+            // 2026-12-19 a centring left centred for seven minutes ran the
+            // full law into a stalled tube and wound the gears up.
+            if (stage == AcquisitionStage::Centering && !centredOnce && IsDwellMet()) {
+                centredOnce = true;
+                CoreLog("[GUIDE] centred: the altitude correction now stays within %.0f%% of its rate, "
+                        "as when LOCKED, until the lock starts again\n", GUIDE_ALT_FAST_BAND * 100.0f);
+            }
+            if (AltFastBandOn(stage == AcquisitionStage::Locked, stage == AcquisitionStage::Centering,
+                              centredOnce)) {
                 gpAlt.fastBandFrac = GUIDE_ALT_FAST_BAND;
                 gpAlt.bandExtraAs = cu.ff;   // phase 218.0: the motor fell behind; room to catch up
             }

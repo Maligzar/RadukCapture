@@ -153,6 +153,34 @@ struct GuideLawParams {
     float bandExtraAs     = 0.0f;   // "/s; 0 = the band as above
 };
 
+// ── Phase 219.0: the band once centred, not only once LOCKED ────────
+//
+// 2026-12-19, 20:08-20:15:46 at the scope: Saturn at 53 deg, the altitude
+// rate -6.2 "/s. The planet was centred ("planet is centred", logged again
+// and again) but the lock stayed in CENTERING for seven minutes: LOCKED
+// comes only from auto-acquire or the button, and this centring was
+// neither. So the full centring law ran, without the fast band above: the
+// altitude error swung +-6" every 8 s, then in 12 s went -2.5, -7.5,
+// -16.3, -27.9" while the correction went -2.6, -6.0, -13.1, -23.7 "/s.
+// The tube was not following, the motor wound the gear train up to five
+// times its rate, the runaway watch abandoned at 164 px, and the planet
+// snapped back about 300 px when the tube let go (the Phase 208 plan).
+//
+// The band is that windup's brake: a stalled tube is driven at most half
+// its rate harder, so less is stored in the gears to snap back. It now
+// applies from the moment the planet is first centred in a centring
+// (the dwell met), until the lock starts again; a fresh GoTo's 250" is
+// still pulled in at the full 30 "/s before that. On the bench
+// (tests/centred_band.cpp) a gear train with a tight spot under the
+// centring law: abandoned in 134 of 240 runs before, 39 with the band,
+// all 39 in the stiffest, longest stalls, which are lost with or without.
+// A brake on the travel wound into the gears was tried first and made it
+// worse: cutting the push leaves a stuck tube stuck longer.
+// UNVERIFIED(item 175): a long centred CENTERING at the scope holds without the 20:15 runaway
+inline bool AltFastBandOn(bool locked, bool centring, bool centredOnce) {
+    return locked || (centring && centredOnce);
+}
+
 struct GuideAxisState {
     float integ = 0.0f;
     float lastCmd = 0.0f;       // the last motor command, base + correction ("/s)
