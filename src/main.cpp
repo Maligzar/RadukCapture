@@ -7714,6 +7714,13 @@ static int RunApp(bool useEmulator) {
     // correction is the point of leaving it running.
     auto startAutofocus = [&]() { core.afCtl.Start(); };   // phase 153.1
     auto abortAutofocus = [&]() { core.afCtl.Abort(); };
+    // 2026-12-23: the owner's own presses (the A key, Dash's autofocus)
+    // fine-tune at the owner's exposure, as the button does in REFINE
+    // mode; Autorun and the Moon map still start the full run.
+    auto pressAutofocus = [&]() {
+        if (core.afCtl.RefineMode()) core.afCtl.StartFineTune();
+        else startAutofocus();
+    };
 
     // Button callback — toggles start/abort
     // Phase 139.3's NOT NOW / press-twice lives in the controller.
@@ -11153,7 +11160,7 @@ static int RunApp(bool useEmulator) {
     window.SetAutofocusToggleHandler([&]() {
         // A key: same as clicking the AF button — toggle start/abort
         if (core.afCtl.Busy()) abortAutofocus();
-        else                                         startAutofocus();
+        else                                         pressAutofocus();   // 2026-12-23
     });
 
     // ── Startup visibility for the windows on their own screens ──
@@ -13521,7 +13528,7 @@ static int RunApp(bool useEmulator) {
                 if (!core.afCtl.Busy() && focuser.IsOpen()) {
                     Log("[WS] Remote autofocus\n");
                     slog.Focuser("APEX: autofocus triggered");
-                    startAutofocus();
+                    pressAutofocus();   // 2026-12-23: the owner's press, so a fine-tune
                 }
             } else if (rc.cmd == "calibrate_focus") {
                 if (!core.afCtl.Busy() && focuser.IsOpen()) {   // phase 161.3
@@ -16360,7 +16367,8 @@ static int RunApp(bool useEmulator) {
                 {   // 2026-12-19: autofocus sets its own exposure for a target with a standard
                     const auto& rigAf = raduk::core::RigConfig::Get();
                     const TargetProfile* ap = profiles.Active();
-                    ri.afSetsExposure = ap && rigAf.autofocusExposure != "auto" &&
+                    // 2026-12-23: not the button's fine-tune (REFINE mode): that is at the owner's exposure
+                    ri.afSetsExposure = !core.afCtl.RefineMode() && ap && rigAf.autofocusExposure != "auto" &&
                         raduk::profiles::FocusPresetFor(ap->name, ap->targetType, rigAf.focusPresets).known;
                 }
                 afReady = raduk::core::AutofocusReadiness(ri);

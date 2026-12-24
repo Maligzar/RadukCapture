@@ -140,7 +140,59 @@ public:
         }
         if (!ready) Line("[AF] Started although not ready (" + why + "): the owner pressed twice\n");
         m_confirmUntil = now - 1.0;
-        Start();
+        // 2026-12-23: in REFINE mode the button fine-tunes (StartFineTune);
+        // Autorun and the remote command still come in by Start().
+        if (m_refine) StartFineTune();
+        else Start();
+    }
+
+    // 2026-12-23 (the owner, Dec 21: AUTO FOCUS "works well during Runs
+    // but poorly on a manual click; it uses the wrong exposure and gain;
+    // on a Good or Excellent focus it makes large adjustments and ruins
+    // focus; its main purpose should be to fine-tune an already focused
+    // image"). The button's run, as RUNS' keeper does it: the exposure and
+    // gain the owner has on the camera, held (no standard, no AE settle),
+    // and REFINE narrowed to one zone each side, a correction of at most a
+    // zone, no walk. Shift+click (from far) and CALIBRATE are unchanged.
+    void StartFineTune() {
+        if (!m_focuser.IsOpen()) { Status("No focuser connected"); return; }
+        if (!m_focuser.PositionTrusted()) {
+            const std::string why = m_focuser.TrustProblem();
+            Status("Autofocus not started: " + why);
+            Session("AutoFocus not started: " + why);
+            Line("[AF] Not started: " + why + "\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+            return;
+        }
+        int pos = 0;
+        if (!m_focuser.TryGetPosition(pos)) {
+            Status("The focuser's position could not be read: autofocus not started");
+            Line("[AF] Not started: the focuser's position could not be read\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+            return;
+        }
+        m_centreNext = -1;
+        double ms = 0.0; int gain = 0;
+        char b[220];
+        if (m_hooks.readExposure && m_hooks.readExposure(ms, gain))
+            std::snprintf(b, sizeof(b), "[AF] fine-tune pressed at pos=%d: exposure %.3g ms, gain %d as set, held; "
+                          "no standard exposure, no AE settle\n", pos, ms, gain);
+        else
+            std::snprintf(b, sizeof(b), "[AF] fine-tune pressed at pos=%d: exposure as set, held\n", pos);
+        Line(b);
+        std::snprintf(b, sizeof(b), "AutoFocus fine-tune: from pos=%d", pos);
+        Session(b);
+        if (m_hooks.running) m_hooks.running(true);
+        Status("Fine-tuning focus (one focus zone each side), exposure held");
+        if (!m_af.StartFineTune(pos)) {
+            if (m_hooks.running) m_hooks.running(false);
+            Status("Autofocus could not start");
+            Line("[AF] Not started: the routine refused (already running, or no focuser)\n");
+            if (m_hooks.failed) m_hooks.failed();
+            NotStarted();
+        }
     }
 
     // Every way of starting autofocus comes here (the button, Autorun,
