@@ -101,6 +101,13 @@ only with a row in [Next, in order](#next-in-order). The owner answered its
 eight open decisions on 2026-12-24 (its section 15), adding the Dash rename,
 B5 below.
 
+**The technical architecture plan, 2026-12-24.**
+[`ARCHITECTURE-PLAN.md`](ARCHITECTURE-PLAN.md) says how the code gets there:
+the capture engine's contract (CE-1 to CE-12), the target layers, and five
+stages of single-PR steps (A0.1 onward), starting with taking `RunApp` apart
+mechanically. Like the PRD, it queues nothing; a stage becomes work with a row
+in [Next, in order](#next-in-order).
+
 ---
 
 ## How this is ranked
