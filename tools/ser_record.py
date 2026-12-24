@@ -251,8 +251,18 @@ def open_db(path):
 def upsert(db, row):
     """Insert or refresh a record. A record the app wrote is kept, and only
     the hash and the file's time are added to it if it has none."""
-    have = db.execute("SELECT source, sha256 FROM ser_record WHERE run_file = ?", (row["run_file"],)).fetchone()
+    have = db.execute("SELECT source, sha256, path FROM ser_record WHERE run_file = ?", (row["run_file"],)).fetchone()
     if have and have[0] == "app":
+        # 203.7: the owner moves SERs into folders after a night. The app's
+        # record keeps its data, but follows the file when the old path is
+        # gone, or nothing else (clips, the golden check, the delete list)
+        # can find it.
+        moved = row.get("path") and have[2] != row["path"] and not os.path.exists(have[2] or "")
+        if moved:
+            db.execute("UPDATE ser_record SET path = ?, sha256 = COALESCE(sha256, ?), size_bytes = ?, mtime_utc_ms = ? "
+                       "WHERE run_file = ?", (row["path"], row.get("sha256"), row["size_bytes"], row["mtime_utc_ms"],
+                                              row["run_file"]))
+            return "moved: path updated"
         if not have[1] and row.get("sha256"):
             db.execute("UPDATE ser_record SET sha256 = ?, size_bytes = COALESCE(size_bytes, ?), "
                        "mtime_utc_ms = COALESCE(mtime_utc_ms, ?) WHERE run_file = ?",
@@ -497,7 +507,8 @@ def find_golden(db, machine=None, say=print, rescan=False):
             count("could not read")
             say("  could not read %s: %s" % (path, e))
             continue
-        for e in events:
+        strong = [e for e in events if ser_events.worth_keeping(e)]
+        for e in strong:
             notes.append(ser_events.describe(e))
         transit, disc = red_spot_transit(obs)
         if transit:
@@ -508,7 +519,9 @@ def find_golden(db, machine=None, say=print, rescan=False):
             if "golden" not in tags and "not_golden" not in tags:
                 _set_tag(db, run_file, "golden_candidate", "; ".join(notes)[:900])
             count("golden candidate")
-        _set_tag(db, run_file, "scanned", "%d event%s" % (len(events), "" if len(events) == 1 else "s"))
+        weak = len(events) - len(strong)
+        _set_tag(db, run_file, "scanned", "%d event%s%s" % (len(events), "" if len(events) == 1 else "s",
+                                                           ", %d below the candidate bar" % weak if weak else ""))
         count("checked")
         db.commit()
     return counts
@@ -699,6 +712,7 @@ def keep_clips(db, dest, machine=None, n=CLIP_FRAMES, say=print):
                       "ORDER BY run_file", (machine,)).fetchall()
     for run_file, path, frames, hdr_ms in rows:
         if not path or not os.path.exists(path):
+            count("file not at its recorded path: rescan its folder")
             continue
         have = db.execute("SELECT path FROM sample WHERE run_file = ? AND kind = 'best_clip'", (run_file,)).fetchone()
         if have and have[0] and os.path.exists(have[0]):
@@ -953,6 +967,23 @@ def self_test():
         src, sha = q("SELECT source, sha256 FROM ser_record WHERE run_file = 'sat16.ser'")[0]
         check(src == "app" and sha == sha256_of(w16) and c3.get("hash added") == 1,
               "the app's record is kept; the import adds only its hash")
+
+        # 203.7: the owner moved the SER into a folder after the night. The
+        # app's record follows the file; its own data stays.
+        moved_dir = os.path.join(tmp, "captures", "640")
+        os.makedirs(moved_dir)
+        old_path = q("SELECT path FROM ser_record WHERE run_file = 'sat16.ser'")[0][0]
+        new_path = os.path.join(moved_dir, "sat16.ser")
+        os.replace(old_path, new_path)
+        db.execute("UPDATE ser_record SET instrument = 'from the app' WHERE run_file = 'sat16.ser'")
+        db.commit()
+        _r, c4 = scan([os.path.join(tmp, "captures")], db=db, say=lambda *a: None)
+        p4, src4, ins4 = q("SELECT path, source, instrument FROM ser_record WHERE run_file = 'sat16.ser'")[0]
+        check(c4.get("moved: path updated") == 1 and p4 == new_path and src4 == "app" and ins4 == "from the app",
+              "a moved SER: the app's record takes the new path and keeps its data (%s)" % c4)
+        os.replace(new_path, old_path)
+        db.execute("UPDATE ser_record SET path = ? WHERE run_file = 'sat16.ser'", (old_path,))
+        db.commit()
 
         # Another machine: an import file, then loaded here.
         other = os.path.join(tmp, "E")

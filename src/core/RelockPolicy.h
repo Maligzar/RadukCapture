@@ -25,6 +25,16 @@
 // kRelockMinAltRateAs (the guide law's own slow-axis line, reverseGuardMinBase).
 // The hand control keeps tracking meanwhile, and the wait counts no try.
 //
+// Phase 218.0, 2026-12-20, 03:40:51: the lock was abandoned with Jupiter
+// still in the 480x360 frame while a run recorded. This waited for the run
+// to end (03:42:22); the planet drifted out at 03:41:41. When the abandon
+// kept its calibration (the altitude motor fell behind, CentroidTracker
+// LastAbortKeptCalibration), nothing has to be measured again: Resume
+// comes after kRelockKeptWaitSec, while a run records and whatever the
+// altitude rate, once the planet is seen. It counts as a try. If the
+// resume cannot start, the caller says so with OnResumeFailed and the
+// ordinary wait (and its calibration) follows.
+//
 // UNVERIFIED(item 95): the lock taken again by itself after a hand-back at the scope
 
 namespace raduk::core {
@@ -34,6 +44,7 @@ inline constexpr double kRelockWindowSec = 1200.0;   // 20 minutes
 inline constexpr int    kRelockMaxTries  = 2;
 inline constexpr double kRelockMinAltRateAs = 5.0;  // "/s; equals GuideLawParams::reverseGuardMinBase
 inline constexpr double kRelockRateUnknown  = 1e9;  // no sky model, no mount position: no altitude wait
+inline constexpr double kRelockKeptWaitSec  = 2.0;  // phase 218.0: a kept calibration resumes this soon
 
 // A GoTo in flight, from its start to its arrival. A GoTo that is
 // cancelled may never report arrival, so it counts for kGoToMaxSec at most.
@@ -43,7 +54,7 @@ inline bool GoToInFlight(double startedSec, double arrivedSec, double nowSec) {
     return nowSec - startedSec < kGoToMaxSec;
 }
 
-enum class RelockStep : int { Idle, Wait, Go, GiveUp, SlowAlt };
+enum class RelockStep : int { Idle, Wait, Go, GiveUp, SlowAlt, Resume };
 
 inline const char* RelockStepName(RelockStep s) {
     switch (s) {
@@ -52,6 +63,7 @@ inline const char* RelockStepName(RelockStep s) {
         case RelockStep::Go:     return "go";
         case RelockStep::GiveUp: return "give up";
         case RelockStep::SlowAlt: return "slow altitude";
+        case RelockStep::Resume: return "resume";
     }
     return "?";
 }
@@ -71,13 +83,17 @@ struct RelockState {
     double windowStart = -1.0;
     int    tries = 0;          // tries started inside the window
     bool   slowAltSaid = false; // SlowAlt is returned once per wait
+    bool   calKept = false;     // phase 218.0: the abandon kept its calibration
 
-    void OnAbandon(double now) {
+    void OnAbandon(double now, bool keptCalibration = false) {
         if (windowStart < 0.0 || now - windowStart > kRelockWindowSec) { windowStart = now; tries = 0; }
         abandonedAt = now;
         pending = true;
         slowAltSaid = false;
+        calKept = keptCalibration;
     }
+    // Phase 218.0: the resume could not start; wait as for any abandon.
+    void OnResumeFailed() { calKept = false; pending = true; }
 
     // Called every pass of the main loop. Go means: start the lock now
     // (and the try is counted). GiveUp comes once, when the tries in the
@@ -87,6 +103,13 @@ struct RelockState {
         if (!pending) return RelockStep::Idle;
         if (!in.searching) { pending = false; return RelockStep::Idle; }   // someone else took it
         if (tries >= kRelockMaxTries) { pending = false; return RelockStep::GiveUp; }
+        if (calKept) {
+            if (in.now - abandonedAt < kRelockKeptWaitSec || !in.planetSeen || in.slewing) return RelockStep::Wait;
+            ++tries;
+            pending = false;
+            calKept = false;
+            return RelockStep::Resume;
+        }
         if (in.now - abandonedAt < kRelockWaitSec || !in.planetSeen || in.recording || in.slewing)
             return RelockStep::Wait;
         if (in.altRateAs < kRelockMinAltRateAs) {

@@ -27,6 +27,8 @@
 #include "../core/IMount.h"
 #include "../core/FrameAnalyzer.h"
 #include "../core/TextConv.h"
+#include "../core/CacheGuard.h"   // phase 210.0
+#include "../core/UsbTelemetry.h" // 2026-12-23: the USB block drawn
 #include "Tooltips.h"   // phase 181.1
 
 #pragma comment(lib, "comctl32.lib")
@@ -298,20 +300,20 @@ public:
     }
     int AEState() const { return m_aeState; }
 
-    // Phase 197.0 -- USB telemetry under CAMERA: one label a line, each
-    // with its tone (core/UsbTelemetry.h Tone: 0 dim, 1 normal, 2 good,
-    // 3 caution, 4 bad). Cached, because a tab switch rebuilds the labels.
-    // Call from the UI thread.
+    // Phase 197.0 -- USB telemetry under CAMERA. 2026-12-23 (the owner:
+    // "graphic representations"): one drawn block, kUsbLines text lines
+    // tall, from core/UsbTelemetry.h BuildPicture. Cached, because a tab
+    // switch rebuilds the controls. Call from the UI thread.
     static constexpr int kUsbLines = 18;
-    void SetUsbLines(const std::vector<std::pair<std::wstring, int>>& lines) {
-        if (lines == m_usbLines) return;   // most seconds nothing changes: no repaint
-        m_usbLines = lines;
-        for (int i = 0; i < kUsbLines; ++i) {
-            if (!m_lblUsb[i]) continue;
-            SetWindowTextW(m_lblUsb[i], i < (int)m_usbLines.size() ? m_usbLines[i].first.c_str() : L"");
-            InvalidateRect(m_lblUsb[i], nullptr, TRUE);
-        }
+    void SetUsbPicture(const raduk::core::usb::UsbPicture& p) {
+        if (m_usbHave && p == m_usbPic) return;   // most seconds nothing changes: no repaint
+        m_usbPic = p;
+        m_usbHave = true;
+        if (m_usbPanel) InvalidateRect(m_usbPanel, nullptr, FALSE);
     }
+    const raduk::core::usb::UsbPicture& UsbPictureShown() const { return m_usbPic; }
+    // Scenarios ("press SHOW USB"): the CAMERA tab scrolled to the USB block.
+    bool ScrollToUsb();
     // The CAMERA tab's USB %, for the bandwidth stand-in. The slider when
     // it exists (CAMERA showing), else the last value read.
     int UsbPercent() {
@@ -517,6 +519,9 @@ public:
     // The status line shows `line` (core/FlushStatus.h) and RECORD reads
     // FLUSHING in amber until it ends.
     void SetFlushStatus(bool flushing, const std::wstring& line);
+    // Phase 210.0: the recording cache safety stop in effect (Settings), so
+    // the RAM line can say how long until it, from the rate the buffer fills.
+    void SetCacheStopPct(int pct) { m_cacheStopPct = pct; }
     bool Flushing() const { return m_flushOn; }
     void UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
                               uint32_t framesDropped, double elapsedSec,
@@ -699,6 +704,8 @@ private:
     bool     m_recordPaused     = false;  // Phase 41: amber PAUSED state on RECORD button
     bool         m_flushOn = false;      // 2026-11-24
     std::wstring m_flushLine;
+    int          m_cacheStopPct = raduk::core::kCacheStopDefaultPct;   // phase 210.0
+    raduk::core::CacheFillWatch m_cacheWatch;
     uint32_t m_paintFrames      = 0;
     uint32_t m_paintDrops       = 0;
     double   m_paintElapsed     = 0.0;
@@ -869,8 +876,10 @@ private:
     HWND m_sliderWBB = nullptr, m_sliderUSB = nullptr;
     HWND m_btnAEAuto = nullptr;   // Phase 12: AE mode toggle
     HWND m_lblAEStatus = nullptr; // Phase 12: AE status text
-    HWND m_lblUsb[kUsbLines] = {}; // phase 197.0: USB telemetry lines
-    std::vector<std::pair<std::wstring, int>> m_usbLines;
+    HWND m_usbPanel = nullptr;     // 2026-12-23: the USB block, drawn
+    raduk::core::usb::UsbPicture m_usbPic;
+    bool m_usbHave = false;
+    void DrawUsbPanel(const DRAWITEMSTRUCT* dis);
     int m_usbPercent = 80;
 
     // ── Focuser controls ───────────────────────────────────────
@@ -1076,7 +1085,7 @@ private:
         ID_COMBO_TIFF_MODE,     // phase 148: STILL IMAGE (TIFF)
         ID_BTN_TAKE_TIFF,
         ID_LBL_TIFF_LAST,
-        ID_LBL_USB_FIRST = 1950, // phase 197.0: kUsbLines (18) labels from here
+        ID_USB_PANEL = 1950,     // 2026-12-23: the drawn USB block (was 18 labels from here)
     };
 
     // ── Callbacks ─────────────────────────────────────────────

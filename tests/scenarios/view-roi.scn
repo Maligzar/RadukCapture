@@ -1,0 +1,90 @@
+# Phase 207.0b: the main view's layout holds through an ROI change.
+#
+# The owner, 2026-12-19, after a slew to Venus took the frame from 3840x2160
+# to 640x480 and the view fell back to the old corners: "while slewing it
+# changed the view when it should not have. this may have happened because
+# it changed the ROI. make sure the changes to the UI persist."
+#
+# At his preview's size (1262x1000; his screenshots are the preview, with
+# the panel elsewhere, so VIEW:SIZE sizes the preview, not the window) the
+# band below the image comes up, then the
+# frame goes to 640x480 and back to the full sensor. The layout is logged
+# when it or the preview's size changes ("[VIEW] layout dock-bottom
+# 1262x1000 inside"); a notification bar under the strip takes 28 from the
+# preview while it shows, so the size may move, but the band must stay:
+# `absent` holds the mode to dock-bottom (no "overlay", no "dock-right")
+# and every box inside the preview ("clipped" otherwise). A gate: it checks
+# log lines, not pictures.
+#
+# Phase 207.0c, the owner: "be intent driven with the redesign. We have lots
+# of other features that overlap into the UI. Clip. Ghost. the Reticle." So
+# every view toggle goes on (RETICLE, CLIP, GHOST, night vision, a stretch,
+# one channel, a display FX, RGB ALIGN), at his size and at 640x480 and at
+# the smallest common screen's preview (760x650), and "[VIEW] readouts ... fits" must hold:
+# every state chip in the tool row and every measurement in the band's info
+# lines, none left out ("DOES NOT FIT" otherwise).
+name    View layout: the band holds through an ROI change
+timeout 300
+
+rig     SiteLatDeg=33.86
+rig     SiteLonDeg=-112.15
+
+expect 30  [SCENARIO] View layout
+wait   3
+goto   Jupiter
+expect 120 Slew to 'Jupiter' complete
+wait   2
+press  VIEW:SIZE 1262x1000
+expect 10  [VIEW] layout dock-bottom
+absent 3   [VIEW] layout overlay
+absent 1   clipped
+shot   full
+press  640
+expect 15  -> 640x480
+absent 6   [VIEW] layout overlay
+absent 1   [VIEW] layout dock-right
+shot   roi640
+press  FULL
+absent 6   [VIEW] layout overlay
+absent 1   [VIEW] layout dock-right
+shot   fullagain
+# Every view toggle on, at the full frame, then at 640x480.
+press  RETICLE
+press  CLIP
+press  GHOST
+key    N
+expect 5   [NIGHT] Night Vision ON
+key    L
+key    H
+key    B
+key    V
+wait   3
+absent 2   DOES NOT FIT
+absent 1   [VIEW] layout overlay
+absent 1   clipped
+shot   alltoggles
+press  640
+expect 15  -> 640x480
+absent 6   DOES NOT FIT
+absent 1   [VIEW] layout overlay
+absent 1   [VIEW] layout dock-right
+shot   alltoggles640
+# The smallest common screen (1280x720 less the rail, panel and strip), everything still on.
+press  VIEW:SIZE 760x650
+expect 10  [VIEW] layout dock-bottom
+absent 4   DOES NOT FIT
+absent 1   clipped
+shot   alltoggles720
+press  FULL
+absent 6   DOES NOT FIT
+press  VIEW:SIZE 1262x1000
+expect 10  [VIEW] layout dock-bottom
+# A zoom keeps the band too (U, which hides the instruments, is held to
+# its corners by the bench test view_layout).
+key    Z
+absent 4   [VIEW] layout overlay
+absent 1   clipped
+shot   zoom
+key    Z
+key    Z
+key    Z

@@ -1,0 +1,19 @@
+# 2026-12-23: the USB block under CAMERA, drawn (the owner: "update the USB
+# activity panel with graphic representations"). RADUK_EMU_USB_RIG puts a
+# stand-in of the 2026-12-21 rig's USB under it: one controller, the
+# camera on it, the E: drive behind a hub on the same controller, the
+# mount's serial adapter. One controller, so no advice to move anything to
+# another one: sharing alone is a fact on the camera's line.
+name    USB panel: drawn
+timeout 120
+
+env     RADUK_EMU_USB_RIG=1
+expect 30  [SCENARIO] USB panel
+wait   8
+press  SHOW USB
+expect 10  [USB] panel shown: 6 devices on 1 controller
+absent 3   another controller
+absent 3   different controller
+wait   2
+shot   usb
+

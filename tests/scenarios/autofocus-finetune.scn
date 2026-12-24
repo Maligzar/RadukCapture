@@ -1,0 +1,37 @@
+# 2026-12-23 (the owner, Dec 21: AUTO FOCUS "works well during Runs but
+# poorly on a manual click; it uses the wrong exposure and gain").
+# In REFINE mode the button fine-tunes at the exposure and gain on the
+# camera: no standard exposure, no AE, one zone each side, no walk.
+name    Autofocus: the button fine-tunes at the owner's exposure
+timeout 400
+
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+
+expect 30  [SCENARIO] Autofocus
+wait   3
+goto   Jupiter
+expect 120 Slew to 'Jupiter' complete
+tab    CAMERA
+type   EXPOSURE 6
+expect 5   field EXPOSURE shows
+type   GAIN 320
+expect 5   field GAIN shows 320
+wait   5
+tab    FOCUS
+
+# The emulated planet drifts out of the frame after the slew, so the
+# readiness check may ask for a second press: give it (focus anyway).
+press  AUTO FOCUS
+expect 10  Press again within 5 s
+press  AUTO FOCUS
+expect 10  exposure 6 ms, gain 320 as set, held
+expect 10  [STATUS] Fine-tuning focus
+expect 10  probes 1 each side
+absent 3   exposure set to the target's standard
+absent 1   AE AUTO on
+shot   fine-tuning
+expect 240 refine:
+absent 1   walking
+absent 1   exposure and gain put back

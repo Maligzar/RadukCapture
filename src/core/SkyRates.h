@@ -32,8 +32,18 @@ inline constexpr double kSiderealArcsecPerSec = 15.041067;   // 360 deg / sidere
 // Computed by turning the sky through a small hour-angle step either side
 // and differencing, which is exact to far better than the mount can drive
 // and has no special cases at the meridian.
-inline bool AxisRatesAt(double altDeg, double azDeg, double latDeg,
-                        double& altRateAs, double& azRateAs) {
+// Phase 211: the same, for a target that also moves against the stars,
+// at raRateAs (seconds of arc of right ascension per second, + east) and
+// decRateAs (+ north). The Moon is the case: about 0.5 "/s east, which a
+// rate for a fixed point leaves to the guider's integral, and which the
+// integral then has to find again after every loss. Seen from here the
+// Moon's motion includes the parallax of the observer turning with the
+// Earth, so the rates passed in are TOPOCENTRIC (MoonTopocentricRates in
+// sky/LunarGeometry.h). The hour angle then advances at the sidereal rate
+// less the target's own RA rate.
+inline bool MovingAxisRatesAt(double altDeg, double azDeg, double latDeg,
+                              double raRateAs, double decRateAs,
+                              double& altRateAs, double& azRateAs) {
     const double D2R = 3.14159265358979323846 / 180.0;
     const double lat = latDeg * D2R, a = altDeg * D2R, z = azDeg * D2R;
     if (std::fabs(std::cos(a)) < 1e-6) return false;   // the zenith: azimuth undefined
@@ -42,22 +52,28 @@ inline bool AxisRatesAt(double altDeg, double azDeg, double latDeg,
     const double dec = std::asin(sd > 1.0 ? 1.0 : (sd < -1.0 ? -1.0 : sd));
     const double ha = std::atan2(-std::sin(z) * std::cos(a),
                                  std::sin(a) * std::cos(lat) - std::cos(a) * std::sin(lat) * std::cos(z));
-    auto toAltAz = [&](double h, double& alt, double& az) {
-        const double sa = std::sin(lat) * std::sin(dec) + std::cos(lat) * std::cos(dec) * std::cos(h);
+    auto toAltAz = [&](double h, double d, double& alt, double& az) {
+        const double sa = std::sin(lat) * std::sin(d) + std::cos(lat) * std::cos(d) * std::cos(h);
         alt = std::asin(sa > 1.0 ? 1.0 : (sa < -1.0 ? -1.0 : sa));
-        az = std::atan2(-std::cos(dec) * std::cos(lat) * std::sin(h), std::sin(dec) - std::sin(lat) * sa);
+        az = std::atan2(-std::cos(d) * std::cos(lat) * std::sin(h), std::sin(d) - std::sin(lat) * sa);
     };
     const double dt = 1.0;                                     // seconds
-    const double dh = kSiderealArcsecPerSec * dt / 3600.0 * D2R;
+    const double dh = (kSiderealArcsecPerSec - raRateAs) * dt / 3600.0 * D2R;
+    const double dd = decRateAs * dt / 3600.0 * D2R;
     double a0, z0, a1, z1;
-    toAltAz(ha - dh, a0, z0);
-    toAltAz(ha + dh, a1, z1);
+    toAltAz(ha - dh, dec - dd, a0, z0);
+    toAltAz(ha + dh, dec + dd, a1, z1);
     double dz = z1 - z0;
     while (dz >  3.14159265358979) dz -= 2 * 3.14159265358979;
     while (dz < -3.14159265358979) dz += 2 * 3.14159265358979;
     altRateAs = (a1 - a0) / D2R * 3600.0 / (2.0 * dt);
     azRateAs  = dz / D2R * 3600.0 / (2.0 * dt);
     return std::isfinite(altRateAs) && std::isfinite(azRateAs);
+}
+
+inline bool AxisRatesAt(double altDeg, double azDeg, double latDeg,
+                        double& altRateAs, double& azRateAs) {
+    return MovingAxisRatesAt(altDeg, azDeg, latDeg, 0.0, 0.0, altRateAs, azRateAs);
 }
 
 } // namespace raduk::core

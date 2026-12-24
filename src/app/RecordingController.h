@@ -35,6 +35,7 @@
 
 #include "Clock.h"
 #include "UiSink.h"
+#include "../core/CacheGuard.h"   // phase 210.0
 
 namespace raduk::app {
 
@@ -165,7 +166,13 @@ public:
 
         using DS = typename Capture::DiskStop;
         const DS ds = m_cap.DiskStopped();
-        if (ds != DS::None) {
+        if (ds == DS::CacheFull) {
+            // Phase 210.0: the write buffer reached the safety stop. Not a
+            // normal end (nothing is stacked), and the stop flushes: the
+            // bar's FLUSHING line follows the drain.
+            End(false, Capture::DiskStopReason(ds));
+            Notify(ToastLevel::Warn, raduk::core::CacheStopNotice(m_cap.CacheStopPct()));
+        } else if (ds != DS::None) {
             End(false, Capture::DiskStopReason(ds));
             Notify(ToastLevel::Error, ds == DS::WriteFailed
                 ? "Recording stopped: a disk write failed. Frames still in memory were lost - check the drive"

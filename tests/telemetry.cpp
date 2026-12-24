@@ -40,7 +40,7 @@
 //   22. Why a SER is held, in tools/ser_record.py's words and order; the
 //       delete re-checks first, refuses a drive with no Recycle Bin
 //       without the owner's word, and records only a file that is gone.
-//   24. Phase 205.0b: the context's seeing goes stale after 10 s; the lock
+//   25. Phase 205.0b: the context's seeing goes stale after 10 s; the lock
 //       context rows (seeing every sample, the rest on a change or once a
 //       minute); lock_event carries the target.
 //   23. With RADUK_TEST_SQLITE: the guard reads a real database (machine
@@ -463,7 +463,7 @@ int main() {
               "env_sample row");
     }
 
-    // 24 ─ phase 205.0b: the context and the lock's context rows
+    // 25 ─ phase 205.0b: the context and the lock's context rows
     {
         SetContextTarget("Jupiter");
         SetContextCamera(4.5, 300);

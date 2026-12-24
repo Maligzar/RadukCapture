@@ -32,7 +32,7 @@ struct SkyObject {
 
 | Source | Contents |
 |--------|----------|
-| Simplified VSOP87 | Solar System planet positions, accurate to ~1 arcmin for 2000–2100 |
+| Simon et al. 1994 (`sky/Planet94.h`, from ERFA's `eraPlan94`) | Planet positions, geocentric astrometric J2000 with light time. Against PyEphem's VSOP87 over 1990–2040 the worst is 89" (Saturn); Uranus 47", Neptune 5". Until 2026-12-19 Meeus mean elements, which had Uranus 1.0° and Neptune 0.6° off. Gated by `align_bodies` |
 | Messier | 110 objects, J2000 |
 | NGC subset | Selected visual targets |
 | Yale BSC subset | ~100+ bright stars for the sky map (mag ≤ 4.5), up to ~9000 available |
@@ -51,8 +51,9 @@ install for GoTo itself (ASTAP has its own catalog requirement).
   first. Objects below the horizon are greyed out.
 - **GOTO** — slew to the selection.
 - **Manual RA/Dec** — enter coordinates directly.
-- **Plate Solve → Sync** — run ASTAP on the current frame, compute actual
-  pointing, sync the mount.
+- **Plate Solve → Sync** — run ASTAP on the newest camera frame, compute
+  actual pointing, sync the mount. The control panel's **POINT SOLVE** runs
+  the same solve with this window closed (phase 209.0).
 - Public entry point `RequestGoTo(ra, dec, name)`, used by the sky map.
 
 **Hidden by default.** That is deliberate: an always-visible GoTo panel is
@@ -80,6 +81,14 @@ zenith-centred** projection rather than the approximation it started as.
 | Pan | Click-drag when zoomed |
 | Mount marker | Green crosshair plus an FOV circle (0.13° for ASI678MC + C8) |
 
+**Orientation (2026-12-19).** North is at the top and East on the right at
+every zoom: the sky drawn as the ground lies seen from above, so a scope
+pointed east shows on the right when you face north. Before, the all-sky
+view put East on the left like a chart held overhead while the zoomed view
+had it on the right, so zooming in mirrored the sky. The projection lives in
+`src/sky/SkyChart.h` (drawing, clicks, wheel zoom and the E and W letters
+all use it), gated by `tests/sky_map_orientation.cpp`. Clear-night item 135.
+
 ### Progressive reveal
 
 Magnitude limit rises with zoom, so the map is legible at 1× and useful at
@@ -91,6 +100,30 @@ Magnitude limit rises with zoom, so the map is legible at 1× and useful at
 | 2–4× | mag < 5.5 |
 | 4–8× | mag < 6.5 |
 | 8×+ | mag < 8.5 |
+
+### The wall view and what flies over it (phase 213.0, 2026-12-20)
+
+The whole-sky view is drawn from a display list, `src/sky/SkyScene.h`, that
+`src/gui/SkySceneD2D.h` renders with Direct2D (every colour through night
+vision). The scene is pure C++, so `tests/sky_scene.cpp` checks it and
+`--dump` writes it out for `tools/sky_mockup.py`, which drew the mock-ups
+in `docs/images/phase213` from the same code.
+
+| Layer | Source | Notes |
+|---|---|---|
+| Sky gradient, Sun-side glow | Sun's altitude from the catalogue | Keyframes at -18, -12, -6, 0, +10 deg, interpolated; glow peaks at -3 |
+| Bezel, ticks, compass points, rings | `sky/SkyChart.h` `CompassDir` | East right, like every other mark |
+| Aircraft, contrails | phase 204's feed (`net/FlightFeed.h`), look angles on the WGS84 ellipsoid (`sky/AircraftSky.h`) | dead-reckoned to now; NEAR SCOPE within 3 deg of the mount |
+| Satellites, rocket bodies | CelesTrak visual group (phase 130) | glyph along the 30 s path; ISS gold |
+| Launches | Launch Library 2 (`net/LaunchFeed.h`, `core/SkyExtrasDesk.h`) | every 30 min (15/h allowed keyless); on the horizon within 1,200 km and 48 h, LIFTOFF for 15 min |
+| Tesla Roadster | JPL Horizons -143205 (`core/SkyExtrasDesk.h`) | JPL solution #11, fitted to 2018 Feb 8 - Mar 19 positions, no published uncertainty; a marker |
+| Legend, NEXT LAUNCH card | the wall map only (`SetShowcase`) | adsb.fi credited by name |
+
+Glyphs (`sky/SkyGlyphs.h`) are unit-box polygons with colour roles, built
+once as path geometries and drawn through a transform. Aircraft, the car
+and launches are hover-only; they are not in the click list, so none can
+start a GoTo. Redraw: 1 s, 2 s while recording, doubled after a draw over
+25 ms (`RedrawIntervalMs`); `[SKYMAP]` logs the cost once a minute.
 
 ### Two safety behaviours
 
@@ -128,6 +161,35 @@ ASTAP must be installed at one of the default paths or a configured one,
 and its star catalog (H18 or D80) must be downloaded. Absent, solve
 requests fail with a clear message rather than hanging.
 
+**Which frame, and where the answer goes** (phase 209.0,
+[`src/sky/SolveFrame.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/SolveFrame.h)).
+Every manual solve takes the newest frame from the camera at the press,
+as one byte per pixel whatever the format. It is refused, with the reason,
+while a GoTo is in flight, in the second after one lands, when the newest
+frame is older than 3 s (or three exposures and a second), or when there is
+no frame. The start, the result and every refusal go to the notification
+bar and to the log as `[SOLVE]` lines, so the answer is seen with the GoTo
+window closed. Before this the control panel's button solved the GoTo
+window's copy, refreshed only while that window was open, and answered only
+in that window: two reports of solving "timing out" were ASTAP answering
+"Not enough stars" in half a second about a minutes-old frame.
+
+**It takes its own frame** (phase 209.1,
+[`src/app/SolveShotController.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/app/SolveShotController.h)).
+A planet exposure (a few milliseconds) shows almost no stars in this field
+of about 0.12 x 0.21 degrees, and stars are what ASTAP matches. So POINT
+SOLVE and SOLVE TO ALIGN put the camera on the full sensor, 8-bit, at
+`SolveExposureMs` (default 2000) and `SolveGain` (350), AE off, with
+guiding held (the mount keeps its last rates), wait out the frames already
+in flight, take the first full-sensor frame after that, and put the frame
+size, the crop's centre, the bit depth, the exposure, the gain and AE back
+**before** ASTAP starts. Every way out puts them back: a frame taken, no
+frame in time, the emergency stop, a camera refusing the full sensor. It
+is refused while recording, during AUTO FOCUS or RUN DARKS, while a GoTo
+slews, or while a solve runs. `SolveExposureMs=0` turns it off and the
+live frame is solved as it is. Not yet proven on the sky: clear-night
+item 148.
+
 Runs on its own thread with an atomic cancel flag — a solve takes seconds
 and must not block the render loop.
 
@@ -156,6 +218,28 @@ ra_actual_h, dec_actual_deg, error_arcsec, temp_c, seeing_score, object_name
 Recording temperature and seeing alongside each point matters: a pointing
 error that correlates with temperature is a different problem from one that
 correlates with azimuth.
+
+### Alt-az model points on the sky (2026-12-19)
+
+The multi-point alt-az model (`AltAzPointingModel`, 176.2 to 176.8) runs
+only with `AltAzModel=1` in `rig.ini`. With it on, an ALIGN in MOUNT CONTROL
+adds a model point instead of syncing the hand control, so two ALIGNs (say
+Saturn, then Uranus) both improve the next GoTo with no bright star in view.
+
+Every ALIGN, plate solve, centred lock and point along a held lock is a row
+in `telemetry.db` (`align_point`, schema 8): the target, where it really
+was, where the hand control said it pointed, the offset, the motor-count
+position where phase 201 has one, the outcome and the model after it. A sync
+with the model off is stamped too.
+
+Points saved on another night stay on probation until tonight's first point
+agrees with them within 0.5 degrees (`kFrameTolDeg`, UNVERIFIED item 138);
+points under 6 hours old apply at once, so an app restart keeps the night's
+model. Archived points are never deleted (`data\pointing_model_<stamp>.csv`).
+While the model is applied, PLANET LOCK takes its base rates from the
+model's corrected position (see
+[Tracking and Guiding](Tracking-and-Guiding#base-rates-from-the-pointing-model-2026-12-19)).
+Not yet sky tested.
 
 ### `GetCorrection()`
 

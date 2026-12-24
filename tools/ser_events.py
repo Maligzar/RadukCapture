@@ -48,6 +48,13 @@ Z = 8.0             # an event is a block more than Z of its own noise away
 MIN_SIGMA_8BIT = 0.75   # noise floor, in 8-bit counts (scaled for 16-bit)
 MAX_EVENT_S = 3.0   # longer than this is weather or a slew, not an event
 FLASH_SHARE = 0.5   # a flash moves at least this share of the blocks
+# Phase 203.7: what makes a SER a golden candidate. Z finds events; on a
+# whole night of real SERs (2026-12-17, 58 SERs, about 50,000 frames each)
+# seeing alone put a block past 8x its noise in almost every SER, up to
+# about 17x across 5 blocks. The events worth his look were 27x and more.
+# So an event makes a candidate only when it is a flash or reaches
+# CANDIDATE_Z; weaker ones are still listed by this tool and counted.
+CANDIDATE_Z = 20.0
 
 
 def _median(v):
@@ -193,6 +200,12 @@ def scan_file(path, stamps_ms=None, fps=None, progress=None):
     return find_events(block_means(path, progress), stamps_ms, fps, depth=g[5])
 
 
+def worth_keeping(ev):
+    """True when an event is strong enough to hold a SER back as a golden
+    candidate: a flash, or any event at CANDIDATE_Z or more."""
+    return ev["kind"] == "flash" or ev["peak"] >= CANDIDATE_Z
+
+
 def describe(ev):
     if ev["first"] == ev["last"]:
         where = "frame %d" % ev["first"]
@@ -275,6 +288,12 @@ def self_test():
         check(find_events(blocks[:10], fps=30) == [], "too short a SER to judge: no events")
         check(scan_file(both, fps=30) and describe(scan_file(both, fps=30)[0]).startswith("crossing at frames 30"),
               "events read as words")
+        check(all(worth_keeping(e) for e in scan_file(both, fps=30)), "a bright crossing and a flash are worth keeping")
+        check(not worth_keeping({"kind": "crossing", "peak": 17.0, "blocks": 5}),
+              "a 17x crossing, the most seeing gave on 2026-12-17, is not a candidate")
+        check(not worth_keeping({"kind": "transient", "peak": 9.0, "blocks": 1}), "a 9x transient is not a candidate")
+        check(worth_keeping({"kind": "crossing", "peak": 27.0, "blocks": 6}), "a 27x crossing is a candidate")
+        check(worth_keeping({"kind": "flash", "peak": 9.0, "blocks": 40}), "a flash is a candidate at any strength")
 
     print("%s (%d failure%s)" % ("FAILED" if fails else "ALL PASSED", len(fails), "" if len(fails) == 1 else "s"))
     return 1 if fails else 0

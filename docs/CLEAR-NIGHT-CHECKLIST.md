@@ -2485,7 +2485,398 @@ the bench already showed, so the night only has to confirm it. The plan is
     REFRESH comes back within a few seconds without the preview pausing.
     Then press REPORT: the report folder carries `rig_model.md` with the
     same figures. Send the report.
-143. **The lock's events and samples say what was true** (phase 205.0b,
+
+142. **The temperature model trusts only what it should** (2026-12-19,
+    proven on the bench against the rig's own focus history to 2026-12-18).
+    First, indoors on StarMachine: `RadukCapture.exe --tool focus_replay
+    <logs>\focus_history.jsonl --temp`. Pass: Saturn and Jupiter both read
+    "not yet", Saturn because its slope is past 200 steps/C, and the
+    `holds<` column shows Jupiter's keeper holds allowing about 66 steps/C.
+    Then on a night that cools at least 2 C: run AUTO FOCUS on one planet
+    three or four times as the EAF's temperature falls, and leave each
+    result alone unless it is plainly soft (a touch-up under 200 steps is
+    fine; a hunt is kept but believed far less). Pass: each RUNS start
+    logs `[KEEP] temperature model for <planet>: not used, <reason>` or a
+    slope under 200 steps/C, never thousands; the Focus and temperature
+    window's chart shows only autofocus and hand-set points, not the
+    keeper's looks. Whether a keeper hold really means focus within two
+    zones (132 steps) is the open question: if a hold's picture visibly
+    softens by the end of a sequence, say so. Send the log and the REPORT.
+143. **DB: the databases, their sizes and a checked backup, indoors**
+    (phase 206.0, added 2026-12-19; every step proven on the bench with a
+    fake disk, and a real VACUUM INTO backup of a database being written
+    in `database_vault_sqlite`). No sky needed. Press **DB** on the rail
+    (the hard drive glyph, below TOOLS). Pass: `telemetry.db` is listed
+    with a size close to what Explorer shows for it plus its `-wal`, under
+    your `TelemetryDir`, and `object_knowledge.db` says no backup is
+    needed. Plug in the E: drive, press **DESTINATION...** and pick a
+    folder on it, then **BACK UP NOW**. Pass: the headline walks through
+    the steps (consistent copy, check, copying with a percentage, reading
+    back), it ends "backed up ... checked", and the folder holds
+    `RadukCaptureBackups\telemetry_<date>_<time>.db` and no `.partial`.
+    Start a recording during a second backup. Pass: it stops with
+    "stopped: a recording started" and leaves no `.partial` behind. If
+    Elminster has a share, pick it too and back up once (Pass: same as
+    the drive). Then unplug the drive with **AUTO: ON** set. Pass: no
+    notice, and the window says it is waiting for the destination. Turn
+    AUTO back off if you do not want it. Send the log (`[DATABASES]`
+    lines).
+
+144. **The main view's new layout, indoors** (phase 207.0, added
+    2026-12-19; proven on the bench and in the UI tour's pictures, not
+    yet on your screen). Pull, build and start the hardware build at your
+    usual window size, camera connected, frame the full sensor. Pass: the
+    image sits at the top with nothing drawn over it, and the band under
+    it holds the histogram and sharpness graph on the left and the focus
+    and temperature panel on the right; the log has `[VIEW] layout
+    dock-bottom ... inside`. The panel's plots have clock times under them
+    that match the status strip's local time, a "now" at the right end and
+    a dot at each line's end. FRAMES sits right under the sharpness graph
+    with the FPS beside it, and `WRITE .. MB/s` while you record a few
+    seconds. The status strip no longer shows `EAF <position>`, `CAM ..
+    FOC ..` or the FPS while the band shows them; press `U` and they come
+    back in the strip. Press 640 and then FULL (or slew to a planet whose
+    profile changes the frame): the band stays and no new `[VIEW] layout`
+    line appears. Zoom 2X: the band stays. Turn on RETICLE, CLIP, GHOST,
+    night vision, a stretch (`L`), a channel (`H`), a display effect (`B`)
+    and RGB ALIGN (`V`): the states appear as chips in the top row beside
+    the view buttons, SEEING and LIVE/STACK in the band's lines under
+    FRAMES, nothing over the image but the reticle, the clip flash and the
+    ghost, and the log says `[VIEW] readouts ... fits`. Check the band is
+    red like the rest in night vision. Send a screenshot of each and the
+    log.
+
+145. **LOCATE chases a planet that left the frame, and finds a miss**
+    (phase 208.0, added 2026-12-20; proven on the bench and in emulator
+    scenarios, not yet at the scope). Two parts. *A loss:* the next
+    time PLANET LOCK loses the planet out of the frame (or, to make one, jog
+    it out with the arrow keys at FINE while PLANET LOCK is on), check the
+    bar says "The planet left the frame (...). Press LOCATE to chase it" and
+    that nothing moves by itself, and the log has `[CHASE] the planet left
+    the frame:` with a cause and the edge. Press LOCATE. Pass: `[LOCATE]
+    chase:` lines say the cause and the predicted offset, the `[LOCATE] look
+    N of M` lines step along the way it left, it says `found at`, `centring
+    by` if it was off the middle, and PLANET LOCK locks. *A miss:* GoTo a
+    planet that lands out of the frame (or GoTo, then jog it 0.3 deg away
+    and press LOCATE). Pass: `[LOCATE] searching around ... centre alt ..
+    az ..` and the look points stay within 1 deg of it, with `back to the
+    starting point to look` after every look; it is found and locked; pressed
+    again during a search it goes back to the start before it stops; if the
+    planet crosses the frame while it slews, the log says `planet in a frame
+    mid-move` and it goes back there. Send
+    the log either way, found or not.
+
+146. **GoTos aimed by the last lock, and a slip reported** (phase 208.1,
+    added 2026-12-20; bench only). With `AltAzModel` off, lock on a planet
+    and hold it for a minute: the log has `[OFFSET] <planet>: the hand
+    control says alt .. az .., the target is at ..` and its offset. GoTo
+    another planet and back. Pass: `[OFFSET] GoTo aimed by the last centred
+    lock` on each GoTo, and the planet lands in the frame. If the altitude
+    axis slips (as it did on 2026-12-19) and the lock is taken again, the
+    log and the bar say the offset jumped by more than 0.05 deg and ask for
+    an ALIGN on a star, while the slow azimuth creep alone (about
+    0.015 deg a minute) does not; after the ALIGN the next lock starts again
+    (`[OFFSET] ... the next GoTo is aimed by it`). Send the log.
+
+148. **POINT SOLVE takes its own frame, answers, and puts your settings
+    back** (phases 209.0 and 209.1, added 2026-12-20; proven on the bench
+    and in the emulator, not yet against ASTAP on the sky). Your two
+    reports (2026-12-12 and 2026-12-19) said solving seemed to time out;
+    ASTAP had answered "Not enough stars" in half a second, about an old
+    frame, to the closed GoTo window. On a planet with PLANET LOCK
+    holding it, a 640x480 crop at your planet exposure, the GoTo window
+    **closed**, press **POINT SOLVE** on the control panel. Pass: the
+    notification bar says at once `taking a 2.0 s frame at gain 350 on
+    the full sensor`; the view goes to the full sensor for a few seconds
+    and comes back to your 640x480 crop on the planet, at your exposure
+    and gain, AE as it was, the lock still holding; the log has `[FORMAT]
+    solve frame done -> 640x480`, `solve frame taken; settings back to
+    640x480 8-bit, <your ms>, gain <your gain>`, then `[ASTAP] Solved`
+    and `[SOLVE] POINT SOLVE: solved ... mount synced` (or a failure
+    that says why). Press it during a GoTo (Pass: refused, "the mount
+    is still slewing") and while recording (Pass: refused). Press it
+    once more and hit ESC during the shot. Pass: `stopped: emergency
+    stop; your settings are back` and the crop is back. If the 2 s frame
+    finds too few stars, raise `SolveExposureMs` in rig.ini (4000, then
+    8000) and say which one solved; if it blows out the planet so badly
+    the lock suffers, say so. Send the log and the REPORT.
+
+150. **A recording stops at the cache safety stop and drops nothing,
+    indoors** (phase 210.0, added 2026-12-20; proven on the bench with a
+    slow disk, not yet on your rig). No sky needed; cap the camera. Pull,
+    build and start the hardware build. Open PREFS on the rail. Pass:
+    RECORDING SAFETY STOP reads "Stop at 95% full"; press **− 5%** until
+    it reads 60%, and the log says `[SETTINGS] recording cache safety
+    stop: 60%`. Close Settings. Set FULL resolution, RAW16, the fastest
+    exposure, OUTPUT to a folder on the slowest drive you have (a USB
+    stick is ideal, S: will do), the limit by time at 30 minutes, and
+    press RECORD. Pass: the RAM line under RECORD soon shows `stop at 60%
+    in ~m:ss`, and the time falls as the cache fills. When it reaches it,
+    the run stops by itself, the bar says "Recording stopped: the
+    recording memory cache reached 60% because the disk could not keep
+    up", RECORD reads FLUSHING with the frames left, and the log has
+    `[CAPTURE] Recording cache 60% full (...)` and `[REC] stopped
+    (recording cache full)`. Watch the mount's RA/Dec on the status bar
+    while it flushes. When FLUSHING ends, pass: the log's `[CAPTURE]
+    Frames:` line shows 0 frames lost to the buffer, `Stopped at the 60%
+    recording cache safety stop: all N frames taken were written`, the
+    SER opens in PLAY with that many frames, and its `_observation.txt`
+    has `cache_stop_pct = 60` and `ended = complete`. Put the stop back
+    to 95% (press **+ 5%** seven times) and check `rig.ini` says
+    `CacheStopPct=95`. Send the log, and say whether RA/Dec kept updating
+    during the flush.
+
+151. **PLANET LOCK on the Moon** (phase 211, added 2026-12-20; proven on the
+    bench and against the mount emulator, not yet on the sky). Pull, build
+    and start the hardware build. Load the Moon (GoTo or the profile), frame
+    it at 3840x2160 on the surface, focused. Press **PLANET LOCK**. Pass: the
+    bar says `Locking on the Moon's surface`, the log has `The target fills
+    the frame: guiding on the surface itself`, `Moon: the lock's rates
+    include its motion` and `base rates include the target's own motion`,
+    and it reaches LOCKED. Record three minutes on the terminator and three
+    on a mare (Tranquillitatis or Serenitatis, high Sun). Pass: the picture
+    holds still on the screen apart from the seeing, there is no `Centroid
+    lost`, and the log's `[GUIDE] LOCKED err` stays under about 3" most of
+    the time. Then start a recording with PLANET LOCK off. Pass: the
+    reminder `Moon recording without a lock` appears. Watch the log while a
+    4K run's backlog drains after you stop it: any `[LOOP] the window loop
+    stalled` line is wanted, with the time. Send the log and the two SERs'
+    names.
+
+152. **The telemetry deck, on its own screen, during a recording** (phase
+    212.0, added 2026-12-20; proven on the bench, by its mock-ups and by a
+    measured frame time on a cloud CPU, not yet on StarMachine). Pull,
+    build and start the hardware build. The Histogram, Sharpness, Focus
+    and temperature and Status windows no longer open; one **Telemetry**
+    window opens where the Focus and temperature window was. Drag it to
+    the spare screen and press `F11`. Pass, indoors: five panels, the
+    focus and temperature ribbons (the same lines, keys and readings as
+    the dock's panel, every temperature slot under its usual name), the
+    sky dome with the tube pointing where the mount says, the histogram
+    landscape, sharpness and seeing, and the capture tanks and numbers;
+    the clock and REC in the header; text sharp across the room. `1` to
+    `5` shows one panel alone, `0` or `Esc` brings the five back, a drag
+    turns a panel, a double-click puts it back, `Space` holds them still,
+    `A` opens the Focus and temperature window (the AF run curve).
+    `Shift+H`, `Shift+Q`, `Shift+T` and `Shift+D` open the deck. Night
+    vision turns all of it red. Then the part that matters: start a 4K
+    recording at the usual frame rate for two minutes with the deck full
+    screen. Pass: no more dropped frames than the same recording with the
+    deck closed (record both), the panels stop turning while recording and
+    still update about once a second, and the log's `[DECK]` line (one a
+    minute) shows `(still: redraw on change)` and under 5% of a core.
+    Send both recordings' `[CAPTURE] Frames:` lines, the `[DECK]` lines and
+    a screenshot of the deck.
+
+153. **The object panel's rotating facts, indoors** (phase 214.0, added
+    2026-12-20; proven on the bench, not yet on the rig). Needs no sky.
+    Pull, build and start the hardware build with Ollama running. Set
+    `FactRotateMinutes=1` in `rig.ini` for the test (put it back to `0`
+    after), open the object panel with `Shift+I` and pick Jupiter. Pass:
+    a fact from the knowledge base is up at once with the label FROM THE
+    KNOWLEDGE BASE, and the log has `[FACTS] Jupiter: 13 fact(s) from the
+    knowledge base` and a line from `telemetry.db` with your recording
+    count. Within a minute or two the log shows `[FACTS] queued a checked
+    wording` (or `a fact verbatim` with the reason). Watch five changes.
+    Pass: each fact is new, a worded one carries WORDED BY THE LOCAL AI and
+    says only what its source says (tell me any that adds something), and
+    one of them is FROM THIS TELESCOPE'S LOG with numbers you recognise.
+    Open Task Manager while the model answers and note its CPU and how long
+    it runs (`[FACTS] queued` lines show when each answer came). Start a
+    10 second recording while a request is out. Pass: the log shows
+    `queued a fact verbatim: cancelled: recording`, Ollama's CPU drops at
+    once, and the recording's drop ledger shows no drops. Stop Ollama and
+    wait for a change. Pass: a verbatim fact and one `the model did not
+    answer` line, no second one for 10 minutes. Pick Saturn. Pass: a
+    Saturn fact at once. Send the log (`[FACTS]` lines) and a photo of the
+    panel.
+
+154. **A planet ALIGN syncs to where the planet is** (2026-12-19, the
+    planet ALIGN bug; proven on the bench by `align_bodies`, not yet on
+    the mount). Quick Align, then ALIGN on a bright star near your target
+    so the mount starts out right. GoTo Jupiter or Saturn from the sky
+    map and centre it on the camera. Open MOUNT CONTROL, press **★ ALIGN**
+    and pick the same planet. Pass: the log's `[Align] Syncing to:` line
+    gives the same RA and Dec (within 0.0005 h and 0.005 degrees) as the
+    sky map shows for the planet, the planet stays in the frame, and a
+    GoTo to a star 30 or more degrees away and back to the planet puts it
+    in the frame both times. Before this fix the sync was 0.39 degrees
+    off for Jupiter and Saturn and the next GoTo missed. Then ALIGN on the
+    Moon once when it is up. Pass: its line matches the sky map's Moon.
+    Send the log (`[Align]` and `[ALIGN]` lines).
+
+155. **Uranus and Neptune are where the map says** (2026-12-19, the
+    planet positions; proven on the bench by `align_bodies` against an
+    independent ephemeris, not yet in the eyepiece). After a star ALIGN,
+    GoTo Uranus from the sky map with the full sensor. Pass: Uranus is in
+    the frame without LOCATE (before this fix the map put it a degree
+    away, five frame widths). Then GoTo Neptune (magnitude 8, use the
+    camera, not the finder). Pass: in the frame, or found by LOCATE within
+    its first ring. If Uranus is in the frame, ALIGN on it and GoTo
+    Saturn or Jupiter. Pass: in the frame. Send the log (`[GOTO]`,
+    `[Align]` and `[LOCATE]` lines).
+
+156. **A GoTo to a planet opens the full frame, then narrows on the lock**
+    (phase 217.0, added 2026-12-20; proven on the bench, not yet under
+    the sky). Pull, build and start the hardware build on a planet night.
+    Open PREFS on the rail. Pass: FRAME AFTER A SLEW TO A PLANET has the
+    check mark on **Full** and the log's start says `[SETTINGS] frame
+    after a slew to a planet: Full`. GoTo Jupiter (or Saturn). Pass: the
+    status bar shows the full sensor (3840x2160), the profile's gain and
+    exposure are in the panel, and the log has `[SLEWFRAME] Jupiter: full
+    frame 3840x2160 after the slew; the profile's 480x360 comes back ...`.
+    Note how far off centre the planet lands. Press PLANET LOCK. Pass:
+    once it reads LOCKED, the frame narrows to the profile's size with the
+    planet in the middle, the bar says "The profile's 480x360 frame, on
+    the planet", and the log has `[SLEWFRAME] locked: the profile's frame,
+    on the planet`. GoTo Jupiter again: full frame again. This time press
+    RECORD for a few seconds without locking. Pass: the run is the
+    profile's size, centred on the planet. Then open PREFS, pick **Profile
+    ROI** (`rig.ini` says `SlewFrame=ProfileROI`) and GoTo the planet once
+    more. Pass: the profile's frame straight away, as before. Put it back
+    to Full. Send the log, and say how far off the GoTos landed.
+
+157. **The Moon map as the reference** (phase 216, added 2026-12-20; proven on
+    the bench with the real map and on made-up Moons, not yet on the sky).
+    After item 151, with the Moon locked at 3840x2160: watch the log for
+    `[MOONMAP] frame matched` every 15 seconds. Pass: within a minute one
+    says `trusted`, its lat/lon is where the Moon map's crosshair and your
+    eye put the frame (name the crater in the middle), and the camera angle
+    stays within a degree or two between matches. Note the `score` and
+    `margin` on a high-Sun mare and on the terminator: those two numbers
+    decide whether the bench's thresholds hold. Then GoTo `Moon -
+    Copernicus` (or any lit crater), press PLANET LOCK, and wait. Pass: the
+    log says the crater is so many px from the middle and `moving the aim`,
+    the picture walks slowly until the crater is centred, and stays there.
+    Nudge the scope off with an arrow press of about 1' while locked. Pass:
+    the lock holds, and within a minute or two the crater comes back to the
+    middle. Record a run and look at the Moon map. Pass: its green is a
+    rectangle at the camera's angle, and the observation record says
+    `moon_pointing_source = image`. Send the log, a screenshot of the map
+    and the crater's name.
+
+160. **The Sky Map's wall view and what flies over it** (phase 213.0,
+    added 2026-12-20; proven on the bench and in the mock-ups in
+    `docs/images/phase213`, not yet on your screen or under the sky).
+    Pull, build and start the hardware build an hour before dark, open
+    the wall map with `M` on its screen and `F11`. Pass: the sky inside
+    the horizon is a gradient that darkens as the Sun sets, with a warm
+    glow on the western side through twilight that is gone in full dark;
+    ticks round the rim, N, NE, E and the rest inside it, E on the right;
+    the telescope at the centre turned toward the crosshair with a dashed
+    beam to it, following the mount as it slews.
+    Within a minute the log has a `[LAUNCHES] N launches; next ...` line
+    and a `[ROADSTER] Horizons table: ...` line, the card at the upper
+    right shows the next launch counting down, and the red car is where
+    the log's distance and Stellarium's or JPL's own position put it.
+    When a plane passes (watch for one in FLIGHTS), it is on the map
+    within a couple of seconds where it is in the sky, nose first, with
+    a trail behind it and its flight and height; hover it and the tip
+    gives its type and distance. Point the scope at it or near its path
+    and its ring turns amber with NEAR SCOPE. Lit satellites carry solar
+    wings and point along their paths. Start a 2-minute recording: the
+    map keeps moving, every 2 s, and the next `[SKYMAP]` line says
+    "recording" with draws of a few ms (send the line). Click a plane
+    and the car: neither opens a GoTo. If a Vandenberg launch falls on
+    a night you are out, check the horizon rocket sits in the west and
+    turns to LIFTOFF at the due time. Send screenshots and the log.
+
+161. **REFINE follows a steady slope to focus** (2026-12-20, from the
+    01:37 Jupiter REFINE that refused while focus was 5,110 steps in;
+    proven on the bench by `focus_walk` and `focus_refine_routine`
+    sections 8 and 9, not yet on the sky). On Jupiter or Saturn, focus by
+    hand, then turn the focuser 2,000 steps outward with the FOCUSER
+    panel and press **AUTO FOCUS**. Pass: the log shows `[REFINE] slope: a
+    steady slope toward lower positions`, then `[REFINE] walking inward`,
+    and REFINE ends `walked` within about 200 steps of where you had
+    focus, sharper than where it began. If instead it says `no clear
+    slope` or `plateau`, the five probes could not see focus from there:
+    say so, with the five `probe` lines, because that is the answer to
+    whether the sharpness score is sensitive enough at the focus exposure.
+    Then turn 1,000 steps inward of focus and press it again: it should
+    walk outward. Send the log (`[REFINE]` lines) and the REPORT.
+
+162. **A hand correction becomes tonight's baseline** (2026-12-20;
+    proven on the bench by `focus_walk`). After any AUTO FOCUS, set focus
+    by hand and leave the focuser still for five seconds. Pass: the log
+    shows `[FOCUSHIST] hand correction after refine ...` within seconds,
+    with the run's decision and `touch` or `search`. Then move the
+    focuser 3,000 steps away (FOCUSER panel) and press **AUTO FOCUS**.
+    Pass: `[AF] REFINE from ...: tonight's baseline for <planet>: hand
+    ... at <your position>` and `[REFINE] tonight's baseline: ... far`,
+    and REFINE ends near your position. Whether 50 steps a degree is
+    enough to widen an hour-old baseline is the open question: if a
+    baseline from earlier in the night leads REFINE to the wrong place,
+    say how old it was and how far the temperature had moved. Send the
+    log and the REPORT.
+
+166. **PLANET LOCK rides through an altitude motor that lags** (phase
+    218.0, added 2026-12-20, from that night's 03:40 loss on Jupiter;
+    proven on the bench by `alt_catchup` and on the emulated 8SE
+    by `tracking_alt_lag`, not yet on the mount). Lock on Jupiter or Saturn
+    with the profile's small frame and leave it locked, ideally from about
+    an hour before its meridian, with autorun recording. Nothing to press.
+    Pass: the log's `[GUIDE] ... LOCKED` lines now end with `alt motor N
+    "/s`, and while the lock holds that number stays within about 1 "/s of
+    the altitude command (the second figure after `alt`, plus the third).
+    If the altitude axis falls behind again, pass: an `[GUIDE] alt
+    catch-up: the motor reads ...` line, the command rises, `[GUIDE] base
+    rate follows the lock` lines appear in calm stretches, and the lock
+    holds; or, if it is lost, the abandon line says `the altitude motor
+    fell behind its command ... calibration kept`, followed within a few
+    seconds by `[RELOCK] ... the lock resumes on the kept calibration` and
+    `Planet centred`, with the recording carrying on. Send the log and the
+    times of anything you saw.
+
+167. **The altitude slack taken up at the meridian** (phase 218.0, added
+    2026-12-20; on the bench by `alt_catchup` section 6, not yet on the
+    mount). Off by default: set `LockAltSlackTakeUpAs=20` under `[Rig]` in
+    `rig.ini` first, and restart the app. Lock on a planet 10 to 20
+    minutes before it crosses the
+    meridian and leave it locked until 10 minutes after. Pass: the log
+    has `[GUIDE] the altitude axis reverses here` and, on the next line,
+    `[GUIDE] altitude slack taken up the new way: 20" at 30 "/s`; the
+    `LOCKED err` figures in the minute after stay under about 25" and the
+    lock is not abandoned. If the planet jumps the new way and is pulled
+    back, the take-up is larger than your slack: set `LockAltSlackTakeUpAs`
+    in `rig.ini` lower (10); if it still drifts several minutes before
+    settling, try 30; if neither helps, set it back to 0. Send the log.
+
+168. **A search in a small frame opens the full sensor** (phase 218.0,
+    added 2026-12-20; on the bench by `alt_catchup` section 7, not yet at
+    the scope). With a planet's profile loaded (its small ROI up), press
+    PLANET LOCK with the planet just outside the frame (nudge it out with
+    the arrows at speed 5 first). Pass: after about 10 s of `Search:
+    nothing found` the log has `[ACQ] Search: nothing in the WxH frame for
+    10 s - opening the full sensor`, the preview shows the whole sensor,
+    the search then finds the planet, and once the lock says LOCKED the
+    profile's frame comes back centred on it. Send the log.
+
+169. **A pointing model whose points disagree steps aside** (phase
+    218.0, added 2026-12-20; an ALIGN starts it again; on the bench by
+    `altaz_pointing_model`, not yet on the mount). On 2026-12-20 the
+    model held 10 points at an rms of 158.6' and its GoTos missed Jupiter
+    by 1.7 deg. Start the app and read the `[POINT] model:` line. Pass:
+    with an rms over 10' it says `held back`, and a GoTo to Jupiter goes
+    where the hand control says (the log's `[GOTO]` line has no model
+    correction). ALIGN on a bright star. Pass: `[POINT] model: held back
+    at rms ...: this ALIGN starts it again` and the model then shows 1
+    point. ALIGN on a second star 60 degrees or more away in azimuth, then
+    GoTo Jupiter. Pass: in the frame. Send the log (`[POINT]`, `[ALIGN]`
+    and `[GOTO]` lines).
+
+170. **Calibration takes up the altitude slack until the planet moves**
+    (added 2026-12-23; on the bench by `alt_catchup` section 10, not yet
+    at the scope). On 2026-12-21 at 19:05, with Saturn near the meridian
+    at about 57 deg, calibration failed with `the altitude axis did not
+    follow its motor` after 30" of fixed take-up. Lock a planet within
+    an hour of its meridian crossing. Pass: the log has `[CAL] alt is
+    slow` followed by `take-up push N ... the gears are engaged` and the
+    calibration finishes. If it reports `has not followed` after 120",
+    the tube is slipping, not in slack: check the altitude clutch. Send
+    the log (`[CAL]` lines).
+
+171. **The lock's events and samples say what was true** (phase 205.0b,
     added 2026-12-19; proven on the bench only). A normal night: GoTo a
     planet and let PLANET LOCK lock and hold for a few minutes, once with
     the app driving the axes. Then run

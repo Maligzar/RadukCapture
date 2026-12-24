@@ -49,6 +49,11 @@
 
 #include "../sky/SkyObject.h"
 #include "../sky/SkyChart.h"   // the all-sky projection, East right
+#include "../sky/SkyScene.h"   // phase 213.0: the wall view's look
+#include "../sky/AircraftSky.h"
+#include "../sky/PlanetGlobe.h"   // phase 213.0: the planets as lit globes
+#include <map>
+#include "SkySceneD2D.h"
 #include "../core/IMount.h"
 #include "../core/RigConfig.h"
 #include "Tooltips.h"   // phase 181.3
@@ -120,6 +125,50 @@ public:
     // which flies its next pass that reaches the band.
     void SetSatFollowCallback(std::function<void(const std::string& name)> cb)
         { m_onSatFollow = std::move(cb); }
+
+    // ── Phase 213.0: what else flies over the wall map ─────────
+    // Aircraft from phase 204's feed, each as seen from the site now and
+    // 15 s on (for the way it points). Set about once a second by main;
+    // each call also extends that aircraft's contrail.
+    struct PlaneMark {
+        std::string hex, label, type;
+        double altDeg = 0, azDeg = 0, altNext = 0, azNext = 0;
+        double altFt = NAN, rangeKm = 0;
+    };
+    void SetAircraft(std::vector<PlaneMark> planes, bool feedOn, std::string credit) {
+        const double t = (double)GetTickCount64() / 1000.0;
+        for (const auto& p : planes) m_trails.Add(p.hex, t, p.altDeg, p.azDeg);
+        m_trails.Prune(t);
+        m_planes = std::move(planes);
+        m_flightsOn = feedOn;
+        m_flightCredit = std::move(credit);
+    }
+    // The Roadster, where JPL's Horizons puts it (core/SkyExtrasDesk.h).
+    struct RoadsterMark {
+        bool has = false;
+        double ra = 0, dec = 0, raNext = 0, decNext = 0, distAu = 0;
+    };
+    void SetRoadster(const RoadsterMark& r) { m_roadster = r; }
+    // A launch near enough to see, by the pad's bearing, and the wall
+    // map's card for the next launch anywhere.
+    struct LaunchMarkIn { std::string where, countdown, name; double azDeg = 0; bool liftoff = false; };
+    void SetLaunches(std::vector<LaunchMarkIn> nearby, const raduk::sky::scene::LaunchCard& card) {
+        m_launchMarks = std::move(nearby);
+        m_launchCard = card;
+    }
+    // The wall map (phase 90's "one on the wall") draws the legend and the
+    // launch card; the map to drive from keeps to the sky.
+    void SetShowcase(bool on) { m_showcase = on; }
+    // While recording the map redraws every 2 s, not every 1.
+    void SetRecording(bool on) { m_recording = on; }
+    // What the draws have cost since the last call, for main's [SKYMAP] line.
+    bool TakeDrawStats(double& avgMs, double& maxMs, int& frames) {
+        if (m_drawN == 0) return false;
+        avgMs = m_drawSumMs / m_drawN; maxMs = m_drawMaxMs; frames = m_drawN;
+        m_drawSumMs = m_drawMaxMs = 0; m_drawN = 0;
+        return true;
+    }
+    int PlaneCount() const { return (int)m_planes.size(); }
     // Clicking an NEO follows it through Horizons rather than slewing to
     // where it was: they move too fast for a fixed GoTo.
     void SetFollowCallback(std::function<void(const std::string& target,
@@ -319,7 +368,8 @@ public:
         auto now = std::chrono::steady_clock::now();
         auto elapsedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
             now - m_lastTickRedraw).count();
-        if (elapsedMs < 1000) return;
+        // Phase 213.0: 1 s, 2 s while recording, doubled after a slow draw.
+        if (elapsedMs < raduk::sky::scene::RedrawIntervalMs(m_recording, m_lastDrawMs)) return;
         m_lastTickRedraw = now;
 
         // Update mount position from cache
@@ -369,13 +419,19 @@ private:
         if (sin(haR) > 0) azDeg = 360.0 - azDeg;
     }
 
+    // Phase 213.0: the dome's centre and radius, in the space above the
+    // status lines (sky/SkyScene.h DomeGeometry). Every projection, hit
+    // test and zoom uses this one answer.
+    void MapGeom(float& cx, float& cy, float& R) const {
+        raduk::sky::scene::DomeGeometry((float)m_w, (float)m_h, (std::max)(12.0f, m_fontPx), cx, cy, R);
+    }
+
     // Polar projection with zoom/pan support
     // At zoom=1: full sky, zenith at centre
     // At zoom>1: zoomed into m_centerAlt/Az, FOV = 90/zoom degrees
     void AltAzToXY(double altDeg, double azDeg, float& px, float& py) const {
-        float cx = m_w * 0.5f;
-        float cy = m_h * 0.5f;
-        float R  = std::min(cx, cy) - 20.0f;
+        float cx, cy, R;
+        MapGeom(cx, cy, R);   // 213.0: centred above the status lines
 
         // Phase 63: all-sky view is a real zenith-centred polar
         // (azimuthal-equidistant) projection.
@@ -425,9 +481,8 @@ private:
 
     // Screen pixel → approximate Alt/Az (for mouse hit test and drag)
     void XYToAltAz(float px, float py, float& altDeg, float& azDeg) const {
-        float cx = m_w * 0.5f;
-        float cy = m_h * 0.5f;
-        float R  = std::min(cx, cy) - 20.0f;
+        float cx, cy, R;
+        MapGeom(cx, cy, R);   // 213.0: centred above the status lines
         float fov = FOVDeg();
         float scale = R / fov;
 
@@ -537,9 +592,236 @@ private:
         }
     }
 
+    // ── Phase 213.0: the wall view's scene ─────────────────────
+    static std::wstring Wide(const std::string& u) {
+        wchar_t w[256];
+        if (MultiByteToWideChar(CP_UTF8, 0, u.c_str(), -1, w, 256) <= 0) return std::wstring();
+        return w;
+    }
+
+    raduk::sky::scene::Frame MakeFrame(float cx, float cy, float R, bool allSky) const {
+        raduk::sky::scene::Frame f;
+        f.w = (float)m_w; f.h = (float)m_h;
+        f.cx = cx; f.cy = cy; f.R = R;
+        f.fontPx = (std::max)(12.0f, m_fontPx);
+        f.allSky = allSky;
+        f.showcase = m_showcase;
+        f.statusH = 2.0f * (f.fontPx * 0.8f + 6.0f);
+        f.sunAltDeg = -90.0;
+        for (const auto& o : m_objects)
+            if (o.type == "Sun") {
+                f.sunAltDeg = o.altDeg;
+                AltAzToXY((std::max)(0.0, (double)o.altDeg), o.azDeg, f.sunX, f.sunY);
+                break;
+            }
+        return f;
+    }
+
+    // An aircraft within this of where the scope points is ringed amber:
+    // about the reach of a crossing over a planet's field in the time it
+    // takes to notice (phase 204.1 will warn of crossings properly).
+    static constexpr double kPlaneNearScopeDeg = 3.0;
+
+    void BuildOverScene(const raduk::sky::scene::Frame& f, raduk::sky::scene::Scene& sc) {
+        using namespace raduk::sky::scene;
+        namespace glyph = raduk::sky::glyph;
+        m_extraHits.clear();
+        std::vector<SatView> sats;
+        Counts n;
+        for (const auto& o : m_objects) {
+            if (o.type != "SAT") continue;
+            ++n.sats; if (o.lit) ++n.satsLit; if (o.rocket) ++n.rocketBodies;
+            if (!InCircle(o.px, o.py)) continue;
+            SatView v; v.name = o.name; v.x = o.px; v.y = o.py; v.nx = o.pxNext; v.ny = o.pyNext;
+            v.lit = o.lit; v.rocket = o.rocket;
+            v.iss = o.name.rfind("ISS", 0) == 0 || o.name.find("ZARYA") != std::string::npos;
+            sats.push_back(v);
+        }
+
+        // Where the scope points, for an aircraft crossing near it.
+        double mAlt = -90, mAz = 0;
+        if (m_mountValid) RADecToAltAz(m_mountRA, m_mountDec, LST(), OBS_LAT, mAlt, mAz);
+        auto sepDeg = [](double a1, double z1, double a2, double z2) {
+            const double k = M_PI / 180.0;
+            const double c = sin(a1 * k) * sin(a2 * k) + cos(a1 * k) * cos(a2 * k) * cos((z1 - z2) * k);
+            return acos(c > 1.0 ? 1.0 : c < -1.0 ? -1.0 : c) / k;
+        };
+
+        std::vector<raduk::sky::scene::PlaneMark> planes;   // not this class's PlaneMark
+        for (const auto& p : m_planes) {
+            if (p.altDeg < 0.0) continue;
+            ++n.planes;
+            raduk::sky::scene::PlaneMark m;
+            AltAzToXY(p.altDeg, p.azDeg, m.x, m.y);
+            if (!InCircle(m.x, m.y)) continue;
+            float x2, y2;
+            AltAzToXY(p.altNext, p.azNext, x2, y2);
+            m.heading = glyph::HeadingToward(m.x, m.y, x2, y2);
+            m.label = p.label; m.altFt = p.altFt;
+            if (const auto* tr = m_trails.Get(p.hex))
+                for (const auto& q : *tr) {
+                    if (q.altDeg < 0.0) continue;
+                    glyph::P2 s2; AltAzToXY(q.altDeg, q.azDeg, s2.x, s2.y);
+                    m.trail.push_back(s2);
+                }
+            m.nearScope = m_mountValid && mAlt > 0.0 && sepDeg(p.altDeg, p.azDeg, mAlt, mAz) < kPlaneNearScopeDeg;
+            planes.push_back(m);
+            char b[200];
+            std::snprintf(b, sizeof(b), "%s%s%s  %s  \xC2\xB7  %.0f km away, %.0f\xC2\xB0 up", p.label.c_str(),
+                          p.type.empty() ? "" : "  ", p.type.c_str(), raduk::sky::FeetText(p.altFt).c_str(),
+                          p.rangeKm, p.altDeg);
+            m_extraHits.push_back({ m.x, m.y, Wide(b) });
+        }
+
+        CarMark car;
+        if (m_roadster.has) {
+            double alt, az, alt2, az2;
+            RADecToAltAz(m_roadster.ra, m_roadster.dec, LST(), OBS_LAT, alt, az);
+            RADecToAltAz(m_roadster.raNext, m_roadster.decNext, LST(), OBS_LAT, alt2, az2);
+            car.above = alt > 0.0;
+            // Below the horizon it waits on the rim at its azimuth, faded.
+            AltAzToXY(f.allSky ? (std::max)(0.0, alt) : alt, az, car.x, car.y);
+            float x2, y2;
+            AltAzToXY(f.allSky ? (std::max)(0.0, alt2) : alt2, az2, x2, y2);
+            car.heading = glyph::HeadingToward(car.x, car.y, x2, y2, 1.5708f);
+            car.distAu = m_roadster.distAu;
+            car.has = InCircle(car.x, car.y);
+            n.roadster = true; n.roadsterAu = m_roadster.distAu;
+            if (car.has) {
+                char b[200];
+                std::snprintf(b, sizeof(b), "Tesla Roadster  %.3f au (%.1f million km)%s  \xC2\xB7  "
+                              "from JPL Horizons; far too faint to see", m_roadster.distAu,
+                              m_roadster.distAu * 149.5978707, car.above ? "" : ", below the horizon");
+                m_extraHits.push_back({ car.x, car.y, Wide(b) });
+            }
+        }
+
+        std::vector<LaunchMark> launches;
+        for (const auto& L : m_launchMarks) {
+            float rx, ry;
+            AltAzToXY(0.0, L.azDeg, rx, ry);
+            LaunchMark m;
+            const float sc2 = f.fontPx * 0.95f;
+            const float dx = f.cx - rx, dy = f.cy - ry, d = sqrtf(dx * dx + dy * dy);
+            m.x = d > 1.0f ? rx + dx / d * sc2 * 1.3f : rx;
+            m.y = d > 1.0f ? ry + dy / d * sc2 * 1.3f : ry;
+            if (!InCircle(m.x, m.y)) continue;
+            m.heading = glyph::HeadingToward(m.x, m.y, f.cx, f.cy);
+            m.where = L.where; m.countdown = L.countdown; m.liftoff = L.liftoff;
+            launches.push_back(m);
+            m_extraHits.push_back({ m.x, m.y, Wide(L.name + "  " + L.countdown) });
+        }
+
+        // The telescope at the centre of the dome (the owner, 2026-12-20:
+        // "The map should always be as a view overhead, with the telescope
+        // in the middle. Like a planetarium."), pointing where the mount does.
+        TelescopeMark scope;
+        scope.has = f.allSky;
+        if (m_mountValid && mAlt > -5.0) {
+            scope.pointing = true;
+            scope.altDeg = mAlt; scope.azDeg = mAz;
+            AltAzToXY(mAlt, mAz, scope.tx, scope.ty);
+        }
+        if (scope.has) {
+            char b[160];
+            if (scope.pointing)
+                std::snprintf(b, sizeof(b), "The telescope, at the centre of the sky: pointing %.0f\xC2\xB0 up, azimuth %.0f\xC2\xB0",
+                              mAlt, mAz);
+            else
+                std::snprintf(b, sizeof(b), "The telescope, at the centre of the sky: mount position not known");
+            m_extraHits.push_back({ f.cx, f.cy, Wide(b) });
+        }
+
+        n.flightsOn = m_flightsOn;
+        n.flightCredit = m_flightCredit;
+        BuildOver(f, planes, sats, car, launches, m_launchCard, n, sc, scope);
+    }
+
+    std::wstring ExtraTipAt(float mx, float my) {
+        float best = 16.0f;
+        const ExtraHit* hit = nullptr;
+        for (const auto& h : m_extraHits) {
+            const float d = sqrtf((h.x - mx) * (h.x - mx) + (h.y - my) * (h.y - my));
+            if (d < best) { best = d; hit = &h; }
+        }
+        if (!hit) return std::wstring();
+        m_hoverExtraX = hit->x; m_hoverExtraY = hit->y;
+        return hit->tip;
+    }
+
+    // ── Phase 213.0: the planets, the Moon and the Sun as lit globes ──
+    // Rendered once into a sprite (sky/PlanetGlobe.h) and kept as a
+    // bitmap until the size, the phase (3 deg) or the side the light
+    // comes from (6 deg) changes, so a frame costs one bitmap draw each.
+    struct GlobeEntry { ID2D1Bitmap* bmp; float ox, oy; int w, h; };
+    void ReleaseGlobes() {
+        for (auto& g : m_globes) if (g.second.bmp) g.second.bmp->Release();
+        m_globes.clear();
+    }
+    float GlobeScale() const { return (std::max)(12.0f, m_fontPx) / 14.0f; }
+    // The sky's north and east on the map at (raH, decDeg), measured by the
+    // map's own projection, for turning a globe as the sky is turned.
+    raduk::sky::globe::SkyFrame FrameAt(double raH, double decDeg) const {
+        const double lst = LST();
+        auto xy = [&](double ra, double dec, float& x, float& y) {
+            double alt = 0, az = 0;
+            RADecToAltAz(ra, dec, lst, OBS_LAT, alt, az);
+            AltAzToXY(alt, az, x, y);
+        };
+        float x0, y0, xn, yn, xe, ye;
+        xy(raH, decDeg, x0, y0);
+        xy(raH, (std::min)(89.9, decDeg + 0.2), xn, yn);
+        xy(raH + 0.2 / 15.0 / (std::max)(0.05, cos(decDeg * M_PI / 180.0)), decDeg, xe, ye);
+        raduk::sky::globe::SkyFrame f;
+        const float ln = sqrtf((xn - x0) * (xn - x0) + (yn - y0) * (yn - y0));
+        const float le = sqrtf((xe - x0) * (xe - x0) + (ye - y0) * (ye - y0));
+        if (ln > 1e-4f) { f.nx = (xn - x0) / ln; f.ny = (yn - y0) / ln; }
+        if (le > 1e-4f) { f.ex = (xe - x0) / le; f.ey = (ye - y0) / le; }
+        return f;
+    }
+
+    bool DrawGlobe(raduk::sky::globe::Body b, float x, float y, float r, double phaseDeg, float opacity,
+                   const raduk::sky::globe::Axes& ax = raduk::sky::globe::Axes()) {
+        namespace gl = raduk::sky::globe;
+        if (!m_rt) return false;
+        float ux = 1.0f, uy = 0.0f;
+        if (m_sunValid) { ux = m_sunPx - x; uy = m_sunPy - y; }
+        const bool nv = Theme::NightVisionOn();
+        const gl::Key key = gl::MakeKey(b, r, phaseDeg, atan2f(uy, ux), ax, nv);
+        auto it = m_globes.find(key);
+        if (it == m_globes.end()) {
+            if (m_globes.size() > 48) ReleaseGlobes();
+            // Drawn from the key's own steps, so the picture is the key's.
+            const float qa = key.angleStep * 6.0f * (float)M_PI / 180.0f;
+            gl::Sprite sp = gl::Render(b, (float)key.radiusPx, key.phaseStep * 3.0, cosf(qa), sinf(qa),
+                                       gl::AxesFromKey(key, ax));
+            if (nv) {
+                for (size_t i = 0; i + 3 < sp.bgra.size(); i += 4) {
+                    const int lum = Theme::NightLuminance(sp.bgra[i + 2], sp.bgra[i + 1], sp.bgra[i]);
+                    sp.bgra[i + 2] = (uint8_t)(std::min)(lum, (int)sp.bgra[i + 3]);
+                    sp.bgra[i + 1] = (uint8_t)(std::min)((int)(lum * Theme::kNightGreenFraction), (int)sp.bgra[i + 3]);
+                    sp.bgra[i] = 0;
+                }
+            }
+            ID2D1Bitmap* bmp = nullptr;
+            m_rt->CreateBitmap(D2D1::SizeU((UINT32)sp.w, (UINT32)sp.h), sp.bgra.data(), (UINT32)sp.w * 4,
+                               D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,
+                                                                        D2D1_ALPHA_MODE_PREMULTIPLIED)), &bmp);
+            if (!bmp) return false;
+            it = m_globes.emplace(key, GlobeEntry{ bmp, sp.ox, sp.oy, sp.w, sp.h }).first;
+        }
+        const GlobeEntry& g = it->second;
+        m_rt->DrawBitmap(g.bmp, D2D1::RectF(x - g.ox, y - g.oy, x - g.ox + g.w, y - g.oy + g.h), opacity,
+                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        return true;
+    }
+
     // ── D2D rendering ──────────────────────────────────────────
     void Draw() {
         if (!m_rt) return;
+        LARGE_INTEGER qf{}, q0{};
+        QueryPerformanceFrequency(&qf);
+        QueryPerformanceCounter(&q0);
 
         m_rt->BeginDraw();
         m_rt->SetTransform(D2D1::Matrix3x2F::Translation(
@@ -547,11 +829,37 @@ private:
         m_rt->Clear(Theme::Color(Theme::BG_VOID));   // 132.3b: was deep-space blue
         m_labelQ.clear();
         m_queueLabels = true;   // 176.6: placed by FlushLabels below
+        // 213.0: where no label may go. The site block is last frame's.
+        m_keepOut.clear();
+        {
+            const float fp = (std::max)(12.0f, m_fontPx);
+            m_keepOut.push_back({ 0.0f, (float)m_h - raduk::sky::scene::FooterH(fp), (float)m_w, (float)m_h });
+            if (m_siteBox.r > m_siteBox.l) m_keepOut.push_back(m_siteBox);
+        }
 
-        float cx = m_w * 0.5f;
-        float cy = m_h * 0.5f;
-        float R  = std::min(cx, cy) - 20.0f;
+        float cx, cy, R;
+        MapGeom(cx, cy, R);   // 213.0: centred above the status lines
 
+        // ── Phase 213.0: the all-sky view's sky, bezel and rings ──
+        // From sky/SkyScene.h; the zoomed view keeps its grid below.
+        const bool allSky = m_zoom <= 1.01f;
+        raduk::sky::scene::Frame frame = MakeFrame(cx, cy, R, allSky);
+        // 213.0: the Sun's place on the map, below the horizon too, for the
+        // side each globe is lit from.
+        m_sunValid = false;
+        for (const auto& o : m_objects)
+            if (o.type == "Sun") { AltAzToXY(o.altDeg, o.azDeg, m_sunPx, m_sunPy); m_sunValid = true; break; }
+        if (allSky) {
+            raduk::sky::scene::Scene under;
+            raduk::sky::scene::BuildUnder(frame, under);
+            m_scene2d.Draw(m_rt, m_dwrite, under.under, m_fontPx, cx, cy, R);
+            m_topItems = std::move(under.top);
+            m_keepOut.insert(m_keepOut.end(), under.marks.begin(), under.marks.end());
+        } else {
+            m_topItems.clear();
+        }
+
+        if (!allSky) {
         // ── Horizon circle fill ────────────────────────────────
         ID2D1SolidColorBrush* skyBrush = nullptr;
         m_rt->CreateSolidColorBrush(Theme::Color(Theme::DEEP), &skyBrush);
@@ -621,11 +929,14 @@ private:
             DrawCompassLabel(L"E", ex > 0.0f ? cx+R+4 : cx-R-14, cy-6);
             DrawCompassLabel(L"W", ex > 0.0f ? cx-R-14 : cx+R+4, cy-6);
         }
+        }   // !allSky: phase 213.0 draws the all-sky view's own
 
         // ── Stars + Messier / DSO objects ─────────────────────
         ID2D1SolidColorBrush* dsoBrush  = nullptr;
         ID2D1SolidColorBrush* starBrush = nullptr;
         ID2D1SolidColorBrush* dsoFade   = nullptr;
+        ID2D1SolidColorBrush* starHalo  = nullptr;
+        m_rt->CreateSolidColorBrush(Theme::Color(Theme::TEXT, 0.12f), &starHalo);
         m_rt->CreateSolidColorBrush(Theme::Color(Theme::ACCENT, 0.8f), &dsoBrush);
         m_rt->CreateSolidColorBrush(Theme::Color(Theme::TEXT, 0.9f), &starBrush);
         m_rt->CreateSolidColorBrush(Theme::Color(Theme::TEXT_DIM, 0.3f), &dsoFade);
@@ -638,6 +949,12 @@ private:
                 // White dots, size by magnitude — more aggressive scaling
                 float sz = std::max(0.8f, 4.5f - obj.mag * 0.55f);
                 if (!starBrush) continue;
+                // Phase 213.0: a soft halo round the bright ones, as a
+                // planetarium draws them, so the eye finds them first.
+                // 213.0: labels keep off the star dots too.
+                if (obj.visible) m_keepOut.push_back({ obj.px - sz - 1.0f, obj.py - sz - 1.0f, obj.px + sz + 1.0f, obj.py + sz + 1.0f });
+                if (obj.mag < 2.5f && obj.visible && starHalo)
+                    m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px, obj.py), sz * 2.4f, sz * 2.4f), starHalo);
                 m_rt->FillEllipse(
                     D2D1::Ellipse(D2D1::Point2F(obj.px, obj.py), sz, sz),
                     obj.visible ? starBrush : dsoFade);
@@ -665,38 +982,15 @@ private:
         if (dsoBrush)  dsoBrush->Release();
         if (starBrush) starBrush->Release();
         if (dsoFade)   dsoFade->Release();
+        if (starHalo)  starHalo->Release();
 
         // ── Sun ───────────────────────────────────────────────
         for (const auto& obj : m_objects) {
             if (obj.type != "Sun") continue;
             if (!InCircle(obj.px, obj.py)) continue;
-            float sz = 14.0f;
-            ID2D1SolidColorBrush *sunFill = nullptr, *sunGlow = nullptr, *sunRay = nullptr;
-            // Phase 132.3b: through NVf. This and the Sun's label, the
-            // Moon, every planet and every object label skipped night
-            // vision entirely: a yellow Sun and a blue Neptune at night.
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(1.0f, 0.92f, 0.2f,
-                                        obj.visible ? 1.0f : 0.25f)), &sunFill);
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(1.0f, 0.75f, 0.1f, 0.25f)), &sunGlow);
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(1.0f, 0.92f, 0.2f, 0.6f)), &sunRay);
-            if (sunGlow)
-                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px,obj.py), sz+8, sz+8), sunGlow);
-            if (sunFill) {
-                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px,obj.py), sz, sz), sunFill);
-                // Ray lines
-                if (sunRay) {
-                    float angles[] = {0,45,90,135,180,225,270,315};
-                    for (float ang : angles) {
-                        float ar = ang * (float)M_PI / 180.0f;
-                        float x1 = obj.px + cosf(ar)*(sz+3), y1 = obj.py + sinf(ar)*(sz+3);
-                        float x2 = obj.px + cosf(ar)*(sz+9), y2 = obj.py + sinf(ar)*(sz+9);
-                        m_rt->DrawLine(D2D1::Point2F(x1,y1), D2D1::Point2F(x2,y2), sunRay, 1.5f);
-                    }
-                    sunRay->Release();
-                }
-            }
-            if (sunFill)  sunFill->Release();
-            if (sunGlow)  sunGlow->Release();
+            // 213.0: a limb-darkened disc in its glow.
+            float sz = raduk::sky::globe::BaseRadius(raduk::sky::globe::Body::Sun) * GlobeScale();
+            DrawGlobe(raduk::sky::globe::Body::Sun, obj.px, obj.py, sz, 0.0, obj.visible ? 1.0f : 0.3f);
             // Label — use title format (bold)
             if (m_titleFormat) {
                 ID2D1SolidColorBrush* lb = nullptr;
@@ -706,6 +1000,7 @@ private:
                     D2D1_RECT_F r = D2D1::RectF(obj.px+sz+5, obj.py-10, obj.px+sz+80, obj.py+10);
                     m_titleFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                     m_rt->DrawText(L"Sun", 3, m_titleFormat, r, lb);
+                    m_keepOut.push_back({ r.left, r.top, r.left + m_fontPx * 1.8f, r.bottom });   // 213.0
                     lb->Release();
                 }
             }
@@ -717,37 +1012,23 @@ private:
             if (!InCircle(obj.px, obj.py)) continue;
             // phase stored in magnitude field by UpdatePlanets
             double phase = obj.mag; // 0=new, 0.5=full
-            float sz = 12.0f;
-            float illum = (float)(0.5 - 0.5*cos(2.0*M_PI*phase)); // 0=new, 1=full
-
-            ID2D1SolidColorBrush *moonFill = nullptr, *moonShadow = nullptr, *moonGlow = nullptr;
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(0.85f,0.87f,0.90f,
-                                        obj.visible ? 1.0f : 0.25f)), &moonFill);
-            // The unlit limb is the map's own deep, so it reads as shadow
-            // on whatever palette the map is painted in.
-            m_rt->CreateSolidColorBrush(Theme::Color(Theme::DEEP,
-                                        obj.visible ? 0.85f : 0.2f), &moonShadow);
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(0.7f,0.75f,0.85f, 0.18f)), &moonGlow);
-
-            if (moonGlow)
-                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px,obj.py), sz+5, sz+5), moonGlow);
-            if (moonFill)
-                m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px,obj.py), sz, sz), moonFill);
-            // Draw shadow crescent to indicate phase
-            // Shadow X offset: full moon = no shadow, new = full shadow
-            if (moonShadow && moonFill) {
-                float shadowX = obj.px + sz*(1.0f - 2.0f*illum);
-                // Clip shadow to moon circle via geometry is complex —
-                // approximate: draw shadow ellipse offset over the lit disk
-                float shadowRx = sz * fabsf(1.0f - 2.0f*illum);
-                if (shadowRx > 0.5f)
-                    m_rt->FillEllipse(
-                        D2D1::Ellipse(D2D1::Point2F(shadowX, obj.py), shadowRx, sz),
-                        moonShadow);
+            // 213.0: a lit globe at its real phase (phase 0 new, 0.5 full;
+            // phase angle 180 deg at new, 0 at full).
+            const float sz = raduk::sky::globe::BaseRadius(raduk::sky::globe::Body::Moon) * GlobeScale();
+            const double phaseAngle = acos(-cos(2.0 * M_PI * phase)) * 180.0 / M_PI;
+            // Turned as it really is: its maria through the night's libration
+            // and pole angle (sky/LunarGeometry.h's body axes).
+            raduk::sky::globe::Axes moonAx;
+            {
+                const raduk::core::RigConfig& rig = raduk::core::RigConfig::Get();
+                const raduk::sky::LunarView lv = raduk::sky::LunarViewAt(raduk::sky::CurrentJD(),
+                    raduk::sky::LunarObserver{ OBS_LAT, OBS_LON, rig.siteElevationM, true });
+                moonAx = raduk::sky::globe::MoonAxes({ lv.axisX.x, lv.axisX.y, lv.axisX.z },
+                                                     { lv.axisY.x, lv.axisY.y, lv.axisY.z },
+                                                     { lv.axisZ.x, lv.axisZ.y, lv.axisZ.z },
+                                                     obj.ra, obj.dec, FrameAt(obj.ra, obj.dec));
             }
-            if (moonFill)   moonFill->Release();
-            if (moonShadow) moonShadow->Release();
-            if (moonGlow)   moonGlow->Release();
+            DrawGlobe(raduk::sky::globe::Body::Moon, obj.px, obj.py, sz, phaseAngle, obj.visible ? 1.0f : 0.3f, moonAx);
 
             // Label
             if (m_titleFormat) {
@@ -758,6 +1039,7 @@ private:
                     D2D1_RECT_F r = D2D1::RectF(obj.px+sz+5, obj.py-10, obj.px+sz+80, obj.py+10);
                     m_titleFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                     m_rt->DrawText(L"Moon", 4, m_titleFormat, r, lb);
+                    m_keepOut.push_back({ r.left, r.top, r.left + m_fontPx * 2.4f, r.bottom });   // 213.0
                     lb->Release();
                 }
             }
@@ -785,6 +1067,24 @@ private:
             }
 
             float r = (col >> 16) & 0xFF, g = (col >> 8) & 0xFF, b = col & 0xFF;
+            // 213.0: a lit globe at its real phase angle, floating on its
+            // shadow; the flat disc below only if a globe cannot be made.
+            raduk::sky::globe::Body gb;
+            if (raduk::sky::globe::BodyFromName(obj.name, gb)) {
+                const float gr = raduk::sky::globe::BaseRadius(gb) * GlobeScale();
+                const raduk::sky::PlanetPhase ph = raduk::sky::PlanetPhaseAt(obj.name, raduk::sky::CurrentJD());
+                // Turned as it really is: its pole from the IAU elements, so
+                // Saturn's rings open by the night's true tilt.
+                const raduk::sky::globe::Axes pax = raduk::sky::globe::PlanetAxes(
+                    gb, raduk::sky::CurrentJD(), obj.ra, obj.dec, FrameAt(obj.ra, obj.dec));
+                if (DrawGlobe(gb, obj.px, obj.py, gr, ph.valid ? ph.phaseAngleDeg : 0.0, obj.visible ? 1.0f : 0.3f, pax)) {
+                    sz = gb == raduk::sky::globe::Body::Saturn ? gr * 2.3f : gr * 1.1f;   // labels clear the rings
+                    if (obj.visible && m_labelFormat)
+                        DrawObjectLabel(obj.name.c_str(), obj.px + sz + 3, obj.py - 6, r/255.f, g/255.f, b/255.f, 0.85f, 0);
+                    if (obj.visible) m_keepOut.push_back({ obj.px - sz, obj.py - gr, obj.px + sz, obj.py + gr });
+                    continue;
+                }
+            }
             ID2D1SolidColorBrush* pb = nullptr;
             m_rt->CreateSolidColorBrush(
                 Theme::NVf(D2D1::ColorF(r/255.f, g/255.f, b/255.f,
@@ -845,35 +1145,21 @@ private:
             if (neoFade) neoFade->Release();
         }
 
-        // ── Phase 130: satellites and rocket bodies ───────────
-        // A dot for a satellite, a small square for a rocket body, and a
-        // line to where it will be in 30 s. Sunlit ones are bright and
-        // named; those in Earth's shadow are dim and unnamed, because
-        // they cannot be seen and would only crowd the map.
+        // ── Phase 213.0: satellites, rocket bodies, launches, the
+        // Roadster and aircraft, and on the wall map the legend and the
+        // launch card (sky/SkyScene.h). Phase 130's satellites keep their
+        // rules: sunlit ones are drawn and named, the shadowed a dim dot.
         {
-            ID2D1SolidColorBrush *litBr = nullptr, *darkBr = nullptr;
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(0.55f, 0.90f, 1.0f, 0.95f)), &litBr);
-            m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(0.45f, 0.55f, 0.65f, 0.40f)), &darkBr);
-            for (const auto& obj : m_objects) {
-                if (obj.type != "SAT" || !InCircle(obj.px, obj.py)) continue;
-                auto* br = obj.lit ? litBr : darkBr;
-                if (!br) continue;
-                m_rt->DrawLine(D2D1::Point2F(obj.px, obj.py),
-                               D2D1::Point2F(obj.pxNext, obj.pyNext), br, 1.0f);
-                const float s = 3.0f;
-                if (obj.rocket)
-                    m_rt->DrawRectangle(D2D1::RectF(obj.px - s, obj.py - s, obj.px + s, obj.py + s), br, 1.4f);
-                else
-                    m_rt->FillEllipse(D2D1::Ellipse(D2D1::Point2F(obj.px, obj.py), s, s), br);
-                // Phase 176.6: only the sunlit ones are named again, as the
-                // comment above always said. The shadowed ones are still
-                // drawn, dim, and named on hover; naming them all crowded
-                // the map with labels for things nobody can see.
-                if (m_labelFormat && obj.lit)
-                    DrawObjectLabel(obj.name.c_str(), obj.px + s + 3, obj.py - 6, 0.6f, 0.9f, 1.0f, 0.85f, 3);
-            }
-            if (litBr)  litBr->Release();
-            if (darkBr) darkBr->Release();
+            raduk::sky::scene::Scene over;
+            BuildOverScene(frame, over);
+            m_scene2d.Draw(m_rt, m_dwrite, over.over, m_fontPx, cx, cy, R);
+            for (const auto& it : over.over)
+                if (it.type == raduk::sky::scene::Item::Type::Panel)
+                    m_keepOut.push_back({ it.x, it.y, it.x + it.x2, it.y + it.y2 });
+            m_keepOut.insert(m_keepOut.end(), over.marks.begin(), over.marks.end());
+            for (const auto& l : over.labels)
+                DrawObjectLabel(l.text.c_str(), l.x, l.y, l.c.r, l.c.g, l.c.b, l.c.a, l.priority);
+            m_scene2d.Draw(m_rt, m_dwrite, m_topItems, m_fontPx, cx, cy, R);   // the compass, on top
         }
 
         // ── Mount crosshair ────────────────────────────────────
@@ -900,7 +1186,7 @@ private:
                 // FOV circle: half the sensor's diagonal field, from the
                 // imaging train (phase 149.0), not one camera's 0.13 deg.
                 const double halfDiagDeg = raduk::core::RigConfig::Get().Train().FovDiagDeg() * 0.5;
-                float fovPx = (float)(halfDiagDeg / 90.0) * (std::min(cx,cy) - 20.0f) * 2;
+                float fovPx = (float)(halfDiagDeg / 90.0) * R * 2;
                 ID2D1SolidColorBrush* fovBrush = nullptr;
                 m_rt->CreateSolidColorBrush(Theme::Color(Theme::GREEN, 0.2f), &fovBrush);
                 if (fovBrush) {
@@ -976,6 +1262,10 @@ private:
             DrawTooltip(tip, px, py);
         }
 
+        // 213.0: an aircraft, the Roadster or a launch, on hover.
+        if (m_hoverIdx < 0 && !m_hoverExtra.empty())
+            DrawTooltip(m_hoverExtra.c_str(), m_hoverExtraX, m_hoverExtraY);
+
         // ── Status bar ─────────────────────────────────────────
         {
             time_t t = time(nullptr);
@@ -1044,6 +1334,13 @@ private:
         m_chrome.Draw(m_rt, m_dwrite, m_w);
         HRESULT hr = m_rt->EndDraw();
         if (hr == D2DERR_RECREATE_TARGET) { ReleaseD2D(); InitD2D(); }
+        LARGE_INTEGER q1{};
+        QueryPerformanceCounter(&q1);
+        if (qf.QuadPart > 0) {
+            m_lastDrawMs = (double)(q1.QuadPart - q0.QuadPart) * 1000.0 / (double)qf.QuadPart;
+            m_drawSumMs += m_lastDrawMs; ++m_drawN;
+            if (m_lastDrawMs > m_drawMaxMs) m_drawMaxMs = m_lastDrawMs;
+        }
     }
 
     // ── Observing site ─────────────────────────────────────────
@@ -1128,6 +1425,7 @@ private:
         const float y0    = 10.0f;
         const float w     = textW + pad * 2.0f + 4.0f;
         const float h     = pad * 2.0f + headPx * 1.35f + lineH * n;
+        m_siteBox = { x0, y0, x0 + w, y0 + h };   // 213.0: labels keep off it
 
         ID2D1SolidColorBrush* b = nullptr;
         m_rt->CreateSolidColorBrush(
@@ -1226,20 +1524,25 @@ private:
 
     void FlushLabels() {
         m_queueLabels = false;
-        std::stable_sort(m_labelQ.begin(), m_labelQ.end(),
-                         [](const QueuedLabel& l, const QueuedLabel& r) { return l.prio < r.prio; });
-        std::vector<D2D1_RECT_F> placed;
-        placed.reserve(m_labelQ.size());
-        for (const auto& q : m_labelQ) {
-            const D2D1_RECT_F rc = LabelRect(q.text, q.x, q.y);
-            if (q.prio > 0) {   // planets are always named
-                bool hit = false;
-                for (const auto& o : placed)
-                    if (rc.left < o.right && o.left < rc.right && rc.top < o.bottom && o.top < rc.bottom) { hit = true; break; }
-                if (hit) continue;
+        // Phase 213.0: each label is moved to a clear spot near its mark
+        // before any is dropped (sky/SkyScene.h PlaceLabels), and none is
+        // put under the site block, the legend, the launch card, the Sun's
+        // and Moon's names or the status lines.
+        std::vector<raduk::sky::scene::Label> in;
+        in.reserve(m_labelQ.size());
+        for (const auto& q : m_labelQ) in.push_back({ q.text, q.x, q.y, { q.r, q.g, q.b, q.a }, q.prio });
+        const auto placed = raduk::sky::scene::PlaceLabels(in, (std::max)(12.0f, m_fontPx),
+                                                           (float)m_w, (float)m_h, m_keepOut);
+        const float fp = (std::max)(12.0f, m_fontPx);
+        for (const auto& p : placed) {
+            const auto& q = m_labelQ[p.idx];
+            float x0, y0, x1, y1;
+            if (m_rt && raduk::sky::scene::LeaderLine(in[p.idx], p, fp, x0, y0, x1, y1)) {
+                ID2D1SolidColorBrush* lb = nullptr;
+                m_rt->CreateSolidColorBrush(Theme::NVf(D2D1::ColorF(q.r, q.g, q.b, q.a * 0.45f)), &lb);
+                if (lb) { m_rt->DrawLine(D2D1::Point2F(x0, y0), D2D1::Point2F(x1, y1), lb, 1.0f); lb->Release(); }
             }
-            placed.push_back(rc);
-            DrawLabelNow(q.text.c_str(), q.x, q.y, q.r, q.g, q.b, q.a);
+            DrawLabelNow(q.text.c_str(), p.x, p.y, q.r, q.g, q.b, q.a);
         }
         m_labelQ.clear();
     }
@@ -1558,6 +1861,8 @@ private:
     }
 
     void ReleaseD2D() {
+        m_scene2d.Release();   // 213.0: its brushes and geometries belong to this target
+        ReleaseGlobes();
         if (m_labelFormat)  { m_labelFormat->Release();  m_labelFormat  = nullptr; }
         if (m_statusFormat) { m_statusFormat->Release(); m_statusFormat = nullptr; }
         if (m_titleFormat)  { m_titleFormat->Release();  m_titleFormat  = nullptr; }
@@ -1678,11 +1983,12 @@ private:
                     self->m_centerAz  =  0.0f;
                 } else if (self->m_zoom != oldZoom) {
                     float offX = 0.0f, offY = 0.0f;   // where the focus should sit, from the middle
+                    float gcx, gcy, R;
+                    self->MapGeom(gcx, gcy, R);
                     if (!onTarget) {
-                        offX = mxc - self->m_w * 0.5f;
-                        offY = myc - self->m_h * 0.5f;
+                        offX = mxc - gcx;
+                        offY = myc - gcy;
                     }
-                    const float R     = std::min(self->m_w * 0.5f, self->m_h * 0.5f) - 20.0f;
                     const float scale = R / self->FOVDeg();                // pixels per degree, new zoom
                     const float cosA  = cosf(fAlt * (float)M_PI / 180.0f);
                     const float dAlt  = -offY / scale;
@@ -1729,8 +2035,8 @@ private:
                 if (self->m_dragging) {
                     // Pan: move centre so drag-start point follows mouse
                     float fov   = self->FOVDeg();
-                    float cx    = self->m_w * 0.5f, cy = self->m_h * 0.5f;
-                    float R     = std::min(cx, cy) - 20.0f;
+                    float cx, cy, R;
+                    self->MapGeom(cx, cy, R);
                     float scale = R / fov;
                     float dx = mx - self->m_dragStartX;
                     float dy = my - self->m_dragStartY;
@@ -1754,6 +2060,10 @@ private:
                 }
                 const int mi = idx < 0 ? self->ModelHit(mx, my) : -1;   // 176.6
                 if (mi != self->m_hoverModel) { self->m_hoverModel = mi; self->Redraw(); }
+                // 213.0: aircraft, the Roadster and launches answer a hover,
+                // never a click: none of them is a GoTo.
+                const std::wstring ex = idx < 0 && mi < 0 ? self->ExtraTipAt(mx, my) : std::wstring();
+                if (ex != self->m_hoverExtra) { self->m_hoverExtra = ex; self->Redraw(); }
                 return 0;
             }
             case WM_LBUTTONDOWN: {
@@ -1934,6 +2244,31 @@ private:
     float m_neoMagLimit = 16.0f;
     std::vector<SatMark> m_sats;
     std::function<void(const std::string&)> m_onSatFollow;
+
+    // Phase 213.0
+    SkySceneD2D                     m_scene2d;
+    std::vector<PlaneMark>          m_planes;
+    raduk::sky::PlaneTrails         m_trails;
+    bool                            m_flightsOn = false;
+    std::string                     m_flightCredit;
+    RoadsterMark                    m_roadster;
+    std::vector<LaunchMarkIn>       m_launchMarks;
+    raduk::sky::scene::LaunchCard   m_launchCard;
+    bool                            m_showcase = false;
+    bool                            m_recording = false;
+    double                          m_lastDrawMs = 0, m_drawSumMs = 0, m_drawMaxMs = 0;
+    int                             m_drawN = 0;
+    // Where the last draw put each hoverable extra, and its tip.
+    struct ExtraHit { float x, y; std::wstring tip; };
+    std::vector<ExtraHit>           m_extraHits;
+    std::vector<raduk::sky::scene::Box> m_keepOut;   // where labels may not go, this frame
+    std::vector<raduk::sky::scene::Item> m_topItems; // the compass letters, drawn last
+    std::map<raduk::sky::globe::Key, GlobeEntry> m_globes;
+    bool                            m_sunValid = false;
+    float                           m_sunPx = 0, m_sunPy = 0;
+    raduk::sky::scene::Box          m_siteBox;
+    std::wstring                    m_hoverExtra;
+    float                           m_hoverExtraX = 0, m_hoverExtraY = 0;
     std::function<void(const std::string&, float, float, float)> m_onInfo;
 };
 

@@ -146,6 +146,12 @@ struct AutofocusParams {
     // in place of the weighted parabola through 1/score. Off by default
     // until a clear night compares the two (rig.ini AutofocusRefineFit).
     bool        refineAsymFit   = false;
+    // Phase 198.6: when REFINE's probes show a steady slope and no peak,
+    // or start far from tonight's baseline, it walks toward focus in
+    // growing steps rather than refusing, at most this far from where it
+    // began (rig.ini AutofocusWalkSteps; 0: never walk, refuse as before).
+    // The focuser's bounds still apply.
+    int         refineWalkSteps = 8000;
 
     // 2026-12-13: the fine pass's frames in batches spread over time
     // (FocusFineFit.h ScoreBatched): `fineBatches` batches of
@@ -261,6 +267,9 @@ struct AFResult {
 // ─────────────────────────────────────────────────────────────
 class AutofocusRoutine {
 public:
+    // 2026-12-23: probes whose best and worst differ by less than this
+    // share of the best are flat, with tonight's baseline far.
+    static constexpr double kFlatRelContrast = 0.10;
     AutofocusRoutine() = default;
     // Phase 59 (review G4, scoped): the scan thread was detached, so at
     // shutdown it could outlive RunApp() locals and invoke a destroyed
@@ -323,6 +332,20 @@ public:
     }
     bool Trimming() const { return m_runTrim && IsRunning(); }
 
+    // 2026-12-23 (the owner, of the AUTO FOCUS button: "its main purpose
+    // should be to fine-tune an already focused image"): REFINE narrowed
+    // to a fine-tune. Probes one zone each side, a correction of at most
+    // one zone, never a walk or a widened search toward tonight's
+    // baseline. Exposure is whatever the camera has (the owner's).
+    bool StartFineTune(int currentPosition) {
+        m_refineNext = true;
+        m_fineTuneNext = true;
+        const bool ok = Start(currentPosition, false);
+        if (!ok) { m_refineNext = false; m_fineTuneNext = false; }
+        return ok;
+    }
+    bool FineTuning() const { return m_runFineTune && IsRunning(); }
+
     // Phase 198.1: REFINE from where the focuser is. Exposure was set for
     // the focused planet before this (inside the target's range) and is
     // held while it runs. Completes like a sweep.
@@ -333,6 +356,14 @@ public:
         return ok;
     }
     bool Refining() const { return m_runRefine && IsRunning(); }
+
+    // Phase 198.6: where tonight's history says focus should be for this
+    // target (core/FocusExpect.h), for the next REFINE only. The app sets
+    // it just before StartRefine; REFINE reads it once and forgets it.
+    struct RefineBaseline {
+        bool ok = false; int pos = 0; double sigma = 0.0; std::string source, why;
+    };
+    void SetRefineBaseline(const RefineBaseline& b) { std::lock_guard<std::mutex> lk(m_baseMx); m_refineBaselineNext = b; }
 
     // Phase 198.5 (MVP2): focus a planet from far out. Walks on the
     // disc's half-flux diameter until it has the minimum pinned to about
@@ -377,6 +408,9 @@ public:
         bool ran = false; int start = 0, end = 0; int zone = 0; std::string zoneSource;
         double baseScore = 0, basePeak = 0; double fitPos = NAN, fitSigma = NAN;
         std::string decision, why; std::vector<RefinePointRec> points;
+        // Phase 198.6: the walk toward focus, when it ran, and tonight's baseline.
+        bool walked = false; int walkDir = 0; int walkPoints = 0; std::string walkWhy;
+        bool baseOk = false; int basePos = 0; double baseSigma = NAN; std::string baseSource;
     };
     const RefineRec& LastRefine() const { return m_refineRec; }
     // The last approach's figures, for telemetry (198.5); read in the
@@ -417,6 +451,8 @@ public:
         m_trimNext = false;
         m_runRefine = m_refineNext;        // phase 198.1
         m_refineNext = false;
+        m_runFineTune = m_fineTuneNext;    // 2026-12-23
+        m_fineTuneNext = false;
         m_runKeep = m_keepNext;            // phase 198.2
         m_keepNext = false;
         m_runApproach = m_approachNext;    // phase 198.5
@@ -596,7 +632,7 @@ private:
         if (m_runCalibration) { RunCalibration(); return; }
         if (m_runTrim) { RunTrim(); return; }
         if (m_runApproach) { RunApproach(); return; }
-        if (m_runRefine) { RunRefine(); return; }
+        if (m_runRefine) { if (m_runFineTune) RunFineTune(); else RunRefine(); return; }
         if (m_runKeep) { RunKeep(); return; }
         if (m_fineOnly) { RunFineOnly(); return; }
 
@@ -1727,10 +1763,199 @@ private:
         return f;
     }
 
-    void RunRefine() {
+    // ── Phase 198.6: the walk toward focus ─────────────────────
+    // REFINE's probes found no peak but say which way focus is (a steady
+    // slope, or tonight's baseline far from the start). From the best end,
+    // step `dir` by `step`, doubling while the score keeps rising
+    // (refine::ChaseNextStep), until a point scores no better than the
+    // best: the peak is then between the point before the best and that
+    // one. Fine passes of five probes narrow it (the weighted fit through
+    // 1/score, exact for this curve at any spacing), halving the spacing to
+    // a zone. The result is checked against the start's score and undone
+    // if worse, exactly as REFINE's own correction. Every point is reached
+    // the way the probes were. Stops at refineWalkSteps from the start (or
+    // the gap to a far baseline plus three of its sigmas, if that is more),
+    // at the focuser's bounds, after kChaseMaxPoints, or where the light
+    // fell away (cloud, or the disc lost).
+    template <class Reach, class Restore, class Finish, class GiveUp>
+    void RunWalk(RefineRec& rec, const refine::Zone& z, int dir, int from, double fromScore, int step, int stepAfterFirst,
+                 const RefineBaseline& base, bool baseFar, bool slopeLed, const std::string& how,
+                 std::vector<double>& xs, std::vector<double>& ys, std::vector<double>& ws,
+                 const refine::PointScore& ref, double basePeak, int rdir,
+                 Reach& reach, Restore& restore, Finish& finish, GiveUp& giveUp) {
+        rec.walked = true;
+        rec.walkDir = dir;
+        int limit = m_params.refineWalkSteps;
+        if (baseFar) limit = (std::max)(limit, std::abs(base.pos - m_startPosition) + (int)std::lround(3.0 * base.sigma));
+        Emit("[REFINE] walking %s from %d (score %.5f), first step %d, %s; at most %d steps from the start\n",
+             dir > 0 ? "outward" : "inward", from, fromScore, step, how.c_str(), limit);
+        auto seOf = [](const refine::PointScore& p) { return p.weight > 0 ? 1.0 / std::sqrt(p.weight) : 0.0; };
+        auto measure = [&](int pos, const char* what, double lightRef, double& score, double& se, double& pk, bool& use) -> bool {
+            if (m_abortFlag.load()) { giveUp("aborted"); return false; }
+            char st[80];
+            std::snprintf(st, sizeof st, "REFINE %s  pos=%d", what, pos);
+            SetStatus(st);
+            if (!reach(pos)) { giveUp("a move did not complete"); return false; }
+            pk = 0.0;
+            const refine::PointScore p = ScorePointHere(&pk);
+            const bool dim = lightRef > 0 && pk > 0 && pk < refine::kChaseLightDrop * lightRef;
+            use = p.ok && !dim;
+            std::string why = !p.ok ? "too few frames" : dim ? "the light fell away (cloud, or the disc lost)" : "";
+            RefinePointRec pr;
+            pr.pos = pos; pr.dir = rdir; pr.score = p.score; pr.spread = p.spread; pr.snr = p.snr; pr.weight = p.weight;
+            pr.frames = p.used; pr.dropped = p.dropped; pr.peak = pk; pr.kept = use; pr.why = use ? what : why;
+            rec.points.push_back(pr);
+            ++rec.walkPoints;
+            Emit("[REFINE] %s pos=%d offset=%+d score=%.5f spread=%.5f snr=%.1f weight=%.3g peak=%.0f frames=%d spikes=%d %s%s\n",
+                 what, pos, pos - m_startPosition, p.score, p.spread, p.snr, p.weight, pk, p.used, p.dropped,
+                 use ? "kept" : "left out: ", use ? "" : why.c_str());
+            xs.push_back(pos); ys.push_back(p.score); ws.push_back(use ? p.weight : 0.0);
+            score = p.score; se = seOf(p); 
+            return true;
+        };
+
+        // The best end's error, from its probe.
+        double bestSe = 0.0, bestPk = basePeak;
+        for (const auto& pr : rec.points)
+            if (pr.pos == from && pr.kept && pr.weight > 0) { bestSe = 1.0 / std::sqrt(pr.weight); if (pr.peak > 0) bestPk = pr.peak; }
+        int bestPos = from;
+        double bestScore = fromScore;
+        const double fromSe0 = bestSe;
+        // Beating where the walk began counts only past three combined errors:
+        // a walk measures many points, and one of them beats any fixed bar by
+        // the seeing alone more often than a single comparison would.
+        auto beatsFrom = [&](double sc, double se) { return sc > fromScore + 3.0 * std::sqrt(se * se + fromSe0 * fromSe0); };
+        int before = from - dir * z.steps;   // the side the walk came from
+        int beyond = 0;
+        bool bracketed = false;
+        bool improved = false;   // a walk or fine point beat where the walk began
+        std::string stopWhy;
+        double lastPk = bestPk;
+        for (int n = 0; n < refine::kChaseMaxPoints; ++n) {
+            int next = bestPos + dir * step;
+            if (std::abs(next - m_startPosition) > limit) next = m_startPosition + dir * limit;
+            next = (std::max)(m_params.minStepBound, (std::min)(m_params.maxStepBound, next));
+            if (dir * (next - bestPos) <= 0) { stopWhy = "it reached its limit"; break; }
+            double sc = 0, se = 0, pk = 0; bool use = false;
+            if (!measure(next, "walk", lastPk, sc, se, pk, use)) return;
+            if (!use) {
+                stopWhy = "the light fell away there";
+                if (sc > 0 && sc < bestScore) { bracketed = true; beyond = next; }
+                break;
+            }
+            lastPk = pk;
+            if (sc > bestScore) {
+                if (beatsFrom(sc, se)) improved = true;
+                before = bestPos; bestPos = next; bestScore = sc; bestSe = se; bestPk = pk;
+                // After a jump to tonight's baseline the next steps are sized
+                // by how sure the baseline is; otherwise they double.
+                if (n == 0 && stepAfterFirst > 0) step = stepAfterFirst;
+                else step = refine::ChaseNextStep(step, z.steps);
+                continue;
+            }
+            bracketed = true; beyond = next;
+            break;
+        }
+        if (!bracketed && stopWhy.empty()) stopWhy = "it took its most measurements";
+
+        // A target, and the fit that found it.
+        int target = bestPos;
+        refine::PeakFit fit;
+        if (bracketed) {
+            int lo = (std::min)(before, beyond), hi = (std::max)(before, beyond);
+            // Centred on the best point, spaced so the nearer neighbour is
+            // two probes away: the far side of a long jump is not probed
+            // blind, and the fit still sees every measured point in reach.
+            int c = bestPos;
+            int spacing = (std::max)(z.steps, (std::min)(bestPos - lo, hi - bestPos) / 2);
+            Emit("[REFINE] the peak lies between %d and %d: fine passes from a spacing of %d\n", lo, hi, spacing);
+            for (int pass = 0; pass < refine::kChaseFinePasses; ++pass) {
+                for (int pos : refine::FinePassProbes(c, spacing, rdir, m_params.minStepBound, m_params.maxStepBound)) {
+                    bool have = false;
+                    for (double x : xs) if (std::fabs(x - pos) < 1.0) { have = true; break; }
+                    if (have) continue;
+                    double sc = 0, se = 0, pk = 0; bool use = false;
+                    if (!measure(pos, "fine", bestPk, sc, se, pk, use)) return;
+                    if (use && sc > bestScore) { if (beatsFrom(sc, se)) improved = true; bestPos = pos; bestScore = sc; bestSe = se; bestPk = pk; }
+                }
+                std::vector<double> fx, fy, fw;
+                const double half = 2.5 * spacing;
+                for (size_t i = 0; i < xs.size(); ++i)
+                    if (std::fabs(xs[i] - c) <= half) { fx.push_back(xs[i]); fy.push_back(ys[i]); fw.push_back(ws[i]); }
+                fit = RefineFit(fx, fy, fw, z.steps);
+                Emit("[REFINE] fine pass %d round %d at a spacing of %d: %s\n", pass + 1, c, spacing,
+                     fit.ok ? ("focus at " + std::to_string((int)std::lround(fit.vertex)) + " +/- " +
+                               std::to_string((int)std::lround(fit.sigma)) + " steps").c_str()
+                            : fit.why.c_str());
+                if (!fit.ok) break;
+                c = (int)std::lround(fit.vertex);
+                if (spacing <= z.steps || fit.sigma <= z.steps) break;
+                spacing = (std::max)(z.steps, spacing / 2);
+            }
+            // A fit is believed only when it is pinned to a zone and, toward a
+            // baseline with no slope, the walk itself found something better
+            // than where it began: in a flat stretch a fit can find a "peak"
+            // in the seeing alone.
+            if (fit.ok && (fit.sigma > z.steps || (!slopeLed && !improved))) {
+                Emit("[REFINE] the fine passes' fit (%.0f +/- %.0f) is not believed: %s\n", fit.vertex, fit.sigma,
+                     fit.sigma > z.steps ? "too uncertain" : "nothing the walk measured beat where it began");
+                fit.ok = false;
+                fit.why = "the fine passes' fit was not believed";
+            }
+            if (fit.ok) {
+                target = (std::max)(m_params.minStepBound, (std::min)(m_params.maxStepBound, (int)std::lround(fit.vertex)));
+                rec.fitPos = fit.vertex; rec.fitSigma = fit.sigma;
+            }
+        }
+        char w[360];
+        if (fit.ok)
+            std::snprintf(w, sizeof w, "walked %s (%s) and found focus at %d +/- %.0f steps, %+d from the start",
+                          dir > 0 ? "outward" : "inward", how.c_str(), target, fit.sigma, target - m_startPosition);
+        else if (bracketed)
+            std::snprintf(w, sizeof w, "walked %s (%s); the peak lies near %d but the fine passes did not pin it, so the best "
+                          "measured position, %+d from the start", dir > 0 ? "outward" : "inward", how.c_str(), bestPos,
+                          bestPos - m_startPosition);
+        else
+            std::snprintf(w, sizeof w, "walked %s (%s) to %d, %+d from the start, still rising when %s: focus lies further; "
+                          "the wide sweep (AutofocusMode=sweep) or focus from far can finish it",
+                          dir > 0 ? "outward" : "inward", how.c_str(), bestPos, bestPos - m_startPosition, stopWhy.c_str());
+        rec.walkWhy = w;
+        Emit("[REFINE] %s\n", w);
+
+        m_state.store(AFState::Moving);
+        // Better than where it began, beyond the noise, or it goes back.
+        const double refSe = ref.weight > 0 ? 1.0 / std::sqrt(ref.weight) : 0.0;
+        if (!fit.ok && (!(bestScore > ref.score + 2.0 * std::sqrt(refSe * refSe + bestSe * bestSe)) ||
+                        (!slopeLed && !improved))) {
+            // Toward a baseline with no slope, only a point the walk itself
+            // measured may earn a move: one of the first probes beating the
+            // start there is the seeing, not focus.
+            giveUp(std::string(w) + "; no measured position beat the start");
+            return;
+        }
+        if (!reach(target)) { giveUp("the move to focus did not complete"); return; }
+        double pkNow = 0.0;
+        const refine::PointScore now = ScorePointHere(&pkNow);
+        const double tol = 2.0 * std::sqrt(refSe * refSe + seOf(now) * seOf(now));
+        Emit("[REFINE] after the walk pos=%d score=%.5f against the start's %.5f (noise %.5f) peak=%.0f\n",
+             target, now.score, ref.score, tol, pkNow);
+        if (!now.ok || now.score < ref.score - tol) {
+            const bool back = restore();
+            finish(false, back ? m_startPosition : target, "undone",
+                   std::string(w) + "; but there it scored worse than the start, so it went back", 0.0f, (float)ref.score);
+            return;
+        }
+        finish(true, target, "walked", w, (float)now.score, (float)ref.score);
+    }
+
+    void RunRefine(bool mayWalk = true) {
         RefineRec rec;
         rec.ran = true;
         rec.start = m_startPosition;
+        RefineBaseline tb;   // 198.6: tonight's baseline
+        { std::lock_guard<std::mutex> lk(m_baseMx); tb = m_refineBaselineNext; m_refineBaselineNext = RefineBaseline{}; }
+        if (!mayWalk) tb = RefineBaseline{};
+        rec.baseOk = tb.ok; rec.basePos = tb.pos; rec.baseSigma = tb.ok ? tb.sigma : NAN; rec.baseSource = tb.source;
         const int finalDir = m_params.finalDir < 0 ? -1 : 1;
         refine::Zone z = refine::ResolveZone(10.0, 0, m_params.refineZoneSteps);
         if (m_params.refineZoneSteps > 0 && !m_params.refineZoneSource.empty()) z.source = m_params.refineZoneSource;
@@ -1742,6 +1967,13 @@ private:
              "after %d steps of take-up, correction capped at %d, %d frames a point, exposure held\n",
              m_startPosition, z.steps, z.source.c_str(), RefineEach(),
              finalDir > 0 ? "outward" : "inward", takeup, cap, m_params.fineFrames);
+        // Phase 198.6: tonight's baseline, and whether the start is far from it.
+        const bool baseFar = tb.ok && refine::FarFromBaseline(m_startPosition, tb.pos, tb.sigma, z.steps);
+        if (tb.ok)
+            Emit("[REFINE] tonight's baseline: %s; the start is %+d steps from it%s\n", tb.why.c_str(),
+                 m_startPosition - tb.pos, baseFar ? ": far, so the search will widen to cover the gap if the probes find no peak" : "");
+        else if (mayWalk && !tb.why.empty())
+            Emit("[REFINE] tonight's baseline: none (%s)\n", tb.why.c_str());
 
         int at = m_startPosition;
         int rdir = finalDir;      // the way every point is reached in this pass
@@ -1892,6 +2124,77 @@ private:
              ? (std::string("focus at ") + std::to_string((int)std::lround(fit.vertex)) + " +/- " +
                 std::to_string((int)std::lround(fit.sigma)) + " steps").c_str()
              : fit.why.c_str());
+        // And with tonight's baseline far away, a fit through probes that
+        // barely differ (best and worst within three of their combined
+        // errors) is the seeing, not a peak: the probes are on a flat wing.
+        // 2026-12-23: and within 10% of each other, whatever their errors
+        // say: on the noise floor five frames a probe give errors so small
+        // that a 4% wobble read as 3.3 of them (0.00414 to 0.00430, CI on
+        // PR 448), and a fit of +41 +/- 26 won over a baseline 5,110 away.
+        double contrast = 0.0, relContrast = 1.0;
+        {
+            int hi = -1, lo = -1;
+            for (size_t i = 0; i < xs.size(); ++i) {
+                if (!(ws[i] > 0)) continue;
+                if (hi < 0 || ys[i] > ys[(size_t)hi]) hi = (int)i;
+                if (lo < 0 || ys[i] < ys[(size_t)lo]) lo = (int)i;
+            }
+            if (hi >= 0 && lo >= 0 && hi != lo) {
+                contrast = (ys[(size_t)hi] - ys[(size_t)lo]) / std::sqrt(1.0 / ws[(size_t)hi] + 1.0 / ws[(size_t)lo]);
+                if (ys[(size_t)hi] > 0) relContrast = (ys[(size_t)hi] - ys[(size_t)lo]) / ys[(size_t)hi];
+            }
+        }
+        const bool flatProbes = baseFar && (contrast < 3.0 || relContrast < kFlatRelContrast);
+        if (fit.ok && flatProbes)
+            Emit("[REFINE] the probes barely differ (best over worst %.1f combined errors, %.0f%% of the best) and "
+                 "tonight's baseline is far: the fit is the seeing, not a peak\n", contrast, relContrast * 100.0);
+        if (fit.ok && baseFar && !flatProbes && fit.sigma <= z.steps)
+            Emit("[REFINE] the probes found focus near the start although tonight's baseline is %+d steps away: "
+                 "the picture wins\n", tb.pos - m_startPosition);
+
+        // 5b. Phase 198.6: no peak. When the probes slope steadily toward
+        // one side, or tonight's baseline is far from the start, walk that
+        // way in growing steps until the score stops rising, then find the
+        // peak inside that bracket, instead of refusing.
+        // A fit too uncertain to move on (its error past a zone) found no
+        // peak either: the probes may be far out on a flat wing.
+        const bool noPeak = !fit.ok || fit.sigma > z.steps || flatProbes;
+        if (noPeak && mayWalk && m_params.refineWalkSteps > 0) {
+            const refine::SlopeRead sl = refine::ReadSlope(xs, ys, ws);
+            Emit("[REFINE] slope: %s\n", sl.why.c_str());
+            int dir = 0, from = m_startPosition, step = z.steps, after = 0;
+            double fromScore = ref.score;
+            std::string how;
+            const int gap = tb.ok ? tb.pos - m_startPosition : 0;
+            const int gapDir = gap > 0 ? 1 : (gap < 0 ? -1 : 0);
+            if (sl.dir != 0) {
+                dir = sl.dir; from = (int)std::lround(sl.from); fromScore = sl.fromScore;
+                how = "following the slope";
+                if (baseFar && gapDir == dir && dir * (tb.pos - from) > step) {
+                    step = std::abs(tb.pos - from);
+                    after = (std::max)(z.steps, (int)std::lround(tb.sigma));
+                    how += ", first to tonight's baseline";
+                } else if (baseFar && gapDir != dir) {
+                    how += " (tonight's baseline lies the other way: the picture wins)";
+                }
+            } else if (baseFar) {
+                dir = gapDir;
+                // From the probe nearest the baseline.
+                int bi = -1;
+                for (size_t i = 0; i < xs.size(); ++i)
+                    if (ws[i] > 0 && (bi < 0 || dir * (xs[i] - xs[(size_t)bi]) > 0)) bi = (int)i;
+                if (bi >= 0) { from = (int)xs[(size_t)bi]; fromScore = ys[(size_t)bi]; }
+                step = (std::max)(z.steps, std::abs(tb.pos - from));
+                after = (std::max)(z.steps, (int)std::lround(tb.sigma));
+                how = "no clear slope, so toward tonight's baseline";
+            }
+            if (dir != 0) {
+                RunWalk(rec, z, dir, from, fromScore, step, after, tb, baseFar, sl.dir != 0, how, xs, ys, ws, ref, basePeak, rdir, reach, restore,
+                        finish, giveUp);
+                return;
+            }
+        }
+
         const refine::MoveDecision d = refine::DecideMove(m_startPosition, fit, z, cap,
                                                           m_params.minStepBound, m_params.maxStepBound);
         m_state.store(AFState::Moving);
@@ -2144,7 +2447,7 @@ private:
         m_params.refineCap = (std::min)(savedCap, room);
         m_params.refineEach = 1;
         m_runKeep = false;
-        RunRefine();   // finishes the run itself
+        RunRefine(false);   // finishes the run itself; 198.6: the keeper never walks
         m_params.refineCap = savedCap;
         m_params.refineEach = savedEach;
         const RefineRec& rr = m_refineRec;
@@ -2160,6 +2463,28 @@ private:
         rec.kind = "refine"; rec.why = a.why + "; REFINE " + rr.decision + ": " + rr.why;
         rec.predicted = m_keep.x; rec.applied = m_keep.applied; rec.variance = m_keep.P;
         m_keepRec = rec;
+    }
+
+    // 2026-12-23: the button's fine-tune. The keeper's micro-REFINE
+    // without the keeper: one zone each side, the correction capped at a
+    // zone, no walk (RunRefine(false) also drops tonight's baseline, so
+    // nothing widens the search). Focus that is already good stays put:
+    // a fit inside half a zone moves nothing, and a correction that
+    // scores worse is undone by REFINE itself.
+    static int FineTuneCap(int refineCap, int zoneSteps) { return (std::max)(1, (std::min)(refineCap, zoneSteps)); }
+    void RunFineTune() {
+        refine::Zone z = refine::ResolveZone(10.0, 0, m_params.refineZoneSteps);
+        const int savedCap = m_params.refineCap, savedEach = m_params.refineEach;
+        const bool savedAsym = m_params.refineAsymFit;
+        m_params.refineCap = FineTuneCap(savedCap, z.steps);
+        m_params.refineEach = 1;
+        m_params.refineAsymFit = false;   // its three-each-side probes are not a fine-tune
+        Emit("[AF] fine-tune from pos=%d: probes one zone (%d steps) each side, a correction of at most %d steps, "
+             "no walk; exposure and gain as the camera has them\n", m_startPosition, z.steps, m_params.refineCap);
+        RunRefine(false);
+        m_params.refineCap = savedCap;
+        m_params.refineEach = savedEach;
+        m_params.refineAsymFit = savedAsym;
     }
 
     // The Moon, or anything else that fills the frame: no disc, so no
@@ -2750,6 +3075,10 @@ private:
     bool             m_trimNext = false;        // the next Start() is a trim
     bool             m_runTrim = false;         // this run is one
     bool             m_refineNext = false;      // 198.1: the next Start() is a REFINE
+    bool             m_fineTuneNext = false;    // 2026-12-23: and a fine-tune (the button)
+    bool             m_runFineTune = false;
+    std::mutex       m_baseMx;
+    RefineBaseline   m_refineBaselineNext;      // 198.6: read once by the next REFINE
     bool             m_runRefine = false;       // this run is one
     RefineRec        m_refineRec;
     // Phase 198.5: focus from far.

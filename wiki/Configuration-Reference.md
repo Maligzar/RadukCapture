@@ -73,6 +73,8 @@ FilterHighNm=700
 | `FlightSource` | internet | Phase 204.0: where live aircraft come from. `internet` = adsb.fi's open data (through `Offline`), `receiver` = a local ADS-B receiver, `off`. Never Leoben. Shown as `FLIGHTS` on the status strip, green while it answers, red while it does not |
 | `FlightReceiverUrl` | *(empty)* | `http://host:port/path` of a local receiver's `aircraft.json`, for `FlightSource=receiver` |
 | `FlightRadiusKm` | 40 | The circle round the site whose aircraft are kept, 1 to 400 km |
+| `SolveExposureMs` | 2000 | Phase 209.1: POINT SOLVE (and SOLVE TO ALIGN) takes its own frame on the full sensor, 8-bit, at this exposure, then puts the frame size, bit depth, exposure, gain and AE back before solving it. Guiding is held for the shot. `0` = off: the live frame is solved as it is. Up to 30000 |
+| `SolveGain` | 350 | The gain of that frame. Clamped to what the camera allows |
 
 #### Filter — the one that silently changes a number
 
@@ -111,6 +113,8 @@ will then show blank rather than overwrite them.
 | `ShowReadinessCheck` | 1 | `0` suppresses the [readiness dialog](Advisors#readiness-check); the log line and the READY button remain |
 | `NightVision` | 0 | `1` restores [night vision](Rendering-and-UI#night-vision-n) at launch |
 | `TempUnit` | F | Every temperature on screen and in Dash: `F` (Fahrenheit) or `C` (Celsius). Set by Settings (PREFS on the rail); logs and recorded data stay in Celsius |
+| `CacheStopPct` | 95 | The recording cache safety stop (phase 210.0): a recording stops, and writes every frame still in memory to disk, when its RAM write buffer is this full, in percent. 50 to 100; anything outside is held to that range and a value that is not a number reads as 95, so the file cannot turn it off. Set by Settings (PREFS on the rail), in 5% steps |
+| `SlewFrame` | Full | The frame after a GoTo to a planet (phase 217.0): `Full` opens the whole sensor and narrows to the profile's frame on the planet once PLANET LOCK locks; `ProfileROI` sets the profile's frame straight away. Anything else reads as `Full`. Set by Settings (PREFS on the rail) |
 | `AdvisoryEnabled` | 0 | `1` turns on [occasional AI advice](Advisors#advisory-loop) (`W`) |
 | `AdvisoryIntervalS` | 180 | Seconds between advice checks, 30–3600 |
 | `AutoStackOnStop` | 0 | Hand each finished recording to [AutoStakkert](Image-Analysis#autostakkert-handoff) automatically |
@@ -165,11 +169,17 @@ The full list, with every key, is the help file's
 | `AutofocusChannel` | `luminance` | What the fine pass scores: `luminance` or `green` (the two green Bayer sites) (161.5b) |
 | `AutofocusMode` | `refine` | What AUTO FOCUS does: `refine` takes probes one focus zone apart around a planet already in focus and moves only when the fit calls for it, and the in-run keeper makes micro moves during RUNS; `sweep` is the old coarse-and-fine sweep. Not yet sky tested (198) |
 | `AutofocusRefineFit` | `parabola` | How REFINE turns its probes into a position: `parabola` is the weighted parabola through 1/score (198); `asymmetric` takes 7 probes and fits the asymmetric Lorentzian with a floor that the sweep's fine pass uses. Off by default until a night compares them, clear-night item 82 (2026-12-13) |
+| `AutofocusWalkSteps` | `8000` | How far REFINE may walk from where it began when its probes slope steadily with no peak, or it starts far from tonight's baseline (phase 198.6). `0` never walks: REFINE refuses as before. Clear-night item 161 (2026-12-20) |
 | `AutofocusFineBatches` | `4` | The sweep's fine pass takes each point's frames in this many batches spread over time, and its error from the scatter between them; `1` is one burst (2026-12-13) |
 | `AutofocusFineBatchGapMs` | `250` | The wait between those batches, ms (2026-12-13) |
 | `AutofocusVerifyAlways` | `0` | `1`: after every sweep, re-measure the start and the result under the same sky and keep the better, not only when the result reads under 90% of the start (2026-12-13) |
 | `FocuserRepeatSteps` | `-1` | How well the focuser returns to a step, 1 sigma, for the mechanical part of autofocus's error. `-1`: not measured (2026-12-13) |
 | `AutofocusExposure` | `standard` | What exposure AUTO FOCUS focuses at: `standard` sets the target's standard exposure and gain on the seven planets and the Moon and holds it for the run (any other target settles AE first); `auto` settles AE first on every target. With `standard`, the standard is shortened when the frames on screen say it would clip, checked for clipping once it is on, and your own exposure and gain go back when focus ends (2026-12-19). Not yet sky tested (items 96, 139) |
+| `AltAzModel` | `1` | `1` runs the multi-point alt-az pointing model: an ALIGN adds a model point instead of syncing the hand control, and PLANET LOCK takes its base rates from the corrected position. `0` makes every ALIGN a hand-control sync. Every ALIGN is stamped in `telemetry.db` either way (2026-12-19). Not yet sky tested |
+| `PointingModelMaxRmsArcmin` | `10` | Over this rms the pointing model is held back (GoTos use the hand control) and the next ALIGN starts it again, archiving the old points as `data\pointing_model_<date>.csv` (phase 218.0). Not yet sky tested (item 169) |
+| `LockAltCatchup` | `1` | PLANET LOCK adds the altitude motor's measured shortfall (its own reading against the command, every 2 s) to the altitude command, up to the axis's rate and 8 "/s, and keeps the calibration when a lock is lost that way; `0` is the law before (phase 218.0). Not yet sky tested (item 166) |
+| `LockAltPreloadMs` | `1500` | Before PLANET LOCK's setup measurement, the altitude axis turns 10 "/s faster for this long the way it is turning, to load its gears; `0` turns it off (phase 218.0) |
+| `LockAltSlackTakeUpAs` | `0` | Arcseconds the altitude motor is driven the new way, at 30 "/s, when the sky model says the axis reverses during a lock, to cross the gears' slack at once; `0` (the default) is off, at most 120. Set it near your slack (20 to start); more than the slack pushes the planet off by the difference (phase 218.0). Not yet sky tested (item 167) |
 | `FocusPresets` | (empty) | Overrides of those standard figures, `name:ms:gain` comma separated, e.g. `Jupiter:6:320,Saturn:14:350`; each is held inside the target's range. `Star:ms:gain` covers every star profile. Empty: the built-in figures in the Help's Autofocus Routine (2026-12-12) |
 | `FocusZoneSteps` | `0` | The critical focus zone in focuser steps; `0` takes it from CALIBRATE FOCUS, else estimates it from the focal ratio and the EAF's step size (198) |
 | `GrsLonSys2` / `GrsEpoch` / `GrsDriftDegPerMonth` | `91` / `2026-06-01` / `1.75` | The Red Spot's System II longitude, its date, and its drift a month (137) |
@@ -180,6 +190,37 @@ The full list, with every key, is the help file's
 | `ArchiveKeep` | `all` | `all` keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack (183.7) |
 | `ArchiveAfterMinutes` | `30` | How old a recording must be before it moves (183.7) |
 | `QuickStackPercent` | `25` | The share of frames PLAY's QUICK STACK keeps, 1 to 100 (183.2b) |
+| `FactWording` | `1` | The object panel's facts (214.0): `1` lets the local AI choose and word each one, checked against its source; `0` shows the knowledge base's words only |
+| `FactModel` | `llama3.2:3b` | The Ollama model that words them, on this PC (the assistant's server, localhost:11434) |
+| `FactThreads` | `2` | The CPU threads the model may use for them, 1 to 16 |
+| `FactRotateMinutes` | `0` | `0` changes the fact with the screen rotation (`ScreenRotateMinutes`, or every 15 minutes if that is off); a number changes it on its own timer |
+
+### Databases (phase 206.0, section `[Databases]`)
+
+Written by the DB window; edit only with the app closed.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `Destination` | empty | The folder backups go to (a drive or `\\PC\share`); they land in `RadukCaptureBackups` inside it |
+| `AutoBackup` | `0` | `1` backs up on its own (at most every `AutoEveryHours`, never while recording, only when the destination answers) |
+| `AutoEveryHours` | `24` | How often auto backup may run |
+| `WarnGb` | `25` | The size, in GB, the growing databases are warned at (80% of it shows in the window) |
+| `Keep` | `5` | Backups kept at the destination; `0` keeps all |
+| `LastBackupUtcMs`, `LastBackupBytes`, `LastBackupFile`, `LastTryUtcMs`, `LastResult` | | The last good backup and the last try, kept by the app |
+
+### LOCATE, CHASE and the lock's offset (phase 208, section `[Rig]`)
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `LocateMaxDeg` | `1.0` | How far LOCATE searches round a GoTo's target, degrees on each axis |
+| `LocateTimeLimitSec` | `900` | LOCATE's (and a chase's) time limit; it ends back at the starting point |
+| `LocateSettleSec` | `1.0` | The settle after each step before it looks |
+| `LocateReturnHome` | `point` | Back to the starting point, to look there, after every look (the owner's choice, 2026-12-20); `ring` only between rings; `off` never (208.0) |
+| `ChaseMaxAgeSec` | `900` | How long after the planet left the frame LOCATE still chases it rather than searching round the target (208.0) |
+| `ChaseMaxDeg` | `1.5` | How far a chase goes from where the planet was last seen, degrees (208.0) |
+| `ChaseFallTauSec` | `3` | How fast an altitude runaway is taken to slow once the motor stops, seconds (208.0) |
+| `GoToLockOffset` | `1` | `1` aims each GoTo, and LOCATE's centre, by the last centred lock's offset (the hand control against the sky) when the alt-az model is not applied; `0` off (208.1) |
+| `GoToLockOffsetMaxMin` | `45` | How old that offset may be, minutes (208.1) |
 
 ### The imaging train (phase 149.0)
 

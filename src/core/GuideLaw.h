@@ -146,6 +146,11 @@ struct GuideLawParams {
     // tube does, and no law removes that; the band keeps the lock.
     // UNVERIFIED(item 136): a lock held past the meridian with the altitude rate at 6-10 "/s
     float fastBandFrac    = 0.0f;   // 0 = off (the law before); the caller sets it for altitude
+    // 2026-12-20 (AltCatchup.h): when the encoder shows the altitude motor
+    // turning slower than its command, the band is widened by the
+    // catch-up's feedforward, so the image's correction can grow into it.
+    // Only with the band on; a tube that lags its motor keeps the band.
+    float bandExtraAs     = 0.0f;   // "/s; 0 = the band as above
 };
 
 struct GuideAxisState {
@@ -166,6 +171,7 @@ struct GuideAxisState {
     bool  haveCalm = false;
     float avgInteg = 0.0f;      // the integral, averaged over avgIntegSec: a swing's mean
     bool  avgSeeded = false;
+    bool  integBandExtra = false; // 2026-12-20: the band was widened since the integral was last clipped
 };
 
 // err: axis arcseconds to the centre (the solve's output; positive asks
@@ -176,7 +182,8 @@ inline float GuideAxisStep(float err, float base, float dt, const GuideLawParams
     auto clampf = [](float v, float m) { return v > m ? m : (v < -m ? -m : v); };
     const bool guard = !(p.reverseGuardMinBase > 0.0f) ||
                        base >= p.reverseGuardMinBase || base <= -p.reverseGuardMinBase;
-    const float band = (guard && p.fastBandFrac > 0.0f) ? p.fastBandFrac * std::fabs(base) : 0.0f;
+    const float band = (guard && p.fastBandFrac > 0.0f)
+                     ? p.fastBandFrac * std::fabs(base) + std::fabs(p.bandExtraAs) : 0.0f;
     auto reverseClamp = [base, guard, band](float c) {
         if (!guard) return c;   // a slow axis may cross zero (2026-11-24)
         if (band > 0.0f) {      // 2026-12-17: a fast axis stays near its rate
@@ -187,6 +194,16 @@ inline float GuideAxisStep(float err, float base, float dt, const GuideLawParams
         if (base < -1.0f && base + c > -1.0f) return -1.0f - base;
         return c;
     };
+    // 2026-12-20 (AltCatchup.h): the integral never holds more than the
+    // band. While the catch-up widens the band the integral grows into it;
+    // when the motor catches up and the band shrinks back, a larger integral
+    // would keep driving the motor past the planet while it unwound.
+    if (band > 0.0f && p.bandExtraAs != 0.0f) st.integ = clampf(st.integ, band);
+    if (band > 0.0f && p.bandExtraAs == 0.0f && st.integBandExtra) {
+        st.integ = clampf(st.integ, band);
+        st.integBandExtra = false;
+    }
+    if (p.bandExtraAs != 0.0f) st.integBandExtra = true;
     const bool slow = p.slowShaping && !guard;   // 2026-12-06: the slow axis, shaped
     if (!slow) { st.swingCaught = false; st.swingCount = 0; st.swingSign = 0; }
     if (slow && !(p.lagSec > 0.0f) && !st.swingCaught && p.swingHalves > 0) {

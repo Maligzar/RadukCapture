@@ -175,6 +175,64 @@ float cNow = std::cos(lastAltDeg * 0.01745329f);
 Altitude is refreshed occasionally from the mount during the loop, not on
 every cycle — it changes slowly and reading it costs a serial round trip.
 
+### A fast altitude axis (2026-12-19)
+
+Past Jupiter's meridian on 2026-12-17 (67 falling to 60 degrees, altitude
+rate -6 to -10 "/s) PLANET LOCK lost the planet nine times in 50 minutes. In
+five of the nine the altitude command sat on the never-reverse floor, 1 "/s
+against a base of -7 to -10 "/s, while the planet ran away faster than a
+stopped motor could move it.
+
+Once LOCKED, a fast altitude axis (|base| of 5 "/s or more) now has its
+correction limited to half its base rate either way (`fastBandFrac`,
+`GUIDE_ALT_FAST_BAND` = 0.5), so the motor never comes near a stop and never
+runs at double speed, and the integral stops growing while it is pinned
+there. Slow axes, azimuth and CENTERING are unchanged. A real rate error
+larger than half the base cannot be fully absorbed; the planet then sits off
+centre and the runaway watch decides as before. On the bench the stick-slip
+tube at 5.5 to 16 "/s was abandoned in 42 of 216 runs before and none after
+(`tests/fast_alt_band.cpp`). Clear-night item 136.
+
+### Base rates from the pointing model (2026-12-19)
+
+With `AltAzModel=1` the hand control's alt/az keeps Quick Align's error of a
+degree or two, and at 66 degrees a degree of altitude moves the azimuth rate
+by about 1 "/s. The lock now passes the mount's position through the
+pointing model's correction first (`AltAzPointingModel::CorrectedPosition`),
+only while the model is applied and only by up to 5 degrees, and logs
+`[GUIDE] position from the pointing model: ...` once per calibration. With
+`AltAzModel=0` nothing changes. Not yet sky tested.
+
+### An altitude motor that falls behind (phase 218.0, 2026-12-21)
+
+On 2026-12-20 at 03:40 the altitude motor fell behind its command (the
+mount's own reading slowed from 7 to 3.6 "/s while the app asked for 7.5),
+and PLANET LOCK abandoned 51 s later and threw away its calibration. Now the
+lock reads the altitude encoder every 2 s; when the motor is more than
+1 "/s behind twice running, it adds the shortfall to the command (up to the
+axis's own rate and 8 "/s) and widens the fast band by the same, letting go
+when the motor runs ahead. The runaway watch waits for that, 40 s at most and
+never near the frame's edge. A lock still lost with the motor behind keeps
+its calibration and resumes. The pure rules are `core/AltCatchup.h`, gated by
+`alt_catchup` and `tracking_alt_lag`. Not yet sky tested.
+
+### The Moon (phases 211 and 216, 2026-12-21)
+
+PLANET LOCK on the Moon holds a patch of surface (`SurfaceLock`, picked only
+inside the margin it keeps) and starts with the Moon's own topocentric motion
+in its rates (`MoonTopocentricRates`, within 0.01 "/s of astropy), refreshed
+every 30 s while the Moon's profile is active. With no surface in view it
+holds those rates for 45 s instead of handing back after 8. A Moon recording
+started without the lock puts up a reminder.
+
+Every 15 s with surface in the frame, a frame is matched against tonight's
+Moon drawn from the WAC map (`sky/MoonRegister.h`, `app/MoonAnchor.h`, on its
+own thread below the capture threads). Once two matches agree, a lunar
+feature picked in GoTo, or where the lock first locked, is held, and a
+recording's footprint on the Moon map is where the picture says, with the
+camera's angle (`moon_pointing_source = image`). Gated by `surface_lock`,
+`tracking_moon`, `moon_register` and `moon_anchor`. Not yet sky tested.
+
 ### Averaged input, not latest sample
 
 Phase 53. Corrections act on the centroid **averaged over

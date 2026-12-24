@@ -22,4 +22,4 @@ No schema change (PR #420 takes schema 8), so this merges in any order with it.
 - Beside each `track_sample`, at the same `session_id` and `t_utc_ms`, `env_sample` rows (`LockContextSampler`, `core/TelemetryRecords.h`): `lock_seeing` (score 0..10) every sample while fresh; `lock_exposure_ms`, `lock_gain` and `lock_app_driving` (1: this app drives the axes, 0: the hand control tracks) on a change and once a minute. Join on `session_id, t_utc_ms` for the seeing, and take the latest value at or before a sample for the other three.
 - `tools/rig_model_inventory.py` prints a coverage table of the columns the model leans on, the lock-context rows and nights, and the focuser probe's whole-degree count, so the next gap shows in the printout.
 
-Bench: `tests/telemetry.cpp` section 24. On the rig: clear-night item 143.
+Bench: `tests/telemetry.cpp` section 25. On the rig: clear-night item 171.

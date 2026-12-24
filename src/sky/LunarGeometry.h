@@ -378,6 +378,29 @@ inline LunarView LunarViewAt(double jdUt, const LunarObserver& obs) {
     return v;
 }
 
+// ── How fast the Moon moves on the sky, from here (phase 211) ─
+//
+// Seconds of arc per second of time, of right ascension (an angle, not
+// times cos(dec); + east) and of declination (+ north), from the centre
+// difference of LunarViewAt a minute apart. Topocentric, because PLANET
+// LOCK holds the Moon as seen from this site: the observer turning with
+// the Earth changes the Moon's apparent motion by up to a fifth, and
+// 2026-12-19's 22:28 numbers (alt 60, west) put the lunar-minus-sidereal
+// motion at 0.41 "/s, not the geocentric 0.55.
+inline bool MoonTopocentricRates(double jdUt, const LunarObserver& obs,
+                                 double& raRateAs, double& decRateAs) {
+    const double h = 30.0 / 86400.0;
+    const LunarView a = LunarViewAt(jdUt - h, obs);
+    const LunarView b = LunarViewAt(jdUt + h, obs);
+    double dra = b.raHours - a.raHours;
+    if (dra >  12.0) dra -= 24.0;
+    if (dra < -12.0) dra += 24.0;
+    raRateAs  = dra * 15.0 * 3600.0 / 60.0;
+    decRateAs = (b.decDeg - a.decDeg) * 3600.0 / 60.0;
+    return std::isfinite(raRateAs) && std::isfinite(decRateAs) &&
+           std::fabs(raRateAs) < 5.0 && std::fabs(decRateAs) < 5.0;
+}
+
 // ── A place on the surface ───────────────────────────────────
 struct LunarSpot {
     bool   visible = false;      // on the side facing this observer

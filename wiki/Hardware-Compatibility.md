@@ -72,6 +72,26 @@ plate solve on a star field is the way to measure it (see
 | Leoben | Optional | Weather and seeing from a LAN service, with `LeobenUrl` |
 | Windows | 64-bit only | Built with MSVC and the Windows SDK. The oldest Windows version that works has not been stated or tested |
 
+## What this rig limits
+
+The 2026-12-23 platform review was aligned with the roadmap
+([the mapping](https://github.com/Maligzar/RadukCapture/blob/master/docs/ROADMAP-Next.md#platform-review-2026-12-23)), and every item got a column saying whether the
+hardware above limits it. 18 of its 63 items are limited by this rig. They are
+listed here so anyone weighing similar hardware can see what it can and cannot
+do, and so a later rig can show what changed.
+
+| Limit | Hardware | Review items it limits |
+|---|---|---|
+| **Alt-az mount** | NexStar 8SE fork | The field rotates during a long exposure, so deep-sky subs stay short: exposure sequencing (47), guiding without a rotator (49), framing with rotation (52), multi-night projects (53), deep-sky processing (54). There is no meridian flip on an alt-az mount (50). The gear train shows altitude slack and azimuth drag, which shaped the December sky nights (1, 2, 3) |
+| **Uncooled color sensor** | ASI678MC | No set-point cooling (47), darks that match only at the night's sensor temperature (48), RGB from the Bayer filter rather than a wheel (49), and a detail figure that cannot read below about 0.8" at 0.2"/px (14) |
+| **Small field, fine scale** | 2032 mm at f/10, 2.0 µm pixels | 0.203"/px over 12.99' x 7.31': few reference stars for multi-star focus (46), moving-object detection (42) and astrometry (43, 44); the Moon needs 18 panels (52); drizzle gains nothing because the sampling is already finer than Nyquist (17) |
+| **203 mm aperture** | 8" SCT | Whether a predicted close approach is bright enough to record (40) |
+| **Focuser** | ZWO EAF | No position kept across a power loss, so the app distrusts it on reopen (4) |
+
+**When hardware changes, the roadmap's table gets a new column, not an edit.**
+Each row of the new column says *Lifted*, *Changed* or *Same* for the new rig,
+beside this rig's entry. This page then gains a row for the new hardware.
+
 ---
 
 ## Before you try other hardware

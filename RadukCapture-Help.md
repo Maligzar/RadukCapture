@@ -362,10 +362,10 @@ emergency stop.
 | `F11` *(in the Sky Map window)* | Fill the display the map is on, with no title bar. `Esc` or `F11` again to come back. See **Putting the Sky Map on its own screen**. |
 | `Ctrl+Shift+Home` | **Bring every window back to the main screen.** Works from anywhere, even with the app in the background. See **The multi-monitor workspace**. |
 | `Ctrl+Shift+End` | **Save the current arrangement** as the layout to open with. |
-| `Shift+H` | Close or reopen the **histogram window**. Open at startup. |
-| `Shift+Q` | Close or reopen the **sharpness window**. Open at startup. |
-| `Shift+T` | Close or reopen the **Focus and temperature window**: focus position, temperatures, humidity and cloud through the night, and focus against temperature. Open at startup. |
-| `Shift+D` | Close or reopen the **status window** — capture health and free space on every drive. |
+| `Shift+H` | Open the **Telemetry deck** (212.0); on the open deck, show its **histogram** alone, and again for all five panels. Not yet tried on the rig. |
+| `Shift+Q` | Open the **Telemetry deck**; on the open deck, its **sharpness and seeing** alone. |
+| `Shift+T` | Open the **Telemetry deck**; on the open deck, its **focus and temperature** ribbons alone. In the deck, `A` opens the **Focus and temperature window** (the AF run curve and focus against temperature). |
+| `Shift+D` | Open the **Telemetry deck**; on the open deck, its **capture** panel alone (buffer, retro ring, frame rate, write speed, frames, lost). |
 | `Ctrl+Shift+D` | **Run tonight's darks.** The first press shows which dark sets tonight's lights need; cap the scope and press again within a minute to record them. See *RUN DARKS* in the history. |
 | `Ctrl+Shift+T` | **Throughput test.** Cap the camera and stop any recording. The first press says what it will run: the full sensor at 8 bits three times, a smaller frame, and the full sensor at 16 bits, 60 s each at 0.1 ms with high-speed on and USB at its ceiling. Press again within a minute to run it. Each run becomes a row in `data\qualification_throughput.md`, in the shape of QUALIFICATION.md's frame-rate table, and the camera is put back as it was. ESC stops it. |
 | `Ctrl+Shift+K` | **Retro-record.** Save the last seconds the camera saw, kept in RAM while `rig.ini` `RetroSeconds` is above 0, to `<target>_retro_<time>.ser` in the captures folder, with an observation record marked `capture = retro`. Recording is not touched. Off until `RetroSeconds` is set. The status window (`Shift+D`) shows how many seconds are held. Not yet sky tested. |
@@ -579,24 +579,39 @@ AE holds during a recording. **AUTO FOCUS** on a planet or the Moon first sets t
 Under CAMERA (phase 197, 3.3.172). Plug something in or pull it, and within
 a second the list changes.
 
-- **The advice line** (top, in colour): the one thing to do, or "No USB
-  trouble seen". Red means act, amber means watch.
-- **Each device, two lines**: what it is, its name and the speed it
-  actually negotiated (`USB3 5G`, `USB3 10G`, `USB2 480M`, `USB1 12M`);
-  then where it is (`C2 > hub p4 > p3`: controller 2, a hub on port 4, port
-  3 of that hub) and the Windows driver that runs it. `open in RadukCapture`
-  marks the camera, focuser and mount the app is using. Which other program
-  holds a device is not something Windows tells an app, so it is not shown.
-- **C1, C2...**: the host controllers by name, last. Ports on the same
-  controller share its bandwidth; that is the split that matters.
+Drawn since 2026-12-23 (the owner: "graphic representations"):
+
+- **The advice line** (top, a dot in its colour): the one thing to do, or
+  "No USB trouble seen". Red means act, amber means watch. It names only a
+  fix this PC can carry out: another controller is suggested only when the
+  PC has one, and sharing a controller is advice only when frames drop in
+  step with the drive's writes (then: the other controller, or with one
+  controller, recording to a drive that is not on USB).
+- **The stream bar**: the camera's stream against what its link carries,
+  with the **USB %** ceiling as an amber tick. Cyan is comfortable, amber
+  within 10% of the ceiling, red over it (estimates).
+- **Each controller** (`C1`, its name) is a trunk; each device hangs off it
+  on a branch, with a small square on the branch for each **hub** it is
+  behind. On the branch: a **speed badge** (`USB3 5G` green, `USB2 480M`
+  cyan, `USB1 12M` dim; amber for a USB3 device that came up at USB2), a
+  drawing of what it is (camera, focuser, mount, drive, keyboard, mouse,
+  serial adapter), its name, and at the right its drive letter or COM port,
+  `in use` for the devices the app has open, or its flag. A flag in amber
+  or red also puts a bar at the start of the row; a dim note at the right is
+  a fact, such as the camera sharing the controller with a drive.
 - **GONE**: a device unplugged in the last 10 minutes.
+- What does not fit says `+N more: see the log's [USB] lines`. Each
+  device's driver and exact port path are in the log's `[USB]` lines.
+  Which other program holds a device is not something Windows tells an app,
+  so it is not shown.
 
 **What it cannot do.** Electrical noise on a cable is invisible to software:
 Windows has no counter for it. So the flags are **stand-ins** for it, the
 things that are measurable and that move with a bad layout:
 
 - the camera and a drive on **one controller** (or one hub): the commonest
-  cause of dropped frames while recording to a USB drive;
+  cause of dropped frames while recording to a USB drive, flagged when the
+  drops line up with the drive's writes;
 - a USB3 camera that came up at **USB2 speed** (a cable, hub or front-panel
   port);
 - the camera's stream against its link and the **USB %** setting (estimates);
@@ -658,7 +673,7 @@ recording runs.
 - **TRK ON/OFF** — Tracking state toggle.
 - **PLANET LOCK** — Engages planetary centroid lock mode.
 - **TGT / GOTO** — Type a target name (e.g. Jupiter) or coordinates and slew.
-- **POINT SOLVE → SYNC** — Run ASTAP plate solve on the current frame and sync mount coordinates.
+- **POINT SOLVE → SYNC** — Takes its own frame, plate-solves it with ASTAP and syncs the mount. A planet exposure shows almost no stars, so the press puts the camera on the full sensor at rig.ini `SolveExposureMs` (2 s) and `SolveGain` (350) for one frame, holds guiding, then puts your frame, crop, exposure, gain and AE back before it solves (a few seconds in all). It answers on the notification bar whether the GoTo window is open or not. It refuses while recording, during AUTO FOCUS, or while a GoTo is still slewing; ESC during the shot stops it and puts everything back. `SolveExposureMs=0` solves the live frame as it is.
 
 ### CAPTURE
 Holds the target profile and the recording settings together. They used to
@@ -1007,6 +1022,65 @@ east shows on the right. Zooming in keeps east of north on the right.
 Before this the whole-sky view drew East on the left, the way a printed
 chart is read when held overhead, and the zoomed view disagreed with it.
 
+**What flies over it** (phase 213.0, 2026-12-20; proven on the bench and
+in the mock-ups in `docs/images/phase213`, not yet under the sky). The
+whole-sky view is drawn like a planetarium's: the sky's colour follows
+the Sun (night, astronomical, nautical and civil twilight, day) with a
+warm glow on the Sun's side at dusk and dawn, a bezel round the horizon
+with a tick every 5 degrees of azimuth, all eight compass points inside
+the rim, dashed rings at 30 and 60 degrees, and a soft halo on the bright
+stars. It is always the view from overhead, like a planetarium: the
+zenith at the centre and **the telescope drawn at the centre**, where you
+stand, seen from above, turned toward where the mount points with a
+dashed green beam out to the crosshair; the tube shortens as it rises,
+as a tube seen from above does (hover it for its altitude and azimuth).
+Zoomed in, the map keeps its grid and the telescope is left out, since
+the centre is then no longer where you stand. The planets, the Moon and
+the Sun are small lit **globes** floating on soft shadows: each lit from
+the Sun's side at its real phase angle (Venus a crescent when it is one,
+the Moon at its phase), Jupiter with belts, Saturn with its rings, Mars
+with markings, the Moon with its maria, the Sun a limb-darkened disc in a
+glow. Real: the phase, the side the light comes from, and each globe's
+orientation, its pole from the IAU's rotation elements turned through the
+map's own projection, so Saturn's rings open by that night's true tilt
+(edge-on when they are; -6.2 degrees on 2026-12-20, matching JPL), Jupiter's
+and Saturn's belts run along their real equators and both are flattened
+by their real oblateness, and the Moon's maria sit at their selenographic
+places through that night's libration. A likeness: the colours, the belt
+pattern, Mars's markings, Mercury's mottling and the Sun's face (no Great
+Red Spot is drawn, since its place that night is not known here). Each
+globe is rendered once and kept until its phase, lit side or orientation
+changes, so it costs nothing extra while recording. Over the stars:
+
+| Mark | What it is | Where it comes from |
+|---|---|---|
+| White airliner, red and green wing lights, fading trail | An aircraft, pointing the way it flies, with its flight and height. The trail is the last 90 seconds. **Amber ring, NEAR SCOPE**: within 3 degrees of where the scope points. | Phase 204's feed: adsb.fi, or your ADS-B receiver with `FlightSource=receiver`. Straight from this PC, never Leoben or Elminster. Each position is dead-reckoned to now (at most 30 s). |
+| Satellite with blue solar wings, dashed line ahead | A sunlit satellite, along its path; the line is where it will be in 30 s. The ISS is larger, gold and named first. | CelesTrak's visual group, as since phase 130. |
+| Small grey rocket | A spent rocket stage in orbit, sunlit. | The same list. |
+| Dim dot | A satellite or stage in Earth's shadow: there, but not to be seen. | |
+| Rocket on the horizon, with a countdown | A launch from a pad within 1,200 km in the next 48 hours, at the pad's bearing: from here that is Vandenberg, to the west. Its flame lights and it reads **LIFTOFF T+** for the first 15 minutes after the due time; watch low in that direction. | The Space Devs' Launch Library 2, asked every 30 minutes and only while a map is open. |
+| Red car with Starman | The Tesla Roadster SpaceX launched in 2018, and how far away it is. Below the horizon it waits on the rim at its azimuth, faded. | JPL Horizons (id -143205), a table a day. JPL's solution is fitted to telescope positions from February and March 2018 and gives no uncertainty; take it as where the car is, not something to point at: it is about 1 au away and near magnitude 28. |
+
+**Hover** any of these for its details (an aircraft's type, height,
+distance and elevation; the Roadster's distance in kilometres; a launch's
+full name). None of them takes a click, so none can start a GoTo.
+
+**The wall map** (`M`, the one meant for other people to watch) also has
+a legend at the lower left with what is up and adsb.fi's credit (their
+terms ask to be named), and at the upper right a **NEXT LAUNCH** card:
+the rocket and mission, the provider and pad, a live countdown (amber in
+the last hour) and whether it can be seen from here ("watch low in the W
+after liftoff", or "too far to see from here"). The map you drive from
+(`Shift+M`) shows the marks but not the legend or the card.
+
+**What it costs.** The map redraws once a second as before, every 2 s
+while recording, and twice as seldom again after a draw that took over
+25 ms. Once a minute while it is open the log has a `[SKYMAP]` line with
+the average and longest draw. The launch schedule and the Roadster's
+table are fetched on their own threads; offline (`Offline=1`) nothing is
+asked and the card and the car stay off. The log says what each fetch
+found (`[LAUNCHES]`, `[ROADSTER]`).
+
 The map has always been a window you could drag to any display. What it
 had no way to do was **fill** one, and the reason was two window flags
 rather than anything to do with monitors: it was created as a tool
@@ -1056,6 +1130,54 @@ the rest:
 4. Fine-tune with the arrow keys (or the controller's stick), never the hand
    control: the lock re-sends the axis rates every quarter second, so a hand
    control press is undone.
+
+**On the Moon** (phase 211, not yet tried on the sky). PLANET LOCK works the
+same way when the Moon fills the frame: it holds a patch of the surface
+instead of a disc, and the log says `guiding on the surface itself`. With the
+Moon's profile loaded, the lock's rates also carry the Moon's own motion
+against the stars (about 0.4 "/s from here, worked out for this site every
+30 seconds), and if the surface drops out of sight, for a slip or while a 4K
+recording catches up, it keeps those rates for 45 seconds before handing
+tracking back, instead of 8. Starting a Moon recording without the lock puts
+up a reminder. `rig.ini`: `MoonLockMotion` (1; 0 for a fixed point),
+`MoonLostGraceSec` (45). The hand control tracks at the sidereal rate on its
+own: on 2026-12-19 it ran 23' off the Moon in 23 minutes with nothing else
+driving it.
+
+**Where ALIGN says a planet is** (fixed 2026-12-19, not yet tested on
+the mount). The planets and the Moon in the ALIGN list come from the same
+ephemeris as the sky map's GoTo, so ALIGN on a planet the GoTo just
+centred tells the mount the position it slewed to. Before the fix the
+list kept its own table and ALIGN on Jupiter or Saturn was 0.39 degrees
+off, so the next GoTo missed. The Moon is seen from your site, as the map
+draws it. Since the same night the planets themselves are worked out with
+the planets' pull on each other (Simon et al. 1994): every planet is
+within about a minute of arc of where it really is, where the older mean
+elements had Uranus a whole degree off and Neptune 0.6. So ALIGN on any
+planet the camera has centred, Uranus included.
+
+**The Moon map as the reference** (phase 216, not yet tried on the sky). With
+the Moon's profile loaded and the surface filling the frame, every 15 seconds
+a frame is matched against tonight's Moon drawn from the map's picture (the
+LRO WAC mosaic), in the background. The log says where the frame is
+(`[MOONMAP] frame matched: lat .. lon .., camera up at .. deg`) and how far
+the mount's own idea of where it points is off. A match is used only when the
+next one agrees with it. Then:
+
+- A recording's place on the Moon map is where the picture says, with the
+  camera's angle, so the map draws the frame's rectangle instead of a circle,
+  and the observation record says `moon_pointing_source = image`.
+- **Hold.** GoTo a feature (`Moon - Copernicus`), press PLANET LOCK, and once
+  the picture is matched the lock moves its aim, 25 pixels a second, until
+  the feature is in the middle. GoTo the Moon itself and it holds wherever
+  PLANET LOCK first locked. If the scope slips, or the lock finds the surface
+  again somewhere else, the next matches bring it back
+  (`[MOONMAP] Copernicus is .. px from the middle: moving the aim`).
+- Near the terminator the map has no shadows, so fewer frames match there;
+  the bench found no wrong matches accepted, only fewer answers.
+
+`rig.ini`: `MoonAnchor` (1; 0 off), `MoonAnchorEverySec` (15),
+`MoonAnchorAgreeArcsec` (30), `MoonHoldTolPx` (25), `MoonHoldRampPxPerSec` (25).
 
 **Every ALIGN is a point** (since 2026-12-19, not yet tested on the
 mount). Each ALIGN, plate solve and centred PLANET LOCK is stamped in
@@ -1127,6 +1249,113 @@ calibration there fails in the gears' slack (`[RELOCK] waiting: the planet's
 altitude rate is ...` in the log). The hand control keeps tracking meanwhile,
 and the wait uses up no try. High up this can be half an hour after the
 meridian. Not yet sky tested (clear-night item 95).
+
+**When the altitude motor falls behind** (phase 218.0, since 2026-12-20,
+not yet sky tested, clear-night item 166). At 03:40 that morning Jupiter
+was locked at 1 to 2" when the altitude motor itself stopped keeping up:
+the app asked for about 7.5 "/s and the mount's own altitude reading
+slowed to 3.6 "/s. The lock barely raised its command and gave up 51
+seconds later, and threw its calibration away. Now the lock reads the
+mount's altitude every 2 seconds while it drives, and compares it with
+what it asked for:
+
+- When the motor is more than 1 "/s behind on two readings in a row, the
+  lock adds the shortfall to the altitude command, up to the axis's own
+  rate (never more than double speed) and 8 "/s at most, and lets the
+  image correction use that much more room too (`[GUIDE] alt catch-up: the
+  motor reads ...` in the log). The moment the motor runs ahead, most of
+  the push is taken off, so the planet is not carried past.
+- This is not the tube lag above: there the motor turns as asked and the
+  tube hangs behind it, and pushing harder makes it worse. The lock tells
+  the two apart by the mount's reading, so a lagging tube is steered
+  exactly as before.
+- While that push is still building, the "corrections were making it
+  worse" check waits for it, for 40 seconds at most and never with the
+  planet near the edge of the frame.
+- If the lock is lost anyway, it says `the altitude motor fell behind its
+  command ... calibration kept`. The calibration was not what went wrong,
+  so it is kept, and two seconds later the lock takes the axes back and
+  centres the planet with no calibration moves, so it does this even
+  while a run records (`[RELOCK] ... the lock resumes on the kept
+  calibration`). If that cannot start (the planet has left the frame),
+  the wait above follows.
+- The lock's learned rate now moves into its base rate after a minute of
+  ordinary seeing, judged on the error smoothed over 10 seconds. That
+  night the raw error never stayed under 2" for a minute, so 2.3 "/s of the
+  model's error stayed in the slow-acting part of the correction and left
+  0.3 "/s of room when altitude fell behind.
+- Each `[GUIDE]` line now ends with `alt motor N "/s`, the mount's own
+  altitude rate.
+- `rig.ini` `[Rig] LockAltCatchup=0` turns it off.
+
+**Loading the altitude gears before setup** (phase 218.0). Before the
+setup measurement, the lock now gives the altitude axis a short push the
+way it is turning (10 "/s more for 1.5 seconds, `LockAltPreloadMs`), so the
+gear teeth are already in contact on the driving side (`[CAL] altitude
+gears loaded upward` in the log). That night setup failed twice with "the
+altitude axis kept moving long after the motor stopped" until about 20
+up-jogs had loaded the gears. Where the altitude rate changes sign within
+the next minute, there is no push (`[CAL] no altitude preload`). A
+second, optional help at the meridian is off until the scope says how
+much slack the gears have: with `rig.ini` `LockAltSlackTakeUpAs` set (20
+to start), when the sky model says the altitude axis reverses during a
+lock, the motor is driven that many arcseconds the new way at 30 "/s at
+once, across the slack, instead of creeping across it (`[GUIDE] altitude
+slack taken up the new way`). On a mount with no slack the push carries
+the planet that far off and the lock pulls it back, which is why it is off
+by default (clear-night item 167).
+
+**Taking up the slack until the planet moves** (2026-12-23). Near the
+meridian the altitude axis turns slowly, and the setup step on it first
+takes up the gears' slack. That was a fixed 15": on 2026-12-21 at 19:05,
+with Saturn at 57 degrees, the step that followed moved the planet 20 of
+197 px and setup failed with "the altitude axis did not follow its motor".
+Now the take-up goes on in 15" pushes, each read in the image, until a
+push moves the planet by 40% of what it should (`[CAL] alt take-up push N
+... the gears are engaged`), up to 120". If the planet has still not
+followed after 120", the log says so and the step decides: then the tube
+is slipping, not in slack (clear-night item 170).
+
+**The lock's rates where the tube points** (2026-12-23). The lock works
+out its base rates, its zenith lockout and its altitude scaling from where
+the tube points. It used to take that from the hand control, which on
+2026-12-21 was 13 to 20 degrees off (never synced), so the altitude rate
+was 6.82 "/s where 2.61 was right. Now, after a GoTo, it uses where the
+GoTo target really is, as long as the hand control keeps the offset it had
+from the target when the GoTo arrived (the tube tracked, nudged or
+LOCATE'd onto it, within 3 degrees). After a slew by hand elsewhere it
+falls back to the pointing model, or to the hand control. The log says
+which, once per setup: `[GUIDE] rates worked out at alt ... where the tube
+points`.
+
+**A jog during setup** (phase 218.0). Pressing the arrows while PLANET
+LOCK measures used to fail it ("azimuth measurement failed or aborted")
+and end the auto-acquire. Now the measurement pauses, and when the jog
+ends tracking goes back to the hand control for a moment and the
+measurement starts again from the beginning (`[CAL] paused by a jog` and
+`[CAL] the jog ended: measuring again`). Three pauses in one acquisition
+are allowed; a fourth jog fails it as before. A jog at speed 9 while the
+lock holds the planet puts a warning on the bar once per lock: a fast jog
+can slip the clutch, and the mount's count then no longer says where the
+tube points (the GoTos after the 2026-12-20 loss missed by 1.7 degrees).
+
+**A search that finds nothing in a small frame** (phase 218.0). When
+PLANET LOCK searches in a frame smaller than the sensor and finds nothing
+for 10 seconds, the full sensor opens (`[ACQ] Search: nothing in the WxH
+frame for 10 s - opening the full sensor`), once per search, never while
+recording or while LOCATE has the frame, and never when you changed the
+frame yourself during that search. Your frame comes back, centred on
+the planet, when the lock locks. Not yet sky tested (clear-night item
+168).
+
+**A pointing model whose points disagree** (phase 218.0). A model fitted
+through points that disagree corrects nothing: that night it held 10 points
+at an rms of 158.6' and the GoTos it aimed missed by 1.7 degrees. Over 10'
+rms (`PointingModelMaxRmsArcmin`) the model is now held back (`[POINT]
+model: held back` in the log), GoTos go where the hand control says, and
+your next ALIGN starts the model again from that one point, so all its
+points are measured in one frame; the old points are kept beside it as
+`data\pointing_model_<date>.csv`. Not yet sky tested (clear-night item 169).
 
 The **TRK** line: `ALT/AZ` (the hand control tracks), `APP (lock)` (PLANET LOCK
 drives), `OFF`, or `?` (the mode is not confirmed yet). Some hand controls
@@ -1240,6 +1469,61 @@ on; `T` now asks for on whenever the mode is not known.
   same figures on its **Drift** row.
 - **Motion plot** (bottom) — see below.
 
+### LOCATE and CHASE (208.0)
+
+**LOCATE** on MOUNT CONTROL finds a planet that is not in the frame and hands it
+to PLANET LOCK. It does one of two things, and says which on the bar and in the
+log (`[LOCATE]` lines):
+
+- **It chases.** When PLANET LOCK was on and the planet left the frame in the
+  last 15 minutes (`ChaseMaxAgeSec`), the bar says so once ("The planet left the
+  frame ... Press LOCATE to chase it") and nothing moves until you press LOCATE.
+  LOCATE then works out what made it leave from the last frames, the lock's
+  calibration and where the hand control pointed: an altitude runaway, an
+  altitude stick-slip snap, a drift on the hand control's tracking, a drift
+  while PLANET LOCK drove, or a jolt. It searches where that says the planet has
+  gone first, along the path it was taking, never more than `ChaseMaxDeg`
+  (0.75 deg) from where it was last seen. A drift is followed while it searches.
+- **It searches round where you pointed it.** Otherwise it starts from where
+  the hand control points now: if you aligned the tube on the planet through the
+  finder after the GoTo, that is where it starts, not where the GoTo landed. It
+  searches nearest first, in rings out to `LocateMaxDeg` (0.5 deg), stretched
+  along azimuth, in steps of half the frame (`LocateStepFrac`, 0.5), so nothing
+  between two looks is missed. `LocateFrom=target` in `rig.ini` searches round
+  the GoTo target instead, aimed by the last centred lock's offset when there is
+  one (below), as before.
+
+Either way it looks at the full sensor, settles a second at each point, and
+**goes back to the starting point and looks there after every look**
+(`LocateReturnHome=point`; `ring` goes back only between rings, `off` never). It
+stops at `LocateTimeLimitSec` (900 s), or when every point is refused (the
+horizon or a 10 degree floor, the slew bounds, cord wrap, the Sun guard), and
+ends back at the starting point. Pressing LOCATE again also goes back to the
+start before it stops; STOP stops where it is. A planet found off the middle of
+the frame is centred by one GoTo first, by the session's last lock calibration,
+because PLANET LOCK will not calibrate on a planet near the edge. Every frame is
+watched while the mount slews between looks too: a planet that crosses the frame
+mid-move ends that move, and LOCATE goes back to where the mount pointed then and
+looks there and around it (on 2026-12-20 Jupiter crossed the frame twice during a
+search and was never looked for there). The hand control's position read mid-move can be
+wrong by degrees (on 2026-12-21 a 0.1 deg move read 4.8 deg away): a sighting
+further from the move than about a degree is not believed, and LOCATE looks
+along the move itself instead. Each look's offset and ring, where the
+hand control said it pointed, and every frame looked at, with why nothing was
+found, are in the log.
+
+**The last lock's offset.** Every 30 s of a held, centred PLANET LOCK, the app
+measures where the hand control says it points against where the target really
+is (`[OFFSET]` lines). The next GoTo is aimed by it, when the alt-az model is not
+applied (`GoToLockOffset=1`; no older than `GoToLockOffsetMaxMin`, 45 minutes, and
+no more than 2 degrees). A slow creep is fitted and carried forward (on 2026-12-19
+the azimuth crept about 0.015 deg a minute all evening, so a GoTo an hour later
+would have missed by nearly a degree). When it jumps by more than 0.05 deg beyond
+that creep on the same target, the drive has slipped (on 2026-12-19 each altitude slip added about 0.09 deg):
+the bar asks for an ALIGN on a star. An ALIGN or a sync starts it again.
+
+Not yet tested at the scope: clear-night items 145 and 146.
+
 ### Motion plot (v1.2.1)
 
 A trail at the bottom of the panel showing where the telescope has
@@ -1334,7 +1618,9 @@ lower right**, drawn the way the temperature chart was: each plot in a
 thin frame with a label row under it, the range dim on the left and a
 key for every line on the right, in that line's own colour, with its
 reading now beside it. It uses the corner's room: up to 520 wide, and
-down to just above the FRAMES line when no ADC box is showing.
+down to just above the FRAMES line when no ADC box is showing. Since
+207.0 it moves into the band under the image whenever the image leaves
+room for one (Where the instruments go, below).
 
 At the top, in words:
 
@@ -1346,7 +1632,9 @@ At the top, in words:
   trusted yet" until it is.
 - The focuser's **trend** over the last hour and **Tube-air**, how far
   the tube is from the air. It turns amber and says DEW RISK when the
-  weather does.
+  weather does. While the Mirror line below gives the tube against the
+  air (learning, steady), this line keeps the trend and leaves that
+  figure to it, so it is said once (207.0).
 - **Mirror** (phase 189.1): the app's estimate of the mirror against the
   air and when it will be at the night's temperature, learned from how
   fast this tube is cooling. Amber while it cools ("Mirror about +10°F
@@ -1360,7 +1648,11 @@ At the top, in words:
   on for the air temperature. Every run's observation file keeps the
   estimate as the run started, and Dash shows it on the EAF FOCUSER card.
   The forecast is a model, not a measurement, until a few nights check it.
-- At the right of the first line, how much time the plots cover.
+- Under the plots (207.0), a clock: local times on whole steps of 1, 2,
+  5, 10, 15 or 30 minutes or whole hours as the night grows, a faint line
+  at each through every plot, and **now** at the right end. Each line
+  ends in a dot at its newest reading. (Until 207.0 the first line said
+  "last 15 min" at its right instead.)
 
 Then three plots on one time axis, the same lines as the `Shift+T`
 window's lanes, from the same history (a point every 10 s, the whole
@@ -1384,6 +1676,68 @@ In a short window the Air plot goes first, then the words from the
 bottom up, then the Focus plot; the Temperature plot stays. In a
 narrow one the keys drop their readings, then the range. `U` hides the
 panel with everything else.
+
+### Where the instruments go (207.0)
+
+The owner, 2026-12-19: "allow more of the view field to be available",
+and no telemetry repeated. A frame rarely has the preview's shape, so a
+fitted image leaves spare room: above and below a wide frame, beside a
+square one. The view now uses it:
+
+- **Band below** (`[VIEW] layout dock-bottom` in the log): the image at
+  the top, and one band along the bottom: the histogram, the sharpness
+  graph and, right under them, the FRAMES line on the left, the focus
+  and temperature panel the rest. The FRAMES line also gives the frame
+  rate and, while recording, **WRITE** and the megabytes that reached the
+  disk in the last second (207.0b). In that width the panel's words run
+  along one row and each plot's key sits beside the plot, the plot's
+  name and range on top and two readings to a row under it. The plots
+  share out the band's height.
+- **Column beside** (`dock-right`): the same in a column at the right,
+  when that leaves the image larger (a square ROI on a wide screen). The
+  tool row's chips end at the column's edge.
+- **Corners** (`overlay`): only with `U`, or a preview too small for
+  either: the instruments float over the image in the corners, as before.
+
+Since 207.0b the band (or column) stays whatever the frame: an ROI
+change on a slew, a target's profile, a zoom. When the frame leaves
+room the band takes only that room and the image is as large as plain
+FIT; when it does not, the band keeps its standard height (244) and the
+image is fitted into what is left. A band stays a band through an ROI
+change unless a column would give the image a quarter more room, so the
+view does not jump. Nothing in a band or column is drawn over the image.
+The image starts under the 36 of the tool row and leaves 8 below (it was
+30). The "scroll = zoom" hint under ZOOM went.
+
+Since 207.0c every overlay and readout has one home (the full table is
+`docs/View-Layout-Contract.md`):
+
+- **The tool row**, the top 36 of the view: the view buttons on the left
+  (COLOR, RETICLE, CLIP, GHOST), and on the right the view's states as
+  short chips: ZOOM, CLIP n%, NIGHT VISION, the channel, RGB ALIGN,
+  DISPLAY STRETCHED and the display FX. A narrow window gets their short
+  forms (FIT, NIGHT, RGB +12, STRETCH). RETICLE ON and GHOST no longer
+  appear as text: their buttons light up.
+- **The image** carries only what belongs on the pixels: the reticle, the
+  clip flash, the ghost frame, the collimation ring, the ADC arrow, the
+  direction rose (top left, under the tool row) and the ROI box.
+- **The band's info lines**, under FRAMES: SEEING, LIVE/STACK and DETAIL,
+  in a smaller font, flowing from one line to the next.
+
+The view lays itself out in the part of the window your screen shows:
+when the window reaches past the screen's edge (or under the taskbar),
+the band and the right-hand labels stay on the visible part, and the
+`[VIEW]` line says how much was off.
+
+Each reading is on screen once. While the panel shows the focuser's
+position (its FOCUS key) and the camera and focuser temperatures (its
+TEMP keys) with their readings, the status strip leaves out `EAF
+<position>` and `CAM .. FOC ..`, and while the band's FRAMES line shows
+the frame rate the strip leaves out its FPS; whenever the panel or the
+line is not showing them (`U`, a small window) the strip carries them
+again. `EAF MOVING`
+stays in the strip either way. The UI tour photographs the main view at
+1280x720, 1600x900, 1920x1080 and 2560x1440 (`view1280` to `view2560`).
 
 ### Side panels — histogram and temperature (v1.2.4)
 
@@ -1499,6 +1853,60 @@ drifting in and out as it swings around.
 > emulator. On the real camera the whole sensor previews at the rate
 > the loop runs. Crop for frame rate when you want frame rate, not
 > because the display cannot keep up.
+
+### The object panel (`Shift+I`): one fact at a time (phase 214.0)
+
+The object panel is the caption to the share view's picture: what the
+target is, how big and bright it is tonight, and how much of the frame it
+fills. Under those figures it shows **one fact at a time**, and a new one
+comes up each time the screens rotate (every 15 minutes, `ScreenRotateMinutes`),
+so someone who stays to watch keeps learning something new. No fact comes
+round again until every one has been shown, and pointing at a new target
+puts one of its facts up straight away.
+
+**Where the facts come from.** Two places, and a small label over each fact
+says which:
+
+- **FROM THE KNOWLEDGE BASE**: `object_knowledge.db`'s own words about the
+  target (its summary, how it was discovered, its mythology and how it is
+  imaged), a sentence or two at a time. Most planets have 10 to 13 of
+  these (Mercury only 4, because its summary is another article), the Moon
+  and the Sun 11; a named star has 2 or 3 on average, and many deep-sky
+  objects have none, only figures.
+- **FROM THIS TELESCOPE'S LOG**: what `telemetry.db` holds about your own
+  recordings of it: how many times and on how many nights, the first and
+  latest nights, how many frames and hours, how many are stacked and how many
+  are kept as golden. One recording is one SER, counted as the SER record
+  counts it, and darks, flats and bias frames are left out. The panel says
+  "this telescope", not your name. A target you have never recorded gets no
+  line rather than "0 times".
+
+**The local AI chooses and words them, and makes nothing up.** Three facts
+are kept ready ahead. When the screens rotate one of them goes up at once,
+and only then is the AI (the assistant's Ollama model on this PC) asked for
+the next: it is shown four facts, picks the one a passer-by would find most
+interesting and rewords it in one sentence. Before that sentence can reach
+the screen it is checked against the fact it came from: every number and
+every word that says something must be in the fact, in the fact's order,
+with the same "not"s. If it fails, the fact goes up in the knowledge base's
+own words, and the label then has no **WORDED BY THE LOCAL AI** on it. The
+same happens when the model is not running (it is left alone for 10
+minutes) and while you record.
+
+**It never gets in the way of a capture.** Nothing is asked of the model
+while a recording runs; starting one cancels a request already out, and the
+panel carries on with the knowledge base's words. The rest of the time the
+model gets 2 CPU threads (`FactThreads`) and the work runs at background
+priority. A rotation itself only swaps one line of text.
+
+**What changed.** The panel used to show the whole summary at once. 163 of
+the knowledge base's 701 summaries turned out to be another Wikipedia
+article that shares the name (a disambiguation page, or the French
+department Ain for the star Ain); those are no longer shown.
+
+Settings in `rig.ini` `[Rig]`: `FactWording=0` shows the knowledge base's
+words only, `FactModel` picks the model, `FactRotateMinutes` gives the facts
+their own interval. Logged as `[FACTS]`.
 
 ### Reading the histogram (v1.2.7)
 
@@ -1651,7 +2059,61 @@ was a fair worry when it opened over the imaging controls; it now sits
 on a screen of its own, well away from anything you touch during a
 capture. Press `G` if you would rather have it shut.
 
-### The Focus and temperature window (`Shift+T`, 174.4)
+### The Telemetry deck (212.0, not yet tried on the rig)
+
+The histogram, sharpness, Focus and temperature and status windows used
+to be four windows on the spare screen. They are one now, the
+**Telemetry** deck, and it is built to fill that screen (`F11`) and be
+read from across the room. It opens where the Focus and temperature window
+was; `Shift+H`, `Shift+Q`, `Shift+T` and `Shift+D` open it.
+
+Five panels, in 3D:
+
+- **1 Focus and temperature**: the main view's focus and temperature panel
+  (the same FOCUS, TEMP and AIR lines, keys, colours and readings) as lit
+  ribbons standing on a floor, the clock along it, each autofocus run and
+  keeper move a sheet of light through every line. The panel's lines (the
+  last AF, since AF, the trend) run along its title.
+- **2 Sky and mount**: the sky as a dome seen from the north, the planets'
+  side away from you; the tube a beam to where the mount says it points,
+  with its altitude, azimuth and airmass; the last half hour of where it
+  pointed as a trail on the dome, so a slip or a creep shows as a kink or a
+  drift.
+- **3 Histogram**: a frame's histogram once a second for a minute, newest
+  in front, on a log scale so a planet's few per cent of the frame shows.
+  On a colour camera (2026-12-23) it is three see-through sheets, red,
+  green and blue, on one shared scale, the newest row outlined in each
+  colour, and the clipping line names the channel that clips
+  (`CLIP R 1.5%  B 0.2%`); a mono camera keeps the one sheet.
+- **4 Sharpness and seeing**: the live sharpness and the seeing in
+  arcseconds over the last ten minutes.
+- **5 Capture**: the write buffer and the retro ring as glass tanks (the
+  buffer turns amber at 60% and red at 85%; the ring is meant to be full),
+  and (2026-12-23) a third tank for the recording drive, filled to the
+  share in use, with its free space and size under it (`E: 413 GB`,
+  `free of 1.00 TB`); it turns amber under 100 GB free (about nine
+  minutes at 190 MB/s) and red under 20 GB,
+  the last minute's writing as bars, and the frame rate, write speed,
+  frames, lost, written and frame size.
+
+The header has only the clock and, while recording, REC with its timer.
+`1` to `5` shows one panel alone, `0` or `Esc` the five again; drag a
+panel to turn it, double-click to put it back; `Space` holds them still;
+`A` opens the Focus and temperature window below.
+
+It does not take from a recording. The 3D is drawn by the processor on a
+thread of its own at the lowest priority, so the graphics card stays the
+debayer's; up to 20 frames a second at rest and 5 while recording, and
+while recording the panels stand still and are drawn again only when a
+reading changes (about once a second). Hidden or minimised, it draws
+nothing. It measures what each frame cost and draws smaller or less often
+to stay under a quarter of one core at rest and 4% while recording; the
+log's `[DECK]` line says what it spent each minute. `rig.ini`
+`TelemetryDeckFps` and `TelemetryDeckRecFps` set the rates;
+`TelemetryDeckWhileRecording=0` holds the picture still until the
+recording ends. Clear-night item 152.
+
+### The Focus and temperature window (`Shift+T`, 174.4; 212.0: `A` in the Telemetry deck)
 
 What focus follows, through the night. As the tube cools, focus walks;
 this window shows it walk, beside the temperatures that drive it and the
@@ -1983,6 +2445,23 @@ modes because they looked worse, that was why, and it is fixed.
 
 ## Autofocus Routine
 
+**Your press fine-tunes, at your exposure.** (2026-12-23, after the
+2026-12-21 night: autofocus "works well during Runs but poorly on a
+manual click".) In REFINE mode (the default), the AUTO FOCUS button, the
+`A` key and Dash's autofocus focus the way Runs keep focus: at the
+exposure and gain you have on the camera, held, with no standard
+exposure and no wait for auto-exposure. They fine-tune an image that is
+already focused: probes one focus zone (66 steps) either side instead of
+two, a correction of at most one zone, and never the long walk or the
+search widened toward tonight's baseline. Focus inside half a zone is
+left alone. The log says `[AF] fine-tune pressed at pos=... exposure ...
+as set, held`. The focuser still makes its slack take-up trip
+(`FocuserOvershootSteps`, 1,500 steps until the slack is measured) before
+the probes, so the image goes soft for a moment and comes back. For a
+planet far from focus use Shift+click (focus from far). Autorun and the
+Moon map still run the full REFINE at the target's standard exposure,
+as described next. Not yet sky tested.
+
 **Exposure first, then focus.** On the seven planets and the Moon,
 AUTO FOCUS sets the target's standard exposure and gain before the first
 measurement and holds it for the whole run, so the brightness cannot
@@ -2091,6 +2570,34 @@ figure scatters widely. To check it:
 4. Set `FocuserBacklashSteps` in rig.ini a little above it, and leave the
    EAF's own backlash at 0, which the app already does while connected.
 
+**When REFINE's probes find no peak (phase 198.6).** REFINE probes two
+focus zones either side of where the focuser is. If the sharpness keeps
+rising toward one side with no peak, as it did on Jupiter at 1:37 AM on
+20 December (focus was 5,110 steps in), REFINE no longer gives up. When
+the rise is steady and clear of the seeing's noise, it walks that way from
+the best probe in steps that double while the sharpness keeps rising (one
+zone, two, four, up to sixteen), and once a step reads no better it has
+the peak between two points and narrows it with short passes, then checks
+the new position against where it began and goes back if it is worse. It
+also remembers tonight: the newest autofocus result or hand correction for
+this target, filter and optical train since the evening began, moved for
+the temperature when the temperature model is confident (widened when it
+is not). When REFINE starts far from that, with no clear slope, it looks
+there first. The picture always wins: a peak near the start, or a slope
+the other way, beats the memory. It walks at most `AutofocusWalkSteps`
+steps (8,000, about 1.4 turns; 0 turns walking off) and never during the
+in-run keeper's small checks. The log's `[REFINE] slope:`, `walking`,
+`walk`, `fine` and `baseline` lines say each step and why.
+
+**Your hand corrections teach it.** After every autofocus, the app watches
+the focuser for 15 minutes. Each place you set it by hand and leave it for
+five seconds is written to the focus history and the database at once (a
+`[FOCUSHIST] hand correction` line), marked with the run it corrects and
+what that run decided, and counted as a touch-up (200 steps or less) or a
+hunt (more). The next REFINE uses it as tonight's baseline straight away,
+and the temperature model weighs it as a touch-up or a hunt, as it always
+has. Not yet sky tested (clear-night items 161 and 162).
+
 **Focus from far: when the planet is a blur.** Hold `Shift` and click
 **AUTO FOCUS**. For a planet the focuser is a long way from, hundreds or
 thousands of steps, where REFINE's small probes cannot reach. The planet
@@ -2198,6 +2705,7 @@ A `_quality.txt` file is written alongside each SER with per-frame sharpness sco
 
 ### What protects a recording (phase 135)
 
+- **A recording stops before its memory cache overflows (phase 210.0).** Frames go from the camera into a cache in RAM (the write buffer, up to 4,096 frames and half the free memory), and from there to disk. When the disk cannot keep up the cache fills, and a full cache used to drop every new frame while the run went on. Now, when the cache reaches the **safety stop** (95% unless you change it in **Settings**, PREFS on the rail), the run stops taking frames and every frame already in the cache is written: the status line reads **FLUSHING** with the frames left and the time to go, the file closes whole with every frame counted, and the bar says "Recording stopped: the recording memory cache reached 95% because the disk could not keep up". Nothing is dropped, and nothing is stacked automatically, because the run ended early. The log has `[CAPTURE] Recording cache 95% full (...)` when it trips and `Stopped at the 95% recording cache safety stop` when the last frame is written, and the run's `_observation.txt` (and so `telemetry.db`) says `cache_stop_pct = 95`. While a run records, the RAM line under RECORD says how long until the stop at the rate the cache is filling, for example `stop at 95% in ~3:42`; it shows nothing while the disk keeps up.
 - **A disk that fails or fills stops the run, and says so.**
   - A failed write ends the run with an error on screen: the frames still in memory are lost, so check the drive.
   - The free space is checked once a second. Below the floor (the larger of 256 MB and what is still waiting in memory), nothing more is accepted, and every frame already captured is still written.
@@ -2412,6 +2920,7 @@ Behind the scenes, the app:
 2. **Removes your site and anything secret before anything leaves the PC:** the site lines in the log and `rig.ini`, the Dash token, keys, passwords and Leoben's address.
 3. **Sends it to Claude Code on this PC** (`tools\sky_handoff.py`). The report goes on its own branch, `report/<date_time>`, without the screenshots. Claude Code then looks into it, fixes the cause if the evidence is clear, and opens a draft pull request for you to review. It never merges.
 4. **A notice says how it went:** sent; saved but not sent, and why; or kept on the PC if you're running with `Offline=1`.
+5. **A report that did not go is sent again by itself** (since 2026-12-23). Your words are on disk the moment you press SEND, and the folder holds `send.pending` until a send lands, when it becomes `send.done`. The app tries again 1, 2, 5 and 10 minutes later, then every 15 minutes, also after a restart, never while recording. While any report waits, the **REPORT** button reads **UNSENT**; each retry says on screen whether it went and, if not, why and when it tries next. Each step is logged under `[REPORT] outbox`.
 
 Sending needs Python, git and Claude Code on this PC, and the app built from a clone of the repository (it finds the tools there). Without them, the report is still saved, and the notice says where.
 
@@ -2439,13 +2948,46 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 
 ### Settings (PREFS on the rail)
 
-**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. For now there is one, the temperature unit.
+**PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. There are three: the temperature unit, the recording safety stop and the frame after a slew to a planet.
 
 - **Fahrenheit (°F)** or **Celsius (°C)**. The one in use has a check mark. **Fahrenheit is the default.**
 - Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus and temperature panel at the lower right (its words, the temperature range and each line's reading), the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the weather window, STATUS's AIR row and Dash.
 - It takes effect at once and is saved in `rig.ini` as `TempUnit` under `[Rig]` (`F` or `C`).
 - Logs, `telemetry.db`, the focus history, sidecars and reports stay in Celsius, so changing it never changes what was recorded.
 - Font, font size and font colour will live here later; they are not here yet.
+
+**RECORDING SAFETY STOP** (phase 210.0): how full the recording's memory cache may get before the recording stops and writes everything in it to disk (see "What protects a recording").
+
+- **− 5%** and **+ 5%** move it in steps of 5%, from **50%** to **100%**; the line between them says the value in use, "Stop at 95% full". **95% is the default.**
+- It takes effect at once, on a recording already running too, and is saved in `rig.ini` as `CacheStopPct` under `[Rig]`. The log says `[SETTINGS] recording cache safety stop: 90%`.
+- Lower it if you want more room left for the end of the run to drain; 100% stops only when the cache is completely full, and still drops nothing, because the stop is raised by the frame that fills the last place.
+- A hand edit of `CacheStopPct` is held to 50 to 100, and a value that is not a number reads as 95, so the file cannot turn the safety stop off.
+
+**FRAME AFTER A SLEW TO A PLANET** (phase 217.0): whether a GoTo to a planet opens the whole sensor or the planet profile's frame. Not yet tried under the sky.
+
+- **Full** or **Profile ROI**. The one in use has a check mark. **Full is the default.**
+- **Full**: a GoTo to Mercury, Venus, Mars, Jupiter, Saturn, Uranus or Neptune applies everything in the planet's profile (gain, exposure, gamma, white balance, USB, bit depth, limit, prefix, note) but opens the camera on the whole sensor, so a GoTo that lands a few arcminutes off still has the planet in view. It does the same on a second GoTo to the planet whose profile is already on. The profile's own frame is kept and comes back on the planet: when PLANET LOCK reaches LOCKED, the frame narrows to the profile's size centred on the planet, and the bar says "The profile's 480x360 frame, on the planet". If you press RECORD first, the run is recorded on the profile's frame centred on the planet when the planet is in view, and on the full frame when it is not (the bar says so). LOCATE and a chase keep their own frames while they run; the profile's frame comes after them. Changing the frame yourself (a dragged box, **640**, **FULL**, **LOAD**) is left as it is. **SAVE** while the slew's full frame is up keeps the profile's own frame, not the full one.
+- **Profile ROI**: a GoTo sets the profile's frame straight away, as before.
+- The Moon, the Sun, stars and deep-sky objects keep their profiles' frames either way, an ALIGN never changes it, and a GoTo during a recording never opens the full frame.
+- It is saved in `rig.ini` as `SlewFrame` under `[Rig]` (`Full` or `ProfileROI`) and applies from the next GoTo. The log says `[SETTINGS] frame after a slew to a planet: Full` at start and on a change, and `[SLEWFRAME]` lines on each GoTo and narrowing.
+
+### Databases (DB on the rail)
+
+**DB** on the left rail (the hard drive, below TOOLS) opens **Databases**: every database the app keeps, its size, and its backups (phase 206.0, not yet tried on the rig).
+
+**Drawn, not written** (2026-12-23). The window is a picture with the action buttons along the bottom:
+
+- **Left, the sizes.** The databases that grow, as a big figure and a gauge against the warning, with a mark at 80% and at the warning itself (green, amber past 80%, red past the limit). Under it a bar for each database, scaled to the largest, its size beside it; the lighter end of a bar is its WAL log, and a database that needs no backup is drawn dim.
+- **Right, the backup card.** A ring of the time since the last good backup: it fills over the auto interval (24 h), green while inside it, amber up to a week, red past a week or never. Beside it the last backup (when, how big, checked) and AUTO ON or OFF; under it where backups go, a run's stage and progress bar while one runs, and a failed try or the recording hold in amber.
+- **Bottom, the actions.** REFRESH, BACK UP NOW (CANCEL while one runs), DESTINATION..., AUTO and WARN AT, as below; a button that cannot be used now is drawn dark.
+
+- **The list.** `telemetry.db` (your telemetry, written all night: runs, focus, tracking, alignment), with its size including its WAL log, and where it is (`TelemetryDir` in `rig.ini`, else `telemetry` under the data folder). `object_knowledge.db` (the object reference behind the map and the assistant), which is in the repository, so it needs no backup. `telemetry_backup_1.db`, the automatic second copy the app makes at most once a day a minute after launch, on the data folder's drive.
+- **The size warning.** The databases that grow (only `telemetry.db`) are warned at **25 GB** by default; the window says so at 80% of it, and past it the app shows a notice once per session. **WARN** steps the limit through 10, 25, 50, 100 and 250 GB. Nothing is ever deleted because of it: pruning old data is planned for later (tech debt in the roadmap).
+- **DESTINATION...** picks where backups go: a folder on a drive you plug in, or a share on another PC (`\\ELMINSTER\Backups`). Backups go in a `RadukCaptureBackups` folder inside it.
+- **BACK UP NOW** copies `telemetry.db` there while the app keeps writing it, in steps the window shows: a consistent copy with SQLite's own `VACUUM INTO` on the local drive, SQLite's integrity check on that copy, a plain copy to the destination, and the copy read back and compared. Only then is it named `telemetry_YYYYMMDD_HHMMSS.db`; until then it is a `.partial`, and on any failure or **CANCEL** nothing is left behind. The newest 5 are kept (`Keep` in `rig.ini`); older ones of that name are removed only after a new one is good, and nothing else in the folder is touched.
+- **Never during a recording.** BACK UP NOW is off while recording, and a recording that starts mid-backup stops it, so the copy never competes with the SER writer for the disk.
+- **AUTO** is **OFF** by default. Turned on, the app backs up at most every 24 hours (`AutoEveryHours`), only when nothing is recording and the destination answers. A drive that is not plugged in, or Elminster switched off, only makes it wait and try again 30 minutes later, with no notice; a backup that fails for another reason says so.
+- Everything is kept in `rig.ini` under `[Databases]` (`Destination`, `AutoBackup`, `WarnGb`, `Keep`, `AutoEveryHours`, and the last backup and the last try), and logged as `[DATABASES]`.
 
 ### The sky self-test (TOOLS, 3.3.147)
 
@@ -3947,7 +4489,7 @@ are drawn rather than made of controls.
 - `mount.jog` **N / S / E / W**: hold to slew that way at the chosen rate; let go to stop. The arrow keys do the same. More: Mount Controller (Floating Panel)
 - `mount.stop` **STOP**: halts all movement at once, and ends a LOCATE search. The Space key does the same. More: Mount Controller (Floating Panel)
 - `mount.align` **ALIGN**: with an object centred, syncs the mount to it and switches tracking on. Pick the object from the list; planets come first, Uranus and Neptune included. More: Mount Controller (Floating Panel)
-- `mount.locate` **LOCATE**: when a GoTo missed, searches outward in a spiral from where the target should be, then starts PLANET LOCK on it. Available after a GoTo, from the GoTo panel or a sky map, with the mount still and no target in view, including while the search a GoTo starts on arrival is still looking. With no `SkyHorizon` set it keeps above 10 degrees (since 2026-12-06; before, it refused every point and stopped at once). If the target itself is outside those limits, LOCATE says so when pressed instead of starting. More: Mount Controller (Floating Panel)
+- `mount.locate` **LOCATE**: finds the target when it is not in the frame, then starts PLANET LOCK on it. After the planet has left the frame under PLANET LOCK it chases it: it works out from the last frames where it went and searches there first. Otherwise it searches in rings round where the last GoTo's target really is, going back to the start after every look. A planet found off the middle is centred first. Press again to stop: it goes back to the start. More: LOCATE and CHASE (208.0)
 - `mount.park` **PARK**: slews to the park position set in rig.ini as SkyParkAltAz and turns tracking off. With no position set it refuses and says so. More: Mount Controller (Floating Panel)
 - `mount.home` **HOME**: turns the mount back to where Quick Align left it, unwinding the cables the way it came. Press again to stop. More: Mount Controller (Floating Panel)
 - `mount.set_home` **SET HOME**: makes where the mount points now its home, for when the tube is level and pointing north but HOME stopped elsewhere. More: Mount Controller (Floating Panel)
@@ -3965,7 +4507,8 @@ are drawn rather than made of controls.
 - `tb.ai` **AI**: shows or hides the AI assistant. More: Advice from the AI (`W`)
 - `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
 - `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
-- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app. More: Settings (PREFS on the rail)
+- `tb.db` **DB**: opens Databases, drawn: a size gauge against the warning, a bar per database, a backup card with the time since the last backup, backups to a drive or a share, auto backup (off by default) and the size warning. More: Databases (DB on the rail)
+- `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app, the recording safety stop, and the frame after a slew to a planet. More: Settings (PREFS on the rail)
 - `tb.report` **REPORT**: describe a problem or mark what worked tonight; it is saved to GitHub for Claude to read later. Ctrl+Shift+R. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
 - `tb.help` **HELP**: shows or hides this Help. Key ?. F1 over a tooltip opens it at that control's section. More: Toolbar (top strip)
 - `tb.exit` **EXIT**: closes the app safely; asks first if a recording is running. More: Toolbar (top strip)
@@ -4009,7 +4552,7 @@ are drawn rather than made of controls.
 - `panel.exposure` **Exposure**: the exposure time. Short exposures freeze the seeing; type a value in the box and press Enter. More: CAMERA
 - `panel.gamma` **Gamma**: the camera's gamma, 50 is neutral. Shows n/a if the camera has none. More: CAMERA
 - `panel.usb` **USB**: how hard the camera pushes the USB bus, 40 to 100%. Lower it if frames drop. More: CAMERA
-- `panel.usb_telemetry` **USB telemetry**: every USB device, its speed, where it is plugged in and its driver, with one line of advice. Flags are stand-ins: software cannot measure noise. More: USB TELEMETRY
+- `panel.usb_telemetry` **USB telemetry**: every USB device drawn on its controller, its speed and the hubs it is behind, the camera's stream against its link, and one line of advice that names only a fix this PC can carry out. Flags are stand-ins: software cannot measure noise. More: USB TELEMETRY
 - `panel.wb_red` **WB R**: white balance, the red channel. More: CAMERA
 - `panel.wb_blue` **WB B**: white balance, the blue channel. More: CAMERA
 - `panel.ae` **AE**: auto-exposure. OFF is manual, ADV suggests settings, AUTO sets gain and exposure from the planet's highlights. More: CAMERA
@@ -4017,7 +4560,7 @@ are drawn rather than made of controls.
 - `panel.focus_stop` **STOP**: stops the focuser. More: FOCUSER
 - `panel.focus_target` **MOVE TO**: a focuser position to go to. Press GO TO to send it. More: FOCUSER
 - `panel.focus_goto` **GO TO**: moves the focuser to the position typed beside it. More: FOCUSER
-- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. On a planet, the Moon or a star it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. Shift+click: focus from far out, for a planet the focuser is a long way from (it walks on the disc's size, then refines). More: Autofocus Routine
+- `panel.autofocus` **AUTO FOCUS**: the built-in autofocus. In REFINE mode (the default) a press fine-tunes focus at your own exposure and gain (one zone each side, at most a zone's correction). In sweep mode, on a planet, the Moon or a star it sets the target's standard exposure first; otherwise it turns AE to AUTO and waits for it to settle. Then it focuses. Press again to stop. Shift+click: focus from far out, for a planet the focuser is a long way from (it walks on the disc's size, then refines). More: Autofocus Routine
 - `panel.mount_ctrl` **MOUNT CTRL**: opens the floating MOUNT CONTROL window. More: TELESCOPE
 - `panel.cables` **CABLES OK**: press after dressing the cables; the cord-wrap count starts again from here. More: Cord wrap
 - `panel.rig_setup` **SETUP**: the rig setup view: where you stand, the keep-out sector, the wrap limit and the filter. More: TELESCOPE
@@ -4025,7 +4568,7 @@ are drawn rather than made of controls.
 - `panel.planet_lock` **PLANET LOCK**: the app drives the mount's axes itself to hold the planet centred. More: TELESCOPE
 - `panel.goto_target` **TGT**: a target name, such as Jupiter, or coordinates, for GOTO. More: TELESCOPE
 - `panel.goto` **GOTO**: slews to the target typed beside it. More: TELESCOPE
-- `panel.solve_sync` **POINT SOLVE, SYNC**: plate-solves the current frame with ASTAP and adds a point to the pointing model. More: TELESCOPE
+- `panel.solve_sync` **POINT SOLVE, SYNC**: takes one long frame on the full sensor, puts your settings back, plate-solves it with ASTAP, syncs the mount and adds a point to the pointing model. More: TELESCOPE
 - `panel.profile` **Target**: the profile for the target. Picking an object on the sky map or in GoTo loads its profile. More: Profiles
 - `panel.profile_load` **LOAD**: loads the chosen profile into the boxes. More: Profiles
 - `panel.profile_save` **SAVE**: saves the current settings into the chosen profile. More: Profiles
@@ -4104,6 +4647,10 @@ are drawn rather than made of controls.
 
 - `settings.fahrenheit` **Fahrenheit (°F)**: shows every temperature in the app in Fahrenheit (the default). More: Settings (PREFS on the rail)
 - `settings.celsius` **Celsius (°C)**: shows every temperature in the app in Celsius. Recorded data stays in Celsius either way. More: Settings (PREFS on the rail)
+- `settings.cachestop_down` **− 5%**: lowers the recording safety stop by 5% (not below 50%): a recording stops and writes out its memory cache when the cache is this full. More: Settings (PREFS on the rail)
+- `settings.cachestop_up` **+ 5%**: raises the recording safety stop by 5% (up to 100%, the whole cache). 95% is the default. More: Settings (PREFS on the rail)
+- `settings.slew_full` **Full**: a GoTo to a planet opens the whole sensor, so a GoTo that misses still has the planet in view; the profile's frame comes back on the planet once PLANET LOCK locks. The default. More: Settings (PREFS on the rail)
+- `settings.slew_profile_roi` **Profile ROI**: a GoTo to a planet sets the planet profile's frame straight away, as before phase 217. More: Settings (PREFS on the rail)
 
 ### REPORT
 
@@ -4531,6 +5078,10 @@ written as found.
 | `ArchiveKeep` | `all` (default) keeps every raw frame; `best N` (1 to 90) keeps the best N% of each SER plus a 16-bit stack and deletes the full recording. |
 | `ArchiveAfterMinutes` | How old a recording must be before it moves. Default 30. |
 | `QuickStackPercent` | Phase 183.2b: the share of frames PLAY's QUICK STACK keeps, 1 to 100. Default 25. |
+| `FactWording` | Phase 214.0: `1` (default) lets the local AI choose and word the object panel's next fact, checked against its source; `0` shows the knowledge base's words only. |
+| `FactModel` | Phase 214.0: the Ollama model that words them. Default `llama3.2:3b`, the assistant's. |
+| `FactThreads` | Phase 214.0: the CPU threads the model may use for them, 1 to 16. Default 2. |
+| `FactRotateMinutes` | Phase 214.0: `0` (default) changes the object panel's fact with the screen rotation (every 15 minutes if `ScreenRotateMinutes=0`); a number changes it on its own timer. |
 | `NightVision` | `1` restores night vision at launch. |
 | `AdvisoryEnabled` | `1` turns on occasional AI advice (`W`). |
 | `AdvisoryIntervalS` | Seconds between advice checks; 30-3600, default 180. |

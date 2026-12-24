@@ -172,6 +172,11 @@ public:
     // Called on WM_USER + n — for cross-thread signalling (e.g. from WS command thread)
     void SetUserMessageHandler(std::function<void(UINT)> h)         { m_onUserMsg   = h; }
 
+    // Phase 207.0: a scenario may size the window past the screen (the UI
+    // tour photographs the main view at 1920x1080 and 2560x1440 on a runner
+    // whose desktop is smaller). Off in every ordinary run.
+    static inline bool s_allowOversize = false;
+
     // ── Getters ────────────────────────────────────────────────
     HWND Handle()                         const { return m_hwnd; }
     HWND PreviewHandle()                  const { return m_previewHwnd; }

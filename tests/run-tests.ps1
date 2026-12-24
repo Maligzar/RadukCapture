@@ -29,12 +29,15 @@ $Tests = @(
     @{ Name = "sky_conditions";     Sources = @() }
     @{ Name = "capture_thread_submit"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "capture_write_fail"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
+    @{ Name = "cache_guard";        Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }   # phase 210.0
     @{ Name = "ai_context_facts";   Sources = @() }
     @{ Name = "object_knowledge";   Sources = @() }
     @{ Name = "object_panel_text"; Sources = @() }
+    @{ Name = "object_facts";      Sources = @() }   # phase 214.0: the object panel's rotating facts
     @{ Name = "slew_variable";     Sources = @() }
     @{ Name = "mount_jog";         Sources = @() }
     @{ Name = "planet_apparent_size"; Sources = @() }
+    @{ Name = "align_bodies";      Sources = @() }   # 2026-12-19: planet ALIGN = the map's GoTo
     @{ Name = "profile_notes";     Sources = @() }
     @{ Name = "profile_per_target"; Sources = @() }
     @{ Name = "focus_verdict";     Sources = @() }
@@ -55,6 +58,7 @@ $Tests = @(
     @{ Name = "pixel_format";      Sources = @() }
     @{ Name = "net_policy";        Sources = @() }
     @{ Name = "flight_feed";       Sources = @(); Asan = $true }   # phase 204.0: parses bytes from the internet
+    @{ Name = "sky_scene";         Sources = @(); Asan = $true }   # phase 213.0: parses launch schedules from the internet
     @{ Name = "app_feed";          Sources = @() }
     @{ Name = "af_controller";     Sources = @() }
     @{ Name = "focus_preset";      Sources = @() }
@@ -65,6 +69,7 @@ $Tests = @(
     @{ Name = "meridian_slack"; Sources = @() }
     @{ Name = "alt_lag"; Sources = @() }
     @{ Name = "fast_alt_band"; Sources = @() }   # 2026-12-19: Jupiter past the meridian, 2026-12-17
+    @{ Name = "alt_catchup"; Sources = @() }   # phase 218.0: the altitude motor that falls behind, 2026-12-20
     @{ Name = "jupiter_sanity"; Sources = @() }
     @{ Name = "ini_keep"; Sources = @() }
     @{ Name = "track_learn"; Sources = @() }
@@ -73,6 +78,7 @@ $Tests = @(
     @{ Name = "pointing_record"; Sources = @() }
     @{ Name = "hand_control_check"; Sources = @() }
     @{ Name = "locate_search";   Sources = @() }
+    @{ Name = "chase";           Sources = @() }   # 2026-12-20, phase 208: CHASE, LOCATE's legs, the pointing offset
     @{ Name = "altaz_pointing_model"; Sources = @() }
     @{ Name = "tool_runner";     Sources = @() }
     @{ Name = "stack_replay";    Sources = @() }
@@ -99,6 +105,7 @@ $Tests = @(
     @{ Name = "device_identity";   Sources = @() }
     @{ Name = "camera_replug";     Sources = @() }
     @{ Name = "acquire_frame";     Sources = @() }
+    @{ Name = "slew_frame";        Sources = @() }   # phase 217.0
     @{ Name = "fault_injection";   Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "app_headless";      Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }
     @{ Name = "imaging_train";     Sources = @() }
@@ -131,14 +138,19 @@ $Tests = @(
     @{ Name = "focus_temp_model"; Sources = @() }
     @{ Name = "af_run"; Sources = @() }   # phase 174.6
     @{ Name = "focus_hud"; Sources = @() }   # phase 174.7
+    @{ Name = "view_layout"; Sources = @() }   # phase 207.0
+    @{ Name = "telemetry_deck"; Sources = @() }   # phase 212.0
     @{ Name = "telemetry"; Sources = @() }
     @{ Name = "pixel_samples"; Sources = @() }   # phase 196.2
     @{ Name = "ser_delete_view"; Sources = @() }   # phase 203.6
     @{ Name = "rig_model"; Sources = @() }   # phase 205.0: the rig model from telemetry.db
     @{ Name = "rig_model_view"; Sources = @() }   # phase 205.0: TOOLS > RIG MODEL
+    @{ Name = "database_vault"; Sources = @() }   # phase 206.0: database sizes and checked backups
+    @{ Name = "database_vault_sqlite"; Sources = @() }   # phase 206.0: a real backup while the database is written
     @{ Name = "usb_telemetry"; Sources = @() }   # phase 197.0
     @{ Name = "screen_rotation"; Sources = @() }
     @{ Name = "problem_report"; Sources = @() }
+    @{ Name = "report_outbox";  Sources = @() }   # 2026-12-23: an unsent REPORT is kept and sent again
     @{ Name = "mutual_events";     Sources = @() }
     @{ Name = "sntp_offset";       Sources = @() }
     @{ Name = "phemu_sheet";       Sources = @() }
@@ -162,6 +174,7 @@ $Tests = @(
     @{ Name = "focus_calibration"; Sources = @() }
     @{ Name = "focus_refine";      Sources = @() }
     @{ Name = "focus_refine_routine"; Sources = @() }
+    @{ Name = "focus_walk";        Sources = @() }   # phase 198.6: the slope, tonight's baseline, hand fixes
     @{ Name = "focus_approach"; Sources = @() }
     @{ Name = "focus_approach_routine"; Sources = @() }
     @{ Name = "af_fine_pass";      Sources = @() }
@@ -177,6 +190,8 @@ $Tests = @(
     @{ Name = "ascom_driver_choice"; Sources = @() }
     @{ Name = "device_interfaces"; Sources = @() }
     @{ Name = "push_to";          Sources = @() }
+    @{ Name = "solve_frame";      Sources = @() }   # phase 209.0
+    @{ Name = "solve_shot";       Sources = @() }   # phase 209.1
     @{ Name = "pixel_wcs";        Sources = @() }
     @{ Name = "plate_scale_check"; Sources = @() }
     @{ Name = "emulator_target_size"; Sources = @() }
@@ -204,6 +219,10 @@ $Tests = @(
     @{ Name = "rate_guide";       Sources = @() }
     @{ Name = "tracking_emulator"; Sources = @() }
     @{ Name = "tracking_transit"; Sources = @() }   # phase 175.0: a lock held through the meridian
+    @{ Name = "tracking_alt_lag"; Sources = @() }   # phase 218.0: the real lock with a slow altitude motor
+    @{ Name = "tracking_moon"; Sources = @() }      # phase 211: the Moon's motion in the lock's rates
+    @{ Name = "moon_register"; Sources = @() }      # phase 216: where on the Moon a frame is
+    @{ Name = "moon_anchor"; Sources = @() }        # phase 216: trust, the hold's aim, measured footprints
     @{ Name = "geometry_reuse"; Sources = @() }
     @{ Name = "rate_fold"; Sources = @() }
     @{ Name = "ae_rebalance"; Sources = @() }

@@ -1,0 +1,52 @@
+# Phase 209.0 and 209.1: POINT SOLVE with the GoTo window closed takes
+# its own frame and says so. On 2026-12-19 it solved a 640x480 frame
+# left from seven minutes earlier while the camera streamed 3840x2160,
+# and its answer went to the closed GoTo window, so the press looked
+# like a hang. Now a press takes one frame on the full sensor at the
+# solve exposure (rig.ini SolveExposureMs, default 2 s), puts the
+# 640x480 frame back, and solves that frame.
+#
+# CI has no ASTAP, so the solve itself is refused there; what this
+# proves is the shot, the settings coming back, and that the answer is
+# heard.
+name    Point solve: its own frame, settings back, an answer you can see
+timeout 150
+
+# A site, or the app asks for one at startup and the dialog waits for a
+# person (no Windows Location or GPS on CI); far north keeps Jupiter up at
+# any hour, as seeing-arcsec.scn does.
+rig     SiteLatDeg=85
+rig     SiteLonDeg=-112.15
+rig     SolveExposureMs=2000
+rig     SolveGain=350
+
+expect 30  [SCENARIO] Point solve
+wait   3
+# The 640x480 crop, as a planet profile would set it.
+press  640
+expect 15  [FORMAT] resolution button -> 640x480
+wait   3
+
+press  POINT SOLVE
+expect 10  [SOLVE] POINT SOLVE: taking a 2.0 s frame
+# The camera goes back first (the [FORMAT] line), then it says so, then
+# the solve's own answer.
+expect 40  [FORMAT] solve frame done -> 640x480
+expect 10  [SOLVE] POINT SOLVE: solve frame taken; settings back to 640x480 8-bit
+expect 10  [SOLVE] POINT SOLVE
+absent 3   [SOLVE] POINT SOLVE stopped
+shot   answered
+
+# A second press during the shot is refused, and the first carries on.
+press  POINT SOLVE
+expect 10  [SOLVE] POINT SOLVE: taking a 2.0 s frame
+press  POINT SOLVE
+expect 10  [SOLVE] POINT SOLVE refused: a solve frame is already being taken
+expect 40  [SOLVE] POINT SOLVE: solve frame taken; settings back to 640x480 8-bit
+
+# The emergency stop mid-shot puts the frame back.
+press  POINT SOLVE
+expect 10  [SOLVE] POINT SOLVE: taking a 2.0 s frame
+key    ESC
+expect 10  [FORMAT] solve frame done -> 640x480
+expect 10  [SOLVE] POINT SOLVE stopped: emergency stop; your settings are back

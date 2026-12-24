@@ -8,6 +8,7 @@
 #include "GuideLaw.h"     // one step of the rate guider (2026-11-22: anti-windup)
 #include "CoreLog.h"
 #include "SkyRates.h"     // phase 175.0: base rates from the sky model
+#include "AltCatchup.h"   // phase 218.0: the altitude motor that falls behind
 #include "TelemetryRecords.h"   // phase 196.1: lock events and samples
 
 namespace raduk::core {
@@ -96,6 +97,8 @@ void CentroidTracker::StartCalibration() {
     // kept for click-to-recentre and the jog arrows, which use it under
     // the hand control's tracking.
     m_dwellCount = 0;
+    m_calPauses = 0;              // phase 218.0
+    m_calPaused.store(false);
     m_stage.store(AcquisitionStage::Calibrating);
     CoreLog("[CentroidTracker] Stage -> CALIBRATING\n");
     TelLock("calibrating");
@@ -314,9 +317,14 @@ void CentroidTracker::_StopThread() {
 }
 
 bool CentroidTracker::_CalAlive() const {
+    // Phase 218.0: and no jog since the calibration began. A jog that
+    // started and ended between two checks (a direction check sleeps a
+    // second) moved the mount under the measurement all the same: on the
+    // bench it halved the azimuth direction check and still passed.
     return m_threadRunning.load() &&
            m_stage.load() == AcquisitionStage::Calibrating &&
-           !m_suspended.load();
+           !m_suspended.load() &&
+           m_suspendGen.load() == m_calJogGen.load();
 }
 
 bool CentroidTracker::_WaitCentroidAvg(int samples, float& outX, float& outY) {
@@ -469,7 +477,21 @@ bool CentroidTracker::RatePulse(IMount* mount, GuideDirection dir, int ms) {
 }
 
 void CentroidTracker::_RunCalibration(IMount* mount) {
+    const unsigned jogGen = m_suspendGen.load();   // phase 218.0
+    m_calJogGen.store(jogGen);
     auto finish = [&](bool ok, const std::string& msg) {
+        // Phase 218.0: a jog during the measurement pauses it instead of
+        // failing the lock (Run restarts it once the jog ends). The hand
+        // control is not given its tracking back here: the jog is still
+        // moving the mount, and a stop now would cut it short.
+        if (!ok && m_suspendGen.load() != jogGen &&
+            m_stage.load() == AcquisitionStage::Calibrating && m_calPauses < CAL_MAX_PAUSES) {
+            ++m_calPauses;
+            m_calPaused.store(true);
+            CoreLog("[CAL] paused by a jog (%s): it starts again when the jog ends\n", msg.c_str());
+            TelLock("calibration paused", "a jog");
+            return;
+        }
         {
             std::lock_guard<std::mutex> lk(m_mutex);
             m_calMessage = msg;
@@ -580,11 +602,44 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         m_integAs[0] = m_integAs[1] = 0.0f;
         m_ffOffset[0] = m_ffOffset[1] = 0.0f;   // phase 175.0: a new calibration trusts the model again
         m_ffLogged = false;
+        m_tmLogged = false;
         m_pcLogged.store(false);   // 2026-12-19
         m_rateFold[0] = m_rateFold[1] = RateFoldState{};
         m_ratesValid = true;
     }
     _DriveAxes(mount, rAz, rAlt);
+
+    // Phase 218.0 (AltCatchup.h AltPreloadSign): load the altitude gears
+    // on the side they drive before anything is measured.
+    if (const int preMs = m_preloadMs.load(); preMs > 0) {
+        double pa = 0.0, pz = 0.0, pa2 = 0.0, pz2 = 0.0;
+        bool haveModel = false;
+        const double lat = m_ffLatDeg.load();
+        // 2026-12-23: where the tube points, not the hand control's claim.
+        double pAlt = alt1, pAz = az1;
+        {
+            std::function<bool(double&, double&)> pc;
+            { std::lock_guard<std::mutex> lk(m_pcMx); pc = m_pointingCorrector; }
+            if (pc) pc(pAlt, pAz);
+        }
+        if (m_ffOn.load() && AxisRatesAt(pAlt, pAz, lat, pa, pz) &&
+            AxisRatesAt(pAlt + pa * 60.0 / 3600.0, pAz + pz * 60.0 / 3600.0, lat, pa2, pz2))
+            haveModel = true;
+        const int sg = AltPreloadSign(rAlt, haveModel, (float)pa, (float)pa2);
+        if (sg != 0) {
+            _DriveAxes(mount, rAz, rAlt + (float)sg * GUIDE_OFFSET_AS);
+            std::this_thread::sleep_for(std::chrono::milliseconds(preMs));
+            _DriveAxes(mount, rAz, rAlt);
+            CoreLog("[CAL] altitude gears loaded %s: %+.0f \"/s more for %d ms before measuring\n",
+                    sg > 0 ? "upward" : "downward", (float)sg * GUIDE_OFFSET_AS, preMs);
+            if (!_CalSettle(CAL_SETTLE_MS)) return finish(false, "aborted while loading the altitude gears");
+        } else {
+            CoreLog("[CAL] no altitude preload: %s\n",
+                    haveModel && ((pa > 0.0) != (pa2 > 0.0))
+                        ? "the altitude rate changes sign within the minute (the lock takes up the slack there)"
+                        : "the altitude axis is barely turning, or about to turn the other way");
+        }
+    }
 
     // Phase 172 finding 11: keep the last calibration's response when
     // nothing about it can have changed, and measure only the drift once.
@@ -697,14 +752,42 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
         // twice that night. A short move the same way first takes it up;
         // the step is measured from where that leaves the planet.
         if (std::fabs(base) < GuideLawParams{}.reverseGuardMinBase) {
-            _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
-            std::this_thread::sleep_for(std::chrono::milliseconds(CAL_PRELOAD_MS));
-            _DriveAxes(mount, rAz, rAlt);
-            if (!_CalSettle(CAL_SETTLE_MS)) return false;
-            if (!_WaitCentroidAvg(CAL_SAMPLES, fromX, fromY)) return false;
-            tFrom = clk::now();
-            CoreLog("[CAL] %s is slow (%.2f \"/s): slack taken up with %d ms first\n",
-                    axis == 0 ? "az" : "alt", base, CAL_PRELOAD_MS);
+            // 2026-12-23 (AltCatchup.h CalSlackTakeUp): pushes, each read in
+            // the image, until one moves the planet; 30" fixed was short of
+            // the slack near the meridian on 2026-12-21.
+            const float scale = RigConfig::Get().plateScaleArcsecPx;
+            CalSlackTakeUp tu;
+            tu.pushAs = GUIDE_OFFSET_AS * (float)CAL_PRELOAD_MS / 1000.0f;
+            if (!(scale > 0.0f)) tu.capAs = tu.pushAs;   // no scale: one push, as before
+            const float duePx = scale > 0.0f ? tu.pushAs / scale : 0.0f;
+            CoreLog("[CAL] %s is slow (%.2f \"/s): taking up the slack the way the step goes (%s), "
+                    "%.0f\" a push, up to %.0f\", until a push moves the planet\n",
+                    axis == 0 ? "az" : "alt", base, o > 0.0f ? "+" : "-", tu.pushAs, tu.capAs);
+            float px0 = fromX, py0 = fromY;
+            clk::time_point tp0 = tFrom;
+            bool more = true;
+            while (more) {
+                _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
+                std::this_thread::sleep_for(std::chrono::milliseconds(CAL_PRELOAD_MS));
+                _DriveAxes(mount, rAz, rAlt);
+                if (!_CalSettle(CAL_SETTLE_MS)) return false;
+                float px1, py1;
+                if (!_WaitCentroidAvg(CAL_SAMPLES, px1, py1)) return false;
+                const clk::time_point tp1 = clk::now();
+                const float dtp = secs(tp0, tp1);
+                const float mx = px1 - px0 - driftVx * dtp, my = py1 - py0 - driftVy * dtp;
+                const float moved = std::sqrt(mx * mx + my * my);
+                more = tu.Feed(moved, duePx);
+                if (duePx > 0.0f)
+                    CoreLog("[CAL] %s take-up push %d (%.0f\" so far): the planet moved %.0f of %.0f px%s\n",
+                            axis == 0 ? "az" : "alt", tu.pushes, tu.spentAs, moved, duePx,
+                            tu.engaged ? " - the gears are engaged" : (more ? " - still in the slack" : ""));
+                px0 = px1; py0 = py1; tp0 = tp1;
+            }
+            fromX = px0; fromY = py0; tFrom = tp0;
+            if (duePx > 0.0f && !tu.engaged)
+                CoreLog("[CAL] %s: %.0f\" of take-up and the planet has not followed; measuring the step anyway\n",
+                        axis == 0 ? "az" : "alt", tu.spentAs);
         }
         _DriveAxes(mount, rAz + (axis == 0 ? o : 0.0f), rAlt + (axis == 1 ? o : 0.0f));
         std::this_thread::sleep_for(std::chrono::milliseconds(offMs));
@@ -883,6 +966,53 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     finish(true, buf);
 }
 
+// Phase 218.0: 2026-12-20, 03:40:51-03:41:41. The lock was abandoned with
+// the planet still in the frame; the relock waited for the recording to
+// end (a calibration moves the mount), and the planet drifted out in the
+// 50 s before it did. When the abandon kept its calibration, nothing needs
+// measuring again: the axes are taken back at the rates the lock held and
+// the planet is centred from where it is, as after a hand jog.
+bool CentroidTracker::ResumeKeptLock(std::string& why) {
+    if (m_stage.load() != AcquisitionStage::Searching) { why = "not searching"; return false; }
+    IMount* mnt = nullptr;
+    bool ok = false;
+    float a = 0.0f, b = 0.0f;
+    {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        mnt = m_mount;
+        ok = m_cal.valid && m_ratesValid && m_centroidValid;
+        a = m_baseRateAs[0] + m_integAs[0];
+        b = m_baseRateAs[1] + m_integAs[1];
+        if (!m_cal.valid) why = "no calibration kept";
+        else if (!m_ratesValid) why = "no rates kept";
+        else if (!m_centroidValid) why = "the planet is not in the frame";
+    }
+    if (!ok) return false;
+    if (!mnt || !mnt->IsConnected()) { why = "mount not connected"; return false; }
+    if (!m_threadRunning.load()) { why = "the guide thread is not running"; return false; }
+    {
+        std::lock_guard<std::mutex> dk(m_driveMx);
+        if (!m_appDriving.load()) {
+            const IMount::TrackingMode prev = mnt->GetTrackingMode();
+            if (prev == IMount::OFF) { why = "the mount is not tracking"; return false; }
+            m_prevTrackMode = (int)prev;
+            m_appDriving.store(true);
+            mnt->SetTrackingMode(IMount::OFF);
+        }
+    }
+    _DriveAxes(mnt, a, b);
+    m_suspended.store(false);
+    m_abortKeptCal.store(false);
+    m_resumeReset.store(true);
+    m_dwellCount = 0;
+    { std::lock_guard<std::mutex> lk(m_mutex); m_samples.clear(); }
+    m_autoAdvance.store(true);
+    m_stage.store(AcquisitionStage::Centering);
+    CoreLog("[CentroidTracker] Lock resumed on the kept calibration: rates az %.2f alt %.2f \"/s, centring\n", a, b);
+    TelLock("resumed", "kept calibration");
+    return true;
+}
+
 void CentroidTracker::YieldMount(const char* why) {
     if (m_stage.load() == AcquisitionStage::Off) return;
     m_suspended.store(true);        // no corrections; a calibration aborts
@@ -895,14 +1025,18 @@ void CentroidTracker::YieldMount(const char* why) {
     TelLock("yielded", why ? why : "");
 }
 
-void CentroidTracker::_AbortGuiding(IMount* mount, const std::string& why) {
+void CentroidTracker::_AbortGuiding(IMount* mount, const std::string& why, bool keepCal) {
     _HandBack(mount, "guiding abandoned");
     {
         std::lock_guard<std::mutex> lk(m_mutex);
-        m_cal = GuideCalibration{};      // it is what sent the mount the wrong way
+        // It is what sent the mount the wrong way, unless the altitude
+        // motor itself fell behind (phase 218.0): then it is kept, and so
+        // are the rates, for ResumeKeptLock.
+        if (!keepCal) m_cal = GuideCalibration{};
         m_abortMessage = why;
         m_samples.clear();
     }
+    m_abortKeptCal.store(keepCal);
     m_autoAdvance.store(false);
     AcquisitionStage st = m_stage.load();
     if (st == AcquisitionStage::Centering || st == AcquisitionStage::Locked)
@@ -940,6 +1074,26 @@ void CentroidTracker::Run() {
     bool wasSuspended = false;
     float bestErrPx = 1e9f;
     int   overCycles = 0;
+    // Phase 218.0 (AltCatchup.h): the altitude motor against its command,
+    // read from the mount's own position every 2 s while locked.
+    AltCatchupParams cuP;
+    AltCatchupState  cu;
+    SlackTakeUp      takeUp;
+    double cuPrevAlt = 0.0;
+    bool   cuHavePrev = false;
+    auto   cuPrevT = std::chrono::steady_clock::now();
+    double cuCmdInt = 0.0;       // the altitude command, integrated since the last poll
+    float  cuCmdSec = 0.0f;
+    float  encAltRate = NAN;     // the encoder's altitude rate at the last poll
+    bool   deferSaid = false;
+    // Phase 218.0: the error the fold judges calm by, smoothed over about
+    // 10 s. On 2026-12-20 the lock held 1-2" (median 1.3") for eight
+    // minutes with a peak of 4-7" in every 20 s, so the raw error never
+    // stayed under 2" for the fold's 60 s. The integral kept carrying the
+    // +2.3 "/s the model was short, which left the fast band (half the
+    // model's 5.17) 0.3 "/s of room when altitude fell behind at 03:40.
+    float  foldEmaAs = 1e9f;
+    auto cuForget = [&]() { cuHavePrev = false; cuCmdInt = 0.0; cuCmdSec = 0.0f; };
 
     while (m_threadRunning.load()) {
         auto stage = m_stage.load();
@@ -952,14 +1106,45 @@ void CentroidTracker::Run() {
 
         // No corrections in Searching or Off
         if (stage == AcquisitionStage::Searching ||
-            stage == AcquisitionStage::Off) continue;
+            stage == AcquisitionStage::Off) {
+            if (cu.Active() || cu.everActive) AltCatchupReset(cu);
+            takeUp = SlackTakeUp{};
+            cuForget();
+            continue;
+        }
+        // Phase 218.0: ResumeKeptLock took the axes again; the watch and
+        // the catch-up start afresh from where the planet is.
+        if (m_resumeReset.exchange(false)) {
+            AltCatchupReset(cu); takeUp = SlackTakeUp{}; cuForget();
+            watchStage = AcquisitionStage::Off;
+            deferSaid = false;
+            for (GuideAxisState& a : axSt) { a.owedAs = 0.0f; a.waitLeft = 0.0f; }
+        }
 
-        // A jog mid-calibration aborts it (via _CalAlive) rather than
-        // pausing — the measurement would be poisoned anyway.
-        if (m_suspended.load()) { wasSuspended = true; continue; }
+        // A jog mid-calibration stops the measurement (via _CalAlive), the
+        // measurement being poisoned anyway. Phase 218.0: it no longer
+        // fails the lock; the calibration waits for the jog to end and
+        // starts again (below).
+        if (m_suspended.load()) { wasSuspended = true; cuForget(); continue; }
 
         Snapshot s = GetSnapshot();
         if (!s.mount || !s.mount->IsConnected()) continue;
+
+        // Phase 218.0: 2026-12-20, 23:55:09 and 04:00:48, "azimuth
+        // measurement failed or aborted": the owner's jogs began in the
+        // middle of the setup measurement, the lock failed and auto-acquire
+        // ended. Now the calibration paused (its finish saw the jog), and
+        // with the jog over the hand control's tracking is restored and
+        // the measurement starts again from the beginning.
+        if (m_calPaused.load() && stage == AcquisitionStage::Calibrating) {
+            m_calPaused.store(false);
+            wasSuspended = false;
+            if (m_appDriving.load()) _HandBack(s.mount, "the calibration paused for a jog");
+            std::this_thread::sleep_for(std::chrono::milliseconds(CAL_SETTLE_MS));
+            CoreLog("[CAL] the jog ended: measuring again from the start (pause %d of %d)\n",
+                    m_calPauses.load(), CAL_MAX_PAUSES);
+            continue;
+        }
 
         // 2026-11-08: a hand jog during a lock moved Saturn 250 px on
         // purpose, and when the jog ended the guider read the new position
@@ -969,6 +1154,7 @@ void CentroidTracker::Run() {
         // and the planet's new place is the new reference to centre from.
         if (wasSuspended) {
             wasSuspended = false;
+            cuForget();
             if (m_appDriving.load() && stage != AcquisitionStage::Calibrating) {
                 _HoldRates(s.mount);
                 { std::lock_guard<std::mutex> lk(m_mutex); m_samples.clear(); }
@@ -1007,6 +1193,7 @@ void CentroidTracker::Run() {
             { std::lock_guard<std::mutex> lk(m_mutex); m_samples.clear(); }
             watchStage = AcquisitionStage::Off;   // runaway reference restarts
             if (m_appDriving.load()) _HoldRates(s.mount);
+            cuForget();
             continue;
         }
         if (!s.valid || timedOut) {
@@ -1020,7 +1207,7 @@ void CentroidTracker::Run() {
                 if (m_appDriving.load()) _HoldRates(s.mount);
             }
             const bool graceOver = std::chrono::duration_cast<std::chrono::milliseconds>(
-                nowL - lostSince).count() >= LOST_GRACE_MS;
+                nowL - lostSince).count() >= m_lostGraceMs.load();
             if ((!m_appDriving.load() || graceOver) && !lostReported) {
                 lostReported = true;
                 // Do not fly the mount blind: tracking goes back to the
@@ -1057,8 +1244,11 @@ void CentroidTracker::Run() {
         // Occasionally refresh altitude for the cos(alt) azimuth rescale
         auto now = std::chrono::steady_clock::now();
         // Phase 175.0: every 2 s while the base rates come from the sky
-        // model, which needs the mount's azimuth as well.
-        const int pollSec = m_ffOn.load() ? 2 : 30;
+        // model, which needs the mount's azimuth as well. Phase 218.0: and
+        // while the altitude catch-up watches the encoder.
+        const bool cuWatch = m_cuOn.load() && m_appDriving.load() &&
+                             (stage == AcquisitionStage::Locked || stage == AcquisitionStage::Centering);
+        const int pollSec = (m_ffOn.load() || cuWatch) ? 2 : 30;
         if (cal.altDeg >= 0 &&
             std::chrono::duration_cast<std::chrono::seconds>(now - lastAltPoll).count() >= pollSec) {
             lastAltPoll = now;
@@ -1070,10 +1260,41 @@ void CentroidTracker::Run() {
                 { std::lock_guard<std::mutex> lk(m_pcMx); pc = m_pointingCorrector; }
                 const double mAlt = alt, mAz = az;
                 if (pc && pc(alt, az) && !m_pcLogged.exchange(true)) {
-                    CoreLog("[GUIDE] position from the pointing model: alt %.2f az %.2f (the hand control says alt %.2f az %.2f)\n",
+                    CoreLog("[GUIDE] rates worked out at alt %.2f az %.2f, where the tube points (the GoTo target, or the pointing model); the hand control says alt %.2f az %.2f\n",
                             alt, az, mAlt, mAz);
                 }
                 lastAltDeg = (float)alt; lastAzDeg = az; havePointing = true;
+                // Phase 218.0: the motor's own altitude rate (the hand
+                // control's position, not the model's), against the
+                // command it was given over the same seconds.
+                if (cuWatch) {
+                    const float pdt = std::chrono::duration<float>(now - cuPrevT).count();
+                    if (cuHavePrev && cuCmdSec > 1.0f && pdt > 1.0f && pdt < 10.0f) {
+                        encAltRate = (float)((mAlt - cuPrevAlt) * 3600.0 / pdt);
+                        const float cmdAvg = (float)(cuCmdInt / cuCmdSec);
+                        float baseNow = 0.0f;
+                        { std::lock_guard<std::mutex> lk(m_mutex); baseNow = m_baseRateAs[1]; }
+                        const float was = cu.ff;
+                        if (AltCatchupPoll(cmdAvg, encAltRate, baseNow, cuP, cu)) {
+                            if (cu.ff != 0.0f && was == 0.0f)
+                                CoreLog("[GUIDE] alt catch-up: the motor reads %.2f \"/s against %.2f commanded "
+                                        "(%.2f behind): adding %+.2f \"/s, up to %.1f\n",
+                                        encAltRate, cmdAvg, cu.lastShort, cu.ff, AltCatchupCap(baseNow, cuP));
+                            else if (cu.ff == 0.0f)
+                                CoreLog("[GUIDE] alt catch-up ended: the motor reads %.2f \"/s against %.2f commanded\n",
+                                        encAltRate, cmdAvg);
+                            else if (cu.lastShort < -cuP.minShortAs)
+                                CoreLog("[GUIDE] alt catch-up eased: the motor ran ahead (%.2f \"/s against %.2f): %+.2f\n",
+                                        encAltRate, cmdAvg, cu.ff);
+                            else if (std::fabs(cu.ff) >= AltCatchupCap(baseNow, cuP) - 1e-3f &&
+                                     std::fabs(was) < AltCatchupCap(baseNow, cuP) - 1e-3f)
+                                CoreLog("[GUIDE] alt catch-up at its limit (%+.2f \"/s): the motor reads %.2f against %.2f\n",
+                                        cu.ff, encAltRate, cmdAvg);
+                        }
+                    }
+                    cuPrevAlt = mAlt; cuPrevT = now; cuHavePrev = true;
+                    cuCmdInt = 0.0; cuCmdSec = 0.0f;
+                }
             }
         }
 
@@ -1109,6 +1330,8 @@ void CentroidTracker::Run() {
             const float errPx = std::sqrt(dxPx*dxPx + dyPx*dyPx);
             if (stage != watchStage) {
                 watchStage = stage; bestErrPx = errPx; overCycles = 0;
+                cu.deferSec = 0.0f; deferSaid = false;
+                foldEmaAs = 1e9f;
                 // 2026-12-06: a move-and-wait still owed from an earlier
                 // lock is not carried into this one.
                 if (stage != AcquisitionStage::Locked)
@@ -1129,19 +1352,47 @@ void CentroidTracker::Run() {
             // altitude axis moves and waits.
             const float growth = (cal.altLagSec > 0.0f || axSt[1].swingCaught) ? 2.0f * RUNAWAY_GROWTH_PX
                                                                                 : RUNAWAY_GROWTH_PX;
+            // Phase 218.0 (AltCatchup.h): while the altitude catch-up is
+            // still climbing against a motor that has fallen behind, the
+            // growth is what it is there to undo; the watch waits for it
+            // (bounded, and never with the planet near the frame's edge).
+            const float edgeFrac = (std::max)(s.fw ? std::fabs(dxPx) / (s.fw * 0.5f) : 0.0f,
+                                              s.fh ? std::fabs(dyPx) / (s.fh * 0.5f) : 0.0f);
             if (errPx > bestErrPx + growth) {
-                if (++overCycles >= RUNAWAY_CYCLES) {
-                    char why[200];
-                    snprintf(why, sizeof(why),
-                             "the planet kept moving away from centre (%.0f px, best "
-                             "was %.0f px) - corrections were making it worse",
-                             errPx, bestErrPx);
-                    _AbortGuiding(s.mount, why);
+                const float dtw = (float)sleepMs / 1000.0f;
+                if (RunawayDeferred(cu, cuP, edgeFrac, dtw)) {
+                    overCycles = 0;
+                    if (!deferSaid) {
+                        deferSaid = true;
+                        CoreLog("[GUIDE] the planet is %.0f px out (best %.0f): the runaway watch waits while the "
+                                "altitude catch-up (%+.2f \"/s) climbs\n", errPx, bestErrPx, cu.ff);
+                    }
+                } else if (++overCycles >= RUNAWAY_CYCLES) {
+                    char why[260];
+                    // Phase 218.0: an encoder that fell behind its command
+                    // says the calibration was not what went wrong; it is
+                    // kept, for ResumeKeptLock.
+                    const bool motorBehind = m_cuOn.load() &&
+                        (cu.everActive || cu.lastShort > cuP.minShortAs);
+                    if (motorBehind)
+                        snprintf(why, sizeof(why),
+                                 "the altitude motor fell behind its command (%.1f \"/s short at worst, "
+                                 "catch-up %+.1f \"/s) and the planet kept moving away (%.0f px, best was "
+                                 "%.0f px) - calibration kept",
+                                 cu.peakShort, cu.ff, errPx, bestErrPx);
+                    else
+                        snprintf(why, sizeof(why),
+                                 "the planet kept moving away from centre (%.0f px, best "
+                                 "was %.0f px) - corrections were making it worse",
+                                 errPx, bestErrPx);
+                    _AbortGuiding(s.mount, why, motorBehind);
+                    AltCatchupReset(cu); takeUp = SlackTakeUp{}; cuForget();
                     watchStage = AcquisitionStage::Off;
                     continue;
                 }
             } else {
                 overCycles = 0;
+                cu.deferSec = 0.0f;
             }
         }
 
@@ -1210,8 +1461,17 @@ void CentroidTracker::Run() {
             // Phase 175.0: the base is the sky model's rate here and now plus
             // what the lock has learned on top of it.
             double pAlt = 0.0, pAz = 0.0;
+            // Phase 211: plus the target's own motion, for the Moon.
+            const bool tm = m_tmOn.load();
             const bool ff = m_ffOn.load() && havePointing &&
-                            AxisRatesAt(lastAltDeg, lastAzDeg, m_ffLatDeg.load(), pAlt, pAz);
+                            MovingAxisRatesAt(lastAltDeg, lastAzDeg, m_ffLatDeg.load(),
+                                              tm ? m_tmRa.load() : 0.0, tm ? m_tmDec.load() : 0.0,
+                                              pAlt, pAz);
+            if (ff && tm && !m_tmLogged) {
+                m_tmLogged = true;
+                CoreLog("[GUIDE] base rates include the target's own motion: RA %+.3f Dec %+.3f \"/s\n",
+                        m_tmRa.load(), m_tmDec.load());
+            }
             if (ff) {
                 if (!m_ffLogged) {
                     m_ffLogged = true;
@@ -1231,6 +1491,14 @@ void CentroidTracker::Run() {
                     CoreLog("[GUIDE] the altitude axis reverses here (model %.2f -> %.2f \"/s): "
                             "integral held %.1f s for the backlash\n", prevPAlt, pAlt, m_revHoldSec.load());
                 }
+                // Phase 218.0 (AltCatchup.h SlackTakeUp): and the motor is
+                // driven across the slack the new way at once.
+                if (havePrevPAlt && ((pAlt > 0.0) != (prevPAlt > 0.0)) && m_takeUpAs.load() > 0.0f &&
+                    stage == AcquisitionStage::Locked) {
+                    takeUp.Start(m_takeUpAs.load(), pAlt > 0.0 ? 1 : -1);
+                    CoreLog("[GUIDE] altitude slack taken up the new way: %.0f\" at %.0f \"/s\n",
+                            m_takeUpAs.load(), ALT_TAKEUP_RATE_AS);
+                }
                 prevPAlt = pAlt; havePrevPAlt = true;
             }
             const bool holding = tNow < reversalUntil;
@@ -1243,7 +1511,10 @@ void CentroidTracker::Run() {
             // altitude axis is corrected within half its rate either way,
             // so the motor never nears a stop or doubles. Centring keeps
             // the full range: a GoTo's 250" is pulled in at 30 "/s.
-            if (stage == AcquisitionStage::Locked) gpAlt.fastBandFrac = GUIDE_ALT_FAST_BAND;
+            if (stage == AcquisitionStage::Locked) {
+                gpAlt.fastBandFrac = GUIDE_ALT_FAST_BAND;
+                gpAlt.bandExtraAs = cu.ff;   // phase 218.0: the motor fell behind; room to catch up
+            }
             base[0] = m_baseRateAs[0]; base[1] = m_baseRateAs[1];
             GuideAxisState& sa = axSt[0];
             GuideAxisState& sb = axSt[1];
@@ -1263,9 +1534,10 @@ void CentroidTracker::Run() {
             // base rate, so the base follows the target across the sky and
             // the integral keeps its headroom. The command is unchanged.
             const bool locked = (stage == AcquisitionStage::Locked);
+            foldEmaAs = foldEmaAs > 1e8f ? errAs : foldEmaAs + (errAs - foldEmaAs) * (std::min)(1.0f, dtc / 10.0f);
             for (int ax = 0; ax < 2; ++ax) {
                 const float was = m_baseRateAs[ax], moved = m_integAs[ax];
-                if (FoldIntegralIntoBase(errAs, locked, dtc, m_baseRateAs[ax], m_integAs[ax], m_rateFold[ax])) {
+                if (FoldIntegralIntoBase(foldEmaAs, locked, dtc, m_baseRateAs[ax], m_integAs[ax], m_rateFold[ax])) {
                     // Phase 202.1: the swing watch's saved integrals move with it.
                     axSt[ax].calmInteg -= moved; axSt[ax].avgInteg -= moved;
                     CoreLog("[GUIDE] %s base rate follows the lock: %.2f -> %.2f \"/s (the integral's %+.2f)\n",
@@ -1276,13 +1548,20 @@ void CentroidTracker::Run() {
             }
         }
         if (!m_threadRunning.load() || m_suspended.load()) continue;
-        _DriveAxes(s.mount, base[0] + corr[0], base[1] + corr[1]);
+        // Phase 218.0: the catch-up's feedforward and the slack take-up ride
+        // on the altitude command.
+        AltCatchupTick(base[1], dtc, cuP, cu);
+        const float tu = takeUp.Step(dtc, ALT_TAKEUP_RATE_AS);
+        const float altCmd = base[1] + corr[1] + cu.ff + tu;
+        _DriveAxes(s.mount, base[0] + corr[0], altCmd);
+        cuCmdInt += (double)altCmd * dtc; cuCmdSec += dtc;
         if (std::chrono::duration<float>(tNow - lastGuideLog).count() >= 2.0f) {
             lastGuideLog = tNow;
             CoreLog("[GUIDE] %s err %.1f\" (%.0f, %.0f px)  axis err az %.1f alt %.1f\"  "
-                    "rates az %.2f%+.2f alt %.2f%+.2f \"/s\n",
+                    "rates az %.2f%+.2f alt %.2f%+.2f%+.2f \"/s  alt motor %.2f \"/s%s\n",
                     AcquisitionStageName(stage), errAs, dxPx, dyPx, aAz, aAlt,
-                    base[0], corr[0], base[1], corr[1]);
+                    base[0], corr[0], base[1], corr[1], cu.ff + tu, encAltRate,
+                    takeUp.Active() ? " (taking up slack)" : "");
         }
     }
 

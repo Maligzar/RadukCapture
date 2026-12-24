@@ -85,6 +85,13 @@ Done table, and a hardcoded-path list about half complete. All
 corrected in place; see [Found by the 2026-10-25
 review](#found-2026-10-25). The ranking did not change.
 
+**Reviewed again 2026-12-23,** against the owner's 63-item platform review.
+Its items are aligned with this file rather than kept as a second list:
+[the mapping](#platform-review-2026-12-23) points 43 of them at the phase
+that already carries the work, holds 20 as candidates (`RC1` to `RC20`), not
+queued, and marks the 18 that the current rig limits (alt-az mount, uncooled
+color camera, EAF), so a later rig can record how each limit changes.
+
 ---
 
 ## How this is ranked
@@ -1373,6 +1380,153 @@ The owner brought ChatGPT's "flagship platform modernization" review on 2026-11-
 - **Phase 164, exploratory.** Whether the best exposure moves with the night's seeing. Clear-night item 55 on three nights decides whether anything is built.
 - **A written rule in 152.** The assistant advises and never acts on hardware. True today; written down before a stronger model makes tools tempting.
 
+<a name="platform-review-2026-12-23"></a>
+## The 2026-12-23 platform review, mapped
+
+The owner brought a "world-class astronomy platform" review on 2026-12-23. A
+first pass turned it into a 63-item review list, kept outside the
+repository, each item tagged exists, partial or new. The owner then asked for
+it to be aligned with this backlog rather than kept as a second list, and for
+a column saying whether an item is limited by the hardware he uses now, "so
+later when I add hardware we can note the differences of the limitations
+which will help other people learn".
+
+Each row keeps the review list's number, so the two can be read side by side.
+Nothing here is queued. A **candidate** (`RC1` to `RC20`) is a review idea
+with no home in this file yet; like everything else planned outside
+[Next, in order](#next-in-order), it is not work until the owner gives it a
+row there, and not all of them will be built. Covered and partial rows point
+at the phase or entry that already carries the work, so nothing is
+duplicated. The review list's own tags were recalled from project notes; this
+pass checked each one against `master` (`8d21864`) and changed 25 of them,
+mostly items tagged new that are already built, planned or decided (11, 12, 15
+and 8, for example).
+
+**Counts:** 14 covered, 29 partial, 20 new candidates; 18 limited by this rig.
+
+### The reference rig, and how its limits are recorded
+
+| Code | Hardware | What it limits |
+|---|---|---|
+| **AZ** | Celestron NexStar 8SE, alt-az fork, direct serial | The field rotates during a long exposure, so deep-sky subs stay short. No meridian flip and no polar alignment exist on an alt-az mount. The gear train shows altitude slack and azimuth drag (the 2026-12-17 and 2026-12-20 nights: "azimuth lags its motor", phase 218's altitude catch-up) |
+| **UC** | ZWO ASI678MC, uncooled one-shot color (IMX678, 2.0 µm, RGGB) | No set-point cooling, so darks match only at the sensor temperature of the night. RGB comes from the Bayer filter, not a wheel. The Detail meter cannot read below about 0.8" at 0.2"/px (185.1b), so it ranks runs rather than measuring against the telescope's 0.57" |
+| **SF** | 2032 mm at f/10 with 2.0 µm pixels | 0.203"/px and a 12.99' x 7.31' full-sensor field: few reference stars per field (multi-star work needs a catalog to about mag 14, 94.5), and the sampling is already finer than Nyquist for 203 mm, so drizzle gains nothing |
+| **AP** | 203 mm aperture | The faintest target the rig can record, which decides whether a predicted close approach is observable at all |
+| **EAF** | ZWO EAF on the SCT focus knob | The focuser keeps no position across a power loss (157.0e distrusts it on reopen), and the knob moves the primary mirror, with backlash (clear-night item 78) |
+
+**When the hardware changes, add a column; don't edit this one.** Name the
+new column for the rig (for example "EQ mount, cooled mono") and fill each row
+with *Lifted*, *Changed* or *Same* and a few words of why. Kept side by side,
+the two columns show what a hardware change actually buys, which is what
+someone choosing hardware for planetary or deep-sky work wants to know. The
+same rows feed the wiki page Hardware Compatibility.
+
+### Track 0: foundation and reliability
+
+| # | Review item | Match | Existing entry | Limited by this rig |
+|---|---|---|---|---|
+| 1 | Real-sky validation of planet lock, CHASE, LOCATE and autofocus | Partial | 208 (clear-night items 145, 146), 176, 211, 218, 198.5 (item 108), items 79 to 82. The code is on `master`; the sky checks are owed | Partly (AZ): some of the 2026-12-17 failures are mechanical; see 2 and 3 |
+| 2 | Azimuth lag during calibration, and a refused ALIGN shown on screen | New: **RC1** | Seen on 2026-12-17 ([results](Sky-Night-2026-12-17-results.md): "azimuth lags its motor"); 218 handles the altitude axis only | Yes (AZ): azimuth drag in the 8SE's gear train |
+| 3 | Altitude anti-windup and gear preload | New: **RC2** | Builds on 218.0 (altitude catch-up) and `LockAltSlackTakeUpAs`. Phase 208's plan names anti-windup in the guide law as a separate item, which had no row until now | Yes (AZ): altitude gear slack. Preload is a mechanical fix, not code |
+| 4 | Hardware recovery hardening: camera, mount, EAF | Partial | 46 (`[HW]`), `ICamera::Reconnect` (3.3.25), 157.0e (EAF reopen), #354 (a lost NexStar link locks moves), 157's fault table. Left: the mount gets no automatic reconnect | Partly (EAF): no position across a power loss |
+| 5 | A reproducible session record: settings, target, pointing, quality, focus, processing | Partial | 48 (observation record), 143, 196 (`telemetry.db`), 203 (SER records), 185.1b and 188.1b (detail and seeing in the record). Processing settings follow 183 | No |
+| 6 | A formal release gate tied to the clear-night list | Covered | 180 (the feature table by evidence, `sky_confirmations.jsonl`), 155.4, each milestone's acceptance, [Release-3.4-Readiness](Release-3.4-Readiness.md), `tools/sky_proof.ps1` | No |
+| 7 | Installer, dependency and hardware discovery, guided setup, sample data, config backup, update notice, rollback | Covered (parked) | P5.4 and [the parked plan](Plan-Installer-And-Release-PARKED.md), 179. The emulator build is the sample-data mode; 206.0 backs up `telemetry.db`. Unparking is the owner's call | No |
+| 8 | Beginner, Advanced and Expert levels of the UI | Covered (decided) | Left with the parked plan in [the 2026-11-13 mapping](#strategic-review-2026-11-13) (adoption is not a goal); 207.1's tabs come after release 3.4 | No |
+| 9 | Review the PolyForm Noncommercial license | Covered (decided) | P5.7, decided 2026-11-01 | No |
+
+### Track 1: planetary imaging
+
+| # | Review item | Match | Existing entry | Limited by this rig |
+|---|---|---|---|---|
+| 10 | Target profile on selection: diameter, alt/az, central meridian, Red Spot, moons, shadow transits | Partial | 92 (object panel), 3 (apparent size), 137 (central meridians, Red Spot, moon and shadow events), 141, 214, 215.0 (the Red Spot's next event, always on screen; planned). Left: all of it on the panel at once | No |
+| 11 | Capture length from rotation, and a starting exposure and gain | Covered | 108 (the derotation limit), 140.2 (per-planet exposure bands), 198 | No |
+| 12 | Atmospheric dispersion guidance by altitude | Covered | 35 (the ADC window), 168 (RGB ALIGN corrects the dispersion it computes) | No |
+| 13 | Guided capture checklist: ROI, focus, histogram and clipping, derotation-aware plan | Partial | P1.1 (READY), 139.3 (NOT NOW), 36, #448 (R/G/B histogram, open), 108. Left: one checklist before REC | No |
+| 14 | Seeing monitor: sharpness, limb, detail, jitter, focus drift, transparency, plotted live | Partial | 188 (seeing in arcseconds, shake detector), 185, 114, 124, 138, `FadeWatch` (133.2), 212 (the telemetry deck) | Partly (UC): the detail floor of about 0.8" on a color sensor |
+| 15 | Seeing-gated capture: record the good stretches, pause through the bad | Covered | 114 (a sequence waits for the sky and ranks its runs), 182 (stop on poor seeing), 186 (retro-record) | No |
+| 16 | In-app processing: inspection, ranking, multi-point alignment, stacking, wavelets, deconvolution, RGB alignment | Partial | 183 (183.0 live stack finished, 183.4 multi-point, 183.5 deconvolution, 183.6 speed), 168. AutoStakkert stays the final stacker until Gate G1 | No |
+| 17 | Stacking percentage, manual frame rejection, drizzle, GPU, non-destructive history | Partial | 183.6 (speed). Drizzle is not planned (183's plan). Left: manual rejection and a processing history | Partly (SF): at 0.203"/px drizzle gains nothing; an undersampled rig would want it |
+| 18 | Raw frame, live stack and final image side by side | New: **RC3** | Builds on 183.0's live stack | No |
+| 19 | Comparison against a labeled reference image | New: **RC4** | Builds on 216 (frames matched to the LRO map) for the Moon; nothing for planets | No |
+| 20 | Lunar Explorer: click to target, terminator tracking, libration, suggested targets | Partial | 115 (lunar feature targeting), 162 (162d names, 162e tonight's lit Moon, 162f's suggestion, planned), 211, 216 | No |
+| 21 | A cumulative lunar atlas of what is captured | Covered | 162, 162h (footprints, clear-night item 103) | No |
+| 22 | WinJUPOS-compatible timestamps and naming | Covered | 192 (#396, off by default) | No |
+| 23 | Native multi-video derotation, orientation, combined sessions | New: **RC5** | WinJUPOS does this today, fed by 192 | No |
+| 24 | Planetary animations and Jupiter rotation time-lapses | Partial | 215 (Jupiter turning, from the owner's images; planned). The Red Spot GIF pipeline lives outside the app | No |
+
+### Track 2: public observatory
+
+| # | Review item | Match | Existing entry | Limited by this rig |
+|---|---|---|---|---|
+| 25 | Audience Mode: a separate full-screen view, no dialogs or errors | Partial | 104 (the share view on the audience screen), 42 (the five-monitor workspace), Dash under 166 | No |
+| 26 | Live image evolution: frame count, best frames, stack improving | Partial | The quick-look stacker, 183.0. Left: the counts and progression shown for an audience | No |
+| 27 | Overlays: Red Spot, moons, shadows, lunar features | Partial | 137's events, 162d's lunar names. Left: labels on the live image | No |
+| 28 | Educational object panels | Covered | 92, 214 (#442, rotating facts) | No |
+| 29 | Presenter controls, so the operator stays in charge | New: **RC6** | | No |
+| 30 | Tablet and phone viewers on the local network, tokens, read-only guests, local only | Partial | Dash, P5.6 and 154.0a (a tokenless LAN client can watch and stop only), loopback by default. Left: a guest that cannot stop either | No |
+| 31 | A public image refreshed every 10 to 30 seconds, apart from acquisition | New: **RC7** | | No |
+| 32 | Tonight's gallery with a QR take-home page | New: **RC8** | The repository's `gallery/` is a static page, not a per-night one | No |
+| 33 | Star Party Planner: an order from altitude, Moon phase and conditions | Partial | 163 (the night plan for planets and stars), 118, 182.2 (the Tonight tab) | No |
+| 34 | Telescope Tour Mode: announce, map and slew, explain, live, final image | New: **RC9** | Builds on 213 (the sky map) and 182 (GOTO + RUNS) | No |
+| 35 | Presenter script at child, beginner and enthusiast levels | New: **RC10** | | No |
+| 36 | Ask the astronomer: visitors submit questions | New: **RC11** | Builds on the assistant (50, 152) | No |
+| 37 | Visitor achievements | New: **RC12** | Low value for one operator (the review list's own note) | No |
+| 38 | End-of-night report: targets, best images, counts, quality, weather, events | Partial | 124 (`[STATS]`), 143 (the nightly sheet), 171 (REPORT), the sky-night results in `docs/` | No |
+
+### Track 3: near-Earth objects
+
+| # | Review item | Match | Existing entry | Limited by this rig |
+|---|---|---|---|---|
+| 39 | NEO dashboard: size, distance, speed, magnitude, motion, closest approach, visibility, difficulty, fit to the gear | Partial | 128 (NEOs on the sky map), 121 (Horizons targets) | No |
+| 40 | A predicted close approach told apart from a real chance to observe it | Partial | 128's count line, which explains the magnitude limit | Yes (AP, SF): the faint limit and the small field decide it |
+| 41 | Acquisition: ephemeris, predicted field motion, GoTo, short exposures | Covered | 121, 122 (image-only tracking), 127 | No |
+| 42 | Moving-object detection against registered star fields | New: **RC13** | | Partly (SF): few reference stars in a 13' x 7' field |
+| 43 | Astrometry: WCS centroids, mid-exposure UTC, residuals | New: **RC14** | Builds on 47b (`PixelWCS`), 110, P5.1 (midpoint stamps), 191 (timing against GPS); 33 (photometry) is planned | Partly (SF, AZ): few reference stars, and a field that rotates |
+| 44 | MPC-format export | New: **RC15** | Needs RC14, 191 and an MPC observatory code | Partly: inherits 43's limits |
+| 45 | Orbit visualizer with a time slider | New: **RC16** | | No |
+
+### Track 4: deep sky (after 4.0, phase 150)
+
+| # | Review item | Match | Existing entry | Limited by this rig |
+|---|---|---|---|---|
+| 46 | Multi-star autofocus with FWHM and HFR | Partial | 31/32 (single-star HFD and FWHM, done), 150. Multi-star waits on a catalog to about mag 14 (94.5) | Yes (SF): few stars in the field |
+| 47 | Exposure sequencing, gain and offset, cooled-camera temperature control | Partial | 149.2 (cooling), 149.3 (long exposures), 150 (sequences) | Yes (UC, AZ): no cooler, and field rotation caps the exposure |
+| 48 | Calibration capture: darks, flats, bias, dark-flats | Partial | 173 (RUN DARKS), 150 (the calibration library) | Partly (UC): darks match only at the night's sensor temperature |
+| 49 | Filter wheel, PHD2 guiding, rotator | Partial | 149.5 (EFW), 149.4 (a second camera), 150 (guiding on a star). No rotator is planned | Yes (UC, AZ): RGB comes from the Bayer filter; on alt-az, guiding without a rotator still leaves field rotation |
+| 50 | Meridian flip | New: **RC17** | Not applicable here. 175 handles the alt-az meridian crossing for PLANET LOCK, which is a different problem | Yes (AZ): no flip exists on an alt-az mount; recorded for an equatorial mount |
+| 51 | Plate-solve framing and auto-centering | Covered | 209 (POINT SOLVE), 110, 47 (click to recentre), 123, 30 (push-to) | No |
+| 52 | Framing assistant: the sensor's field over a star map, rotation, mosaic panels | Partial | 213 (the sky map), 97 (mosaic plan and runner). Left: the field drawn with its rotation | Partly (AZ, SF): the field turns through the night, and the Moon needs 18 panels |
+| 53 | Multi-night projects: target, rotation, settings, integration time | Partial | 162 (the Moon as a project of many months), 150 | Partly (AZ): the field angle differs each night |
+| 54 | Native deep-sky processing: calibration, registration, integration, color, stretch | New: **RC18** | After 150, and after compatibility with existing tools | Yes (AZ, UC): little long-exposure data to process on this rig |
+
+### Track 5: intelligence and data
+
+| # | Review item | Match | Existing entry | Limited by this rig |
+|---|---|---|---|---|
+| 55 | Observatory assistant through Leoben: measured against predicted, never moves hardware without an OK | Partial | 50/12b (Ollama), 152 (the written rule: it advises and never acts on hardware), 165 | No |
+| 56 | Atmospheric history: seeing, transparency, temperature, humidity, dew point, focus, altitude, quality | Partial | 196, 205 (the rig model), 189 (thermal), 138, 174 (the temperature focus model) | No |
+| 57 | Replay engine: reopen a session and rebuild its processing | Partial | 155.5 (the replay camera with real clips), 196.2 (pixel samples), 203.4 (best-frames clips), 48 | No |
+
+### Track 6: architecture and ecosystem
+
+| # | Review item | Match | Existing entry | Limited by this rig |
+|---|---|---|---|---|
+| 58 | One target model for planets, Moon, asteroids, satellites, DSOs and stars | Partial | `SkyObject` covers the planets, Moon, Messier objects and bright stars; satellites (`Sgp4.h`, 116) and Horizons targets (121) keep their own types | No |
+| 59 | A gradual move to core, astronomy, imaging, hardware and observatory modules | Covered | 153 (`AppCore` and a controller per subsystem, staged) | No |
+| 60 | A local API layer with operator, audience and remote clients | Partial | The WebSocket command path with tokens (P5.6, 154.0a), 154 (fuzzing), 166 | No |
+| 61 | More cameras and wider ASCOM mount and focuser support | Covered | 149, 159, 160 (release 3.6), P5.3 | No (adding hardware is how a limit above is lifted) |
+| 62 | Plugin architecture | New: **RC19** | | No |
+| 63 | Optional community gallery, never required | New: **RC20** | Low value for one operator (the review list's own note) | No |
+
+**What the review missed, from its own notes:** the live-sky problems of
+December are mechanical (altitude slack, azimuth drag), and no software track
+fixes them. RC1 and RC2 carry the software half; the mechanical half (gear
+preload, azimuth drag) is the owner's at the mount, and belongs beside
+Track 0. The review's flagship, "the Jupiter Experience", is items 1, 13, 14,
+18, 25, 26, 27, 31, 32 and 38: three of them are candidates (RC3, RC7 and RC8), and the rest are
+built or partial.
+
 ## Data sources
 
 **Reviewed 2026-11-11.** Evidence and sources in
@@ -1603,6 +1757,45 @@ evidence ahead of new features:
    from the site), then 204.2 (the map and an on-field label, after #414),
    204.3 (the recording's tag, for the golden archive) and 204.4 (a warning
    before a crossing).
+
+6. **Phase 207: the view layout contract (the owner, 2026-12-19).** "be
+   intent driven with the redesign. We have lots of other features that
+   overlap into the UI. Clip. Ghost. the Reticle. and eventually the other
+   tabs too." **207.0 built 2026-12-19** for the main view (#429): the dock,
+   the tool row, one home per reading, the clock under the telemetry, and
+   [the contract](View-Layout-Contract.md) every feature follows. **Next,
+   after release 3.4** (the owner, 2026-12-19: "Tabs after release"):
+   **207.1**, the panel's tabs (CAMERA, FOCUS, MOUNT, OUTPUT) and the other
+   windows under the same contract: classify every control and readout,
+   give each one home, drop the repeats, and add each to `view-roi.scn` or a
+   scenario of its own.
+
+7. **Phase 215: Jupiter turning, from the owner's images, and the Red
+   Spot's next event (the owner, 2026-12-20).** "Plan a phase that has the
+   view panel show Jupiter rotating. We are going to use my images for
+   this", "It needs to predict GRS events" and "So when Jupiter shows it's
+   always telling the viewer when the next GRS event is". Plan:
+   [Phase 215](Phase215-Plan-Jupiter-Globe.md). **Planned, not built; the
+   owner picks the first stage.** Recommended order: 215.0 (the Red Spot's
+   events and the always-on line, reusing 137 and 144, no images needed),
+   215.1 (the spot measured from his stacks), then the globe: 215.2 one
+   stack, 215.3 the map from a window of nights (checked against WinJUPOS),
+   215.4 lighting and speeds. The globe's layout waits for #442 (facts) to
+   merge; its cost follows #438's `DeckBudget`. Season-bound: opposition
+   about 2027-02-10.
+
+8. **Phase 208: CHASE, LOCATE refined, GoTos aimed by the last lock (the
+   owner, 2026-12-19).** After Saturn left the frame at 20:33: "we should
+   build a feature that 'chases' the centoid down, upon request, after it
+   leaves the frame. we should be able to predict the trajectory based on
+   what cauised it to leave"; offered the lock's measured offset for GoTos,
+   "Add it to CHASE"; then "CHASE and LOCATE should work together", LOCATE
+   "is slewing FAR outside of the object location ... it should return home
+   after each slew". Plan: [Phase 208](Phase208-Plan-Chase.md). **208.0 and
+   208.1 built 2026-12-20**, bench and emulator scenarios only (clear-night
+   items 145 and 146). Next: 208.2, a planet found at the edge with no lock
+   calibration this session centred by two probe moves; the alt axis's own
+   brake (anti-windup) stays a separate item.
 
 **Merged 2026-12-13, after the order was proposed.** None of these changes
 the order above; the four marked as sky work add to item 3 or wait on it.
@@ -2887,6 +3080,24 @@ this round:
   drops. Only the real camera over real USB is still untested.
 
 ## Tech debt
+
+- **Prune telemetry.db after archive** (the owner, 2026-12-19: "we also
+  need a phase to prune the databases when they are too big. So post
+  archive we can prune. This is a later phase ... it could be years
+  before we have to prune"). Not built, on purpose. Phase 206.0 (DB on
+  the rail, PR #425) shows the sizes and warns past `WarnGb` (25 GB by
+  default); that warning is this item's trigger. When it is picked up,
+  the shape the owner asked for: prune only data whose SER is archived
+  (or whose SER record and stack are kept, as `SerDeleteGuard.h` already
+  decides for a delete), and only when a checked backup from the DB
+  window is newer than the prune, so nothing pruned exists nowhere.
+  Prune the bulk first (the pixel samples beside the database, then
+  per-frame rows older than a cutoff), keep per-run and per-session
+  summaries, record what was pruned in the database itself, then
+  `VACUUM` with nothing recording. Show what a prune would free before
+  it runs and prune only on his confirmation, like DELETE SERS.
+  Measure first: which tables hold the bytes, once telemetry.db is
+  large enough to matter (it was 1.2 GB with 73 sessions on 2026-12-19).
 
 - **`autofocus_saturn` is too slow for a 10-minute limit** (raised
   2026-12-13: about 20 minutes on StarMachine). #353, merged the same

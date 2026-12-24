@@ -264,9 +264,72 @@ PC, and only the finished 10–50 MB stack transfers.
 - A best-frames clip of each SER, so a deleted SER can still be restacked: `--keep-clips S:\SerClips` writes the 200 sharpest frames, cropped round the planet, as a small SER with its sha256 recorded. A SER without its clip is never listed as safe.
 - The app has the same guard (phase 203.5): it deletes a SER only if it is still cleared at that moment, to the Recycle Bin, and records the delete in `telemetry.db` (`run.raw_deleted`, a `deleted` tag); a drive with no Recycle Bin needs your word for a permanent delete. In the app: TOOLS > DELETE SERS... lists what is cleared and deletes it after you confirm.
 - SERs the database never saw (the portable E: drive): `--scan E:\ --all`. Stacks found beside each SER are linked.
-- Golden SERs (a flash, a satellite or airplane crossing, a Red Spot with a moon transit in the best seeing): `--find-golden` marks candidates, `--review` lists them, `--golden RUN` or `--not-golden RUN` decides, and `--archive S:\GoldenArchive` copies the golden ones, hash-checked. A candidate, or a golden SER not yet archived, is never listed as safe.
+- Golden SERs (a flash, a satellite or airplane crossing, a Red Spot with a moon transit in the best seeing): `--find-golden` marks candidates (a flash, or an event at 20 times its noise or more; weaker ones, which seeing makes on most nights, are only counted), `--review` lists them, `--golden RUN` or `--not-golden RUN` decides, and `--archive S:\GoldenArchive` copies the golden ones, hash-checked. A candidate, or a golden SER not yet archived, is never listed as safe.
 
 The app writes the same row at the end of every SER run, and for a run it finishes at launch, on its telemetry thread (`core/SerRecord.h`); the tool adds the hash later. Plan: `docs/Phase203-Plan-SER-Record.md`.
+
+## Database sizes and backups (phase 206.0, not yet tried on the rig)
+
+**DB** on the rail opens **Databases**: `telemetry.db` (size with its `-wal`, and where it is), `object_knowledge.db` (in the repository, no backup needed) and the automatic daily second copy (`telemetry\backup\telemetry_backup_1.db`). The databases that grow are warned at 25 GB by default (in the window from 80%, a notice once per session past it); nothing is deleted.
+
+**BACK UP NOW** sends `telemetry.db` to the folder chosen with **DESTINATION...**, a drive or a share on Elminster, into `RadukCaptureBackups\telemetry_YYYYMMDD_HHMMSS.db`. The database is only read: `VACUUM INTO` on a read-only connection makes a consistent snapshot on the local staging folder (`telemetry\backup\staging`) while the store keeps writing; SQLite's integrity check runs on it there; then it is copied as plain bytes, read back and compared, and only then renamed from `.partial`. SQLite never opens a file on the share (its locks are not reliable over SMB, the reason `TelemetrySqlite.h` refuses shares). A failure or cancel removes what it made; old backups of that exact name pattern beyond the newest 5 are removed only after a good one. It never runs during a recording, and a recording that starts stops it. **AUTO** (off by default) backs up at most every 24 h when the destination answers within 8 s. Code: `core/DatabaseVault.h` (the run, pure, `tests/database_vault.cpp`), `core/DatabaseVaultWin.h` (the real calls, `tests/database_vault_sqlite.cpp`), `app/DatabasesView.h` (the window).
+
+## Aircraft near the site (phase 204.0, not yet tried on the rig)
+
+The status strip across the top of the main view has a `FLIGHTS` field:
+green with the number of aircraft within `FlightRadiusKm` (40 km) while the
+feed answers, red `FLIGHTS DOWN` when it does not (hover, or the `[FLIGHTS]`
+log line, says why), and grey `FLIGHTS OFF` with `FlightSource=off`. The
+data comes straight to the imaging PC from adsb.fi's open ADS-B data, under
+`Offline` like every internet fetch, or from a local receiver's
+`aircraft.json`; never from Leoben. `net/FlightFeed.h` is gated by
+`tests/flight_feed.cpp`. The rest of the phase (sky position, the map, a tag
+on the recording and a warning before a crossing) is in
+`docs/Phase204-Plan-Flights-Overhead.md`. Clear-night item 137, indoors.
+
+## The rig model (phase 205.0)
+
+TOOLS > **RIG MODEL...** reads the whole `telemetry.db` read-only and shows
+what it says about this scope, term by term: locked error by 10-degree band
+and side of the meridian, error against azimuth rate, the focus temperature
+fit, the focuser probe's temperature trend and GoTo misses. Each term gives
+how many nights it rests on, and nothing is called confident on one night.
+Emulator sessions never count. Every REPORT carries the same model as
+`rig_model.md`. Nothing in the app acts on it yet; feed-forward tracking
+(205.1) and refocusing ahead of the drift (205.2) are planned in
+`docs/Phase205-Plan-Rig-Model.md`. Clear-night item 140, indoors.
+
+## The Telemetry deck (phase 212.0, not yet tried on the rig)
+
+One window for what were four on the spare screen (Histogram, Sharpness,
+Focus and temperature, Status): `gui/TelemetryDeck.h`. Its data is the main
+view's panel (`core/FocusHud.h`'s `Panel`, phase 207.0), the status
+window's figures and, once a second, the frame's histogram, the sharpness,
+the seeing and the bytes that reached the disk. Five scenes
+(`core/TelemetryScene.h`): the focus, temperature and air lanes as ribbons
+over the night; the sky dome with the tube and its half-hour trail; the
+histogram as a minute-long landscape; sharpness and seeing over ten
+minutes; the buffer and retro ring as tanks with the capture figures. The
+layout (`core/DeckLayout.h`) scales from 1280x720 to 4K.
+
+The 3D is a z-buffered rasteriser in plain C++ (`core/Raster3D.h`) on a
+background-mode thread, not the graphics card, because the card already
+runs the debayer. It spends to a measured budget (`core/DeckBudget.h`):
+25% of one core at rest, 4% while recording, 20 and 5 frames a second,
+and while recording the scenes stand still and redraw only when their
+data changes. On a cloud x86 core (g++ -O2) a whole 1920x1080 deck took
+about 27 ms at full size and about 15 ms at the recording scale, so about
+1-2% of a core while recording when each scene redraws once a second;
+StarMachine's own figure is the `[DECK]` log line. rig.ini:
+
+| Key | Default | |
+|---|---|---|
+| `TelemetryDeckFps` | 20 | frames a second at rest (1-30) |
+| `TelemetryDeckRecFps` | 5 | frames a second while recording (1-30) |
+| `TelemetryDeckWhileRecording` | 1 | 0: hold the picture still while recording |
+
+Gated by `tests/telemetry_deck.cpp`; `--dump DIR --deck W H` writes the
+scenes for `tools/deck_mockup.py`, which made `docs/images/phase212`.
 
 ## Privacy and network posture
 

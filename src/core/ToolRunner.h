@@ -384,13 +384,15 @@ inline int RunFocusReplay(const std::vector<std::string>& args, ToolOut& o) {
         using namespace raduk::core::focustemp;
         const auto pts = PointsFromHistory(text);
         o.put("%zu point(s) with a settled position and a temperature\n\n", pts.size());
-        o.put("%-34s %6s %6s %13s %11s %9s  %s\n", "target|filter", "points", "nights", "temp C",
-                    "steps/C", "scatter", "trust");
+        o.put("%-34s %6s %15s %6s %13s %16s %9s %9s  %s\n", "target|filter", "points", "sweep/touch/hunt", "holds",
+                    "temp C", "steps/C", "scatter", "holds<", "trust");
         for (const auto& f : FitAll(pts)) {
-            char range[32] = "-", slope[16] = "-", sc[16] = "-";
+            char range[32] = "-", slope[32] = "-", sc[16] = "-", src[32], hb[16] = "-";
             if (f.points) std::snprintf(range, sizeof(range), "%.1f..%.1f", f.tMin, f.tMax);
-            if (f.ok) { std::snprintf(slope, sizeof(slope), "%.1f", f.slope); std::snprintf(sc, sizeof(sc), "%.0f", f.scatter); }
-            o.put("%-34s %6d %6d %13s %11s %9s  %s\n", f.key.c_str(), f.points, f.nights, range, slope, sc,
+            if (f.ok) { std::snprintf(slope, sizeof(slope), "%.1f+/-%.1f", f.slope, f.slopeSe); std::snprintf(sc, sizeof(sc), "%.0f", f.scatter); }
+            if (std::isfinite(f.holdMaxSlope)) std::snprintf(hb, sizeof(hb), "%.0f", f.holdMaxSlope);
+            std::snprintf(src, sizeof(src), "%d/%d/%d", f.sweeps, f.touches, f.searches);
+            o.put("%-34s %6d %15s %6d %13s %16s %9s %9s  %s\n", f.key.c_str(), f.points, src, f.holds, range, slope, sc, hb,
                         f.confident ? "confident" : ("not yet: " + f.why).c_str());
         }
         return 0;

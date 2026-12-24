@@ -10,9 +10,9 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 64 |
-| Written, untested | 30 |
-| Planned | 11 |
+| Emulator-tested | 69 |
+| Written, untested | 29 |
+| Planned | 12 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
 
@@ -21,14 +21,18 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 197 | USB telemetry: what is plugged in, where, and whether it causes trouble | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-06 |
 | 182 | RUNS that know when to stop, started from GoTo | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-12 |
 | 144 | Jupiter's events put to work | Partly sky-proven | NEW | written 2; confirmed at the scope 2026-12-12 |
-| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 5; failed at the scope 2026-12-11 |
+| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 6; failed at the scope 2026-12-11 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Failed on the sky | NEW | gated 2; failed at the scope 2026-12-06 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 216 | The Moon map as the reference: where a frame is, its angle, a place held | Emulator-tested | NEW | gated 1 |
+| 211 | PLANET LOCK holds the Moon, at the Moon's own rate | Emulator-tested | NEW | gated 1 |
+| 209 | POINT SOLVE: the live frame, and an answer you can see | Emulator-tested | NEW | gated 2 |
+| 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
 | 204 | Flights overhead: live aircraft near the site, named | Emulator-tested | NEW | gated 1 |
-| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 6 |
+| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 7 |
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
@@ -49,6 +53,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 181 | A tooltip on every control, from the Help | Emulator-tested |  | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
 | 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested |  | gated 1, written 5 |
+| 174 | A focus history that learns | Emulator-tested | NEW | gated 1, written 5 |
 | 163 | A night plan for planets and stars | Emulator-tested |  | gated 1, wired 1 |
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested | NEW | gated 1, wired 6 |
 | 157 | Reliability qualification | Emulator-tested | NEW | gated 3, written 5 |
@@ -92,7 +97,6 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
 | 179 | Alpha now, Beta later (release plan) | Written, untested |  | written 1 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested |  | written 1 |
-| 174 | A focus history that learns | Written, untested | NEW | written 5 |
 | 173 | RUN DARKS | Written, untested |  | written 1 |
 | 172 | A game controller, and the night's tracking fixes | Written, untested |  | written 1 |
 | 171 | Report a problem to Claude, from the app | Written, untested |  | written 1 |
@@ -120,6 +124,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 135 | Recording that survives the disk and the process | Written, untested |  | written 5 |
 | 134 | Panels that dock together | Written, untested |  | written 7 |
 | 133 | Field proof for the 2026-11-07 night | Written, untested |  | written 4 |
+| 215 | Jupiter turning on the object panel, from the owner's own images, and the Red Spot's next event always on screen | Planned |  | - |
 | 164 | Does the night choose the exposure? | Planned |  | - |
 | 160 | Player One cameras | Planned |  | - |
 | 158 | Focus through the night | Planned |  | - |

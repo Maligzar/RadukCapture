@@ -628,6 +628,62 @@ span put most fine points on the flat tails.
 
 ---
 
+### 9.6 No peak: the walk, and tonight's baseline (198.6)
+
+On 2026-12-20 at 01:37 REFINE on Jupiter, sized by the mechanical 66-step
+zone, probed 161,595 to 161,859 and scored 0.349, 0.336, 0.314, 0.321,
+0.300. The parabola through 1/score had no minimum inside the probes, so
+the fit refused and REFINE stood still. Focus was 5,110 steps in; the
+owner went there by hand two minutes later. The 00:19 Jupiter REFINE and
+Saturn's at 22:09 ended the same way.
+
+**Reading a slope** (`FocusRefine.h` `ReadSlope`). A weighted straight line
+through the kept probes, its error inflated by any scatter beyond the
+points' own noise. A direction is read only when all of these hold: at
+least four kept points; the line at least 3 of its errors from flat;
+Spearman's rank correlation of score with position at least 0.7; the best
+probe at the end the line rises toward; and that end at least one combined
+error above its neighbour. The last rule is what keeps a set whose low
+probes share one mirror position (slack bigger than the take-up: equal
+scores, then a fall) from being read as a slope. With an assumed 0.004
+error a probe, the night's five read t = 4.7, rho = -0.90, the end 2.3
+errors up; at three times that error they no longer qualify.
+
+**Tonight's baseline** (`FocusExpect.h`). The temperature model's own
+points (`PointsFromHistory`, 174.11's sources and sigmas): the newest one
+for the target, filter and train since noon. A sweep is believed to 15
+steps, a touch-up to 30, a hunt to 400, a hold to the 132-step hold
+tolerance; a keeper move and a refused REFINE with no hand move give
+nothing. It is moved by slope x dT when the model is confident and widened
+by 50 steps per degree when it is not, and by 20 steps an hour. A start is
+**far** from it past 4 zones and past twice its sigma.
+
+**The walk** (`AutofocusRoutine.h` `RunWalk`). From the best end (or, with
+no slope and a far baseline, from the probe nearest it, jumping first to
+the baseline and then stepping by its sigma) it steps one way, every point
+reached the final way after the take-up, doubling the step while the score
+rises, to at most 16 zones; at most 12 points, at most `AutofocusWalkSteps`
+from the start (or the gap to a far baseline plus three sigmas, if more),
+inside the focuser's bounds. A point whose light fell below half the last
+one's ends it (cloud). The first point that scores no better brackets the
+peak; up to three fine passes of five probes centred on the best point
+narrow it (the 1/score parabola is exact for this curve at any spacing),
+halving the spacing to a zone. The result is checked against the start's
+score, as REFINE's own correction is, and undone if worse. Without a slope,
+only a point the walk itself measured, beating where it began by three
+combined errors, may earn a move: a walk tests many points, and one of
+them beats a two-error bar by the seeing alone. The keeper's micro-REFINE
+never walks.
+
+Simulated (`tests/focus_refine_routine.cpp` sections 8 and 9): tonight's
+geometry with a curve whose wing still slopes 5,000 steps out ends within a
+few steps of focus; with the narrow edge curve over a flat floor and no
+baseline it refuses as before; with the owner's fix as the baseline it
+ends within a zone; a wrong baseline is not followed. What is not known:
+whether the real curve on this train is wide enough for the probes to see
+a slope from thousands of steps out (the night's probes did), and whether
+the score is sensitive enough at the focus exposure (clear-night item 161).
+
 ## 10. The error, in three parts
 
 A focus result has three different kinds of error, and adding them into one
@@ -696,6 +752,15 @@ CALIBRATE FOCUS measures B from a reversal on the slope of the edge score
 (`SlackFromProbes`): the reversal travel at which the score first leaves its
 base by more than a threshold τ and stays out, less half a probe step, less
 τ divided by the score's slope per step.
+
+**Near the end of travel (2026-12-16, debt M5).** With an inward finish, a
+move near the top of the travel used to ask the EAF for a first leg a
+backlash past the target, beyond its last step, which the firmware refuses.
+The first leg now stops at the last step (`OneSidedApproach::ViaFor` and
+`ApproachSequencer::Begin` take the EAF's `MaxStep`), and a move to the last
+step itself is one leg. STOP is counted before it takes the command lock, so
+a move being replaced gives way to it at once. Gated by
+`tests/af_direction_fit.cpp`; clear-night item 118.
 
 ---
 
@@ -768,16 +833,27 @@ appended to `focus_calibration.ini`.
 
 Every sweep, and where you settled the focuser by hand afterwards, is a point: the focuser's temperature and the settled position. The model fits how many steps focus walks per degree, per target and filter, and the in-run keeper (`core/FocusRefine.h`) uses that slope only when the fit is confident.
 
+**Kinds of evidence** (2026-12-19). The rig model found this fit calling Saturn −827 and Jupiter −3 steps per °C, both confident. Saturn's points were where the owner's hand hunts ended (11,065, 10,998, 16,300 steps from the run's result), believed as if they were autofocus results; Jupiter's were 14 keeper looks on 2026-12-17 that leave focus where it is, read as measured focus at each temperature. Every kind is real data, trusted in its own way: an autofocus result is a measurement, a small hand touch-up a slightly noisier one, a hunt's end a position the owner accepted at a quarter turn of uncertainty, and a hold says only that focus stayed close enough while the temperature moved. On the rig's history to 2026-12-18 no result stood unaided, so nothing is trusted and the keeper stays image-led; the 2026-12-17 holds put Jupiter's walk under about 66 steps per °C. The temperature is always the EAF's probe: the computer, the EAF and the camera are the rig's only real sensors.
+
 The fit is **within a night**. On an SCT the absolute focuser count moves between nights (the mirror knob, the diagonal, a new adapter), so only two sweeps of the same night, at least 1 C apart, make a slope; each night keeps its own offset. Pooling nights is what made it ask for 2,947 steps per degree on 2026-12-12. It needs 6 points, 2 nights that each changed temperature, and 2 C inside one night before the keeper may use it. Emulator sweeps are left out. `RadukCapture.exe --tool focus_replay <logs>\focus_history.jsonl --temp` prints the fit for every target.
 
 ### 14.1 The fit, in symbols
 
 ```
-pairs (i, j) within one night with |T_j − T_i| ≥ 1 °C (the EAF reads whole degrees)
-slope k = median of (x_j − x_i) / (T_j − T_i)           (Theil-Sen)
-night offset c_n = median over the night of (x − k T)
-scatter = 1.4826 · median |x − (c_n + k T)|
-confident when ≥ 6 points, ≥ 2 nights with a pair, ≥ 2 °C inside one night
+each point tagged by source, with a sigma (steps):
+  autofocus result 15, hand touch-up ≤ 200 steps 30, hand hunt 400,
+  keeper/REFINE hold: no slope, only a bound; keeper move: never used
+pairs (i, j) within one night and one train with |T_j − T_i| ≥ 1 °C (the EAF reads whole degrees)
+slope k = weighted median of (x_j − x_i) / (T_j − T_i),
+          weight ΔT² / (σ_i² + σ_j²)                     (weighted Theil-Sen)
+segment offset c_s = weighted median over the segment of (x − k T), weight 1/σ²
+scatter = 1.4826 · median |x − (c_s + k T)|
+SE(k) = max(1, 1.4826 · median |r_i|/σ_i) / √Σ (T_i − T̄_s)²/σ_i²
+holds: one keeper sequence at one position (± 132 steps) over ΔT:
+       |k| ≤ (132 + position range) / ΔT
+confident when ≥ 6 measured points, ≥ 2 nights with a pair, ≥ 2 °C inside one night,
+          |k| ≤ 200 steps/°C, |k| ≥ 2 SE, |k| ≤ the holds' bound + 2 SE,
+          and every other target on the filter within 3 combined SE
 a refocus is suggested when |k · ΔT| since the last focus exceeds one zone
 ```
 
@@ -817,7 +893,7 @@ Each sweep line in `focus_history.jsonl` carries `run_kind`, `duration_s`, `sett
 
 The Focus and temperature window's **AUTOFOCUS RUN** panel draws the run on view with all of that, for this rig and imaging train. `Left` and `Right` (or `PageUp` and `PageDown`, `Home`, `End`, the panel's arrows, or a click on an AF marker in the FOCUS lane) step through the runs; the run's marker and its point on the focus against temperature chart are ringed.
 
-**On the main view** (174.7): `core/FocusHud.h` builds four lines from the window's own history, model and newest run (focus and trend; the last run's age, best position, R² and verdict; the temperature change since it and the model's steps; focuser and air temperature with tube minus air, in the unit chosen in Settings (`core/TempText.h`, °F unless `TempUnit=C`)), and `PreviewRenderer::DrawFocusHud` draws them at the top left, right of the direction rose when it shows. "Since AF" is measured from this session's last run, else the newest run on record when it is under 12 hours old. Under the lines (174.8), `focushud::BuildGraph` gives the window's FOCUS line, thinned to 200 points with the AF and K marks, and the HUD draws it with its range when the view has room above the left side panel. Since 174.10 those figures and the old CAM/FOC chart are one panel in the lower right: `focushud::BuildPanel` gives three lanes on the window's time axis (FOCUS with the live sharpness; every temperature, in the Settings unit with a 2°C floor; humidity and cloud), each line in its own colour with its reading in the key, and `focushud::PanelLines` keeps the AF and since-AF lines and adds the focuser's trend and tube minus air. Phase 189.1 adds a last line from `core/ThermalFeed.h`: the newest unbroken stretch of the history with both the focuser and the air (a gap over five minutes restarts it) goes to 189.0's `AssessThermal` (`core/ThermalReadiness.h`), and `thermalfeed::Describe` words the verdict (learning, steady, cooling with a ready time, trailing the falling air, ready, or no air temperature) in the Settings unit; `focushud::Readout::thermal` carries the verdict, the readout loop logs `[THERMAL]` on each change and every ten minutes, the observation record takes `thermal`, `mirror_minus_air_c`, `thermal_ready_min` and `tube_tau_min` at a run's start, and the telemetry's `thermal_*` fields give Dash its MIRROR row. `PreviewRenderer::DrawTelemetryPanel` lays it out in the corner (up to 520 wide, down to the FRAMES line unless the ADC box is up) and drops the humidity lane, then the words, then the focus lane when the corner is short.
+**On the main view** (174.7): `core/FocusHud.h` builds four lines from the window's own history, model and newest run (focus and trend; the last run's age, best position, R² and verdict; the temperature change since it and the model's steps; focuser and air temperature with tube minus air, in the unit chosen in Settings (`core/TempText.h`, °F unless `TempUnit=C`)), and `PreviewRenderer::DrawFocusHud` draws them at the top left, right of the direction rose when it shows. "Since AF" is measured from this session's last run, else the newest run on record when it is under 12 hours old. Under the lines (174.8), `focushud::BuildGraph` gives the window's FOCUS line, thinned to 200 points with the AF and K marks, and the HUD draws it with its range when the view has room above the left side panel. Since 174.10 those figures and the old CAM/FOC chart are one panel in the lower right: `focushud::BuildPanel` gives three lanes on the window's time axis (FOCUS with the live sharpness; every temperature, in the Settings unit with a 2°C floor; humidity and cloud), each line in its own colour with its reading in the key, and `focushud::PanelLines` keeps the AF and since-AF lines and adds the focuser's trend and tube minus air. Phase 189.1 adds a last line from `core/ThermalFeed.h`: the newest unbroken stretch of the history with both the focuser and the air (a gap over five minutes restarts it) goes to 189.0's `AssessThermal` (`core/ThermalReadiness.h`), and `thermalfeed::Describe` words the verdict (learning, steady, cooling with a ready time, trailing the falling air, ready, or no air temperature) in the Settings unit; `focushud::Readout::thermal` carries the verdict, the readout loop logs `[THERMAL]` on each change and every ten minutes, the observation record takes `thermal`, `mirror_minus_air_c`, `thermal_ready_min` and `tube_tau_min` at a run's start, and the telemetry's `thermal_*` fields give Dash its MIRROR row. `PreviewRenderer::DrawTelemetryPanel` lays it out in the corner (up to 520 wide, down to the FRAMES line unless the ADC box is up) and drops the humidity lane, then the words, then the focus lane when the corner is short. Since 207.0 `core/ViewLayout.h` decides each pass whether the fitted image leaves a band below or a column beside it; when it does, the panel fills that box (the plots share the spare height, the words flow along one row, a wide panel's keys sit beside each plot), the lanes share a local clock axis (`focushud::TimeTicks`, ticks on whole steps, faint lines through every lane, "now" at the right end), and the status strip drops the readings the panel shows (`PreviewRenderer::PanelCarries`). `focushud::PanelLines` leaves "Tube-air" to the mirror line while that line carries the tube's figure (`ThermalSaysTube`).
 
 **What the routine already does** about the usual causes of a spoiled V-curve: the coarse pass visits each position on the way out and again on the way back, which cancels drift and measures the slack on the sky; the first position is approached from below past the overshoot, so every sample is taken moving the same way; it settles 600 ms after each move; it sweeps again when the minimum is not bracketed; the fine step comes from the critical focus zone; and it judges the sky during the run (167.5). Binary, Fibonacci and hill-climb searches, which the papers compare, reverse direction mid-run, which on the EAF and an SCT's mirror brings the backlash back; the one-way sweep and a curve fit stay.
 
@@ -1268,12 +1344,26 @@ because an exposure set on a dim defocused disc can clip the focused one.
 `AfReadiness.h` turns the button into AUTO FOCUS: NOT NOW, with the reason,
 when focus cannot work.
 
+**Your exposure goes back (2026-12-19).** A run at the target's standard
+exposure (`AutofocusExposure=standard`) saves the exposure and gain at the
+press and puts them back however the run ends: done, refused, aborted or
+cancelled, logging `[AF] exposure and gain put back as before autofocus`.
+Before 2026-12-19 only AE's mode was handed back, so on the 2026-12-17 night
+each AUTO FOCUS left Jupiter at its 5 ms standard, 2.5 times the light the
+runs were recorded at. Before the standard goes on, the target's highlight
+at the current settings predicts its highlight at the standard
+(`PredictHighlight`); over 230 DN the standard is shortened to land near 180
+(`FitToLight`), so a bright target no longer reads "clipped" and asks for a
+second press. The fit only ever lowers the light. Gated by `af_controller`,
+`focus_preset` and `af_readiness`; clear-night item 139.
+
 ### Parameters (rig.ini)
 
 | Key | Default | Section |
 |---|---|---|
 | `AutofocusMode` | refine | 4 |
 | `AutofocusRefineFit` | parabola (`asymmetric`: 7 probes, the fit of 9.3) | 9.4 |
+| `AutofocusWalkSteps` | 8,000 (0: REFINE never walks) | 9.6 |
 | `AutofocusFineBatches` | 4 | 7 |
 | `AutofocusFineBatchGapMs` | 250 | 7 |
 | `AutofocusChannel` | luminance (`green`) | 6 |
@@ -1306,6 +1396,10 @@ Full descriptions: [Configuration Reference](Configuration-Reference).
   (sections 5 and 12).
 - **Phase 174.6**: every run kept with its settings and a fit of its curve, and shown in `Shift+T` (section 14).
 - **Phase 198**: REFINE as the default, the robust parabola, the keeper.
+- **Phase 198.6** (2026-12-20): REFINE walks when its probes slope with no
+  peak (section 9.6), sizes its search from tonight's baseline, and the
+  owner's hand corrections reach the database and the next REFINE within
+  seconds.
 - **Phase 198.5** (2026-12-14): focus from far (MVP2). HFD's square is a
   parabola in defocus, so the approach reuses REFINE's weighted Huber fit
   on 1/HFD², with a lopsided variant (two slopes, golden-section search on

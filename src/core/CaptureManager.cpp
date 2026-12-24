@@ -191,6 +191,11 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     m_limitReached.store(false);
     m_derotationStopped.store(false);
     m_diskStop.store(0);
+    // Phase 210.0: this run's safety stop, and nothing left of the last one.
+    m_cacheStopPct.store(m_config.cacheStopPct, std::memory_order_relaxed);
+    m_cacheStopFill.store(0, std::memory_order_relaxed);
+    m_cacheStopPending.store(0, std::memory_order_relaxed);
+    m_cacheStopSaid.store(false, std::memory_order_relaxed);
     m_writeBuffer.Discard();   // nothing from an earlier run, ever
 
     // Start writer thread
@@ -316,6 +321,15 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
     } else if (DiskStopped() == DiskStop::DiskFull) {
         std::lock_guard<std::mutex> lk(m_mutex);
         m_status.lastError = "Stopped: the disk is nearly full";
+    } else if (DiskStopped() == DiskStop::CacheFull) {
+        // Phase 210.0: the writer drained every frame the buffer held.
+        char b[200];
+        snprintf(b, sizeof(b), "Stopped at the %d%% recording cache safety stop: all %u frames "
+                 "taken were written", m_cacheStopPct.load(), m_status.framesRecorded.load());
+        Say(b);
+        if (m_log) m_log->Capture("%s", b);
+        std::lock_guard<std::mutex> lk(m_mutex);
+        m_status.lastError = b;
     }
 
     // Phase 146.0: every frame this run did not keep, accounted. The
@@ -615,6 +629,8 @@ bool CaptureManager::WriteObservationRecord(bool fileComplete) {
     // Roadmap item 1. "incomplete": the file did not close whole, and the
     // next launch rebuilds it from the journal and rewrites this record.
     m_obs.ended = fileComplete ? "complete" : "incomplete";
+    // Phase 210.0: and whether the cache safety stop ended it.
+    m_obs.cacheStopPct = DiskStopped() == DiskStop::CacheFull ? m_cacheStopPct.load() : -1;
 
     const std::string obsPath = ObservationPathFor(m_lastPath);
     const std::string text    = SerializeObservation(m_obs);
@@ -741,11 +757,39 @@ bool CaptureManager::SubmitFromCaptureThread(const FrameSlot* slot) {
 
     if (ok) {
         m_framesSubmitted.fetch_add(1, std::memory_order_relaxed);
+        CheckCacheStop();   // phase 210.0
     } else {
         m_status.framesDropped.fetch_add(1);
         ReportPushFailure(slot->dataSize);
     }
     return ok;
+}
+
+// Phase 210.0. Called right after a successful push, on the pushing thread
+// (the capture thread, or the render loop through SubmitFrame). Pending()
+// is the producer's own write position less the writer's read position, so
+// it can only fall between here and the stop: the run never stops later
+// than the threshold, only, at worst, a frame earlier than a fresh read
+// would say. It raises the flag and returns; the render loop stops the run,
+// and the writer, which drains while the flag stands, logs it. compare_
+// exchange so a DiskFull or WriteFailed the writer raised first stands.
+void CaptureManager::CheckCacheStop() {
+    const int pct = m_cacheStopPct.load(std::memory_order_relaxed);
+    if (pct <= 0) return;
+    const uint64_t pending = m_writeBuffer.Pending();
+    if (!CacheAtStop(pending, m_writeBuffer.NumSlots(), pct)) return;
+    if (m_diskStop.load(std::memory_order_relaxed) != (int)DiskStop::None) return;
+    // The figures first, so the writer, which reads them after it sees the
+    // flag (acquire), always gets this trip's.
+    m_cacheStopPending.store(pending, std::memory_order_relaxed);
+    m_cacheStopFill.store(CacheFillPct(pending, m_writeBuffer.NumSlots()),
+                          std::memory_order_relaxed);
+    int none = (int)DiskStop::None;
+    if (!m_diskStop.compare_exchange_strong(none, (int)DiskStop::CacheFull,
+                                            std::memory_order_acq_rel)) {
+        m_cacheStopPending.store(0, std::memory_order_relaxed);   // the disk stopped it first
+        m_cacheStopFill.store(0, std::memory_order_relaxed);
+    }
 }
 
 bool CaptureManager::SubmitFrame(const FrameSlot* slot, float sharpness,
@@ -783,6 +827,7 @@ bool CaptureManager::SubmitFrame(const FrameSlot* slot, float sharpness,
         ReportPushFailure(slot->dataSize);
         return false;
     }
+    CheckCacheStop();   // phase 210.0
 
     return true;
 }
@@ -835,6 +880,18 @@ void CaptureManager::WriterLoop() {
             }
         }
 
+
+        // Phase 210.0: the capture thread raised the safety stop; said
+        // here, once, because that thread must not wait on a log write.
+        if (m_diskStop.load(std::memory_order_acquire) == (int)DiskStop::CacheFull &&
+            !m_cacheStopSaid.exchange(true)) {
+            const std::string line = CacheStopLogLine(m_cacheStopPending.load(),
+                                                      m_writeBuffer.NumSlots(),
+                                                      m_cacheStopPct.load(),
+                                                      (double)m_writeBuffer.SlotCapacity());
+            Say(line);
+            if (m_log) m_log->Capture("%s", line.c_str());
+        }
 
         const WriteSlot* slot = m_writeBuffer.Peek();
         if (!slot) {

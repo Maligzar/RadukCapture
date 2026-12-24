@@ -19,10 +19,12 @@ online is an optional extra with a local cache.
 Planetary imaging comes first. Deep-sky objects and stars, with the ASI678MC
 and the ZWO cameras that follow it, are planned (see [Status](#status)).
 
-**Alpha.** The first Alpha is tagged
-[`v3.3.125-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.3.125-alpha.1)
-(a source pre-release, no binaries); the title bar shows the exact build and
-the stage, for example "RadukCapture v3.3.126 alpha". It is not open to
+**Alpha.** The current release is
+[`v3.4.15-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.4.15-alpha.1),
+release 3.4, reliability and validation (a source pre-release, no binaries;
+[notes](docs/releases/v3.4.15-alpha.1.md)); the first Alpha was
+`v3.3.125-alpha.1`. The title bar shows the exact build and the stage, for
+example "RadukCapture v3.4.16 alpha". It is not open to
 testers yet, and code contributions are not accepted. First used under the sky
 on 2026-11-07. What has been shown, and how, is in
 [Status](#status): every feature is labelled by its evidence, from a script.
@@ -86,6 +88,11 @@ processing for each, are in the **[Gallery](gallery)**.
   disk stops the run cleanly and says so, the file's frame count is kept
   current on disk during the run, a stalled camera restarts in about 1.5 s,
   and an empty run leaves nothing behind
+- **A safety stop on the recording's memory cache** (210.0): when a disk
+  that cannot keep up fills the RAM cache to 95% (set in PREFS, 50 to
+  100%), the run stops and writes every frame in the cache, so nothing is
+  dropped; the RAM line says how long until the stop (not yet tried on the
+  rig)
 - **Records good enough to submit**: the filter, Jupiter's central meridians,
   the clock check and what was on the disc in every observation record and
   FITS header, and a nightly submission sheet
@@ -106,8 +113,8 @@ processing for each, are in the **[Gallery](gallery)**.
   centres a locked planet: the mount (the default), AUTO (the window takes
   over smoothly high in the sky) or WIN (the mount gets no corrections). A
   480x360 preset gives a tighter centre crop than 640 (not yet sky tested)
-- **GoTo, sky map and plate solving**: Messier and planet catalogue, Meeus
-  ephemeris, a Direct2D sky map, ASTAP plate solving with mount sync, a plate
+- **GoTo, sky map and plate solving**: Messier and planet catalogue, planet
+  positions with the planets' pull on each other (Simon et al. 1994), a Direct2D sky map, ASTAP plate solving with mount sync, a plate
   scale check on every solve, push-to guidance, and a measured pointing map
 - **Lunar feature targeting**: 99 named features, with libration and
   topocentric parallax
@@ -118,6 +125,37 @@ processing for each, are in the **[Gallery](gallery)**.
   for a stitching program
 - **Mount safety**: runaway watchdog, cord-wrap veto, keep-out sector and an
   unconditional stop
+- **HOME that survives a Quick Align made before launch**: the app works out
+  a home from where the hand control reads alt 0 az 0, shows it as `HOME ?`
+  and asks before its first move; one misread "aligned" reply no longer
+  drops the alignment, and every real change is logged (199.2; not yet sky
+  tested)
+- **A pointing model you can build on the sky**: with `AltAzModel=1` each
+  ALIGN adds a point (ALIGN on Saturn, slew to Uranus, ALIGN again) instead of
+  replacing the last sync. Every ALIGN, plate solve and centred lock is a row
+  in `telemetry.db`, and points saved on another night wait until tonight's
+  first point agrees with them (not yet sky tested)
+- **PLANET LOCK high in the sky**: past the meridian, where the altitude rate
+  runs fast, corrections stay within half the tracking rate so the motor
+  never stops or doubles, and with the pointing model on the base rates come
+  from where the model says the tube points (not yet sky tested)
+- **Sky map with North up and East right** at every zoom, so a scope pointed
+  east shows on the right when you face north
+- **PLANET LOCK through a lagging altitude motor** (218.0): the lock reads
+  the altitude encoder, adds the shortfall when the motor falls behind, and
+  keeps its calibration through a loss so it can resume (not yet sky tested)
+- **PLANET LOCK on the Moon** (211): it holds a patch of surface at the
+  Moon's own rate, rides out 45 s with no surface in view, and a Moon
+  recording started without it puts up a reminder; with the Moon map as the
+  reference (216), frames are matched against tonight's Moon so a picked
+  crater stays centred and each recording's footprint is drawn where the
+  picture says (not yet sky tested)
+- **A GoTo to a planet opens the full frame** (217.0): the profile's ROI
+  comes back when the lock takes hold, so a GoTo that lands off centre still
+  shows the planet (PREFS: Full or Profile ROI)
+- **The Sky Map's wall view** (213.0): a sky that follows the Sun, aircraft
+  with headings and contrails, satellites, nearby rocket launches with a
+  countdown, and the Tesla Roadster
 
 ### Fast targets
 
@@ -128,6 +166,10 @@ processing for each, are in the **[Gallery](gallery)**.
 - **Satellite transits** across the Moon, Sun and planets from your site,
   with the drive to the band and a countdown that points, locks exposure
   and saves the retro clip (phase 190.1; not yet sky tested)
+- **Aircraft near the site**: a `FLIGHTS` field on the status strip counts
+  aircraft within 40 km from adsb.fi's open ADS-B data or a local receiver,
+  turns red when the feed stops answering, and is off with
+  `FlightSource=off` (phase 204.0; not yet tried on the rig)
 - **Satellites and rocket bodies on the sky map**, each clickable to FOLLOW
 - **Near-Earth objects** from JPL's close-approach list, positioned through
   JPL Horizons and followed from the map
@@ -179,6 +221,18 @@ processing for each, are in the **[Gallery](gallery)**.
 - **CALIBRATE FOCUS** (`Ctrl`+click AUTO FOCUS): measures the knob's slack,
   how well a position repeats, and the focal-plane travel of one step, so the
   focus zone in steps, and keeps every run in `focus_calibration.ini`
+- **Your exposure back after AUTO FOCUS**: a run at the target's standard
+  exposure puts the exposure and gain you had at the press back however it
+  ends, and shortens the standard before it starts when it would clip (not
+  yet sky tested)
+- **A focus temperature model that knows its evidence**: autofocus results,
+  hand touch-ups, hand searches and keeper holds are trusted differently, and
+  a slope drives the focus keeper only when it is plausible, precise and
+  agreed by the other targets on the same tube (174.11)
+- **REFINE that walks to focus** (198.6): when its probes slope steadily it
+  steps that way in doubling steps until sharpness stops rising, sizes its
+  search from tonight's baseline, learns from hand corrections, and goes back
+  if the result is worse (`AutofocusWalkSteps`; not yet sky tested)
 - **Exposure set by the planet**: auto-exposure meters the target, not the
   frame, within a per-planet exposure band, and an automatic display stretch
   makes short exposures easy to see without touching the data
@@ -208,6 +262,12 @@ processing for each, are in the **[Gallery](gallery)**.
 - **Panels that dock together**: they snap like building blocks, move and
   resize as a group, fill a monitor with F11, or go into a dock window by
   drag and drop, and the layout is remembered
+- **A main view where everything has one home** (phase 207.0): a tool row
+  above the image for the view buttons and state chips, the image area for
+  what is drawn on the image, and a dock below or beside it for the
+  histogram, sharpness, frame counts, seeing and telemetry plots on a clock
+  axis. The dock stays through an ROI change, and no reading appears twice
+  (`docs/View-Layout-Contract.md`; not yet seen on the rig)
 - **Readiness check** that stays silent when the rig is fine
 - **Local AI assistant** (Ollama) given the help file and a live session
   snapshot: mount position, camera settings, capture format, display modes
@@ -216,6 +276,17 @@ processing for each, are in the **[Gallery](gallery)**.
   loopback-only by default, token-protected on a LAN
 - **Session statistics** across every night's logs, capture records and
   pointing results
+- **The rig model** (TOOLS > RIG MODEL): reads the whole `telemetry.db`
+  read-only and says what it shows about this scope, term by term, with how
+  many nights each figure rests on; every REPORT carries it as
+  `rig_model.md` (205.0)
+- **The Telemetry deck** (212.0): one window on the spare screen with the
+  night's focus, temperature and air lanes, the sky dome and the mount as 3D
+  panels, kept to a small CPU budget and slowed further while recording
+- **Databases** (DB on the rail): the size of each database, a checked
+  backup of `telemetry.db` to a drive or a share, an optional automatic
+  backup (off by default) and a warning as the database grows (206.0; not
+  yet tried on the rig)
 
 ### Testing without a telescope
 
@@ -263,7 +334,7 @@ image moves in pixels.
 (the only file that asserts status), the owner's sky confirmations and the
 Help history, so a feature written and tried only in the emulator can never
 read like one shown under a real sky. Nobody edits it by hand. In short,
-after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
+after the nights of 2026-12-11/12 and 2026-12-17/18 (builds 3.3.192, 3.3.197 and 3.3.277):
 
 - **Confirmed under the sky, in part (3 phases).** Nothing is fully
   sky-proven yet: every confirmation so far is partial.
@@ -289,6 +360,16 @@ after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
     exposure changed the light while it ran.
   - *The sky self-test (195).* It failed on 2026-12-06. Its fix is not yet
     tried under the sky.
+- **The night of 2026-12-17/18 (build 3.3.277), no phase confirmed yet**
+  ([results](docs/Sky-Night-2026-12-17-results.md)). 48 full-sensor 8-bit
+  runs of 188 s, about 52,000 frames each, dropped **0 frames**, writing
+  about 289 MB/s. The focus keeper held focus from 1:50 to 5:04 AM without
+  moving the focuser, and PLANET LOCK held Jupiter from 12:16 to 5:09 AM,
+  through its meridian at 69 degrees. It failed on Saturn, on Uranus near
+  its meridian and on Jupiter after 5:09 AM; REFINE refused twice; HOME
+  recorded no home. The fixes merged on 2026-12-19 (199.2, the fast
+  altitude band, the pointing model's rates, AUTO FOCUS exposure) answer
+  these and are not yet sky tested.
 - **Seen at the scope on 2026-12-11/12, no phase confirmed.**
   - The readiness check (*Before you start*) flagged an aligned mount, and
     its Re-check button did nothing.
@@ -303,32 +384,26 @@ after the night of 2026-12-11/12 (builds 3.3.192 and 3.3.197):
   the night plan, click to recentre, push-to and the reliability soak.
 - **Written, untested:** 31 phases where the code exists but no gate
   (an emulator scenario, a bench gate, or a rig run) is recorded yet.
-- **Unverified figures:** 56 constants in the code (backlash, exposure bands,
-  focus zones, thresholds) are marked UNVERIFIED across 30 items of
+- **Unverified figures:** 76 constants in the code (backlash, exposure bands,
+  focus zones, thresholds) are marked UNVERIFIED across 48 items of
   [docs/CLEAR-NIGHT-CHECKLIST.md](docs/CLEAR-NIGHT-CHECKLIST.md) and listed
   in [docs/UNVERIFIED.md](docs/UNVERIFIED.md). Only a clear night settles
   them.
 
-**Iterating now:** the four phases that failed at the scope (175, 176, 198
-and 195), the readiness check, and plate-solve speed, each to be tried
-again on the next clear night. Fixes written since that night, none yet
-sky tested: the meridian swing watch (202.1) and locking again after a
-hand-back (202.2) for the 69 degree loss; AUTO FOCUS holding each planet's
-standard exposure, so auto exposure cannot change the light mid-run; and
-ALT / AZ and drift in the mount window (201) toward the pointing misses.
+**Iterating now:** PLANET LOCK on a fast altitude axis and at the meridian
+(175), LOCATE and pointing (176), REFINE (198), HOME after a Quick Align made
+before launch (199.2) and the sky self-test (195). Their fixes through
+2026-12-19 are on master and wait for the next clear night.
 
 **What is next** is in [docs/ROADMAP-Next.md](docs/ROADMAP-Next.md), *Next, in
-order*: the owner's run of this build on the imaging PC (the UI tour and a
-long emulator soak), the UI tour's leftovers (178.4), the main program's
-remaining wiring moved into tested controllers (153.4 onward), a Galilean
-mutual event recorded this winter (141), then the clear-night list. After
-that, by release: 3.4 reliability, 3.5 planetary, 3.6 hardware (any ZWO
-camera, then QHY and Player One), 3.7 science, then 4.0, with deep sky (150)
-after 4.0 and the AI assistant (152) last.
-Where release 3.4 stands, and what is left before it is cut, is in
+order*: the next clear night for the fixes above, then by release: 3.5
+planetary, 3.6 hardware (any ZWO camera, then QHY and Player One), 3.7
+science, then 4.0, with deep sky (150) after 4.0 and the AI assistant (152)
+last. Release 3.4, and the one part of its acceptance still open (an
+unattended sky run), is in
 [docs/Release-3.4-Readiness.md](docs/Release-3.4-Readiness.md).
 
-Not built: AVI and TIFF output, deep-sky sequences, multi-star FWHM, a Bahtinov
+Not built: deep-sky sequences, multi-star FWHM, a Bahtinov
 focus aid, deep-sky annotation and stellar photometry. Polar alignment is
 backlogged because the mount is alt-az with no wedge. Calibration frames are a
 preview aid only; recordings stay raw. Full stacking is deliberately out of
@@ -348,9 +423,9 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 64 |
-| Written, untested | 30 |
-| Planned | 11 |
+| Emulator-tested | 69 |
+| Written, untested | 29 |
+| Planned | 12 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
 
@@ -359,14 +434,18 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 197 | USB telemetry: what is plugged in, where, and whether it causes trouble | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-06 |
 | 182 | RUNS that know when to stop, started from GoTo | Partly sky-proven |  | gated 1, written 1; confirmed at the scope 2026-12-12 |
 | 144 | Jupiter's events put to work | Partly sky-proven | NEW | written 2; confirmed at the scope 2026-12-12 |
-| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 5; failed at the scope 2026-12-11 |
+| 198 | Focus, gain and exposure as one system: REFINE a focused planet, keep focus through a run | Failed on the sky | NEW | gated 6; failed at the scope 2026-12-11 |
 | 195 | The sky self-test: one feature, all in an hour, or all night | Failed on the sky | NEW | gated 2; failed at the scope 2026-12-06 |
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 216 | The Moon map as the reference: where a frame is, its angle, a place held | Emulator-tested | NEW | gated 1 |
+| 211 | PLANET LOCK holds the Moon, at the Moon's own rate | Emulator-tested | NEW | gated 1 |
+| 209 | POINT SOLVE: the live frame, and an answer you can see | Emulator-tested | NEW | gated 2 |
+| 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
 | 204 | Flights overhead: live aircraft near the site, named | Emulator-tested | NEW | gated 1 |
-| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 6 |
+| 203 | Each SER's record kept after the file is deleted | Emulator-tested | NEW | gated 7 |
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
@@ -387,6 +466,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 181 | A tooltip on every control, from the Help | Emulator-tested |  | gated 1, written 6 |
 | 180 | What is proven, by evidence: the generated feature table, and REPORT confirmations | Emulator-tested | NEW | gated 1, written 1 |
 | 178 | One look, and nothing clipped (UI cleanup) | Emulator-tested |  | gated 1, written 5 |
+| 174 | A focus history that learns | Emulator-tested | NEW | gated 1, written 5 |
 | 163 | A night plan for planets and stars | Emulator-tested |  | gated 1, wired 1 |
 | 162 | The Moon map: by quadrant and section, over many nights | Emulator-tested | NEW | gated 1, wired 6 |
 | 157 | Reliability qualification | Emulator-tested | NEW | gated 3, written 5 |
@@ -430,7 +510,6 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 30 | Push-to assistant | Emulator-tested |  | gated 1, written 1 |
 | 179 | Alpha now, Beta later (release plan) | Written, untested |  | written 1 |
 | 177 | One executable: the tools inside RadukCapture.exe | Written, untested |  | written 1 |
-| 174 | A focus history that learns | Written, untested | NEW | written 5 |
 | 173 | RUN DARKS | Written, untested |  | written 1 |
 | 172 | A game controller, and the night's tracking fixes | Written, untested |  | written 1 |
 | 171 | Report a problem to Claude, from the app | Written, untested |  | written 1 |
@@ -458,6 +537,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 135 | Recording that survives the disk and the process | Written, untested |  | written 5 |
 | 134 | Panels that dock together | Written, untested |  | written 7 |
 | 133 | Field proof for the 2026-11-07 night | Written, untested |  | written 4 |
+| 215 | Jupiter turning on the object panel, from the owner's own images, and the Red Spot's next event always on screen | Planned |  | - |
 | 164 | Does the night choose the exposure? | Planned |  | - |
 | 160 | Player One cameras | Planned |  | - |
 | 158 | Focus through the night | Planned |  | - |

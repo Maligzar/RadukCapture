@@ -236,6 +236,24 @@ jobs:
           }
           exit $rc
 
+      # Phase 207.0b: the main view's band holds through an ROI change
+      # (3840x2160 -> 640x480 -> full) at the owner's window size, a zoom
+      # keeps it, U hides it, and no box falls outside the preview. A gate:
+      # it checks the [VIEW] log lines, not pictures.
+      - name: View layout scenario
+        shell: pwsh
+        run: |
+          ./tests/run-scenarios.ps1 view-roi
+          $rc = $LASTEXITCODE
+          $box = Get-ChildItem test_runs -Directory -Filter "view-roi*" -ErrorAction SilentlyContinue |
+                 Sort-Object CreationTime | Select-Object -Last 1
+          if ($box) {
+            Get-Content (Join-Path $box.FullName "report.txt") -ErrorAction SilentlyContinue
+            Get-ChildItem $box.FullName -Recurse -Filter "raduk_log.txt" -ErrorAction SilentlyContinue |
+              Select-Object -First 1 | ForEach-Object { Select-String -Path $_.FullName -Pattern '\[VIEW\]|\[FORMAT\]|\[SCENARIO\]' | ForEach-Object { $_.Line } }
+          }
+          exit $rc
+
       # Phase 188.1b: seeing in arcseconds in the running emulator. A gate,
       # like the mutual event: it checks log lines (a figure, then a run's
       # median at the stop), not pictures.
@@ -246,6 +264,26 @@ jobs:
           $rc = $LASTEXITCODE
           if ($rc -ne 0) {
             $box = Get-ChildItem test_runs -Directory -Filter "seeing-arcsec_*" -ErrorAction SilentlyContinue |
+                   Sort-Object CreationTime | Select-Object -Last 1
+            if ($box) {
+              Get-Content (Join-Path $box.FullName "report.txt") -ErrorAction SilentlyContinue
+              Get-ChildItem $box.FullName -Recurse -Filter "raduk_log.txt" -ErrorAction SilentlyContinue |
+                Select-Object -First 1 | ForEach-Object { Get-Content $_.FullName -Tail 150 }
+            }
+          }
+          exit $rc
+
+      # Phase 209.0: POINT SOLVE with the GoTo window closed uses the live
+      # frame and answers on the log and the notification bar. A gate: it
+      # checks log lines only. CI has no ASTAP, so the solve is refused
+      # after the frame check, which is the part being proved.
+      - name: Point solve scenario
+        shell: pwsh
+        run: |
+          ./tests/run-scenarios.ps1 point-solve
+          $rc = $LASTEXITCODE
+          if ($rc -ne 0) {
+            $box = Get-ChildItem test_runs -Directory -Filter "point-solve_*" -ErrorAction SilentlyContinue |
                    Sort-Object CreationTime | Select-Object -Last 1
             if ($box) {
               Get-Content (Join-Path $box.FullName "report.txt") -ErrorAction SilentlyContinue

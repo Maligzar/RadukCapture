@@ -28,12 +28,14 @@
 #include "ImagingTrain.h"   // phase 149.0
 #include <windows.h>
 #include <string>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
 #include "CoreLog.h"
 #include "IniKeep.h"   // 2026-12-06: a hand edit is not overwritten
+#include "CacheGuard.h"   // phase 210.0
 
 namespace raduk::core {
 
@@ -316,6 +318,15 @@ struct RigConfig {
     bool        packageRename  = true;
     std::string observerCode;
 
+    // Phase 210.0: stop a recording when its RAM cache (the write buffer)
+    // is this full, percent, and write out what it holds (CacheGuard.h).
+    // Set in Settings (PREFS), 50 to 100 in 5% steps; 95 by default. A
+    // hand edit is held to 50..100: nothing in rig.ini turns it off.
+    int         cacheStopPct = kCacheStopDefaultPct;
+    void SaveCacheStop() const {
+        WriteOwn("CacheStopPct", std::to_string(cacheStopPct).c_str(), IniPath());
+    }
+
     // Phase 157.0c: an auto-acquire (PLANET LOCK) finds and calibrates on a
     // wide frame, then returns to the profile's frame once it ends. Max
     // 0 means the whole sensor.
@@ -438,6 +449,13 @@ struct RigConfig {
     // Phase 134.1: panels snap to each other and to the screen edge while
     // dragged or sized. PanelSnap=0 turns it off; Shift does it per drag.
     bool panelSnap = true;
+    // Phase 212.0: the telemetry deck's frame rates, at rest and while
+    // recording, and whether it draws at all while recording (0: it holds
+    // its last picture until the recording ends). It spends to a budget
+    // either way (core/DeckBudget.h).
+    int  telemetryDeckFps = 20;
+    int  telemetryDeckRecFps = 5;
+    bool telemetryDeckWhileRecording = true;
     // Preview overlay telemetry (histogram / temperature / sharpness
     // drawn on the image). Remembered, because on a multi-screen desk
     // it gets turned off once and should stay off.
@@ -632,6 +650,14 @@ struct RigConfig {
     std::string flightReceiverUrl;
     double      flightRadiusKm = 40.0;
 
+    // Phase 209.1: POINT SOLVE's own frame (the owner, 2026-12-20: "Build
+    // it now"). A press takes one frame on the full sensor at this exposure
+    // and gain, puts his settings back, and solves it.
+    //   SolveExposureMs=2000   0 = off: solve the live frame as it is
+    //   SolveGain=350
+    double      solveExposureMs = 2000.0;
+    double      solveGain = 350.0;
+
     // Phase 190.1: the TRANSITS tab. How many days ahead it searches
     // (up to 7: the elements are stale long before), and which
     // satellites, by NORAD catalog number, from the cached elements
@@ -731,6 +757,12 @@ struct RigConfig {
     // Carlo harness preferred (wiki/Autofocus.md); a clear night decides.
     //   AutofocusRefineFit=parabola
     std::string autofocusRefineFit = "parabola";
+    // Phase 198.6: when REFINE finds no peak but its probes slope steadily
+    // (or it starts far from tonight's baseline), it walks toward focus at
+    // most this many steps from where it began. 0: never walk; refuse as
+    // before. 8,000 is about 1.4 turns of the knob (5,760 steps a turn).
+    //   AutofocusWalkSteps=8000
+    int  autofocusWalkSteps = 8000;
     // 2026-12-13: how far, in steps (1 sigma), the focuser lands from the
     // same target when sent there the same way, when it has been measured
     // (wiki/Autofocus.md, the three-part error). -1: not measured.
@@ -836,6 +868,7 @@ struct RigConfig {
         ws("NameConvention", nameConvention);
         ws("PackageRename", packageRename ? "1" : "0");
         ws("ObserverCode", observerCode);
+        ws("CacheStopPct", std::to_string(cacheStopPct));   // phase 210.0
         ws("AcquireWide", acquireWide ? "1" : "0");
         wf("AcquireWideMaxW", acquireWideMaxW);
         wf("AcquireWideMaxH", acquireWideMaxH);
@@ -879,6 +912,7 @@ struct RigConfig {
         wf("AutofocusFineBatchGapMs", autofocusFineBatchGapMs);
         ws("AutofocusVerifyAlways", autofocusVerifyAlways ? "1" : "0");
         ws("AutofocusRefineFit", autofocusRefineFit);
+        wf("AutofocusWalkSteps", autofocusWalkSteps);
         wf("FocuserRepeatSteps", focuserRepeatSteps);
         wf("GrsLonSys2", grsLonSys2);
         ws("GrsEpoch", grsEpoch);
@@ -913,6 +947,9 @@ struct RigConfig {
         wf("DarkScrollbars", darkScrollbars ? 1.0 : 0.0);
         wf("DashboardAppWindow", dashboardAppWindow ? 1.0 : 0.0);
         wf("PanelSnap", panelSnap ? 1.0 : 0.0);
+        wf("TelemetryDeckFps", (double)telemetryDeckFps);
+        wf("TelemetryDeckRecFps", (double)telemetryDeckRecFps);
+        wf("TelemetryDeckWhileRecording", telemetryDeckWhileRecording ? 1.0 : 0.0);
         wf("OverlayTelemetry", overlayTelemetry ? 1.0 : 0.0);
         wf("ADCFitted", adcFitted ? 1.0 : 0.0);
         wf("AdvisoryEnabled",   advisoryEnabled ? 1.0 : 0.0);
@@ -1001,6 +1038,9 @@ private:
         cfg.darkScrollbars        = rf("DarkScrollbars", 1.0) != 0.0;
         cfg.dashboardAppWindow    = rf("DashboardAppWindow", 1.0) != 0.0;
         cfg.panelSnap             = rf("PanelSnap", 1.0) != 0.0;
+        cfg.telemetryDeckFps      = (std::max)(1, (std::min)(30, (int)rf("TelemetryDeckFps", 20.0)));
+        cfg.telemetryDeckRecFps   = (std::max)(1, (std::min)(30, (int)rf("TelemetryDeckRecFps", 5.0)));
+        cfg.telemetryDeckWhileRecording = rf("TelemetryDeckWhileRecording", 1.0) != 0.0;
         cfg.overlayTelemetry      = rf("OverlayTelemetry", 1.0) != 0.0;
         cfg.adcFitted             = rf("ADCFitted", 0.0) != 0.0;
         cfg.cameraZenithAngleDeg  = (float)rf("CameraZenithAngleDeg", cfg.cameraZenithAngleDeg);
@@ -1104,6 +1144,7 @@ private:
         cfg.nameConvention        = rs("NameConvention", cfg.nameConvention);
         cfg.packageRename         = rs("PackageRename", cfg.packageRename ? "1" : "0") == "1";
         cfg.observerCode          = rs("ObserverCode", cfg.observerCode);
+        cfg.cacheStopPct          = ParseCacheStopPct(rs("CacheStopPct", ""));   // phase 210.0
         cfg.acquireWide           = rs("AcquireWide", cfg.acquireWide ? "1" : "0") == "1";
         cfg.acquireWideMaxW       = (int)rf("AcquireWideMaxW", cfg.acquireWideMaxW);
         cfg.acquireWideMaxH       = (int)rf("AcquireWideMaxH", cfg.acquireWideMaxH);
@@ -1169,6 +1210,8 @@ private:
         if (cfg.autofocusFineBatchGapMs < 0 || cfg.autofocusFineBatchGapMs > 5000) cfg.autofocusFineBatchGapMs = 250;
         cfg.autofocusVerifyAlways = rs("AutofocusVerifyAlways", cfg.autofocusVerifyAlways ? "1" : "0") == "1";
         cfg.autofocusRefineFit    = rs("AutofocusRefineFit", cfg.autofocusRefineFit) == "asymmetric" ? "asymmetric" : "parabola";
+        cfg.autofocusWalkSteps    = (int)rf("AutofocusWalkSteps", cfg.autofocusWalkSteps);
+        if (cfg.autofocusWalkSteps < 0 || cfg.autofocusWalkSteps > 30000) cfg.autofocusWalkSteps = 8000;
         cfg.focuserRepeatSteps    = (int)rf("FocuserRepeatSteps", cfg.focuserRepeatSteps);
         if (cfg.focuserRepeatSteps < -1 || cfg.focuserRepeatSteps > 5000) cfg.focuserRepeatSteps = -1;
         cfg.grsLonSys2            = rf("GrsLonSys2", cfg.grsLonSys2);
@@ -1218,6 +1261,10 @@ private:
         cfg.flightReceiverUrl = rs("FlightReceiverUrl", "");
         cfg.flightRadiusKm    = rf("FlightRadiusKm", cfg.flightRadiusKm);
         if (!(cfg.flightRadiusKm >= 1.0 && cfg.flightRadiusKm <= 400.0)) cfg.flightRadiusKm = 40.0;
+        cfg.solveExposureMs   = rf("SolveExposureMs", cfg.solveExposureMs);
+        if (!(cfg.solveExposureMs >= 0.0 && cfg.solveExposureMs <= 30000.0)) cfg.solveExposureMs = 2000.0;
+        cfg.solveGain         = rf("SolveGain", cfg.solveGain);
+        if (!(cfg.solveGain >= 0.0 && cfg.solveGain <= 1000.0)) cfg.solveGain = 350.0;
         cfg.phemuSite   = rs("PhemuSite", cfg.phemuSite);
         if (cfg.phemuSite.empty()) cfg.phemuSite = "RadukCapture_8SE";
         cfg.transitDays       = rf("TransitDays", cfg.transitDays);

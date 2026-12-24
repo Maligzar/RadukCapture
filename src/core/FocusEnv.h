@@ -241,7 +241,8 @@ inline Scatter BuildScatter(const std::vector<focustemp::Point>& all, const focu
     Scatter s;
     std::map<int, std::vector<const focustemp::Point*>> byNight;
     for (const auto& p : all)
-        if (p.key == f.key && std::isfinite(p.tempC)) byNight[p.night].push_back(&p);
+        // Holds and keeper moves are not where focus was measured (2026-12-19).
+        if (p.key == f.key && p.Measured() && std::isfinite(p.tempC)) byNight[p.night].push_back(&p);
     s.caption = ScatterCaption(f, !byNight.empty(), m);
     if (byNight.empty()) return s;
     if (!f.ok) {

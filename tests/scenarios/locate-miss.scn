@@ -1,0 +1,40 @@
+# Phase 208.0: LOCATE after a GoTo that misses by 0.4 deg, as Saturn's did
+# on 2026-12-19 20:38 once the night's slips had added up (alt-step: the
+# tube 0.4 deg off its encoders at once). A first lock on Jupiter measures
+# nothing wrong; then the slip; a second GoTo to Jupiter misses; LOCATE
+# searches round it in rings, back to the start between rings, finds it,
+# centres it and PLANET LOCK takes it. The next centred lock says the
+# offset jumped and asks for an ALIGN.
+name    Locate: a GoTo 0.4 deg off, found and centred
+timeout 900
+
+env     RADUK_EMU_NEXSTAR=1
+env     RADUK_EMU_GOTO_KEEPS_TARGET=1
+env     RADUK_EMU_FAULT=alt-step@200
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini focuser position=168000
+
+expect 30  [SCENARIO] Locate: a GoTo 0.4 deg off
+expect 30  alt-step injection armed
+wait   3
+goto   Jupiter
+expect 120 SEARCHING
+wait   3
+press  PLANET LOCK
+expect 150 Acquisition: Locked
+expect 60  [OFFSET] Jupiter: the hand control says
+expect 200 [CHASE] the planet left the frame
+press  STOP
+wait   5
+goto   Jupiter
+expect 120 Slew to 'Jupiter' complete
+wait   5
+press  LOCATE
+expect 10  [LOCATE] searching around Jupiter
+expect 400 [LOCATE] found at
+expect 30  centring by
+expect 120 Acquisition: Locked
+expect 90  [OFFSET] Jupiter: the hand control's offset jumped
+shot   found
