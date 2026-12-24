@@ -248,6 +248,9 @@ public:
 
     // True if the watchdog has fired since last connect
     bool WatchdogFired() const { return m_watchdogFired.load(); }
+    // True once the app has beaten since connect: the watchdog is not
+    // armed before the first heartbeat (startup can outlast its timeout).
+    bool WatchdogArmed() const { return m_lastHeartbeat.load() != 0; }
 
     // Emergency stop — both axes, cancel GoTo. Callable from any thread.
     // The three commands go out under ONE hold of the serial lock, so no
@@ -266,8 +269,10 @@ public:
 
     // Bench only: run the driver's threads over a fake port, with the poll
     // every pollTicks x 100 ms and the watchdog at watchdogMs. Skips the
-    // hand control handshake; nothing else differs.
-    bool ConnectForTest(NexStarTestPort* port, int pollTicks, int watchdogMs);
+    // hand control handshake; nothing else differs. alignmentHandshake
+    // runs the connect's alignment read (and its site and clock push) too.
+    bool ConnectForTest(NexStarTestPort* port, int pollTicks, int watchdogMs,
+                        bool alignmentHandshake = false);
 
 private:
     bool SendCommand(const char* cmd, int cmdLen,
@@ -302,6 +307,7 @@ private:
     int m_pollTicks = 40;                         // x 100 ms
     int m_watchdogMs = WATCHDOG_TIMEOUT_MS;
     void StartThreads();                          // sender, poll, watchdog
+    void ReadAlignmentAtConnect();                // phase 199.3
 
     // Debt S5: the link watch and the move lock.
     void NoteGoodReply();                         // any thread, any lock
@@ -353,6 +359,7 @@ private:
     std::atomic<bool> m_watchdogRunning{false};
     std::atomic<bool> m_watchdogPaused{false};
     std::atomic<bool> m_watchdogFired{false};
+    std::atomic<bool> m_watchdogArmedLogged{false};
     std::atomic<long long> m_lastHeartbeat{0};
 
     // Cached position

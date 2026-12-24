@@ -1729,7 +1729,12 @@ evidence ahead of new features:
    watchdog's false stop 8 s in (triage item 5); the live alt/az readout with
    drift since Quick Align (triage item 6). **Item 6 built 2026-12-12 as
    phase 201** ([plan](Phase201-Plan-Pointing-Drift.md)), not yet sky tested
-   (clear-night item 93). Item 5 still needs the night's full log.
+   (clear-night item 93). **Item 5 built 2026-12-24 as phase 199.3**, bench
+   only: the startup watchdog's false stop (armed at connect, fed only once
+   the window's loop ran 14 s later) and a lost alignment from the site and
+   clock pushed onto an aligned mount when the connect's one alignment read
+   went unanswered; clear-night item 172. The night's full log was never
+   needed: the report's own tail held both.
 3. **One clear night, one build, by the list, Thursday 2026-12-17 at the
    earliest (the owner, 2026-12-13).** Clear-night items 78 to 82
    (focuser slack, PLANET LOCK at the meridian and with a lagging tube,
