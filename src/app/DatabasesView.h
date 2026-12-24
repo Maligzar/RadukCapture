@@ -29,6 +29,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <algorithm>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -147,6 +148,140 @@ inline LinesView BuildDatabasesView(const DatabasesState& s, const DatabasesForm
     return v;
 }
 
+// ── 2026-12-23: the picture ─────────────────────────────────────
+// The owner: "the DATABASE button now returns a written summary. Replace
+// it with a graphical summary plus action buttons." The same state, drawn
+// (gui/DatabasesWindow.h): a gauge of the growing databases against the
+// warning, a bar per database, a backup card (how long since the last
+// good backup against the auto interval, where it goes, AUTO, a run's
+// progress) and the action buttons, which are BuildDatabasesView's own,
+// so Press() and its rules are unchanged.
+struct DbBar {
+    std::string name, size, note;   // "telemetry.db", "1.2 GB", "WAL 3 MB" / "no backup needed" / "not made yet"
+    double frac = 0.0;              // its size against the largest (0..1)
+    double walFrac = 0.0;           // the WAL's share of the bar (0..frac)
+    bool exists = false, grows = false;
+};
+struct DatabasesPicture {
+    std::string headline;
+    ViewLine::Tone headTone = ViewLine::Tone::Normal;
+    bool read = false;
+    // The gauge: the growing databases against the warning.
+    double gaugeFrac = 0.0;         // growing / limit, 0..1.25 (past 1: over)
+    std::string gaugeBig, gaugeSmall;   // "1.2 GB", "of the 25 GB warning (5%)"
+    ViewLine::Tone gaugeTone = ViewLine::Tone::Good;
+    std::vector<DbBar> bars;
+    // The backup card.
+    std::string ageBig, ageSmall;   // "2 d" / "never", "since the last backup"
+    double ageFrac = 0.0;           // the age against the auto interval, 0..1 (1: due or never)
+    ViewLine::Tone ageTone = ViewLine::Tone::Bad;
+    std::string lastLine;           // "2026-12-21 08:12, 1.2 GB, checked"
+    std::string dest;               // the folder, or "no destination yet"
+    ViewLine::Tone destTone = ViewLine::Tone::Warn;
+    std::string autoText;           // "AUTO ON: every 24 h" / "AUTO OFF"
+    std::string problem;            // the last failed try, or the recording hold
+    bool running = false;
+    double progress = -1.0;         // 0..1 over the run's stages, -1 when not running
+    std::string stageText;
+    std::vector<ViewButton> buttons;
+};
+
+// "40 s", "12 min", "5 h", "3 d"
+inline std::string AgeText(long long ms) {
+    if (ms < 0) ms = 0;
+    const long long s = ms / 1000;
+    char b[32];
+    if (s < 60) std::snprintf(b, sizeof b, "%lld s", s);
+    else if (s < 3600) std::snprintf(b, sizeof b, "%lld min", s / 60);
+    else if (s < 48 * 3600) std::snprintf(b, sizeof b, "%lld h", s / 3600);
+    else std::snprintf(b, sizeof b, "%lld d", s / 86400);
+    return b;
+}
+
+// A run's place over its stages, the copy by its bytes.
+inline double StageProgress(vlt::Stage st, long long copied, long long total) {
+    using S = vlt::Stage;
+    switch (st) {
+        case S::Checking: return 0.02;
+        case S::Snapshot: return 0.10;
+        case S::Verify:   return 0.25;
+        case S::Copy:     return 0.30 + 0.55 * (total > 0 ? (double)copied / (double)total : 0.0);
+        case S::Compare:  return 0.88;
+        case S::Tidy:     return 0.96;
+        case S::Done:     return 1.0;
+    }
+    return 0.0;
+}
+
+inline DatabasesPicture BuildDatabasesPicture(const DatabasesState& s, long long nowMs, const DatabasesFormat& fmt = {}) {
+    using T = ViewLine::Tone;
+    DatabasesPicture p;
+    const LinesView v = BuildDatabasesView(s, fmt);
+    p.headline = v.headline;
+    p.buttons = v.buttons;
+    p.read = s.read;
+    const auto& st = s.settings;
+    const long long growing = vlt::GrowingBytes(s.files);
+    const vlt::Warn warn = s.read ? vlt::WarnLevel(growing, st.warnGb) : vlt::Warn::None;
+    p.headTone = warn == vlt::Warn::Over ? T::Bad : warn == vlt::Warn::Near ? T::Warn : T::Normal;
+
+    const double limitBytes = st.warnGb * 1e9;
+    const double frac = limitBytes > 0 ? (double)growing / limitBytes : 0.0;
+    p.gaugeFrac = (std::max)(0.0, (std::min)(1.25, frac));
+    p.gaugeBig = s.read ? vlt::SizeText(growing) : "...";
+    char b[96];
+    std::snprintf(b, sizeof b, "of the %s GB warning (%.0f%%)", vlt::GbText(st.warnGb).c_str(), 100.0 * frac);
+    p.gaugeSmall = s.read ? b : "reading sizes";
+    p.gaugeTone = warn == vlt::Warn::Over ? T::Bad : warn == vlt::Warn::Near ? T::Warn : T::Good;
+
+    long long largest = 1;
+    for (const auto& f : s.files) if (f.exists) largest = (std::max)(largest, f.Total());
+    for (const auto& f : s.files) {
+        DbBar bar;
+        bar.name = f.name;
+        bar.exists = f.exists;
+        bar.grows = f.backedUp;
+        if (!f.exists) { bar.size = "-"; bar.note = "not made yet"; p.bars.push_back(bar); continue; }
+        bar.size = vlt::SizeText(f.Total());
+        bar.frac = (double)f.Total() / (double)largest;
+        bar.walFrac = (double)f.walBytes / (double)largest;
+        if (f.walBytes > 0) bar.note = "WAL " + vlt::SizeText(f.walBytes);
+        else if (!f.backedUp) bar.note = "no backup needed";
+        p.bars.push_back(bar);
+    }
+
+    const long long every = (long long)(std::max)(1, st.everyHours) * 3600LL * 1000LL;
+    if (st.lastOkMs > 0) {
+        const long long age = (std::max)(0LL, nowMs - st.lastOkMs);
+        p.ageBig = AgeText(age);
+        p.ageSmall = "since the last backup";
+        p.ageFrac = (std::min)(1.0, (double)age / (double)every);
+        p.ageTone = age <= every ? T::Good : age <= 7LL * 24 * 3600 * 1000 ? T::Warn : T::Bad;
+        p.lastLine = WhenOr(fmt, st.lastOkMs) + ", " + vlt::SizeText(st.lastBytes) + ", checked";
+    } else {
+        p.ageBig = "never";
+        p.ageSmall = "backed up";
+        p.ageFrac = 1.0;
+        p.ageTone = T::Bad;
+        p.lastLine = "no backup yet";
+    }
+    if (st.destination.empty()) { p.dest = "no destination yet"; p.destTone = T::Warn; }
+    else {
+        p.dest = vlt::JoinPath(st.destination, vlt::kFolderName) + (vlt::IsNetworkPath(st.destination) ? " (network)" : "");
+        p.destTone = T::Normal;
+    }
+    p.autoText = st.autoOn ? "AUTO ON: every " + std::to_string(st.everyHours) + " h" : "AUTO OFF";
+    if (s.recording) p.problem = "A recording is running: backups wait until it stops";
+    else if (!st.lastResult.empty() && st.lastTryMs > st.lastOkMs) p.problem = "Last try: " + st.lastResult;
+    else if (!s.lastRun.empty() && !s.lastRunOk) p.problem = s.lastRun;
+    p.running = s.running;
+    if (s.running) {
+        p.progress = StageProgress(s.stage, s.copied, s.copyTotal);
+        p.stageText = vlt::StageText(s.stage);
+    }
+    return p;
+}
+
 class DatabasesController {
 public:
     struct Io {
@@ -168,6 +303,10 @@ public:
 
     LinesView View() const { std::lock_guard<std::mutex> lk(m_mx); return BuildDatabasesView(m_s, m_io.format); }
     DatabasesState State() const { std::lock_guard<std::mutex> lk(m_mx); return m_s; }
+    DatabasesPicture Picture() const {   // 2026-12-23: the window's picture
+        std::lock_guard<std::mutex> lk(m_mx);
+        return BuildDatabasesPicture(m_s, m_io.now ? m_io.now() : 0, m_io.format);
+    }
     bool Busy() const { return m_busy.load(); }
 
     // A button's id. DEST is the app's (it opens the folder picker, then

@@ -2913,6 +2913,12 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 
 **DB** on the left rail (the hard drive, below TOOLS) opens **Databases**: every database the app keeps, its size, and its backups (phase 206.0, not yet tried on the rig).
 
+**Drawn, not written** (2026-12-23). The window is a picture with the action buttons along the bottom:
+
+- **Left, the sizes.** The databases that grow, as a big figure and a gauge against the warning, with a mark at 80% and at the warning itself (green, amber past 80%, red past the limit). Under it a bar for each database, scaled to the largest, its size beside it; the lighter end of a bar is its WAL log, and a database that needs no backup is drawn dim.
+- **Right, the backup card.** A ring of the time since the last good backup: it fills over the auto interval (24 h), green while inside it, amber up to a week, red past a week or never. Beside it the last backup (when, how big, checked) and AUTO ON or OFF; under it where backups go, a run's stage and progress bar while one runs, and a failed try or the recording hold in amber.
+- **Bottom, the actions.** REFRESH, BACK UP NOW (CANCEL while one runs), DESTINATION..., AUTO and WARN AT, as below; a button that cannot be used now is drawn dark.
+
 - **The list.** `telemetry.db` (your telemetry, written all night: runs, focus, tracking, alignment), with its size including its WAL log, and where it is (`TelemetryDir` in `rig.ini`, else `telemetry` under the data folder). `object_knowledge.db` (the object reference behind the map and the assistant), which is in the repository, so it needs no backup. `telemetry_backup_1.db`, the automatic second copy the app makes at most once a day a minute after launch, on the data folder's drive.
 - **The size warning.** The databases that grow (only `telemetry.db`) are warned at **25 GB** by default; the window says so at 80% of it, and past it the app shows a notice once per session. **WARN** steps the limit through 10, 25, 50, 100 and 250 GB. Nothing is ever deleted because of it: pruning old data is planned for later (tech debt in the roadmap).
 - **DESTINATION...** picks where backups go: a folder on a drive you plug in, or a share on another PC (`\\ELMINSTER\Backups`). Backups go in a `RadukCaptureBackups` folder inside it.
@@ -4439,7 +4445,7 @@ are drawn rather than made of controls.
 - `tb.ai` **AI**: shows or hides the AI assistant. More: Advice from the AI (`W`)
 - `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
 - `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
-- `tb.db` **DB**: opens Databases: each database and its size, backups to a drive or a share, auto backup (off by default) and the size warning. More: Databases (DB on the rail)
+- `tb.db` **DB**: opens Databases, drawn: a size gauge against the warning, a bar per database, a backup card with the time since the last backup, backups to a drive or a share, auto backup (off by default) and the size warning. More: Databases (DB on the rail)
 - `tb.prefs` **PREFS**: opens Settings, where you choose Fahrenheit or Celsius for every temperature in the app, the recording safety stop, and the frame after a slew to a planet. More: Settings (PREFS on the rail)
 - `tb.report` **REPORT**: describe a problem or mark what worked tonight; it is saved to GitHub for Claude to read later. Ctrl+Shift+R. More: Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)
 - `tb.help` **HELP**: shows or hides this Help. Key ?. F1 over a tooltip opens it at that control's section. More: Toolbar (top strip)
