@@ -92,6 +92,14 @@ that already carries the work, holds 20 as candidates (`RC1` to `RC20`), not
 queued, and marks the 18 that the current rig limits (alt-az mount, uncooled
 color camera, EAF), so a later rig can record how each limit changes.
 
+**The product requirements, 2026-12-24.** [`PRD.md`](PRD.md) says what
+RadukCapture becomes: planetary imaging, the NEO Observatory and deep sky as
+three disciplines inside one Operator Studio, and the Public Observatory as a
+fourth pillar designed in from the start (the owner, 2026-12-23). It queues
+nothing: its requirements marked New, like the candidates above, become work
+only with a row in [Next, in order](#next-in-order). Its open decisions
+(OD-1 to OD-8) are the owner's.
+
 ---
 
 ## How this is ranked
