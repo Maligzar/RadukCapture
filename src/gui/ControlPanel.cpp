@@ -3001,7 +3001,8 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
         static const wchar_t* kModes[3] = { L"OFF", L"MANUAL", L"AUTO" };
         for (int h = 0; h < raduk::core::dew::kHeaters; ++h) {
             wchar_t t[32];
-            swprintf(t, 32, L"HEATER %d", h + 1);
+            swprintf(t, 32, L"%d  %hs", h + 1, m_dewHave && !m_dewPic.heater[h].name.empty()
+                                                   ? m_dewPic.heater[h].name.c_str() : (h ? "CAMERA" : "RING"));
             TagControl(MakeLabel(t, x, y + (BH - SH) / 2, LW - 4, SH), Section::Dew);
             const int bw = (w - LW - 4) / 3;
             for (int m = 0; m < 3; ++m) {
@@ -3661,20 +3662,18 @@ void ControlPanel::DrawDewPanel(const DRAWITEMSTRUCT* dis) {
             SelectObject(dc, ob); SelectObject(dc, op);
             DeleteObject(br); DeleteObject(pen);
             UsbFill(dc, xr, top + 6, xr + 1, top + bh, base);
-            char t[16]; snprintf(t, sizeof t, "RING %d", h + 1);
-            UsbText(dc, fMono, base, t,
-                    xr + 7, top - 13, xr + 70, top - 1, one | DT_LEFT);
+            UsbText(dc, fMono, base, v.name, xr + 7, top - 13, xr + 90, top - 1, one | DT_LEFT);
         }
         y = top + bh + 18;
 
         // Each heater: its name and mode, the watts, a power bar, what it means.
         for (int h = 0; h < dew::kHeaters; ++h) {
             const auto& v = p.heater[h];
-            char t[64]; snprintf(t, sizeof t, "HEATER %d", h + 1);
-            UsbText(dc, fBold, Theme::Rgb::TEXT, t, 4, y, 100, y + R, one | DT_LEFT);
+            char t[64]; snprintf(t, sizeof t, "HEATER %d  %s", h + 1, v.name.c_str());
+            UsbText(dc, fBold, Theme::Rgb::TEXT, t, 4, y, 170, y + R, one | DT_LEFT);
             const COLORREF mc = v.mode == dew::Mode::Shorted ? Theme::Rgb::RED
                               : v.off ? Theme::Rgb::TEXT_DIM : Theme::Rgb::ACCENT;
-            UsbText(dc, fBold, mc, v.modeText, 100, y, W / 2, y + R, one | DT_LEFT);
+            UsbText(dc, fBold, mc, v.modeText, 170, y, W / 2 + 40, y + R, one | DT_LEFT);
             if (v.present) {
                 snprintf(t, sizeof t, "%.1f W", v.watts);
                 UsbText(dc, fBody, Theme::Rgb::TEXT, t, W / 2, y, W - 4, y + R, one | DT_RIGHT);

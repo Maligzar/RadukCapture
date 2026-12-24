@@ -2409,6 +2409,9 @@ static int RunApp(bool useEmulator) {
                            std::string(std::getenv("RADUK_EMU_DEW")) == "absent";
     auto dewSim = std::make_shared<dewns::Sim>(dewns::SimTransport::Now());
     const std::string dewPin = RigConfig::Get().dewHeaterPort;
+    dewns::Names dewNames;
+    dewNames.h[0] = RigConfig::Get().dewHeater1Name;
+    dewNames.h[1] = RigConfig::Get().dewHeater2Name;
     dewns::Link dewLink(
         [useEmulator, dewSim]() -> std::unique_ptr<dewns::Transport> {
             if (useEmulator) return std::make_unique<dewns::SimTransport>(dewSim);
@@ -13880,11 +13883,11 @@ static int RunApp(bool useEmulator) {
             // 2026-12-23: the DEW tab: "DEW 1 AUTO [n]", "DEW 2 OFF",
             // "DEW 1 MANUAL [pct]", "DEW 12V", and "SHOW DEW" for the log.
             if (a.arg == "SHOW DEW") {
-                const dewns::Picture dp = dewns::Build(dewLink.Get());
-                Log("[DEW] panel shown: %s; %s; heater 1 %s, %s; heater 2 %s; %s\n",
+                const dewns::Picture dp = dewns::Build(dewLink.Get(), dewNames);
+                Log("[DEW] panel shown: %s; %s; heater 1 %s, %s; heater 2 %s, %s; %s\n",
                     dp.linkText.c_str(), dp.envText.c_str(),
                     dp.heater[0].modeText.c_str(), dp.heater[0].text.c_str(),
-                    dp.heater[1].modeText.c_str(), dp.out12Text.c_str());
+                    dp.heater[1].modeText.c_str(), dp.heater[1].text.c_str(), dp.out12Text.c_str());
                 // And what the temperature panels draw from it (TEMP lane keys).
                 std::string lane;
                 for (const auto& sr : tempWindow.Hud((int64_t)std::time(nullptr)).panel.temp.series)
@@ -16018,7 +16021,8 @@ static int RunApp(bool useEmulator) {
                                 const auto& hh = ds.heater[h];
                                 if (!hh.valid) continue;
                                 const std::string n = std::to_string(h + 1);
-                                if (hh.haveRing) tel::Emit(tel::TemperatureRow("dew_ring_" + n, hh.ringC, t, sid, src));
+                                // The strap's thermistor, whether that heater is on or not.
+                                if (hh.haveRing) tel::Emit(tel::TemperatureRow(dewns::SensorName(dewNames.h[h], h), hh.ringC, t, sid, src));
                                 tel::Emit(tel::EnvSampleRow("dew_heater_" + n + "_w", hh.watts, "W", t, sid, src));
                                 tel::Emit(tel::EnvSampleRow("dew_heater_" + n + "_pct", hh.Percent(), "%", t, sid, src));
                             }
@@ -16163,7 +16167,7 @@ static int RunApp(bool useEmulator) {
                 const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
                     now.time_since_epoch()).count();
                 if (dewEvery.Due(ms)) {
-                    const dewns::Picture dp = dewns::Build(dewLink.Get());
+                    const dewns::Picture dp = dewns::Build(dewLink.Get(), dewNames);
                     if (dp.advice != dewAdvice) {
                         dewAdvice = dp.advice;
                         if (!dewAdvice.empty()) Log("[DEW] advice: %s\n", dewAdvice.c_str());
@@ -17170,23 +17174,27 @@ static int RunApp(bool useEmulator) {
                 } else {
                     wn.state = areaWx.configured ? areaWx.state : "weather off";
                 }
-                // 2026-12-23: the Smart DewHeater 2x on the TEMP lanes: its
-                // dew ring (RING) and its own air sensor at the scope
-                // (SCOPE), dotted. Its dew point and humidity stand in for
-                // the area's when the weather source has nothing fresh.
+                // 2026-12-23: the Smart DewHeater 2x on the TEMP lanes, dotted:
+                // each strap's thermistor by what it is on (RING, CAMERA),
+                // read whether its heater is on or off, and the controller's
+                // own air sensor at the scope (SCOPE). Its dew point and
+                // humidity stand in for the area's when the weather source
+                // has nothing fresh.
                 {
                     const dewns::Snapshot ds = dewLink.Get();
                     static bool dewNamed = false;
                     if (ds.Connected()) {
                         if (!dewNamed) {
-                            tempWindow.SetAuxName(0, "dew_ring", L"RING");
-                            tempWindow.SetAuxName(1, "dew_controller_air", L"SCOPE");
+                            for (int h = 0; h < dewns::kHeaters; ++h)
+                                tempWindow.SetAuxName(h, dewns::SensorName(dewNames.h[h], h),
+                                                      raduk::core::ToWide(dewNames.h[h]));
+                            tempWindow.SetAuxName(2, "dew_controller_air", L"SCOPE");
                             dewNamed = true;
                         }
                         for (int h = 0; h < dewns::kHeaters; ++h)
-                            if (ds.heater[h].valid && ds.heater[h].haveRing) { es.aux[0] = fe::CleanC(ds.heater[h].ringC); break; }
+                            if (ds.heater[h].valid && ds.heater[h].haveRing) es.aux[h] = fe::CleanC(ds.heater[h].ringC);
                         if (ds.env.valid) {
-                            es.aux[1] = fe::CleanC(ds.env.ambientC);
+                            es.aux[2] = fe::CleanC(ds.env.ambientC);
                             if (!areaWx.fresh) { es.dewC = fe::CleanC(ds.env.dewPointC); es.humPct = ds.env.humidity; }
                         }
                     }

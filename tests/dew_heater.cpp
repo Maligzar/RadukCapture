@@ -141,7 +141,8 @@ int main() {
         Check(WaitUntil([&] { return link.Get().Connected() && link.Get().polls >= 1; }, 3000), "connects and polls");
         Snapshot s = link.Get();
         Check(s.port == "COM9" && s.firmware == "1.1.1270", "port and firmware", s.port + " " + s.firmware);
-        Check(s.heater[0].valid && s.heater[0].haveRing && s.heater[1].valid && !s.heater[1].haveRing, "heater 1 has a ring, heater 2 none");
+        Check(s.heater[0].valid && s.heater[0].haveRing && s.heater[1].valid && s.heater[1].haveRing, "both straps report a temperature");
+        Check(s.heater[1].Off() && s.heater[1].ringC > s.env.ambientC + 1.0, "the camera strap reads while its heater is off", std::to_string(s.heater[1].ringC));
         Check(s.env.valid && s.input.valid && s.out12.valid && !s.out12.enabled, "air, supply and 12 V read");
         Check(sim->Level(0) == 0 && !sim->Auto(0) && !sim->Out12(), "connecting wrote nothing");
         Check(link.Send({ Command::Kind::Manual, 0, 60 }), "a command is accepted while connected");
@@ -224,12 +225,23 @@ int main() {
         Check(p.heater[0].tone == Tone::Bad && p.advice.find("too weak") != std::string::npos, "AUTO 10 below dew point: the strap", p.advice);
         c.heater[0] = DecodeHeater({ 1, 0, 0, 0, 0, 0, 0x00, 0x00, 0x0F, 0xA0 });            // off, ring 4.0
         p = Build(c);
-        Check(p.advice.find("press AUTO") != std::string::npos, "off and close: press AUTO", p.advice);
+        Check(p.advice.find("every heater is off") != std::string::npos, "all off near the dew point: press AUTO", p.advice);
+        // The camera's strap left OFF close to the dew point, the ring on and
+        // clear: shown, not nagged about.
+        Snapshot cam = s;
+        cam.heater[1] = DecodeHeater({ 2, 0, 0, 0, 0, 0, 0x00, 0x00, 0x0C, 0xE4 });   // off, 3.3 C
+        p = Build(cam);
+        Check(p.heater[1].haveMargin && p.heater[1].tone == Tone::Caution && p.advice.empty(), "an unused camera strap is shown, not nagged", p.advice);
+        Check(p.heater[1].text.find("camera 3.3") == 0 && p.heater[0].name == "RING", "named by what is plugged in", p.heater[1].text);
+        Names nm; nm.h[0] = "SCOPE RING"; nm.h[1] = "GUIDER";
+        Check(Build(cam, nm).heater[1].text.find("guider") == 0, "names come from rig.ini");
+        Check(SensorName("CAMERA", 1) == "dew_heater_camera" && SensorName("SCOPE RING", 0) == "dew_heater_scope_ring" &&
+              SensorName("", 1) == "dew_heater_2", "telemetry sensor names");
 
         Snapshot d = s;
         d.heater[1] = DecodeHeater({ 2, 0xFF, 0, 0, 0, 0 });
         p = Build(d);
-        Check(p.heater[1].modeText == "SHORTED" && p.adviceTone == Tone::Bad && p.advice.find("Heater 2 is shorted") == 0, "shorted strap first", p.advice);
+        Check(p.heater[1].modeText == "SHORTED" && p.adviceTone == Tone::Bad && p.advice.find("Heater 2 (camera) is shorted") == 0, "shorted strap first", p.advice);
         d.input.overCurrent = true;
         Check(Build(d).advice.find("Over current") == 0, "over current comes before everything");
         Snapshot v = s; v.input.volts = 10.8;

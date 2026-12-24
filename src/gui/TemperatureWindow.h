@@ -772,7 +772,7 @@ private:
                 std::wstring aux;
                 for (int a = 0; a < core::focusenv::kAux; ++a)
                     if (!hist.auxName[a].empty()) {
-                        std::wstring k = hist.auxKey[a].empty() ? (a == 0 ? L"AUX1" : L"AUX2") : hist.auxKey[a];
+                        std::wstring k = hist.auxKey[a].empty() ? L"aux" + std::to_wstring(a + 1) : hist.auxKey[a];
                         for (auto& c : k) c = (wchar_t)towlower(c);
                         aux += (aux.empty() ? L"\u00B7\u00B7 " : L" ") + k;
                     }

@@ -9,8 +9,9 @@
 //
 //   - the air starts at 4 C, 86 % humidity and cools 0.6 C an hour;
 //   - heater 1 has a dew ring of 12 ohm (12 W at 12 V full power) with
-//     a thermistor; heater 2 has nothing plugged in (no load, no ring);
-//   - a ring settles at air + 1.1 C per watt with a 90 s time constant;
+//     a thermistor; heater 2 a camera strap of 24 ohm (6 W) with its own
+//     thermistor, on a camera body that runs 2 C over the air;
+//   - a strap settles at that + 1.1 C per watt with a 90 s time constant;
 //   - AUTO here holds the ring at dew point + 1 C + 0.6 C per
 //     aggression step. That is this stand-in's own rule, not
 //     Celestron's: their regulation is not published.
@@ -36,7 +37,7 @@ public:
     }
 
     explicit Sim(double t0Sec = 0) : m_t(t0Sec), m_t0(t0Sec) {
-        for (int i = 0; i < kHeaters; ++i) m_ring[i] = AirC();
+        for (int i = 0; i < kHeaters; ++i) m_ring[i] = BodyC(i);
     }
 
     // Faults the tests and the emulator can switch on.
@@ -76,14 +77,16 @@ public:
 
 private:
     static constexpr double kRingOhms = 12.0;
+    static constexpr double kCameraOhms = 24.0;
+    static constexpr double kCameraOverAirC = 2.0;
     static constexpr double kCPerWatt = 1.1;
     static constexpr double kTauSec = 90.0;
 
     double Watts(int i) const {
-        if (i == 1) return 0.0;                         // nothing on heater 2
         const double v = supplyVolts * m_level[i] / 255.0;
-        return v * v / kRingOhms;
+        return v * v / (i == 0 ? kRingOhms : kCameraOhms);
     }
+    double BodyC(int i) const { return AirC() + (i == 1 ? kCameraOverAirC : 0.0); }
     double Target(int i) const {
         return DewPoint(AirC(), Humidity()) + 1.0 + 0.6 * m_aggr[i];
     }
@@ -94,11 +97,11 @@ private:
             const double step = std::min(dt, 5.0);
             m_t += step; dt -= step;
             for (int i = 0; i < kHeaters; ++i) {
-                if (m_auto[i] && i == 0) {
+                if (m_auto[i]) {
                     const double err = Target(i) - m_ring[i];
                     m_level[i] = (int)std::clamp(std::lround(err * 60.0 + 40.0), 0L, 255L);
                 }
-                const double eq = AirC() + kCPerWatt * Watts(i);
+                const double eq = BodyC(i) + kCPerWatt * Watts(i);
                 m_ring[i] += (eq - m_ring[i]) * (1.0 - std::exp(-step / kTauSec));
             }
         }
@@ -140,7 +143,7 @@ private:
                 d.push_back((uint8_t)m_level[idx]);
                 Put16(d, Watts(idx) * 100.0);
                 d.push_back((uint8_t)m_aggr[idx]);
-                if (idx == 0) Put32(d, m_ring[idx] * 1000.0);  // only the dew ring has a thermistor
+                Put32(d, m_ring[idx] * 1000.0);   // both straps have a thermistor
                 return true;
             }
             case Cmd::GetEnvironment: {

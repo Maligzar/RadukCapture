@@ -806,14 +806,16 @@ its USB id (15A2:A50F); `DewHeaterPort=COM7` under `[Rig]` in rig.ini pins a
 port. No other COM port is opened while looking for it. Close CPWI or any
 ASCOM driver that holds its port first.
 
-- **The strip** — the temperatures on one scale. Red is below the dew point, amber is within 2 °C above it, green is beyond. `DEW` marks the dew point, `AIR` the air, and `RING 1` / `RING 2` each strap's thermistor. A ring in the green is keeping its glass dry.
-- **HEATER 1 / HEATER 2** — the mode the controller reports, the watts it is putting into the strap, and a bar for its power. Under it, how far the ring is from the dew point, or what is wrong (`SHORTED`, nothing plugged in).
+- **What is on each port** — `DewHeater1Name` and `DewHeater2Name` under `[Rig]` in rig.ini, `RING` and `CAMERA` unless you set them (the dew ring on heater 1, the camera's strap on heater 2). The names label everything below, the temperature lines and the telemetry.
+- **The strip** — the temperatures on one scale. Red is below the dew point, amber is within 2 °C above it, green is beyond. `DEW` marks the dew point, `AIR` the air, and each strap's thermistor is marked by its name. A strap in the green is keeping its glass dry.
+- **HEATER 1 / HEATER 2** — the name, the mode the controller reports, the watts it is putting into the strap, and a bar for its power. Under it, how far that strap is from the dew point, or what is wrong (`SHORTED`, nothing plugged in).
+- **A strap you leave OFF still reports.** Its thermistor reads whether the heater is on or not, so the camera's strap can be there for its temperature alone. A heater you left off gets no advice; only every heater off with the air near the dew point does.
 - **OFF** — the heater at zero. It is sent as MANUAL at 0, because AUTO at its lowest still heats.
 - **MANUAL** — a fixed power, the POWER slider's value.
 - **AUTO** — the controller keeps the ring above the dew point by itself, as hard as the AUTO LEVEL slider says (1 gentle, 10 strongest). This is the one to use with a dew ring and its thermistor.
 - **POWER** and **AUTO LEVEL** sliders — send when you let go. Moving POWER puts that heater in MANUAL; moving AUTO LEVEL puts it in AUTO.
 - **12 V OUTPUT** — switches the controller's 12 V jack.
-- **On the temperature panels** — while the controller is connected, the Focus and temperature window, the Telemetry window's first scene and the preview's lower-right panel draw two more dotted lines on the TEMP lane: `RING` (the dew ring's thermistor) and `SCOPE` (the controller's own air sensor, at the telescope). When the weather source has nothing fresh, the controller's dew point and humidity fill the DEW and RH lines. Once a minute telemetry.db gets `dew_controller_air`, `dew_controller_dew_point` and `dew_ring_1`/`dew_ring_2` in its temperature table, and the humidity and each heater's watts and percent as samples.
+- **On the temperature panels** — while the controller is connected, the Focus and temperature window, the Telemetry window's first scene and the preview's lower-right panel draw more dotted lines on the TEMP lane: one for each strap's thermistor by its name (`RING`, `CAMERA`) and `SCOPE` (the controller's own air sensor, at the telescope). `CAMERA` is the outside of the camera, where its window would mist; the camera's own `CAM` reading is its sensor, inside, which runs warm. When the weather source has nothing fresh, the controller's dew point and humidity fill the DEW and RH lines. Once a minute telemetry.db gets `dew_controller_air`, `dew_controller_dew_point` and each strap's thermistor (`dew_heater_ring`, `dew_heater_camera`) in its temperature table, and the humidity and each heater's watts and percent as samples.
 - The **supply** line goes amber below 11.5 V and red below 11 V or on over current. The advice line under it says the one thing to do, if anything: raise POWER or AUTO LEVEL, press AUTO, check a strap, change the battery.
 
 Connecting never changes a setting. The controller runs on its own settings
@@ -3450,7 +3452,7 @@ instead, with no internet at all.
 | Camera | ZWO ASI678MC | USB3 |
 | Focuser | ZWO EAF | USB |
 | Mount | NexStar (8SE single-arm) | USB-serial, port auto-detected |
-| Dew heater | Celestron Smart DewHeater Controller 2x, dew ring on a heater port | USB-C (AUX over USB serial, 115200), found by USB id |
+| Dew heater | Celestron Smart DewHeater Controller 2x: the dew ring on heater 1, a camera strap on heater 2 | USB-C (AUX over USB serial, 115200), found by USB id |
 | Alignment | StarSense AutoAlign | — |
 
 **Plate scale:** 0.203 arcsec/pixel (206.265 × 2.0µm ÷ 2032mm)
@@ -4090,7 +4092,7 @@ hardware build and are listed here so a test result can be reproduced.
 | `RADUK_EMU_PEAK_DN` | 0 | Exposes the simulated disc to this peak level. 0 keeps the plain gain/exposure behaviour; ~200 gives a realistically exposed frame with headroom, which is what anything measuring a noise floor needs |
 | `RADUK_EMU_TARGET` | *active profile* | Which planet to render. Normally the emulator renders whatever profile is selected and follows every later switch; this pins one for bench work |
 | `RADUK_EMU_REMOVE_AFTER_S` | off | Simulates the camera being unplugged after N seconds |
-| `RADUK_EMU_DEW` | present | `absent`: no Smart DewHeater stand-in, to see the DEW tab looking for one. Otherwise a stand-in 2x with a dew ring and thermistor on heater 1 and nothing on heater 2 |
+| `RADUK_EMU_DEW` | present | `absent`: no Smart DewHeater stand-in, to see the DEW tab looking for one. Otherwise a stand-in 2x with a dew ring on heater 1 and a camera strap on heater 2, each with its thermistor |
 
 The emulated camera reports the real 3840x2160 sensor but will only **stream
 up to 1280x960**. Larger requests are clamped and logged, the way a real

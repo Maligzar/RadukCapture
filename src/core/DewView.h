@@ -34,7 +34,26 @@ inline std::string Deg(double c) {
     return b;
 }
 
+// What is plugged into each heater port, from rig.ini DewHeater1Name /
+// DewHeater2Name (2026-12-23: the owner has the dew ring and a camera
+// strap). Short, upper case: it labels the strip, the lanes and the log.
+struct Names {
+    std::string h[kHeaters] = { "RING", "CAMERA" };
+};
+inline std::string Lower(std::string s) {
+    for (char& c : s) if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+    return s;
+}
+// "dew_heater_ring": the telemetry sensor name for a port's thermistor.
+inline std::string SensorName(const std::string& name, int heater) {
+    std::string out = "dew_heater_";
+    for (char c : Lower(name)) out += (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ? c : '_';
+    if (out == "dew_heater_") out += std::to_string(heater + 1);
+    return out;
+}
+
 struct HeaterView {
+    std::string name;              // "RING", "CAMERA"
     bool present = false;          // the controller answered for it
     bool off = true;
     Mode mode = Mode::Manual;
@@ -49,7 +68,7 @@ struct HeaterView {
     std::string modeText;          // "OFF", "MANUAL 40 %", "AUTO 5", "SHORTED"
     std::string text;              // "ring 6.2 °C, 4.6 °C above the dew point"
     bool operator==(const HeaterView& o) const {
-        return present == o.present && off == o.off && mode == o.mode && percent == o.percent &&
+        return name == o.name && present == o.present && off == o.off && mode == o.mode && percent == o.percent &&
                aggression == o.aggression && std::lround(watts * 10) == std::lround(o.watts * 10) &&
                haveRing == o.haveRing && std::lround(ringC * 10) == std::lround(o.ringC * 10) &&
                tone == o.tone && modeText == o.modeText && text == o.text;
@@ -88,8 +107,9 @@ struct Picture {
     bool operator!=(const Picture& o) const { return !(*this == o); }
 };
 
-inline Picture Build(const Snapshot& s) {
+inline Picture Build(const Snapshot& s, const Names& names = Names()) {
     Picture p;
+    for (int i = 0; i < kHeaters; ++i) p.heater[i].name = names.h[i];
     p.connected = s.Connected();
     p.emulator = s.emulator;
     char b[160];
@@ -147,19 +167,22 @@ inline Picture Build(const Snapshot& s) {
             v.haveMargin = true;
             v.marginC = v.ringC - p.dewC;
             v.tone = v.marginC < 0 ? Tone::Bad : v.marginC < kNearDewC ? Tone::Caution : Tone::Good;
-            snprintf(b, sizeof b, "ring %s, %.1f \xC2\xB0" "C %s the dew point", Deg(v.ringC).c_str(),
+            snprintf(b, sizeof b, "%s %s, %.1f \xC2\xB0" "C %s the dew point", Lower(v.name).c_str(), Deg(v.ringC).c_str(),
                      std::fabs(v.marginC), v.marginC >= 0 ? "above" : "below");
             v.text = b;
-            if (v.marginC < worstMargin) { worstMargin = v.marginC; worst = i; }
+            // A heater left OFF is a choice (the camera's strap may only be
+            // there for its thermistor): its reading is shown, not nagged
+            // about. Every heater off near the dew point is said below.
+            if (!v.off && v.marginC < worstMargin) { worstMargin = v.marginC; worst = i; }
         } else if (v.haveRing) {
             v.tone = Tone::Dim;
-            v.text = "ring " + Deg(v.ringC);
+            v.text = Lower(v.name) + " " + Deg(v.ringC);
         } else if (h.watts < 0.05 && !v.off) {
             v.tone = Tone::Caution;
             v.text = "drawing no power: nothing plugged in?";
         } else {
             v.tone = Tone::Dim;
-            v.text = v.off ? "nothing plugged in, or off" : "no ring thermistor plugged in";
+            v.text = v.off ? "nothing plugged in, or off" : "no thermistor plugged in for it";
         }
         if (v.haveRing) { lo = any ? std::min(lo, v.ringC) : v.ringC; hi = any ? std::max(hi, v.ringC) : v.ringC; any = true; }
     }
@@ -191,7 +214,7 @@ inline Picture Build(const Snapshot& s) {
         say(Tone::Bad, "Over current: the controller has cut power. Unplug the straps and check each one.");
     for (int i = 0; i < kHeaters; ++i)
         if (p.heater[i].present && p.heater[i].mode == Mode::Shorted) {
-            snprintf(b, sizeof b, "Heater %d is shorted: unplug its strap and check the cable.", i + 1);
+            snprintf(b, sizeof b, "Heater %d (%s) is shorted: unplug its strap and check the cable.", i + 1, Lower(p.heater[i].name).c_str());
             say(Tone::Bad, b);
         }
     if (s.input.valid && s.input.volts < kBadVolts) {
@@ -201,18 +224,16 @@ inline Picture Build(const Snapshot& s) {
     }
     if (worst >= 0 && worstMargin < kNearDewC) {
         const HeaterView& v = p.heater[worst];
+        const std::string who = "Heater " + std::to_string(worst + 1) + " (" + Lower(v.name) + ")";
         if (v.mode == Mode::Auto && v.aggression < kMaxAggression)
-            snprintf(b, sizeof b, "Heater %d's ring is %.1f \xC2\xB0" "C from the dew point: raise AUTO above %d.",
-                     worst + 1, v.marginC, v.aggression);
+            snprintf(b, sizeof b, "%s is %.1f \xC2\xB0" "C from the dew point: raise AUTO above %d.",
+                     who.c_str(), v.marginC, v.aggression);
         else if (v.mode == Mode::Auto)
-            snprintf(b, sizeof b, "Heater %d is at AUTO %d and still %.1f \xC2\xB0" "C from the dew point: "
-                     "the strap is too weak for tonight, or loose on the tube.", worst + 1, v.aggression, v.marginC);
-        else if (v.off)
-            snprintf(b, sizeof b, "Heater %d is off and its ring is %.1f \xC2\xB0" "C from the dew point: "
-                     "press AUTO.", worst + 1, v.marginC);
+            snprintf(b, sizeof b, "%s is at AUTO %d and still %.1f \xC2\xB0" "C from the dew point: "
+                     "the strap is too weak for tonight, or loose.", who.c_str(), v.aggression, v.marginC);
         else
-            snprintf(b, sizeof b, "Heater %d's ring is %.1f \xC2\xB0" "C from the dew point: raise POWER "
-                     "above %d %%, or press AUTO.", worst + 1, v.marginC, v.percent);
+            snprintf(b, sizeof b, "%s is %.1f \xC2\xB0" "C from the dew point: raise POWER "
+                     "above %d %%, or press AUTO.", who.c_str(), v.marginC, v.percent);
         say(worstMargin < 0 ? Tone::Bad : Tone::Caution, b);
     }
     if (p.haveEnv && p.airC - p.dewC < kNearDewC) {
