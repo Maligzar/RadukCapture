@@ -39,6 +39,7 @@ namespace raduk::gui {
 
 // Phase 120: the panel tabs. Clear of ID_BTN_* and ID_TB_*.
 static constexpr int kTabFirstId = 3100;
+static constexpr int kTabCount = 5;   // CAMERA FOCUS MOUNT OUTPUT DEW (DEW 2026-12-23)
 
 ControlPanel::~ControlPanel() {
     if (m_panelHwnd) { DestroyWindow(m_panelHwnd); m_panelHwnd = nullptr; }
@@ -159,6 +160,15 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
             // 2026-12-23: the USB block, drawn.
             if (dis->hwndItem && dis->hwndItem == self->m_usbPanel) {
                 self->DrawUsbPanel(dis);
+                return TRUE;
+            }
+            // 2026-12-23: the DEW tab's block.
+            if (dis->hwndItem && dis->hwndItem == self->m_dewPanel) {
+                self->DrawDewPanel(dis);
+                return TRUE;
+            }
+            if (dis->hwndItem && dis->hwndItem == self->m_storagePanel) {
+                self->DrawStoragePanel(dis);
                 return TRUE;
             }
 
@@ -410,7 +420,10 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
             if (dis->CtlType == ODT_BUTTON) {
                 // Phase 132.3b: the face lives in FlatButton.h, shared
                 // with the GoTo window.
-                DrawFlatButton(dis, (int)dis->CtlID == kTabFirstId + self->m_tab);
+                // The open tab, and the DEW tab's mode each heater is in,
+                // carry the accent bar.
+                DrawFlatButton(dis, (int)dis->CtlID == kTabFirstId + self->m_tab ||
+                                    self->DewModeActive((int)dis->CtlID));
                 return TRUE;
             }
             break;
@@ -570,7 +583,7 @@ LRESULT CALLBACK ControlPanel::PanelWndProc(HWND hwnd, UINT msg,
         case WM_COMMAND:
             if (self) {
                 const int cid = LOWORD(wParam);
-                if (cid >= kTabFirstId && cid < kTabFirstId + 4) {
+                if (cid >= kTabFirstId && cid < kTabFirstId + kTabCount) {
                     PostMessageW(hwnd, WM_APP + 41, cid - kTabFirstId, 0);
                     return 0;
                 }
@@ -727,6 +740,7 @@ bool ControlPanel::Create(HWND mainHwnd,
         static const Tooltips::ById kTips[] = {
             {kTabFirstId + 0, "panel.tab_camera"}, {kTabFirstId + 1, "panel.tab_focus"},
             {kTabFirstId + 2, "panel.tab_mount"},  {kTabFirstId + 3, "panel.tab_output"},
+            {kTabFirstId + 4, "panel.tab_dew"},
             {ID_TB_RES_FULL, "tb.res_full"}, {ID_TB_RES_1920, "tb.res_1920"},
             {ID_TB_RES_1280, "tb.res_1280"}, {ID_TB_RES_640, "tb.res_640"},
             {ID_TB_RES_480, "tb.res_480"},
@@ -772,6 +786,15 @@ bool ControlPanel::Create(HWND mainHwnd,
             {ID_BTN_RECORD, "panel.record"},
             // Phase 197.0, drawn 2026-12-23: the USB block's tip.
             {ID_USB_PANEL, "panel.usb_telemetry"},
+            // 2026-12-23: the DEW tab.
+            {ID_DEW_PANEL, "panel.dew"},
+            {ID_DEW_MODE_FIRST + 0, "panel.dew_off"}, {ID_DEW_MODE_FIRST + 3, "panel.dew_off"},
+            {ID_DEW_MODE_FIRST + 1, "panel.dew_manual"}, {ID_DEW_MODE_FIRST + 4, "panel.dew_manual"},
+            {ID_DEW_MODE_FIRST + 2, "panel.dew_auto"}, {ID_DEW_MODE_FIRST + 5, "panel.dew_auto"},
+            {ID_DEW_POWER_1, "panel.dew_power"}, {ID_DEW_POWER_2, "panel.dew_power"},
+            {ID_DEW_AGGR_1, "panel.dew_auto_level"}, {ID_DEW_AGGR_2, "panel.dew_auto_level"},
+            {ID_DEW_12V, "panel.dew_12v"},
+            {ID_STORAGE_PANEL, "panel.storage"},
         };
         m_tips.Create(m_panelHwnd, GetPrivateProfileIntA("Rig", "Tooltips", 1,
                           raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
@@ -827,9 +850,18 @@ void ControlPanel::OnMainWindowMoved() { SnapToMainWindow(); }
 
 bool ControlPanel::ScrollToUsb() {
     ShowSection(Section::Usb);
-    if (!m_panelHwnd || !m_usbPanel) return false;
+    return ScrollToChild(m_usbPanel);
+}
+
+bool ControlPanel::ScrollToStorage() {
+    ShowSection(Section::Notes);
+    return ScrollToChild(m_storagePanel);
+}
+
+bool ControlPanel::ScrollToChild(HWND child) {
+    if (!m_panelHwnd || !child) return false;
     RECT r = {};
-    GetWindowRect(m_usbPanel, &r);
+    GetWindowRect(child, &r);
     MapWindowPoints(nullptr, m_panelHwnd, reinterpret_cast<POINT*>(&r), 2);
     SCROLLINFO si = {};
     si.cbSize = sizeof(si);
@@ -911,6 +943,7 @@ bool ControlPanel::HandleCommand(WPARAM wParam, LPARAM lParam) {
     int notifyCode = HIWORD(wParam);
 
     if (id == ID_COMBO_PROFILE && notifyCode == CBN_SELCHANGE) return true;
+    if (notifyCode == BN_CLICKED && HandleDewCommand(id)) return true;   // 2026-12-23
 
     if (id == ID_COMBO_CAPTURE_FORMAT && notifyCode == CBN_SELCHANGE) {
         {
@@ -1390,6 +1423,7 @@ bool ControlPanel::HandleScroll(WPARAM wParam, LPARAM lParam) {
     int action  = LOWORD(wParam);
     int pos     = (int)SendMessage(slider, TBM_GETPOS, 0, 0);
     wchar_t buf[32];
+    if (HandleDewScroll(slider, action)) return true;   // 2026-12-23
 
     // ── Phase 98: see it while you drag ────────────────────────
     //
@@ -1648,10 +1682,11 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
         }
     }
 
-    // Legacy text labels (keep for now — painted bars are primary display)
-    if (m_lblRecBuffer && bufferTotal > 0) {
+    // The memory buffer. 2026-12-23 (the owner): drawn in the storage
+    // picture under NOTES, not as a line under CAPTURE.
+    if (bufferTotal > 0) {
         uint64_t free = bufferUsed < bufferTotal ? bufferTotal - bufferUsed : 0;
-        swprintf(buf, 256, L"RAM: %llu/%llu slots  (%llu free)",
+        swprintf(buf, 256, L"%llu of %llu frame slots in use  (%llu free)",
                  bufferUsed, bufferTotal, free);
         // Phase 210.0: while it fills, how long until the safety stop.
         std::wstring line = buf;
@@ -1663,7 +1698,10 @@ void ControlPanel::UpdateCaptureStatus(bool recording, uint32_t framesRecorded,
         } else {
             m_cacheWatch.Reset();
         }
-        SetWindowTextW(m_lblRecBuffer, line.c_str());
+        if (line != m_ramText || bufferUsed != m_ramUsed || bufferTotal != m_ramTotal || recording != m_ramRecording) {
+            m_ramText = line; m_ramUsed = bufferUsed; m_ramTotal = bufferTotal; m_ramRecording = recording;
+            if (m_storagePanel) InvalidateRect(m_storagePanel, nullptr, FALSE);
+        }
     }
 
     if (m_lblDiskSpace) {
@@ -2259,6 +2297,12 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_lblADCStatus   = nullptr;
     m_btnAEAuto      = m_lblAEStatus     = nullptr;
     m_usbPanel = nullptr;
+    m_dewPanel = nullptr; m_dew12v = nullptr;   // 2026-12-23
+    for (int h = 0; h < raduk::core::dew::kHeaters; ++h) {
+        for (HWND& b : m_dewMode[h]) b = nullptr;
+        m_dewPower[h] = m_dewAggr[h] = m_dewPowerLbl[h] = m_dewAggrLbl[h] = nullptr;
+    }
+    m_storagePanel = nullptr;
     m_lblMountRA = m_lblMountDec = m_lblMountTrack = m_lblMountControl = nullptr;
     m_lblMountAz = m_lblMountAlt = m_lblMountHA = m_lblMountConnected = nullptr;
     m_btnTracking = m_btnPark = m_btnMountStop = nullptr;
@@ -2344,9 +2388,9 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
 
     // Phase 120: the tabs, and a row of the buttons ToolbarStrip drives.
     {
-        static const wchar_t* kTabs[4] = {L"CAMERA", L"FOCUS", L"MOUNT", L"OUTPUT"};
-        const int tw = (w - 3 * 2) / 4;
-        for (int i = 0; i < 4; i++)
+        static const wchar_t* kTabs[kTabCount] = {L"CAMERA", L"FOCUS", L"MOUNT", L"OUTPUT", L"DEW"};
+        const int tw = (w - (kTabCount - 1) * 2) / kTabCount;
+        for (int i = 0; i < kTabCount; i++)
             MakeButton(kTabs[i], x + i * (tw + 2), y, tw, BH + 6, kTabFirstId + i);
         y += BH + 6 + Theme::Space::SM;
     }
@@ -2909,15 +2953,9 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
     m_lblRecFrames = MakeValueLabel(L"", x, y, w, SH, ID_LBL_REC_FRAMES);
     TagControl(m_lblRecFrames, Section::Capture);
     y += SH + 2;
-    // Phase 99: the THIRD label of that family, and my own loose end.
-    // Phase 98 wired UpdateCaptureStatus and created two of the three
-    // labels it writes to, so its RAM line stayed a silent no-op under
-    // a null guard. During a capture the slots in hand against the
-    // slots there are is the number that says whether the write buffer
-    // is keeping up.
-    m_lblRecBuffer = MakeValueLabel(L"", x, y, w, SH, ID_LBL_REC_BUFFER);
-    TagControl(m_lblRecBuffer, Section::Capture);
-    y += SH + 3;
+    // Phase 99's RAM line (the frame slots in use against the slots there
+    // are) is drawn in the storage picture under NOTES since 2026-12-23.
+    y += 1;
     } // end Capture
 
     // ── STILL IMAGE (TIFF) ───────────────────────────────────────
@@ -2961,7 +2999,57 @@ void ControlPanel::RebuildControls(int clientW, bool fromResize) {
         (HMENU)(INT_PTR)ID_EDIT_NOTES, GetModuleHandle(nullptr), nullptr);
     TagControl(m_editNotes, Section::Notes);
     y += 72 + 4;
+    // 2026-12-23: the storage picture in the open space under NOTES.
+    y += 6;
+    m_storagePanel = CreateWindowExW(0, L"STATIC", L"",
+        WS_CHILD | WS_VISIBLE | SS_OWNERDRAW | SS_NOTIFY,
+        x, y, w, kStorageH, m_panelHwnd, (HMENU)(INT_PTR)ID_STORAGE_PANEL,
+        GetModuleHandle(nullptr), nullptr);
+    TagControl(m_storagePanel, Section::Notes);
+    y += kStorageH + 4;
     } // end Notes
+
+    // ── DEW (2026-12-23): the Smart DewHeater Controller 2x ─────────
+    secC("DEW HEATER", Section::Dew);
+    if (InTab(Section::Dew)) {
+        m_dewPanel = CreateWindowExW(0, L"STATIC", L"",
+            WS_CHILD | WS_VISIBLE | SS_OWNERDRAW | SS_NOTIFY,
+            x, y, w, kDewH, m_panelHwnd, (HMENU)(INT_PTR)ID_DEW_PANEL,
+            GetModuleHandle(nullptr), nullptr);
+        TagControl(m_dewPanel, Section::Dew);
+        y += kDewH + 6;
+        const int LW = 128;                       // the left column
+        static const wchar_t* kModes[3] = { L"OFF", L"MANUAL", L"AUTO" };
+        for (int h = 0; h < raduk::core::dew::kHeaters; ++h) {
+            wchar_t t[32];
+            swprintf(t, 32, L"%d  %hs", h + 1, m_dewHave && !m_dewPic.heater[h].name.empty()
+                                                   ? m_dewPic.heater[h].name.c_str() : (h ? "CAMERA" : "RING"));
+            TagControl(MakeLabel(t, x, y + (BH - SH) / 2, LW - 4, SH), Section::Dew);
+            const int bw = (w - LW - 4) / 3;
+            for (int m = 0; m < 3; ++m) {
+                m_dewMode[h][m] = MakeButton(kModes[m], x + LW + m * (bw + 2), y, bw, BH,
+                                             ID_DEW_MODE_FIRST + h * 3 + m);
+                TagControl(m_dewMode[h][m], Section::Dew);
+            }
+            y += BH + 3;
+            m_dewPowerLbl[h] = MakeLabel(L"POWER", x, y + (SL - SH) / 2, LW - 4, SH);
+            m_dewPower[h] = MakeSlider(x + LW, y, w - LW, SL, 0, 100, m_dewPowerPct[h], ID_DEW_POWER_1 + h);
+            SendMessage(m_dewPower[h], TBM_SETLINESIZE, 0, 5);
+            SendMessage(m_dewPower[h], TBM_SETPAGESIZE, 0, 10);
+            TagControls({ m_dewPowerLbl[h], m_dewPower[h] }, Section::Dew);
+            y += SL + 3;
+            m_dewAggrLbl[h] = MakeLabel(L"AUTO LEVEL", x, y + (SL - SH) / 2, LW - 4, SH);
+            m_dewAggr[h] = MakeSlider(x + LW, y, w - LW, SL, 1, raduk::core::dew::kMaxAggression,
+                                      m_dewAggrVal[h], ID_DEW_AGGR_1 + h);
+            SendMessage(m_dewAggr[h], TBM_SETPAGESIZE, 0, 1);
+            TagControls({ m_dewAggrLbl[h], m_dewAggr[h] }, Section::Dew);
+            y += SL + 8;
+        }
+        m_dew12v = MakeButton(L"12 V OUTPUT: OFF", x, y, w, BH, ID_DEW_12V);
+        TagControl(m_dew12v, Section::Dew);
+        y += BH + 4;
+        DewSyncControls();
+    } // end Dew
 
     // Tag sections
     TagControls({ m_lblFocusPos, m_lblFocusTemp, m_lblFocusState, m_lblFocusLast }, Section::EAF);
@@ -3093,8 +3181,8 @@ bool ControlPanel::PressByName(const std::string& name) {
 }
 
 bool ControlPanel::OpenTabByName(const std::string& name) {
-    static const char* kTabNames[4] = { "CAMERA", "FOCUS", "MOUNT", "OUTPUT" };
-    for (int i = 0; i < 4; ++i)
+    static const char* kTabNames[kTabCount] = { "CAMERA", "FOCUS", "MOUNT", "OUTPUT", "DEW" };
+    for (int i = 0; i < kTabCount; ++i)
         if (_stricmp(kTabNames[i], name.c_str()) == 0) { SetTab(i); return true; }
     return false;
 }
@@ -3353,6 +3441,427 @@ void ControlPanel::DrawUsbPanel(const DRAWITEMSTRUCT* dis) {
     DeleteObject(bmp);
     DeleteDC(dc);
     DeleteObject(fBody); DeleteObject(fBold); DeleteObject(fMono);
+}
+
+
+// ── 2026-12-23: the DEW tab ──────────────────────────────────────
+// The owner: "build a heater control panel into the tabs. It needs to
+// control this [the Celestron Smart DewHeater Controller 2x], which will
+// have a dew ring." The block is core/DewView.h's Picture: the link, the
+// air, then the temperatures on one strip -- red below the dew point,
+// amber just above it, green where a ring keeps the glass dry -- with the
+// air and each ring marked on it; each heater's power as a bar; the
+// supply and the 12 V jack; one line of advice. The buttons and sliders
+// under it only ask: main.cpp sends, the next poll redraws.
+namespace {
+COLORREF DewToneRgb(raduk::core::dew::Tone t) {
+    using T = raduk::core::dew::Tone;
+    return t == T::Bad ? Theme::Rgb::RED : t == T::Caution ? Theme::Rgb::AMBER
+         : t == T::Good ? Theme::Rgb::GREEN : Theme::Rgb::TEXT_DIM;
+}
+} // namespace
+
+void ControlPanel::SetDewPicture(const raduk::core::dew::Picture& p) {
+    if (m_dewHave && p == m_dewPic) return;   // most polls change nothing on screen
+    m_dewPic = p;
+    m_dewHave = true;
+    for (int h = 0; h < raduk::core::dew::kHeaters; ++h) {
+        const auto& v = p.heater[h];
+        if (!v.present) continue;
+        // The controller's own values become what MANUAL and AUTO send.
+        if (v.mode == raduk::core::dew::Mode::Manual && !v.off) m_dewPowerPct[h] = v.percent;
+        if (v.mode == raduk::core::dew::Mode::Auto && v.aggression >= 1) m_dewAggrVal[h] = v.aggression;
+    }
+    if (m_dewPanel) InvalidateRect(m_dewPanel, nullptr, FALSE);
+    DewSyncControls();
+}
+
+bool ControlPanel::DewModeActive(int id) const {
+    if (id < ID_DEW_MODE_FIRST || id > ID_DEW_MODE_LAST || !m_dewHave || !m_dewPic.connected) return false;
+    const int h = (id - ID_DEW_MODE_FIRST) / 3, m = (id - ID_DEW_MODE_FIRST) % 3;
+    const auto& v = m_dewPic.heater[h];
+    if (!v.present) return false;
+    using M = raduk::core::dew::Mode;
+    return m == 0 ? (v.mode == M::Manual && v.off)
+         : m == 1 ? (v.mode == M::Manual && !v.off)
+         :          v.mode == M::Auto;
+}
+
+void ControlPanel::DewSyncControls() {
+    const bool on = m_dewHave && m_dewPic.connected;
+    for (int h = 0; h < raduk::core::dew::kHeaters; ++h) {
+        const bool here = on && m_dewPic.heater[h].present;
+        for (HWND b : m_dewMode[h]) if (b) { EnableWindow(b, here); InvalidateRect(b, nullptr, FALSE); }
+        if (m_dewPower[h]) {
+            EnableWindow(m_dewPower[h], here);
+            if (m_draggingSlider != m_dewPower[h]) SendMessage(m_dewPower[h], TBM_SETPOS, TRUE, m_dewPowerPct[h]);
+        }
+        if (m_dewAggr[h]) {
+            EnableWindow(m_dewAggr[h], here);
+            if (m_draggingSlider != m_dewAggr[h]) SendMessage(m_dewAggr[h], TBM_SETPOS, TRUE, m_dewAggrVal[h]);
+        }
+        wchar_t t[32];
+        if (m_dewPowerLbl[h]) { swprintf(t, 32, L"POWER  %d %%", m_dewPowerPct[h]); SetWindowTextW(m_dewPowerLbl[h], t); }
+        if (m_dewAggrLbl[h]) { swprintf(t, 32, L"AUTO LEVEL  %d", m_dewAggrVal[h]); SetWindowTextW(m_dewAggrLbl[h], t); }
+    }
+    if (m_dew12v) {
+        EnableWindow(m_dew12v, on && m_dewPic.haveOut12);
+        SetWindowTextW(m_dew12v, m_dewPic.out12On ? L"12 V OUTPUT: ON  (press to turn off)"
+                                                  : L"12 V OUTPUT: OFF  (press to turn on)");
+    }
+}
+
+bool ControlPanel::HandleDewCommand(int id) {
+    using K = raduk::core::dew::Command::Kind;
+    if (id >= ID_DEW_MODE_FIRST && id <= ID_DEW_MODE_LAST) {
+        const int h = (id - ID_DEW_MODE_FIRST) / 3, m = (id - ID_DEW_MODE_FIRST) % 3;
+        if (m == 0) DewSend({ K::Off, h, 0 });
+        else if (m == 1) DewSend({ K::Manual, h, m_dewPowerPct[h] > 0 ? m_dewPowerPct[h] : 50 });
+        else DewSend({ K::Auto, h, m_dewAggrVal[h] });
+        return true;
+    }
+    if (id == ID_DEW_12V) {
+        DewSend({ K::Out12, 0, m_dewPic.out12On ? 0 : 1 });
+        return true;
+    }
+    return false;
+}
+
+// A slider sends once, when it is let go (or stepped by a key): a heater
+// is not a preview, and a drag would be a dozen AUX writes.
+bool ControlPanel::HandleDewScroll(HWND slider, int action) {
+    using K = raduk::core::dew::Command::Kind;
+    for (int h = 0; h < raduk::core::dew::kHeaters; ++h) {
+        const bool power = slider && slider == m_dewPower[h], aggr = slider && slider == m_dewAggr[h];
+        if (!power && !aggr) continue;
+        const int pos = (int)SendMessage(slider, TBM_GETPOS, 0, 0);
+        if (action == TB_THUMBTRACK) m_draggingSlider = slider;
+        else if (action == TB_ENDTRACK) m_draggingSlider = nullptr;
+        if (power) m_dewPowerPct[h] = pos; else m_dewAggrVal[h] = pos;
+        wchar_t t[32];
+        if (power && m_dewPowerLbl[h]) { swprintf(t, 32, L"POWER  %d %%", pos); SetWindowTextW(m_dewPowerLbl[h], t); }
+        if (aggr && m_dewAggrLbl[h]) { swprintf(t, 32, L"AUTO LEVEL  %d", pos); SetWindowTextW(m_dewAggrLbl[h], t); }
+        // TB_ENDTRACK follows every drag and every key step: one send.
+        if (action == TB_ENDTRACK) {
+            if (power) DewSend({ pos > 0 ? K::Manual : K::Off, h, pos });
+            else DewSend({ K::Auto, h, pos });
+        }
+        return true;
+    }
+    return false;
+}
+
+bool ControlPanel::PressDew(const std::string& what) {
+    if (_stricmp(what.c_str(), "12V") == 0) { HandleDewCommand(ID_DEW_12V); return true; }
+    int h = 0; char mode[16] = {}; int val = -1;
+    const int n = sscanf_s(what.c_str(), "%d %15s %d", &h, mode, (unsigned)sizeof mode, &val);
+    if (n < 2 || h < 1 || h > raduk::core::dew::kHeaters) return false;
+    --h;
+    if (_stricmp(mode, "OFF") == 0) { HandleDewCommand(ID_DEW_MODE_FIRST + h * 3); return true; }
+    if (_stricmp(mode, "MANUAL") == 0) {
+        if (n == 3) m_dewPowerPct[h] = std::clamp(val, 0, 100);
+        HandleDewCommand(ID_DEW_MODE_FIRST + h * 3 + 1);
+        return true;
+    }
+    if (_stricmp(mode, "AUTO") == 0) {
+        if (n == 3) m_dewAggrVal[h] = std::clamp(val, 1, raduk::core::dew::kMaxAggression);
+        HandleDewCommand(ID_DEW_MODE_FIRST + h * 3 + 2);
+        return true;
+    }
+    return false;
+}
+
+void ControlPanel::DrawDewPanel(const DRAWITEMSTRUCT* dis) {
+    namespace dew = raduk::core::dew;
+    const RECT rcAll = dis->rcItem;
+    const int W = rcAll.right - rcAll.left, H = rcAll.bottom - rcAll.top;
+    if (W <= 0 || H <= 0) return;
+    HDC dc = CreateCompatibleDC(dis->hDC);
+    HBITMAP bmp = CreateCompatibleBitmap(dis->hDC, W, H);
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    SetBkMode(dc, TRANSPARENT);
+    UsbFill(dc, 0, 0, W, H, Theme::Rgb::DEEP);
+
+    auto font = [](int px, bool bold, const wchar_t* face) {
+        return CreateFontW(-px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
+    };
+    HFONT fBody = font(15, false, Theme::FONT_LABEL);
+    HFONT fBold = font(15, true, Theme::FONT_LABEL);
+    HFONT fMono = font(10, true, Theme::FONT_DATA);
+    const UINT one = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
+    const int R = 18;
+    int y = 2;
+    const dew::Picture& p = m_dewPic;
+
+    // The link: a dot in its tone and where the controller is.
+    UsbFill(dc, 4, y + 5, 11, y + 12, m_dewHave ? DewToneRgb(p.linkTone) : Theme::Rgb::TEXT_DIM);
+    UsbText(dc, fBold, Theme::Rgb::TEXT, "SMART DEWHEATER 2x", 16, y, W - 2, y + R, one | DT_LEFT);
+    const int lw = UsbTextWidth(dc, fBold, "SMART DEWHEATER 2x") + 24;
+    UsbText(dc, fBody, m_dewHave ? DewToneRgb(p.linkTone) : Theme::Rgb::TEXT_DIM,
+            m_dewHave ? p.linkText : std::string("looking for the controller..."),
+            lw, y, W - 2, y + R, one | DT_LEFT);
+    y += R + 2;
+
+    auto advice = [&](int top) {
+        if (p.advice.empty()) return;
+        const COLORREF c = DewToneRgb(p.adviceTone);
+        UsbFill(dc, 4, top + 5, 11, top + 12, c);
+        UsbText(dc, fBody, c, p.advice, 16, top, W - 2, (std::min)(H - 2, top + 2 * R),
+                DT_WORDBREAK | DT_END_ELLIPSIS | DT_LEFT);
+    };
+
+    if (!m_dewHave || !p.connected) {
+        static const char* kHow[] = {
+            "Plug the controller's USB-C into this PC and power it from 12 V.",
+            "It is found by its USB id; set DewHeaterPort in rig.ini to pin a COM port.",
+            "Close CPWI or any ASCOM driver that holds its port.",
+            "Unplugged, it keeps heating on its own settings.",
+        };
+        for (const char* s : kHow) {
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, s, 16, y, W - 2, y + R, one | DT_LEFT);
+            y += R;
+        }
+        advice(y + 6);
+    } else {
+        // The air.
+        UsbText(dc, fBody, DewToneRgb(p.envTone), p.envText, 4, y, W - 2, y + R, one | DT_LEFT);
+        y += R + 2;
+
+        // The strip: numbers over the ring marks, the bar, the scale under it.
+        const int sx0 = 8, sx1 = W - 8, top = y + 12, bh = 16;
+        const double lo = p.stripLoC, hi = p.stripHiC;
+        auto X = [&](double c) { return sx0 + (int)std::lround((sx1 - sx0) * std::clamp((c - lo) / (hi - lo), 0.0, 1.0)); };
+        if (p.haveEnv) {
+            const int xd = X(p.dewC), xn = X(p.dewC + dew::kNearDewC);
+            UsbFill(dc, sx0, top, xd, top + bh, UsbMix(Theme::Rgb::DEEP, Theme::Rgb::RED, 0.45));
+            UsbFill(dc, xd, top, xn, top + bh, UsbMix(Theme::Rgb::DEEP, Theme::Rgb::AMBER, 0.40));
+            UsbFill(dc, xn, top, sx1, top + bh, UsbMix(Theme::Rgb::DEEP, Theme::Rgb::GREEN, 0.30));
+        } else {
+            UsbFill(dc, sx0, top, sx1, top + bh, Theme::Rgb::PANEL);
+        }
+        UsbFrame(dc, sx0, top, sx1, top + bh, Theme::Rgb::BORDER);
+        // The scale: a tick each degree, a number every 2 (5 on a wide strip).
+        const int step = (hi - lo) > 24 ? 5 : 2;
+        for (int c = (int)std::ceil(lo); c <= (int)std::floor(hi); ++c) {
+            const int xc = X(c);
+            const bool major = (c % step) == 0;
+            UsbFill(dc, xc, top + bh, xc + 1, top + bh + (major ? 4 : 2), Theme::Rgb::BORDER);
+            if (major) {
+                char t[8]; snprintf(t, sizeof t, "%d", c);
+                UsbText(dc, fMono, Theme::Rgb::TEXT_DIM, t, xc - 15, top + bh + 3, xc + 15, top + bh + 15, one | DT_CENTER);
+            }
+        }
+        if (p.haveEnv) {
+            const int xd = X(p.dewC), xa = X(p.airC);
+            UsbFill(dc, xd - 1, top - 3, xd + 1, top + bh + 3, Theme::Rgb::TEXT);   // the dew point
+            UsbText(dc, fMono, Theme::Rgb::TEXT, "DEW", xd - 30, top - 13, xd - 3, top - 1, one | DT_RIGHT);
+            UsbFill(dc, xa, top + 2, xa + 1, top + bh - 2, Theme::Rgb::TEXT_DIM);  // the air
+            // Its label goes on the side no ring mark is close to.
+            bool ringRight = false;
+            for (int h = 0; h < dew::kHeaters; ++h)
+                if (p.heater[h].present && p.heater[h].haveRing) {
+                    const int xr = X(p.heater[h].ringC);
+                    if (xr >= xa - 4 && xr <= xa + 36) ringRight = true;
+                }
+            if (ringRight && xa - 36 > sx0)
+                UsbText(dc, fMono, Theme::Rgb::TEXT_DIM, "AIR", xa - 36, top + 1, xa - 3, top + bh - 1, one | DT_RIGHT);
+            else
+                UsbText(dc, fMono, Theme::Rgb::TEXT_DIM, "AIR", xa + 3, top + 1, xa + 40, top + bh - 1, one | DT_LEFT);
+        }
+        for (int h = 0; h < dew::kHeaters; ++h) {
+            const auto& v = p.heater[h];
+            if (!v.present || !v.haveRing) continue;
+            const int xr = X(v.ringC);
+            const COLORREF base = v.haveMargin ? DewToneRgb(v.tone) : Theme::Rgb::ACCENT;
+            const COLORREF c = Theme::NV(base);
+            HPEN pen = CreatePen(PS_SOLID, 1, c);
+            HBRUSH br = CreateSolidBrush(c);
+            HGDIOBJ op = SelectObject(dc, pen), ob = SelectObject(dc, br);
+            POINT tri[3] = { { xr - 5, top - 1 }, { xr + 5, top - 1 }, { xr, top + 7 } };
+            Polygon(dc, tri, 3);
+            SelectObject(dc, ob); SelectObject(dc, op);
+            DeleteObject(br); DeleteObject(pen);
+            UsbFill(dc, xr, top + 6, xr + 1, top + bh, base);
+            UsbText(dc, fMono, base, v.name, xr + 7, top - 13, xr + 90, top - 1, one | DT_LEFT);
+        }
+        y = top + bh + 18;
+
+        // Each heater: its name and mode, the watts, a power bar, what it means.
+        for (int h = 0; h < dew::kHeaters; ++h) {
+            const auto& v = p.heater[h];
+            char t[64]; snprintf(t, sizeof t, "HEATER %d  %s", h + 1, v.name.c_str());
+            UsbText(dc, fBold, Theme::Rgb::TEXT, t, 4, y, 170, y + R, one | DT_LEFT);
+            const COLORREF mc = v.mode == dew::Mode::Shorted ? Theme::Rgb::RED
+                              : v.off ? Theme::Rgb::TEXT_DIM : Theme::Rgb::ACCENT;
+            UsbText(dc, fBold, mc, v.modeText, 170, y, W / 2 + 40, y + R, one | DT_LEFT);
+            if (v.present) {
+                snprintf(t, sizeof t, "%.1f W", v.watts);
+                UsbText(dc, fBody, Theme::Rgb::TEXT, t, W / 2, y, W - 4, y + R, one | DT_RIGHT);
+            }
+            y += R;
+            const int bx0 = 4, bx1 = W - 4, bb = 7;
+            UsbFill(dc, bx0, y, bx1, y + bb, Theme::Rgb::PANEL);
+            if (v.present && v.percent > 0)
+                UsbFill(dc, bx0, y, bx0 + (bx1 - bx0) * v.percent / 100, y + bb,
+                        v.mode == dew::Mode::Shorted ? Theme::Rgb::RED : Theme::Rgb::ACCENT);
+            UsbFrame(dc, bx0, y, bx1, y + bb, Theme::Rgb::BORDER);
+            y += bb + 2;
+            UsbText(dc, fBody, DewToneRgb(v.tone), v.text, 4, y, W - 2, y + R, one | DT_LEFT);
+            y += R + 4;
+        }
+
+        // The 12 V jack and the supply.
+        UsbText(dc, fBody, p.out12On ? Theme::Rgb::TEXT : Theme::Rgb::TEXT_DIM, p.out12Text, 4, y, W / 2, y + R, one | DT_LEFT);
+        UsbText(dc, fBody, DewToneRgb(p.supplyTone), p.supplyText, W / 2, y, W - 4, y + R, one | DT_RIGHT);
+        y += R + 2;
+        advice(y);
+    }
+
+    BitBlt(dis->hDC, rcAll.left, rcAll.top, W, H, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    DeleteObject(fBody); DeleteObject(fBold); DeleteObject(fMono);
+}
+
+// ── 2026-12-23: the storage picture under NOTES, drawn ─────────────
+// The owner: "a graphical view in this open space here of the storage
+// that is available". From core/StorageView.h: the capture drive as a
+// bar (used, then the CAPTURE plan laid on the free part, then free),
+// with ticks where 100 GB and 20 GB would be left; the recording time
+// the stream as it is now has left; the plan's size and whether it fits;
+// then the other fixed drives, smaller.
+void ControlPanel::DrawStoragePanel(const DRAWITEMSTRUCT* dis) {
+    namespace st = raduk::core::storage;
+    const RECT rcAll = dis->rcItem;
+    const int W = rcAll.right - rcAll.left, H = rcAll.bottom - rcAll.top;
+    if (W <= 0 || H <= 0) return;
+    HDC dc = CreateCompatibleDC(dis->hDC);
+    HBITMAP bmp = CreateCompatibleBitmap(dis->hDC, W, H);
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    SetBkMode(dc, TRANSPARENT);
+    UsbFill(dc, 0, 0, W, H, Theme::Rgb::DEEP);
+    auto font = [](int px, bool bold, const wchar_t* face) {
+        return CreateFontW(-px, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                           OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
+    };
+    HFONT fBody = font(15, false, Theme::FONT_LABEL);
+    HFONT fBold = font(15, true, Theme::FONT_LABEL);
+    HFONT fBig  = font(26, true, Theme::FONT_LABEL);
+    HFONT fHead = font(12, true, Theme::FONT_LABEL);
+    const UINT one = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS;
+    auto toneRgb = [](st::Tone t) {
+        return t == st::Tone::Bad ? Theme::Rgb::RED : t == st::Tone::Caution ? Theme::Rgb::AMBER
+             : t == st::Tone::Dim ? Theme::Rgb::TEXT_DIM : Theme::Rgb::GREEN;
+    };
+    int y = 2;
+    UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "STORAGE", 4, y, W - 2, y + 14, one | DT_LEFT);
+    y += 18;
+    if (!m_storageHave) {
+        UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, "Reading the drives...", 4, y, W - 2, y + 18, one | DT_LEFT);
+    } else {
+        const st::Picture& p = m_storagePic;
+        if (p.haveCapture) {
+            // The capture drive: a drum, its letter large, what is free.
+            UsbGlyph(dc, raduk::core::usb::Role::Storage, 4, y + 8, Theme::Rgb::ACCENT);
+            const std::string letter = std::string(1, p.cap.letter) + ":";
+            UsbText(dc, fBig, Theme::Rgb::TEXT, letter, 24, y, 70, y + 30, one | DT_LEFT);
+            UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "CAPTURE DRIVE", 66, y + 2, W / 2, y + 16, one | DT_LEFT);
+            UsbText(dc, fBold, toneRgb(p.cap.tone), p.cap.freeText, W / 2, y, W - 4, y + 16, one | DT_RIGHT);
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, p.cap.totalText, W / 2, y + 15, W - 4, y + 31, one | DT_RIGHT);
+            y += 34;
+            // The bar: used, the plan, free.
+            const int bx0 = 4, bx1 = W - 4, bh = 22;
+            auto X = [&](double f) { return bx0 + (int)std::lround((bx1 - bx0) * (std::max)(0.0, (std::min)(1.0, f))); };
+            UsbFill(dc, bx0, y, bx1, y + bh, Theme::Rgb::PANEL);
+            const int xu = X(p.cap.usedFrac);
+            UsbFill(dc, bx0, y, xu, y + bh, UsbMix(Theme::Rgb::PANEL, Theme::Rgb::TEXT_DIM, 0.55));
+            if (p.havePlan) {
+                const COLORREF pc = toneRgb(p.planTone);
+                const int xp = X(p.cap.usedFrac + p.planFrac);
+                UsbFill(dc, xu, y + 3, (std::max)(xp, xu + 2), y + bh - 3, pc);
+                if (!p.planFits) UsbFill(dc, bx1 - 3, y - 3, bx1, y + bh + 3, Theme::Rgb::RED);   // past the end
+            }
+            // Where 100 GB and 20 GB would be left.
+            UsbFrame(dc, bx0, y, bx1, y + bh, Theme::Rgb::BORDER);
+            if (p.cap.totalBytes > 0) {
+                const double t = p.cap.totalBytes;
+                if (t > st::kCautionFreeBytes) { const int x = X(1.0 - st::kCautionFreeBytes / t); UsbFill(dc, x, y - 3, x + 1, y + bh + 3, Theme::Rgb::AMBER); }
+                if (t > st::kBadFreeBytes)     { const int x = X(1.0 - st::kBadFreeBytes / t);     UsbFill(dc, x, y - 3, x + 1, y + bh + 3, Theme::Rgb::RED); }
+            }
+            y += bh + 4;
+            // The key.
+            int kx = 4;
+            auto key = [&](COLORREF c, const char* t) {
+                UsbFill(dc, kx, y + 4, kx + 10, y + 12, c);
+                const int tw = UsbTextWidth(dc, fBody, t);
+                UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, t, kx + 14, y, kx + 14 + tw + 2, y + 16, one | DT_LEFT);
+                kx += 14 + tw + 14;
+            };
+            char usedT[32]; snprintf(usedT, sizeof(usedT), "used %.0f%%", p.cap.usedFrac * 100.0);
+            key(UsbMix(Theme::Rgb::PANEL, Theme::Rgb::TEXT_DIM, 0.55), usedT);
+            if (p.havePlan) key(toneRgb(p.planTone), "this plan");
+            key(Theme::Rgb::PANEL, "free");
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, "| 100 GB  | 20 GB left", kx, y, W - 4, y + 16, one | DT_LEFT);
+            y += 20;
+            UsbText(dc, fBody, Theme::Rgb::TEXT, p.rateText, 4, y, W - 4, y + 18, one | DT_LEFT);
+            y += 18;
+            UsbText(dc, fBody, toneRgb(p.planTone), p.planText, 4, y, W - 4, y + 18, one | DT_LEFT);
+            y += 24;
+        } else {
+            UsbText(dc, fBody, Theme::Rgb::AMBER, p.noCapture, 4, y, W - 4, y + 18, one | DT_LEFT);
+            y += 24;
+        }
+        // The memory buffer: frames held in RAM on their way to the drive,
+        // with the safety stop marked.
+        if (m_ramTotal > 0 && y + 44 < H) {
+            const double f = (double)m_ramUsed / (double)m_ramTotal;
+            const double stopF = (m_cacheStopPct > 0 && m_cacheStopPct < 100) ? m_cacheStopPct / 100.0 : 0.0;
+            UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "MEMORY BUFFER", 4, y, W / 2, y + 14, one | DT_LEFT);
+            char pctT[48];
+            snprintf(pctT, sizeof(pctT), "%.0f%% full%s", f * 100.0, m_ramRecording ? "" : "  (not recording)");
+            const COLORREF rc = f > 0.8 ? Theme::Rgb::RED : f > 0.5 ? Theme::Rgb::AMBER
+                              : m_ramRecording ? Theme::Rgb::GREEN : Theme::Rgb::TEXT_DIM;
+            UsbText(dc, fBold, rc, pctT, W / 2, y - 1, W - 4, y + 15, one | DT_RIGHT);
+            y += 17;
+            const int bx0 = 4, bx1 = W - 4, bh = 12;
+            UsbFill(dc, bx0, y, bx1, y + bh, Theme::Rgb::PANEL);
+            UsbFill(dc, bx0, y, bx0 + (int)std::lround((bx1 - bx0) * (std::min)(1.0, f)), y + bh, rc);
+            UsbFrame(dc, bx0, y, bx1, y + bh, Theme::Rgb::BORDER);
+            if (stopF > 0) {
+                const int xs = bx0 + (int)std::lround((bx1 - bx0) * stopF);
+                UsbFill(dc, xs - 1, y - 3, xs + 1, y + bh + 3, Theme::Rgb::RED);
+            }
+            y += bh + 3;
+            std::string ramLine = raduk::core::ToUtf8(m_ramText);
+            if (stopF > 0) ramLine += "   | safety stop at " + std::to_string(m_cacheStopPct) + "%";
+            UsbText(dc, fBody, Theme::Rgb::TEXT_DIM, ramLine, 4, y, W - 4, y + 17, one | DT_LEFT);
+            y += 22;
+        }
+        if (!p.others.empty() && y + 20 < H) {
+            UsbText(dc, fHead, Theme::Rgb::TEXT_DIM, "OTHER DRIVES", 4, y, W - 2, y + 14, one | DT_LEFT);
+            y += 16;
+            for (const auto& r : p.others) {
+                if (y + 18 > H) break;
+                const std::string l = std::string(1, r.letter) + ":";
+                UsbText(dc, fBold, Theme::Rgb::TEXT, l, 4, y, 28, y + 18, one | DT_LEFT);
+                const int bx0 = 30, bx1 = W - 150;
+                UsbFill(dc, bx0, y + 6, bx1, y + 12, Theme::Rgb::PANEL);
+                UsbFill(dc, bx0, y + 6, bx0 + (int)std::lround((bx1 - bx0) * r.usedFrac), y + 12,
+                        r.tone == st::Tone::Good ? UsbMix(Theme::Rgb::PANEL, Theme::Rgb::TEXT_DIM, 0.55) : toneRgb(r.tone));
+                UsbFrame(dc, bx0, y + 6, bx1, y + 12, Theme::Rgb::BORDER);
+                UsbText(dc, fBody, toneRgb(r.tone) == Theme::Rgb::GREEN ? Theme::Rgb::TEXT_DIM : toneRgb(r.tone),
+                        r.freeText + " " + r.totalText, bx1 + 6, y, W - 4, y + 18, one | DT_RIGHT);
+                y += 19;
+            }
+        }
+    }
+    BitBlt(dis->hDC, rcAll.left, rcAll.top, W, H, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    DeleteObject(fBody); DeleteObject(fBold); DeleteObject(fBig); DeleteObject(fHead);
 }
 
 } // namespace raduk::gui

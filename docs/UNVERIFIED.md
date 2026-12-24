@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-85 constants across 57 checklist items.
+86 constants across 58 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -377,3 +377,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `struct CalSlackTakeUp {` |  | `src/core/AltCatchup.h` | the take-up engages the altitude gears at the scope near the meridian |
+
+## Item 173: The DEW tab drives the Smart DewHeater Controller 2x
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `kStart` | `0x3B` | `src/core/DewHeaterAux.h` | the owner's own 2x answers on these addresses and commands, and obeys OFF, MANUAL, AUTO and 12 V |

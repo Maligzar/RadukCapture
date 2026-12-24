@@ -1,0 +1,35 @@
+# 2026-12-23: the DEW tab (the owner: "build a heater control panel into
+# the tabs. It needs to control this [the Celestron Smart DewHeater
+# Controller 2x], which will have a dew ring"). The emulator's stand-in 2x
+# has a dew ring on heater 1 and a camera strap on heater 2, each with a
+# thermistor; the camera strap reports while its heater is off.
+# Each press goes out over the stand-in's AUX link and the next poll shows
+# what the controller did.
+name    DEW panel: the Smart DewHeater 2x
+timeout 150
+
+expect 30  [DEW] connected: Smart DewHeater 2x on EMU, firmware 1.1.1270
+tab    DEW
+wait   3
+press  SHOW DEW
+expect 10  emulator stand-in; air 4.0
+press  SHOW DEW
+expect 10  heater 2 OFF, camera
+shot   dew-off
+press  DEW 1 MANUAL 60
+expect 10  [DEW] heater 1 MANUAL 60 %: done
+wait   3
+press  SHOW DEW
+expect 10  heater 1 MANUAL 60 %
+press  DEW 1 AUTO 6
+expect 10  [DEW] heater 1 AUTO 6: done
+press  DEW 12V
+expect 10  [DEW] 12 V output ON: done
+wait   4
+press  SHOW DEW
+expect 10  heater 1 AUTO 6, ring
+expect 5   F, CAMERA 
+shot   dew-auto
+press  DEW 1 OFF
+expect 10  [DEW] heater 1 OFF: done
+absent 3   no acknowledgement
