@@ -1411,7 +1411,7 @@ pass checked each one against `master` (`8d21864`) and changed 25 of them,
 mostly items tagged new that are already built, planned or decided (11, 12, 15
 and 8, for example).
 
-**Counts:** 14 covered, 29 partial, 20 new candidates; 18 limited by this rig.
+**Counts:** 14 covered, 30 partial, 19 new candidates; 18 limited by this rig (RC2 partial since 219.0).
 
 ### The reference rig, and how its limits are recorded
 
@@ -1436,7 +1436,7 @@ same rows feed the wiki page Hardware Compatibility.
 |---|---|---|---|---|
 | 1 | Real-sky validation of planet lock, CHASE, LOCATE and autofocus | Partial | 208 (clear-night items 145, 146), 176, 211, 218, 198.5 (item 108), items 79 to 82. The code is on `master`; the sky checks are owed | Partly (AZ): some of the 2026-12-17 failures are mechanical; see 2 and 3 |
 | 2 | Azimuth lag during calibration, and a refused ALIGN shown on screen | New: **RC1** | Seen on 2026-12-17 ([results](Sky-Night-2026-12-17-results.md): "azimuth lags its motor"); 218 handles the altitude axis only | Yes (AZ): azimuth drag in the 8SE's gear train |
-| 3 | Altitude anti-windup and gear preload | New: **RC2** | Builds on 218.0 (altitude catch-up) and `LockAltSlackTakeUpAs`. Phase 208's plan names anti-windup in the guide law as a separate item, which had no row until now | Yes (AZ): altitude gear slack. Preload is a mechanical fix, not code |
+| 3 | Altitude anti-windup and gear preload | Partial: **RC2**, software half built as **219.0** (2026-12-24) | Builds on 218.0 (altitude catch-up and the calibration preload) and `LockAltSlackTakeUpAs`. 219.0 gives a centring left centred the fast band LOCKED has, the gear train's windup brake (`AltFastBandOn`; the 2026-12-19 20:15 runaway); clear-night item 175. Preload is the owner's, at the mount | Yes (AZ): altitude gear slack. Preload is a mechanical fix, not code |
 | 4 | Hardware recovery hardening: camera, mount, EAF | Partial | 46 (`[HW]`), `ICamera::Reconnect` (3.3.25), 157.0e (EAF reopen), #354 (a lost NexStar link locks moves), 157's fault table. Left: the mount gets no automatic reconnect | Partly (EAF): no position across a power loss |
 | 5 | A reproducible session record: settings, target, pointing, quality, focus, processing | Partial | 48 (observation record), 143, 196 (`telemetry.db`), 203 (SER records), 185.1b and 188.1b (detail and seeing in the record). Processing settings follow 183 | No |
 | 6 | A formal release gate tied to the clear-night list | Covered | 180 (the feature table by evidence, `sky_confirmations.jsonl`), 155.4, each milestone's acceptance, [Release-3.4-Readiness](Release-3.4-Readiness.md), `tools/sky_proof.ps1` | No |
@@ -1805,7 +1805,8 @@ evidence ahead of new features:
    items 145 and 146). **208.2 built 2026-12-23**: a planet found at the edge
    with no lock calibration this session is centred by two probe moves
    (emulator scenario `locate-edge`, clear-night item 174). The alt axis's own
-   brake (anti-windup) stays a separate item.
+   brake (anti-windup) is **219.0, built 2026-12-24**: the fast band once
+   centred (RC2, clear-night item 175).
 
 **Merged 2026-12-13, after the order was proposed.** None of these changes
 the order above; the four marked as sky work add to item 3 or wait on it.
