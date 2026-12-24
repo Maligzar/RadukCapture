@@ -1677,16 +1677,16 @@ both were brought up to date with `master` and queued rather than closed.
 
 | PR | What it is | State | Resolution |
 |---|---|---|---|
-| [#269](https://github.com/Maligzar/RadukCapture/pull/269) | The sky map zooms on the picked object; `tests/ui-tour.bat` | Draft, CI running | Merge first (3.3.122) |
-| [#142](https://github.com/Maligzar/RadukCapture/pull/142) | 132.10c: the dashboard's panels follow the roles and night vision (opened 2026-11-12) | Draft, revived 2026-11-29: `master` merged in, one style conflict resolved, version and Help row added | Merge second (3.3.123). Its 6.27% to 0.29% figure was measured on the 2026-11-12 page |
-| [#162](https://github.com/Maligzar/RadukCapture/pull/162) | 161.4a and 161.5b: the fine pass refitted, with an error bar (opened 2026-11-14) | Draft, revived 2026-11-29: `master` merged in, the fine pass keeps 155.4b's records | Merge third (3.3.124), on a green `autofocus_saturn` |
+| [#269](https://github.com/RadukIRL/RadukCapture/pull/269) | The sky map zooms on the picked object; `tests/ui-tour.bat` | Draft, CI running | Merge first (3.3.122) |
+| [#142](https://github.com/RadukIRL/RadukCapture/pull/142) | 132.10c: the dashboard's panels follow the roles and night vision (opened 2026-11-12) | Draft, revived 2026-11-29: `master` merged in, one style conflict resolved, version and Help row added | Merge second (3.3.123). Its 6.27% to 0.29% figure was measured on the 2026-11-12 page |
+| [#162](https://github.com/RadukIRL/RadukCapture/pull/162) | 161.4a and 161.5b: the fine pass refitted, with an error bar (opened 2026-11-14) | Draft, revived 2026-11-29: `master` merged in, the fine pass keeps 155.4b's records | Merge third (3.3.124), on a green `autofocus_saturn` |
 
 Earlier, checked against `master` at `2fb9c5e` on 2026-11-11:
 Checked against `master` at `efa41ff` on 2026-11-15.
 
 | PR | What it is | State |
 |---|---|---|
-| [#162](https://github.com/Maligzar/RadukCapture/pull/162) | Phase 161.4a and 161.5b: the fine pass refitted, its region from focus, `AutofocusChannel=green` (3.3.15) | Draft; CI green on 161.4a's final commit, running on 161.5b |
+| [#162](https://github.com/RadukIRL/RadukCapture/pull/162) | Phase 161.4a and 161.5b: the fine pass refitted, its region from focus, `AutofocusChannel=green` (3.3.15) | Draft; CI green on 161.4a's final commit, running on 161.5b |
 
 Merged since the last check (2026-11-13 to 2026-11-14): #157 (153.0, AppCore and the headless harness), #158 (153.1, `AutofocusController`), #159 (153.2, `RecordingController`), #161 (153.3, `AutorunController`), #160 (phase 161's plan, 161.0a to 161.3, and AE between autofocus's stages). The table this replaces, of 2026-11-11 (#129 to #131, #91, #95), was all resolved that week.
 
@@ -1694,7 +1694,7 @@ Checked against `master` at `efa41ff` on 2026-11-15 (#162 has since been revived
 
 | PR | What it is | State |
 |---|---|---|
-| [#162](https://github.com/Maligzar/RadukCapture/pull/162) | Phase 161.4a and 161.5b: the fine pass refitted, its region from focus, `AutofocusChannel=green` (3.3.15) | Draft; CI green on 161.4a's final commit, running on 161.5b |
+| [#162](https://github.com/RadukIRL/RadukCapture/pull/162) | Phase 161.4a and 161.5b: the fine pass refitted, its region from focus, `AutofocusChannel=green` (3.3.15) | Draft; CI green on 161.4a's final commit, running on 161.5b |
 
 Merged since the last check (2026-11-13 to 2026-11-14): #157 (153.0, AppCore and the headless harness), #158 (153.1, `AutofocusController`), #159 (153.2, `RecordingController`), #161 (153.3, `AutorunController`), #160 (phase 161's plan, 161.0a to 161.3, and AE between autofocus's stages). The table this replaces, of 2026-11-11 (#129 to #131, #91, #95), was all resolved that week.
 
@@ -1825,45 +1825,45 @@ the order above; the four marked as sky work add to item 3 or wait on it.
 
 | PR | What it is |
 |---|---|
-| [#349](https://github.com/Maligzar/RadukCapture/pull/349) | A gallery of images captured with RadukCapture |
-| [#350](https://github.com/Maligzar/RadukCapture/pull/350) | The Focus and temperature window: larger text that follows the window |
-| [#351](https://github.com/Maligzar/RadukCapture/pull/351) | Phase 203 (A.0, A.1): each SER keeps its record in `telemetry.db` after the file is deleted; `tools/ser_record.py`. The app-side hook waits for #356. Not yet sky tested |
-| [#355](https://github.com/Maligzar/RadukCapture/pull/355) | Phase 203.3: every SER on a drive recorded, golden SERs found and reviewed, and archived with a checked sha256 (`--archive S:\GoldenArchive`). Nothing deletes. Not yet sky tested |
-| [#352](https://github.com/Maligzar/RadukCapture/pull/352) | Dash cleanup (C.0, C.1): the made-up readouts removed, the rest wired to the app's telemetry. Not yet sky tested |
-| [#353](https://github.com/Maligzar/RadukCapture/pull/353) | The `autofocus_saturn` test runs its 22 focus runs at once, about as long as its longest run (86 s against 16 min 31 s on a Linux bench at the Windows motor pace). Test-only |
-| [#354](https://github.com/Maligzar/RadukCapture/pull/354) | Mount safety, debt S3 to S5: satellite passes obey the Sun guard, solar sessions end, a lost NexStar link locks moves. Clear-night items 99 to 101 |
+| [#349](https://github.com/RadukIRL/RadukCapture/pull/349) | A gallery of images captured with RadukCapture |
+| [#350](https://github.com/RadukIRL/RadukCapture/pull/350) | The Focus and temperature window: larger text that follows the window |
+| [#351](https://github.com/RadukIRL/RadukCapture/pull/351) | Phase 203 (A.0, A.1): each SER keeps its record in `telemetry.db` after the file is deleted; `tools/ser_record.py`. The app-side hook waits for #356. Not yet sky tested |
+| [#355](https://github.com/RadukIRL/RadukCapture/pull/355) | Phase 203.3: every SER on a drive recorded, golden SERs found and reviewed, and archived with a checked sha256 (`--archive S:\GoldenArchive`). Nothing deletes. Not yet sky tested |
+| [#352](https://github.com/RadukIRL/RadukCapture/pull/352) | Dash cleanup (C.0, C.1): the made-up readouts removed, the rest wired to the app's telemetry. Not yet sky tested |
+| [#353](https://github.com/RadukIRL/RadukCapture/pull/353) | The `autofocus_saturn` test runs its 22 focus runs at once, about as long as its longest run (86 s against 16 min 31 s on a Linux bench at the Windows motor pace). Test-only |
+| [#354](https://github.com/RadukIRL/RadukCapture/pull/354) | Mount safety, debt S3 to S5: satellite passes obey the Sun guard, solar sessions end, a lost NexStar link locks moves. Clear-night items 99 to 101 |
 
 **Merged 2026-12-13 and 14, later the same day.** None of these changes
 the order above either.
 
 | PR | What it is |
 |---|---|
-| [#357](https://github.com/Maligzar/RadukCapture/pull/357) | Phase 174.6: every autofocus run kept, fitted and shown in `Shift+T`, and a poor run kept out of the temperature model. Clear-night item 102 |
-| [#359](https://github.com/Maligzar/RadukCapture/pull/359) | Phase 162h: the Moon map turns yellow where you focused and green where you recorded; every Moon recording's sidecar says where on the Moon it was; REBUILD remakes a map from them. Clear-night item 103 |
-| [#360](https://github.com/Maligzar/RadukCapture/pull/360) | Autofocus review fixes: one derived figure of 4.06 um a step, a fine pass of four batches with a confident asymmetric fit, the error in three parts, a Monte Carlo harness (`af_monte_carlo`), and the wiki's Autofocus page rewritten as the maths for collaborators. Bench only |
-| [#356](https://github.com/Maligzar/RadukCapture/pull/356) | Writers and shutdown survive close, crash and STOP mid-write (item 1 of the 2026-12-10 slate), with recovery at the next launch. Clear-night item 104, indoors |
-| [#361](https://github.com/Maligzar/RadukCapture/pull/361) | Phase 203.4: a best-frames clip of each SER (its 200 sharpest frames, cropped and stackable), kept when the SER goes; a SER is safe to delete only once its clip is on disk |
-| [#365](https://github.com/Maligzar/RadukCapture/pull/365) | Phase 203.1: every SER run writes its record to `telemetry.db` when it ends, and so does a run finished at launch |
-| [#366](https://github.com/Maligzar/RadukCapture/pull/366) | Phase 203.5: the safe-to-delete guard in the app, and a re-checked delete to the Recycle Bin. No screen yet |
+| [#357](https://github.com/RadukIRL/RadukCapture/pull/357) | Phase 174.6: every autofocus run kept, fitted and shown in `Shift+T`, and a poor run kept out of the temperature model. Clear-night item 102 |
+| [#359](https://github.com/RadukIRL/RadukCapture/pull/359) | Phase 162h: the Moon map turns yellow where you focused and green where you recorded; every Moon recording's sidecar says where on the Moon it was; REBUILD remakes a map from them. Clear-night item 103 |
+| [#360](https://github.com/RadukIRL/RadukCapture/pull/360) | Autofocus review fixes: one derived figure of 4.06 um a step, a fine pass of four batches with a confident asymmetric fit, the error in three parts, a Monte Carlo harness (`af_monte_carlo`), and the wiki's Autofocus page rewritten as the maths for collaborators. Bench only |
+| [#356](https://github.com/RadukIRL/RadukCapture/pull/356) | Writers and shutdown survive close, crash and STOP mid-write (item 1 of the 2026-12-10 slate), with recovery at the next launch. Clear-night item 104, indoors |
+| [#361](https://github.com/RadukIRL/RadukCapture/pull/361) | Phase 203.4: a best-frames clip of each SER (its 200 sharpest frames, cropped and stackable), kept when the SER goes; a SER is safe to delete only once its clip is on disk |
+| [#365](https://github.com/RadukIRL/RadukCapture/pull/365) | Phase 203.1: every SER run writes its record to `telemetry.db` when it ends, and so does a run finished at launch |
+| [#366](https://github.com/RadukIRL/RadukCapture/pull/366) | Phase 203.5: the safe-to-delete guard in the app, and a re-checked delete to the Recycle Bin. No screen yet |
 
 **Open or in progress, checked 2026-12-15 at 22:10 UTC.** The four
 listed on 2026-12-14 are all merged; none needed further work:
 
-- **[#367](https://github.com/Maligzar/RadukCapture/pull/367), phase
+- **[#367](https://github.com/RadukIRL/RadukCapture/pull/367), phase
   203.6: the SER delete screen (TOOLS, DELETE SERS).** Merged 2026-12-14
   at `80368be`. It lists only the SERs the 203.5 guard clears, re-checks
   each one, and deletes only to the Recycle Bin.
-- **[#362](https://github.com/Maligzar/RadukCapture/pull/362), autofocus at
+- **[#362](https://github.com/RadukIRL/RadukCapture/pull/362), autofocus at
   real frame rates, no frame scored twice, a calibrated 68% and 95% error
   bar.** Merged 2026-12-14 at `1939802`.
-- **[#363](https://github.com/Maligzar/RadukCapture/pull/363), phase
+- **[#363](https://github.com/RadukIRL/RadukCapture/pull/363), phase
   174.7: the last autofocus run, focus and temperatures at the top left of
   the main view.** Merged 2026-12-14 at `432e3ae`, as clear-night item
   105 (not 104).
 - **The focal length measured from Jupiter's disc.** Merged as
-  [#369](https://github.com/Maligzar/RadukCapture/pull/369), clear-night
+  [#369](https://github.com/RadukIRL/RadukCapture/pull/369), clear-night
   item 107.
-- **[#333](https://github.com/Maligzar/RadukCapture/pull/333), the
+- **[#333](https://github.com/RadukIRL/RadukCapture/pull/333), the
   sharper preview feed.** Merged 2026-12-12 at `ef9b218`.
 
 **Versioning, from 2026-11-12 (the owner's rule), changed 2026-12-05

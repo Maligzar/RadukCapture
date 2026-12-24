@@ -75,7 +75,7 @@ plate solve on a star field is the way to measure it (see
 ## What this rig limits
 
 The 2026-12-23 platform review was aligned with the roadmap
-([the mapping](https://github.com/Maligzar/RadukCapture/blob/master/docs/ROADMAP-Next.md#platform-review-2026-12-23)), and every item got a column saying whether the
+([the mapping](https://github.com/RadukIRL/RadukCapture/blob/master/docs/ROADMAP-Next.md#platform-review-2026-12-23)), and every item got a column saying whether the
 hardware above limits it. 18 of its 63 items are limited by this rig. They are
 listed here so anyone weighing similar hardware can see what it can and cannot
 do, and so a later rig can show what changed.

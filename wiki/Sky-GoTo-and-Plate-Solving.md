@@ -16,7 +16,7 @@ corrects — for two reasons that are worth reading before you wire it up.
 
 ## Object catalog
 
-[`src/sky/SkyObject.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/SkyObject.h)
+[`src/sky/SkyObject.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/sky/SkyObject.h)
 
 ```cpp
 struct SkyObject {
@@ -45,7 +45,7 @@ install for GoTo itself (ASTAP has its own catalog requirement).
 
 ## GoTo panel (`G`)
 
-[`src/gui/GoToPanel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/GoToPanel.h)
+[`src/gui/GoToPanel.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/gui/GoToPanel.h)
 
 - **Object list** — 110 Messier + 7 planets, sorted by altitude, highest
   first. Objects below the horizon are greyed out.
@@ -68,7 +68,7 @@ because it fires dozens and would otherwise raise a dialog on each.
 
 ## Sky map (`M`)
 
-[`src/gui/SkyMapWindow.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/gui/SkyMapWindow.h)
+[`src/gui/SkyMapWindow.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/gui/SkyMapWindow.h)
 
 A Direct2D alt-az polar projection, rebuilt in Phase 63 as a **true
 zenith-centred** projection rather than the approximation it started as.
@@ -146,7 +146,7 @@ present. That floor is the observing site's obstruction margin.
 
 ## Plate solving with ASTAP
 
-[`src/sky/ASTAPSolver.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/ASTAPSolver.h)
+[`src/sky/ASTAPSolver.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/sky/ASTAPSolver.h)
 
 ASTAP is a free, fast, local plate solver. The wrapper:
 
@@ -162,7 +162,7 @@ and its star catalog (H18 or D80) must be downloaded. Absent, solve
 requests fail with a clear message rather than hanging.
 
 **Which frame, and where the answer goes** (phase 209.0,
-[`src/sky/SolveFrame.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/SolveFrame.h)).
+[`src/sky/SolveFrame.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/sky/SolveFrame.h)).
 Every manual solve takes the newest frame from the camera at the press,
 as one byte per pixel whatever the format. It is refused, with the reason,
 while a GoTo is in flight, in the second after one lands, when the newest
@@ -175,7 +175,7 @@ in that window: two reports of solving "timing out" were ASTAP answering
 "Not enough stars" in half a second about a minutes-old frame.
 
 **It takes its own frame** (phase 209.1,
-[`src/app/SolveShotController.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/app/SolveShotController.h)).
+[`src/app/SolveShotController.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/app/SolveShotController.h)).
 A planet exposure (a few milliseconds) shows almost no stars in this field
 of about 0.12 x 0.21 degrees, and stars are what ASTAP matches. So POINT
 SOLVE and SOLVE TO ALIGN put the camera on the full sensor, 8-bit, at
@@ -200,7 +200,7 @@ work: it is the FOV hint that keeps the solver's search space small.
 
 ## Pointing model
 
-[`src/sky/PointingModel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/sky/PointingModel.h)
+[`src/sky/PointingModel.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/sky/PointingModel.h)
 
 Records the difference between where the mount **thinks** it is (NexStar
 reported RA/Dec) and where it **actually** is (ASTAP plate solve).
@@ -302,7 +302,7 @@ written down.
 
 ## Shared alt/az maths
 
-[`src/core/SkyMath.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SkyMath.h)
+[`src/core/SkyMath.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/SkyMath.h)
 
 > **Why this file exists.** This maths existed twice — as private statics in
 > `SkyMapWindow` and, after Phase 67, again in `MountEmulator`. The
@@ -319,7 +319,7 @@ rotation from a GoTo jump.
 
 ## Site resolution
 
-[`src/core/SiteLocator.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SiteLocator.h)
+[`src/core/SiteLocator.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/SiteLocator.h)
 
 Phase 66. The observing site used to be a hand-maintained `rig.ini` entry,
 and a missing or stale one silently pushed a wrong site to the mount.
