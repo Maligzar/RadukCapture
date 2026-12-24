@@ -1569,6 +1569,28 @@ along the move itself instead. Each look's offset and ring, where the
 hand control said it pointed, and every frame looked at, with why nothing was
 found, are in the log.
 
+**A find with no lock calibration (208.2).** Before the first PLANET LOCK of the
+session there is no calibration to centre a find by, and that is when a missed
+GoTo is likeliest. Then LOCATE moves the mount twice to learn the frame's
+directions from the planet itself: first in altitude, half the way to the
+nearest edge and 30" at least, the way `CameraZenithAngleDeg` says brings it
+toward the middle; then the same in azimuth. A probe that loses the planet goes
+back and tries the other way. The two measured directions and the plate scale
+give one GoTo to the middle; if that leaves it more than a tenth of the half
+frame off (a find cut off by the edge measures the first probe crooked), the
+centring move's own direction corrects it and it centres again, twice at most.
+Then PLANET LOCK takes it. A probe that moved the planet under a quarter of what
+it asked, lost it both ways, or read the two directions more than 45 deg from
+square gives up, and PLANET LOCK starts where the planet is, as before. Each
+step and each frame are in the log (`[LOCATE] probe ...`, `altitude probe:`,
+`azimuth probe:`, `centring by`, `centred:`). Emulator scenario `locate-edge`.
+
+A planet over a bright sky is no longer taken for a frame filled by the Moon:
+when the sky round the planet is over a third of its peak, the full-frame
+surface test said "filled" and the planet's position was thrown away. A
+disc the finder sees in the sky, on under a tenth of the frame's border, keeps
+its position.
+
 **The last lock's offset.** Every 30 s of a held, centred PLANET LOCK, the app
 measures where the hand control says it points against where the target really
 is (`[OFFSET]` lines). The next GoTo is aimed by it, when the alt-az model is not
@@ -1579,7 +1601,7 @@ would have missed by nearly a degree). When it jumps by more than 0.05 deg beyon
 that creep on the same target, the drive has slipped (on 2026-12-19 each altitude slip added about 0.09 deg):
 the bar asks for an ALIGN on a star. An ALIGN or a sync starts it again.
 
-Not yet tested at the scope: clear-night items 145 and 146.
+Not yet tested at the scope: clear-night items 145, 146 and 174.
 
 ### Motion plot (v1.2.1)
 

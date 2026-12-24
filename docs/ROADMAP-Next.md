@@ -1793,8 +1793,9 @@ evidence ahead of new features:
    "is slewing FAR outside of the object location ... it should return home
    after each slew". Plan: [Phase 208](Phase208-Plan-Chase.md). **208.0 and
    208.1 built 2026-12-20**, bench and emulator scenarios only (clear-night
-   items 145 and 146). Next: 208.2, a planet found at the edge with no lock
-   calibration this session centred by two probe moves; the alt axis's own
+   items 145 and 146). **208.2 built 2026-12-23**: a planet found at the edge
+   with no lock calibration this session is centred by two probe moves
+   (emulator scenario `locate-edge`, clear-night item 174). The alt axis's own
    brake (anti-windup) stays a separate item.
 
 **Merged 2026-12-13, after the order was proposed.** None of these changes

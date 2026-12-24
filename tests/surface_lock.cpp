@@ -9,6 +9,7 @@
 // ============================================================
 
 #include "core/RoiFollower.h"
+#include "core/TargetFinder.h"
 
 #include <algorithm>
 #include <chrono>
@@ -146,6 +147,32 @@ int main() {
         Check(!FrameIsFilled(m.data(), 640, 480, 8, 4, 2), "phase 211: a mare fails the old half-peak line");
         Check(FrameIsFilled(m.data(), 640, 480, 8, 4), "phase 211: and fills the frame at a third");
         Check(!FrameIsFilled(f.data(), 640, 480, 8, 4, 5), "phase 211: a disc is not filled even at a fifth");
+        // Phase 208.2: a planet over a bright sky. The edge is 42 DN, over
+        // a third of a 119 peak, so FrameIsFilled calls it filled; the
+        // finder sees a disc in the sky, and the analyser keeps it.
+        std::vector<uint8_t> b(640 * 480);
+        std::mt19937 nr(3); std::normal_distribution<float> nd(0.0f, 2.0f);
+        for (int y = 0; y < 480; ++y)
+            for (int x = 0; x < 640; ++x) {
+                float v = 42.0f + nd(nr);
+                if (std::hypot(x - 420.0, y - 200.0) < 70.0) v = 119.0f + nd(nr);
+                b[(size_t)y * 640 + x] = (uint8_t)(std::clamp)((int)v, 0, 255);
+            }
+        Check(FrameIsFilled(b.data(), 640, 480, 8, 4), "phase 208.2: a bright sky fools the edge test");
+        Check(DiscInSky(FindBrightTarget(b.data(), 640, 480, 8)), "phase 208.2: the finder sees a disc in the sky");
+        Check(DiscInSky(FindBrightTarget(g.data(), 640, 480, 8)), "phase 208.2: a disc cut by the edge is still one");
+        // The emulator, 2026-12-23: a planet 126 px in, its glow on the edge.
+        std::vector<uint8_t> e(640 * 480);
+        for (int y = 0; y < 480; ++y)
+            for (int x = 0; x < 640; ++x) {
+                const double r = std::hypot(x - 560.0, y - 240.0);
+                float v = 42.0f + nd(nr) + (float)(77.0 * std::exp(-r * r / (2.0 * 45.0 * 45.0)));
+                e[(size_t)y * 640 + x] = (uint8_t)(std::clamp)((int)v, 0, 255);
+            }
+        Check(DiscInSky(FindBrightTarget(e.data(), 640, 480, 8)), "phase 208.2: a planet whose glow reaches the edge");
+        Check(!DiscInSky(FindBrightTarget(s.frame.data(), 640, 480, 8)), "phase 208.2: nor a surface");
+        Check(!DiscInSky(FindBrightTarget(m.data(), 640, 480, 8)), "phase 208.2: nor a mare's crater rims");
+        Check(!DiscInSky(FindBrightTarget(h.data(), 640, 480, 8)), "phase 208.2: nor a limb across the frame");
     }
 
     // ── Measuring ──────────────────────────────────────────────

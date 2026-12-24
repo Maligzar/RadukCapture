@@ -5,6 +5,9 @@
 # searches round it in rings, back to the start between rings, finds it,
 # centres it and PLANET LOCK takes it. The next centred lock says the
 # offset jumped and asks for an ALIGN.
+# 2026-12-24: the 0.4 deg step happens between two frames, so the planet
+# vanishes from the middle of the crop, not out of an edge, and the loss
+# rule rightly says it "went from view" (no chase is offered for it).
 name    Locate: a GoTo 0.4 deg off, found and centred
 timeout 900
 
@@ -25,7 +28,7 @@ wait   3
 press  PLANET LOCK
 expect 150 Acquisition: Locked
 expect 60  [OFFSET] Jupiter: the hand control says
-expect 200 [CHASE] the planet left the frame
+expect 200 [CHASE] the planet went from view
 press  STOP
 wait   5
 goto   Jupiter
