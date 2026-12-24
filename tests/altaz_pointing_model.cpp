@@ -305,6 +305,51 @@ int main() {
         double na = NAN, nz = 10; CHECK(!m.CorrectedPosition(na, nz));
     }
 
+    // 2026-12-23: the owner's 2026-12-21 night. The hand control was never
+    // synced: 20.0, 12.9 and 12.7 deg off, and every point was refused at
+    // 10 deg, so AltAzModel=1 never took. The first point may be 40 deg
+    // off now; the next ones are judged against the model's prediction.
+    {
+        const Mount off{{15.0, -5.0, 0.0, 0.0, 0.0, 0.0}};   // a zero-point offset, IA 15, IE -5
+        M m;
+        const AltAzPoint p1 = off.Observe(50, 200, 0.0, g);
+        const auto c1 = m.CheckPlausible(p1);
+        std::printf("  first point %.1f deg off the hand control: %s\n", c1.deg, c1.ok ? "taken" : "refused");
+        CHECK(c1.ok && !c1.againstModel && c1.deg > 10.0 && c1.limitDeg == 40.0);
+        m.Add(p1); m.Fit();
+        const AltAzPoint p2 = off.Observe(35, 250, 2.0 / 60.0, g);
+        const auto c2 = m.CheckPlausible(p2);
+        std::printf("  second point: %.2f deg from the model's prediction\n", c2.deg);
+        CHECK(c2.ok && c2.againstModel && c2.deg < 1.0);
+        AltAzPoint wrong = p2; wrong.tAz = M::Wrap360(wrong.tAz + 25.0);   // another object, 25 deg along
+        const auto c3 = m.CheckPlausible(wrong);
+        CHECK(!c3.ok && c3.againstModel && c3.limitDeg == 10.0);
+        AltAzPoint far; far.mAlt = 40; far.mAz = 100; far.tAlt = 40; far.tAz = 160;   // 46 deg: no
+        CHECK(!M().CheckPlausible(far).ok);
+    }
+
+    // 2026-12-23: the lock's rates at the GoTo target's true position while
+    // the hand control keeps its arrival offset from the target.
+    {
+        LockTargetRef r;
+        r.Arrive(9.93, 13.54, 57.0, 180.0, 44.0, 196.0);   // the hand control 13 deg low, 16 deg east
+        CHECK(r.valid);
+        // An hour on: the target has moved; the tube tracked it (same offset).
+        CHECK(r.StillOnTarget(53.0 - 13.0, 226.0 + 16.0, 53.0, 226.0));
+        // Nudged and LOCATE'd by half a degree: still on it.
+        CHECK(r.StillOnTarget(53.0 - 13.0 + 0.5, 226.0 + 16.0 - 0.4, 53.0, 226.0));
+        // Slewed by hand to something 10 deg away: not used.
+        CHECK(!r.StillOnTarget(53.0 - 13.0 + 10.0, 226.0 + 16.0, 53.0, 226.0));
+        // Across north (az wraps 359 -> 1): the offset is the same.
+        LockTargetRef w; w.Arrive(0, 0, 30.0, 359.0, 30.0, 4.0);
+        CHECK(w.valid && w.StillOnTarget(30.0, 6.0, 30.0, 1.0));
+        // 46 deg off at the arrival: no reference.
+        LockTargetRef f; f.Arrive(0, 0, 30.0, 100.0, 30.0 + 46.0, 100.0);
+        CHECK(!f.valid && !f.StillOnTarget(76.0, 100.0, 30.0, 100.0));
+        LockTargetRef n; n.Arrive(0, 0, 30.0, 100.0, NAN, 100.0);
+        CHECK(!n.valid);
+    }
+
     std::printf("altaz_pointing_model: %s (%d failures)\n", g_fail ? "FAIL" : "PASS", g_fail);
     return g_fail ? 1 : 0;
 }

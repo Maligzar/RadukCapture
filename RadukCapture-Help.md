@@ -1290,6 +1290,29 @@ slack taken up the new way`). On a mount with no slack the push carries
 the planet that far off and the lock pulls it back, which is why it is off
 by default (clear-night item 167).
 
+**Taking up the slack until the planet moves** (2026-12-23). Near the
+meridian the altitude axis turns slowly, and the setup step on it first
+takes up the gears' slack. That was a fixed 15": on 2026-12-21 at 19:05,
+with Saturn at 57 degrees, the step that followed moved the planet 20 of
+197 px and setup failed with "the altitude axis did not follow its motor".
+Now the take-up goes on in 15" pushes, each read in the image, until a
+push moves the planet by 40% of what it should (`[CAL] alt take-up push N
+... the gears are engaged`), up to 120". If the planet has still not
+followed after 120", the log says so and the step decides: then the tube
+is slipping, not in slack (clear-night item 170).
+
+**The lock's rates where the tube points** (2026-12-23). The lock works
+out its base rates, its zenith lockout and its altitude scaling from where
+the tube points. It used to take that from the hand control, which on
+2026-12-21 was 13 to 20 degrees off (never synced), so the altitude rate
+was 6.82 "/s where 2.61 was right. Now, after a GoTo, it uses where the
+GoTo target really is, as long as the hand control keeps the offset it had
+from the target when the GoTo arrived (the tube tracked, nudged or
+LOCATE'd onto it, within 3 degrees). After a slew by hand elsewhere it
+falls back to the pointing model, or to the hand control. The log says
+which, once per setup: `[GUIDE] rates worked out at alt ... where the tube
+points`.
+
 **A jog during setup** (phase 218.0). Pressing the arrows while PLANET
 LOCK measures used to fail it ("azimuth measurement failed or aborted")
 and end the auto-acquire. Now the measurement pauses, and when the jog
@@ -1445,11 +1468,15 @@ log (`[LOCATE]` lines):
   altitude stick-slip snap, a drift on the hand control's tracking, a drift
   while PLANET LOCK drove, or a jolt. It searches where that says the planet has
   gone first, along the path it was taking, never more than `ChaseMaxDeg`
-  (1.5 deg) from where it was last seen. A drift is followed while it searches.
-- **It searches round the target.** Otherwise, after a GoTo, it searches round
-  where the target really is now, aimed by the last centred lock's offset when
-  there is one (below), nearest first, in rings out to `LocateMaxDeg` (1 deg), stretched along azimuth, where most misses
-are.
+  (0.75 deg) from where it was last seen. A drift is followed while it searches.
+- **It searches round where you pointed it.** Otherwise it starts from where
+  the hand control points now: if you aligned the tube on the planet through the
+  finder after the GoTo, that is where it starts, not where the GoTo landed. It
+  searches nearest first, in rings out to `LocateMaxDeg` (0.5 deg), stretched
+  along azimuth, in steps of half the frame (`LocateStepFrac`, 0.5), so nothing
+  between two looks is missed. `LocateFrom=target` in `rig.ini` searches round
+  the GoTo target instead, aimed by the last centred lock's offset when there is
+  one (below), as before.
 
 Either way it looks at the full sensor, settles a second at each point, and
 **goes back to the starting point and looks there after every look**
@@ -1463,7 +1490,10 @@ because PLANET LOCK will not calibrate on a planet near the edge. Every frame is
 watched while the mount slews between looks too: a planet that crosses the frame
 mid-move ends that move, and LOCATE goes back to where the mount pointed then and
 looks there and around it (on 2026-12-20 Jupiter crossed the frame twice during a
-search and was never looked for there). Each look's offset and ring, where the
+search and was never looked for there). The hand control's position read mid-move can be
+wrong by degrees (on 2026-12-21 a 0.1 deg move read 4.8 deg away): a sighting
+further from the move than about a degree is not believed, and LOCATE looks
+along the move itself instead. Each look's offset and ring, where the
 hand control said it pointed, and every frame looked at, with why nothing was
 found, are in the log.
 

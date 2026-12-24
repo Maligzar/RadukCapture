@@ -364,6 +364,42 @@ int main() {
         }
         CHECK(s.Backtracks() == LocateSearch::kMaxBacktracks);
     }
+
+    // 2026-12-21 20:04, Saturn: look 2 was a 0.10 deg move, and a frame on
+    // the way showed the planet while the hand control read 4.8 deg away
+    // (-2.15, -4.27). The search went there and found nothing; the planet
+    // was by the start. A reading that far off the move is not believed
+    // now: the search looks along the move instead, and finds it.
+    {
+        LocateSearch s; LocateSearch::Config c; c.timeLimitSec = 1e9;
+        std::vector<std::string> said;
+        s.log = [&](const std::string& m) { said.push_back(m); };
+        double px = 0, py = 0; int tk = 0; int moves = 0;
+        s.moveTo = [&](double dx, double dy) { px = dx; py = dy; tk = 3; ++moves; return true; };
+        s.moveDone = [&] { return tk <= 0; };
+        s.cancelMove = [&] { tk = 0; };
+        s.seenWhileMoving = [&](LocatePoint& p) { p.dx = -2.24; p.dy = -4.28; p.ring = -1; return true; };
+        bool crossed = false;
+        double t = 0; s.Start(c, t);
+        for (int i = 0; i < 4000 && s.Active(); ++i) {
+            t += 0.5;
+            if (tk > 0) {
+                --tk;
+                // The planet is one step out (by the start, not where the reading says); it shows once on that move.
+                if (!crossed && moves == 2) { crossed = true; s.OnMovingFrame(true); }
+            }
+            s.Tick(t);
+            while (s.Looking()) s.OnLook(std::fabs(px - c.stepXDeg) < 0.05 && std::fabs(py) < 0.05);
+        }
+        bool notBelieved = false, wentFar = false;
+        for (const auto& m : said) {
+            if (m.find("not believed") != std::string::npos) notBelieved = true;
+            if (m.find("-2.24") != std::string::npos && m.find("look ") == 9) wentFar = true;
+        }
+        CHECK(notBelieved);
+        CHECK(!wentFar);
+        CHECK(s.GetState() == LocateSearch::State::Found && std::fabs(s.Cur().dx - c.stepXDeg) < 0.05 && std::fabs(s.Cur().dy) < 0.05);
+    }
     // Stop goes back to the start; Abort stays where it is.
     {
         LocateSearch s; LocateSearch::Config c;
