@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-90 constants across 62 checklist items.
+91 constants across 62 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -299,6 +299,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `kLossVotes` | `3` | `src/core/AlignmentFilter.h` | three answers in a row tell a real loss from a misread on this rig |
+| `kConnectReads` | `4` | `src/core/AlignmentFilter.h` | four tries and two votes tell a real "not aligned" from a lost reply on this rig |
 
 ## Item 136: PLANET LOCK holds past the meridian, altitude rate 6-10 "/s
 

@@ -1647,7 +1647,7 @@ static int RunApp(bool useEmulator) {
                 }
                 g_mountForCrash = nm;
                 ArmExitStop();
-                Log("[SAFETY] Heartbeat watchdog armed (timeout=%dms)\n",
+                Log("[SAFETY] Heartbeat watchdog ready (timeout=%dms); armed by the window's first frame\n",
                     raduk::core::NexStarMount::WATCHDOG_TIMEOUT_MS);
             } else {
                 delete nm;
