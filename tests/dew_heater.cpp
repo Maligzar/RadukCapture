@@ -152,10 +152,12 @@ int main() {
         Check(WaitUntil([&] { auto q = link.Get(); return q.out12.enabled && q.heater[1].mode == Mode::Auto && q.heater[1].aggression == 7; }, 1500),
               "12 V and AUTO 7 land in order");
         sim->unplugged = true;
-        Check(WaitUntil([&] { return !link.Get().Connected(); }, 9000), "three silent polls lose it");
+        // Three silent polls: each is five exchanges of up to 500 ms and a
+        // 2 s wait, so up to ~13.5 s (CI, 2026-12-24: 9 s was too short).
+        Check(WaitUntil([&] { return !link.Get().Connected(); }, 20000), "three silent polls lose it");
         Check(link.Get().link == Snapshot::Link::Lost && !link.Send({ Command::Kind::Off, 0, 0 }), "lost, and commands refused");
         sim->unplugged = false;
-        Check(WaitUntil([&] { return link.Get().Connected(); }, 8000), "found again when it answers");
+        Check(WaitUntil([&] { return link.Get().Connected(); }, 15000), "found again when it answers");
         const int lvl = sim->Level(0);
         link.Stop();
         Check(sim->Level(0) == lvl && sim->Out12() && sim->Auto(1), "stop leaves the controller on its settings");
