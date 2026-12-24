@@ -13836,6 +13836,12 @@ static int RunApp(bool useEmulator) {
             if (a.arg == "RETRO SAVE") { saveRetro(); break; }
             // Phase 208.0: MOUNT CONTROL's LOCATE (which chases after a loss).
             if (a.arg == "LOCATE") { doLocate(); break; }
+            // 2026-12-23: the CAMERA tab scrolled to the drawn USB block.
+            if (a.arg == "SHOW USB") {
+                if (!controls.ScrollToUsb()) g_scenario->ActionFailed("no USB block on the panel");
+                else Log("[USB] panel shown: %s\n", controls.UsbPictureShown().summary.c_str());
+                break;
+            }
             // Phase 128: LOAD on a named profile, as the panel does it.
             if (a.arg.rfind("LOAD PROFILE ", 0) == 0) {
                 const std::string want = a.arg.substr(13);
@@ -16049,6 +16055,10 @@ static int RunApp(bool useEmulator) {
                     in.cameraOpen = cam.IsOpen();
                     in.focuserOpen = focuser.IsOpen();
                     in.emulator = useEmulator;
+                    // 2026-12-23: scenarios draw the panel on a stand-in rig.
+                    static const bool usbStandIn = useEmulator && std::getenv("RADUK_EMU_USB_RIG") &&
+                                                   std::string(std::getenv("RADUK_EMU_USB_RIG")) == "1";
+                    if (usbStandIn) { in.nodes = usbt::StandInRig(mountPort); in.emulator = false; }
                     in.recording = rec;
                     in.cameraFps = cs.fps.load();
                     in.frameBytes = (double)roiWidth * roiHeight * (roiBits == 16 ? 2.0 : 1.0);
@@ -16068,10 +16078,7 @@ static int RunApp(bool useEmulator) {
                         if (telemetryStore && v.worst >= usbt::Sev::Watch)
                             tel::Emit(usbt::EventRow("advice", nullptr, v.advice, tel::UtcMsNow(), tel::SessionId()));
                     }
-                    std::vector<std::pair<std::wstring, int>> lines;
-                    for (const auto& l : usbt::PanelLines(in, v, 66, ControlPanel::kUsbLines))
-                        lines.push_back({ raduk::core::ToWide(l.text), (int)l.tone });
-                    controls.SetUsbLines(lines);
+                    controls.SetUsbPicture(usbt::BuildPicture(in, v));   // 2026-12-23: drawn
                 }
             }
 

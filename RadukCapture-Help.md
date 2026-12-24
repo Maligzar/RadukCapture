@@ -579,24 +579,39 @@ AE holds during a recording. **AUTO FOCUS** on a planet or the Moon first sets t
 Under CAMERA (phase 197, 3.3.172). Plug something in or pull it, and within
 a second the list changes.
 
-- **The advice line** (top, in colour): the one thing to do, or "No USB
-  trouble seen". Red means act, amber means watch.
-- **Each device, two lines**: what it is, its name and the speed it
-  actually negotiated (`USB3 5G`, `USB3 10G`, `USB2 480M`, `USB1 12M`);
-  then where it is (`C2 > hub p4 > p3`: controller 2, a hub on port 4, port
-  3 of that hub) and the Windows driver that runs it. `open in RadukCapture`
-  marks the camera, focuser and mount the app is using. Which other program
-  holds a device is not something Windows tells an app, so it is not shown.
-- **C1, C2...**: the host controllers by name, last. Ports on the same
-  controller share its bandwidth; that is the split that matters.
+Drawn since 2026-12-23 (the owner: "graphic representations"):
+
+- **The advice line** (top, a dot in its colour): the one thing to do, or
+  "No USB trouble seen". Red means act, amber means watch. It names only a
+  fix this PC can carry out: another controller is suggested only when the
+  PC has one, and sharing a controller is advice only when frames drop in
+  step with the drive's writes (then: the other controller, or with one
+  controller, recording to a drive that is not on USB).
+- **The stream bar**: the camera's stream against what its link carries,
+  with the **USB %** ceiling as an amber tick. Cyan is comfortable, amber
+  within 10% of the ceiling, red over it (estimates).
+- **Each controller** (`C1`, its name) is a trunk; each device hangs off it
+  on a branch, with a small square on the branch for each **hub** it is
+  behind. On the branch: a **speed badge** (`USB3 5G` green, `USB2 480M`
+  cyan, `USB1 12M` dim; amber for a USB3 device that came up at USB2), a
+  drawing of what it is (camera, focuser, mount, drive, keyboard, mouse,
+  serial adapter), its name, and at the right its drive letter or COM port,
+  `in use` for the devices the app has open, or its flag. A flag in amber
+  or red also puts a bar at the start of the row; a dim note at the right is
+  a fact, such as the camera sharing the controller with a drive.
 - **GONE**: a device unplugged in the last 10 minutes.
+- What does not fit says `+N more: see the log's [USB] lines`. Each
+  device's driver and exact port path are in the log's `[USB]` lines.
+  Which other program holds a device is not something Windows tells an app,
+  so it is not shown.
 
 **What it cannot do.** Electrical noise on a cable is invisible to software:
 Windows has no counter for it. So the flags are **stand-ins** for it, the
 things that are measurable and that move with a bad layout:
 
 - the camera and a drive on **one controller** (or one hub): the commonest
-  cause of dropped frames while recording to a USB drive;
+  cause of dropped frames while recording to a USB drive, flagged when the
+  drops line up with the drive's writes;
 - a USB3 camera that came up at **USB2 speed** (a cable, hub or front-panel
   port);
 - the camera's stream against its link and the **USB %** setting (estimates);
@@ -4537,7 +4552,7 @@ are drawn rather than made of controls.
 - `panel.exposure` **Exposure**: the exposure time. Short exposures freeze the seeing; type a value in the box and press Enter. More: CAMERA
 - `panel.gamma` **Gamma**: the camera's gamma, 50 is neutral. Shows n/a if the camera has none. More: CAMERA
 - `panel.usb` **USB**: how hard the camera pushes the USB bus, 40 to 100%. Lower it if frames drop. More: CAMERA
-- `panel.usb_telemetry` **USB telemetry**: every USB device, its speed, where it is plugged in and its driver, with one line of advice. Flags are stand-ins: software cannot measure noise. More: USB TELEMETRY
+- `panel.usb_telemetry` **USB telemetry**: every USB device drawn on its controller, its speed and the hubs it is behind, the camera's stream against its link, and one line of advice that names only a fix this PC can carry out. Flags are stand-ins: software cannot measure noise. More: USB TELEMETRY
 - `panel.wb_red` **WB R**: white balance, the red channel. More: CAMERA
 - `panel.wb_blue` **WB B**: white balance, the blue channel. More: CAMERA
 - `panel.ae` **AE**: auto-exposure. OFF is manual, ADV suggests settings, AUTO sets gain and exposure from the planet's highlights. More: CAMERA

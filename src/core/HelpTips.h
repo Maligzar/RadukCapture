@@ -138,7 +138,7 @@ inline constexpr Tip kTips[] = {
     {"panel.tiff_mode", "Data: what TAKE TIFF writes, RAW (the frame as sent) or RGB (debayered).", "STILL IMAGE (TIFF)"},
     {"panel.to_ser", "TO SER: converts FITS recordings to SER. Press again to stop.", "CAPTURE"},
     {"panel.usb", "USB: how hard the camera pushes the USB bus, 40 to 100%. Lower it if frames drop.", "CAMERA"},
-    {"panel.usb_telemetry", "USB telemetry: every USB device, its speed, where it is plugged in and its driver, with one line of advice. Flags are stand-ins: software cannot measure noise.", "USB TELEMETRY"},
+    {"panel.usb_telemetry", "USB telemetry: every USB device drawn on its controller, its speed and the hubs it is behind, the camera's stream against its link, and one line of advice that names only a fix this PC can carry out. Flags are stand-ins: software cannot measure noise.", "USB TELEMETRY"},
     {"panel.wb_blue", "WB B: white balance, the blue channel.", "CAMERA"},
     {"panel.wb_red", "WB R: white balance, the red channel.", "CAMERA"},
     {"panel.white", "White: the display's white point. Display only; recordings are untouched.", "Display stretch"},

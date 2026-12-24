@@ -150,14 +150,20 @@ int main() {
     }
 
     // 4 ─ sharing a controller with the drive
+    //     2026-12-23 (the owner): sharing alone is a fact, not advice;
+    //     a fix is offered only when frames drop with the drive's writes,
+    //     and only one this PC can carry out.
     {
         auto rig = Rig("COM3");
         Find(rig, Role::Storage)->rootId = "PCI\\C2";
         Inputs in = Base(rig);
         Verdict v = Analyze(in);
-        Check(v.worst == Sev::Watch && v.advice.find("shares a controller with the S: drive") != std::string::npos &&
-              v.advice.find("controller C1") != std::string::npos, "camera and S: on one controller: watch, names C1", v.advice);
-        // Recording, and drops line up with disk bursts: act.
+        Check(v.worst <= Sev::Info && v.advice.find("No USB trouble") == 0,
+              "camera and S: on one controller, no drops: no advice", v.advice);
+        bool fact = false;
+        for (const auto& f : v.findings) fact = fact || (f.sev == Sev::Info && f.tag.find("shares C2") == 0);
+        Check(fact, "the sharing is still noted on the camera's line");
+        // Recording, and drops line up with disk bursts: act, the other controller named.
         in.recording = true;
         DropBurstCorrelator c;
         for (int s = 0; s < 60; ++s) {
@@ -167,18 +173,30 @@ int main() {
         in.burst = c.Evaluate();
         in.framesLastMin = 6000; in.dropsLastMin = 12;
         v = Analyze(in);
-        Check(v.worst == Sev::Act && v.advice.find("line up with disk writes") != std::string::npos,
-              "drops line up with writes on a shared controller: act", v.advice);
+        Check(v.worst == Sev::Act && v.advice.find("line up with writes to the S: drive") != std::string::npos &&
+              v.advice.find("controller C1") != std::string::npos,
+              "drops line up with writes on a shared controller: act, names C1", v.advice);
         // USB % high with the drive beside it: noted.
         in.usbPercent = 100;
         bool noted = false;
-        for (const auto& f : Analyze(in).findings) noted = noted || f.advice.find("70 to 80") != std::string::npos;
-        Check(noted, "USB % 100 beside a drive: suggests 70 to 80");
-        // Only one controller on the PC: suggests a card.
+        for (const auto& f : Analyze(in).findings) noted = noted || f.advice.find("set it to 80") != std::string::npos;
+        Check(noted, "USB % 100 beside a drive: set it to 80");
+        // Only one controller on the PC (the owner's): never "another
+        // controller", never a card; a drive not on USB when drops line up.
         auto one = Rig("COM3");
         for (auto& n : one) n.rootId = "PCI\\C1";
         const Verdict v1 = Analyze(Base(one));
-        Check(v1.advice.find("PCIe USB card") != std::string::npos, "one controller only: suggests a PCIe card", v1.advice);
+        Check(v1.worst <= Sev::Info, "one controller, no drops: no advice", v1.advice);
+        Inputs i1 = Base(one);
+        i1.recording = true; i1.burst = in.burst; i1.framesLastMin = 6000; i1.dropsLastMin = 12;
+        const Verdict v2 = Analyze(i1);
+        bool says = false;
+        for (const auto& f : v2.findings)
+            says = says || f.advice.find("other controller") != std::string::npos ||
+                   f.advice.find("different controller") != std::string::npos ||
+                   f.advice.find("PCIe") != std::string::npos;
+        Check(v2.worst == Sev::Act && v2.advice.find("not on USB") != std::string::npos && !says,
+              "one controller, drops with writes: record to a drive not on USB, no other controller", v2.advice);
     }
 
     // 5 ─ the correlator alone
@@ -264,14 +282,15 @@ int main() {
     {
         auto rig = Rig("COM3");
         rig[3].rootId = "PCI\\C2";                   // drive beside the camera
+        rig[0].hubs = { { "H1", "hub", 2 }, { "H2", "hub", 1 } };   // and the camera behind two hubs: watch
         Inputs in = Base(rig);
         const Verdict v = Analyze(in);
         const auto lines = PanelLines(in, v, 66, 16);
         Check(!lines.empty() && lines[0].tone == Tone::Caution, "advice first, in caution");
         bool camLine = false, where = false, owner = false, fit = true;
         for (const auto& l : lines) {
-            if (l.text.rfind("CAMERA  ZWO ASI678MC  USB3 5G  ! shares", 0) == 0 && l.tone == Tone::Caution) camLine = true;
-            if (l.text.find("C2 > p1") != std::string::npos) where = true;
+            if (l.text.rfind("CAMERA  ZWO ASI678MC  USB3 5G  ! behind 2 hubs", 0) == 0 && l.tone == Tone::Caution) camLine = true;
+            if (l.text.find("C2 > ") != std::string::npos && l.text.find("p1") != std::string::npos) where = true;
             if (l.text.find("open in RadukCapture") != std::string::npos) owner = true;
             fit = fit && l.text.size() <= 66;
         }
@@ -316,6 +335,47 @@ int main() {
     }
 
 #ifdef _WIN32
+    // 12 ─ the panel drawn (2026-12-23)
+    {
+        auto rig = Rig("COM3");
+        rig[0].hubs = { { "H1", "hub", 2 }, { "H2", "hub", 1 } };   // camera behind two hubs
+        Inputs in = Base(rig);
+        const Verdict v = Analyze(in);
+        const UsbPicture p = BuildPicture(in, v);
+        Check(p.adviceTone == Tone::Caution && p.advice == v.advice, "picture: the advice, in caution");
+        Check(p.ctrls.size() == 2 && p.ctrls[0].index == 1 && p.ctrls[1].index == 2, "picture: two controllers, C1 then C2");
+        size_t n = 0;
+        for (const auto& c : p.ctrls) n += c.devices.size();
+        Check(n == 6 && p.summary == "6 devices on 2 controllers", "picture: six devices, hubs left out", p.summary);
+        const PicDevice* camD = nullptr;
+        for (const auto& c : p.ctrls) for (const auto& d : c.devices) if (d.role == Role::Camera) camD = &d;
+        Check(camD && camD->speedTier == 3 && camD->hubs == 2 && camD->sev == Sev::Watch &&
+              camD->tag == "behind 2 hubs" && camD->detail == "in use",
+              "picture: the camera, USB3, behind 2 hubs, flagged, in use");
+        Check(p.haveStream && std::lround(p.needMBs) == 207 && p.ceilingMBs < p.linkMBs && p.usbPercent == 80 &&
+              p.streamText.find("207 MB/s") != std::string::npos, "picture: the stream bar, 207 MB/s under the 80% ceiling", p.streamText);
+        const PicDevice* mnt = nullptr;
+        for (const auto& c : p.ctrls) for (const auto& d : c.devices) if (d.role == Role::Mount) mnt = &d;
+        Check(mnt && mnt->detail == "COM3, in use" && mnt->speedTier == 1, "picture: the mount, COM3, USB1", mnt ? mnt->detail : "");
+        Check(BuildPicture(in, v) == p, "picture: the same state draws the same picture (no repaint)");
+        Inputs in2 = in; in2.usbPercent = 60;
+        Check(!(BuildPicture(in2, Analyze(in2)) == p), "picture: USB % changed: repaint");
+        // A USB3 camera at USB2 is marked as slow for it.
+        auto slow = Rig("COM3");
+        slow[0].speed = Speed::High;
+        const UsbPicture ps = BuildPicture(Base(slow), Analyze(Base(slow)));
+        bool marked = false;
+        for (const auto& c : ps.ctrls) for (const auto& d : c.devices) marked = marked || (d.role == Role::Camera && d.slowForIt && d.sev == Sev::Act);
+        Check(marked && ps.adviceTone == Tone::Bad, "picture: USB3 camera at USB2: slow for it, act");
+        // Gone devices.
+        auto gone = rig; gone.erase(gone.begin());
+        Inputs g = Base(gone);
+        ChurnTracker ch; ch.Removed(rig[0], g.nowMs - 5000); g.churn = &ch;
+        const UsbPicture pg = BuildPicture(g, Analyze(g));
+        Check(pg.gone.size() == 1 && pg.gone[0].role == Role::Camera && pg.gone[0].goneAgo == "5s ago" && !pg.haveStream,
+              "picture: the camera gone 5 s ago, no stream bar");
+    }
+
     // 11 ─ the hub IOCTLs declared in UsbScanWin.h
     {
         Check(win::kIoctlNodeInfo == 0x220408u, "IOCTL_USB_GET_NODE_INFORMATION");
