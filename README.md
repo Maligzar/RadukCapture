@@ -673,6 +673,9 @@ app also loads as reference context for the AI assistant.
   threading, the capture pipeline, every subsystem, and why each is built the
   way it is. Source lives in [`wiki/`](wiki) and is published with
   `wiki\publish-wiki.bat` (or `wiki/publish-wiki.sh` under bash).
+- [docs/PRD.md](docs/PRD.md): the product requirements, what RadukCapture
+  becomes across planetary, NEO and deep-sky imaging and the Public
+  Observatory.
 - [RadukCapture-Help.md](RadukCapture-Help.md): operator reference and
   first-night walkthrough.
 - [RadukCapture-Architecture.md](RadukCapture-Architecture.md): how it is
