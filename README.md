@@ -9,7 +9,8 @@ controls the focuser and
 the mount, plate-solves, tracks the planet on the sensor, and follows
 satellites, rocket bodies and near-Earth asteroids across the sky.
 
-It is a custom, open-source alternative in the space occupied by FireCapture
+It is a custom, source-available alternative (free for noncommercial use,
+under the PolyForm Noncommercial license) in the space occupied by FireCapture
 and SharpCap, aimed at one goal: the most surface detail a planetary rig can
 deliver. No frameworks, no .NET, no Qt. The whole application runs with no
 hardware attached, through device emulators that follow the real ZWO SDK and
