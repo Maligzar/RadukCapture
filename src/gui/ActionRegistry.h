@@ -106,6 +106,7 @@ inline const std::vector<Action>& All() {
         {"advisory",    "Advisories",               "watch hints suggestions",              "W",            'W', false, false, 0, false},
 
         // Capture
+        {"reccheck",    "Checklist before REC",     "ready record frame roi focus clipping exposure rotation length disk check", "E", 'E', false, false, 0, false},
         {"snapshot",    "Snapshot",                 "still image save frame png",           "S",            'S', false, false, 0, false},
         {"framing",     "Framing shot",             "boosted snapshot bright",              "Shift+S",      'S', true,  false, 0, false},
         {"pause",       "Pause or resume recording", "hold continue",                       "P",            'P', false, false, 0, false},

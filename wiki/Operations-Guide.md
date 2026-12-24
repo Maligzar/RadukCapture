@@ -216,6 +216,7 @@ Keys work **whatever window or panel has focus**.
 |-----|--------|
 | `P` | Pause / resume recording |
 | `S` | Save snapshot (PNG) |
+| `E` | Before REC: the checklist for the next recording (frame, tracking, focus, exposure, run length, disk). It never blocks RECORD |
 | `Shift+S` | Framing shot — boost gain and exposure 5 s, then restore |
 | `K` | Stac**K** the last finished recording in AutoStakkert |
 

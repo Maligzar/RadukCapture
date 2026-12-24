@@ -3021,3 +3021,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     planet looks at least as sharp as after item 179. Note anything that
     differed: the learning turns' size on screen, rounds needed, knobs
     that slip. Send the log and notes beside item 179's.
+
+181. **The checklist before REC says what you see** (phase 220.0, added
+    2026-12-24; on the bench by `rec_checklist` and the emulator scenario
+    `rec-check`, not yet at the scope). On a planet, press `E` and read the
+    Before REC window against your own eye before each of three runs: one
+    set as you would normally, one with the focus moved well off after an
+    autofocus, and one with the exposure raised until the planet clips.
+    Pass: the first shows no CHECK or FIX and RECORD brings no notice; the
+    second says SOFT or OUT and the third says how much is clipped, each
+    named in the notice as RECORD starts, and all three record. The run
+    length line matches when each run stops. Then on the Moon: no "no
+    target" line. Note any line you disagreed with, and whether the notice
+    was worth reading. Send the log (`[RECCHECK]` lines).

@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-91 constants across 62 checklist items.
+92 constants across 63 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -408,3 +408,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `#include "IMount.h"` |  | `src/core/AltApproach.h` | the 360" legs were chosen to exceed the slack |
+
+## Item 181: The checklist before REC says what you see
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include <algorithm>` |  | `src/core/RecChecklist.h` | the list agrees with what the operator sees before real runs, and its one notice is worth reading |

@@ -1,0 +1,24 @@
+# Phase 220.0: the checklist before REC. The Before REC window opens on
+# Jupiter with E, its RECORD starts the run whatever the list says, and the
+# list is in the log. The run then ends at its own limit.
+name    Before REC: the list, and a run started from it
+timeout 300
+
+rig     DerotationStop=1
+profile jupiter.ini roi width=640
+profile jupiter.ini roi height=480
+profile jupiter.ini roi img_type=0
+profile jupiter.ini capture limit_value=120
+
+expect 30  [SCENARIO] Before REC
+wait   3
+goto   Jupiter
+expect 120 Slew to 'Jupiter' complete
+wait   3
+key    E
+wait   2
+shot   before-rec
+press  RECCHECK:RECORD
+expect 10  [RECCHECK] Frame
+expect 60  Recording stopped: 120 frames
+key    E

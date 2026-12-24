@@ -233,6 +233,8 @@
 #include "core/DatabaseVaultWin.h"    // phase 206.0: checked backups of telemetry.db
 #include <shlobj.h>                   // phase 206.0: the backup destination's folder picker
 #include "app/CollimationView.h"      // phase 187.1: the COLLIMATE tool
+#include <tuple>
+#include "app/RecChecklistView.h"     // phase 220.0: E, the checklist before REC
 #include "app/RigModelView.h"         // phase 205.0: TOOLS > RIG MODEL
 #include "core/SeeingMonitor.h"
 #include "core/SeeingTally.h"     // phase 138: forecast against the measured sky
@@ -6638,10 +6640,11 @@ static int RunApp(bool useEmulator) {
     }
     auto endRecording = [&](bool normal, const char* why) { core.recCtl.End(normal, why); };
 
-    // Phase 108: how long this target has before rotation blurs it.
-    auto workOutDerotWindow = [&](const std::string& frameType) {
-        core.recCtl.ClearDerotWindow();
-        if (frameType != "Light") return;
+    // Phase 108: how long this target has before rotation blurs it: the
+    // seconds (0 for none) and whose they are. Phase 220.0 asks too, so the
+    // working out is apart from the recording's own copy of the answer.
+    auto derotWindowFor = [&](const std::string& frameType) -> std::pair<double, std::string> {
+        if (frameType != "Light") return {0.0, ""};
         std::string tgt = gotoPanel.CurrentTarget();
         if (tgt.empty())
             if (const auto* ap = profiles.Active()) tgt = ap->name;
@@ -6649,12 +6652,30 @@ static int RunApp(bool useEmulator) {
             const auto sz = raduk::sky::PlanetApparentSizeAt(
                 b->name, raduk::sky::CurrentJD());
             if (sz.valid)
-                core.recCtl.SetDerotWindow(raduk::core::DerotationWindowSec(
+                return {raduk::core::DerotationWindowSec(
                     sz.discArcsec, b->periodSec,
                     raduk::core::RayleighArcsec(
-                        raduk::core::RigConfig::Get().apertureMm)), b->name);
+                        raduk::core::RigConfig::Get().apertureMm)), b->name};
         }
+        return {0.0, ""};
     };
+    auto workOutDerotWindow = [&](const std::string& frameType) {
+        core.recCtl.ClearDerotWindow();
+        const auto w = derotWindowFor(frameType);
+        if (w.first > 0.0) core.recCtl.SetDerotWindow(w.first, w.second);
+    };
+
+    // ── Phase 220.0: one checklist before REC (core/RecChecklist.h) ──
+    // Reads what is already measured; never blocks RECORD and changes
+    // nothing. `build` is set further down, once the analysis, the focus
+    // reference and the sky run exist; until then there is no list.
+    struct RecCheck {
+        std::function<raduk::core::reccheck::List(const std::string& outDir)> build;
+        std::function<bool()> unattended;         // a sequence, map, sky run or rig check is recording
+        raduk::core::reccheck::List last;         // the newest list, or a run's as it started
+        std::string noticeText;                   // what the last RECORD press said
+        std::chrono::steady_clock::time_point noticeAt{};
+    } recCheck;
 
     std::vector<std::string> recordedDirs;   // phase 173: this session's capture folders
     // ── Record toggle — also notifies USB manager ──────────────
@@ -6702,6 +6723,9 @@ static int RunApp(bool useEmulator) {
                                     ? LimitType::Frames : LimitType::Time;
 
             const auto& rig = raduk::core::RigConfig::Get();
+            // Phase 220.0: before the window rewrites the limit and before
+            // Begin, so the list is of what the owner set.
+            if (recCheck.build) recCheck.last = recCheck.build(cfg.outputDir);
             workOutDerotWindow(cfg.frameType);
             // Phase 113: a sequence always stops at the window. A run
             // past it is what a sequence exists to prevent.
@@ -6784,6 +6808,17 @@ static int RunApp(bool useEmulator) {
                 if (dv.warn) {
                     Log("[DISK] %s\n", dv.text.c_str());
                     notifBar.NotifyWarn(raduk::core::ToWide(dv.text));
+                }
+                // Phase 220.0: the list in the log for every run, and one
+                // notice when a hand-pressed run has something to put right.
+                Log("[RECCHECK] %s\n", raduk::core::reccheck::LogLine(recCheck.last).c_str());
+                recCheck.noticeText.clear();
+                if (recCheck.unattended && !recCheck.unattended())
+                    recCheck.noticeText = raduk::core::reccheck::Notice(recCheck.last);
+                if (!recCheck.noticeText.empty()) {
+                    if (dv.warn) recCheck.noticeText += ". The disk may be too slow as well";
+                    recCheck.noticeAt = std::chrono::steady_clock::now();
+                    notifBar.NotifyWarn(raduk::core::ToWide(recCheck.noticeText));
                 }
             }
         }
@@ -9303,6 +9338,84 @@ static int RunApp(bool useEmulator) {
         collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
     });
     collimateWindow.Update(raduk::app::BuildCollimationView(collimate));
+    // ── Phase 220.0: the checklist before REC, its inputs and its window ──
+    recCheck.unattended = [&]() {
+        return autorun.Running() || moonMap.runner.Running() || moonRec.on || skyRec.active.load();
+    };
+    recCheck.build = [&](const std::string& outDir) {
+        namespace rk = raduk::core::reccheck;
+        const auto& rig = raduk::core::RigConfig::Get();
+        const TargetProfile* ap = profiles.Active();
+        rk::In in;
+        const std::string frameType = controls.GetFrameType();
+        in.light       = frameType == "Light";
+        in.faint       = ap && (ap->targetType == "dso" || ap->targetType == "neo");
+        in.frameValid  = cam.IsOpen() && lastAnalysis.valid;
+        in.targetFound = lastAnalysis.targetFound;
+        in.targetFramePct = lastAnalysis.targetFramePct;
+        in.cx = lastAnalysis.centroidX; in.cy = lastAnalysis.centroidY;
+        in.w  = in.frameValid ? (int)lastAnalysis.width : roiWidth;
+        in.h  = in.frameValid ? (int)lastAnalysis.height : roiHeight;
+        in.highlightDN = in.targetFound ? lastAnalysis.targetHighlightDN : lastAnalysis.highlightDN;
+        in.clipPct     = in.targetFound ? lastAnalysis.targetClipPct : lastAnalysis.clipPct;
+        in.fading = std::chrono::steady_clock::now() - lastFadeAt < std::chrono::minutes(2);
+        in.focus  = focusRef.State();
+        in.focusRatio = focusRef.Ratio();
+        in.focuserMoving = core.afCtl.Busy() || (focuser.IsOpen() && focuser.IsMoving());
+        in.mountConnected = mount && mount->IsConnected();
+        in.mountTracking  = in.mountConnected && mount->GetTrackingMode() != IMount::OFF;
+        {
+            using AS = raduk::core::AcquisitionStage;
+            const AS st = tracker.Stage();
+            in.lockRunning = st != AS::Off;
+            in.lockHeld    = st == AS::Centering || st == AS::Locked;
+        }
+        in.byFrames     = controls.GetLimitByFrames();
+        in.limitFrames  = controls.GetLimitFrames();
+        in.limitSec     = controls.GetLimitTimeSec();
+        in.fps          = capture.Stats().fps.load();
+        std::tie(in.windowSec, in.body) = derotWindowFor(frameType);
+        // surfaceTracked is known only while a lock follows the surface; a
+        // plain look at a lunar plain has no contrast and reads "no target".
+        in.filled = lastAnalysis.surfaceTracked || (ap && ap->targetType == "moon") || in.body == "Sun";
+        in.stopAtWindow = rig.derotationStop || autorun.Running();
+        in.frameBytes   = (double)roiWidth * roiHeight * (roiBits == 16 ? 2.0 : 1.0);
+        in.bufferBytes  = (double)capturer.BufferBytes();
+        in.volume       = raduk::core::VolumeOf(outDir);
+        // The folder may not exist before its first recording; its drive does.
+        const std::string where = in.volume.empty() ? outDir : in.volume + "\\";
+        ULARGE_INTEGER freeB{};
+        if (GetDiskFreeSpaceExA(where.c_str(), &freeB, nullptr, nullptr)) {
+            in.freeKnown = true;
+            in.freeBytes = freeB.QuadPart;
+        }
+        if (!in.volume.empty()) {
+            char have[32] = {};
+            GetPrivateProfileStringA("DiskSpeed", in.volume.substr(0, 1).c_str(), "", have, sizeof(have),
+                                     raduk::core::RigConfig::PublicIniPath().c_str());
+            in.diskMBs = atof(have);
+        }
+        in.formatRefusal = raduk::core::CaptureFormatRefusal((CaptureFormat)controls.GetCaptureFormatIndex(), roiBits);
+        in.flushing      = capturer.Flushing();
+        return rk::Build(in);
+    };
+    raduk::gui::LinesWindow recCheckWindow;
+    recCheckWindow.Create(window.Handle(), L"RadukRecCheck", L"Before REC", 440, 320, 620, 340);
+    // Twice a second while the window shows. During a run the list stays as
+    // it was at the start (RecChecklistView.h).
+    auto refreshRecCheck = [&]() {
+        const bool rec = capturer.IsRecording();
+        if (!rec) recCheck.last = recCheck.build(controls.GetOutputDir());
+        recCheckWindow.Update(raduk::app::BuildRecChecklistView(recCheck.last, rec, cam.IsOpen() && !capturer.Flushing()));
+    };
+    recCheckWindow.SetButtonCallback([&](const std::string& id) {
+        // Only ever starts: a sequence, a Moon map run or a recording that
+        // began since the last repaint is not stopped from here.
+        if (id == "RECORD" && !capturer.IsRecording() && !recCheck.unattended()) doRecord();
+        refreshRecCheck();
+        SetForegroundWindow(window.Handle());   // the click took the keyboard: Space must stop
+    });
+
     // Phase 205.0: the rig model (TOOLS > RIG MODEL...). Read-only: it reads
     // telemetry.db on a read-only connection of its own, off the UI thread,
     // fits core/RigModel.h and shows each term with how much it rests on.
@@ -11303,6 +11416,13 @@ static int RunApp(bool useEmulator) {
     window.SetStatusToggleHandler([&]()      { deck.OpenFor(dl212::Capture); });
     window.SetSkyRunToggleHandler([&]()      { skyRunWindow.Toggle(); });   // phase 156.2c
     window.SetWeatherToggleHandler([&]()     { weatherWindow.Toggle(); });  // phase 166.1
+    window.SetRecCheckToggleHandler([&]() {                                  // phase 220.0
+        // The keyboard stays with the main window: Space is the emergency
+        // stop, P pauses, and E closes this again.
+        if (recCheckWindow.IsVisible()) { recCheckWindow.Hide(); return; }
+        refreshRecCheck();
+        recCheckWindow.ShowNoActivate();
+    });
     window.SetADCAlignHandler([&]() {
         // Nothing to align without a corrector in the train. The window
         // would still show a residual -- the atmosphere disperses
@@ -14106,6 +14226,13 @@ static int RunApp(bool useEmulator) {
                 break;
             }
             if (a.arg == "WEATHER:SHOW") { weatherWindow.Show(); break; }
+            if (a.arg == "RECCHECK:SHOW") { refreshRecCheck(); recCheckWindow.ShowNoActivate(); break; }   // phase 220.0
+            if (a.arg.rfind("RECCHECK:", 0) == 0) {
+                refreshRecCheck();
+                if (!recCheckWindow.ScenarioPress(a.arg.substr(9)))
+                    g_scenario->ActionFailed("the BEFORE REC window's '" + a.arg.substr(9) + "' is not available now");
+                break;
+            }
             if (a.arg == "TEMPERATURE:SHOW") { tempWindow.Show(); break; }   // phase 174.4
             if (a.arg == "TELEMETRY:SHOW") { deck.SetZoom(-1); deck.Show(); break; }   // phase 212.0
             if (a.arg.rfind("TELEMETRY:SCENE:", 0) == 0) {                          // phase 212.0: 1-5
@@ -15773,7 +15900,11 @@ static int RunApp(bool useEmulator) {
                     const bool atStart = ev16 == raduk::core::SixteenBitWatch::Event::RecordStart;
                     Log("[FORMAT] %s: %s\n", atStart ? "recording started in 16-bit" : "16-bit on a planet", t16.c_str());
                     slog.Capture("%s", atStart ? "Recording a planet in 16-bit" : "Planet set to 16-bit");
-                    notifBar.NotifyWarn(raduk::core::ToWide(t16));
+                    // Phase 220.0: the bar holds one notice, and this one
+                    // comes half a second after RECORD's. Say both.
+                    const bool withCheck = atStart && !recCheck.noticeText.empty() &&
+                        std::chrono::steady_clock::now() - recCheck.noticeAt < std::chrono::seconds(3);
+                    notifBar.NotifyWarn(raduk::core::ToWide(withCheck ? recCheck.noticeText + ". Also: this planet is in 16-bit" : t16));
                 }
             }
 
@@ -16939,6 +17070,7 @@ static int RunApp(bool useEmulator) {
                 }
                 if (dbWindow.IsVisible()) dbWindow.Update(dbVault.Picture());
                 if (collimateWindow.IsVisible()) collimateWindow.Update(raduk::app::BuildCollimationView(collimate));   // phase 187.1
+                if (recCheckWindow.IsVisible()) refreshRecCheck();   // phase 220.0
                 if (rigModelWindow.IsVisible()) rigModelWindow.Update(rigModel.View(raduk::core::CurrentTempUnit()));   // phase 205.0
                 // Phase 166.1: the weather window, from the same reading the
                 // Status row and Dash use.
