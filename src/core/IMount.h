@@ -163,6 +163,10 @@ public:
     // not answer. The app calls this from its STOP, after every automatic
     // mover has been halted, so nothing queued moves the moment it lifts.
     virtual bool ClearMoveLock() { return true; }
+    // Phase 219.2: true while a driver that watches its link has lost it
+    // (NexStarMount); false for the rest. With the lock above still set,
+    // its turning false is when STOP can lift the lock.
+    virtual bool LinkLost() const { return false; }
 
     // Slew at an arbitrary rate, in arcseconds per second.
     //

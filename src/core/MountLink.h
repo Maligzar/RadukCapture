@@ -136,4 +136,44 @@ private:
     std::string m_why;
 };
 
+// Phase 219.2 (roadmap Track 0 row 4, "the mount gets no
+// automatic reconnect"). MountLinkWatch sees a link come back only if the
+// same serial handle answers again: a cable that was loose, a hand control
+// that rebooted. A USB serial adapter that dropped off the bus and came
+// back is a new device, and the old handle never answers again, so the link
+// stayed lost until the app was told to disconnect and connect.
+//
+// MountReopenSchedule says when the driver should close its port and open
+// it again while the link is lost: the first try a short while after the
+// loss (the cable may simply be back), then further apart, never more than
+// a minute apart, for as long as the link stays lost. A reopen only gives
+// the poll a fresh port to read: the move lock is NOT lifted by it (only a
+// person's STOP does that, as before), so a reopen can never move the mount.
+//
+// UNVERIFIED(item 177): checked over a fake port (tests/mount_reopen.cpp);
+// not yet with the real adapter pulled and put back.
+class MountReopenSchedule {
+public:
+    long long firstAfterMs = 8000;    // after the link is called lost
+    long long capMs        = 60000;   // the longest gap between tries
+
+    // Called on every poll. True when a reopen should be tried now.
+    bool Due(bool lost, long long nowMs) {
+        if (!lost) { m_tries = 0; m_nextMs = -1; return false; }
+        if (m_nextMs < 0) { m_nextMs = nowMs + firstAfterMs; return false; }
+        if (nowMs < m_nextMs) return false;
+        ++m_tries;
+        long long gap = firstAfterMs;
+        for (int i = 0; i < m_tries && gap < capMs; ++i) gap *= 2;
+        m_nextMs = nowMs + (gap < capMs ? gap : capMs);
+        return true;
+    }
+    // Tries since the link was lost (0 once it is back).
+    int Tries() const { return m_tries; }
+
+private:
+    int       m_tries  = 0;
+    long long m_nextMs = -1;
+};
+
 } // namespace raduk::core

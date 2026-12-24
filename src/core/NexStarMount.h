@@ -116,6 +116,9 @@ public:
     // *got == 0 is a timeout, as ReadFile reports one.
     virtual bool Read(void* data, DWORD len, DWORD* got) = 0;
     virtual void PurgeRx() = 0;
+    // Phase 219.2: the port closed and opened again; false if it would
+    // not open. A fake that does not model it reopens at once.
+    virtual bool Reopen() { return true; }
 };
 
 class NexStarMount : public IMount {
@@ -373,6 +376,20 @@ private:
     static constexpr int TRACKING_READ_FAIL_LIMIT = 3;
     bool         m_trackingValid     = false;
     int          m_trackingReadFails = 0;
+    // Phase 219.2 (MountLink.h MountReopenSchedule): while the link is
+    // lost the poll closes the port and opens it again, so an adapter that
+    // dropped off the USB bus and came back is found without a reconnect.
+    // Moves stay locked; only STOP lifts that.
+    MountReopenSchedule m_reopen;                 // poll thread only
+    std::atomic<int>    m_reopens{0};             // reopens that opened the port
+    void ReopenPort();                            // poll thread, NOT under the serial lock
+public:
+    int  PortReopens() const { return m_reopens.load(); }
+    // For the bench: how soon after a loss, and how far apart at most.
+    void SetReopenTiming(long long firstAfterMs, long long capMs) {
+        m_reopen.firstAfterMs = firstAfterMs; m_reopen.capMs = capMs;
+    }
+private:
     // 2026-11-21: a tracking command ACKed but not read back is settled
     // by the poll's own 't' read (core/TrackingConfirm.h). Under m_cacheMutex.
     raduk::core::TrackingConfirm m_trackConfirm;

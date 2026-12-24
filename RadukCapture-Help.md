@@ -330,6 +330,17 @@ nothing moves by surprise: check the cable, then press `Space` or `Esc`, which
 stops everything else first and then unlocks moves. If the mount is still
 silent, the bar says so and moves stay locked.
 
+Since phase 219.2 (2026-12-24, not yet tried on the rig, clear-night item
+177) the app also reopens the mount's serial port while the link is lost:
+8 seconds after the loss, then 16 and 32 seconds later, then once a minute
+for as long as it lasts (`[NexStarMount] Link lost: reopened COM3` in the
+log). A USB serial adapter that dropped off the bus and came back is a new
+device that the old connection never hears, so before this only a
+disconnect and connect found it. Plug it back into the same USB socket, so
+Windows gives it the same COM port. A reopen never moves anything: when the
+mount answers again the bar says **The mount answers again. Moves are still
+locked**, and `Space` or `Esc` unlocks them as before.
+
 **One exception: the command palette (`Ctrl+K`).** While it is open, keys
 type into it. `Esc` closes it and does nothing else, because the emergency
 stop also ends a recording, and dismissing the palette mid-run must not do

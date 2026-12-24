@@ -16511,6 +16511,18 @@ static int RunApp(bool useEmulator) {
                 if (tnow - lastLockCheck > std::chrono::milliseconds(500)) {
                     lastLockCheck = tnow;
                     const std::string lockWhy = mount ? mount->MoveLockReason() : std::string();
+                    // Phase 219.2: the driver reopens its port while the link
+                    // is lost; said once when the mount answers again with
+                    // moves still locked, so the owner knows STOP will work.
+                    static bool linkWasLost = false;
+                    const bool linkLost = mount && mount->LinkLost();
+                    if (linkWasLost && !linkLost && !lockWhy.empty()) {
+                        Log("[SAFETY] The mount answers again; moves stay locked until STOP\n");
+                        slog.Safety("Mount answers again; moves locked until STOP");
+                        notifBar.NotifyWarn(L"The mount answers again. Moves are still locked: "
+                                            L"press Space or Esc (STOP) to unlock them.");
+                    }
+                    linkWasLost = linkLost;
                     if (lockWhy != lockShown) {
                         if (!lockWhy.empty()) {
                             Log("[SAFETY] Mount moves locked: %s\n", lockWhy.c_str());
