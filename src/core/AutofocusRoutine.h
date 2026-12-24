@@ -267,6 +267,9 @@ struct AFResult {
 // ─────────────────────────────────────────────────────────────
 class AutofocusRoutine {
 public:
+    // 2026-12-23: probes whose best and worst differ by less than this
+    // share of the best are flat, with tonight's baseline far.
+    static constexpr double kFlatRelContrast = 0.10;
     AutofocusRoutine() = default;
     // Phase 59 (review G4, scoped): the scan thread was detached, so at
     // shutdown it could outlive RunApp() locals and invoke a destroyed
@@ -2108,7 +2111,11 @@ private:
         // And with tonight's baseline far away, a fit through probes that
         // barely differ (best and worst within three of their combined
         // errors) is the seeing, not a peak: the probes are on a flat wing.
-        double contrast = 0.0;
+        // 2026-12-23: and within 10% of each other, whatever their errors
+        // say: on the noise floor five frames a probe give errors so small
+        // that a 4% wobble read as 3.3 of them (0.00414 to 0.00430, CI on
+        // PR 448), and a fit of +41 +/- 26 won over a baseline 5,110 away.
+        double contrast = 0.0, relContrast = 1.0;
         {
             int hi = -1, lo = -1;
             for (size_t i = 0; i < xs.size(); ++i) {
@@ -2116,13 +2123,15 @@ private:
                 if (hi < 0 || ys[i] > ys[(size_t)hi]) hi = (int)i;
                 if (lo < 0 || ys[i] < ys[(size_t)lo]) lo = (int)i;
             }
-            if (hi >= 0 && lo >= 0 && hi != lo)
+            if (hi >= 0 && lo >= 0 && hi != lo) {
                 contrast = (ys[(size_t)hi] - ys[(size_t)lo]) / std::sqrt(1.0 / ws[(size_t)hi] + 1.0 / ws[(size_t)lo]);
+                if (ys[(size_t)hi] > 0) relContrast = (ys[(size_t)hi] - ys[(size_t)lo]) / ys[(size_t)hi];
+            }
         }
-        const bool flatProbes = baseFar && contrast < 3.0;
+        const bool flatProbes = baseFar && (contrast < 3.0 || relContrast < kFlatRelContrast);
         if (fit.ok && flatProbes)
-            Emit("[REFINE] the probes barely differ (best over worst %.1f combined errors) and tonight's baseline is far: "
-                 "the fit is the seeing, not a peak\n", contrast);
+            Emit("[REFINE] the probes barely differ (best over worst %.1f combined errors, %.0f%% of the best) and "
+                 "tonight's baseline is far: the fit is the seeing, not a peak\n", contrast, relContrast * 100.0);
         if (fit.ok && baseFar && !flatProbes && fit.sigma <= z.steps)
             Emit("[REFINE] the probes found focus near the start although tonight's baseline is %+d steps away: "
                  "the picture wins\n", tb.pos - m_startPosition);
