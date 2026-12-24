@@ -1385,6 +1385,25 @@ but the azimuth axis kept moving N s`), since guiding may fall behind in
 azimuth. Each is logged with `[AZLAG]`. The app cannot free the axis: the
 fix is at the mount.
 
+**A GoTo ends lifting the tube** (phase 219.3, since 2026-12-24, not yet
+sky tested, clear-night item 178). A tube a little heavier at the front
+sits on whichever side of the altitude gear teeth the last move left it,
+because friction outweighs the imbalance near level; a GoTo that ended
+moving down leaves the slack for the first upward correction to take up.
+So once a GoTo arrives, the altitude axis moves 360" down and 360" back up
+(3 seconds each), so the last thing the gears did was lift the heavy
+front, and the mount ends where the GoTo put it (`[GOTO] altitude approach
+done` in the log). The tube's weight holds the gears there in proportion
+to cos(altitude): 71% of its level hold at 45 deg, half at 60, a quarter
+at 75. Above 70 deg the log says the hold is weak, and above 85 deg the
+moves are not made. The first move's reading is checked: if altitude went
+the wrong way it stops there and says so. STOP or a new GoTo ends it.
+`rig.ini` `[Rig] GoToAltApproach=up` (the default), `down` for a
+back-heavy tube, or `off`; `GoToAltApproachAs` sets the move (360").
+This is for the app's GoTos; the hand control's own GoTo Approach setting
+does the same for GoTos started from the hand control. The PLANET LOCK's
+preload below is separate.
+
 **Loading the altitude gears before setup** (phase 218.0). Before the
 setup measurement, the lock now gives the altitude axis a short push the
 way it is turning (10 "/s more for 1.5 seconds, `LockAltPreloadMs`), so the

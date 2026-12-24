@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-89 constants across 61 checklist items.
+90 constants across 62 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -401,3 +401,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `class MountReopenSchedule {` |  | `src/core/MountLink.h` | checked over a fake port (tests/mount_reopen.cpp); |
+
+## Item 178: A GoTo ends lifting the front-heavy tube
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `#include "IMount.h"` |  | `src/core/AltApproach.h` | the 360" legs were chosen to exceed the slack |

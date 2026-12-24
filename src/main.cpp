@@ -112,6 +112,7 @@
 #include "core/RelockPolicy.h"
 #include "core/AltCatchup.h"        // phase 218.0: SearchWiden
 #include "core/AzLagWarning.h"      // phase 219.1
+#include "core/AltApproach.h"       // phase 219.3
 #include "core/SkyRates.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
 #include "core/SlewFrame.h"      // phase 217.0: the frame after a slew to a planet
@@ -3109,7 +3110,17 @@ static int RunApp(bool useEmulator) {
     // Phase 182.2: the end of the night plan's visit whose RUNS start next
     // (UT), so they go on for the whole slot rather than AutorunRuns runs.
     double nightSlotEndJd = 0.0;
+    // Phase 219.3 (core/AltApproach.h): the altitude approach after a GoTo
+    // runs on a worker; STOP or a new GoTo ends it. A new GoTo waits for its
+    // stop, so that stop cannot land on the new slew.
+    static std::atomic<unsigned> altLiftGen{0};
+    static std::atomic<bool>     altLiftActive{false};
+    auto altLiftCancel = [&](bool wait) {
+        ++altLiftGen;
+        for (int i = 0; wait && i < 50 && altLiftActive.load(); ++i) Sleep(10);
+    };
     gotoPanel.SetGoToStartCallback([&](double ra, double dec, const std::string& name) {
+        altLiftCancel(true);   // phase 219.3
         // Phase 182.1: a GoTo to anything else disarms a waiting GOTO + RUNS.
         if (runsBound.armed && name != runsBound.target) {
             runsBound.armed = false;
@@ -3192,6 +3203,37 @@ static int RunApp(bool useEmulator) {
         controls.SetSkyMapLocked(false);  // clear stale lock from previous target
 
         workers.Spawn([&, target]() {
+            // Phase 219.3: end the GoTo with the altitude gears loaded the way
+            // the tube's weight pulls (rig.ini GoToAltApproach, up by default).
+            if (mount && mount->IsConnected() && mount->MoveLockReason().empty()) {
+                const std::string ini = raduk::core::RigConfig::PublicIniPath();
+                char dirS[16] = {}, asS[32] = {};
+                GetPrivateProfileStringA("Rig", "GoToAltApproach", "up", dirS, sizeof(dirS), ini.c_str());
+                GetPrivateProfileStringA("Rig", "GoToAltApproachAs", "", asS, sizeof(asS), ini.c_str());
+                const auto dir = raduk::core::ParseAltApproach(dirS);
+                const float legAs = asS[0] ? (float)atof(asS) : 360.0f;
+                double alt = 0.0, az = 0.0;
+                const bool haveAlt = mount->GetAltAz(alt, az);
+                const auto plan = raduk::core::PlanAltLift(dir, haveAlt ? alt : std::nan(""), legAs);
+                if (plan.go) {
+                    const unsigned gen = altLiftGen.load();
+                    altLiftActive.store(true);
+                    auto wait = [&](int ms) {
+                        for (int t = 0; t < ms; t += 100) {
+                            if (altLiftGen.load() != gen) return false;
+                            if (!workers.SleepFor((std::min)(100, ms - t))) return false;
+                        }
+                        return altLiftGen.load() == gen;
+                    };
+                    std::string why;
+                    const bool done = raduk::core::RunAltLift(*mount, plan, wait, why);
+                    altLiftActive.store(false);
+                    Log("[GOTO] altitude approach %s: %s\n", done ? "done" : "not finished", why.c_str());
+                    if (!done && altLiftGen.load() != gen) return;   // STOP or a new GoTo: no acquisition from here
+                } else if (dir != raduk::core::AltApproachDir::Off) {
+                    Log("[GOTO] altitude approach %s\n", plan.why.c_str());
+                }
+            }
             if (!workers.SleepFor(3000)) return;
             PostMessage(window.Handle(), WM_USER + 10, 0, 0);
         });
@@ -9631,6 +9673,7 @@ static int RunApp(bool useEmulator) {
     auto doEmergencyStop = [&]() {
         raduk::gui::audio::Play(raduk::core::tone::Cue::Fault);   // 132.8
         homeAbort("emergency stop");   // phase 199.0: before anything else, so no rate follows the stop
+        altLiftCancel(false);          // phase 219.3: the GoTo's altitude approach takes no next leg
         rigAbort("emergency stop");    // phase 200.0: halts where it is, nothing moves again
         // First, and it waits: anything below that stops the axes would
         // otherwise be undone by this thread's next rate.

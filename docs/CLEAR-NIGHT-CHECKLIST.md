@@ -2962,3 +2962,19 @@ the bench already showed, so the night only has to confirm it. The plan is
     refused until you press Space or Esc, and works after. If Windows gave
     the adapter a different COM port, note it: the reopen tries only the
     old one. Send the log (`[NexStarMount]` and `[SAFETY]` lines).
+
+178. **A GoTo ends lifting the front-heavy tube**
+    (phase 219.3, added 2026-12-24, from the owner's balance check; on the
+    bench by `alt_approach` on the emulated 8SE, not yet at the scope).
+    GoTo a planet or a bright star between about 20 and 60 deg up. Pass:
+    after the hand control's slew the tube moves down a little and back up
+    (about 6 s, 360" each way), the log has `[GOTO] altitude approach
+    done: down 360" then up 360" ... ending upward; at altitude N the
+    tube's weight holds M% ...`, and the target is where it was before the
+    two moves. Then press PLANET LOCK: note the `[CAL] alt take-up push`
+    lines, if any (fewer pushes than on 2026-12-21 means the slack was
+    already taken up), and whether the first centring moves in altitude go
+    the right way at once. Once above 70 deg, the line should end `(weak
+    this high ...)`; above 85 deg it should say `not done`. If the tube
+    rocks or the target ends somewhere else, set `GoToAltApproach=off` in
+    rig.ini and send the log (`[GOTO]`, `[CAL]` and `[GUIDE]` lines).
