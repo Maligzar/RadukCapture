@@ -7,20 +7,20 @@ people who want to work on it with us: every formula is stated with its
 units, every number says where it came from, and the parts we are not sure
 of are listed as open problems.
 
-Code: [`src/core/AutofocusRoutine.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/AutofocusRoutine.h)
+Code: [`src/core/AutofocusRoutine.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/AutofocusRoutine.h)
 (the routine) and the pure headers it calls, all testable without hardware:
-[`FocusOptics.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusOptics.h),
-[`FocusMetric.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusMetric.h),
-[`FocusDirection.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusDirection.h),
-[`FocusFineFit.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusFineFit.h),
-[`FocusRefine.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusRefine.h),
-[`FocusCalibration.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusCalibration.h),
-[`FocusTempModel.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FocusTempModel.h).
+[`FocusOptics.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/FocusOptics.h),
+[`FocusMetric.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/FocusMetric.h),
+[`FocusDirection.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/FocusDirection.h),
+[`FocusFineFit.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/FocusFineFit.h),
+[`FocusRefine.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/FocusRefine.h),
+[`FocusCalibration.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/FocusCalibration.h),
+[`FocusTempModel.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/FocusTempModel.h).
 
 **Status, 2026-12-14.** Everything below runs in the emulator and in the
 tests. None of the 2026-12-13 or 2026-12-14 changes has run on the sky yet; the checks
 that will settle them are on the
-[clear-night checklist](https://github.com/Maligzar/RadukCapture/blob/master/docs/CLEAR-NIGHT-CHECKLIST.md),
+[clear-night checklist](https://github.com/RadukIRL/RadukCapture/blob/master/docs/CLEAR-NIGHT-CHECKLIST.md),
 and each assumption below names its item.
 
 **How each number is labelled.**
@@ -1153,7 +1153,7 @@ family at all. Agreement here is necessary, not sufficient; the sky decides
 | A run's curve fit is poor below R² 0.8 | 0.8 | judgement (recorded and synthetic sweeps) | item 102 |
 
 Item numbers are those of the
-[clear-night checklist](https://github.com/Maligzar/RadukCapture/blob/master/docs/CLEAR-NIGHT-CHECKLIST.md).
+[clear-night checklist](https://github.com/RadukIRL/RadukCapture/blob/master/docs/CLEAR-NIGHT-CHECKLIST.md).
 
 ---
 

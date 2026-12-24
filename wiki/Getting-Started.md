@@ -122,7 +122,7 @@ permitted** — it is all three or none, so a test result is never ambiguous
 about what it was testing.
 
 Startup order, from `RunApp()` in
-[`src/main.cpp:515`](https://github.com/Maligzar/RadukCapture/blob/master/src/main.cpp#L515):
+[`src/main.cpp:515`](https://github.com/RadukIRL/RadukCapture/blob/master/src/main.cpp#L515):
 
 ```
 1. LogInit()                    raduk_log.txt, crash-safe

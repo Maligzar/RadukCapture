@@ -4,8 +4,8 @@ SER v3 is the planetary standard: uncompressed, per-frame UTC timestamps,
 RAW8/RAW16 with a declared Bayer pattern. Files written here open directly
 in AutoStakkert!, Registax, Siril, and PIPP.
 
-[`src/core/SERWriter.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SERWriter.h) ·
-[`src/core/SERWriter.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/SERWriter.cpp)
+[`src/core/SERWriter.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/SERWriter.h) ·
+[`src/core/SERWriter.cpp`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/SERWriter.cpp)
 
 ---
 
@@ -26,9 +26,9 @@ in AutoStakkert!, Registax, Siril, and PIPP.
   - what was on the disc as the run started (`jupiter_disc`, `JUPDISC`).
 - Each night's capture folder gains `detect_jupiter_<date>.txt` (Jupiter runs for DeTeCt's impact-flash search) and `submission_<date>.txt` (one line per Light run for a measurer or an archive).
 
-**AVI (phase 147).** CAPTURE's Format dropdown offers SER, FITS and AVI. `AVIWriter` sits behind the same `ICaptureWriter` and writes uncompressed 8-bit `Y800`, top-down, one byte a pixel, with the Bayer mosaic left as the camera sent it (debayer in the stacker). The file is OpenDML (AVI 2.0): 1 GiB `RIFF` pieces (`AVI ` then `AVIX`), a super index, an `ix00` standard index per piece and a legacy `idx1` in the first, so old and new readers both open it. Its layout depends only on the frame size, so the crash journal can rebuild exactly the file a clean close would have written. The frame rate in the header is the measured mean of the run (30 fps if it cannot be measured). The frame counts are patched once a second. RAW16 is refused before the run starts, with the reason, and choosing AVI while the camera is at 16 bit warns. PLAY, QUICK STACK, the live stack replay and the SER-only tools do not read AVI. Plan: [147](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase147-Plan-AVI-Recording.md).
+**AVI (phase 147).** CAPTURE's Format dropdown offers SER, FITS and AVI. `AVIWriter` sits behind the same `ICaptureWriter` and writes uncompressed 8-bit `Y800`, top-down, one byte a pixel, with the Bayer mosaic left as the camera sent it (debayer in the stacker). The file is OpenDML (AVI 2.0): 1 GiB `RIFF` pieces (`AVI ` then `AVIX`), a super index, an `ix00` standard index per piece and a legacy `idx1` in the first, so old and new readers both open it. Its layout depends only on the frame size, so the crash journal can rebuild exactly the file a clean close would have written. The frame rate in the header is the measured mean of the run (30 fps if it cannot be measured). The frame counts are patched once a second. RAW16 is refused before the run starts, with the reason, and choosing AVI while the camera is at 16 bit warns. PLAY, QUICK STACK, the live stack replay and the SER-only tools do not read AVI. Plan: [147](https://github.com/RadukIRL/RadukCapture/blob/master/docs/Phase147-Plan-AVI-Recording.md).
 
-**TIFF stills (phase 148.1).** The STILL IMAGE (TIFF) section of the camera panel's tab 3 has its own **TAKE TIFF** button, separate from recording and greyed out while any recording runs. It saves the first frame whose exposure midpoint is after the press as a baseline TIFF (little-endian, uncompressed, one strip) at the camera's own depth: 8-bit or 16-bit, never rescaled. **RAW (as sent)** writes the Bayer mosaic as grey; **RGB (debayered)** writes a bilinear debayer as RGB (a mono camera always writes grey). ImageDescription carries the target, camera, exposure, gain, mid-exposure UTC, Bayer pattern and sensor temperature. The file is written as `.part` and renamed, named `<Prefix>_YYYYMMDD_HHMMSS_Still_WxH_Nbit_RAW_0001.tif` in the output folder. The data choice is saved in `rig.ini` as `StillMode`. Plan: [148](https://github.com/Maligzar/RadukCapture/blob/master/docs/Phase148-Plan-TIFF.md).
+**TIFF stills (phase 148.1).** The STILL IMAGE (TIFF) section of the camera panel's tab 3 has its own **TAKE TIFF** button, separate from recording and greyed out while any recording runs. It saves the first frame whose exposure midpoint is after the press as a baseline TIFF (little-endian, uncompressed, one strip) at the camera's own depth: 8-bit or 16-bit, never rescaled. **RAW (as sent)** writes the Bayer mosaic as grey; **RGB (debayered)** writes a bilinear debayer as RGB (a mono camera always writes grey). ImageDescription carries the target, camera, exposure, gain, mid-exposure UTC, Bayer pattern and sensor temperature. The file is written as `.part` and renamed, named `<Prefix>_YYYYMMDD_HHMMSS_Still_WxH_Nbit_RAW_0001.tif` in the output folder. The data choice is saved in `rig.ini` as `StillMode`. Plan: [148](https://github.com/RadukIRL/RadukCapture/blob/master/docs/Phase148-Plan-TIFF.md).
 
 ## File layout
 
@@ -124,7 +124,7 @@ did not make it say when the light was collected. A frame integrated over
 `exposureMs` has its light spread across that window, and the honest single
 number for it is the middle, so the capture thread now stamps
 `Timestamp::ExposureMidpointUs(Timestamp::Now(), expMs)` at
-[`src/core/CaptureThread.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CaptureThread.cpp).
+[`src/core/CaptureThread.cpp`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/CaptureThread.cpp).
 
 > **It is an estimate and the wiki should not pretend otherwise.** Arrival
 > is later than the end of exposure by the sensor readout and the USB
@@ -139,7 +139,7 @@ number for it is the middle, so the capture thread now stamps
 Frame intervals are unaffected while the exposure is steady, because both
 stamps move by the same amount; changing the exposure shifts one interval
 by half the change and nothing after it. Both properties are asserted in
-[`tests/ser_timestamp_midpoint.cpp`](https://github.com/Maligzar/RadukCapture/blob/master/tests/ser_timestamp_midpoint.cpp).
+[`tests/ser_timestamp_midpoint.cpp`](https://github.com/RadukIRL/RadukCapture/blob/master/tests/ser_timestamp_midpoint.cpp).
 
 SharpCap's author has stated that SharpCap's SER timestamp is frame-arrival
 with no exposure correction while its FITS path does subtract the exposure.

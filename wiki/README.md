@@ -39,7 +39,7 @@ directory and is not a wiki page.
 
 **The wiki must already exist.** If it has never been initialised, create
 one page through the web UI first:
-<https://github.com/Maligzar/RadukCapture/wiki>
+<https://github.com/RadukIRL/RadukCapture/wiki>
 
 Override the target with `WIKI_REPO` or `WIKI_URL` if needed.
 
@@ -51,7 +51,7 @@ Pages are plain GitHub-flavoured Markdown. Conventions:
   `[Capture Pipeline](Capture-Pipeline)`. Anchors use the GitHub slug:
   `[…](Image-Analysis#sharpness)`.
 - **Source references** link to the file on `master`:
-  `` [`src/core/RingBuffer.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/RingBuffer.h) ``
+  `` [`src/core/RingBuffer.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/RingBuffer.h) ``
   Line-numbered references use `#L106`. Publishing rewrites `blob/master/`
   to the commit being published and stamps the footer with that commit and
   the app version, so a published line number stays true to its code.

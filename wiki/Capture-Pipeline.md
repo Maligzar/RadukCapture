@@ -35,7 +35,7 @@ flowchart LR
 
 ## The frame slot state machine
 
-[`src/core/FrameSlot.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/FrameSlot.h)
+[`src/core/FrameSlot.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/FrameSlot.h)
 
 ```
 FREE ──> WRITING ──> READY ──> READING ──> FREE
@@ -75,7 +75,7 @@ struct FrameSlot {
 
 ## Preview ring buffer
 
-[`src/core/RingBuffer.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/RingBuffer.h)
+[`src/core/RingBuffer.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/RingBuffer.h)
 
 ### Allocation
 
@@ -162,7 +162,7 @@ A leaked slot is a permanent capacity loss. The render loop's
 
 ## Write buffer
 
-[`src/core/WriteBuffer.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/WriteBuffer.h)
+[`src/core/WriteBuffer.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/WriteBuffer.h)
 
 Simpler, because the consumer is strictly sequential: a `ready` flag per
 slot plus monotonic `m_writePos` / `m_readPos`.
@@ -201,7 +201,7 @@ free RAM, `PlanWriteBufferSlots`.)
 
 ### The safety stop (phase 210.0)
 
-[`src/core/CacheGuard.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CacheGuard.h)
+[`src/core/CacheGuard.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/CacheGuard.h)
 
 A full write buffer refuses frames, and the run would go on with holes in
 it. So after each successful `Push()` the producer checks
@@ -226,7 +226,7 @@ fills the last slot raises the flag, so even then nothing is dropped.
 
 ## Recording orchestration
 
-[`src/core/CaptureManager.h`](https://github.com/Maligzar/RadukCapture/blob/master/src/core/CaptureManager.h)
+[`src/core/CaptureManager.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/CaptureManager.h)
 
 Note where the recording tap sits: **the capture thread does not know
 recording exists.** It only ever feeds the preview ring. `CaptureManager`
@@ -302,7 +302,7 @@ drives the amber "GATED (waiting)" indicator; false shows the green STOP.
 
 Since Phase 84 there is **one shared capture-format path** replacing three
 divergent copies, at
-[`src/main.cpp:1963`](https://github.com/Maligzar/RadukCapture/blob/master/src/main.cpp#L1963).
+[`src/main.cpp:1963`](https://github.com/RadukIRL/RadukCapture/blob/master/src/main.cpp#L1963).
 Changing resolution or bit depth:
 
 1. Closes any current recording — **a SER file cannot change format
