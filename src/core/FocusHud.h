@@ -150,6 +150,8 @@ constexpr uint32_t Air   = 0xF0F0F0;   // near white
 constexpr uint32_t Cam   = 0x4DFF6E;   // green, as the old chart's CAM
 constexpr uint32_t Dew   = 0x5AA0FF;   // blue, dashed
 constexpr uint32_t Aux   = 0xFF7AC8;   // pink, dotted
+constexpr uint32_t Aux2  = 0xE8D44D;   // 2026-12-23: yellow, dotted (two aux sources at once)
+constexpr uint32_t Aux3  = 0xFF8A3D;   // 2026-12-23: orange, dotted (a third)
 constexpr uint32_t Hum   = 0x40D0D0;   // cyan
 constexpr uint32_t Cloud = 0xB0B0B0;   // grey, dashed
 }  // namespace colour
@@ -381,7 +383,10 @@ inline Panel BuildPanel(const focusenv::History& hist, size_t maxPts = 240) {
             &focusenv::Sample::dewC, r);
         for (int a = 0; a < focusenv::kAux; ++a) {
             if (hist.auxName[a].empty()) continue;
-            Series s; s.key = a == 0 ? L"AUX1" : L"AUX2"; s.rgb = colour::Aux; s.stroke = Stroke::Dot; s.width = 1.4f;
+            static const wchar_t* kDefault[3] = { L"AUX1", L"AUX2", L"AUX3" };
+            static const uint32_t kRgb[3] = { colour::Aux, colour::Aux2, colour::Aux3 };
+            Series s; s.key = !hist.auxKey[a].empty() ? hist.auxKey[a] : std::wstring(kDefault[a % 3]);
+            s.rgb = kRgb[a % 3]; s.stroke = Stroke::Dot; s.width = 1.4f;
             s.now = Temp(hasNow ? now.aux[a] : NAN, 0);
             for (size_t i : idx) s.y.push_back(norm(pts[i].aux[a], r));
             if (s.Finite() || (hasNow && std::isfinite(now.aux[a]))) p.temp.series.push_back(std::move(s));

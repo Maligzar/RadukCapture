@@ -148,6 +148,7 @@ $Tests = @(
     @{ Name = "database_vault"; Sources = @() }   # phase 206.0: database sizes and checked backups
     @{ Name = "database_vault_sqlite"; Sources = @() }   # phase 206.0: a real backup while the database is written
     @{ Name = "usb_telemetry"; Sources = @() }   # phase 197.0
+    @{ Name = "dew_heater"; Sources = @() }   # 2026-12-23: the Smart DewHeater 2x on the DEW tab
     @{ Name = "storage_view"; Sources = @() }   # 2026-12-23: the storage picture on OUTPUT
     @{ Name = "screen_rotation"; Sources = @() }
     @{ Name = "problem_report"; Sources = @() }
