@@ -237,6 +237,7 @@ $Tests = @(
     @{ Name = "sun_guard"; Sources = @() }
     @{ Name = "mount_stop_all"; Sources = @() }
     @{ Name = "mount_link"; Sources = @("src\core\NexStarMount.cpp") }   # debt S5: the real driver over a fake port that goes silent
+    @{ Name = "mount_reopen"; Sources = @("src\core\NexStarMount.cpp") } # phase 219.2: the port reopened while the link is lost
     @{ Name = "throughput_test"; Sources = @() }
     @{ Name = "detail_meter"; Sources = @() }
     @{ Name = "retro_ring"; Sources = @() }

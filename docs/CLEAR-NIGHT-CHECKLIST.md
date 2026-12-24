@@ -2946,3 +2946,19 @@ the bench already showed, so the night only has to confirm it. The plan is
     free the base (tighten the clutch, move a cable) and the next
     calibration passes with no `[AZLAG]` line, note that too. Send the log
     (`[CAL]`, `[ACQ]` and `[AZLAG]` lines).
+
+177. **The mount's adapter pulled and put back is found again**
+    (phase 219.2, added 2026-12-24, roadmap Track 0 row 4; on
+    the bench by `mount_reopen` over a fake port, not yet on the rig).
+    Indoors is fine, with the mount powered and the app connected, and
+    nothing moving or recording. Pull the hand control's USB serial adapter
+    from the PC. Pass: within about 15 s the bar says **Mount moves
+    locked** and the log has `*** LINK LOST`, then `Link lost: COMn would
+    not open (try 1 ...)`. Wait a minute, then plug it back into the same
+    USB socket. Pass: within about a minute the log has `Link lost:
+    reopened COMn`, then `Link to the hand control restored; moves stay
+    locked until STOP is pressed`, and the bar says **The mount answers
+    again. Moves are still locked**; the mount did not move. A jog is
+    refused until you press Space or Esc, and works after. If Windows gave
+    the adapter a different COM port, note it: the reopen tries only the
+    old one. Send the log (`[NexStarMount]` and `[SAFETY]` lines).

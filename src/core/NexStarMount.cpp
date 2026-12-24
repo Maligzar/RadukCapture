@@ -1201,6 +1201,10 @@ void NexStarMount::PollLoop() {
 
         if (!m_pollRunning.load()) break;
 
+        // Phase 219.2: a link lost for good (a USB adapter off the bus and
+        // back) answers only on a freshly opened port.
+        if (m_reopen.Due(m_link.Lost(), SteadyMs())) ReopenPort();
+
         // Read RA/DEC
         char resp[20] = {};
         int len = 0;
@@ -1465,6 +1469,62 @@ bool NexStarMount::ClearMoveLock() {
     m_refusalLogged.store(false);
     CoreLog("[NexStarMount] Move lock lifted by STOP; the mount answers again\n");
     return true;
+}
+
+// Phase 219.2: the port closed and opened again while the link is lost
+// (MountLink.h MountReopenSchedule). Only the handle changes: the move lock
+// stays latched, so nothing moves until a person presses STOP once the
+// mount answers. The next poll's position read judges the link as before.
+void NexStarMount::ReopenPort() {
+    const int n = m_reopen.Tries();
+    bool ok = false;
+    DWORD err = 0;
+    {
+        YieldToStops();   // debt M1
+        std::lock_guard<std::mutex> lk(m_serialMutex);
+        if (!m_connected) return;
+        m_pendingAcks.store(0);   // whatever was owed went with the old port
+        if (m_testPort) {
+            ok = m_testPort->Reopen();
+        } else {
+            if (m_serial != INVALID_HANDLE_VALUE) CloseHandle(m_serial);
+            const std::string portPath = "\\\\.\\" + m_comPort;
+            m_serial = CreateFileA(portPath.c_str(), GENERIC_READ | GENERIC_WRITE,
+                                   0, nullptr, OPEN_EXISTING, 0, nullptr);
+            if (m_serial == INVALID_HANDLE_VALUE) {
+                err = GetLastError();
+            } else {
+                // The same 9600 8N1 and timeouts Connect sets.
+                DCB dcb = {};
+                dcb.DCBlength = sizeof(dcb);
+                COMMTIMEOUTS to = {};
+                to.ReadIntervalTimeout        = 50;
+                to.ReadTotalTimeoutMultiplier = 5;
+                to.ReadTotalTimeoutConstant   = 500;
+                to.WriteTotalTimeoutConstant  = 500;
+                bool set = GetCommState(m_serial, &dcb) != FALSE;
+                if (set) {
+                    dcb.BaudRate = 9600; dcb.ByteSize = 8;
+                    dcb.Parity = NOPARITY; dcb.StopBits = ONESTOPBIT;
+                    set = SetCommState(m_serial, &dcb) != FALSE && SetCommTimeouts(m_serial, &to) != FALSE;
+                }
+                if (!set) {
+                    err = GetLastError();
+                    CloseHandle(m_serial);
+                    m_serial = INVALID_HANDLE_VALUE;
+                }
+                ok = set;
+            }
+        }
+    }
+    if (ok) {
+        m_reopens.fetch_add(1);
+        CoreLog("[NexStarMount] Link lost: reopened %s (try %d); the next position read says whether "
+                "the mount answers. Moves stay locked until STOP\n", m_comPort.c_str(), n);
+    } else {
+        CoreLog("[NexStarMount] Link lost: %s would not open (try %d, error %lu); trying again later\n",
+                m_comPort.c_str(), n, (unsigned long)err);
+    }
 }
 
 // ── SAFETY: Watchdog thread ────────────────────────────────────
