@@ -2888,3 +2888,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     a row at the start and about one a minute after, and
     `lock_app_driving` reads 1 while the app drove the axes. Send the
     inventory printout.
+
+174. **LOCATE centres a find at the edge before the first lock** (phase
+    208.2, added 2026-12-23; on the bench by `probe_centre` and the
+    emulator scenario `locate-edge`, not yet at the scope). Early in the
+    session, before any PLANET LOCK, GoTo a planet and, if it lands in
+    the frame, nudge it with the hand control until it sits near an edge;
+    press LOCATE. Pass: the log has `[LOCATE] probe 1, altitude`,
+    `altitude probe:` and `azimuth probe:` with a share of the ask near
+    100%, then `centring by` and `centred: the planet at` within about
+    200 px of the middle, and PLANET LOCK locks. `the frame is mirrored`
+    should match the diagonal (fitted: mirrored). A `probe lost it` once is
+    fine; `both ways` or `did not follow` is a fail. Send the log
+    (`[LOCATE]` lines).

@@ -91,7 +91,7 @@ public:
             m_slipFaults.clear();
             for (const auto& f : ParseEmuFaults(v ? v : ""))
                 if (f.name == "alt-fall" || f.name == "alt-stick" || f.name == "alt-drift" ||
-                    f.name == "gust" || f.name == "alt-step") m_slipFaults.push_back(f);
+                    f.name == "gust" || f.name == "alt-step" || f.name == "edge-step") m_slipFaults.push_back(f);
             m_slipAltAs = m_slipAzAs = 0.0; m_slipStepDone = m_slipSnapDone = false;
             m_overshootArmed = ActiveEmuFault("goto-overshoot", m_overshoot);
             const char* kt = getenv("RADUK_EMU_GOTO_KEEPS_TARGET");
@@ -588,6 +588,8 @@ private:
     //   alt-drift@T     a steady slip, 1.0 "/s altitude and 0.7 "/s azimuth
     //   gust@T[+D]      100" in azimuth in 0.5 s, back after D s (for ever: stays)
     //   alt-step@T      0.4 deg at once, as the night's slips had added up to
+    //   edge-step@T     phase 208.2: 300" azimuth and 150" altitude at once, so
+    //                   a GoTo lands the planet near the frame's edge
     // Called every 0.1 s with m_mutex held.
     void TickSlip() {
         if (m_slipFaults.empty()) return;
@@ -613,6 +615,8 @@ private:
                 gustAz = u < 0.5 ? 200.0 * u : u < 0.5 + hold ? 100.0 : u < 1.5 + hold ? 100.0 * (1.5 + hold - u) : 0.0;
             } else if (f.name == "alt-step" && !m_slipStepDone) {
                 m_slipAltAs += 0.4 * 3600.0; m_slipStepDone = true;
+            } else if (f.name == "edge-step" && !m_slipStepDone) {
+                m_slipAzAs += 300.0; m_slipAltAs += 150.0; m_slipStepDone = true;
             }
         }
         if (gust) m_slipAzAs = gustAz;

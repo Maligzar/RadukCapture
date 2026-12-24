@@ -1,0 +1,37 @@
+# Phase 208.2: LOCATE before any lock this session, so no calibration
+# to centre by. A GoTo lands Saturn near the frame's edge (edge-step:
+# the tube 300" azimuth and 150" altitude off its encoders). LOCATE finds
+# it there, probes altitude then azimuth to read the axes off the planet,
+# centres it, and PLANET LOCK takes it in the middle. Saturn: up in the
+# evening in December. LocateFrom=target: the probe, not the hand-control
+# search centre, is what this tests.
+name    Locate: found near the edge with no calibration, probed and centred
+timeout 600
+
+env     RADUK_EMU_NEXSTAR=1
+env     RADUK_EMU_GOTO_KEEPS_TARGET=1
+env     RADUK_EMU_FAULT=edge-step@5
+rig     LocateFrom=target
+profile saturn.ini roi width=640
+profile saturn.ini roi height=480
+profile saturn.ini roi img_type=0
+profile saturn.ini focuser position=168000
+
+expect 30  [SCENARIO] Locate: found near the edge
+expect 30  edge-step injection armed
+wait   8
+goto   Saturn
+expect 120 Slew to 'Saturn' complete
+wait   5
+press  LOCATE
+expect 10  [LOCATE] searching around Saturn
+expect 200 [LOCATE] found off the middle with no lock calibration
+expect 10  probe 1, altitude
+expect 90  altitude probe:
+expect 90  azimuth probe:
+expect 10  centring by
+expect 90  [LOCATE] centred: the planet at
+absent 3   did not follow
+absent 3   both ways
+expect 120 Acquisition: Locked
+shot   centred

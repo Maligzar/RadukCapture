@@ -63,6 +63,7 @@
 #include "core/MountHome.h"       // phase 199.0: where home is, and the turn count since
 #include "core/LocateSearch.h"   // phase 176.5
 #include "core/ChaseSolve.h"     // phase 208.0
+#include "core/ProbeCentre.h"    // phase 208.2
 #include "core/PointingOffset.h" // phase 208.1
 #include "core/AltAzPointingModel.h"   // phase 176.2
 #include "core/TrackLearn.h"           // 2026-12-06: learn along a held lock
@@ -2659,6 +2660,18 @@ static int RunApp(bool useEmulator) {
     // the middle by one GoTo before PLANET LOCK takes it (2026-12-11: found
     // 0.35 deg off at the edge, then calibration refused it there).
     struct { bool on = false; double t0 = 0; bool moved = false; } locateCentre;
+    // Phase 208.2: with no lock calibration this session, two small probe
+    // moves (altitude, then azimuth) read the axes off the planet itself,
+    // and a third move centres it before PLANET LOCK takes it.
+    struct {
+        bool on = false;          // a probe sequence is running
+        bool settling = false;    // a move went out; waiting for the mount
+        bool moved = false;       // the mount stopped slewing after it
+        int misses = 0;           // settled frames without the planet; three say it is gone
+        double t0 = 0;
+        double baseDx = 0, baseDy = 0;   // locate.Cur() at the find, deg
+        raduk::core::ProbeCentre p;
+    } locateProbe;
     // 2026-12-23 (the owner, 2026-12-21: LOCATE "should start from where the
     // hand control moves the scope after he aligns it through the finder, not
     // where the auto slew landed"): the hand control's position at the press,
@@ -3064,7 +3077,7 @@ static int RunApp(bool useEmulator) {
             Log("[AUTORUN] GOTO + RUNS for %s dropped: a GoTo to %s\n", runsBound.target.c_str(), name.c_str());
         }
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
-        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false;   // 208.0: a loss before this GoTo is not chased
+        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false; locateProbe.on = false;   // 208.0: a loss before this GoTo is not chased
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
         relockGoToStart = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.2
         recordPointing("goto", name, ra, dec);
@@ -8598,7 +8611,7 @@ static int RunApp(bool useEmulator) {
         // What would fight the drive, or follow a target away from home.
         gotoPanel.StopSatellite("home");
         locate.Abort("home");
-        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false;   // 208.0
+        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false; locateProbe.on = false;   // 208.0
         autorun.Abort("home");
         moonMap.Stop("home");
         nightPlan.Stop("home");
@@ -9567,7 +9580,7 @@ static int RunApp(bool useEmulator) {
         // otherwise be undone by this thread's next rate.
         gotoPanel.StopSatellite("emergency stop");
         locate.Abort("emergency stop");   // phase 176.5
-        chaseRun.on = false; locateCentre.on = false;   // 208.0: stays where STOP left it
+        chaseRun.on = false; locateCentre.on = false; locateProbe.on = false;   // 208.0: stays where STOP left it
         autorun.Abort("emergency stop");
         moonMap.Stop("emergency stop");   // phase 162
         darkRun.Stop("emergency stop");   // phase 173
@@ -9776,7 +9789,7 @@ static int RunApp(bool useEmulator) {
             std::string w;
             if (!sr::WithinLimits(sr::ForAttendedSearch(lim), alt0, az0, &w)) g.targetOutside = w;
         }
-        g.slewing        = g.mountConnected && g.haveTarget && (locateCentre.on || mount->IsSlewing());   // a serial round-trip: only when it can matter
+        g.slewing        = g.mountConnected && g.haveTarget && (locateCentre.on || locateProbe.on || mount->IsSlewing());   // a serial round-trip: only when it can matter
         g.runsWaiting    = runsBound.armed;
         const auto stg   = tracker.Stage();
         g.lockStage = stg == raduk::core::AcquisitionStage::Off ? G::Lock::Off
@@ -9847,6 +9860,7 @@ static int RunApp(bool useEmulator) {
         std::vector<raduk::core::LocatePoint> pts;
         chaseRun.on = chase;
         locateCentre.on = false;
+        locateProbe.on = false;
         locateHand.on = false;
         if (chase) {
             chaseRun.baseMount = baseMount; chaseRun.baseRa = baseRa; chaseRun.baseDec = baseDec;
@@ -14911,6 +14925,14 @@ static int RunApp(bool useEmulator) {
                 notifBar.NotifyInfo(L"LOCATE: found it - handing to PLANET LOCK");
                 if (tracker.Stage() == AS::Off) doAcquireToggle();
             };
+            auto logProbe = [&]() {   // 208.2
+                const std::string& t = locateProbe.p.Said();
+                for (size_t i = 0; i < t.size();) {
+                    size_t j = t.find('\n', i); if (j == std::string::npos) j = t.size();
+                    Log("[LOCATE] %s\n", t.substr(i, j - i).c_str());
+                    i = j + 1;
+                }
+            };
             const LS st = locate.GetState();
             if (st != locateFrame.lastState) {
                 locateFrame.lastState = st;
@@ -14944,7 +14966,34 @@ static int RunApp(bool useEmulator) {
                             }
                         }
                     } else if (lastAnalysis.valid && lastAnalysis.centroidValid) {
-                        Log("[LOCATE] found; no lock calibration this session to centre it by, so PLANET LOCK starts where it is\n");
+                        // Phase 208.2: no calibration, so probe the axes.
+                        const float dx = roiStartX + lastAnalysis.centroidX - cam.MaxWidth() * 0.5f;
+                        const float dy = roiStartY + lastAnalysis.centroidY - cam.MaxHeight() * 0.5f;
+                        const auto& rc = raduk::core::RigConfig::Get();
+                        raduk::core::ProbeCentre::Config pc;
+                        pc.plateAsPx = rc.plateScaleArcsecPx;
+                        pc.halfW = cam.MaxWidth() * 0.5f; pc.halfH = cam.MaxHeight() * 0.5f;
+                        pc.zenithAngleDeg = rc.cameraZenithAngleDeg;
+                        locateProbe.p = raduk::core::ProbeCentre(pc);
+                        if (!locateProbe.p.OffMiddle(dx, dy)) {
+                            Log("[LOCATE] found at (%.0f, %.0f) px, in the middle already: PLANET LOCK takes it\n", dx, dy);
+                        } else if (!mount || !mount->IsConnected()) {
+                            Log("[LOCATE] found off the middle; no mount to probe with, so PLANET LOCK starts where it is\n");
+                        } else {
+                            const auto cur = locate.Cur();
+                            locateProbe.baseDx = cur.dx; locateProbe.baseDy = cur.dy;
+                            const auto m = locateProbe.p.Begin(dx, dy);
+                            Log("[LOCATE] found off the middle with no lock calibration this session: probing the axes\n");
+                            logProbe();
+                            if (locate.moveTo(cur.dx + m.azAs / 3600.0, cur.dy + m.altAs / 3600.0)) {
+                                locateProbe.on = true; locateProbe.settling = true; locateProbe.moved = false;
+                                locateProbe.t0 = tNow;
+                                centring = true;
+                            } else {
+                                Log("[LOCATE] the probe move was refused (%s): PLANET LOCK starts where it is\n",
+                                    locateRefusal.c_str());
+                            }
+                        }
                     }
                     if (!centring) handToLock();
                 } else if (st == LS::NotFound || st == LS::Aborted) {
@@ -14961,6 +15010,55 @@ static int RunApp(bool useEmulator) {
                 if ((locateCentre.moved && tNow - locateCentre.t0 >= 2.0) || tNow - locateCentre.t0 >= 60.0) {
                     locateCentre.on = false;
                     handToLock();
+                }
+            }
+            if (locateProbe.on) {
+                // Phase 208.2: each probe settles 2 s after the mount stops
+                // (60 s at most); the next fresh frames say where it went.
+                const bool slewing = mount && mount->IsConnected() && mount->IsSlewing();
+                if (locateProbe.settling) {
+                    if (!slewing && !locateProbe.moved) { locateProbe.moved = true; locateProbe.t0 = tNow; }
+                    if ((locateProbe.moved && tNow - locateProbe.t0 >= 2.0) || tNow - locateProbe.t0 >= 60.0) {
+                        locateProbe.settling = false; locateProbe.misses = 0;
+                    }
+                } else if (freshAnalysis) {
+                    const bool seen = lastAnalysis.valid && lastAnalysis.centroidValid;
+                    // As a LOCATE look: three frames without it before it is gone
+                    // (the emulator, 2026-12-23: one frame said nothing with the
+                    // planet whole in the frame at SNR 249).
+                    if (!seen && ++locateProbe.misses < 3) {
+                        Log("[LOCATE] probe frame: nothing yet (SNR %.1f, peak %d), %d of 3\n",
+                            lastAnalysis.centroidSnr, (int)lastAnalysis.centroidPeak, locateProbe.misses);
+                    } else {
+                        const float dx = seen ? roiStartX + lastAnalysis.centroidX - cam.MaxWidth() * 0.5f : 0.0f;
+                        const float dy = seen ? roiStartY + lastAnalysis.centroidY - cam.MaxHeight() * 0.5f : 0.0f;
+                        if (seen) Log("[LOCATE] probe frame: the planet at %.0f, %.0f px (SNR %.1f)\n", dx, dy, lastAnalysis.centroidSnr);
+                        else Log("[LOCATE] probe frame: nothing (%s, SNR %.1f, peak %d%s; frame %dx%d at %d, %d)\n",
+                                 lastAnalysis.valid ? "analysed" : "no analysis", lastAnalysis.centroidSnr,
+                                 (int)lastAnalysis.centroidPeak, lastAnalysis.centroidTooFaint ? ", too faint" : "",
+                                 roiWidth, roiHeight, roiStartX, roiStartY);
+                        const auto m = locateProbe.p.OnSettled(seen, dx, dy);
+                        using PS = raduk::core::ProbeCentre::Stage;
+                        const PS ps = locateProbe.p.GetStage();
+                        if (ps == PS::Failed) {
+                            Log("[LOCATE] probe: %s; PLANET LOCK starts where it is\n", locateProbe.p.Why().c_str());
+                            locateProbe.on = false;
+                            handToLock();
+                        } else {
+                            logProbe();
+                            if (ps == PS::Done) {
+                                locateProbe.on = false;
+                                handToLock();
+                            } else if (locate.moveTo(locateProbe.baseDx + m.azAs / 3600.0, locateProbe.baseDy + m.altAs / 3600.0)) {
+                                locateProbe.settling = true; locateProbe.moved = false; locateProbe.t0 = tNow;
+                            } else {
+                                Log("[LOCATE] the probe move was refused (%s): PLANET LOCK starts where it is\n",
+                                    locateRefusal.c_str());
+                                locateProbe.on = false;
+                                handToLock();
+                            }
+                        }
+                    }
                 }
             }
             if (locateFrame.restoreOnLock) {

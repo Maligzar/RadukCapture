@@ -397,6 +397,7 @@ void FrameAnalyzer::Run() {
         // centroid wandered near the frame centre whatever the planet
         // did. TargetFinder.h looks for light gathered over an area
         // instead; see it for the method.
+        bool discInSky = false;   // phase 208.2: for the surface test below
         {
             // The frame peak is still reported: autofocus logs it and
             // the "too faint" message quotes it.
@@ -409,6 +410,7 @@ void FrameAnalyzer::Run() {
             r.centroidPeak = rmax;
 
             const TargetFind tf = FindBrightTarget(buf.data(), (int)w, (int)h, bd);
+            discInSky = DiscInSky(tf);   // phase 208.2
             r.centroidSnr = tf.snr;
             r.centroidBgDN = tf.bgDN;
             r.centroidNoiseDN = tf.noiseDN;
@@ -461,8 +463,10 @@ void FrameAnalyzer::Run() {
             // on its first frame as before.
             const bool held = m_surface.HasReference() &&
                               w == m_surfaceW && h == m_surfaceH;
-            const bool filled = FrameIsFilled(buf.data(), (int)w, (int)h, bd, 8) ||
-                                (held && FrameIsFilled(buf.data(), (int)w, (int)h, bd, 8, 5));
+            // Phase 208.2: never a disc the finder sees whole in the sky.
+            const bool filled = !discInSky &&
+                                (FrameIsFilled(buf.data(), (int)w, (int)h, bd, 8) ||
+                                 (held && FrameIsFilled(buf.data(), (int)w, (int)h, bd, 8, 5)));
             if (!filled || w != m_surfaceW || h != m_surfaceH) {
                 if (m_surface.HasReference()) m_surface.Reset();
                 m_surfaceW = w; m_surfaceH = h;

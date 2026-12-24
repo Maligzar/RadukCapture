@@ -49,6 +49,8 @@ struct TargetFind {
     float bgDN    = 0.0f;   // background, mean DN per pixel
     float noiseDN = 0.0f;   // per-pixel noise estimate, DN
     float peakDN  = 0.0f;   // brightest cell's mean DN, minus background
+    int   edgeCells   = 0;   // the extent's cells on the frame's border
+    int   borderCells = 0;   // cells round the frame's border
 };
 
 struct TargetFinderParams {
@@ -178,6 +180,7 @@ inline TargetFind FindBrightTarget(const uint8_t* data, int width, int height,
     out.snr  = peak / noise;
     if (out.snr < p.minSnr) return out;
 
+    out.borderCells = 2 * (nx + ny) - 4;
     const float thr = (std::max)(p.extentFrac * peak, p.extentSnr * noise);
     std::vector<uint8_t> in((size_t)nx * ny, 0);
     std::vector<int> stack;
@@ -190,6 +193,7 @@ inline TargetFind FindBrightTarget(const uint8_t* data, int width, int height,
         peakCell = (std::max)(peakCell, (float)cell[(size_t)i] / (float)(C * C)
                                         - bgMap[(size_t)i] / pixPerSm);
         const int cx = i % nx, cy = i / nx;
+        if (cx == 0 || cy == 0 || cx == nx - 1 || cy == ny - 1) ++out.edgeCells;
         for (int dy = -1; dy <= 1; ++dy) {
             const int yy = cy + dy;
             if (yy < 0 || yy >= ny) continue;
@@ -261,6 +265,22 @@ inline TargetFind FindBrightTarget(const uint8_t* data, int width, int height,
         out.x >= (float)width || out.y >= (float)height) return out;
     out.found = true;
     return out;
+}
+
+// Phase 208.2 (2026-12-23): a disc in the sky, which no full-frame surface
+// test should take for a filled frame. FrameIsFilled compares the edge with
+// the peak, not with the sky: over a sky of ~42 DN with a planet peaking at
+// 119, the whole edge cleared a third of the peak and the analyser threw the
+// planet's centroid away for a surface patch (LOCATE's probe, the emulator).
+// An even mare at 40% of a crater rim's peak looks the same to that test,
+// so the finder decides: an extended target (a disc, not a star or a crater
+// rim: over 30 cells) on under a tenth of the frame's border (a planet near
+// the edge, its glow reaching it, is on a sliver; a limb or a surface is on
+// a large share of it), standing 50 noise above what is round it. A crater on a filled Moon is measured
+// against the surface's own texture, which the noise estimate takes in,
+// so it seldom stands that far out; under that the old test stands.
+inline bool DiscInSky(const TargetFind& t) {
+    return t.found && t.cells > 30 && t.edgeCells * 10 < t.borderCells && t.snr >= 50.0f;
 }
 
 } // namespace raduk::core
