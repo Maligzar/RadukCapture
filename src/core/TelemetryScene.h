@@ -91,6 +91,11 @@ struct Capture {
     // the write buffer: its fill is the share in use, its text what is left.
     char   diskLetter = 0;           // 0: not known (no drive letter, or not scanned yet)
     double diskTotalGB = 0.0, diskFreeGB = 0.0;
+    // 2026-12-24 (the owner: "shows all the drives on this panel but in the
+    // background and brings forward the drive that is being filled up"):
+    // every fixed drive the scan saw, the capture drive among them or not.
+    struct Drive { char letter = 0; double totalGB = 0.0, freeGB = 0.0; };
+    std::vector<Drive> drives;
 };
 
 // The capture drive's tank: how full it is, and its two lines of text.
@@ -107,18 +112,37 @@ inline std::wstring SizeText(double gb) {
     else std::swprintf(s, 32, L"%.1f GB", gb);
     return s;
 }
-inline DiskTank DiskTankOf(const Capture& k) {
+inline DiskTank DriveTank(char letter, double totalGB, double freeGBIn) {
     DiskTank t;
-    if (k.diskLetter == 0 || !(k.diskTotalGB > 0.0)) return t;
-    const double freeGB = (std::max)(0.0, (std::min)(k.diskTotalGB, k.diskFreeGB));
+    if (letter == 0 || !(totalGB > 0.0)) return t;
+    const double freeGB = (std::max)(0.0, (std::min)(totalGB, freeGBIn));
     t.show = true;
-    t.usedPct = (float)(100.0 * (k.diskTotalGB - freeGB) / k.diskTotalGB);
-    t.a = std::wstring(1, (wchar_t)k.diskLetter) + L": " + SizeText(freeGB);
-    t.b = L"free of " + SizeText(k.diskTotalGB);
+    t.usedPct = (float)(100.0 * (totalGB - freeGB) / totalGB);
+    t.a = std::wstring(1, (wchar_t)letter) + L": " + SizeText(freeGB);
+    t.b = L"free of " + SizeText(totalGB);
     // By what is left, not the share used: a big drive half full is fine,
     // 100 GB is about nine minutes at 190 MB/s.
     t.warn = freeGB < 20.0 ? 2 : freeGB < 100.0 ? 1 : 0;
     return t;
+}
+inline DiskTank DiskTankOf(const Capture& k) { return DriveTank(k.diskLetter, k.diskTotalGB, k.diskFreeGB); }
+
+// 2026-12-24: the drives set back behind the tanks, in letter order: every
+// one the scan saw but the capture drive, which stands in front. At most
+// kBackDrives; the rest are counted in `more`.
+constexpr int kBackDrives = 8;
+struct BackRow { std::vector<DiskTank> tanks; int more = 0; };
+inline BackRow BackDrivesOf(const Capture& k) {
+    std::vector<Capture::Drive> ds;
+    for (const auto& d : k.drives)
+        if (d.letter && d.letter != k.diskLetter && d.totalGB > 0.0) ds.push_back(d);
+    std::sort(ds.begin(), ds.end(), [](const Capture::Drive& a, const Capture::Drive& b) { return a.letter < b.letter; });
+    BackRow r;
+    for (const auto& d : ds) {
+        if ((int)r.tanks.size() == kBackDrives) { ++r.more; continue; }
+        r.tanks.push_back(DriveTank(d.letter, d.totalGB, d.freeGB));
+    }
+    return r;
 }
 
 struct Data {
@@ -798,6 +822,37 @@ inline Out DrawCapture(Canvas& c, const Data& d, double tSec, const View& v, con
     const Rgba fl = look::Floor();
     c.Quad({ -halfW * 0.98f, 0, 1.5f }, { barsX1 + 0.3f, 0, 1.5f }, { barsX1 + 0.3f, 0, -1.5f }, { -halfW * 0.98f, 0, -1.5f },
            fl, fl, Scale(fl, 0.7f), Scale(fl, 0.7f));
+    // 2026-12-24: every other drive, smaller, dimmer and set back behind
+    // the tanks (drawn first, so the front row stands over it); the drive
+    // being filled is the one brought forward, beside the write buffer.
+    {
+        const BackRow back = BackDrivesOf(k);
+        const size_t m = back.tanks.size();
+        if (m) {
+            // Spread evenly along the back of the floor, behind the tanks
+            // and the bars alike, so no drive hides wholly behind another.
+            const float br = 0.24f, bh = 1.15f, bz = -1.3f;
+            const float L = -halfW * 0.92f, R = barsX1 - 0.2f;
+            const size_t slots = m + (back.more > 0 ? 1 : 0);
+            const float bgap = (R - L) / (float)slots;
+            // Labels a line apart when the row is tight, so neighbours never overlap.
+            const P2 pa = c.Project({ L, bh, bz }), pb = c.Project({ L + bgap, bh, bz });
+            const bool stagger = pa.ok && pb.ok && std::fabs(pb.x - pa.x) < 0.612f * st.smallH * 11.0f;
+            for (size_t i = 0; i < m; ++i) {
+                const DiskTank& t = back.tanks[i];
+                const V3 b{ L + bgap * ((float)i + 0.5f), 0.0f, bz };
+                const uint32_t tone = t.warn == 2 ? look::Fault : t.warn == 1 ? look::Warn : look::Dim;
+                DrawTank(c, b, br, bh, t.usedPct, tone, st, false);
+                const P2 q = c.Project(b + V3{ 0, bh + 0.12f, 0 });
+                const float up = st.smallH * (stagger && (i % 2) ? 2.3f : 1.1f);
+                if (q.ok) o.labels.push_back({ q.x, q.y - up, t.a, t.warn ? tone : look::Dim, 0.8f, Align::Center, Size::Small });
+            }
+            if (back.more > 0) {
+                const P2 q = c.Project({ L + bgap * ((float)m + 0.5f), bh * 0.5f, bz });
+                if (q.ok) o.labels.push_back({ q.x, q.y, L"+" + std::to_wstring(back.more), look::Dim, 0.8f, Align::Center, Size::Small });
+            }
+        }
+    }
     // The retro ring is meant to be full (it holds the last N seconds), so
     // it keeps the signal colour; only the write buffer warns as it fills.
     struct T { float pct; std::wstring a, b; bool ring = false; int disk = -1; };

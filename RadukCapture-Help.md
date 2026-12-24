@@ -2171,9 +2171,14 @@ Five panels, in 3D:
   and (2026-12-23) a third tank for the recording drive, filled to the
   share in use, with its free space and size under it (`E: 413 GB`,
   `free of 1.00 TB`); it turns amber under 100 GB free (about nine
-  minutes at 190 MB/s) and red under 20 GB,
-  the last minute's writing as bars, and the frame rate, write speed,
-  frames, lost, written and frame size.
+  minutes at 190 MB/s) and red under 20 GB. Every other drive stands
+  behind, smaller and dimmed (2026-12-24), with what is free above it
+  (`C: 320 GB`) and the same amber and red: the drive the recording
+  fills is the one brought forward, beside the buffer. Change the output
+  folder to another drive and that drive comes forward, the old one
+  goes back. Up to eight stand at the back; more are counted (`+3`).
+  Then the last minute's writing as bars, and the frame rate, write
+  speed, frames, lost, written and frame size.
 
 The header has only the clock and, while recording, REC with its timer.
 `1` to `5` shows one panel alone, `0` or `Esc` the five again; drag a
