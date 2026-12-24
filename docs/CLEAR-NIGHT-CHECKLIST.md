@@ -2876,7 +2876,7 @@ the bench already showed, so the night only has to confirm it. The plan is
     the tube is slipping, not in slack: check the altitude clutch. Send
     the log (`[CAL]` lines).
 
-172. **The DEW tab drives the Smart DewHeater Controller 2x** (added
+173. **The DEW tab drives the Smart DewHeater Controller 2x** (added
     2026-12-23; on the bench against a stand-in by `dew_heater` and the
     `dew-panel` scenario; the byte layouts are community work checked on
     another 2x, not yet on this one). Indoors or out, with the dew ring

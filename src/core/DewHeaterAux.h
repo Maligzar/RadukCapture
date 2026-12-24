@@ -36,7 +36,7 @@
 
 namespace raduk::core::dew {
 
-// UNVERIFIED(item 172): the owner's own 2x answers on these addresses and commands, and obeys OFF, MANUAL, AUTO and 12 V
+// UNVERIFIED(item 173): the owner's own 2x answers on these addresses and commands, and obeys OFF, MANUAL, AUTO and 12 V
 inline constexpr uint8_t kStart    = 0x3B;
 inline constexpr uint8_t kSource   = 0x21;   // the PC
 inline constexpr uint8_t kPorts    = 0x17;   // heaters and the 12 V jack

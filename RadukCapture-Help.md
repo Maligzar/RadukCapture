@@ -824,7 +824,7 @@ the heaters as they were. A 4x (Smart DewHeater & Power Controller) is refused
 for now: its ports are laid out differently and it has not been tried. The
 protocol is Celestron's AUX, which they do not publish. The layouts come from
 community work checked on a real 2x, and this app's use of them is clear-night
-item 172 until your own unit has answered. The log's `[DEW]` lines say what was
+item 173 until your own unit has answered. The log's `[DEW]` lines say what was
 found, sent and acknowledged.
 
 ---

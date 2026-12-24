@@ -378,7 +378,7 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `struct CalSlackTakeUp {` |  | `src/core/AltCatchup.h` | the take-up engages the altitude gears at the scope near the meridian |
 
-## Item 172: The DEW tab drives the Smart DewHeater Controller 2x
+## Item 173: The DEW tab drives the Smart DewHeater Controller 2x
 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
