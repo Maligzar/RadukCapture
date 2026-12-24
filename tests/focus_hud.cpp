@@ -264,6 +264,15 @@ int main() {
         const auto pc = focushud::BuildPanel(w);
         CHECK(Has(pc.temp.range, L"°C") && pc.temp.series[0].now == L"9°C");
         SetTempUnit(TempUnit::F);
+        // 2026-12-23: a named slot shows its own key (the dew heater's ring),
+        // and a second source gets a colour of its own.
+        w.auxKey[0] = L"RING";
+        {
+            const auto pr = focushud::BuildPanel(w);
+            CHECK(pr.temp.series.size() == 5 && pr.temp.series[4].key == L"RING");
+        }
+        CHECK(focushud::colour::Aux != focushud::colour::Aux2);
+        w.auxKey[0].clear();
         // Build carries the panel; an unnamed aux slot draws nothing.
         w.auxName[0].clear();
         CHECK(focushud::Build(w, nullptr, nullptr, s0 / 1000 + 7200, "").panel.temp.series.size() == 4);

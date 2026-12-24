@@ -2875,3 +2875,18 @@ the bench already showed, so the night only has to confirm it. The plan is
     calibration finishes. If it reports `has not followed` after 120",
     the tube is slipping, not in slack: check the altitude clutch. Send
     the log (`[CAL]` lines).
+
+172. **The DEW tab drives the Smart DewHeater Controller 2x** (added
+    2026-12-23; on the bench against a stand-in by `dew_heater` and the
+    `dew-panel` scenario; the byte layouts are community work checked on
+    another 2x, not yet on this one). Indoors or out, with the dew ring
+    on a heater port and its thermistor in the matching jack: plug the
+    controller's USB-C into the PC, power it from 12 V, start the app and
+    open DEW. Pass: the log has `[DEW] connected: Smart DewHeater 2x on
+    COMn`, the strip shows DEW, AIR and RING marks at believable
+    temperatures, and each press lands within 3 s: MANUAL at 30 % shows
+    about 30 % and some watts, OFF shows 0 W, AUTO shows `AUTO n`, 12 V
+    OUTPUT turns the jack on and off. Touch the ring after a few minutes
+    in MANUAL: it is warm. If it is not found, send the `[DEW]` lines and
+    the `[USB]` line for the controller (its USB id). If a press is
+    `no acknowledgement`, send the log.

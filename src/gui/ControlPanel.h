@@ -29,6 +29,7 @@
 #include "../core/TextConv.h"
 #include "../core/CacheGuard.h"   // phase 210.0
 #include "../core/UsbTelemetry.h" // 2026-12-23: the USB block drawn
+#include "../core/DewView.h"      // 2026-12-23: the DEW tab
 #include "Tooltips.h"   // phase 181.1
 
 #pragma comment(lib, "comctl32.lib")
@@ -312,6 +313,20 @@ public:
         if (m_usbPanel) InvalidateRect(m_usbPanel, nullptr, FALSE);
     }
     const raduk::core::usb::UsbPicture& UsbPictureShown() const { return m_usbPic; }
+
+    // 2026-12-23 -- the DEW tab: the Smart DewHeater Controller 2x (the
+    // owner: "build a heater control panel into the tabs"). One drawn
+    // block from core/DewView.h, then for each heater OFF / MANUAL / AUTO
+    // and a slider each for POWER and the AUTO level, then the 12 V
+    // output. The panel only asks; main.cpp sends through
+    // core/DewHeaterLink.h and the next poll redraws what the controller
+    // did. Call from the UI thread.
+    static constexpr int kDewH = 236;
+    void SetDewPicture(const raduk::core::dew::Picture& p);
+    const raduk::core::dew::Picture& DewPictureShown() const { return m_dewPic; }
+    void SetDewCommandCallback(std::function<void(const raduk::core::dew::Command&)> cb) { m_onDew = std::move(cb); }
+    // Scenarios: "press DEW 1 AUTO", "DEW 2 OFF", "DEW 1 MANUAL", "DEW 12V".
+    bool PressDew(const std::string& what);
     // Scenarios ("press SHOW USB"): the CAMERA tab scrolled to the USB block.
     bool ScrollToUsb();
     // The CAMERA tab's USB %, for the bandwidth stand-in. The slider when
@@ -742,7 +757,8 @@ private:
     // they no longer need a collapse state or a header to hit-test.
     enum class Section { Default, Header, Camera, EAF, Mount,
                          Image, Profile, Capture, Still, Notes, Status,
-                         Usb };   // phase 197.0, under CAMERA
+                         Usb,     // phase 197.0, under CAMERA
+                         Dew };   // 2026-12-23, its own tab
     std::unordered_map<HWND, Section> m_ctrlSection;
     std::unordered_set<HWND> m_sectionHeaders;
     void TagControl(HWND h, Section s) { if (h) m_ctrlSection[h] = s; }
@@ -799,6 +815,7 @@ private:
             case Section::Usb:                         return 0;
             case Section::EAF:                         return 1;
             case Section::Mount:                       return 2;
+            case Section::Dew:                         return 4;
             default:                                   return 3;
         }
     }
@@ -881,6 +898,28 @@ private:
     bool m_usbHave = false;
     void DrawUsbPanel(const DRAWITEMSTRUCT* dis);
     int m_usbPercent = 80;
+
+    // ── DEW tab (2026-12-23) ─────────────────────────────────────
+    HWND m_dewPanel = nullptr;
+    raduk::core::dew::Picture m_dewPic;
+    bool m_dewHave = false;
+    void DrawDewPanel(const DRAWITEMSTRUCT* dis);
+    HWND m_dewMode[raduk::core::dew::kHeaters][3] = {};    // OFF, MANUAL, AUTO
+    HWND m_dewPower[raduk::core::dew::kHeaters] = {};
+    HWND m_dewAggr[raduk::core::dew::kHeaters] = {};
+    HWND m_dewPowerLbl[raduk::core::dew::kHeaters] = {};
+    HWND m_dewAggrLbl[raduk::core::dew::kHeaters] = {};
+    HWND m_dew12v = nullptr;
+    // What MANUAL and AUTO send: the slider's value, kept across a
+    // rebuild, and taken from the controller when it reports one.
+    int m_dewPowerPct[raduk::core::dew::kHeaters] = { 50, 50 };
+    int m_dewAggrVal[raduk::core::dew::kHeaters] = { 5, 5 };
+    std::function<void(const raduk::core::dew::Command&)> m_onDew;
+    void DewSend(const raduk::core::dew::Command& c) { if (m_onDew) m_onDew(c); }
+    void DewSyncControls();
+    bool DewModeActive(int ctlId) const;
+    bool HandleDewCommand(int id);
+    bool HandleDewScroll(HWND slider, int action);
 
     // ── Focuser controls ───────────────────────────────────────
     HWND m_lblFocusPos = nullptr, m_lblFocusTemp = nullptr;
@@ -1086,6 +1125,12 @@ private:
         ID_BTN_TAKE_TIFF,
         ID_LBL_TIFF_LAST,
         ID_USB_PANEL = 1950,     // 2026-12-23: the drawn USB block (was 18 labels from here)
+        ID_DEW_PANEL = 1960,     // 2026-12-23: the DEW tab
+        ID_DEW_MODE_FIRST,       // heater h, mode m (OFF, MANUAL, AUTO): FIRST + h*3 + m
+        ID_DEW_MODE_LAST = ID_DEW_MODE_FIRST + 5,
+        ID_DEW_POWER_1, ID_DEW_POWER_2,
+        ID_DEW_AGGR_1, ID_DEW_AGGR_2,
+        ID_DEW_12V,
     };
 
     // ── Callbacks ─────────────────────────────────────────────

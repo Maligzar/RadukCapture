@@ -527,6 +527,9 @@ struct RigConfig {
     double satBufferSec     = 20.0;
 
     std::string mountPort;
+    // 2026-12-23: the Smart DewHeater 2x's COM port, read only. Empty means
+    // the port with its USB id (core/DewHeaterLink.h).
+    std::string dewHeaterPort;
 
     // Pin an exact ASCOM telescope ProgID, skipping discovery.
     // Empty means discover, which is what it has always done.
@@ -1240,6 +1243,9 @@ private:
             char pbuf[32] = {};
             GetPrivateProfileStringA("Rig", "MountPort", "", pbuf, sizeof(pbuf), p.c_str());
             cfg.mountPort = pbuf;
+            char dbuf[32] = {};
+            GetPrivateProfileStringA("Rig", "DewHeaterPort", "", dbuf, sizeof(dbuf), p.c_str());
+            cfg.dewHeaterPort = dbuf;
         cfg.ascomProgId = rs("AscomProgId", "");
         }
         cfg.wsToken = rs("WsToken", "");

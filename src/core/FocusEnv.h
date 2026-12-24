@@ -117,6 +117,8 @@ public:
     }
 
     std::string auxName[kAux];    // empty: slot unused
+    // 2026-12-23: the slot's key on the panel ("RING", "SCOPE"); empty: AUX1/AUX2.
+    std::wstring auxKey[kAux];
 
 private:
     int64_t m_period;

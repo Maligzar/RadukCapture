@@ -185,10 +185,12 @@ public:
     }
 
     // A temperature from a source plugged in later (core/FocusEnv.h kAux).
-    void SetAuxName(int slot, const std::string& name) {
+    // 2026-12-23: with the key the panel and the legend show ("RING").
+    void SetAuxName(int slot, const std::string& name, const std::wstring& key = std::wstring()) {
         if (slot < 0 || slot >= core::focusenv::kAux) return;
         std::lock_guard<std::mutex> lk(m_mx);
         m_hist.auxName[slot] = name;
+        m_hist.auxKey[slot] = key;
     }
 
     bool IsFullscreen() const { return m_fullscreen; }
@@ -765,6 +767,17 @@ private:
                     Text(key.b, m_small, key.bb, pad + TextW(key.a, m_small) + ss * 0.8f, y, labW, sh);
                     y += sh;
                 }
+                // 2026-12-23: the aux sources (the dew heater's ring and
+                // its air sensor), dotted, by name.
+                std::wstring aux;
+                for (int a = 0; a < core::focusenv::kAux; ++a)
+                    if (!hist.auxName[a].empty()) {
+                        std::wstring k = hist.auxKey[a].empty() ? (a == 0 ? L"AUX1" : L"AUX2") : hist.auxKey[a];
+                        for (auto& c : k) c = (wchar_t)towlower(c);
+                        aux += (aux.empty() ? L"\u00B7\u00B7 " : L" ") + k;
+                    }
+                if (!aux.empty() && y + sh <= yTmp + hTmp - sh + 1.0f)
+                    Text(aux.c_str(), m_small, m_text, pad, y, labW, sh);
             }
             if (rTmp.Valid()) Text(CF(rTmp.lo, rTmp.hi), m_small, m_dim, pad, yTmp + hTmp - sh, labW, sh);
 
