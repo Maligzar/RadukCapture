@@ -58,7 +58,7 @@ inline double CleanC(double c, bool open = true) {
 // DewHeater Controller's air sensor, a heater strap's reading. Each slot
 // has a name (its telemetry sensor name, "dew_controller_air"); a slot
 // with no name is unused and draws nothing.
-constexpr int kAux = 2;
+constexpr int kAux = 3;   // 2026-12-23: 3 -- the dew ring, the camera's strap, the controller's air
 
 struct Sample {
     int64_t unixMs = 0;
@@ -66,7 +66,7 @@ struct Sample {
     double focC = NAN, camC = NAN;           // the focuser's and the camera sensor's
     double airC = NAN, dewC = NAN;           // the area's, from the weather source, when fresh
     double humPct = NAN, cloudPct = NAN;
-    double aux[kAux] = {NAN, NAN};
+    double aux[kAux] = {NAN, NAN, NAN};
     double sharpPct = NAN;                   // 174.6: the live sharpness, focus drifting between runs
 };
 
@@ -117,6 +117,8 @@ public:
     }
 
     std::string auxName[kAux];    // empty: slot unused
+    // 2026-12-23: the slot's key on the panel ("RING", "SCOPE"); empty: AUX1/AUX2.
+    std::wstring auxKey[kAux];
 
 private:
     int64_t m_period;

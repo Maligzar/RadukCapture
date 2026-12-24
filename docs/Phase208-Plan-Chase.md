@@ -126,6 +126,45 @@ Not in this phase: the planet ALIGN's double precession found the same night
 (`ComputePlanets` in `MountController.h`), offered separately; the altitude
 axis's own brake (anti-windup) in the guide law.
 
+## 208.2: a find at the edge, with no lock calibration
+
+On 2026-12-11 LOCATE found Saturn twice at the edge of the full frame and
+PLANET LOCK refused to calibrate there. 208.0 centres a find by the session's
+last lock calibration; before the first lock there is none. `core/ProbeCentre.h`:
+
+- **Probe 1, altitude**: half the way to the nearest edge, 30" to 90"; the sign
+  `CameraZenithAngleDeg` says moves it toward the middle (a jog up moves a
+  target away from the zenith). Lost: back, and the other way, once.
+- **Probe 2, azimuth**: the same size; its sign assumes no mirror, and the
+  measurement settles it (`mirrored` = the two directions turn the other way).
+- **Centre**: the two unit directions at the plate scale give the move. Only
+  directions come from the probes, because a small hand-control GoTo can lose
+  part of itself in the gears' slack (item 170).
+- **Again**: more than a tenth of the half frame off after it, the centring
+  move's larger axis gives that axis's direction again, and it centres again,
+  twice at most. A find cut off by the edge has its centroid pulled in, which
+  skews probe 1 (the emulator: 20 deg from square, 476, 405 px off after the
+  first centring, 17, 13 px after the second).
+- **Gives up** (PLANET LOCK where the planet is, as before): an axis that moved
+  it under a quarter of the ask; lost both ways; the two directions more than
+  45 deg from square.
+- Each probe settles 2 s after the mount stops (60 s at most); three frames
+  without the planet say it is gone, as a LOCATE look.
+
+Found on the way: the analyser's full-frame surface test (phase 126/211,
+`FrameIsFilled`) compares the frame's edge with the peak, not with the sky. Over
+the emulator's 42 DN sky with Saturn peaking at 119, the whole edge cleared a
+third of the peak, the frame was called filled, and the planet's centroid was
+replaced by a surface patch that found nothing. `DiscInSky` (TargetFinder.h): an
+extended target (over 30 cells) on under a tenth of the frame's border at SNR 50
+or more is a disc in the sky, and the frame is not filled. An even mare at 40%
+of a crater rim's peak looks like that sky to the edge test, so the finder
+decides, not the test.
+
+Emulator fault `edge-step` (300" azimuth and 150" altitude of slip at once) and
+scenario `locate-edge` (Saturn, `LocateFrom=target`; needs Saturn up, December
+evenings).
+
 ## Tests
 
 - `tests/chase.cpp`: the calibration's map; the fits; seven losses on a
@@ -143,8 +182,15 @@ axis's own brake (anti-windup) in the guide law.
   `chase-drift`, `chase-gust`, `locate-miss` (`tests\run-scenarios.ps1
   chase`, `... locate`). Written in the cloud; not yet run on StarMachine.
 
+- `tests/probe_centre.cpp` (208.2): a simulated sky turned, mirrored, with
+  slack, an axis that does not follow, a find at the edge, lost both ways, the
+  bounds, every camera angle, and a find cut off by the edge at every angle.
+  `tests/surface_lock.cpp`: a planet over a bright sky is a disc in the sky;
+  a surface, a mare and a limb are not.
+
 ## Owes
 
 Clear-night item 145 (a real loss chased back, and LOCATE after a missed
 GoTo), item 146 (a GoTo aimed by the lock's offset lands the planet in the
-frame; a slip is reported).
+frame; a slip is reported), item 174 (208.2: a find at the edge before the
+first lock is probed and centred).

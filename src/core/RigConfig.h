@@ -527,6 +527,12 @@ struct RigConfig {
     double satBufferSec     = 20.0;
 
     std::string mountPort;
+    // 2026-12-23: the Smart DewHeater 2x's COM port, read only. Empty means
+    // the port with its USB id (core/DewHeaterLink.h).
+    std::string dewHeaterPort;
+    // What is on each heater port: short names for the panel, the lanes
+    // and telemetry (the owner: the dew ring and a camera strap).
+    std::string dewHeater1Name = "RING", dewHeater2Name = "CAMERA";
 
     // Pin an exact ASCOM telescope ProgID, skipping discovery.
     // Empty means discover, which is what it has always done.
@@ -1240,6 +1246,16 @@ private:
             char pbuf[32] = {};
             GetPrivateProfileStringA("Rig", "MountPort", "", pbuf, sizeof(pbuf), p.c_str());
             cfg.mountPort = pbuf;
+            char dbuf[32] = {};
+            GetPrivateProfileStringA("Rig", "DewHeaterPort", "", dbuf, sizeof(dbuf), p.c_str());
+            cfg.dewHeaterPort = dbuf;
+            char nbuf[24] = {};
+            GetPrivateProfileStringA("Rig", "DewHeater1Name", "RING", nbuf, sizeof(nbuf), p.c_str());
+            cfg.dewHeater1Name = nbuf[0] ? nbuf : "RING";
+            GetPrivateProfileStringA("Rig", "DewHeater2Name", "CAMERA", nbuf, sizeof(nbuf), p.c_str());
+            cfg.dewHeater2Name = nbuf[0] ? nbuf : "CAMERA";
+            for (std::string* n : { &cfg.dewHeater1Name, &cfg.dewHeater2Name })
+                for (char& c : *n) if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
         cfg.ascomProgId = rs("AscomProgId", "");
         }
         cfg.wsToken = rs("WsToken", "");

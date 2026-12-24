@@ -63,6 +63,7 @@
 #include "core/MountHome.h"       // phase 199.0: where home is, and the turn count since
 #include "core/LocateSearch.h"   // phase 176.5
 #include "core/ChaseSolve.h"     // phase 208.0
+#include "core/ProbeCentre.h"    // phase 208.2
 #include "core/PointingOffset.h" // phase 208.1
 #include "core/AltAzPointingModel.h"   // phase 176.2
 #include "core/TrackLearn.h"           // 2026-12-06: learn along a held lock
@@ -219,6 +220,8 @@
 #include "core/FactWorker.h"
 #include "core/OllamaTransport.h"
 #include "core/UsbScanWin.h"         // phase 197.0: USB telemetry under CAMERA
+#include "core/DewHeaterLink.h"       // 2026-12-23: the DEW tab
+#include "core/DewView.h"
 #include "core/ThreadName.h"         // phase 196.0: the backup thread names itself
 #include "core/RecordingCap.h"
 #include "core/SerDelete.h"           // phase 203.5: the Recycle Bin and the delete
@@ -2396,6 +2399,42 @@ static int RunApp(bool useEmulator) {
     usbt::UsbMonitor usbMonitor;
     usbMonitor.Start();
 
+    // ── 2026-12-23: the DEW tab ───────────────────────────────
+    // The Celestron Smart DewHeater Controller 2x on its own USB-C port
+    // (core/DewHeaterLink.h). It is looked for only on rig.ini's
+    // DewHeaterPort and on USB serial ports with its USB id, from the
+    // scan above; no other COM port is opened. The emulator talks to the
+    // stand-in in core/DewHeaterSim.h (RADUK_EMU_DEW=absent: none).
+    namespace dewns = raduk::core::dew;
+    const bool dewAbsent = useEmulator && std::getenv("RADUK_EMU_DEW") &&
+                           std::string(std::getenv("RADUK_EMU_DEW")) == "absent";
+    auto dewSim = std::make_shared<dewns::Sim>(dewns::SimTransport::Now());
+    const std::string dewPin = RigConfig::Get().dewHeaterPort;
+    dewns::Names dewNames;
+    dewNames.h[0] = RigConfig::Get().dewHeater1Name;
+    dewNames.h[1] = RigConfig::Get().dewHeater2Name;
+    dewns::Link dewLink(
+        [useEmulator, dewSim]() -> std::unique_ptr<dewns::Transport> {
+            if (useEmulator) return std::make_unique<dewns::SimTransport>(dewSim);
+            return std::make_unique<dewns::SerialTransport>();
+        },
+        [useEmulator, dewAbsent, dewPin, &usbMonitor]() {
+            std::vector<std::string> ports;
+            if (useEmulator) { if (!dewAbsent) ports.push_back("EMU"); return ports; }
+            if (!dewPin.empty()) ports.push_back(dewPin);
+            for (const auto& n : usbMonitor.Get().nodes)
+                if (n.vid == dewns::kUsbVid && n.pid == dewns::kUsbPid && !n.comPort.empty() &&
+                    std::find(ports.begin(), ports.end(), n.comPort) == ports.end())
+                    ports.push_back(n.comPort);
+            return ports;
+        },
+        useEmulator);
+    controls.SetDewCommandCallback([&dewLink](const dewns::Command& c) {
+        if (dewLink.Send(c)) Log("[DEW] asked: %s\n", dewns::Describe(c).c_str());
+        else Log("[DEW] %s not sent: no controller connected\n", dewns::Describe(c).c_str());
+    });
+    dewLink.Start();
+
     // Phase 88: the sliders start from hardcoded constants, so after a
     // restore the camera and the panel would have disagreed on every
     // value -- and nudging a slider then wrote its stale number back to
@@ -2659,6 +2698,18 @@ static int RunApp(bool useEmulator) {
     // the middle by one GoTo before PLANET LOCK takes it (2026-12-11: found
     // 0.35 deg off at the edge, then calibration refused it there).
     struct { bool on = false; double t0 = 0; bool moved = false; } locateCentre;
+    // Phase 208.2: with no lock calibration this session, two small probe
+    // moves (altitude, then azimuth) read the axes off the planet itself,
+    // and a third move centres it before PLANET LOCK takes it.
+    struct {
+        bool on = false;          // a probe sequence is running
+        bool settling = false;    // a move went out; waiting for the mount
+        bool moved = false;       // the mount stopped slewing after it
+        int misses = 0;           // settled frames without the planet; three say it is gone
+        double t0 = 0;
+        double baseDx = 0, baseDy = 0;   // locate.Cur() at the find, deg
+        raduk::core::ProbeCentre p;
+    } locateProbe;
     // 2026-12-23 (the owner, 2026-12-21: LOCATE "should start from where the
     // hand control moves the scope after he aligns it through the finder, not
     // where the auto slew landed"): the hand control's position at the press,
@@ -3064,7 +3115,7 @@ static int RunApp(bool useEmulator) {
             Log("[AUTORUN] GOTO + RUNS for %s dropped: a GoTo to %s\n", runsBound.target.c_str(), name.c_str());
         }
         if (locate.Active()) locate.Abort("a new GoTo");   // 176.5
-        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false;   // 208.0: a loss before this GoTo is not chased
+        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false; locateProbe.on = false;   // 208.0: a loss before this GoTo is not chased
         lastGoTo.name = name; lastGoTo.raH = ra; lastGoTo.decDeg = dec; lastGoTo.valid = true;
         relockGoToStart = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();   // 202.2
         recordPointing("goto", name, ra, dec);
@@ -8598,7 +8649,7 @@ static int RunApp(bool useEmulator) {
         // What would fight the drive, or follow a target away from home.
         gotoPanel.StopSatellite("home");
         locate.Abort("home");
-        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false;   // 208.0
+        chaseRec.Clear(); chaseRun.on = false; locateCentre.on = false; locateProbe.on = false;   // 208.0
         autorun.Abort("home");
         moonMap.Stop("home");
         nightPlan.Stop("home");
@@ -9567,7 +9618,7 @@ static int RunApp(bool useEmulator) {
         // otherwise be undone by this thread's next rate.
         gotoPanel.StopSatellite("emergency stop");
         locate.Abort("emergency stop");   // phase 176.5
-        chaseRun.on = false; locateCentre.on = false;   // 208.0: stays where STOP left it
+        chaseRun.on = false; locateCentre.on = false; locateProbe.on = false;   // 208.0: stays where STOP left it
         autorun.Abort("emergency stop");
         moonMap.Stop("emergency stop");   // phase 162
         darkRun.Stop("emergency stop");   // phase 173
@@ -9776,7 +9827,7 @@ static int RunApp(bool useEmulator) {
             std::string w;
             if (!sr::WithinLimits(sr::ForAttendedSearch(lim), alt0, az0, &w)) g.targetOutside = w;
         }
-        g.slewing        = g.mountConnected && g.haveTarget && (locateCentre.on || mount->IsSlewing());   // a serial round-trip: only when it can matter
+        g.slewing        = g.mountConnected && g.haveTarget && (locateCentre.on || locateProbe.on || mount->IsSlewing());   // a serial round-trip: only when it can matter
         g.runsWaiting    = runsBound.armed;
         const auto stg   = tracker.Stage();
         g.lockStage = stg == raduk::core::AcquisitionStage::Off ? G::Lock::Off
@@ -9847,6 +9898,7 @@ static int RunApp(bool useEmulator) {
         std::vector<raduk::core::LocatePoint> pts;
         chaseRun.on = chase;
         locateCentre.on = false;
+        locateProbe.on = false;
         locateHand.on = false;
         if (chase) {
             chaseRun.baseMount = baseMount; chaseRun.baseRa = baseRa; chaseRun.baseDec = baseDec;
@@ -13837,9 +13889,39 @@ static int RunApp(bool useEmulator) {
             // Phase 208.0: MOUNT CONTROL's LOCATE (which chases after a loss).
             if (a.arg == "LOCATE") { doLocate(); break; }
             // 2026-12-23: the CAMERA tab scrolled to the drawn USB block.
+            if (a.arg == "SHOW STORAGE") {
+                if (!controls.ScrollToStorage()) g_scenario->ActionFailed("no storage picture on the panel");
+                else {
+                    const auto& sp = controls.StoragePictureShown();
+                    Log("[STORAGE] panel shown: %s; %s; %s\n",
+                        sp.haveCapture ? (std::string(1, sp.cap.letter) + ": " + sp.cap.freeText + " " + sp.cap.totalText).c_str()
+                                       : sp.noCapture.c_str(),
+                        sp.rateText.c_str(), sp.planText.c_str());
+                }
+                break;
+            }
             if (a.arg == "SHOW USB") {
                 if (!controls.ScrollToUsb()) g_scenario->ActionFailed("no USB block on the panel");
                 else Log("[USB] panel shown: %s\n", controls.UsbPictureShown().summary.c_str());
+                break;
+            }
+            // 2026-12-23: the DEW tab: "DEW 1 AUTO [n]", "DEW 2 OFF",
+            // "DEW 1 MANUAL [pct]", "DEW 12V", and "SHOW DEW" for the log.
+            if (a.arg == "SHOW DEW") {
+                const dewns::Picture dp = dewns::Build(dewLink.Get(), dewNames);
+                Log("[DEW] panel shown: %s; %s; heater 1 %s, %s; heater 2 %s, %s; %s\n",
+                    dp.linkText.c_str(), dp.envText.c_str(),
+                    dp.heater[0].modeText.c_str(), dp.heater[0].text.c_str(),
+                    dp.heater[1].modeText.c_str(), dp.heater[1].text.c_str(), dp.out12Text.c_str());
+                // And what the temperature panels draw from it (TEMP lane keys).
+                std::string lane;
+                for (const auto& sr : tempWindow.Hud((int64_t)std::time(nullptr)).panel.temp.series)
+                    lane += (lane.empty() ? "" : ", ") + raduk::core::ToUtf8(sr.key) + " " + raduk::core::ToUtf8(sr.now);
+                Log("[DEW] temp lane: %s\n", lane.c_str());
+                break;
+            }
+            if (a.arg.rfind("DEW ", 0) == 0) {
+                if (!controls.PressDew(a.arg.substr(4))) g_scenario->ActionFailed("no DEW control '" + a.arg + "'");
                 break;
             }
             // Phase 128: LOAD on a named profile, as the panel does it.
@@ -14911,6 +14993,14 @@ static int RunApp(bool useEmulator) {
                 notifBar.NotifyInfo(L"LOCATE: found it - handing to PLANET LOCK");
                 if (tracker.Stage() == AS::Off) doAcquireToggle();
             };
+            auto logProbe = [&]() {   // 208.2
+                const std::string& t = locateProbe.p.Said();
+                for (size_t i = 0; i < t.size();) {
+                    size_t j = t.find('\n', i); if (j == std::string::npos) j = t.size();
+                    Log("[LOCATE] %s\n", t.substr(i, j - i).c_str());
+                    i = j + 1;
+                }
+            };
             const LS st = locate.GetState();
             if (st != locateFrame.lastState) {
                 locateFrame.lastState = st;
@@ -14944,7 +15034,34 @@ static int RunApp(bool useEmulator) {
                             }
                         }
                     } else if (lastAnalysis.valid && lastAnalysis.centroidValid) {
-                        Log("[LOCATE] found; no lock calibration this session to centre it by, so PLANET LOCK starts where it is\n");
+                        // Phase 208.2: no calibration, so probe the axes.
+                        const float dx = roiStartX + lastAnalysis.centroidX - cam.MaxWidth() * 0.5f;
+                        const float dy = roiStartY + lastAnalysis.centroidY - cam.MaxHeight() * 0.5f;
+                        const auto& rc = raduk::core::RigConfig::Get();
+                        raduk::core::ProbeCentre::Config pc;
+                        pc.plateAsPx = rc.plateScaleArcsecPx;
+                        pc.halfW = cam.MaxWidth() * 0.5f; pc.halfH = cam.MaxHeight() * 0.5f;
+                        pc.zenithAngleDeg = rc.cameraZenithAngleDeg;
+                        locateProbe.p = raduk::core::ProbeCentre(pc);
+                        if (!locateProbe.p.OffMiddle(dx, dy)) {
+                            Log("[LOCATE] found at (%.0f, %.0f) px, in the middle already: PLANET LOCK takes it\n", dx, dy);
+                        } else if (!mount || !mount->IsConnected()) {
+                            Log("[LOCATE] found off the middle; no mount to probe with, so PLANET LOCK starts where it is\n");
+                        } else {
+                            const auto cur = locate.Cur();
+                            locateProbe.baseDx = cur.dx; locateProbe.baseDy = cur.dy;
+                            const auto m = locateProbe.p.Begin(dx, dy);
+                            Log("[LOCATE] found off the middle with no lock calibration this session: probing the axes\n");
+                            logProbe();
+                            if (locate.moveTo(cur.dx + m.azAs / 3600.0, cur.dy + m.altAs / 3600.0)) {
+                                locateProbe.on = true; locateProbe.settling = true; locateProbe.moved = false;
+                                locateProbe.t0 = tNow;
+                                centring = true;
+                            } else {
+                                Log("[LOCATE] the probe move was refused (%s): PLANET LOCK starts where it is\n",
+                                    locateRefusal.c_str());
+                            }
+                        }
                     }
                     if (!centring) handToLock();
                 } else if (st == LS::NotFound || st == LS::Aborted) {
@@ -14961,6 +15078,55 @@ static int RunApp(bool useEmulator) {
                 if ((locateCentre.moved && tNow - locateCentre.t0 >= 2.0) || tNow - locateCentre.t0 >= 60.0) {
                     locateCentre.on = false;
                     handToLock();
+                }
+            }
+            if (locateProbe.on) {
+                // Phase 208.2: each probe settles 2 s after the mount stops
+                // (60 s at most); the next fresh frames say where it went.
+                const bool slewing = mount && mount->IsConnected() && mount->IsSlewing();
+                if (locateProbe.settling) {
+                    if (!slewing && !locateProbe.moved) { locateProbe.moved = true; locateProbe.t0 = tNow; }
+                    if ((locateProbe.moved && tNow - locateProbe.t0 >= 2.0) || tNow - locateProbe.t0 >= 60.0) {
+                        locateProbe.settling = false; locateProbe.misses = 0;
+                    }
+                } else if (freshAnalysis) {
+                    const bool seen = lastAnalysis.valid && lastAnalysis.centroidValid;
+                    // As a LOCATE look: three frames without it before it is gone
+                    // (the emulator, 2026-12-23: one frame said nothing with the
+                    // planet whole in the frame at SNR 249).
+                    if (!seen && ++locateProbe.misses < 3) {
+                        Log("[LOCATE] probe frame: nothing yet (SNR %.1f, peak %d), %d of 3\n",
+                            lastAnalysis.centroidSnr, (int)lastAnalysis.centroidPeak, locateProbe.misses);
+                    } else {
+                        const float dx = seen ? roiStartX + lastAnalysis.centroidX - cam.MaxWidth() * 0.5f : 0.0f;
+                        const float dy = seen ? roiStartY + lastAnalysis.centroidY - cam.MaxHeight() * 0.5f : 0.0f;
+                        if (seen) Log("[LOCATE] probe frame: the planet at %.0f, %.0f px (SNR %.1f)\n", dx, dy, lastAnalysis.centroidSnr);
+                        else Log("[LOCATE] probe frame: nothing (%s, SNR %.1f, peak %d%s; frame %dx%d at %d, %d)\n",
+                                 lastAnalysis.valid ? "analysed" : "no analysis", lastAnalysis.centroidSnr,
+                                 (int)lastAnalysis.centroidPeak, lastAnalysis.centroidTooFaint ? ", too faint" : "",
+                                 roiWidth, roiHeight, roiStartX, roiStartY);
+                        const auto m = locateProbe.p.OnSettled(seen, dx, dy);
+                        using PS = raduk::core::ProbeCentre::Stage;
+                        const PS ps = locateProbe.p.GetStage();
+                        if (ps == PS::Failed) {
+                            Log("[LOCATE] probe: %s; PLANET LOCK starts where it is\n", locateProbe.p.Why().c_str());
+                            locateProbe.on = false;
+                            handToLock();
+                        } else {
+                            logProbe();
+                            if (ps == PS::Done) {
+                                locateProbe.on = false;
+                                handToLock();
+                            } else if (locate.moveTo(locateProbe.baseDx + m.azAs / 3600.0, locateProbe.baseDy + m.altAs / 3600.0)) {
+                                locateProbe.settling = true; locateProbe.moved = false; locateProbe.t0 = tNow;
+                            } else {
+                                Log("[LOCATE] the probe move was refused (%s): PLANET LOCK starts where it is\n",
+                                    locateRefusal.c_str());
+                                locateProbe.on = false;
+                                handToLock();
+                            }
+                        }
+                    }
                 }
             }
             if (locateFrame.restoreOnLock) {
@@ -15971,6 +16137,27 @@ static int RunApp(bool useEmulator) {
                         if (areaWx.cloudPct)   tel::Emit(tel::EnvSampleRow("cloud_pct", *areaWx.cloudPct, "%", t, sid, src));
                         if (areaWx.windMs)     tel::Emit(tel::EnvSampleRow("wind_ms", *areaWx.windMs, "m/s", t, sid, src));
                     }
+                    // 2026-12-23: the Smart DewHeater 2x's air sensor, rings and heaters.
+                    {
+                        const dewns::Snapshot ds = dewLink.Get();
+                        if (ds.Connected()) {
+                            const std::string src = "dew_controller";
+                            if (ds.env.valid) {
+                                tel::Emit(tel::TemperatureRow("dew_controller_air", ds.env.ambientC, t, sid, src));
+                                tel::Emit(tel::TemperatureRow("dew_controller_dew_point", ds.env.dewPointC, t, sid, src));
+                                tel::Emit(tel::EnvSampleRow("dew_controller_humidity_pct", ds.env.humidity, "%", t, sid, src));
+                            }
+                            for (int h = 0; h < dewns::kHeaters; ++h) {
+                                const auto& hh = ds.heater[h];
+                                if (!hh.valid) continue;
+                                const std::string n = std::to_string(h + 1);
+                                // The strap's thermistor, whether that heater is on or not.
+                                if (hh.haveRing) tel::Emit(tel::TemperatureRow(dewns::SensorName(dewNames.h[h], h), hh.ringC, t, sid, src));
+                                tel::Emit(tel::EnvSampleRow("dew_heater_" + n + "_w", hh.watts, "W", t, sid, src));
+                                tel::Emit(tel::EnvSampleRow("dew_heater_" + n + "_pct", hh.Percent(), "%", t, sid, src));
+                            }
+                        }
+                    }
                     int fp = 0;
                     if (focuser.IsOpen() && focuser.TryGetPosition(fp))
                         tel::Emit(tel::EnvSampleRow("focuser_pos", (double)fp, "steps", t, sid, "app"));
@@ -16100,6 +16287,22 @@ static int RunApp(bool useEmulator) {
                             tel::Emit(usbt::EventRow("advice", nullptr, v.advice, tel::UtcMsNow(), tel::SessionId()));
                     }
                     controls.SetUsbPicture(usbt::BuildPicture(in, v));   // 2026-12-23: drawn
+                }
+            }
+
+            // 2026-12-23: the DEW tab, from the link's latest poll.
+            {
+                static tel::Every dewEvery(500);
+                static std::string dewAdvice;
+                const long long ms = (long long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                    now.time_since_epoch()).count();
+                if (dewEvery.Due(ms)) {
+                    const dewns::Picture dp = dewns::Build(dewLink.Get(), dewNames);
+                    if (dp.advice != dewAdvice) {
+                        dewAdvice = dp.advice;
+                        if (!dewAdvice.empty()) Log("[DEW] advice: %s\n", dewAdvice.c_str());
+                    }
+                    controls.SetDewPicture(dp);
                 }
             }
 
@@ -17101,6 +17304,31 @@ static int RunApp(bool useEmulator) {
                 } else {
                     wn.state = areaWx.configured ? areaWx.state : "weather off";
                 }
+                // 2026-12-23: the Smart DewHeater 2x on the TEMP lanes, dotted:
+                // each strap's thermistor by what it is on (RING, CAMERA),
+                // read whether its heater is on or off, and the controller's
+                // own air sensor at the scope (SCOPE). Its dew point and
+                // humidity stand in for the area's when the weather source
+                // has nothing fresh.
+                {
+                    const dewns::Snapshot ds = dewLink.Get();
+                    static bool dewNamed = false;
+                    if (ds.Connected()) {
+                        if (!dewNamed) {
+                            for (int h = 0; h < dewns::kHeaters; ++h)
+                                tempWindow.SetAuxName(h, dewns::SensorName(dewNames.h[h], h),
+                                                      raduk::core::ToWide(dewNames.h[h]));
+                            tempWindow.SetAuxName(2, "dew_controller_air", L"SCOPE");
+                            dewNamed = true;
+                        }
+                        for (int h = 0; h < dewns::kHeaters; ++h)
+                            if (ds.heater[h].valid && ds.heater[h].haveRing) es.aux[h] = fe::CleanC(ds.heater[h].ringC);
+                        if (ds.env.valid) {
+                            es.aux[2] = fe::CleanC(ds.env.ambientC);
+                            if (!areaWx.fresh) { es.dewC = fe::CleanC(ds.env.dewPointC); es.humPct = ds.env.humidity; }
+                        }
+                    }
+                }
                 tempWindow.PushNow(es, wn, areaWx.dewRisk);
                 // Phase 174.7: the window's figures on the main view too.
                 auto hud = tempWindow.Hud((int64_t)std::time(nullptr));
@@ -17360,6 +17588,20 @@ static int RunApp(bool useEmulator) {
                     for (const auto& dv : statusWindow.Drives())
                         all.push_back({ dv.letter, dv.totalBytes / 1e9, dv.freeBytes / 1e9 });
                     deck.SetDrives(all);
+                }
+                {   // 2026-12-23: the storage picture under NOTES on OUTPUT
+                    namespace stg = raduk::core::storage;
+                    stg::Inputs si;
+                    for (const auto& d : statusWindow.Drives()) si.drives.push_back({ d.letter, d.totalBytes, d.freeBytes });
+                    si.captureDrive = capDrive;
+                    si.fps = fps;
+                    si.frameBytes = (double)roiWidth * roiHeight * (roiBits == 16 ? 2.0 : 1.0);
+                    si.byFrames = controls.GetLimitByFrames();
+                    si.limitFrames = controls.GetLimitFrames();
+                    si.limitSec = controls.GetLimitTimeSec();
+                    si.runs = controls.GetRunCount();
+                    si.recording = capturer.IsRecording();
+                    controls.SetStoragePicture(stg::Build(si));
                 }
 
                 // Every tick, not only while a panel is up:
@@ -18083,6 +18325,7 @@ static int RunApp(bool useEmulator) {
                 waited);
     }
 
+    dewLink.Stop();      // 2026-12-23: before the USB monitor its port list reads
     usbMonitor.Stop();   // phase 197.0: joins its thread; nothing reads it after this
     gotoPanel.StopSatellite("closing");
     homeAbort("the app is closing");   // phase 199.0: stops the axes before the mount closes
