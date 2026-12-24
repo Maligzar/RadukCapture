@@ -95,6 +95,49 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
         }
     }
 
+    ReadAlignmentAtConnect();
+
+    StartThreads();
+    return true;
+}
+
+void NexStarMount::StartThreads() {
+    // Motion command sender (see the header): before anything can jog.
+    for (auto& a : m_axisCmd) a = AxisCmd{};
+    m_cmdRunning.store(true);
+    m_cmdThread = std::thread(&NexStarMount::CommandLoop, this);
+
+    // Start background poll thread — keeps position cache fresh
+    // without ever blocking the main/UI thread on serial I/O
+    m_pollRunning.store(true);
+    m_pollThread = std::thread(&NexStarMount::PollLoop, this);
+
+    // Start heartbeat watchdog thread.
+    // Not armed until the app's first heartbeat (2026-12-24, triage item
+    // 5 of the night of 2026-12-05/06). It used to be seeded here, at
+    // connect, but the heartbeat comes from the window's frame loop, and
+    // the rest of startup (profiles, layout across five monitors, the
+    // first rig.ini save) took 14 s that night before the loop ran: the
+    // watchdog fired 8.2 s after connect on a healthy start and stopped
+    // a mount that was not moving. Since debt S5 that fire also latches
+    // the move lock, so the false stop would lock moves until STOP. The
+    // ASCOM path's HeartbeatWatchdog has always waited for the first
+    // beat; this one now does the same. Nothing moves the mount before
+    // the frame loop runs, so nothing is unwatched that could run away.
+    m_lastHeartbeat.store(0);
+    m_watchdogArmedLogged.store(false);
+    m_watchdogFired.store(false);
+    m_watchdogPaused.store(false);
+    m_watchdogRunning.store(true);
+    m_watchdogThread = std::thread(&NexStarMount::WatchdogLoop, this);
+}
+
+// Phase 199.3: what the hand control says about its alignment when the
+// app connects, and the site and clock pushed only when it is surely not
+// aligned (core/AlignmentFilter.h, DecideConnectAlignment). Before the
+// threads start, so nothing else is on the serial line.
+void NexStarMount::ReadAlignmentAtConnect() {
+    m_hcWarning.clear();
     // Phase 62: push site and clock before anything asks the mount to
     // track. An alt-az mount derives its altitude/azimuth rates from
     // latitude and local time, so without these SetTrackingMode is
@@ -104,9 +147,25 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
     // model, and the app reconnects far more often than the mount is
     // re-aligned -- pushing unconditionally cost a hard-won alignment
     // across an app restart on 2026-10-08.
-    m_alignedCache.store(QueryAligned());
-    m_alignFilter.Reset(m_alignedCache.load());   // phase 199.2
-    if (m_alignedCache.load()) {
+    // Phase 199.3: asked up to kConnectReads times; "not aligned" only
+    // from two well-formed answers, and no answer is not "not aligned".
+    int yes = 0, no = 0, tries = 0;
+    for (; tries < kConnectReads && !ConnectAlignmentSettled(yes, no); ++tries) {
+        if (tries > 0) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        bool answered = false;
+        const bool aligned = QueryAligned(&answered);
+        if (answered) (aligned ? yes : no)++;
+    }
+    const ConnectAlignment verdict = DecideConnectAlignment(yes, no);
+    m_alignedCache.store(verdict == ConnectAlignment::Aligned);
+    if (verdict == ConnectAlignment::Unknown) m_alignFilter.ResetUnknown();
+    else m_alignFilter.Reset(verdict == ConnectAlignment::Aligned);   // phase 199.2
+    if (verdict == ConnectAlignment::Unknown) {
+        CoreLog("[NexStarMount] Alignment NOT READ at connect (%d tries: %d well-formed, none settled it) - "
+                "site and clock left untouched; the poll reads it next\n", tries, yes + no);
+        m_hcWarning = "The hand control did not say whether it is aligned when the app connected, so its "
+                      "site and clock were left alone. If it is not aligned, run Quick Align on the hand control.";
+    } else if (verdict == ConnectAlignment::Aligned) {
         CoreLog("[NexStarMount] Mount reports ALIGNED - leaving its site and "
                "clock untouched\n");
         CheckHandControl();   // phase 176.3: read them and compare
@@ -130,36 +189,14 @@ bool NexStarMount::Connect(const std::string& comPort, int baudRate) {
             if (ok && (!answered || still)) CheckHandControl();   // the warning now reflects the site only
         }
     } else {
-        CoreLog("[NexStarMount] Mount reports NOT aligned - pushing site and "
-               "clock\n");
+        CoreLog("[NexStarMount] Mount reports NOT aligned (%d answers) - pushing site and "
+               "clock\n", no);
         PushSiteAndTime();
     }
-
-    StartThreads();
-    return true;
 }
 
-void NexStarMount::StartThreads() {
-    // Motion command sender (see the header): before anything can jog.
-    for (auto& a : m_axisCmd) a = AxisCmd{};
-    m_cmdRunning.store(true);
-    m_cmdThread = std::thread(&NexStarMount::CommandLoop, this);
-
-    // Start background poll thread — keeps position cache fresh
-    // without ever blocking the main/UI thread on serial I/O
-    m_pollRunning.store(true);
-    m_pollThread = std::thread(&NexStarMount::PollLoop, this);
-
-    // Start heartbeat watchdog thread
-    // Seeds the heartbeat so it doesn't fire immediately on connect
-    Heartbeat();
-    m_watchdogFired.store(false);
-    m_watchdogPaused.store(false);
-    m_watchdogRunning.store(true);
-    m_watchdogThread = std::thread(&NexStarMount::WatchdogLoop, this);
-}
-
-bool NexStarMount::ConnectForTest(NexStarTestPort* port, int pollTicks, int watchdogMs) {
+bool NexStarMount::ConnectForTest(NexStarTestPort* port, int pollTicks, int watchdogMs,
+                                  bool alignmentHandshake) {
     if (m_connected || !port) return false;
     m_testPort   = port;
     m_pollTicks  = pollTicks > 0 ? pollTicks : 1;
@@ -169,6 +206,7 @@ bool NexStarMount::ConnectForTest(NexStarTestPort* port, int pollTicks, int watc
     m_link.Reset(SteadyMs());
     m_moveLock.Clear();
     m_refusalLogged.store(false);
+    if (alignmentHandshake) ReadAlignmentAtConnect();
     StartThreads();
     return true;
 }
@@ -1492,7 +1530,9 @@ void NexStarMount::WatchdogLoop() {
         auto last = m_lastHeartbeat.load();
         auto elapsedMs = (now - last) / 1'000'000LL; // nanoseconds → ms
 
-        if (last == 0) continue; // heartbeat never seeded
+        if (last == 0) continue; // not armed: the app has not beaten yet
+        if (!m_watchdogArmedLogged.exchange(true))
+            CoreLog("[NexStarMount] Watchdog armed by the app's first heartbeat\n");
 
         if (elapsedMs > m_watchdogMs) {
             if (!m_watchdogFired.load()) {

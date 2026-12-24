@@ -24,11 +24,16 @@
 //     cached as a position; three in a row lock moves like silence
 // 10. Debt M1: a stop does not queue behind the poll. With every reply
 //     slowed, the stop is written within about one reply of the request.
+// 11. Triage item 5: the watchdog is not armed until the app's first
+//     heartbeat, so a slow start does not stop the mount and lock moves
+// 12. Phase 199.3: the alignment read at connect; a lost reply no longer
+//     reads as "not aligned" and pushes the site onto an aligned mount
 // ============================================================
 
 #include "core/NexStarMount.h"
 #include "core/MountLink.h"
 #include "core/NexStarReply.h"
+#include "core/AlignmentFilter.h"
 
 #include <algorithm>
 #include <atomic>
@@ -86,6 +91,10 @@ public:
     // the driver's serial lock that long.
     std::atomic<int>  slowMs{0};
     std::atomic<bool> m_fresh{false};
+    // Phase 199.3: what 'J' answers (1 aligned, 0 not), and how many of
+    // the next 'J's get no answer at all, as a lost reply would.
+    std::atomic<int>  jValue{1};
+    std::atomic<int>  jSilent{0};
 
     bool Write(const void* data, DWORD len, DWORD* written) override {
         std::lock_guard<std::mutex> lk(m_mutex);
@@ -136,7 +145,10 @@ private:
             case 'e': Say("40000000,10000000#", 18); break;   // RA 6 h, Dec 22.5 deg
             case 'z': Say("10000000,08000000#", 18); break;
             case 't': { const char r[2] = { 1, '#' }; Say(r, 2); break; }   // alt-az tracking
-            case 'J': { const char r[2] = { 1, '#' }; Say(r, 2); break; }
+            case 'J': {
+                if (jSilent.load() > 0) { jSilent--; break; }
+                const char r[2] = { (char)jValue.load(), '#' }; Say(r, 2); break;
+            }
             case 'L': Say("0#", 2); break;
             case 'K': Say("K#", 2); break;
             default:  Say("#", 1); break;   // P, r, M, T and the rest: a bare ack
@@ -431,6 +443,113 @@ int main() {
         Check(worst < 450, "and none waits more than about three replies", d);
         b4 = false; h4.join();
         m4.Disconnect();
+    }
+
+    // ── 11 ───────────────────────────────────────────────────
+    printf("\n11. Triage item 5: the watchdog waits for the app's first heartbeat\n");
+    {
+        // The night of 2026-12-05/06: the window's loop first beat 14 s
+        // after the mount connected, and the watchdog fired at 8.2 s on a
+        // healthy start. Here the watchdog is 300 ms and the "startup"
+        // lasts four times that with no heartbeat at all.
+        FakePort p5;
+        NexStarMount m5;
+        Check(m5.ConnectForTest(&p5, 2, 300), "a fifth driver with a 300 ms watchdog, nothing beating");
+        Check(!m5.WatchdogArmed(), "not armed at connect");
+        std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+        Check(!m5.WatchdogFired(), "a start four times the timeout does not fire it");
+        Check(m5.MoveLockReason().empty(), "and moves are not locked", m5.MoveLockReason());
+        const size_t from = p5.Count();
+        m5.Heartbeat();   // the window's first frame
+        Check(m5.WatchdogArmed(), "the first heartbeat arms it");
+        Check(m5.SlewFixed(0, 0, 5), "a jog is accepted at the first frame");
+        Check(WaitFor([&] { return CountFrom(p5.Writes(), from, IsMove) >= 1; }, 2000), "and written");
+        // Then the app "freezes": the watchdog still does its job.
+        Check(WaitFor([&] { return m5.WatchdogFired(); }, 3000), "armed, it fires once the heartbeat stops");
+        Check(m5.MoveLockReason().find("watchdog") != std::string::npos, "and locks moves, as before", m5.MoveLockReason());
+        Check(CountFrom(p5.Writes(), from, [](const std::string& w) { return IsStop(w, 16); }) >= 1, "and stops the mount");
+        m5.Disconnect();
+        // A reconnect starts unarmed again, whatever beat before it.
+        m5.Heartbeat();
+        Check(m5.ConnectForTest(&p5, 2, 300) && !m5.WatchdogArmed(), "a reconnect starts unarmed again");
+        std::this_thread::sleep_for(std::chrono::milliseconds(800));
+        Check(!m5.WatchdogFired() && m5.MoveLockReason().empty(), "and a slow reconnect does not fire it");
+        m5.Disconnect();
+    }
+
+    // ── 12 ───────────────────────────────────────────────────
+    printf("\n12. Phase 199.3: the alignment read at connect\n");
+    {
+        using CA = ConnectAlignment;
+        Check(DecideConnectAlignment(1, 0) == CA::Aligned, "one well-formed 'aligned' is believed");
+        Check(DecideConnectAlignment(1, 3) == CA::Aligned, "'aligned' wins over 'not aligned' (a gain is believed at once)");
+        Check(DecideConnectAlignment(0, 1) == CA::Unknown, "one 'not aligned' alone is not enough");
+        Check(DecideConnectAlignment(0, 2) == CA::NotAligned, "two 'not aligned' and no 'aligned' is not aligned");
+        Check(DecideConnectAlignment(0, 0) == CA::Unknown, "no answer is unknown, not 'not aligned'");
+        Check(ConnectAlignmentSettled(1, 0) && ConnectAlignmentSettled(0, 2) && !ConnectAlignmentSettled(0, 1),
+              "asking stops once it is settled either way");
+
+        auto isSite  = [](const std::string& w) { return !w.empty() && w[0] == 'W'; };
+        auto isClock = [](const std::string& w) { return !w.empty() && w[0] == 'H'; };
+        auto isJ     = [](const std::string& w) { return w == "J"; };
+        struct Case { const char* what; int value; int silent; bool aligned; bool site; };
+        const Case cases[] = {
+            {"aligned, answered at once: aligned, site untouched",               1, 0, true,  false},
+            {"aligned, first reply lost: aligned, site untouched (it was pushed)", 1, 1, true,  false},
+            {"aligned, three replies lost: still read on the fourth try",          1, 3, true,  false},
+            {"no answer at all: unknown, nothing written to the hand control",     1, 4, false, false},
+            {"not aligned, answered twice: site and clock pushed, as before",      0, 0, false, true},
+            {"one 'not aligned' then silence: unknown, site untouched",            0, 0, false, false},
+        };
+        for (int i = 0; i < 6; ++i) {
+            const Case& c = cases[i];
+            FakePort p6;
+            p6.jValue = c.value;
+            p6.jSilent = c.silent;
+            if (i == 5) p6.jSilent = 0;
+            NexStarMount m6;
+            std::atomic<bool> b6{true};
+            std::thread h6([&] { while (b6) { m6.Heartbeat(); std::this_thread::sleep_for(std::chrono::milliseconds(50)); } });
+            if (i == 5) {
+                // One well-formed "not aligned", then three lost replies.
+                // Driven by hand: the fake answers 'J' before the driver
+                // reads, so the silence is armed after the first answer.
+                std::thread arm([&] {
+                    WaitFor([&] { return CountFrom(p6.Writes(), 0, isJ) >= 1; }, 2000);
+                    p6.jSilent = 3;
+                });
+                // Poll slowly, so only the connect's own reads are counted.
+                m6.ConnectForTest(&p6, 50, 8000, true);
+                arm.join();
+            } else {
+                m6.ConnectForTest(&p6, 50, 8000, true);
+            }
+            const auto w = p6.Writes();
+            const bool site = CountFrom(w, 0, isSite) > 0;
+            const bool clock = CountFrom(w, 0, isClock) > 0;
+            char d[96];
+            std::snprintf(d, sizeof d, "J x%d, W x%d, H x%d", CountFrom(w, 0, isJ), CountFrom(w, 0, isSite), CountFrom(w, 0, isClock));
+            Check(m6.IsAligned() == c.aligned && site == c.site, c.what, d);
+            if (!c.aligned && !c.site) {
+                Check(!clock, "  and the clock is left alone too", d);
+                Check(!m6.HandControlWarning().empty(), "  and the app says why", m6.HandControlWarning());
+            }
+            b6 = false; h6.join();
+            m6.Disconnect();
+        }
+
+        // Unknown at connect, then the poll answers: the app learns it.
+        FakePort p7;
+        p7.jSilent = 4;
+        NexStarMount m7;
+        std::atomic<bool> b7{true};
+        std::thread h7([&] { while (b7) { m7.Heartbeat(); std::this_thread::sleep_for(std::chrono::milliseconds(50)); } });
+        m7.ConnectForTest(&p7, 2, 8000, true);
+        Check(!m7.IsAligned(), "unknown at connect reads as not aligned to the app");
+        Check(WaitFor([&] { return m7.IsAligned(); }, 3000), "the poll's first answer then reads it as aligned");
+        Check(CountFrom(p7.Writes(), 0, isSite) == 0, "and the site was never pushed");
+        b7 = false; h7.join();
+        m7.Disconnect();
     }
 
     printf("\n%s (%d failure%s)\n", g_fail ? "FAILED" : "all passed", g_fail, g_fail == 1 ? "" : "s");
