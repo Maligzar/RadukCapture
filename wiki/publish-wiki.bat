@@ -14,7 +14,7 @@ REM                                     captured, non-interactive shell)
 REM
 REM The wiki must already exist. If it has never been initialised, create one
 REM page through the web UI first:
-REM   https://github.com/Maligzar/RadukCapture/wiki
+REM   https://github.com/RadukIRL/RadukCapture/wiki
 REM
 REM Override the target with WIKI_REPO or WIKI_URL.
 
@@ -33,7 +33,7 @@ set GIT_TERMINAL_PROMPT=0
 set GIT_PAGER=
 set PAGER=
 
-if "%WIKI_REPO%"=="" set WIKI_REPO=Maligzar/RadukCapture
+if "%WIKI_REPO%"=="" set WIKI_REPO=RadukIRL/RadukCapture
 if "%WIKI_URL%"==""  set WIKI_URL=https://github.com/%WIKI_REPO%.wiki.git
 
 REM %~dp0 is guaranteed to end with a backslash, so strip it unconditionally

@@ -2889,6 +2889,20 @@ the bench already showed, so the night only has to confirm it. The plan is
     `lock_app_driving` reads 1 while the app drove the axes. Send the
     inventory printout.
 
+172. **A start with the mount connected: no false stop, alignment kept**
+    (phase 199.3, added 2026-12-24; on the bench by `mount_link` sections
+    11 and 12 and `alignment_filter`, not yet on the mount; triage item 5
+    of 2026-12-05/06). Indoors is fine, as Quick Align needs no stars.
+    Quick Align on the hand control, then start the app. Pass: the log has
+    `[NexStarMount] Mount reports ALIGNED`, then `Watchdog armed by the
+    app's first heartbeat`, and no `WATCHDOG FIRED` or `EMERGENCY STOP`;
+    MOUNT CONTROL jogs at once with no move-lock message. Quit and start
+    the app twice more without touching the hand control. Pass: each
+    start reads ALIGNED and the hand control still says aligned. If a
+    start logs `Alignment NOT READ at connect`, note it: that is the case
+    that used to push the site and could cost the alignment. Send the log
+    (`[NexStarMount]` and `[SAFETY]` lines).
+
 173. **The DEW tab drives the Smart DewHeater Controller 2x** (added
     2026-12-23; on the bench against a stand-in by `dew_heater` and the
     `dew-panel` scenario; the byte layouts are community work checked on

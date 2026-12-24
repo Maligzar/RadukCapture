@@ -21,7 +21,7 @@ Planetary imaging comes first. Deep-sky objects and stars, with the ASI678MC
 and the ZWO cameras that follow it, are planned (see [Status](#status)).
 
 **Alpha.** The current release is
-[`v3.4.15-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.4.15-alpha.1),
+[`v3.4.15-alpha.1`](https://github.com/RadukIRL/RadukCapture/releases/tag/v3.4.15-alpha.1),
 release 3.4, reliability and validation (a source pre-release, no binaries;
 [notes](docs/releases/v3.4.15-alpha.1.md)); the first Alpha was
 `v3.3.125-alpha.1`. The title bar shows the exact build and the stage, for
@@ -450,7 +450,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
-| 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 3 |
+| 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 4 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 3 |
 | 194 | Focus by ear | Emulator-tested |  | gated 1 |
 | 193 | The apparition ledger | Emulator-tested |  | gated 1 |
@@ -570,7 +570,7 @@ The emulator build simulates the camera, focuser and mount, so the whole
 application runs on any Windows PC.
 
 ```bat
-git clone https://github.com/Maligzar/RadukCapture.git
+git clone https://github.com/RadukIRL/RadukCapture.git
 cd RadukCapture
 build_emulator.bat
 launch_emulator.bat
@@ -670,7 +670,7 @@ app also loads as reference context for the AI assistant.
 
 ## Documentation
 
-- **[Wiki](https://github.com/Maligzar/RadukCapture/wiki)**: architecture,
+- **[Wiki](https://github.com/RadukIRL/RadukCapture/wiki)**: architecture,
   threading, the capture pipeline, every subsystem, and why each is built the
   way it is. Source lives in [`wiki/`](wiki) and is published with
   `wiki\publish-wiki.bat` (or `wiki/publish-wiki.sh` under bash).

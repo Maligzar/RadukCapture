@@ -28,7 +28,7 @@ but are untested. The full list, with what has been shown on each, is on
 **[Hardware Compatibility](Hardware-Compatibility)**.
 
 **Where it stands.** **Alpha**, not yet open to testers, no installer
-(first tag [`v3.3.125-alpha.1`](https://github.com/Maligzar/RadukCapture/releases/tag/v3.3.125-alpha.1),
+(first tag [`v3.3.125-alpha.1`](https://github.com/RadukIRL/RadukCapture/releases/tag/v3.3.125-alpha.1),
 a source pre-release). It has been out under the sky on five nights
 (2026-11-07, 2026-11-21, 2026-11-23/24, 2026-12-05/06 and 2026-12-11/12),
 on Saturn, Jupiter, Mars, Uranus and Venus. On 2026-12-11/12, RUNS recorded
@@ -58,8 +58,8 @@ ZWO cameras that follow it, are planned. See
 
 This wiki is the deep reference: what each subsystem does, why it is built
 the way it is, and where in the source to look. It is derived from the
-source tree, [`RadukCapture-Architecture.md`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCapture-Architecture.md)
-and [`RadukCapture-Help.md`](https://github.com/Maligzar/RadukCapture/blob/master/RadukCapture-Help.md).
+source tree, [`RadukCapture-Architecture.md`](https://github.com/RadukIRL/RadukCapture/blob/master/RadukCapture-Architecture.md)
+and [`RadukCapture-Help.md`](https://github.com/RadukIRL/RadukCapture/blob/master/RadukCapture-Help.md).
 
 ---
 
