@@ -27,7 +27,7 @@
 //
 //  Units inside are SI and Celsius: m/s, hPa, metres, degrees C.
 //
-//  Ported from Leoben (maligzar/leoben, modules/weather.py,
+//  Ported from Leoben (RadukIRL/Leoben, modules/weather.py,
 //  weather_live.py and dust_storm.py at 164566e): the dew-risk spreads,
 //  the wind tiers, the cloud-layer reading and the dust categories,
 //  converted exactly from their mph, miles and degrees F. Leoben's

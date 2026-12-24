@@ -10,7 +10,7 @@ A plane crossing the field, or passing close to it, should be named on screen an
 
 **Not FAA data.** Aircraft broadcast their own GPS position, altitude, speed and identity about twice a second (ADS-B, 1090 MHz). Volunteer receivers pool what they hear, and several aggregators serve the pool. The FAA's own feeds (SWIM) are not open to a hobby client.
 
-**What Leoben uses, read 2026-12-19 from `Maligzar/Leoben` `modules/anthem_watch.py`:** `https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/35` every 10 s, keeping aircraft within 35 km of home, served in `GET /anthem/data`. Two things found on the way, for Leoben's own sake:
+**What Leoben uses, read 2026-12-19 from `RadukIRL/Leoben` `modules/anthem_watch.py`:** `https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/35` every 10 s, keeping aircraft within 35 km of home, served in `GET /anthem/data`. Two things found on the way, for Leoben's own sake:
 
 - adsb.lol's published API (its `openapi.json`, read 2026-12-19) now meters clients without a key at **500 requests a day**; a 10 s poll asks 8,640. If that limit applies to Leoben's address, its aircraft list is empty most of the day. `GET /anthem/status` shows `errors.aircraft` counting up when it is. (Inferred from the published limit, not observed on Elminster.)
 - `dist` is in nautical miles in that API, so Leoben asks for 35 nm (65 km) and trims to 35 km. Harmless.
