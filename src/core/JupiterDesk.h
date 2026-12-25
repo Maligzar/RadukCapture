@@ -19,6 +19,7 @@
 // ============================================================
 
 #include "../sky/JupiterEvents.h"
+#include "DataAge.h"   // phase 223.0
 #include "Paths.h"
 #include "SatDesk.h"   // the shared HTTPS client
 
@@ -78,9 +79,11 @@ public:
                      "fetching them again.", bad);
             Say(b);
         }
+        const int64_t fetched = FileFetchedUnix(CachePath());   // 223.0: written only after a good fetch
         std::lock_guard<std::mutex> lk(m_mutex);
         m_events = std::move(evs);
         m_coverToJd = coverTo;
+        m_fetchedUnix = fetched;
     }
 
     void Refresh(bool force) {
@@ -95,6 +98,13 @@ public:
     }
     bool Busy() const { return m_busy.load(); }
     double CoverToJd() const { std::lock_guard<std::mutex> lk(m_mutex); return m_coverToJd; }
+    // Phase 223.0: when the events in hand were fetched (Unix s; 0 none).
+    // A fetch is due once a day (the cache covers three, refreshed when
+    // under two), so past a day and a half they are stale.
+    DataAge Age() const {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        return { "moon events", m_fetchedUnix, 36.0 };
+    }
 
     std::vector<std::string> TakeMessages() {
         std::lock_guard<std::mutex> lk(m_mutex);
@@ -158,6 +168,7 @@ private:
             std::lock_guard<std::mutex> lk(m_mutex);
             m_events = all;
             m_coverToJd = to;
+            m_fetchedUnix = UnixFromJd(raduk::sky::PreciseJdNow());
         }
         char b[160];
         snprintf(b, sizeof(b), "%zu moon and shadow events for the next %.0f days, from JPL Horizons.", all.size(), kAheadDays);
@@ -168,6 +179,7 @@ private:
     std::vector<raduk::sky::jupiter::Event> m_events;
     std::vector<std::string> m_msgs;
     double m_coverToJd = 0;
+    int64_t m_fetchedUnix = 0;   // 223.0
     std::atomic<bool> m_busy{false};
     std::thread m_thread;
 };

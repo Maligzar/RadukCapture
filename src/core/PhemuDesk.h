@@ -23,6 +23,7 @@
 #include "../sky/MutualEvents.h"
 #include "../sky/Ephemeris.h"      // J2000ToDate, LocalHorizon, SunDirectionOfDate
 #include "../sky/SkyObject.h"      // kPlanets, PlanetRADec
+#include "DataAge.h"                // phase 223.0
 #include "Paths.h"
 #include "SatDesk.h"               // the shared HTTPS client
 
@@ -94,6 +95,12 @@ public:
     }
 
     int Count() const { std::lock_guard<std::mutex> lk(m_mutex); return (int)m_events.size(); }
+    // Phase 223.0: when IMCCE's predictions in hand were fetched. Refreshed
+    // monthly, so past five weeks they are stale.
+    DataAge Age() const {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        return { "IMCCE's predictions", UnixFromJd(m_fetchedJd), (kRefreshDays + 5.0) * 24.0 };
+    }
 
     // The events with a recording window in [fromJd, toJd], judged for
     // the site. With no site set, every event is returned unjudged and

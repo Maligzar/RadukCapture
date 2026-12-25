@@ -1,0 +1,97 @@
+# Phase 223.0 (backlog 1.6, 151.1): a whole night plan with rig.ini
+# Offline=1. Nothing on the internet is asked; every screen that shows
+# fetched data says how old it is (core/DataAge.h); no fetch error is
+# shown anywhere and no feature refuses to start for want of a network.
+#
+# The night: the night plan for stars planned and run to the end (one
+# star, one counted run, as in night-plan-stars.scn but shorter), then the
+# satellite plan made, started and stopped (after the stars: its passes
+# would otherwise take the hour), with the weather window, the sky map,
+# J's lists and the object panel looked at along the way.
+#
+# At 65 N Kochab stays above 45 deg all day, so its visit fits inside the
+# hour whatever the time (night-plan-stars.scn says why).
+
+name    Offline night: a whole plan with Offline=1, and every age shown
+timeout 2400
+
+rig     Offline=1
+rig     WeatherSource=internal
+rig     SiteLatDeg=65
+rig     AutorunRuns=1
+rig     NightPlanRunsFill=0
+rig     AutorunGapSec=10
+rig     AutorunRefocusEvery=0
+rig     AutorunSeeingPct=0
+rig     AutorunMinAltDeg=10
+rig     NightPlanHours=1
+rig     NightPlanVisitMin=8
+rig     NightPlanMinVisitMin=3
+rig     NightPlanSettleSec=10
+rig     NightPlanLockSec=300
+rig     NightPlanFocusSec=0
+
+profile star.ini focuser position=168000
+
+expect 30  [SCENARIO] Offline night
+wait   3
+
+# Start-up: the fetchers are skipped and say so, never as a failure.
+expect 60  [NET] skipped
+# The sky map's line: each layer and its age, or "not fetched yet (offline)".
+expect 30  [SKYMAP] Fetched: satellite elements
+shot   offline-skymap
+
+# The weather window: offline, and how old the kept reading is.
+press  WEATHER:SHOW
+wait   2
+shot   offline-weather
+
+# J: the Jupiter and mutual-event lists answer from the caches.
+key    J
+wait   3
+
+# Jupiter's profile on the object panel, with the moon events' age.
+goto   Jupiter
+expect 180 Slew to 'Jupiter' complete
+key    SHIFT+I
+wait   3
+shot   offline-object
+
+# The night plan for stars, start to end.
+press  GOTO:TONIGHT
+wait   2
+press  GOTO:TICK Kochab
+expect 10  [NIGHTPLAN] ticked Kochab: 1 ticked
+press  GOTO:PLAN TONIGHT
+expect 30  [NIGHTPLAN] planned 1 visit
+press  GOTO:RUN TONIGHT
+expect 10  [NIGHTPLAN] running: 1 visit
+expect 1200 (1 of 1): slewing
+expect 60  : locking
+expect 330 : locked, starting the runs
+expect 10  [AUTORUN] start: 1 runs
+expect 60  [AUTORUN] run 1 of 1
+expect 600 [AUTORUN] end: 1 of 1 runs
+expect 20  [NIGHTPLAN] plan finished: 1 visited, 0 skipped
+shot   offline-done
+
+# The satellite plan: made and started from the elements on disk.
+press  GOTO:PASSES
+wait   5
+press  GOTO:PLAN THE NIGHT
+expect 30  Satellite plan:
+press  GOTO:RUN THE PLAN
+expect 10  Satellite plan running:
+wait   5
+shot   offline-passes
+press  GOTO:RUN THE PLAN
+expect 20  stopped by the operator
+
+# Nowhere along the way: a failure to reach a server, a WinHTTP lookup,
+# or a refusal for want of the network.
+never  could not reach
+never  Could not reach
+never  could not be found (WinHTTP
+never  refused: offline
+never  [NOTICE] Mutual events: no predictions yet

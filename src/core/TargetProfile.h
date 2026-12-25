@@ -25,6 +25,7 @@
 //                  amber note when rig.ini's longitude is stale)
 //   ON THE DISC    the moons and shadows crossing now
 //   NEXT           the next moon or shadow events
+//   FETCHED        how old those events are (phase 223.0, core/DataAge.h)
 //
 //  Phase 215.0 (planned) extends the Red Spot row with its own events
 //  (into view, well placed, out of view) and the main view's dock line;
@@ -32,6 +33,7 @@
 // ============================================================
 
 #include "../sky/JupiterPlan.h"
+#include "DataAge.h"
 #include "../sky/SkyObject.h"
 
 #include <algorithm>
@@ -62,6 +64,10 @@ struct ProfileInput {
     std::vector<raduk::sky::jupiter::Event> events;   // JupiterDesk's, around jd
     double eventsCoverToJd = 0.0;                     // how far the cache reaches
     std::function<bool(double)> up;                   // Jupiter up and dark at the site; empty: not known
+    // Phase 223.0: the events' age, worded by core/DataAge.h.
+    DataAge eventsAge;
+    int64_t nowUnix = 0;
+    bool    offline = false;                          // NetPolicy: configured or detected
 };
 
 // "SSE" for 157 deg: sixteen points, north through east.
@@ -158,7 +164,12 @@ inline std::vector<ProfileRow> TargetProfileRows(const ProfileInput& in) {
 
     // ON THE DISC and NEXT: only from fetched events.
     if (in.eventsCoverToJd < in.jd) {
-        rows.push_back({ "MOONS", "events not fetched yet (they come from JPL Horizons when online)", true });
+        if (AgeKnown(in.eventsAge))   // 223.0: a cache that no longer reaches now
+            rows.push_back({ "MOONS", "events run out: " + AgeLine(in.eventsAge, in.nowUnix, in.offline) +
+                                      " (they come from JPL Horizons when online)", true });
+        else
+            rows.push_back({ "MOONS", in.offline ? "events not fetched yet (offline; they come from JPL Horizons)"
+                                                 : "events not fetched yet (they come from JPL Horizons when online)", true });
         return rows;
     }
     {
@@ -182,6 +193,12 @@ inline std::vector<ProfileRow> TargetProfileRows(const ProfileInput& in) {
             rows.push_back({ shown == 0 ? "NEXT" : "", J::EventLine(*e) + ", " + InHowLong(in.jd, e->startJd) });
             if (++shown == 2) break;
         }
+    }
+    // FETCHED (223.0): how old the events above are.
+    if (AgeKnown(in.eventsAge)) {
+        DataAge d = in.eventsAge;
+        d.what += " (JPL Horizons)";
+        rows.push_back({ "FETCHED", AgeLine(d, in.nowUnix, in.offline), AgeStale(d, in.nowUnix) });
     }
     return rows;
 }

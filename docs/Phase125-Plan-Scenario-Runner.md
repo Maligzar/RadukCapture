@@ -43,6 +43,7 @@ recordings afterwards.
 - `expect S TEXT` waits for a line since the last action, in any order. Each
   line counts once.
 - `absent S TEXT` fails if the text appears.
+- `never TEXT` (phase 223.0) fails if the text appeared at any time in the run.
 
 **Setup lines:**
 

@@ -104,6 +104,12 @@ public:
     void SetNeoSummary(int fetched, float magLimit) {
         m_neoFetched = fetched; m_neoMagLimit = magLimit;
     }
+    // Phase 223.0: how old each fetched layer is (core/DataAge.h's words),
+    // drawn above the counts; amber when any is stale or missing.
+    void SetDataAges(std::string text, bool stale) {
+        m_dataAges = std::move(text); m_dataAgesStale = stale;
+    }
+    const std::string& DataAges() const { return m_dataAges; }
 
     // ── Phase 130: satellites and rocket bodies ────────────────
     // The bright ones in satellites.tle (CelesTrak's visual group), where
@@ -1318,6 +1324,26 @@ private:
                     }
                     D2D1_RECT_F cr = D2D1::RectF(4, m_h - 2 * sh, m_w - 4.0f, m_h - sh);
                     m_rt->DrawText(counts, (UINT32)wcslen(counts), m_statusFormat, cr, sb);
+                    // Phase 223.0: the fetched layers' ages, one line above.
+                    if (!m_dataAges.empty()) {
+                        wchar_t ages[400];
+                        if (MultiByteToWideChar(CP_UTF8, 0, m_dataAges.c_str(), -1, ages, 400) <= 0) ages[0] = 0;
+                        ID2D1SolidColorBrush* ab = nullptr;
+                        m_rt->CreateSolidColorBrush(m_dataAgesStale ? Theme::Color(Theme::AMBER, 0.95f)
+                                                                    : Theme::Color(Theme::TEXT_DIM, 0.9f), &ab);
+                        D2D1_RECT_F ar = D2D1::RectF(4, m_h - 3 * sh, m_w - 4.0f, m_h - 2 * sh);
+                        // One line always: a narrow map clips its end
+                        // (from the left, so "Fetched" stays) rather than
+                        // wrapping it over the counts.
+                        const bool fits = TextWidth(ages, m_statusFormat) <= m_w - 8.0f;
+                        m_statusFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                        if (!fits) m_statusFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+                        m_rt->DrawText(ages, (UINT32)wcslen(ages), m_statusFormat, ar, ab ? ab : sb,
+                                       D2D1_DRAW_TEXT_OPTIONS_CLIP);
+                        m_statusFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                        m_statusFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+                        if (ab) ab->Release();
+                    }
                     sb->Release();
                 }
             }
@@ -2251,6 +2277,8 @@ private:
     raduk::sky::PlaneTrails         m_trails;
     bool                            m_flightsOn = false;
     std::string                     m_flightCredit;
+    std::string                     m_dataAges;        // 223.0
+    bool                            m_dataAgesStale = false;
     RoadsterMark                    m_roadster;
     std::vector<LaunchMarkIn>       m_launchMarks;
     raduk::sky::scene::LaunchCard   m_launchCard;

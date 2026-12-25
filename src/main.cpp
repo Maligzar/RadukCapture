@@ -10795,6 +10795,12 @@ static int RunApp(bool useEmulator) {
     raduk::core::LaunchDesk launchDesk;      // 213.0: asked only while a map is open
     raduk::core::RoadsterDesk roadsterDesk;  // 213.0
     neoDesk.Refresh(false);
+    // Phase 223.0: offline, configured (rig.ini Offline=1) or noticed, for
+    // the words beside each fetched layer's age (core/DataAge.h).
+    auto netOffline = []() {
+        auto& n = raduk::core::NetPolicy::Get();
+        return n.Configured() || n.DetectedDown((int64_t)GetTickCount64());
+    };
     auto followNeo = [&](const std::string& target, const std::string& name) {
         Log("[NEO] Following %s (%s)\n", name.c_str(), target.c_str());
         gotoPanel.FollowJplTarget(target);
@@ -10916,6 +10922,9 @@ static int RunApp(bool useEmulator) {
             pin.grs = grsModel();
             pin.events = jupiterDesk.Events(pin.jd - 0.5, pin.jd + 0.5);
             pin.eventsCoverToJd = jupiterDesk.CoverToJd();
+            pin.eventsAge = jupiterDesk.Age();               // 223.0
+            pin.nowUnix = raduk::core::UnixFromJd(pin.jd);
+            pin.offline = netOffline();
             const auto site = raduk::gui::GoToPanel::SiteObserver();
             if (site.set)
                 pin.up = [site](double t) {
@@ -10958,6 +10967,9 @@ static int RunApp(bool useEmulator) {
                 EventLine(e).c_str());
             ++shown;
         }
+        if (raduk::core::AgeKnown(jupiterDesk.Age()))   // 223.0
+            Log("[JUPITER] %s\n", raduk::core::AgeLine(jupiterDesk.Age(), raduk::core::UnixFromJd(now),
+                                                         netOffline()).c_str());
         if (jupiterDesk.CoverToJd() < now + 1.0) {
             Log("[JUPITER] moon events not fetched yet (JPL Horizons, when online)\n");
             if (!jupiterDesk.Busy()) jupiterDesk.Refresh(true);
@@ -10972,10 +10984,18 @@ static int RunApp(bool useEmulator) {
         const auto picks = phemuDesk.Picks(now, now + 7.0, site, &siteKnown);
         // Phase 137: the next two days of Jupiter, ahead of the mutual events.
         const int jup = listJupiter(now, site);
+        // 223.0: each list says how old what it came from is.
+        const int64_t nowAge = raduk::core::UnixFromJd(now);
+        const auto jAge = jupiterDesk.Age();
+        const std::wstring jAgeText = raduk::core::AgeKnown(jAge)
+            ? L"; " + raduk::core::ToWide(raduk::core::AgeLine(jAge, nowAge, netOffline())) : L"";
         if (jup > 0)
             notifBar.NotifyInfo(L"Jupiter: " + std::to_wstring(jup) +
-                                L" Red Spot and moon events in the next 2 days (listed in the log)");
+                                L" Red Spot and moon events in the next 2 days (listed in the log)" + jAgeText);
         if (phemuDesk.Count() == 0) {
+            if (!phemuDesk.Busy() && netOffline())   // 223.0: offline is a state, not a fault
+                notifBar.NotifyInfo(L"Mutual events: none fetched yet (offline). IMCCE's predictions come when online");
+            else
             notifBar.NotifyWarn(phemuDesk.Busy()
                 ? L"Mutual events: fetching IMCCE's predictions, try again in a minute"
                 : L"Mutual events: no predictions yet. They are fetched from IMCCE when online");
@@ -10985,14 +11005,19 @@ static int RunApp(bool useEmulator) {
         Log("[PHEMU] Mutual events in the next 7 days%s:\n",
             siteKnown ? " visible from this site" : " (no site set, so visibility is not judged)");
         for (const auto& p : picks) Log("[PHEMU]   %s\n", raduk::sky::phemu::PickLine(p).c_str());
+        const auto pAge = phemuDesk.Age();   // 223.0
+        const std::wstring pAgeText = raduk::core::AgeKnown(pAge)
+            ? L" (" + raduk::core::ToWide(raduk::core::AgeLine(pAge, nowAge, netOffline())) + L")" : L"";
+        if (raduk::core::AgeKnown(pAge))
+            Log("[PHEMU] %s\n", raduk::core::AgeLine(pAge, nowAge, netOffline()).c_str());
         if (picks.empty()) {
-            notifBar.NotifyInfo(L"Mutual events: none visible from this site in the next 7 days");
+            notifBar.NotifyInfo(L"Mutual events: none visible from this site in the next 7 days" + pAgeText);
             return;
         }
         const auto& first = picks.front();
         notifBar.NotifyInfo(L"Mutual events: " + std::to_wstring(picks.size()) +
                             L" in 7 days (listed in the log). Next: " +
-                            raduk::core::ToWide(raduk::sky::phemu::PickLine(first)));
+                            raduk::core::ToWide(raduk::sky::phemu::PickLine(first)) + pAgeText);
     };
     window.SetMutualEventsHandler(listMutualEvents);
 
@@ -14660,8 +14685,31 @@ static int RunApp(bool useEmulator) {
             rm.has = rv.ok; rm.ra = rv.raHours; rm.dec = rv.decDeg;
             rm.raNext = rv.raNext; rm.decNext = rv.decNext; rm.distAu = rv.distAu;
 
+            // Phase 223.0: every fetched layer's age, one line on the map.
+            std::vector<raduk::core::DataAge> ages = {
+                raduk::core::SatDesk::ElementsAge(), neoDesk.Age(), launchDesk.Age(), roadsterDesk.Age() };
+            if (fsrc != raduk::net::FlightSource::Off)
+                ages.push_back({ "aircraft", fs.everOk ? (int64_t)fs.receivedUnix : 0,
+                                 raduk::net::kFlightFeedFreshSec / 3600.0 });
+            const int64_t nowAge = (int64_t)nowU;
+            const bool off = netOffline();
+            bool agesStale = false;
+            for (const auto& a : ages) agesStale = agesStale || raduk::core::AgeStale(a, nowAge);
+            const std::string agesText = "Fetched: " + raduk::core::AgeSummary(ages, nowAge, off);
+            const std::string agesStrip = raduk::core::AgeStrip(
+                ages, { "elements", "NEOs", "launches", "Roadster", "aircraft" }, nowAge, off);
+            {
+                // The log, when the map first shows it and every 30 min.
+                static auto agesLoggedAt = std::chrono::steady_clock::time_point{};
+                if (agesLoggedAt == std::chrono::steady_clock::time_point{} ||
+                    std::chrono::steady_clock::now() - agesLoggedAt > std::chrono::minutes(30)) {
+                    agesLoggedAt = std::chrono::steady_clock::now();
+                    Log("[SKYMAP] %s\n", agesText.c_str());
+                }
+            }
             const bool rec = capturer.IsRecording();
             for (auto* m : kMaps) {
+                m->SetDataAges(agesStrip, agesStale);
                 m->SetAircraft(planes, flightsOn, credit);
                 m->SetLaunches(nearLaunches, card);
                 m->SetRoadster(rm);

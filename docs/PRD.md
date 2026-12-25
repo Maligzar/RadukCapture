@@ -174,7 +174,7 @@ Priority: **P0** must hold for the pillar to be called done, **P1** should,
 | FD-3 | No slew ends at or passes the Sun unless a solar session is confirmed (Sun guard) | P0 | Exists (184) | — |
 | FD-4 | Every session leaves a reproducible record: settings, target, pointing, quality, focus, conditions and, once 183 exists, processing (R5) | P0 | Partial (48, 143, 196, 203) | — |
 | FD-5 | One target model for planets, the Moon, asteroids, comets, satellites, deep-sky objects and stars, so every surface (map, GoTo, object panel, audience) describes a target the same way (R58) | P1 | Partial (`SkyObject`; satellites and Horizons targets keep their own types) | — |
-| FD-6 | Works with no internet; every online source has a cache and its age shown (D7) | P0 | Partial (151.0 written; 151.1 cache ages owed) | — |
+| FD-6 | Works with no internet; every online source has a cache and its age shown (D7) | P0 | Exists (151.0; cache ages 223.0) | — |
 | FD-7 | Every feature is labelled by its evidence, generated from the status file, and the release gate is tied to the clear-night checklist (D6, R6) | P0 | Exists (180) | — |
 | FD-8 | The telemetry database learns from every night and outlives the recordings (196, 205) | P1 | Exists | — |
 | FD-9 | Hardware behind interfaces, so a new camera, mount or focuser lifts a gate without touching the disciplines (R61) | P1 | Partial (149, 159, 160, P5.2) | — |

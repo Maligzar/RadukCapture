@@ -4389,8 +4389,25 @@ The log says what happened, once per server per spell:
 `[NET] skipped celestrak.org: offline (rig.ini Offline=1)`, or
 `[NET] ssd.jpl.nasa.gov could not be found (WinHTTP 12007): no network ...`.
 
-Still to come in phase 151: how old each cache is, shown where it is used, and
-one action that fetches everything for a trip before you lose the connection.
+**How old each cache is (phase 223.0).** Every screen that shows fetched data
+says how old it is, in the same words: "5.2 h old", "3 days old", or "not
+fetched yet". Offline, a cache past its usual refresh adds "offline, so not
+refreshed", so an old figure is never mistaken for a fresh one, and it is
+never called an error.
+
+| Where | What it says |
+|---|---|
+| Sky map, above the counts | `Fetched:` the satellite elements, NEOs, launches, the Roadster's table and the aircraft, each with its age. Amber when any is stale or missing |
+| GOTO > PASSES, under the list | the satellite elements' age |
+| Object panel, Jupiter | `FETCHED`: the moon events' age. When the cache no longer reaches now, `MOONS` says how old it is |
+| J (Jupiter and mutual events) | each notice ends with the age of the list it came from |
+| Weather window | how old the reading is, fresh or kept |
+
+The sky map's line also goes to the log when the map opens and every 30
+minutes (`[SKYMAP] Fetched: ...`).
+
+Still to come in phase 151: one action that fetches everything for a trip
+before you lose the connection.
 
 ---
 
