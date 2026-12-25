@@ -2247,6 +2247,8 @@ static int RunApp(bool useEmulator) {
         cfg.cacheStopPct = raduk::core::RigConfig::Get().cacheStopPct;   // phase 210.0
         capturer.SetConfig(cfg);
         Log("[CAPTURE] recording cache safety stop at %d%%\n", cfg.cacheStopPct);
+        // Phase 228.0: tonight's [LIMITS] lines name it; said once at start.
+        Log("[LIMITS] %s\n", raduk::core::tracklimits::MountingWords(raduk::core::RigConfig::Get().heaterControllerOn));
     }
     core.ApplyEmuFaults();   // phase 157.0d: disk-slow; nothing in the hardware build
     Log("[INIT] Capture manager ready\n");

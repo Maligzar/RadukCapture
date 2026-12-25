@@ -52,6 +52,7 @@
 
 #include "IMount.h"
 #include "RigConfig.h"
+#include "TrackLimits.h"   // phase 228.0
 #include <windows.h>
 #include <thread>
 #include <atomic>
@@ -307,6 +308,12 @@ public:
     // Phase 175.1: how many times tracking has been handed back to the hand
     // control; the app watches the mount's RA/Dec after each one.
     unsigned HandBackCount() const     { return m_handBacks.load(); }
+    // Phase 228.0 (TrackLimits.h): tonight's limits so far, as log lines.
+    std::vector<std::string> LimitsSummary() const {
+        std::lock_guard<std::mutex> lk(m_limMx);
+        return tracklimits::SummaryLines(m_limits, RigConfig::Get().heaterControllerOn);
+    }
+    double LimitsLockedHours() const { std::lock_guard<std::mutex> lk(m_limMx); return m_limits.LockedHours(); }
     void SetQuickRecalibrate(bool on) { m_quickRecal.store(on); }
     bool QuickRecalibrate() const     { return m_quickRecal.load(); }
     void SetCalibrationCallback(std::function<void(bool, const std::string&)> cb) {
@@ -506,6 +513,9 @@ private:
 
     // ── Shared state — guarded by m_mutex ─────────────────────
     mutable std::mutex m_mutex;
+    // Phase 228.0: tonight's tracking limits, measured while LOCKED.
+    mutable std::mutex m_limMx;
+    tracklimits::Meter m_limits;
     IMount*    m_mount            = nullptr;
     float      m_centroidX        = 0.0f;
     float      m_centroidY        = 0.0f;

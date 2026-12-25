@@ -3685,6 +3685,14 @@ instead, with no internet at all.
 **Site:** auto-detected at startup (see *Observing site* below); stored in rig.ini
 **ADC model:** Edlen 1966, pressure from site elevation, T=288K
 
+**Tracking limits, measured each night (phase 228.0).** While the guider holds a lock, it measures what the 8SE's own drive does and logs it with `[LIMITS]`:
+
+- *Altitude stick-slip*: the altitude axis sticks, then lets go. Each let-go of 4 arcsec or more within 1.5 s, after the tube stood still, logs `[LIMITS] altitude stick-slip N: let go ..."` with its size in arcsec.
+- *Creep*: the steady rate the guider has to add on top of the sky model, on each axis, sampled once a minute, in arcsec per minute.
+- *Azimuth lag*: how long the azimuth motor took to start answering at calibration, in seconds.
+
+When guiding stops, a summary gives the count, the rate per locked hour, the median and worst let-go, the creep median and worst on each axis, and the worst lag. The startup log, and every summary, says where the dew heater controller was mounted that night. Set `HeaterControllerOn=tube` or `HeaterControllerOn=tripod` under `[Rig]` in rig.ini. The weight on the front of the tube may change the altitude figures, and the lines exist so nights can be compared. They measure only and change nothing in how the mount is driven.
+
 ---
 
 ## What is remembered between sessions
