@@ -398,8 +398,9 @@ public:
     static constexpr float GUIDE_ALT_FAST_BAND = 0.5f;
     GuideCalibration Calibration() const;
 
-    // Only callable once IsDwellMet() is true
-    void StartLocked();
+    // CENTERING -> LOCKED, once IsDwellMet() is true. False when it was
+    // refused: the stage is then unchanged and nothing was locked.
+    bool StartLocked();
 
     // Reset all stages back to Off — safe from any state
     void Reset();
@@ -520,9 +521,11 @@ private:
     struct CentroidSample { float x, y; std::chrono::steady_clock::time_point t; };
     std::deque<CentroidSample> m_samples;
 
-    // ── Main-thread counters (no mutex — main thread only) ────
-    int m_stableCount = 0;
-    int m_dwellCount  = 0;
+    // ── Counters ──────────────────────────────────────────────
+    // Written where the centroids arrive, reset by a format change on any
+    // thread, and read by the correction thread.
+    std::atomic<int> m_stableCount{0};
+    std::atomic<int> m_dwellCount{0};
 
     // ── Thread ─────────────────────────────────────────────────
     std::thread       m_thread;
