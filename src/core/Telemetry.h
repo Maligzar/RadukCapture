@@ -69,6 +69,8 @@ namespace raduk::core::telemetry {
 // became of it; AltAzPointingModel.h, the owner 2026-12-19).
 // A fresh database is created at the newest version; an
 // older one is brought up by kMigrations, in order (see MigrationSql).
+// Changing it: the checklist in SCHEMA-CHANGES.md, beside this file
+// (phase 224.0, architecture plan A0.2).
 inline constexpr int kSchemaVersion = 8;
 
 // The whole schema. tools/telemetry_import.py --check reads the text

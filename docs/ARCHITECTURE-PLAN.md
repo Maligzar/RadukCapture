@@ -78,16 +78,18 @@ stay (PRD NF-7).
 
 ### 2.1 Size and shape
 
+Counted in phase 224.0 (A0.1), @DATE@.
+
 | Area | Files | Notes |
 |---|---|---|
-| `src/core` | 254 headers and 13 `.cpp` | Devices, the capture engine, formats, analysis, focus, tracking, runners, telemetry. Mostly pure headers, which is why so much is bench tested |
-| `src/sky` | 36 headers | Ephemeris, catalogue, SGP4, plate solving, WCS, lunar geometry, Jupiter events |
-| `src/gui` | 64 headers, 3 `.cpp` | Win32 and Direct2D windows, layout, theme. `GoToPanel.h` (4,678 lines) and `ControlPanel.cpp` (3,867) are the largest |
-| `src/net` | 16 files | The hand-written WebSocket server on port 8765, telemetry JSON, the preview JPEG streamer, Leoben, flights, SNTP |
-| `src/app` | 26 headers | `AppCore`, the clock and UI-sink seams, 16 controllers, and their views |
-| `src/main.cpp` | 1 | 18,686 lines; `RunApp` is lines 1046 to about 18,440 |
-| All of `src` | | 165,233 lines |
-| Tests | 282 bench suites in `tests/run-tests.ps1`, 66 scenarios, 11 Playwright specs | CI runs the bench suites and five scenarios as gates (mutual event, collimate, view layout, seeing, point solve) |
+| `src/core` | @COREH@ headers and @CORECPP@ `.cpp` | Devices, the capture engine, formats, analysis, focus, tracking, runners, telemetry. Mostly pure headers, which is why so much is bench tested |
+| `src/sky` | @SKYH@ headers | Ephemeris, catalogue, SGP4, plate solving, WCS, lunar geometry, Jupiter events |
+| `src/gui` | @GUIH@ headers, @GUICPP@ `.cpp` | Win32 and Direct2D windows, layout, theme. `GoToPanel.h` (@GOTO@ lines) and `ControlPanel.cpp` (@CPCPP@) are the largest |
+| `src/net` | @NETN@ files | The hand-written WebSocket server on port 8765, telemetry JSON, the preview JPEG streamer, Leoben, flights, SNTP |
+| `src/app` | @APPH@ headers | `AppCore`, the clock and UI-sink seams, the controllers, and their views |
+| `src/main.cpp` | 1 | @MAINLINES@ lines; `RunApp` is lines @RUNAPP0@ to @RUNAPP1@ (@RUNAPP@ lines) |
+| All of `src` | | @SRCLINES@ lines |
+| Tests | @SUITES@ bench suites in `tests/run-tests.ps1`, @SCNS@ scenarios, @SPECS@ Playwright specs | CI runs the bench suites and five scenarios as gates (mutual event, collimate, view layout, seeing, point solve), and two more that do not gate (retro record, transit) |
 
 ### 2.2 Threads and the frame path
 
@@ -112,8 +114,10 @@ camera ── CaptureThread (time-critical)
                  └─ FrameAnalyzer (below normal) ─ CentroidTracker ─ MountProxy
 ```
 
-The sink's five consumers are wired in one lambda in `main.cpp` (line 2283),
+The sink's five consumers are wired in one lambda in `main.cpp` (line @SINKLINE@),
 two of them through file-scope globals (`g_retro`, `g_retroOn`).
+`frame_sink_budget` (A0.3) runs the same five on full-sensor frames and
+fails when the lambda calls anything it does not.
 
 ### 2.3 Composition
 
@@ -128,10 +132,10 @@ two of them through file-scope globals (`g_retro`, `g_retroOn`).
   with a `Hooks` struct of `std::function`s, tested in `tests/` with fakes.
   But they are constructed in `RunApp`, and their hooks are lambdas
   capturing `RunApp`'s locals by reference.
-- **`RunApp`** holds everything else: about 13,200 lines of construction and
-  wiring, 34 file-scope statics (variables and helper functions) above it, the remote-command queue and its
+- **`RunApp`** holds everything else: about @CONSTRUCT@ lines of construction and
+  wiring, 16 file-scope static variables and some 15 helper functions above it, the remote-command queue and its
   26-branch dispatch, and the render-loop lambda (`window.Run([&]{ ... })`,
-  line 14,233) that ticks every feature each pass.
+  line @LOOPLINE@) that ticks every feature each pass.
 
 ### 2.4 The network surface
 
@@ -166,16 +170,21 @@ two of them through file-scope globals (`g_retro`, `g_retroOn`).
 - The share view already takes the finished image at its own capped rate
   (phase 89), which is the Public Observatory's founding rule (PRD PX2).
 
-### 2.6 Documents that have fallen behind
+### 2.6 Documents that had fallen behind (refreshed in 224.0, A0.1)
 
-- [`../RadukCapture-Architecture.md`](../RadukCapture-Architecture.md) says
-  main.cpp is "about 8,950 lines". It is 18,686.
+- [`../RadukCapture-Architecture.md`](../RadukCapture-Architecture.md) said
+  main.cpp was "about 8,950 lines". It now gives today's count and points
+  here.
 - [`../wiki/Architecture-Overview.md`](../wiki/Architecture-Overview.md)
-  says `RunApp` is 4,305 lines.
-- The phase 153 plan says CI cannot run the scenarios. CI now runs five of
-  them as gates.
+  said `RunApp` was 4,305 lines, that the only file-scope state was the
+  crash log and a mount pointer, and that nine translation units compile.
+  It now gives today's figures and links this plan at the top.
+- [`../wiki/Telemetry-and-Dashboard.md`](../wiki/Telemetry-and-Dashboard.md)
+  called `telemetry.db` layout 7; it is 8.
+- The phase 153 plan said CI cannot run the scenarios. It now notes that
+  CI runs five of them as gates.
 
-Stage 0 refreshes these (A0.1).
+The figures in sections 2.1 to 2.3 were counted again at the same time.
 
 ---
 
@@ -190,7 +199,7 @@ owner's word, written into this table.
 
 | # | Invariant | Enforced by | Gated by | Gap |
 |---|---|---|---|---|
-| CE-1 | **The capture thread never waits.** It takes only short locks that no other thread holds across I/O, a frame-sized allocation, a copy of more than one frame, or a wait. It never touches a disk, serial port, socket or window | Design; `SetFrameSink` swaps under the same lock the thread calls through (debt C3) | `capture_thread_submit`, `capture_wedge` | Not gated as a budget. Today the thread takes up to three uncontended locks a frame (the sink, `RetroRing`, the satellite tap). `RetroRing::Commit` holds its lock while copying the whole ring; nothing in `src` calls it now (`Freeze` replaced it in 186.1), but a call would stall capture. A0.3 gates the budget and retires `Commit` |
+| CE-1 | **The capture thread never waits.** It takes only short locks that no other thread holds across I/O, a frame-sized allocation, a copy of more than one frame, or a wait. It never touches a disk, serial port, socket or window | Design; `SetFrameSink` swaps under the same lock the thread calls through (debt C3) | `capture_thread_submit`, `capture_wedge`, `frame_sink_budget` | Gated as a budget since 224.0 (A0.3): `frame_sink_budget` runs main.cpp's five consumers, all on, on 3840x2160 RAW8 and RAW16 frames with a recording taking each one, and fails past one frame interval at the sensor's top rate (p99) or four (worst). On StarMachine, 2026-12-25: worst 6.2 ms RAW8 and 8.7 ms RAW16, against 21 and 43 ms. It also fails when the sink lambda calls something it does not measure. The thread takes up to three uncontended locks a frame (the sink, `RetroRing`, the satellite tap). `RetroRing::Commit`, which copied the whole ring under its lock, was removed in 224.0 |
 | CE-2 | **Recording never goes through the ring, and never drops silently.** While recording, every frame the sink sees enters `WriteBuffer` or is counted as an overrun. Every missing frame is classified in the drop ledger: SDK, buffer, skipped by choice, gap, implied missing, unexplained | `CaptureManager`, `WriteBuffer::Overruns`, `DropLedger.h`, `SerDropAudit.h` | `drop_ledger`, `ser_drop_audit`, `capture_write_fail`, `app_headless record` | Full-rate proof on the real camera is owed (146.2, PRD FD-1) |
 | CE-3 | **The write buffer is sized to the run**, and a failed allocation refuses the start with a visible error | `WriteBuffer`, `DiskBudget.h` | `disk_budget`, `recording_cap` | |
 | CE-4 | **Time only goes forward.** Frame stamps are QPC microseconds, SER stamps are exposure midpoints, and the preview never returns an older frame than it last returned (`ringSeq`, 161.1) | `CaptureThread`, `SERWriter`, `RingBuffer::GetLatestFrame` | `ser_timestamp_midpoint`, `ring_monotonic`, `timing_check` | |
@@ -198,7 +207,7 @@ owner's word, written into this table.
 | CE-6 | **A wedge restarts, a fault retries.** No frame for max(1.5 s, 10 frame intervals) restarts capture; a USB fault retries once a second | `WedgeBudget.h`, `CameraRecovery.h` | `capture_wedge`, `camera_replug`, `fault_injection` | |
 | CE-7 | **Recordings are finished even after a crash.** Unclosed recordings are repaired at the next start, with their records written | `CaptureRecovery.h` | `capture_recovery` | |
 | CE-8 | **File formats are contracts with other programs.** SER as AutoStakkert's headless run reads it; FITS headers; AVI; TIFF; WinJUPOS names; the `_quality.txt` and `_observation.txt` sidecars (key = value, unknown keys ignored, so a newer app's record still reads) | The writers, `ObservationRecord.h` | `fits_format`, `avi_format`, `tiff_writer`, `observation_record`, `ser_reader` | AutoStakkert's acceptance of each format is a manual check (183.3's harness, clear-night item 109) |
-| CE-9 | **Data files are contracts with the tools and with the future.** `telemetry.db` (schema version 8, migrated forward on open, never written by the emulator); `docs/sky_confirmations.jsonl`; `results.json`; `rig.ini` keys (checked against the wiki); profiles (versioned, migrated on load) | `Telemetry.h`, `TelemetrySqlite.h`, `ProfileManager.h` | `telemetry`, `database_vault_sqlite`, `wiki_check.py --check`, the tools' self-tests | A schema change has no single checklist; A0.2 adds one |
+| CE-9 | **Data files are contracts with the tools and with the future.** `telemetry.db` (schema version 8, migrated forward on open, never written by the emulator); `docs/sky_confirmations.jsonl`; `results.json`; `rig.ini` keys (checked against the wiki); profiles (versioned, migrated on load) | `Telemetry.h`, `TelemetrySqlite.h`, `ProfileManager.h` | `telemetry`, `database_vault_sqlite`, `wiki_check.py --check`, the tools' self-tests | Since 224.0 (A0.2) a change goes through [`src/core/SCHEMA-CHANGES.md`](../src/core/SCHEMA-CHANGES.md), beside `Telemetry.h`; `telemetry` fails when a version has no migration |
 | CE-10 | **Hardware cannot be sent somewhere by accident.** `FocuserGuard` (no move from an unread position, none out of range or too long), the stop generation, the Sun guard, `Esc` as an unconditional stop, READY before anything moves, retired mount backends kept alive, hardware commands only with the token | `FocuserGuard.h`, `SunGuard.h`, `MountProxy.h`, `WsProtocol.h` | `focuser_safety`, `sun_guard`, `mount_stop_all`, `ws_protocol`, `ws_server_loopback` | |
 | CE-11 | **The hot path names no vendor type, and core code does not print** | CI checks "Vendor names stay in the backend" and "No printf in core" | CI | |
 | CE-12 | **Both builds compile and show one UI** | `build_all.bat`, CI "Build parity" | CI | |
@@ -535,9 +544,9 @@ real camera, with no unexplained drop.
 
 | Step | Change | Proves it | Risk |
 |---|---|---|---|
-| A0.1 | Refresh the stale figures (section 2.6) and point the architecture file and the wiki at this plan | `wiki_check.py --check` | None |
-| A0.2 | A schema and format change checklist beside `Telemetry.h`: bump `kSchemaVersion`, write the migration, add a migration test from the previous version, update the importer and the wiki | Review | None |
-| A0.3 | A bench test for CE-1's budget: run the frame sink's consumers on full-sensor RAW16 and RAW8 frames and record the worst time; retire `RetroRing::Commit` (or move its copy outside the lock) | The test, and `retro_ring` | Low: a measurement, and one unused method |
+| A0.1 | Refresh the stale figures (section 2.6) and point the architecture file and the wiki at this plan. **Done in 224.0** | `wiki_check.py --check` | None |
+| A0.2 | A schema and format change checklist beside `Telemetry.h`: bump `kSchemaVersion`, write the migration, add a migration test from the previous version, update the importer and the wiki. **Done in 224.0**: [`src/core/SCHEMA-CHANGES.md`](../src/core/SCHEMA-CHANGES.md), and `telemetry` checks every version has its migration | Review; `telemetry` | None |
+| A0.3 | A bench test for CE-1's budget: run the frame sink's consumers on full-sensor RAW16 and RAW8 frames and record the worst time; retire `RetroRing::Commit` (or move its copy outside the lock). **Done in 224.0**: `frame_sink_budget`; `Commit` removed | The test, and `retro_ring` | Low: a measurement, and one unused method |
 | A0.4 | `tools/layer_check.py` as a ratchet over today's includes | Its self-test, in CI | None at first; it only stops new upward includes |
 
 ### Stage 1: `RunApp` taken apart (alongside release 3.5; no behaviour change)

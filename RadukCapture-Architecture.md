@@ -396,7 +396,10 @@ feeds into `src/app/AutofocusFeed.h`. Then one controller per subsystem, each
 with its own test: `AutofocusController` (153.1), `RecordingController`
 (153.2) and `AutorunController` (153.3). `tests/app_headless.cpp` builds the
 same core on the emulators and runs it without a window, in groups. main.cpp
-is about 8,950 lines (9,089 before 153).
+was about 8,950 lines after 153.3 (9,089 before 153); it has grown since, to
+@MAINLINES@ lines by phase 224.0, with `RunApp` about @RUNAPP@ of them. How it is
+taken apart from here is stage 1 of
+[`docs/ARCHITECTURE-PLAN.md`](docs/ARCHITECTURE-PLAN.md).
 
 Data outside `src`: `data/object_knowledge.db`, `data/pointing_model.csv`,
 `profiles/*.ini`, `rig.ini` beside the executable, `captures/`, `logs/`, and
