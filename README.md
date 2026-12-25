@@ -684,6 +684,9 @@ app also loads as reference context for the AI assistant.
 - [docs/BACKLOG.md](docs/BACKLOG.md): the prioritized development backlog,
   the PRD's work ranked into phases with dependencies, hardware gates and
   acceptance criteria.
+- [docs/HARDWARE-LIMITS.md](docs/HARDWARE-LIMITS.md): the limits found in
+  the 8SE mount, its hand control, the EAF and the ASI678MC, how each was
+  measured, and what the app does about it, for other owners and the makers.
 - [RadukCapture-Help.md](RadukCapture-Help.md): operator reference and
   first-night walkthrough.
 - [RadukCapture-Architecture.md](RadukCapture-Architecture.md): how it is
