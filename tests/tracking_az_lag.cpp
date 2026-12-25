@@ -25,9 +25,9 @@ struct AzRig {
     std::atomic<double> capAs{0.0};      // the base's creep, "/s; 0 = no drag
     // Feeder thread only: the wind-up between motor and base, arcsec of
     // azimuth, and the steady rate it is measured from.
-    double windAs = 0.0, lastZ = 0.0, refRate = 0.0;
+    double windAs = 0.0, lastZ = 0.0, refRate = 0.0, baseZ = 0.0;
     int    have = 0;
-    clk::time_point lastT{};
+    clk::time_point lastT{}, baseT{};
     CentroidTracker t;
     double pRA = 0, pDec = 0;
     std::atomic<bool> feed{true};
@@ -43,14 +43,21 @@ struct AzRig {
         if (!(cap > 0.0)) { windAs = 0.0; have = 0; }
         else {
             const double dt = std::chrono::duration<double>(now - lastT).count();
-            if (have >= 1 && dt > 0.0) {
+            // The steady rate the app tracks at, over 2 s of encoder
+            // travel: one 200 ms interval was too few on a busy CI runner,
+            // and a wrong reference wound the base up during plain
+            // tracking until it cancelled the calibration's step (#469's
+            // CI, 2026-12-25: "an offset barely moved the planet").
+            if (have == 0) { baseZ = zM; baseT = now; have = 1; }
+            else if (have == 1) {
+                const double span = std::chrono::duration<double>(now - baseT).count();
+                if (span >= 2.0) { refRate = ShortestTurnDeg(baseZ, zM) * 3600.0 / span; have = 2; }
+            } else if (dt > 0.0) {
                 const double rate = ShortestTurnDeg(lastZ, zM) * 3600.0 / dt;
-                if (have == 1) refRate = rate;   // the app's steady tracking
                 windAs += (rate - refRate) * dt;
                 const double creep = (std::min)(std::fabs(windAs) / 0.5, cap) * dt;
                 windAs = windAs > 0.0 ? (std::max)(0.0, windAs - creep) : (std::min)(0.0, windAs + creep);
             }
-            ++have;
             zM -= windAs / 3600.0;
         }
         lastT = now; lastZ = zM + windAs / 3600.0;
