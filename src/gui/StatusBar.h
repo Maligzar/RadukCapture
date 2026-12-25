@@ -16,6 +16,7 @@
 #include <cstdio>
 #include "../core/DeviceFactory.h"
 #include "../core/TempText.h"
+#include "../core/EafLink.h"   // phase 222: the battery's shade
 #include "../core/ClockText.h"
 #include "../core/StatusFit.h"   // 2026-11-24: fields fit by priority
 #include <vector>
@@ -130,6 +131,12 @@ public:
         m_eafTemp    = temp;
         m_eafMoving  = isMoving;
     }
+    // Phase 222: the EAF's link ("USB", "Bluetooth", empty when closed) and
+    // its battery, percent (-1: none, or no reading).
+    void SetFocuserLink(const std::string& link, int batteryPct) {
+        m_eafLink    = link;
+        m_eafBattery = batteryPct;
+    }
 
     void SetMountStats(const std::string& ra, const std::string& dec,
                        const std::string& tracking, bool connected) {
@@ -243,6 +250,16 @@ public:
             else swprintf(buf, 64, L"EAF %d%s", m_eafPos, m_eafMoving ? L"  MOVING" : L"");
             f.push_back({ buf, m_eafMoving ? m_amberBrush : m_textBrush, 4, false, Tooltips::TipKey("status.focuser") });
         }
+        // Phase 222: the battery, so the owner knows when to plug it in;
+        // BT while it runs on Bluetooth. Only from a reading, never guessed.
+        if (!m_eafLink.empty() && (m_eafBattery >= 0 || m_eafLink == "Bluetooth")) {
+            const bool bt = m_eafLink == "Bluetooth";
+            if (m_eafBattery >= 0) swprintf(buf, 64, L"EAF %ls %d%%", bt ? L"BT" : L"BAT", m_eafBattery);
+            else                   swprintf(buf, 64, L"EAF BT");
+            const int shade = raduk::core::EafBatteryShade(m_eafBattery);
+            f.push_back({ buf, shade == 2 ? m_redBrush : shade == 1 ? m_amberBrush : (bt ? m_accentBrush : m_textBrush),
+                          shade > 0 ? 2 : 4, false, Tooltips::TipKey("status.eafbattery") });
+        }
         if (!m_panelTemps) {   // 207.0: the panel's TEMP keys say these when it shows
             std::wstring t = L"CAM " + raduk::core::Temp(m_sensorTemp);   // 2026-12-15: the unit in Settings
             if (m_eafPos >= 0) t += L"   FOC " + raduk::core::Temp(m_eafTemp);
@@ -342,6 +359,8 @@ private:
     int         m_eafPos      = -1;
     float       m_eafTemp     = 0.0f;
     bool        m_eafMoving   = false;
+    std::string m_eafLink;            // phase 222
+    int         m_eafBattery  = -1;
     std::string m_ra, m_dec, m_tracking;
     bool        m_mountConn   = false;
     std::string m_profileName;

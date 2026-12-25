@@ -12,16 +12,18 @@
 #  include "EAF_focuser.h"
 #include <atomic>
 #include <mutex>
+#include <thread>
 #include <vector>
 #include "IFocuser.h"
 #include "FocusDirection.h"
+#include "EafLink.h"   // phase 222
 
 namespace raduk::core {
 
 class EAFFocuser : public IFocuser {
 public:
     EAFFocuser() = default;
-    ~EAFFocuser() { Close(); }
+    ~EAFFocuser() { Close(); JoinBleWorker(); }
 
     EAFFocuser(const EAFFocuser&) = delete;
     EAFFocuser& operator=(const EAFFocuser&) = delete;
@@ -69,10 +71,36 @@ public:
     bool RestoreSavedPosition() override;
     bool Reconnect() override;
 
+    // Phase 222 (EafLink.h).
+    void SetBluetooth(bool on, const std::string& recordPath) override;
+    std::string LinkName() const override {
+        return m_isOpen ? EafLinkName(m_link.load()) : std::string();
+    }
+    bool ReturnToUsbIfBack(bool autofocusBusy) override;
+    int  BatteryPercent() const override;
+    std::string BatteryDetail() const override;
+
 private:
     // Phase 157.0e: open by SDK id, read the position, judge it.
-    bool OpenId(int id);
+    // Phase 222: on either link; a Bluetooth id is connected, not opened.
+    bool OpenId(int id, EafLinkKind kind = EafLinkKind::Usb);
     static std::string SerialOf(int id);
+    // Phase 222: the Bluetooth side.
+    void CloseLink(int id, EafLinkKind kind);
+    void RememberBleName(int id);
+    void StartBleWorker();
+    void JoinBleWorker();
+    std::atomic<EafLinkKind> m_link{EafLinkKind::None};
+    bool         m_bleOn = false;
+    std::string  m_blePath;
+    EafBleRecord m_ble;
+    EafBleRetry  m_bleRetry;
+    EafUsbReturn m_usbReturn;
+    bool         m_bleSaidTrying = false;
+    std::mutex   m_bleMx;           // the worker's result
+    std::thread  m_bleWorker;
+    bool         m_bleRunning = false, m_bleDone = false, m_bleWanted = false;
+    EafLinkFound m_bleFound;
     mutable PositionTrust m_trust;
     std::string m_serial;
     int         m_focuserId = -1;

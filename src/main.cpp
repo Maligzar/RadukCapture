@@ -1393,8 +1393,15 @@ static int RunApp(bool useEmulator) {
     // Phase 157.0e: the last position, saved after every completed move
     // and checked on every open (FocuserTrust.h). Set before any Open.
     focuser.SetPositionMemory(raduk::core::Paths::Data() + "\\focuser_position.ini");
+    // Phase 222: its Bluetooth name, read over USB, for when the cable is out.
+    focuser.SetBluetooth(raduk::core::RigConfig::Get().eafBluetooth,
+                         raduk::core::Paths::Data() + "\\eaf_bluetooth.ini");
     raduk::core::FocuserRecovery focuserRecovery;   // when to re-open after an unplug
     bool focuserLost = false;                        // reads failed; re-opening
+    // Phase 222: the EAF's battery, read once a minute.
+    double focuserBatteryAt = -1e9, focuserBatteryLogAt = -1e9;
+    int    focuserBatteryLogged = -1;
+    raduk::core::EafBatteryWatch focuserBatteryWatch;
     auto& autofocus = core.autofocus;
     // Up here because the observation record states its mode.
     auto& ae        = core.ae;
@@ -1508,6 +1515,13 @@ static int RunApp(bool useEmulator) {
             Log("[INIT] EAF OK pos=%d\n", focuser.GetPosition());
             logIdentity('F', focuser.Identity());
         } else Log("WARNING: EAF open failed.\n");
+    }
+    // Phase 222: no EAF on USB, but one has been seen with Bluetooth: the
+    // recovery below looks for it (USB, then Bluetooth) as after an unplug.
+    if (!useEmulator && !focuser.IsOpen() && raduk::core::RigConfig::Get().eafBluetooth &&
+        raduk::core::EafBleRecord::Load(raduk::core::Paths::Data() + "\\eaf_bluetooth.ini").Known()) {
+        focuserLost = true;
+        Log("[INIT] EAF not on USB: looking for it over Bluetooth\n");
     }
 #endif // RADUK_EMULATOR
 
@@ -16854,14 +16868,63 @@ static int RunApp(bool useEmulator) {
                             focuserLost = false;
                             focuserRecovery.Reset();
                             configureFocuser();
-                            Log("[FOCUS] reconnected, pos=%d\n", focuser.GetPosition());
-                            slog.Focuser("Reconnected at %d", focuser.GetPosition());
+                            // Phase 222: which link it came back on.
+                            const std::string link = focuser.LinkName();
+                            const bool onBt = link == "Bluetooth";
+                            Log("[FOCUS] reconnected over %s, pos=%d\n", link.c_str(), focuser.GetPosition());
+                            slog.Focuser("Reconnected over %s at %d", link.c_str(), focuser.GetPosition());
                             logIdentity('F', focuser.Identity());
-                            if (focuser.PositionTrusted())
-                                notifBar.NotifyInfo(L"Focuser reconnected at " + std::to_wstring(focuser.GetPosition()));
+                            if (focuser.PositionTrusted()) {
+                                std::wstring msg = (onBt ? L"Focuser on Bluetooth at " : L"Focuser reconnected at ") +
+                                                   std::to_wstring(focuser.GetPosition());
+                                const int bat = focuser.BatteryPercent();
+                                if (onBt && bat >= 0) msg += L", battery " + std::to_wstring(bat) + L"%";
+                                if (onBt) msg += L". Back on USB by itself when the cable is in";
+                                notifBar.NotifyInfo(msg);
+                            }
                             announceFocuserTrust("after a reconnect");
                             window.SetNotifBarHeight(notifBar.Height());
+                            focuserBatteryAt = -1e9;   // read it now
                         }
+                    }
+                    // Phase 222: on Bluetooth, the cable back: USB again
+                    // (never while it moves or autofocus runs; no motion).
+                    if (focuser.IsOpen() && focuser.ReturnToUsbIfBack(core.afCtl.Busy())) {
+                        configureFocuser();
+                        Log("[FOCUS] back on USB, pos=%d\n", focuser.GetPosition());
+                        slog.Focuser("Back on USB at %d", focuser.GetPosition());
+                        if (focuser.PositionTrusted())
+                            notifBar.NotifyInfo(L"Focuser back on USB at " + std::to_wstring(focuser.GetPosition()));
+                        announceFocuserTrust("after going back to USB");
+                        window.SetNotifBarHeight(notifBar.Height());
+                        focuserBatteryAt = -1e9;
+                    }
+                    // Phase 222: the battery, once a minute (a Bluetooth
+                    // round trip; the charge moves slowly). Shown on the
+                    // status bar; a notice at 25% and again at 10%.
+                    if (focuser.IsOpen() && nowS - focuserBatteryAt >= 60.0) {
+                        focuserBatteryAt = nowS;
+                        const int bat = focuser.BatteryPercent();
+                        const std::string link = focuser.LinkName();
+                        statusBar.SetFocuserLink(link, bat);
+                        controls.SetFocuserLink(link, bat);
+                        if (bat >= 0 && (focuserBatteryLogged < 0 || std::abs(bat - focuserBatteryLogged) >= 5 ||
+                                         nowS - focuserBatteryLogAt >= 600.0)) {
+                            Log("[FOCUS] battery %s, on %s\n", focuser.BatteryDetail().c_str(), link.c_str());
+                            focuserBatteryLogged = bat;
+                            focuserBatteryLogAt = nowS;
+                        }
+                        const int level = focuserBatteryWatch.OnReading(bat);
+                        if (level > 0) {
+                            const std::string n = raduk::core::EafBatteryNotice(level, bat, link == "Bluetooth");
+                            Log("[FOCUS] %s\n", n.c_str());
+                            slog.Focuser("%s", n.c_str());
+                            notifBar.NotifyWarn(std::wstring(n.begin(), n.end()));
+                            window.SetNotifBarHeight(notifBar.Height());
+                        }
+                    } else if (!focuser.IsOpen()) {
+                        statusBar.SetFocuserLink("", -1);
+                        controls.SetFocuserLink("", -1);
                     }
                 }
                 ri.focuserMoving = focuser.IsOpen() && focuser.IsMoving();

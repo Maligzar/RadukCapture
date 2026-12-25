@@ -142,6 +142,21 @@ public:
     // After an unplug: close, find the same focuser (by serial), open it,
     // and judge its number as on any open. Never moves anything.
     virtual bool Reconnect() { return false; }
+    // ── Phase 222: Bluetooth while the cable is out (EafLink.h) ──
+    // On: when the USB link is lost, Reconnect tries USB and then the
+    // EAF's Bluetooth, by the name remembered in recordPath. Set before
+    // Open, so the name is read and saved when it opens on USB.
+    virtual void SetBluetooth(bool /*on*/, const std::string& /*recordPath*/) {}
+    // "USB", "Bluetooth", or empty when not open (or not an EAF).
+    virtual std::string LinkName() const { return {}; }
+    // On Bluetooth: true when the cable was back and the link moved to USB
+    // just now. Never while moving or autofocus runs; never moves anything.
+    virtual bool ReturnToUsbIfBack(bool /*autofocusBusy*/) { return false; }
+    // The EAF's battery, percent; -1 when it has none or does not say.
+    virtual int BatteryPercent() const { return -1; }
+    // Every battery field the EAF gives, as it gives them, for the log;
+    // empty when there is no reading.
+    virtual std::string BatteryDetail() const { return {}; }
     // Phase 169.1: when the last move command stopped a move in flight and
     // replaced it, that move's target; -1 when it replaced none.
     virtual int LastReplacedTarget() const { return -1; }

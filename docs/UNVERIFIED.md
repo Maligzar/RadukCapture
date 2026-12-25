@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-93 constants across 64 checklist items.
+95 constants across 65 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -420,3 +420,10 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `inline std::vector<ProfileRow> TargetProfileRows(const ProfileInput& in) {` |  | `src/core/TargetProfile.h` | the rows checked against the sky and the preview on a |
+
+## Item 183: The EAF carries on over Bluetooth with its cable out
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `bool BleConnect(const BleSeen& dev, int& id, std::string& why) override {` |  | `src/core/EAFFocuser.cpp` | pairing asked for only when the EAF does not |
+| `enum class EafLinkKind { None, Usb, Bluetooth };` |  | `src/core/EafLink.h` | written from the SDK header alone; no EAF has yet |

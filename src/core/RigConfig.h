@@ -687,6 +687,11 @@ struct RigConfig {
     //   FocuserOneSidedMoves=1
     int  focuserBacklashSteps = -1;
     bool focuserOneSidedMoves = true;
+    // Phase 222: when the EAF's USB cable is out, carry on over its
+    // Bluetooth (an EAF with a battery), and go back to USB when the
+    // cable is back. 0: USB only, as before.
+    //   EafBluetooth=1
+    bool eafBluetooth = true;
     // Phase 161.2: how far a one-sided move goes past its target before
     // coming back, in steps. It has only to exceed the knob's real slack;
     // a larger figure costs a little time and nothing else. -1 (the
@@ -904,6 +909,7 @@ struct RigConfig {
         wf("GoToRunsShown", goToRunsShown ? 1 : 0);
         wf("FocuserBacklashSteps", focuserBacklashSteps);
         ws("FocuserOneSidedMoves", focuserOneSidedMoves ? "1" : "0");
+        ws("EafBluetooth", eafBluetooth ? "1" : "0");
         wf("FocuserMaxTravelSteps", focuserMaxTravelSteps);
         wf("CollimateDefocusSteps", collimateDefocusSteps);
         wf("FocuserOvershootSteps", focuserOvershootSteps);
@@ -1196,6 +1202,7 @@ private:
         cfg.focuserBacklashSteps  = (int)rf("FocuserBacklashSteps", cfg.focuserBacklashSteps);
         if (cfg.focuserBacklashSteps < -1 || cfg.focuserBacklashSteps > 20000) cfg.focuserBacklashSteps = -1;
         cfg.focuserOneSidedMoves  = rs("FocuserOneSidedMoves", cfg.focuserOneSidedMoves ? "1" : "0") == "1";
+        cfg.eafBluetooth          = rs("EafBluetooth", cfg.eafBluetooth ? "1" : "0") == "1";
         cfg.focuserMaxTravelSteps = (int)rf("FocuserMaxTravelSteps", cfg.focuserMaxTravelSteps);
         if (cfg.focuserMaxTravelSteps < 0 || cfg.focuserMaxTravelSteps > 600000) cfg.focuserMaxTravelSteps = 12000;
         cfg.collimateDefocusSteps = (int)rf("CollimateDefocusSteps", cfg.collimateDefocusSteps);

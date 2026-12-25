@@ -147,6 +147,7 @@ $Tests = @(
     @{ Name = "rig_model"; Sources = @() }   # phase 205.0: the rig model from telemetry.db
     @{ Name = "rec_checklist"; Sources = @() }   # phase 220.0: one checklist before REC
     @{ Name = "target_profile"; Sources = @() }   # phase 221.0: the target profile on the object panel
+    @{ Name = "eaf_bluetooth"; Sources = @() }   # phase 222.0: the EAF on Bluetooth while its cable is out, and its battery
     @{ Name = "rig_model_view"; Sources = @() }   # phase 205.0: TOOLS > RIG MODEL
     @{ Name = "database_vault"; Sources = @() }   # phase 206.0: database sizes and checked backups
     @{ Name = "database_vault_sqlite"; Sources = @() }   # phase 206.0: a real backup while the database is written

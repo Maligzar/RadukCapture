@@ -3046,3 +3046,17 @@ the bench already showed, so the night only has to confirm it. The plan is
     Pass: each line agrees with the sky or the preview, and no line runs
     past the panel's edge on the screen it is on. Note any line that was
     wrong or not worth reading.
+183. **The EAF carries on over Bluetooth with its cable out** (phase
+    222.0, added 2026-12-24; on the bench by `eaf_bluetooth` and the
+    emulator scenario `eaf-bluetooth`, not yet with the real EAF). With the
+    EAF on USB and charged, start the app once so it learns the EAF's
+    Bluetooth name (`[EAFFocuser] Bluetooth name "..." remembered`). Note the
+    position, then pull the EAF's USB cable. Pass: within about 15 s the bar
+    says Focuser on Bluetooth at the same number, with the battery; a
+    +100 and a -100 move work; the FOCUS tab and the status bar show the
+    battery. Plug the cable back in. Pass: within about 15 s the bar says
+    Focuser back on USB, at the same number, and nothing moved during
+    either switch. Check the battery figure against ZWO's own app if you
+    have it. Send the log (`[EAFFocuser]` and `[FOCUS] battery` lines: they
+    show the units the SDK reports, which its header doesn't name). If
+    Bluetooth is never found, the log says why.
