@@ -108,6 +108,15 @@ stages of single-PR steps (A0.1 onward), starting with taking `RunApp` apart
 mechanically. Like the PRD, it queues nothing; a stage becomes work with a row
 in [Next, in order](#next-in-order).
 
+**The prioritized development backlog, 2026-12-24.** [`BACKLOG.md`](BACKLOG.md)
+ranks the PRD's unfinished requirements and the architecture plan's steps
+into eight phases (0, now, through 7, deep sky on added hardware), each item
+with its dependencies, hardware gate and acceptance criteria, keyed by the
+IDs that already exist here, in the PRD and in the architecture plan. It
+proposes; this file still queues. It asks the owner three decisions (BD-1 to
+BD-3), among them which of its items become rows in
+[Next, in order](#next-in-order).
+
 ---
 
 ## How this is ranked
