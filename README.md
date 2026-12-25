@@ -681,6 +681,9 @@ app also loads as reference context for the AI assistant.
 - [docs/ARCHITECTURE-PLAN.md](docs/ARCHITECTURE-PLAN.md): how the code
   evolves toward the PRD without breaking the capture engine: the engine's
   contract, the target module boundaries, and the staged migration.
+- [docs/BACKLOG.md](docs/BACKLOG.md): the prioritized development backlog,
+  the PRD's work ranked into phases with dependencies, hardware gates and
+  acceptance criteria.
 - [RadukCapture-Help.md](RadukCapture-Help.md): operator reference and
   first-night walkthrough.
 - [RadukCapture-Architecture.md](RadukCapture-Architecture.md): how it is
