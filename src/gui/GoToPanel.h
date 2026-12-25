@@ -1891,9 +1891,13 @@ private:
             {
                 auto& net = raduk::core::NetPolicy::Get();
                 const bool off = net.Configured() || net.DetectedDown((int64_t)GetTickCount64());
-                const std::string age = raduk::core::AgeLine(raduk::core::SatDesk::ElementsAge(),
-                                                             (int64_t)time(nullptr), off);
-                st += (st.empty() ? std::string() : std::string("  \xC2\xB7  ")) + age;
+                const auto ea = raduk::core::SatDesk::ElementsAge();
+                const int64_t nowU = (int64_t)time(nullptr);
+                // In full on its own; beside a status, in short so the line fits.
+                if (st.empty()) st = raduk::core::AgeLine(ea, nowU, off);
+                else st += "  \xC2\xB7  elements " + (raduk::core::AgeKnown(ea)
+                                   ? raduk::core::AgeWords(raduk::core::AgeSec(ea, nowU)) + " old"
+                                   : std::string("not fetched yet"));
             }
             if (st != m_passStateShown) {
                 m_passStateShown = st;

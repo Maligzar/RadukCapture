@@ -1332,12 +1332,16 @@ private:
                         m_rt->CreateSolidColorBrush(m_dataAgesStale ? Theme::Color(Theme::AMBER, 0.95f)
                                                                     : Theme::Color(Theme::TEXT_DIM, 0.9f), &ab);
                         D2D1_RECT_F ar = D2D1::RectF(4, m_h - 3 * sh, m_w - 4.0f, m_h - 2 * sh);
-                        // One line always: a narrow map clips it rather
-                        // than wrapping it over the counts.
+                        // One line always: a narrow map clips its end
+                        // (from the left, so "Fetched" stays) rather than
+                        // wrapping it over the counts.
+                        const bool fits = TextWidth(ages, m_statusFormat) <= m_w - 8.0f;
                         m_statusFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                        if (!fits) m_statusFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
                         m_rt->DrawText(ages, (UINT32)wcslen(ages), m_statusFormat, ar, ab ? ab : sb,
                                        D2D1_DRAW_TEXT_OPTIONS_CLIP);
                         m_statusFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                        m_statusFormat->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
                         if (ab) ab->Release();
                     }
                     sb->Release();
