@@ -221,6 +221,10 @@ public:
     // same cadence as before; a successful GoTo marks the cache slewing
     // at once, so a stale "not slewing" cannot announce it complete.
     bool IsAligned() override { return m_alignedCache.load(); }
+    long long AlignmentAnswers(bool* lastAligned) const override {   // phase 199.4
+        if (lastAligned) *lastAligned = m_lastAlignAnswer.load();
+        return m_alignAnswers.load();
+    }
     bool IsSlewing() override;
 
     // ── Guide pulses (Phase 5) ─────────────────────────────────
@@ -400,6 +404,8 @@ private:
     bool QueryAligned(bool* answered = nullptr);
     bool QuerySlewing(bool& slewing);
     std::atomic<bool>      m_alignedCache{false};
+    std::atomic<long long> m_alignAnswers{0};       // phase 199.4: well-formed 'J' replies counted (only the change matters)
+    std::atomic<bool>      m_lastAlignAnswer{false};
     raduk::core::AlignmentFilter m_alignFilter;   // phase 199.2: poll thread (and Connect) only
     std::string            m_hcWarning;   // phase 176.3, set in Connect before threads start
     std::atomic<bool>      m_slewingCache{false};

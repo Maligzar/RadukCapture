@@ -28,6 +28,12 @@
 //     heartbeat, so a slow start does not stop the mount and lock moves
 // 12. Phase 199.3: the alignment read at connect; a lost reply no longer
 //     reads as "not aligned" and pushes the site onto an aligned mount
+// 13. Phase 199.4: the app first, then Quick Align, the owner's real order
+//     (their hand control takes its time and site from the app): not
+//     aligned at connect, the clock pushed once; the app runs, beating,
+//     while Quick Align is done; the poll reads ALIGNED when it finishes,
+//     with no watchdog, no move lock, no second push onto the new
+//     alignment, and a jog accepted after
 // ============================================================
 
 #include "core/NexStarMount.h"
@@ -553,6 +559,45 @@ int main() {
         Check(CountFrom(p7.Writes(), 0, isSite) == 0, "and the site was never pushed");
         b7 = false; h7.join();
         m7.Disconnect();
+    }
+
+    // ── 13 ───────────────────────────────────────────────────
+    printf("\n13. Phase 199.4: the app first, then Quick Align\n");
+    {
+        auto isSite  = [](const std::string& w) { return !w.empty() && w[0] == 'W'; };
+        auto isClock = [](const std::string& w) { return !w.empty() && w[0] == 'H'; };
+        FakePort p8;
+        p8.jValue = 0;   // the hand control waiting for Quick Align
+        NexStarMount m8;
+        std::atomic<bool> b8{true};
+        // The app running: its window beats every 50 ms, as the loop does,
+        // through the whole of Quick Align. A 400 ms watchdog, armed.
+        std::thread h8([&] { while (b8) { m8.Heartbeat(); std::this_thread::sleep_for(std::chrono::milliseconds(50)); } });
+        Check(m8.ConnectForTest(&p8, 2, 400, true), "the app starts first, the hand control not aligned");
+        Check(!m8.IsAligned(), "not aligned at connect");
+        const int clocks = CountFrom(p8.Writes(), 0, isClock), sites = CountFrom(p8.Writes(), 0, isSite);
+        Check(clocks >= 1, "the clock is pushed at connect: the hand control takes it from the app",
+              "H x" + std::to_string(clocks));
+        // Quick Align on the hand control: some seconds of "not aligned"
+        // answers while it is walked through, the app beating throughout.
+        std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+        Check(m8.WatchdogArmed() && !m8.WatchdogFired(), "armed and quiet while Quick Align is done");
+        Check(m8.MoveLockReason().empty(), "no move lock while it waits", m8.MoveLockReason());
+        Check(!m8.IsAligned(), "still not aligned while the hand control is in Quick Align");
+        const size_t doneAt = p8.Count();
+        p8.jValue = 1;   // Quick Align finishes
+        Check(WaitFor([&] { return m8.IsAligned(); }, 3000), "the poll reads ALIGNED once Quick Align finishes");
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        Check(CountFrom(p8.Writes(), doneAt, isClock) == 0 && CountFrom(p8.Writes(), doneAt, isSite) == 0,
+              "nothing pushed onto the new alignment");
+        Check(CountFrom(p8.Writes(), 0, isSite) == sites, "the site was not pushed again either");
+        Check(!m8.WatchdogFired() && m8.MoveLockReason().empty(), "no watchdog, no lock, at any point", m8.MoveLockReason());
+        const size_t from = p8.Count();
+        Check(m8.SlewFixed(0, 0, 5), "a jog is accepted at once");
+        Check(WaitFor([&] { return CountFrom(p8.Writes(), from, IsMove) >= 1; }, 2000), "and written");
+        m8.StopSlew(0);
+        b8 = false; h8.join();
+        m8.Disconnect();
     }
 
     printf("\n%s (%d failure%s)\n", g_fail ? "FAILED" : "all passed", g_fail, g_fail == 1 ? "" : "s");

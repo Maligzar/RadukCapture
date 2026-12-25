@@ -346,6 +346,12 @@ only after three valid "not aligned" answers in a row, and each change is
 logged as `[NexStarMount] Alignment: ...`. Readiness shows a Quick Align
 made before launch as aligned. Clear-night item 134.
 
+The owner's order is the app first, then Quick Align (phase 199.4): the
+app pushes the clock (and site) to an unaligned hand control at connect,
+which Quick Align then uses, and the poll picks up the alignment when it
+finishes, with the watchdog armed and no move lock throughout
+(`tests/mount_link.cpp` 13). Clear-night item 172.
+
 ## Align helper
 
 Phase 67 step 4. The problem: a one-point align needs the mount pointed
