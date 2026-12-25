@@ -91,6 +91,15 @@ does, it cannot follow anything and **it will refuse to track**.
 On the hand controller: **Align → Quick Align**, and accept the prompts. This
 needs no stars and takes under a minute.
 
+**Start RadukCapture first, then Quick Align** (phase 199.4). When the app
+connects to a mount that is not aligned it sets the hand control's clock (and
+the site, when `rig.ini` has it) from the PC, which is what Quick Align then uses; a hand control set up
+to take its time and site from the app needs the app running. While you walk
+through Quick Align the app keeps running: the mount is not stopped, moves are
+not locked, and when the hand control finishes, the log says `Alignment: the
+hand control now reports ALIGNED`, READY's Alignment row turns green, and home
+is recorded where Quick Align left the mount. Nothing needs restarting.
+
 **An old alignment is worse than none.** If the hand controller says it's
 already aligned but the mount or tube has moved since, its model of the sky is
 wrong: every GoTo reports "complete" and points somewhere else, the horizon on
