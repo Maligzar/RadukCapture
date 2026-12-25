@@ -149,6 +149,7 @@ $Tests = @(
     @{ Name = "target_profile"; Sources = @() }   # phase 221.0: the target profile on the object panel
     @{ Name = "eaf_bluetooth"; Sources = @() }   # phase 222.0: the EAF on Bluetooth while its cable is out, and its battery
     @{ Name = "data_age"; Sources = @() }   # phase 223.0: every fetched layer says how old it is
+    @{ Name = "grs_data"; Sources = @() }   # phase 225.0: the Red Spot from JUPOS's measurements, one timeline
     @{ Name = "rig_model_view"; Sources = @() }   # phase 205.0: TOOLS > RIG MODEL
     @{ Name = "database_vault"; Sources = @() }   # phase 206.0: database sizes and checked backups
     @{ Name = "database_vault_sqlite"; Sources = @() }   # phase 206.0: a real backup while the database is written

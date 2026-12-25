@@ -72,7 +72,11 @@ public:
     // true so the caller can say "offline" rather than "could not reach",
     // and one [NET] line in the log per host per spell. LAN hosts are
     // never gated.
-    static bool HttpGet(const wchar_t* host, const wchar_t* path, std::string& out) {
+    //
+    // Phase 225: maxBytes, 4 MiB unless a caller fetches something bigger
+    // on purpose (JUPOS's measurement archive is about 37 MB).
+    static bool HttpGet(const wchar_t* host, const wchar_t* path, std::string& out,
+                        size_t maxBytes = 4u * 1024u * 1024u) {
         auto& net = NetPolicy::Get();
         net.SetConfigured(RigConfig::Get().offline != 0);
         std::string h;
@@ -119,7 +123,7 @@ public:
                                 &sz, nullptr);
             ok = status == 200;
         }
-        const size_t kMax = 4u * 1024u * 1024u;
+        const size_t kMax = maxBytes;
         while (ok) {
             DWORD avail = 0;
             if (!WinHttpQueryDataAvailable(r, &avail)) { ok = false; break; }

@@ -402,7 +402,7 @@ emergency stop.
 | `Z` | Cycle Zoom (FIT → 50% → 100% → 200%) |
 | `K` | Stac**K** the last finished recording. A SER stacks hidden; a FITS file opens in AutoStakkert's window |
 | `Shift+K` | Open the last finished recording in the program Windows has for that file type |
-| `J` | **J**upiter: the central meridians now, the Red Spot's transits and the moons' transits, shadows, occultations and eclipses for the next two days, then the mutual events coming up for IMCCE's PHEMU campaign, all judged for this site. See *Jupiter's Red Spot, moons and shadows* and *Mutual events* below |
+| `J` | **J**upiter: the central meridians now, then the next two days as one list in time order (the Red Spot's transits with their ±, the moons' transits, shadows, occultations and eclipses, and IMCCE's mutual events, overlaps named), then the mutual events of the next 7 days for IMCCE's PHEMU campaign, all judged for this site. See *Jupiter's Red Spot, moons and shadows* and *Mutual events* below |
 | `Shift+J` | Record the next mutual event, with the clock checked and the settings locked; again to cancel. Asks twice |
 | `↑↓←→` | Jog mount (hold to slew) |
 | `+` / `-` | Fine focus step out / in (the profile's fine step; `=` and the numpad's `+` work too) |
@@ -2009,9 +2009,13 @@ rest of what you would look up before recording, one line each:
   - **CENTRAL MERIDIAN**: Systems I, II and III now.
   - **RED SPOT**: how far it is from the meridian when it is near the
     middle of the disc, otherwise the next time it crosses the meridian
-    that your site sees (Jupiter up and the Sun down), with its System II
-    longitude. If `rig.ini`'s Red Spot longitude is more than 60 days old
-    an amber line under it says so: the times may be minutes out.
+    that your site sees (Jupiter up and the Sun down), with its ± (when
+    the longitude comes from the measurement table, phase 225) and its
+    System II longitude. If the longitude is more than 60 days old an
+    amber line under it says so: the times may be minutes out. Then where
+    the longitude comes from: `from JUPOS, 6,311 measurements, newest
+    2026-07-07`, or `from rig.ini GrsLonSys2 (set by hand)`. The main
+    view's `GRS CM` line reads the same transit.
   - **ON THE DISC**: the moons and shadows crossing it now, and when each
     ends; or "no moon or shadow crossing now".
   - **NEXT**: the next two moon events in the coming 12 hours that your
@@ -3365,17 +3369,62 @@ faces you. `J` lists, for your site (Jupiter at least 15 degrees up, the Sun
 below -6), the next two days of:
 - the central meridians now (Systems I, II and III);
 - the Red Spot's transits;
-- each moon's transits, its shadow's transits, and its occultations and eclipses.
+- each moon's transits, its shadow's transits, and its occultations and eclipses;
+- IMCCE's mutual events.
+
+Since phase 225 these are **one list in time order** in the log, and an item
+that overlaps another says so: `Red Spot on the meridian 03:12 UTC ±5 min
+(well placed 02:22 to 04:02; on the disc 00:43 to 05:41)  [with: Io shadow
+transit]`. The assistant's next 8 hours are the same list.
 
 **The Red Spot** transits when System II reaches its longitude, and that
-longitude drifts. Published figures disagree, and each degree moves the
-transit by about 1.65 minutes. So it comes from rig.ini:
+longitude drifts: each degree moves the transit by about 1.65 minutes.
+
+*Where the longitude comes from (phase 225).* JUPOS (jupos.org) publishes
+every measurement of Jupiter's features as WinJUPOS measurement files, one per
+measurer, in one archive of about 37 MB. When Jupiter is asked about (`J`, or
+Jupiter as the target), at most once a week, the app looks at JUPOS's data
+page for a newer archive, fetches it, and keeps every Red Spot measurement in
+`data\grs\grs_measurements.csv` (date, System II longitude, centre or the two
+ends' midpoint, source, measurer). The archive is kept beside it. JUPOS
+states no terms for reuse, so this folder stays on this PC: it is never
+committed or sent anywhere. Nothing about your site is sent; it is one plain
+fetch of a public page and a public file, and with `Offline=1` none at all.
+
+From that table the app fits a straight line through the last 240 days (one
+median a UT day, then without the days more than 3 robust sigmas off). The
+**±** beside each transit comes from testing that fit on the table's own past:
+standing on every day it holds, predicting 30 to 180 days ahead, and comparing
+with what was then measured. On the archive of 2026-08-14 (6,311
+measurements, the newest on 2026-07-07): drift 1.6 degrees a month; 68% of
+predictions within 1.2 degrees 30 days out, 1.7 at 90, 2.7 at 150 and 3.1 at
+180 (2 to 5 minutes of transit time).
+
+*Your own measurements.* Point `GrsOwnMeaFolder` in `rig.ini` at a folder of
+your WinJUPOS `.mea` files; they are read by the same parser on each start and
+join the table as source `own`.
+
+*Without a table* (before the first fetch, or with a table too thin to fit),
+the figure comes from rig.ini as before:
 - `GrsLonSys2`: the longitude, degrees, System II;
 - `GrsEpoch`: the date it was measured, `YYYY-MM-DD`;
 - `GrsDriftDegPerMonth`: the drift.
 
-The defaults are 91, 2026-06-01 and 1.75. Over 60 days old, the log asks for
-a recent ALPO, BAA or JUPOS figure.
+The defaults are 91, 2026-06-01 and 1.75, and no ± is claimed for them.
+
+*On screen.* The object panel's **RED SPOT** row gives the next transit the
+site sees with its ±, and under it where the longitude comes from (`from
+JUPOS, 6,311 measurements, newest 2026-07-07`). On Jupiter the main view's
+readout line always shows the same transit, from the same calculation, in
+short: `GRS CM 1h12m ±5m`, or `GRS CM +12m` just past it. When the newest
+measurement is over 60 days old both say so: an amber note on the panel, `old
+fix` and amber on the main view. JUPOS's archive is published every few
+months, so between archives this is normal and the ± says how much it matters.
+
+*Sources looked at, 2026-12-25.* The BAA's Jupiter Section pages
+(britastro.org) refused the connection from here, and Sky & Telescope's
+transit page answered 403 to an automated fetch, so neither is used. JUPOS's
+archive is the one machine-readable source found.
 
 **Moon events** are fetched from JPL Horizons, three days ahead, and cached.
 Shadow transits are worked out from the moons', the Sun's and the Earth's
@@ -5389,7 +5438,8 @@ written as found.
 | `FocuserFinalDirection` | `out` (default, rising step numbers) or `in`: which way every move ends. Set it so the last travel pushes the primary toward the corrector. See [Autofocus Routine](#autofocus-routine). |
 | `AutofocusFineStage` | `1` (default): autofocus's fine pass on edge contrast after the coarse sweep, and on its own on the Moon. `0` off. |
 | `AutofocusChannel` | What the fine pass scores: `luminance` (default, all four sites of each Bayer cell) or `green` (the two green sites). Low in the sky, atmospheric dispersion draws red and blue apart and no focuser position sharpens all three; green alone avoids that. Not yet compared on the sky. A mono camera always uses luminance. |
-| `GrsLonSys2` / `GrsEpoch` / `GrsDriftDegPerMonth` | The Red Spot's System II longitude, the date it was measured, and its drift a month. See [Jupiter's Red Spot](#jupiters-red-spot-moons-and-shadows-j-phases-137-and-144). |
+| `GrsLonSys2` / `GrsEpoch` / `GrsDriftDegPerMonth` | The Red Spot's System II longitude, the date it was measured, and its drift a month: the fallback until the measurement table (JUPOS, phase 225) gives a fit. See [Jupiter's Red Spot](#jupiters-red-spot-moons-and-shadows-j-phases-137-and-144). |
+| `GrsOwnMeaFolder` | A folder of your own WinJUPOS `.mea` measurement files, read into the Red Spot table as source `own` (phase 225). Empty: none. |
 | `AutorunPrimeDeferMin` | On Jupiter, how long `[RUNS]` puts a due focus sweep off for the Red Spot or a moon. Default 30; `0` never. |
 | `RunsFocusMaxDrift` | How far, in focuser steps, a `[RUNS]` refocus may end from the baseline set when RUNS was pressed before the focuser is sent back to the baseline. Default 2000. |
 | `GoToRunsShown` | 1 shows GOTO + RUNS on the GoTo tab. Default 0 (hidden) since 2026-12-06: it needs alignment, and RUN on the OUTPUT tab does not. |

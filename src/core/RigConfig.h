@@ -792,6 +792,13 @@ struct RigConfig {
     double      grsLonSys2 = 91.0;
     std::string grsEpoch   = "2026-06-01";
     double      grsDriftDegPerMonth = 1.75;
+    // Phase 225: the three above are the fallback now. The longitude comes
+    // from the measurement database (JUPOS's archive, fetched and kept on
+    // this PC, sky/GrsData.h) once it has been fetched. The owner's own
+    // WinJUPOS measurement files (.mea) in this folder join that table,
+    // source "own". Empty: none.
+    //   GrsOwnMeaFolder=D:\WinJUPOS\Measurements
+    std::string grsOwnMeaFolder;
 
     // Singleton — loads rig.ini on first access
     static RigConfig& Get() {
@@ -928,6 +935,7 @@ struct RigConfig {
         wf("FocuserRepeatSteps", focuserRepeatSteps);
         wf("GrsLonSys2", grsLonSys2);
         ws("GrsEpoch", grsEpoch);
+        ws("GrsOwnMeaFolder", grsOwnMeaFolder);
         wf("GrsDriftDegPerMonth", grsDriftDegPerMonth);
         wf("NeoMagLimit", neoMagLimit);
         wf("ApertureMm", apertureMm);
@@ -1229,6 +1237,7 @@ private:
         if (cfg.focuserRepeatSteps < -1 || cfg.focuserRepeatSteps > 5000) cfg.focuserRepeatSteps = -1;
         cfg.grsLonSys2            = rf("GrsLonSys2", cfg.grsLonSys2);
         cfg.grsEpoch              = rs("GrsEpoch", cfg.grsEpoch);
+        cfg.grsOwnMeaFolder       = rs("GrsOwnMeaFolder", cfg.grsOwnMeaFolder);
         cfg.grsDriftDegPerMonth   = rf("GrsDriftDegPerMonth", cfg.grsDriftDegPerMonth);
         cfg.neoMagLimit           = (float)rf("NeoMagLimit", cfg.neoMagLimit);
         cfg.apertureMm            = (float)rf("ApertureMm", cfg.apertureMm);

@@ -604,6 +604,9 @@ public:
     int RunDetailReadings() const { return m_detailRun.Readings(); }
     // Phase 188.1: the seeing figure line, empty to hide.
     void SetSeeingText(const wchar_t* s) { m_seeingText = s ? s : L""; }
+    // Phase 225: the Red Spot's next transit, "GRS CM 1h12m +-5m", on
+    // Jupiter; amber when its longitude is stale. Empty to hide.
+    void SetGrsText(const wchar_t* s, bool stale) { m_grsText = s ? s : L""; m_grsStale = stale; }
     // Phase 174.7, moved by 174.10: the Focus and temperature window's figures,
     // drawn in the lower-right panel.
     // Measured here, at the readout's 2 Hz, not on every frame.
@@ -848,6 +851,8 @@ private:
     raduk::core::DetailRunStack m_detailRun;                // phase 185.1b
     bool                    m_runDetailWanted = false;      // phase 185.1b: a run is recording
     std::wstring            m_seeingText;                   // phase 188.1
+    std::wstring            m_grsText;                      // phase 225
+    bool                    m_grsStale = false;
     raduk::core::focushud::Readout m_focusHud;              // phase 174.7, 174.10
     // Phase 174.10: widths measured once per update, not once per frame.
     struct PanelWidths {

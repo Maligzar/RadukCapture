@@ -70,3 +70,7 @@ moonmaps/
 # Python bytecode caches
 __pycache__/
 *.pyc
+
+# Phase 225: the Red Spot measurement database. JUPOS states no terms for
+# reuse, so its archive and the table made from it stay on this PC.
+data/grs/

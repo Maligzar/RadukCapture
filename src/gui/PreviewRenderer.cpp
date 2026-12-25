@@ -1898,6 +1898,9 @@ void PreviewRenderer::DrawViewReadouts(float px, float pw) {
     // The measurements.
     if (!m_seeingText.empty() && m_amberBrush)   // phase 188.1
         measures.push_back({ m_seeingText, m_seeingText, m_amberBrush });
+    // Phase 225: the Red Spot's next transit; plain unless its fix is stale.
+    if (!m_grsText.empty() && m_amberBrush && m_dimBrush)
+        measures.push_back({ m_grsText, m_grsText, m_grsStale ? m_amberBrush : m_dimBrush });
     // Phase 74: the stacker's readout, gated on it having been fed (only the
     // Color debayer branch feeds it).
     if (m_fxN > 0 && m_amberBrush && m_debayerMode == DebayerMode::Color) {

@@ -3060,3 +3060,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     have it. Send the log (`[EAFFocuser]` and `[FOCUS] battery` lines: they
     show the units the SDK reports, which its header doesn't name). If
     Bluetooth is never found, the log says why.
+184. **The Red Spot crosses the meridian when the table says** (phase
+    225.0, added 2026-12-25; on the bench by `grs_data` and the emulator
+    scenario `target-profile`, not yet against the sky). Online, press `J`
+    once on Jupiter: the log should say how many Red Spot measurements came
+    from jupos.org and the fit (`[GRS] from JUPOS, ... drift ... 68% error
+    ...`). On a night with a transit the site sees, note the RED SPOT time
+    and its ± on the object panel and the `GRS CM` line on the main view
+    (they must name the same minute). Record the preview through the
+    transit, or watch it, and note when the spot sits on the central
+    meridian. Pass: within the ± shown (68% of the time; twice the ± at
+    most). If you measure that night's images in WinJUPOS, put the `.mea`
+    file in `GrsOwnMeaFolder`, restart, and check that the panel's source
+    line now says "and own WinJUPOS measurements". Note how far out it was.

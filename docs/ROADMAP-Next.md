@@ -1455,7 +1455,7 @@ same rows feed the wiki page Hardware Compatibility.
 
 | # | Review item | Match | Existing entry | Limited by this rig |
 |---|---|---|---|---|
-| 10 | Target profile on selection: diameter, alt/az, central meridian, Red Spot, moons, shadow transits | Covered: built as **221.0** (2026-12-24) | 92 (object panel), 3 (apparent size), 137 (central meridians, Red Spot, moon and shadow events), 141, 214; 221.0 puts them on the object panel at once (AZIMUTH, WHERE, LIT, CENTRAL MERIDIAN, RED SPOT, ON THE DISC, NEXT). 215.0 (the Red Spot's own events and the main view's dock line) stays planned | No |
+| 10 | Target profile on selection: diameter, alt/az, central meridian, Red Spot, moons, shadow transits | Covered: built as **221.0** (2026-12-24) | 92 (object panel), 3 (apparent size), 137 (central meridians, Red Spot, moon and shadow events), 141, 214; 221.0 puts them on the object panel at once (AZIMUTH, WHERE, LIT, CENTRAL MERIDIAN, RED SPOT, ON THE DISC, NEXT). 215.0 (the Red Spot's own events and the main view's dock line) built as 225.0 (2026-12-25), from JUPOS's measurement database | No |
 | 11 | Capture length from rotation, and a starting exposure and gain | Covered | 108 (the derotation limit), 140.2 (per-planet exposure bands), 198 | No |
 | 12 | Atmospheric dispersion guidance by altitude | Covered | 35 (the ADC window), 168 (RGB ALIGN corrects the dispersion it computes) | No |
 | 13 | Guided capture checklist: ROI, focus, histogram and clipping, derotation-aware plan | Covered: built as **220.0** (2026-12-24) | P1.1 (READY), 139.3 (NOT NOW), 36, 108. 220.0 puts them in one list before REC (`RecChecklist.h`, `E`), which never blocks RECORD; clear-night item 181 | No |
@@ -1796,8 +1796,15 @@ evidence ahead of new features:
    view panel show Jupiter rotating. We are going to use my images for
    this", "It needs to predict GRS events" and "So when Jupiter shows it's
    always telling the viewer when the next GRS event is". Plan:
-   [Phase 215](Phase215-Plan-Jupiter-Globe.md). **Planned, not built; the
-   owner picks the first stage.** Recommended order: 215.0 (the Red Spot's
+   [Phase 215](Phase215-Plan-Jupiter-Globe.md). **215.0 built as phase
+   225.0 (2026-12-25)**: the owner, "we need to source that Red Spot data
+   then build our own database with it ... This should also line up with
+   any moon events so that they are reported together". The longitude
+   comes from JUPOS's measurement archive, kept on this PC, fitted and
+   backtested for a ±; `J` and the assistant list the Red Spot, the moons
+   and the mutual events as one timeline; the object panel and the main
+   view's `GRS CM` line read the same transit. The rest is planned, not
+   built: 215.0 (the Red Spot's
    events and the always-on line, reusing 137 and 144, no images needed),
    215.1 (the spot measured from his stacks), then the globe: 215.2 one
    stack, 215.3 the map from a window of nights (checked against WinJUPOS),
