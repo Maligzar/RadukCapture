@@ -787,7 +787,7 @@ subsystems.
   "review S1" references appear in code comments pointing back at these documents
 - No releases, tags, installer, or packaging exist in the repo; build output
   paths are hardcoded to `D:/RadukCapture/` — `CMakeLists.txt:227-233`
-- Single maintainer: all 52 commits are from one GitHub account (`Maligzar`),
+- Single maintainer: all 52 commits are from one GitHub account (`RadukIRL`),
   the documents repeatedly address "the owner" as the only decision-maker
   (e.g. "Both questions answered by the owner, 2026-10-17" —
   `docs/ROADMAP-Next.md:927`), and the rig is one person's specific telescope
