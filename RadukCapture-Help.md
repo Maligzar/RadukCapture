@@ -395,6 +395,7 @@ emergency stop.
 | `Q` | Toggle Quality Bar Graph |
 | `R` | Reticle: off → crosshair → circle → rings → box → off |
 | `S` | Save Snapshot (PNG) |
+| `E` | Open or close **Before REC**, the checklist for the next recording (220.0). See **The checklist before REC**. |
 | `U` | **Clear the view** — hide everything drawn over the image except the reticle. Remembered between sessions |
 | `V` | Toggle RGB Align |
 | `X` | Toggle Pixel Value Readout |
@@ -2845,6 +2846,24 @@ When a Light finishes, the middle of the run in UT goes on the front so WinJUPOS
 **WinJUPOS-ready names and sidecar (phase 192.1, off by default).** Set `NameConvention=WinJUPOS` in `rig.ini` and a finished Light is named exactly the way WinJUPOS reads it, `yyyy-mm-dd-hhmm_t-Observer-Info.ser`, from the middle of the run in UT rounded to the tenth of a minute: `2026-12-15-0411_0-RW-Jupiter.ser`. The observer is `ObserverCode`, the info is the file prefix from CAPTURE (the target's name), with spaces, dashes and underscores taken out. A small `_winjupos.txt` is written beside it with the midpoint, the span, Jupiter's central meridians (Systems I, II and III), the filter, telescope and camera, and whether the run was long enough to need derotation. `PackageRename=0` keeps the plain name and puts the WinJUPOS name in that file instead. `NameConvention=PVOL` uses PVOL's `jyyyy-mm-dd_hh-mm-ss_Filter_Observer` form, for Jupiter only for now (no source found for the other planets' letters; other targets keep the plain name and still get the file). With a convention set, it takes the place of the stamp-in-front rename above. Darks, flats and bias frames are never renamed. Not yet checked by opening a packaged night in WinJUPOS (clear-night checklist).
 
 A `_quality.txt` file is written alongside each SER with per-frame sharpness scores, mean, and peak.
+
+### The checklist before REC (`E`, phase 220.0)
+
+`E` opens the **Before REC** window: what the app already knows about the next recording, in one place, twice a second.
+
+| Line | What it reads |
+|---|---|
+| **Frame** | The target in the recording's frame: missing, close to an edge, cut by it, or in a frame so large that a smaller one would run faster |
+| **Tracking** | PLANET LOCK holding, still searching, or off; the mount tracking or not |
+| **Focus** | FOCUSED, SOFT or OUT against the sharpness just after the last autofocus on this target; not known without one |
+| **Exposure** | How bright the target peaks, and how much of it is clipped |
+| **Sky** | Only when the target is fading: dew or cloud |
+| **Run length** | How long the run will go, against the target's rotation window, and whether it stops there |
+| **Disk** | The space the run needs against what is free, and whether the drive can keep up |
+
+`OK` is fine. `NOTE` is fine, with something to know. `CHECK` will make the run worse. `FIX` leaves little to record. `?` means nothing measured it, which is neither a pass nor a fault. Darks, flats and bias show only the last two lines.
+
+**It never stops you recording.** The window's RECORD is the same as the panel's, and stays on whatever the list says. When you press RECORD with a CHECK or FIX, one notice names the worst; when nothing is wrong it says nothing. Sequences, the Moon map and the sky run get no notice. Every run writes its list to the log as `[RECCHECK]`, and during a run the window keeps the list as it was at the start. Not yet sky tested (clear-night item 181).
 
 ### What protects a recording (phase 135)
 

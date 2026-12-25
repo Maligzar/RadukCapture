@@ -424,7 +424,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 69 |
+| Emulator-tested | 70 |
 | Written, untested | 29 |
 | Planned | 12 |
 
@@ -440,6 +440,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 176 | GoTo that is still right two hours later (pointing over time) | Failed on the sky | NEW | written 10; failed at the scope 2026-12-11 |
 | 175 | PLANET LOCK through the meridian (feed-forward sky rates) | Failed on the sky | NEW | written 4; failed at the scope 2026-12-12 |
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
+| 220 | One checklist before REC (roadmap row 13 of the platform review) | Emulator-tested | NEW | gated 1 |
 | 216 | The Moon map as the reference: where a frame is, its angle, a place held | Emulator-tested | NEW | gated 1 |
 | 211 | PLANET LOCK holds the Moon, at the Moon's own rate | Emulator-tested | NEW | gated 1 |
 | 209 | POINT SOLVE: the live frame, and an answer you can see | Emulator-tested | NEW | gated 2 |

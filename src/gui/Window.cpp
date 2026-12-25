@@ -514,6 +514,10 @@ bool Window::HandleKeyDown(WPARAM wParam, LPARAM lParam) {
             if (shift) { if (firstPress && m_onSharpenCycle) m_onSharpenCycle(); }
             else       { if (firstPress && m_onFXCycle)      m_onFXCycle();      }
             return true;
+        case 'E':   // Phase 220.0: chEck before REC
+            if (shift || ModCtrl()) return false;
+            if (firstPress && m_onRecCheckToggle) m_onRecCheckToggle();
+            return true;
         case 'K':   // stacK the last recording in AutoStakkert
             // Phase 186.1: Ctrl+Shift+K keeps the last seconds (retro-record).
             if (ModCtrl() && shift) { if (firstPress && m_onRetro) m_onRetro(); return true; }

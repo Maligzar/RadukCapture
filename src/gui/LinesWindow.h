@@ -74,6 +74,8 @@ public:
     HWND Handle() const { return m_hwnd; }
     bool IsVisible() const { return m_hwnd && IsWindowVisible(m_hwnd); }
     void Show()   { if (m_hwnd) { ShowWindow(m_hwnd, SW_SHOW); SetForegroundWindow(m_hwnd); } }
+    // Phase 220.0: shown without taking the keyboard from the main window.
+    void ShowNoActivate() { if (m_hwnd) ShowWindow(m_hwnd, SW_SHOWNOACTIVATE); }
     void Hide()   { if (m_hwnd) ShowWindow(m_hwnd, SW_HIDE); }
     void Toggle() { if (!m_hwnd) return; IsVisible() ? Hide() : Show(); }
 
