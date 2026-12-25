@@ -14,7 +14,7 @@ quality metrics, and writing to disk, without dropping frames.
 
 ```mermaid
 flowchart TD
-    MAIN["main.cpp - RunApp()<br/>about @RUNAPP@ lines: wiring, render loop, callbacks"]
+    MAIN["main.cpp - RunApp()<br/>about 17,720 lines: wiring, render loop, callbacks"]
 
     subgraph GUI["src/gui - presentation"]
         W[Window<br/>Win32 + D2D]
@@ -58,7 +58,7 @@ and no global application object. The file-scope state is small but has
 grown past the crash log handle and the mount pointer the crash handler
 needs for an emergency stop: the scenario runner, the retro ring and its
 flags, and a frame counter the capture thread updates (16 statics, phase
-224.0's count). The cost is a function of about @RUNAPP@ lines (phase 224.0's
+224.0's count). The cost is a function of about 17,720 lines (phase 224.0's
 count; it was 4,305 when this page was written). The benefit is that
 object lifetimes are lexically obvious and shutdown order is the reverse
 of construction order, for free. How `RunApp` is taken apart, a block at

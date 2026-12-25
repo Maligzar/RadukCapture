@@ -397,7 +397,7 @@ with its own test: `AutofocusController` (153.1), `RecordingController`
 (153.2) and `AutorunController` (153.3). `tests/app_headless.cpp` builds the
 same core on the emulators and runs it without a window, in groups. main.cpp
 was about 8,950 lines after 153.3 (9,089 before 153); it has grown since, to
-@MAINLINES@ lines by phase 224.0, with `RunApp` about @RUNAPP@ of them. How it is
+19,025 lines by phase 224.0, with `RunApp` about 17,720 of them. How it is
 taken apart from here is stage 1 of
 [`docs/ARCHITECTURE-PLAN.md`](docs/ARCHITECTURE-PLAN.md).
 

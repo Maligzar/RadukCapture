@@ -78,18 +78,18 @@ stay (PRD NF-7).
 
 ### 2.1 Size and shape
 
-Counted in phase 224.0 (A0.1), @DATE@.
+Counted in phase 224.0 (A0.1), 2026-12-25.
 
 | Area | Files | Notes |
 |---|---|---|
-| `src/core` | @COREH@ headers and @CORECPP@ `.cpp` | Devices, the capture engine, formats, analysis, focus, tracking, runners, telemetry. Mostly pure headers, which is why so much is bench tested |
-| `src/sky` | @SKYH@ headers | Ephemeris, catalogue, SGP4, plate solving, WCS, lunar geometry, Jupiter events |
-| `src/gui` | @GUIH@ headers, @GUICPP@ `.cpp` | Win32 and Direct2D windows, layout, theme. `GoToPanel.h` (@GOTO@ lines) and `ControlPanel.cpp` (@CPCPP@) are the largest |
-| `src/net` | @NETN@ files | The hand-written WebSocket server on port 8765, telemetry JSON, the preview JPEG streamer, Leoben, flights, SNTP |
-| `src/app` | @APPH@ headers | `AppCore`, the clock and UI-sink seams, the controllers, and their views |
-| `src/main.cpp` | 1 | @MAINLINES@ lines; `RunApp` is lines @RUNAPP0@ to @RUNAPP1@ (@RUNAPP@ lines) |
-| All of `src` | | @SRCLINES@ lines |
-| Tests | @SUITES@ bench suites in `tests/run-tests.ps1`, @SCNS@ scenarios, @SPECS@ Playwright specs | CI runs the bench suites and five scenarios as gates (mutual event, collimate, view layout, seeing, point solve), and two more that do not gate (retro record, transit) |
+| `src/core` | 260 headers and 13 `.cpp` | Devices, the capture engine, formats, analysis, focus, tracking, runners, telemetry. Mostly pure headers, which is why so much is bench tested |
+| `src/sky` | 36 headers | Ephemeris, catalogue, SGP4, plate solving, WCS, lunar geometry, Jupiter events |
+| `src/gui` | 64 headers, 3 `.cpp` | Win32 and Direct2D windows, layout, theme. `GoToPanel.h` (4,690 lines) and `ControlPanel.cpp` (3,869) are the largest |
+| `src/net` | 16 files | The hand-written WebSocket server on port 8765, telemetry JSON, the preview JPEG streamer, Leoben, flights, SNTP |
+| `src/app` | 27 headers | `AppCore`, the clock and UI-sink seams, the controllers, and their views |
+| `src/main.cpp` | 1 | 19,025 lines; `RunApp` is lines 1,050 to 18,767 (17,720 lines) |
+| All of `src` | | 167,660 lines |
+| Tests | 291 bench suites in `tests/run-tests.ps1`, 71 scenarios, 10 Playwright specs | CI runs the bench suites and five scenarios as gates (mutual event, collimate, view layout, seeing, point solve), and two more that do not gate (retro record, transit) |
 
 ### 2.2 Threads and the frame path
 
@@ -114,7 +114,7 @@ camera ── CaptureThread (time-critical)
                  └─ FrameAnalyzer (below normal) ─ CentroidTracker ─ MountProxy
 ```
 
-The sink's five consumers are wired in one lambda in `main.cpp` (line @SINKLINE@),
+The sink's five consumers are wired in one lambda in `main.cpp` (line 2,301),
 two of them through file-scope globals (`g_retro`, `g_retroOn`).
 `frame_sink_budget` (A0.3) runs the same five on full-sensor frames and
 fails when the lambda calls anything it does not.
@@ -132,10 +132,10 @@ fails when the lambda calls anything it does not.
   with a `Hooks` struct of `std::function`s, tested in `tests/` with fakes.
   But they are constructed in `RunApp`, and their hooks are lambdas
   capturing `RunApp`'s locals by reference.
-- **`RunApp`** holds everything else: about @CONSTRUCT@ lines of construction and
+- **`RunApp`** holds everything else: about 13,400 lines of construction and
   wiring, 16 file-scope static variables and some 15 helper functions above it, the remote-command queue and its
   26-branch dispatch, and the render-loop lambda (`window.Run([&]{ ... })`,
-  line @LOOPLINE@) that ticks every feature each pass.
+  line 14,481) that ticks every feature each pass.
 
 ### 2.4 The network surface
 
