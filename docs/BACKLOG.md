@@ -226,7 +226,7 @@ starts. 1.5 is small and season-bound: Jupiter's opposition is about
 2027-02-10, and #469 already computes the next transit, so 215.0 can reuse
 it rather than repeat it *(inferred)*. 1.6 and 1.7 are cheap P0 items. Stage
 0 (1.8, 1.9) is docs and tests and blocks nothing. Stage 1's first steps
-(1.10, 1.11) rank above the remaining features because phase 2 cannot start
+(1.10 and 1.11) rank above the remaining features because phase 2 cannot start
 without them, but they wait on the owner's answer to AD-1.
 
 ### Acceptance criteria
@@ -269,7 +269,7 @@ without them, but they wait on the owner's answer to AD-1.
 - **A1.1 (1.10).** Scenario parity on StarMachine (`tests\run-scenarios.ps1`
   before and after, same results); a headless construct-and-destroy test of
   the shell on the emulators.
-- **A1.2 onward (1.11, 1.18).** One block per pull request; scenario parity
+- **A1.2 onward (1.11 and 1.18).** One block per pull request; scenario parity
   for that feature's scenarios; the move check shows no change beyond `s.`;
   `RunApp`'s line count recorded in `PHASE-STATUS.md` at each step.
 - **OS-4 (1.12).** Every control and readout on the CAMERA, FOCUS, MOUNT and
@@ -307,7 +307,7 @@ is not live. The order below builds the protections for those three first.
 
 | Rank | ID | Item | Roadmap | Pri | Depends on | Gate | Venue | Size |
 |---|---|---|---|---|---|---|---|---|
-| 2.1 | PO-2, PO-3 | The presented-image bus, with provenance in the type; the share view moves onto it | `A2.1` | P0 | 1.10, 1.11 (share view block) | — | bench, rig | M |
+| 2.1 | PO-2, PO-3 | The presented-image bus, with provenance in the type; the share view moves onto it | `A2.1` | P0 | 1.10 and 1.11 (share view block) | — | bench, rig | M |
 | 2.2 | PO-6 (feed), PO-12 (feed) | The night-state snapshot; `APEXTelemetry` serializes it | `A2.2` | P0 | 1.10 | — | bench, emu | M |
 | 2.3 | PO-1, PO-14 | Audience wall windows by role; the audience `IUiSink`; the caption table; the clouds and fault fallback | `A2.3`, 104, 42 | P0 | 2.1, 2.2, AD-4 | — | emu | M |
 | 2.4 | FD-10 | One command table; the tokenless list derived from it | `A1.c` | P0 for PO | 1.10, AD-3 | — | bench | S |
@@ -590,7 +590,7 @@ rank 1.10 does.
 
 | Decision | What it decides | Items waiting |
 |---|---|---|
-| AD-1 | How `RunApp` is taken apart | 1.10, 1.11, 1.16 to 1.18, and so all of phase 2 and 4.1 |
+| AD-1 | How `RunApp` is taken apart | 1.10 and 1.11, and 1.16 to 1.18, and so all of phase 2 and 4.1 |
 | AD-2 | Where guests connect | 2.9, 4.3 |
 | AD-3 | Whether a tokenless client keeps STOP | 2.4, 2.9 |
 | AD-4 | Where the audience wall renders | 2.3 |
