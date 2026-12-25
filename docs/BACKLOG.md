@@ -1,6 +1,7 @@
 # RadukCapture: prioritized development backlog
 
-Written 2026-12-24 against `master` `9fcb6cd`. Deliverable 3 of the four the
+Written 2026-12-24 against `master` `9fcb6cd`, and brought up to `14b4748`
+on 2026-12-25 (#468, #469 and #472 merged in between). Deliverable 3 of the four the
 owner asked for on 2026-12-23:
 
 > "Prioritized Development Backlog: Individual features, dependencies,
@@ -38,7 +39,7 @@ PRD requirement (`OS-10`), an architecture step (`A2.1`), a roadmap entry
 not queued.
 
 **Claim labels.** Unlabelled statements about the code are checked against
-`master` `9fcb6cd`, its docs, and the two open pull requests (#468, #469).
+`master` `14b4748` and its docs.
 *(inferred)* marks this document's reasoning; *(proposed)* marks a size, an
 order or a figure the owner has not set. State is never asserted here: an
 item says what the PRD said and what has merged since, and
@@ -120,7 +121,7 @@ them.
 
 | Phase | Milestone | Outcome | Architecture stage | Needs the sky? |
 |---|---|---|---|---|
-| **0. Now** | Close release 3.4 and what is in flight | The two open pull requests resolved; the owed sky checks run on the next clear night; 3.4's last acceptance item (one unattended sky run) | — | Yes, one or two nights |
+| **0. Now** | Close release 3.4 and what is in flight | The owed sky checks run on the next clear night; 3.4's last acceptance item (one unattended sky run) | — | Yes, one or two nights |
 | **1. Planetary excellence** | Release 3.5 | Autofocus repeatable across sessions and seeing checked against the eye (3.5's acceptance); Gate G1 for stacking; the contract gated; `RunApp` taken apart, behaviour unchanged | Stage 0, stage 1 | Partly |
 | **2. Public Observatory 1** | Its own milestone, after 3.5 and before 4.0 (OD-1) | A public night run honestly from the wall and phones, with the operator in charge and nothing lost from the capture | Stage 2 | Once, for the rehearsal night |
 | **3. Science** | Release 3.7 | Predictions checked against reference data; a saved record reproduces its observation | — | Event-bound |
@@ -146,28 +147,26 @@ code is written; nearly everything here is a check.
 
 | Rank | ID | Item | Roadmap | Pri | Depends on | Gate | Venue | Size |
 |---|---|---|---|---|---|---|---|---|
-| 0.1 | OS-7 | One checklist before REC | PR #468, phase 220.0, clear-night item 181 | P1 | #464 to #466 (merged) | — | emu, sky | S |
-| 0.2 | PL-6 | The target's profile on the object panel | PR #469, phase 221.0, clear-night item 182 | P1 | — | — | emu, sky | S |
+| 0.1 | OS-7 | One checklist before REC: the sky check | 220.0 (#468, merged), clear-night item 181 | P1 | — | — | sky | — |
+| 0.2 | PL-6 | The target's profile on the object panel: the sky check | 221.0 (#469, merged), clear-night item 182 | P1 | — | — | sky | — |
 | 0.3 | PL-2 | The planet kept on the crop: the owed sky checks | items 145, 146 (CHASE), 166 to 170 (218.0), 174 (208.2), 175 (219.0), 176 (219.1), 178 (219.3) | P0 | — | AZ | sky | — |
-| 0.4 | FD-2 | Device faults recovered: the owed checks | items 172 (199.3, startup watchdog and alignment), 177 (219.2, mount reopen), 104 (writers survive close and crash, indoors) | P0 | — | EAF | rig, sky | — |
+| 0.4 | FD-2 | Device faults recovered: the owed checks | items 172 (199.3, startup watchdog and alignment), 177 (219.2, mount reopen), 183 (222.0, the EAF over Bluetooth with its cable out), 104 (writers survive close and crash, indoors) | P0 | — | EAF | rig, sky | — |
 | 0.5 | FD-3 | The Sun guard on the sky | items 99 to 101 (#354) | P0 | — | — | sky | — |
 | 0.6 | FD-1 | Release 3.4's last acceptance: one unattended sky run | 156 (SKY RUN), [Release-3.4-Readiness](Release-3.4-Readiness.md) | P0 | 0.3, 0.4 | — | sky | — |
 
-**Why this order.** The two open pull requests come first because they are
-written and their scopes do not wait on anything. The sky checks come next
-and go on one night with one build (the owner's rule of 2026-12-13); 0.6
-goes last on that night because an unattended run depends on lock, recovery
+**Why this order.** 220.0 and 221.0 merged on 2026-12-24, so what is left
+of them is their sky checks. All the sky checks go on one night with one
+build (the owner's rule of 2026-12-13); 0.6 goes last on that night because an unattended run depends on lock, recovery
 and the Sun guard behaving.
 
 ### Acceptance criteria
 
-- **OS-7 (0.1).** #468 merges on green. `rec_checklist` passes; the
+- **OS-7 (0.1).** Merged as #468 with `rec_checklist` on the bench. The
   `rec-check` scenario passes on StarMachine; clear-night item 181 is filed:
   a hand-pressed run with a soft focus or a clipped peak shows the right line
   as CHECK or FIX, and RECORD is never blocked.
-- **PL-6 (0.2).** #469 merges on green. `target_profile` passes; the
-  `target-profile` scenario's screenshots show every row inside the panel;
-  clear-night item 182 is filed with Jupiter up: the Red Spot's next transit
+- **PL-6 (0.2).** Merged as #469 with `target_profile` on the bench and the
+  `target-profile` scenario run on StarMachine. Clear-night item 182 is filed with Jupiter up: the Red Spot's next transit
   on the panel agrees with an outside prediction to within 10 minutes
   *(proposed tolerance)*.
 - **PL-2 (0.3).** Each listed clear-night item filed through REPORT as
@@ -177,7 +176,8 @@ and the Sun guard behaving.
 - **FD-2 (0.4).** Items 172 and 177 filed: a start with the mount connected
   gives no false watchdog stop and keeps the alignment; the mount's USB
   adapter pulled and put back is found again within a minute with moves
-  locked until STOP. Item 104 filed indoors.
+  locked until STOP. Item 183 filed: with the EAF's cable out, focus moves
+  carry on over Bluetooth. Item 104 filed indoors.
 - **FD-3 (0.5).** Items 99 to 101 filed: a satellite pass that would cross
   the Sun is refused, a solar session ends when asked, and a pulled mount
   cable locks moves.
@@ -186,8 +186,8 @@ and the Sun guard behaving.
   shows no unexplained frame. That closes release 3.4's acceptance as
   [Release-3.4-Readiness](Release-3.4-Readiness.md) defines it.
 
-**Indoors while it is cloudy:** 0.1, 0.2, item 104 and item 109 (phase 1's
-1.4) need no sky.
+**Indoors while it is cloudy:** the `rec-check` scenario, item 104 and item
+109 (phase 1's 1.4) need no sky.
 
 ---
 
