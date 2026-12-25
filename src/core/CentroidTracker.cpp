@@ -114,12 +114,15 @@ GuideCalibration CentroidTracker::Calibration() const {
     return m_cal;
 }
 
-void CentroidTracker::StartLocked() {
-    if (m_stage.load() != AcquisitionStage::Centering) return;
-    if (!IsDwellMet()) return;
-    m_stage.store(AcquisitionStage::Locked);
+bool CentroidTracker::StartLocked() {
+    if (!IsDwellMet()) return false;
+    // Compare and swap: an abort on the correction thread may have moved
+    // the stage since it was read, and must not be overwritten.
+    AcquisitionStage st = AcquisitionStage::Centering;
+    if (!m_stage.compare_exchange_strong(st, AcquisitionStage::Locked)) return false;
     CoreLog("[CentroidTracker] Stage -> LOCKED\n");
     TelLock("locked");
+    return true;
 }
 
 void CentroidTracker::Reset() {
@@ -246,12 +249,17 @@ void CentroidTracker::Tick() {
             StartCalibration();
         } else if (stage == AcquisitionStage::Centering && IsDwellMet()) {
             CoreLog("[CentroidTracker] Auto-acquire: centred, locking\n");
-            StartLocked();
-            // Stop here rather than cropping the sensor. The ROI crop
-            // changes capture resolution, which is the user's call --
-            // auto-acquire's job is to centre and guide.
-            m_autoAdvance.store(false);
-            if (m_onAutoLocked) m_onAutoLocked();
+            // 2026-12-24: the sequence ends only on a lock that was made.
+            // The dwell can be reset between the check above and
+            // StartLocked; ending here anyway left a centred planet in
+            // CENTERING for good. Refused, the next Tick tries again.
+            if (StartLocked()) {
+                // Stop here rather than cropping the sensor. The ROI crop
+                // changes capture resolution, which is the user's call --
+                // auto-acquire's job is to centre and guide.
+                m_autoAdvance.store(false);
+                if (m_onAutoLocked) m_onAutoLocked();
+            }
         } else if (stage == AcquisitionStage::Off) {
             m_autoAdvance.store(false);   // Reset() ends the sequence
         }
