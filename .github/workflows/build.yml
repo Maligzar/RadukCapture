@@ -29,7 +29,10 @@ jobs:
     # 120, not 90: by 2026-12-12 (229 suites) four runs at once took
     # 80-86 minutes, and master's ad141c2 passed every bench test and
     # was cancelled at 90:00 in the UI tour.
-    timeout-minutes: 120
+    # 150, not 120: by 2026-12-25 (287 suites) the bench alone took 96
+    # minutes and a passing run 118, and PR 468 passed every gate and was
+    # cancelled at 120:00 in the retro scenarios, as were two master runs.
+    timeout-minutes: 150
     steps:
       # Full history: PATCH is counted from master's first-parent commits
       # (src/Version.h, CMakeLists.txt). A depth-1 clone would build as
