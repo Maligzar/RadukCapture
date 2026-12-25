@@ -684,6 +684,9 @@ app also loads as reference context for the AI assistant.
 - [docs/BACKLOG.md](docs/BACKLOG.md): the prioritized development backlog,
   the PRD's work ranked into phases with dependencies, hardware gates and
   acceptance criteria.
+- [docs/UI-UX-Spec.md](docs/UI-UX-Spec.md): the UI/UX design specification,
+  the screen layouts and flows for Operator Studio, Planetary Imaging, the NEO
+  Observatory, Deep Sky and the Public Observatory.
 - [RadukCapture-Help.md](RadukCapture-Help.md): operator reference and
   first-night walkthrough.
 - [RadukCapture-Architecture.md](RadukCapture-Architecture.md): how it is

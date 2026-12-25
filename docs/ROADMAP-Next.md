@@ -117,6 +117,15 @@ proposes; this file still queues. It asks the owner three decisions (BD-1 to
 BD-3), among them which of its items become rows in
 [Next, in order](#next-in-order).
 
+**The UI/UX design specification, 2026-12-25.** [`UI-UX-Spec.md`](UI-UX-Spec.md)
+lays out the screens: Operator Studio as one shell with a mode chip, a night
+bar and the panel's tabs under the view layout contract (207.1); the tabs and
+dock of each discipline, with Deep Sky drawn for the reference rig and every
+gated control shown with the hardware it needs; and the Public Observatory's
+eleven audience wall states, its caption table, the presenter strip, the
+guest page and the tour. Like the three before it, it queues nothing. It asks
+the owner nine decisions (UD-1 to UD-9).
+
 ---
 
 ## How this is ranked
