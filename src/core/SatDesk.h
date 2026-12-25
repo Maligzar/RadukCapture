@@ -54,6 +54,7 @@
 #include "../sky/SatPass.h"
 #include "CoreLog.h"
 #include "NetPolicy.h"   // phase 151.0
+#include "DataAge.h"     // phase 223.0
 #include "RigConfig.h"
 
 #pragma comment(lib, "winhttp.lib")
@@ -206,6 +207,11 @@ public:
     // The file elements are read from now: the OMM file if there is one.
     static std::string CurrentElementsPath() {
         return FileAgeHours(ElementsPath()) < 1.0e8 ? ElementsPath() : LegacyElementsPath();
+    }
+    // Phase 223.0: when the elements on disk were fetched. CelesTrak's
+    // elements are good for a few days; past three they are stale.
+    static DataAge ElementsAge() {
+        return { "satellite elements", FileFetchedUnix(CurrentElementsPath()), 72.0 };
     }
     static std::vector<raduk::sky::Tle> ReadElements() {
         const std::string p = CurrentElementsPath();

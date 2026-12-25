@@ -61,6 +61,9 @@
 //  makes it a gate.
 //  `absent S TEXT` fails if such a line has appeared since the last
 //  action, or appears within S seconds.
+//  Phase 223.0: `never TEXT` fails if such a line has appeared at any
+//  time in the run so far, before the first step included: the gate for
+//  "nowhere in the whole night".
 //
 //  Pure: no Windows, so tests/scenario_runner.cpp gates it on a fake
 //  clock. main.cpp performs the actions.
@@ -79,7 +82,7 @@
 namespace raduk::core {
 
 struct ScenarioStep {
-    enum class Kind { Wait, Press, Key, Goto, Tab, Expect, Absent, Shot, Note, Type, ArmPass, Fit };
+    enum class Kind { Wait, Press, Key, Goto, Tab, Expect, Absent, Shot, Note, Type, ArmPass, Fit, Never };
     Kind        kind = Kind::Wait;
     double      sec  = 0.0;
     std::string text;
@@ -149,6 +152,10 @@ public:
                 if (sp2 == std::string::npos || !Number(rest.substr(0, sp2), s.sec) || s.sec <= 0)
                     return bad("expected SECONDS TEXT");
                 s.text = Trim(rest.substr(sp2));
+                if (s.text.empty()) return bad("nothing to match");
+            } else if (word == "never") {
+                s.kind = ScenarioStep::Kind::Never;   // 223.0
+                s.text = Trim(rest);
                 if (s.text.empty()) return bad("nothing to match");
             } else if (word == "arm-pass") {
                 // Phase 127: emulator only, the first pass rises in SECONDS.
@@ -246,6 +253,15 @@ public:
                     }
                     if (now - m_stepT0 < s.sec) return act;
                     Pass("no '" + s.text + "' for " + Fmt(s.sec) + " s");
+                    break;
+                }
+                case ScenarioStep::Kind::Never: {
+                    size_t at;
+                    if (Find(s.text, 0, at, false)) {
+                        Fail("saw what must never appear: " + EventText(at));
+                        break;
+                    }
+                    Pass("no '" + s.text + "' in the whole run");
                     break;
                 }
                 case ScenarioStep::Kind::Note:
@@ -353,6 +369,7 @@ private:
             case ScenarioStep::Kind::Tab:    return "tab " + s.text;
             case ScenarioStep::Kind::Expect: return "expect " + Fmt(s.sec) + " " + s.text;
             case ScenarioStep::Kind::Absent: return "absent " + Fmt(s.sec) + " " + s.text;
+            case ScenarioStep::Kind::Never:  return "never " + s.text;
             case ScenarioStep::Kind::Shot:   return "shot " + s.text;
             case ScenarioStep::Kind::Note:   return "note " + s.text;
             case ScenarioStep::Kind::Type:   return "type " + s.text;

@@ -29,6 +29,7 @@
 
 #include "../net/LaunchFeed.h"
 #include "../sky/Ephemeris.h"
+#include "DataAge.h"   // phase 223.0
 #include "SatDesk.h"   // the shared HTTPS client
 
 #include <atomic>
@@ -81,6 +82,12 @@ public:
         return m_launches;
     }
     bool Have() const { std::lock_guard<std::mutex> lk(m_mutex); return m_okUnix > 0; }
+    // Phase 223.0: when the schedule in hand came; asked every 30 minutes,
+    // so past two hours it is stale.
+    DataAge Age() const {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        return { "launches", (int64_t)m_okUnix, 2.0 };
+    }
 
     std::vector<std::string> TakeMessages() {
         std::lock_guard<std::mutex> lk(m_mutex);
@@ -156,6 +163,13 @@ public:
         if (m_busy.exchange(true)) return;
         if (m_thread.joinable()) m_thread.join();
         m_thread = std::thread([this, jd]() { Fetch(jd); m_busy.store(false); });
+    }
+
+    // Phase 223.0: when the table in hand was fetched; daily, so past a
+    // day and a half it is stale.
+    DataAge Age() const {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        return { "Roadster table", UnixFromJd(m_fetchedJd), 36.0 };
     }
 
     View Where(double jd, const raduk::sky::LunarObserver& site) const {
