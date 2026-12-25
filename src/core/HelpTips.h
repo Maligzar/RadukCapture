@@ -197,6 +197,7 @@ inline constexpr Tip kTips[] = {
     {"sky.sun", "The Sun: shown so you know where it is. Never point the telescope at it without a proper solar filter.", "Read this first — safety"},
     {"status.clock", "Clock: the time now, from the PC's clock, which is the one the app trusts.", "STATUS"},
     {"status.drops", "DROPS: frames lost because the disk or the buffer could not keep up. It should stay at 0 while recording.", "Frames dropping (LOST > 0)"},
+    {"status.eafbattery", "EAF BAT / EAF BT: the EAF's battery charge, as the EAF reports it; BT while it runs on Bluetooth with its cable out. Amber at 25%, red at 10%: plug it in.", "FOCUSER"},
     {"status.flights", "FLIGHTS: live aircraft near the site, asked for directly from this PC (adsb.fi, or a local receiver). Green with the number in the air while the feed answers; red, DOWN, when it does not, and the log says why. OFF when FlightSource=off. Nothing else waits on it.", "Flights overhead"},
     {"status.focuser", "EAF: the focuser's position in steps, and MOVING while it moves.", "FOCUSER"},
     {"status.format", "Format: the frame size and bit depth being captured.", "Getting the field back (capture format)"},

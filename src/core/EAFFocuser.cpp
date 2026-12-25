@@ -7,6 +7,7 @@
 #include "CoreLog.h"
 #include "TelemetryRecords.h"   // phase 196.1: every move, as a row
 #include <chrono>
+#include <cstring>
 #include <thread>
 
 // Manual definitions for ZWO EAF types
@@ -23,6 +24,193 @@
 #endif
 
 namespace raduk::core {
+
+// ── Phase 222: the SDK's half of EafLink.h ─────────────────────────────
+
+static long long LinkNowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+namespace {
+struct SdkLinkPort : IEafLinkPort {
+    bool usb = true;     // false: Bluetooth only (the background try)
+    bool UsbFind(const std::string& serial, int& id) override {
+        if (!usb) return false;
+        const int n = EAFGetNum();
+        for (int i = 0; i < n; ++i) {
+            int cand = 0;
+            if (EAFGetID(i, &cand) != EAF_SUCCESS) continue;
+            if (!serial.empty()) {
+                if (EAFOpen(cand) != EAF_SUCCESS) continue;
+                EAF_SN sn{};
+                const bool ok = EAFGetSerialNumber(cand, &sn) == EAF_SUCCESS;
+                EAFClose(cand);
+                if (!ok || SerialHex(sn.id, (int)sizeof(sn.id)) != serial) continue;
+            }
+            id = cand;
+            return true;
+        }
+        return false;
+    }
+    std::vector<BleSeen> BleScan(int durationMs) override {
+        std::vector<BleSeen> out;
+        BLE_DEVICE_INFO_T devs[16]{};
+        int n = 0;
+        const EAF_ERROR_CODE err = EAFBLEScan(durationMs, devs, 16, &n);
+        if (err != EAF_SUCCESS) {
+            raduk::core::CoreLog("[EAFFocuser] Bluetooth scan: error %d\n", (int)err);
+            return out;
+        }
+        for (int i = 0; i < n && i < 16; ++i) {
+            BleSeen b;
+            b.name.assign(devs[i].name, strnlen(devs[i].name, sizeof(devs[i].name)));
+            b.address.assign(devs[i].address, strnlen(devs[i].address, sizeof(devs[i].address)));
+            b.rssi = devs[i].signalStrength;
+            out.push_back(b);
+        }
+        return out;
+    }
+    // UNVERIFIED(item 183): pairing asked for only when the EAF does not
+    // answer after the connect; the SDK header does not say when it is needed.
+    bool BleConnect(const BleSeen& dev, int& id, std::string& why) override {
+        EAF_ERROR_CODE err = EAFBLEConnect(dev.name.c_str(), dev.address.c_str(), &id);
+        if (err != EAF_SUCCESS) { why = "EAFBLEConnect error " + std::to_string((int)err); return false; }
+        // Answering? If not, it may want pairing (EAFBLEPair), once.
+        EAF_INFO info{};
+        err = EAFGetProperty(id, &info);
+        if (err != EAF_SUCCESS) {
+            const EAF_ERROR_CODE pe = EAFBLEPair(id);
+            raduk::core::CoreLog("[EAFFocuser] Bluetooth: no answer (error %d); pairing: %d\n", (int)err, (int)pe);
+            if (pe == EAF_SUCCESS) err = EAFGetProperty(id, &info);
+        }
+        if (err != EAF_SUCCESS) {
+            EAFBLEDisconnect(id);
+            why = "connected but it did not answer (error " + std::to_string((int)err) + ")";
+            return false;
+        }
+        return true;
+    }
+};
+} // namespace
+
+void EAFFocuser::SetBluetooth(bool on, const std::string& recordPath) {
+    m_bleOn = on;
+    m_blePath = recordPath;
+    m_ble = EafBleRecord::Load(recordPath);
+    raduk::core::CoreLog("[EAFFocuser] Bluetooth when the cable is out: %s%s%s%s\n", on ? "ON" : "OFF",
+                         m_ble.Known() ? " (remembered: \"" : "", m_ble.Known() ? m_ble.name.c_str() : "",
+                         m_ble.Known() ? "\")" : "");
+}
+
+// Only over USB (EAFGetBLEName's own note): kept for when the cable is out.
+void EAFFocuser::RememberBleName(int id) {
+    EAF_BLE_NAME n{};
+    const EAF_ERROR_CODE err = EAFGetBLEName(id, &n);
+    if (err != EAF_SUCCESS) {
+        raduk::core::CoreLog("[EAFFocuser] no Bluetooth name reported (error %d): this EAF may have no Bluetooth\n", (int)err);
+        return;
+    }
+    const std::string name(n.name, strnlen(n.name, sizeof(n.name)));
+    if (name.empty() || name == m_ble.name) return;
+    m_ble.name = name;
+    m_ble.address.clear();
+    if (m_ble.Save(m_blePath))
+        raduk::core::CoreLog("[EAFFocuser] Bluetooth name \"%s\" remembered\n", name.c_str());
+}
+
+void EAFFocuser::CloseLink(int id, EafLinkKind kind) {
+    if (id < 0) return;
+    if (kind == EafLinkKind::Bluetooth) EAFBLEDisconnect(id);
+    else                                EAFClose(id);
+}
+
+void EAFFocuser::StartBleWorker() {
+    if (m_bleWorker.joinable()) m_bleWorker.join();   // the last one has finished
+    {
+        std::lock_guard<std::mutex> lk(m_bleMx);
+        m_bleRunning = true; m_bleDone = false; m_bleWanted = true;
+    }
+    const std::string serial = m_serial;
+    const EafBleRecord rec = m_ble;
+    m_bleWorker = std::thread([this, serial, rec] {
+        SdkLinkPort port;
+        port.usb = false;
+        EafLinkFound f = FindEafLink(port, serial, true, rec);
+        std::lock_guard<std::mutex> lk(m_bleMx);
+        if (!m_bleWanted && f.kind == EafLinkKind::Bluetooth) {   // back on USB meanwhile
+            EAFBLEDisconnect(f.id);
+            f = EafLinkFound{};
+            f.why = "not needed: the cable is back";
+        }
+        m_bleFound = f;
+        m_bleRunning = false;
+        m_bleDone = true;
+    });
+}
+
+void EAFFocuser::JoinBleWorker() {
+    {
+        std::lock_guard<std::mutex> lk(m_bleMx);
+        m_bleWanted = false;
+    }
+    if (m_bleWorker.joinable()) m_bleWorker.join();
+    std::lock_guard<std::mutex> lk(m_bleMx);
+    if (m_bleDone && m_bleFound.kind == EafLinkKind::Bluetooth) EAFBLEDisconnect(m_bleFound.id);
+    m_bleDone = false;
+}
+
+// On Bluetooth, the cable seen twice running: close Bluetooth, open USB.
+bool EAFFocuser::ReturnToUsbIfBack(bool autofocusBusy) {
+    if (!m_isOpen || m_link.load() != EafLinkKind::Bluetooth) return false;
+    const long long now = LinkNowMs();
+    if (!m_usbReturn.CheckDue(now)) return false;
+    SdkLinkPort port;
+    int usbId = -1;
+    const bool present = port.UsbFind(m_serial, usbId);
+    m_usbReturn.Checked(now, present);
+    if (!m_usbReturn.Ready(IsMoving() || m_approach.Pending(), autofocusBusy)) return false;
+
+    std::lock_guard<std::recursive_mutex> cmd(m_cmd);
+    if (IsMoving() || m_approach.Pending()) return false;
+    int before = -1;
+    (void)TryGetPosition(before);
+    EAFBLEDisconnect(m_focuserId);
+    m_isOpen = false;
+    m_focuserId = -1;
+    m_link = EafLinkKind::None;
+    m_usbReturn.Reset();
+    if (!OpenId(usbId, EafLinkKind::Usb)) {
+        raduk::core::CoreLog("[EAFFocuser] the cable is back but USB would not open: re-opening as after an unplug\n");
+        return false;
+    }
+    int at = -1;
+    (void)TryGetPosition(at);
+    raduk::core::CoreLog("[EAFFocuser] back on USB: id=%d, position %d (%d on Bluetooth)\n", usbId, at, before);
+    return true;
+}
+
+int EAFFocuser::BatteryPercent() const {
+    std::lock_guard<std::recursive_mutex> cmd(m_cmd);
+    if (!m_isOpen) return -1;
+    EAF_BATTERY_INFO bi{};
+    if (EAFGetBatteryInfo(m_focuserId, &bi) != EAF_SUCCESS) return -1;
+    return (bi.battery_percentage >= 0 && bi.battery_percentage <= 100) ? bi.battery_percentage : -1;
+}
+
+std::string EAFFocuser::BatteryDetail() const {
+    std::lock_guard<std::recursive_mutex> cmd(m_cmd);
+    if (!m_isOpen) return {};
+    EAF_BATTERY_INFO bi{};
+    const EAF_ERROR_CODE err = EAFGetBatteryInfo(m_focuserId, &bi);
+    if (err != EAF_SUCCESS) return "no battery reading (error " + std::to_string((int)err) + ")";
+    char b[256];
+    std::snprintf(b, sizeof b, "%d%% (as the SDK gives them: voltage %d, charge current %d, discharge current %d, "
+                  "temperature %d, health %d, charge voltage %d, cycles %d)",
+                  bi.battery_percentage, bi.battery_vol, bi.battery_charge_curr, bi.battery_discharge_curr,
+                  bi.battery_temp, bi.battery_health, bi.battery_charge_vol, bi.battery_num_of_cycles);
+    return b;
+}
 
 // ── Lifecycle ──────────────────────────────────────────────────────────
 
@@ -54,12 +242,15 @@ std::string EAFFocuser::SerialOf(int id) {
 
 // Phase 157.0e: the part of opening that a reconnect repeats. Under the
 // command lock, so no move can slip in between the read and the verdict.
-bool EAFFocuser::OpenId(int id) {
+bool EAFFocuser::OpenId(int id, EafLinkKind kind) {
     std::lock_guard<std::recursive_mutex> cmd(m_cmd);
-    EAF_ERROR_CODE err = EAFOpen(id);
-    if (err != EAF_SUCCESS) {
-        raduk::core::CoreLog("[EAFFocuser] Open(%d) failed: %d\n", id, (int)err);
-        return false;
+    EAF_ERROR_CODE err = EAF_SUCCESS;
+    if (kind == EafLinkKind::Usb) {   // a Bluetooth id is already connected
+        err = EAFOpen(id);
+        if (err != EAF_SUCCESS) {
+            raduk::core::CoreLog("[EAFFocuser] Open(%d) failed: %d\n", id, (int)err);
+            return false;
+        }
     }
 
     m_focuserId = id;
@@ -67,7 +258,7 @@ bool EAFFocuser::OpenId(int id) {
     err = EAFGetProperty(id, &m_info);
     if (err != EAF_SUCCESS) {
         raduk::core::CoreLog("[EAFFocuser] GetProperty failed: %d\n", (int)err);
-        EAFClose(id);
+        CloseLink(id, kind);
         m_focuserId = -1;
         return false;
     }
@@ -78,12 +269,28 @@ bool EAFFocuser::OpenId(int id) {
     if (!TryGetPosition(at)) {
         raduk::core::CoreLog("[EAFFocuser] position could not be read on open\n");
         m_isOpen = false;
-        EAFClose(id);
+        CloseLink(id, kind);
         m_focuserId = -1;
         return false;
     }
+    // Phase 222: over Bluetooth, the same EAF (found by the name it gave
+    // over USB); one that reports another serial is not used.
+    std::string sn = SerialOf(id);
+    if (kind == EafLinkKind::Bluetooth) {
+        if (sn.empty()) sn = m_serial;
+        else if (!m_serial.empty() && sn != m_serial) {
+            raduk::core::CoreLog("[EAFFocuser] Bluetooth: an EAF with serial %s answered, not %s: not used\n",
+                                 sn.c_str(), m_serial.c_str());
+            m_isOpen = false;
+            CloseLink(id, kind);
+            m_focuserId = -1;
+            return false;
+        }
+    }
+    m_link = kind;
+    if (kind == EafLinkKind::Usb) RememberBleName(id);
     // Phase 157.0e: the number against the record, before any move.
-    m_serial = SerialOf(id);
+    m_serial = sn;
     const TrustVerdict v = m_trust.OnOpen(m_serial, at, m_info.MaxStep);
     if (!Trusting(v))
         raduk::core::CoreLog("[EAFFocuser] position NOT TRUSTED: %s\n", m_trust.Problem().c_str());
@@ -93,33 +300,76 @@ bool EAFFocuser::OpenId(int id) {
 // Phase 157.0e. After an unplug the old id is dead, as the camera's
 // handle is: close it, look for the same focuser by serial, open that.
 // Nothing here moves the motor.
+// Phase 222: USB first, at once; then Bluetooth, tried in the background
+// (a scan takes seconds) and taken up by the next call after it connects.
 bool EAFFocuser::Reconnect() {
     std::lock_guard<std::recursive_mutex> cmd(m_cmd);
     if (m_isOpen) {
-        EAFClose(m_focuserId);   // the handle may be dead: its error does not matter
+        CloseLink(m_focuserId, m_link.load());   // the handle may be dead: its error does not matter
         m_isOpen = false;
         m_focuserId = -1;
     }
+    m_link = EafLinkKind::None;
     m_approach.Cancel();
     m_ledger.Idle();
-    const int n = EAFGetNum();
-    for (int i = 0; i < n; ++i) {
-        int id = 0;
-        if (EAFGetID(i, &id) != EAF_SUCCESS) continue;
-        if (!m_serial.empty()) {
-            if (EAFOpen(id) != EAF_SUCCESS) continue;
-            const std::string sn = SerialOf(id);
-            EAFClose(id);
-            if (sn != m_serial) continue;
-        }
+    const long long now = LinkNowMs();
+
+    // A Bluetooth try that has finished since the last call.
+    EafLinkFound ble;
+    bool bleDone = false, bleRunning = false;
+    {
+        std::lock_guard<std::mutex> lk(m_bleMx);
+        bleRunning = m_bleRunning;
+        if (m_bleDone) { ble = m_bleFound; bleDone = true; m_bleDone = false; }
+    }
+
+    SdkLinkPort port;
+    int id = -1;
+    if (port.UsbFind(m_serial, id)) {
+        if (bleDone && ble.kind == EafLinkKind::Bluetooth) EAFBLEDisconnect(ble.id);
+        { std::lock_guard<std::mutex> lk(m_bleMx); m_bleWanted = false; }
         const std::string want = m_serial;
-        if (!OpenId(id)) return false;
+        if (!OpenId(id, EafLinkKind::Usb)) return false;
+        m_bleRetry.Reset();
+        m_bleSaidTrying = false;
         raduk::core::CoreLog("[EAFFocuser] Reconnected: id=%d%s%s\n", id,
                              want.empty() ? "" : ", serial ", want.c_str());
         return true;
     }
-    raduk::core::CoreLog("[EAFFocuser] Reconnect: no focuser%s found\n",
-                         m_serial.empty() ? "" : " with that serial");
+
+    if (bleDone) {
+        if (ble.kind == EafLinkKind::Bluetooth && OpenId(ble.id, EafLinkKind::Bluetooth)) {
+            if (ble.dev.name != m_ble.name || ble.dev.address != m_ble.address) {
+                m_ble.name = ble.dev.name;
+                m_ble.address = ble.dev.address;
+                m_ble.Save(m_blePath);
+            }
+            m_bleRetry.Reset();
+            m_usbReturn.Reset();
+            m_bleSaidTrying = false;
+            raduk::core::CoreLog("[EAFFocuser] Reconnected over Bluetooth: \"%s\" %s (signal %d)\n",
+                                 ble.dev.name.c_str(), ble.dev.address.c_str(), ble.dev.rssi);
+            return true;
+        }
+        if (ble.kind == EafLinkKind::Bluetooth) EAFBLEDisconnect(ble.id);
+        m_bleRetry.Failed(now);
+        raduk::core::CoreLog("[EAFFocuser] Bluetooth: %s; next try in %lld s\n",
+                             ble.why.empty() ? "it would not open" : ble.why.c_str(),
+                             m_bleRetry.WaitMs(now) / 1000);
+    }
+
+    if (m_bleOn && !bleRunning && m_bleRetry.Due(now)) {
+        if (!m_bleSaidTrying)
+            raduk::core::CoreLog("[EAFFocuser] not on USB: trying Bluetooth%s%s%s\n",
+                                 m_ble.Known() ? " (\"" : "", m_ble.Known() ? m_ble.name.c_str() : "",
+                                 m_ble.Known() ? "\")" : ", no name remembered yet");
+        m_bleSaidTrying = true;
+        StartBleWorker();
+        return false;
+    }
+    if (!m_bleOn)
+        raduk::core::CoreLog("[EAFFocuser] Reconnect: no focuser%s found\n",
+                             m_serial.empty() ? "" : " with that serial");
     return false;
 }
 
@@ -172,7 +422,8 @@ void EAFFocuser::Close() {
 
     if (m_fwBacklashAtOpen >= 0 && GetBacklash() != m_fwBacklashAtOpen)
         EAFSetBacklash(m_focuserId, m_fwBacklashAtOpen);
-    EAFClose(m_focuserId);
+    CloseLink(m_focuserId, m_link.load());   // phase 222: USB or Bluetooth
+    m_link = EafLinkKind::None;
     raduk::core::CoreLog("[EAFFocuser] Closed: id=%d\n", m_focuserId);
     
     m_focuserId = -1;

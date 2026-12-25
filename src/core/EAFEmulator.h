@@ -22,6 +22,8 @@
 #include "FocusDirection.h"
 #include "CoreLog.h"
 #include "EmuFault.h"   // phase 157.0
+#include "EafLink.h"    // phase 222
+#include <cstdlib>
 
 namespace raduk::core {
 
@@ -65,6 +67,11 @@ public:
         EmuFault drop;
         std::chrono::steady_clock::time_point t0{};
         bool dropped = false;   // its number has been lost (power loss)
+        // Phase 222: RADUK_EMU_EAF_BLE=1, an EAF with Bluetooth and a
+        // battery: unplugged, it keeps power and its number, and answers
+        // over Bluetooth. RADUK_EMU_EAF_BATTERY=N: its charge, percent.
+        bool ble = false;
+        int  batteryPct = -1;
     };
     static Device& Dev() { static Device d; return d; }
     // Seconds since the first open, for the drop fault's clock.
@@ -86,6 +93,12 @@ public:
             FocuserMemory rec;
             dev.position = m_trust.Saved(rec) ? rec.position : kHome;
         }
+        {
+            const char* b = std::getenv("RADUK_EMU_EAF_BLE");
+            dev.ble = b && b[0] == '1';
+            const char* pct = std::getenv("RADUK_EMU_EAF_BATTERY");
+            dev.batteryPct = pct ? (std::max)(0, (std::min)(100, std::atoi(pct))) : (dev.ble ? 80 : -1);
+        }
         // Armed by the first open that sees it, its clock starting there.
         if (!dev.dropArmed && ActiveEmuFault("eaf-drop", dev.drop)) {
             dev.dropArmed = true;
@@ -93,15 +106,24 @@ public:
             dev.t0 = std::chrono::steady_clock::now();
             raduk::core::CoreLog("[EAFEmulator] drop injection armed at t+%.0fs\n", dev.drop.startSec);
         }
-        if (DevUnplugged()) {
+        if (DevUnplugged() && !m_openingBle) {
             raduk::core::CoreLog("[EAFEmulator] Open: no focuser (unplugged)\n");
             return false;
         }
         int start = remembers ? dev.position : kHome;
         if (dev.dropArmed && DevSec() >= dev.drop.startSec && !dev.dropped) {
-            dev.dropped = true;   // it was unplugged: the number is lost
-            dev.position = kDropPosition;
-            start = kDropPosition;
+            dev.dropped = true;
+            if (!dev.ble) {   // it was unplugged: the number is lost
+                dev.position = kDropPosition;
+                start = kDropPosition;
+            }                 // phase 222: on its battery it kept it
+        }
+        m_link = m_openingBle ? EafLinkKind::Bluetooth : EafLinkKind::Usb;
+        if (!m_openingBle && dev.ble && !m_blePath.empty() && m_ble.name != kEmuBleName) {
+            m_ble.name = kEmuBleName;   // as EAFGetBLEName gives it over USB
+            m_ble.address = kEmuBleAddress;
+            if (m_ble.Save(m_blePath))
+                raduk::core::CoreLog("[EAFEmulator] Bluetooth name \"%s\" remembered\n", kEmuBleName);
         }
         m_position = start;
         m_ledger.Good(start);
@@ -173,7 +195,10 @@ public:
         raduk::core::CoreLog("[EAFEmulator] position set back to %d by the owner\n", saved);
         return true;
     }
-    // Close the dead handle, open again; no motion.
+    // Close the dead handle, open again; no motion. Phase 222: USB
+    // first; then, with Bluetooth, a connect that takes a real scan's
+    // time (the wrapper's runs in the background and is taken up by a
+    // later call, as here).
     bool Reconnect() override {
         std::lock_guard<std::recursive_mutex> cmd(m_cmd);
         if (m_isOpen) {
@@ -183,9 +208,54 @@ public:
         }
         m_approach.Cancel();
         m_ledger.Idle();
+        if (!DevUnplugged() || !(m_bleOn && Dev().ble)) {
+            const bool ok = Open(0);
+            if (ok) m_bleStartMs = -1;
+            raduk::core::CoreLog("[EAFEmulator] Reconnect: %s\n", ok ? "open again" : "no focuser");
+            return ok;
+        }
+        const long long now = EmuMs();
+        if (m_bleStartMs < 0) {
+            m_bleStartMs = now;
+            raduk::core::CoreLog("[EAFEmulator] not on USB: trying Bluetooth (\"%s\")\n",
+                                 m_ble.Known() ? m_ble.name.c_str() : kEmuBleName);
+            return false;
+        }
+        if (now - m_bleStartMs < kEmuBleConnectMs) return false;
+        m_openingBle = true;
         const bool ok = Open(0);
-        raduk::core::CoreLog("[EAFEmulator] Reconnect: %s\n", ok ? "open again" : "no focuser");
+        m_openingBle = false;
+        m_bleStartMs = -1;
+        m_usbReturn.Reset();
+        if (ok) raduk::core::CoreLog("[EAFEmulator] Reconnected over Bluetooth: \"%s\" %s\n", kEmuBleName, kEmuBleAddress);
         return ok;
+    }
+
+    // ── Phase 222 (EafLink.h) ──────────────────────────────────
+    void SetBluetooth(bool on, const std::string& recordPath) override {
+        m_bleOn = on;
+        m_blePath = recordPath;
+        m_ble = EafBleRecord::Load(recordPath);
+        raduk::core::CoreLog("[EAFEmulator] Bluetooth when the cable is out: %s\n", on ? "ON" : "OFF");
+    }
+    std::string LinkName() const override { return m_isOpen ? EafLinkName(m_link) : std::string(); }
+    bool ReturnToUsbIfBack(bool autofocusBusy) override {
+        if (!m_isOpen || m_link != EafLinkKind::Bluetooth) return false;
+        const long long now = EmuMs();
+        if (!m_usbReturn.CheckDue(now)) return false;
+        m_usbReturn.Checked(now, !DevUnplugged());
+        if (!m_usbReturn.Ready(IsMoving() || m_approach.Pending(), autofocusBusy)) return false;
+        std::lock_guard<std::recursive_mutex> cmd(m_cmd);
+        if (IsMoving() || m_approach.Pending()) return false;
+        m_link = EafLinkKind::Usb;   // the same device: its number and motor carry on
+        m_usbReturn.Reset();
+        raduk::core::CoreLog("[EAFEmulator] back on USB: position %d\n", m_position.load());
+        return true;
+    }
+    int BatteryPercent() const override { return m_isOpen ? Dev().batteryPct : -1; }
+    std::string BatteryDetail() const override {
+        if (!m_isOpen || Dev().batteryPct < 0) return {};
+        return std::to_string(Dev().batteryPct) + "% (emulated)";
     }
     int SavedPosition() const override { return m_trust.SavedPosition(); }
 
@@ -561,10 +631,25 @@ private:
     mutable PositionTrust m_trust;
     mutable std::atomic<bool> m_handleDead{false};
     double m_openedSec = 0.0;
+    // Phase 222.
+    static constexpr const char* kEmuBleName = "EAF_EMU";
+    static constexpr const char* kEmuBleAddress = "EE:AF:00:00:02:22";
+    static constexpr long long kEmuBleConnectMs = 3500;   // a 3 s scan and the connect
+    static long long EmuMs() {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+    EafLinkKind  m_link = EafLinkKind::None;
+    bool         m_bleOn = false, m_openingBle = false;
+    std::string  m_blePath;
+    EafBleRecord m_ble;
+    long long    m_bleStartMs = -1;
+    EafUsbReturn m_usbReturn;
     bool HandleDead() const {
         if (m_handleDead.load()) return true;
         const Device& d = Dev();
         if (d.dropArmed && m_openedSec < d.drop.startSec && DevSec() >= d.drop.startSec) {   // unplugged since this handle opened
+            if (d.ble) Dev().position = m_position.load();   // phase 222: on its battery, it keeps its number
             m_handleDead.store(true);
             raduk::core::CoreLog("[EAFEmulator] the focuser was unplugged (injected)\n");
             return true;

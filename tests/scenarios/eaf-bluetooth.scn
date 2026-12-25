@@ -1,0 +1,26 @@
+# Phase 222 (2026-12-24): the EAF on Bluetooth while its cable is out,
+# and its battery on screen. The emulated EAF has Bluetooth and a battery
+# at 22% (RADUK_EMU_EAF_BLE, RADUK_EMU_EAF_BATTERY): the low-battery notice
+# comes at once. Its cable comes out 20 s after it opens and is back 25 s
+# later (eaf-drop): the app's own recovery finds it over Bluetooth at the
+# same number, the status bar says EAF BT 22%, and when the cable is back
+# it goes to USB by itself. Nothing here proves the real EAF's radio:
+# clear-night item 183.
+name    EAF Bluetooth: the cable out and back, and the battery
+timeout 180
+
+env     RADUK_EMU_EAF_BLE=1
+env     RADUK_EMU_EAF_BATTERY=22
+env     RADUK_EMU_FAULT=eaf-drop@20+25
+
+expect 30  [SCENARIO] EAF Bluetooth
+expect 10  [FOCUS] battery 22%
+expect 10  Focuser battery 22%: plug the EAF in soon
+expect 40  [FOCUS] the focuser stopped answering
+expect 30  [FOCUS] reconnected over Bluetooth
+tab    FOCUS
+wait   2
+shot   bluetooth
+expect 60  [FOCUS] back on USB
+wait   2
+shot   usb

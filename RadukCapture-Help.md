@@ -3720,6 +3720,49 @@ outward only. A key pressed while the focuser is still moving adds to where it w
 going (3.3.61). Typing in a text box never moves the focuser. Change them in the profile
 editor for a target that wants finer control.
 
+### The EAF on Bluetooth, and its battery (phase 222.0)
+
+An EAF with Bluetooth and a battery keeps working when its USB cable comes
+out, and the app keeps using it:
+
+- **The cable comes out.** As before, the app notices within about 2 s
+  that the focuser stopped answering and looks for it on USB. When it isn't
+  there, it looks over Bluetooth by the EAF's Bluetooth name, which it read
+  over USB and keeps in `data\eaf_bluetooth.ini`. The scan and connection
+  take a few seconds and run in the background, so the app doesn't freeze.
+  The bar says **Focuser on Bluetooth at** the position and the battery.
+  Moves, autofocus and GO TO work as on USB.
+- **The cable goes back in.** Every 5 s the app looks for the same EAF on
+  USB (by serial). Once it has seen it twice running, it switches back,
+  never while the focuser is moving or autofocus is running, and the bar
+  says **Focuser back on USB**.
+- **Nothing moves during either switch.** The EAF keeps its own step count.
+  The app checks that number against the saved one on every switch, as on
+  any reconnect. If they disagree, absolute moves are refused until you
+  answer, as after an unplug.
+- **If Bluetooth can't be found** (out of range, switched off, or this EAF
+  has none), the log says why. The app tries again after 10 s, 20 s and
+  40 s, then once a minute, while still looking on USB every 3 s.
+
+The first time, the EAF has to open on USB once, so the app can learn its
+Bluetooth name. If an EAF has never been seen on USB, the app connects to
+it over Bluetooth only when it is the only EAF in range. If the app starts
+with the cable out and a name already saved, it looks for the EAF over
+Bluetooth straight away.
+
+**The battery.** The battery charge is shown as the EAF reports it: on the
+FOCUS tab after the focuser's state ("AT REST · battery 78%", or "on
+Bluetooth, battery 22%"), and on the status bar as **EAF BAT 78%** (**EAF BT**
+while on Bluetooth), amber at 25% and red at 10%. A notice says **plug the EAF
+in soon** at 25% and **plug the EAF's cable in now** at 10%, each once; a
+charge back above 30% (or 15%) lets it say so again. The charge is read once a
+minute, because each read over Bluetooth is a round trip. Every battery figure
+the EAF gives (voltage, currents, temperature, health, cycles) goes to the
+log as `[FOCUS] battery ...`, in the SDK's own units, which ZWO's header
+doesn't name. With no reading there is no figure: nothing is estimated.
+
+Turn it off with `rig.ini` `[Rig] EafBluetooth=0` (USB only, as before).
+
 ---
 
 ## Advice from the AI (`W`)
@@ -4256,6 +4299,8 @@ hardware build and are listed here so a test result can be reproduced.
 | `RADUK_EMU_PEAK_DN` | 0 | Exposes the simulated disc to this peak level. 0 keeps the plain gain/exposure behaviour; ~200 gives a realistically exposed frame with headroom, which is what anything measuring a noise floor needs |
 | `RADUK_EMU_TARGET` | *active profile* | Which planet to render. Normally the emulator renders whatever profile is selected and follows every later switch; this pins one for bench work |
 | `RADUK_EMU_REMOVE_AFTER_S` | off | Simulates the camera being unplugged after N seconds |
+| `RADUK_EMU_EAF_BLE` | off | `1`: the emulated EAF has Bluetooth and a battery. Unplugged by `eaf-drop`, it keeps power and its number, answers over Bluetooth after 3.5 s, and goes back to USB when the drop ends (phase 222.0) |
+| `RADUK_EMU_EAF_BATTERY` | 80 with Bluetooth | The emulated EAF's battery, percent (phase 222.0) |
 | `RADUK_EMU_DEW` | present | `absent`: no Smart DewHeater stand-in, to see the DEW tab looking for one. Otherwise a stand-in 2x with a dew ring on heater 1 and a camera strap on heater 2, each with its thermistor |
 
 The emulated camera reports the real 3840x2160 sensor but will only **stream
@@ -4926,6 +4971,7 @@ are drawn rather than made of controls.
 - `status.mount` **Mount**: where the mount says it points, and whether it is tracking. More: TELESCOPE
 - `status.flights` **FLIGHTS**: live aircraft near the site, asked for directly from this PC (adsb.fi, or a local receiver). Green with the number in the air while the feed answers; red, **DOWN**, when it does not, and the log says why. **OFF** when `FlightSource=off`. Nothing else waits on it. More: Flights overhead
 - `status.focuser` **EAF**: the focuser's position in steps, and MOVING while it moves. More: FOCUSER
+- `status.eafbattery` **EAF BAT / EAF BT**: the EAF's battery charge, as the EAF reports it; BT while it runs on Bluetooth with its cable out. Amber at 25%, red at 10%: plug it in. More: FOCUSER
 - `status.temps` **CAM / FOC**: the camera sensor's temperature, and the focuser's. More: STATUS
 - `status.clock` **Clock**: the time now, from the PC's clock, which is the one the app trusts. More: STATUS
 - `status.profile` **Profile**: the target profile in use. More: Profiles
@@ -5314,6 +5360,7 @@ written as found.
 | `CaptureFormat` | `ser` or `fits`, as the toolbar's selector leaves it. |
 | `FocuserBacklashSteps` | The focuser's backlash in steps. `-1` (the default) uses the EAF's own figure, else 200. Set it once several autofocus runs' `Backlash measured` lines agree. |
 | `FocuserOneSidedMoves` | `1` (default): every focuser move ends travelling one way by at least the backlash. `0` off. |
+| `EafBluetooth` | Phase 222.0: `1` (default): when the EAF's USB cable is out, carry on over its Bluetooth and go back to USB when the cable is in. `0`: USB only. |
 | `SeeingMode` | How seeing in arcseconds is measured (phase 188): `planet` (default) from the target's own image motion, nothing on the telescope, rough on a disc; `dimm` from a printed mask with two holes that splits a star, so the mount's shake cancels. |
 | `DimmHoleMm` / `DimmSeparationMm` | The DIMM mask's hole diameter and the spacing of the two holes' centres, in mm (for example 50 and 140 on a 203 mm aperture). `0` until set; DIMM mode says so. |
 | `RetroSeconds` | Retro-record (phase 186): how many seconds of every frame to keep in RAM, so `Ctrl+Shift+K` can save what already happened. `0` (default) is off; up to 3600. |

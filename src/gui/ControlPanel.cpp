@@ -12,6 +12,7 @@
 #include "gui/PanelScroll.h"
 #include "core/TrackingConfirm.h"
 #include "core/TempText.h"
+#include "core/EafLink.h"   // phase 222
 #include "../core/ExposureScale.h"
 #include "../core/CameraEntry.h"
 #include "Theme.h"
@@ -1566,8 +1567,9 @@ void ControlPanel::UpdateReadouts() {
         // box that looked like the position and was GO TO's target let GO TO
         // send a number nobody had typed. The state line says what it does.
         if (m_lblFocusState)
-            SetWindowTextW(m_lblFocusState, raduk::core::FocusStateLine(
-                true, m_focuser->PositionTrusted(), m_focuser->IsMoving()).c_str());
+            SetWindowTextW(m_lblFocusState, (raduk::core::FocusStateLine(
+                true, m_focuser->PositionTrusted(), m_focuser->IsMoving()) +
+                raduk::core::EafLinkSuffix(m_focLink, m_focBattery)).c_str());   // phase 222
         SetWindowTextW(m_lblFocusTemp, raduk::core::Temp(m_focuser->GetTemperature()).c_str());   // 2026-12-15: the unit in Settings
     }
     // Mount — NexStar returns from cache (instant)

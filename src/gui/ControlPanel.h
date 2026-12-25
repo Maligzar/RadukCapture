@@ -238,6 +238,9 @@ public:
     // Phase 157.0e: GO TO refused because the position is in doubt asks the
     // owner (returns whether it is trusted afterwards).
     void SetFocuserTrustPrompt(std::function<bool()> cb) { m_trustPrompt = std::move(cb); }
+    // Phase 222: the EAF's link and battery, from the app's once-a-minute
+    // reading (a Bluetooth round trip is too slow for every readout).
+    void SetFocuserLink(const std::string& link, int batteryPct) { m_focLink = link; m_focBattery = batteryPct; }
     // Mount controller button — clicked to show/reposition the floating panel
     void SetMountCtrlCallback(std::function<void()> cb) { m_onMountCtrl = cb; }
     // Phase 67: "cables dressed" zeroes the cord-wrap total. It is the
@@ -949,6 +952,8 @@ private:
     HWND m_btnFocusStop = nullptr;
     HWND m_lblFocusState = nullptr, m_lblFocusLast = nullptr;   // 2026-11-24
     void SetFocusLast(const std::wstring& t) { if (m_lblFocusLast) SetWindowTextW(m_lblFocusLast, t.c_str()); }
+    std::string m_focLink;
+    int         m_focBattery = -1;
     HWND m_btnFocusIn5000 = nullptr, m_btnFocusIn1000 = nullptr;
     HWND m_btnFocusOut1000 = nullptr, m_btnFocusOut5000 = nullptr;
     HWND m_btnFocusIn100 = nullptr, m_btnFocusIn10 = nullptr;
