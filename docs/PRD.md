@@ -211,7 +211,7 @@ checked against the eye.
 | PL-3 | Autofocus that is safe, calibrated, repeatable across sessions, stated with an error bar, and kept through the night | P0 | Partial (145, 161, 167, 198, 158) | EAF |
 | PL-4 | Exposure and gain set from the planet and the night, with a derotation-aware capture length (R11) | P0 | Exists (108, 140, 198) | — |
 | PL-5 | Seeing measured in arcseconds and plotted live; capture that waits through bad seeing and keeps the good (R14, R15) | P0 | Exists (114, 182, 186, 188) | UC (detail floor about 0.8") |
-| PL-6 | Target profile on selection: size, altitude, central meridian, Red Spot, moons and shadow events, all on one panel (R10) | P1 | Partial (92, 137, 215) | — |
+| PL-6 | Target profile on selection: size, altitude, central meridian, Red Spot, moons and shadow events, all on one panel (R10) | P1 | Exists (92, 137, 221.0; not yet checked on the sky) | — |
 | PL-7 | Atmospheric dispersion guidance and RGB alignment (R12) | P1 | Exists (35, 168) | — |
 | PL-8 | In-app stacking that matches AutoStakkert on the owner's recordings, then multi-point alignment, deconvolution and speed (R16, D11) | P1 | Partial (183.0 done; 183.4 to 183.6 later) | — |
 | PL-9 | Raw frame, live stack and final image side by side (R18) | P2 | New (RC3) | — |

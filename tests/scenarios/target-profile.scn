@@ -1,0 +1,24 @@
+# Phase 221.0 (2026-12-24), by screenshot: the object panel (Shift+I)
+# shows the target's profile under its figures -- AZIMUTH beside ALTITUDE
+# NOW, WHERE in words, and for Jupiter the central meridians, the Red Spot
+# and the moons; for Mars how much of the disc is lit. The rows' wording is
+# proved by tests/target_profile.cpp; this is the layout, that the rows fit
+# the panel and none runs past its edge.
+
+name    Target profile: the object panel's rows
+timeout 300
+
+expect 30  [SCENARIO] Target profile
+wait   3
+goto   Jupiter
+expect 120 Slew to 'Jupiter' complete
+key    SHIFT+I
+expect 5   [OBJECT] panel on
+wait   3
+shot   jupiter
+goto   Mars
+expect 120 Slew to 'Mars' complete
+wait   3
+shot   mars
+key    SHIFT+I
+expect 5   [OBJECT] panel off

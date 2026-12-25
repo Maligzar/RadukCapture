@@ -10890,6 +10890,27 @@ static int RunApp(bool useEmulator) {
             out += "  (moon events not fetched yet: they come from JPL Horizons when online)\n";
         return out;
     };
+    // Phase 221 (core/TargetProfile.h): the object panel's profile rows.
+    auto targetProfile = [&](const std::string& target, const raduk::core::SkyQuality& sky) {
+        raduk::core::ProfileInput pin;
+        pin.target = target;
+        pin.jd = raduk::sky::PreciseJdNow();
+        pin.haveSky = sky.valid;
+        pin.altDeg = sky.altitudeDeg; pin.azDeg = sky.azimuthDeg;
+        pin.climbDegPerMin = sky.trendDegPerMin;
+        if (_stricmp(target.c_str(), "Jupiter") == 0) {
+            pin.grs = grsModel();
+            pin.events = jupiterDesk.Events(pin.jd - 0.5, pin.jd + 0.5);
+            pin.eventsCoverToJd = jupiterDesk.CoverToJd();
+            const auto site = raduk::gui::GoToPanel::SiteObserver();
+            if (site.set)
+                pin.up = [site](double t) {
+                    const auto s = raduk::core::PhemuDesk::SkyAtSite(t, site);
+                    return s.ok && s.jupiterAltDeg > 15.0 && s.sunAltDeg < -6.0;
+                };
+        }
+        return raduk::core::TargetProfileRows(pin);
+    };
     jupiterDiscNow = [&]() {
         return raduk::sky::jupiter::DiscLine(jupiterDisc(raduk::sky::PreciseJdNow()));
     };
@@ -17936,7 +17957,9 @@ static int RunApp(bool useEmulator) {
 
                     oc.haveAltitude = sd.sky.valid;
                     oc.altitudeDeg  = sd.sky.altitudeDeg;
+                    oc.azimuthDeg   = sd.sky.azimuthDeg;   // phase 221
                     oc.airmass      = sd.sky.airmass;
+                    oc.profile      = targetProfile(oc.target, sd.sky);   // phase 221
                     oc.plateScaleArcsecPx =
                         raduk::core::RigConfig::Get().plateScaleArcsecPx;
                     oc.roiWidth  = roiWidth;

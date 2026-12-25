@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-92 constants across 63 checklist items.
+93 constants across 64 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -414,3 +414,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `#include <algorithm>` |  | `src/core/RecChecklist.h` | the list agrees with what the operator sees before real runs, and its one notice is worth reading |
+
+## Item 182: The object panel's profile matches the sky
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `inline std::vector<ProfileRow> TargetProfileRows(const ProfileInput& in) {` |  | `src/core/TargetProfile.h` | the rows checked against the sky and the preview on a |
