@@ -37,7 +37,10 @@ A rewrite of 9,000 lines of working, field-used wiring is the riskiest change th
   - `src/app/UiSink.h` holds `IUiSink`, plus a null sink and a recording sink. `main.cpp`'s sink sends the core's lines to the log; status and toasts are hooked as controllers start to use them.
 - **The first behaviour moved.** Autofocus's two feeds, the fine pass's edge score and the coarse sweep's 1000/HFD, now live in `src/app/AutofocusFeed.h`. It is pure and tested by `tests/app_feed.cpp`, and runs on the core's clock.
 - **`tests/app_headless.cpp`.** It builds the same `AppCore` on the emulators and runs in groups (`connect`, `focus`, `record`, or `all`), so a change runs its own group. **Real time, not a fake clock, for now:** the emulators, `AutofocusRoutine`, `CaptureManager` and `CentroidTracker` sleep and read `steady_clock` on their own threads. The clock reaches each one as its controller is extracted, and the harness gets faster with it. GoTo and lock join at 153.5.
-- **CI cannot run the scenarios (tried 2026-11-13/14).** On GitHub's Windows runner the emulator exe hung for 150 s before it made its scenario sandbox or wrote a line of log: early start-up (DPI awareness, the bundled fonts, or scenario set-up) stalls without an interactive desktop. The step was removed. The before-and-after scenario gate for each extraction runs on the imaging PC (`tests\run-scenarios.ps1`), and `app_headless` is CI's check.
+- **CI cannot run the scenarios (tried 2026-11-13/14).** *(Superseded: CI
+  has since run scenarios as gates, five of them by 2026-12-25 (mutual
+  event, collimate, view layout, seeing, point solve) and two more that do
+  not gate; see `.github/workflows`. Noted in phase 224.0.)* On GitHub's Windows runner the emulator exe hung for 150 s before it made its scenario sandbox or wrote a line of log: early start-up (DPI awareness, the bundled fonts, or scenario set-up) stalls without an interactive desktop. The step was removed. The before-and-after scenario gate for each extraction runs on the imaging PC (`tests\run-scenarios.ps1`), and `app_headless` is CI's check.
 
 ## 153.1, as built (2026-11-14)
 - **`src/app/AutofocusController.h`** holds what main.cpp did round `AutofocusRoutine`:
