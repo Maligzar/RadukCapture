@@ -96,6 +96,31 @@ struct GrsModel {
     // minutes and the owner should set a new figure.
     double AgeDays(double jd) const { return jd - epochJd; }
     static constexpr double kStaleDays = 60.0;
+
+    // Phase 225: when the figure comes from the measurement database
+    // (sky/GrsData.h), where from, how many measurements, and how far
+    // out it has been: the 68% error of the longitude by days past the
+    // epoch, from backtesting the fit on the database's own past.
+    // Empty for an owner's rig.ini figure, whose error is not known.
+    std::string source;                            // "" for rig.ini
+    int measurements = 0;
+    std::vector<std::pair<double, double>> err68;  // (days ahead, degrees), rising days
+    double Sigma68Deg(double jd) const {
+        if (err68.empty()) return 0.0;
+        const double a = (std::max)(0.0, AgeDays(jd));
+        if (a <= err68.front().first) return err68.front().second;
+        for (size_t i = 1; i < err68.size(); ++i)
+            if (a <= err68[i].first) {
+                const auto& p = err68[i - 1]; const auto& q = err68[i];
+                return p.second + (q.second - p.second) * (a - p.first) / (q.first - p.first);
+            }
+        if (err68.size() < 2) return err68.back().second;
+        const auto& p = err68[err68.size() - 2]; const auto& q = err68.back();
+        const double slope = (std::max)(0.0, (q.second - p.second) / (q.first - p.first));
+        return q.second + slope * (a - q.first);   // past the backtest, grown at its last rate
+    }
+    // The same in minutes of transit time: 595.677 minutes a rotation.
+    double Sigma68Min(double jd) const { return Sigma68Deg(jd) * 595.677 / 360.0; }
 };
 
 // "YYYY-MM-DD" to the JD of its 0h UT; 0 if it does not read.

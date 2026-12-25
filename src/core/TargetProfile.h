@@ -21,17 +21,19 @@
 //                  (the panel adds an AZIMUTH card beside ALTITUDE NOW)
 //   LIT            the phase, for Mercury, Venus and Mars
 //   CENTRAL MERIDIAN   Jupiter's Systems I, II and III
-//   RED SPOT       on the disc now, or its next meridian time (and an
-//                  amber note when rig.ini's longitude is stale)
+//   RED SPOT       on the disc now, or its next meridian time with its
+//                  +- (phase 225), where the longitude comes from, and an
+//                  amber note when it is over 60 days old
 //   ON THE DISC    the moons and shadows crossing now
 //   NEXT           the next moon or shadow events
 //   FETCHED        how old those events are (phase 223.0, core/DataAge.h)
 //
-//  Phase 215.0 (planned) extends the Red Spot row with its own events
-//  (into view, well placed, out of view) and the main view's dock line;
-//  this row is the transit time 137's model already gives.
+//  Phase 225: the Red Spot's longitude comes from a database of published
+//  measurements (sky/GrsData.h) when there is one, and the transit time is
+//  sky::jupiter::NextGrs, the same call the main view's dock line makes.
 // ============================================================
 
+#include "../sky/GrsData.h"
 #include "../sky/JupiterPlan.h"
 #include "DataAge.h"
 #include "../sky/SkyObject.h"
@@ -135,31 +137,34 @@ inline std::vector<ProfileRow> TargetProfileRows(const ProfileInput& in) {
 
     // RED SPOT: on the disc's middle now, else the next transit the site
     // sees (or the next at all, said so, when none is seen within a day).
+    // Phase 225: from J::NextGrs, the one the main view's dock line reads.
     {
-        const J::DiscState d = J::OnDisc(in.jd, in.grs, {});
+        const J::GrsOutlook o = J::NextGrs(in.grs, in.jd, in.up);
         std::string t;
-        if (d.grsNear) {
+        if (o.nearNow) {
+            J::DiscState d; d.grsMin = o.minFromMeridian; d.grsNear = true;
             t = J::DiscLine(d);   // "Red Spot 12 min past the meridian"
             if (t.rfind("Red Spot ", 0) == 0) t = t.substr(9);
-        } else {
-            double next = 0.0, any = 0.0;
-            for (double x : J::GrsTransits(in.grs, in.jd, in.jd + 1.0)) {
-                if (any == 0.0) any = x;
-                if (!in.up || in.up(x)) { next = x; break; }
-            }
-            if (next > 0.0)
-                t = "next on the meridian " + J::HhMm(next) + " UTC, " + InHowLong(in.jd, next);
-            else if (any > 0.0)
-                t = "next on the meridian " + J::HhMm(any) + " UTC, with Jupiter not up here; none seen in the next day";
+        } else if (o.transitJd > 0.0 && o.seen) {
+            t = "next on the meridian " + J::HhMm(o.transitJd) + " UTC, " + InHowLong(in.jd, o.transitJd);
+        } else if (o.transitJd > 0.0) {
+            t = "next on the meridian " + J::HhMm(o.transitJd) + " UTC, with Jupiter not up here; none seen in the next day";
         }
         if (!t.empty()) {
+            const std::string pm = J::PlusMinus(o.sigmaMin);
+            if (!pm.empty() && !o.nearNow) {   // "03:12 UTC +-5 min, in 2 h"
+                const size_t at = t.find(" UTC");
+                if (at != std::string::npos) t.insert(at + 4, " " + pm);
+            }
             std::snprintf(b, sizeof(b), " (System II %.0f\xC2\xB0)", in.grs.LongitudeAt(in.jd));
             rows.push_back({ "RED SPOT", t + b });
         }
-        if (in.grs.AgeDays(in.jd) > J::GrsModel::kStaleDays) {
-            std::snprintf(b, sizeof(b), "its longitude is %.0f days old: times may be minutes out", in.grs.AgeDays(in.jd));
+        if (o.stale) {
+            std::snprintf(b, sizeof(b), "its longitude is %.0f days old: times may be minutes out", o.ageDays);
             rows.push_back({ t.empty() ? "RED SPOT" : "", b, true });   // under the transit row, no second label
         }
+        // Where the longitude comes from: the database, or the owner's figure.
+        rows.push_back({ "", "from " + raduk::sky::grs::SourceLine(in.grs) });
     }
 
     // ON THE DISC and NEXT: only from fetched events.

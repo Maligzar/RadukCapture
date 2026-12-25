@@ -136,6 +136,8 @@
 #include "core/PhemuDesk.h"       // phase 141.0: Galilean mutual events
 #include "core/JupiterDesk.h"     // phase 137: moon and shadow transits, the Red Spot
 #include "sky/JupiterPlan.h"      // phase 144: what is on the disc, for Autorun and the assistant
+#include "core/GrsDesk.h"          // phase 225: the Red Spot measurement database (JUPOS)
+#include "sky/JupiterTimeline.h"  // phase 225: the Red Spot, the moons and the mutual events in one list
 #include "core/AfReadiness.h"     // phase 139.3
 #include "core/BusyGlow.h"        // red edge glow while autofocus runs
 #include "core/PhemuSheet.h"      // phase 141.1: IMCCE's observation sheet
@@ -10885,7 +10887,14 @@ static int RunApp(bool useEmulator) {
     raduk::core::JupiterDesk jupiterDesk;
     jupiterDesk.Load();
     jupiterDesk.Refresh(false);
+    // Phase 225: the Red Spot's longitude from the measurement database
+    // (JUPOS's archive, kept on this PC, and the owner's own WinJUPOS
+    // files), fitted with its +-; rig.ini's figure until there is a fit.
+    raduk::core::GrsDesk grsDesk;
+    if (!g_scenarioDir.empty()) grsDesk.SetNoFetch("a scenario sandbox does not fetch JUPOS's archive");
+    grsDesk.Load();
     auto grsModel = [&]() {
+        if (grsDesk.Have()) return grsDesk.Model();
         const auto& rig = RigConfig::Get();
         raduk::sky::jupiter::GrsModel g;
         g.lonSysII = rig.grsLonSys2;
@@ -10914,7 +10923,11 @@ static int RunApp(bool useEmulator) {
                 const auto sky = raduk::core::PhemuDesk::SkyAtSite(t, site);
                 return sky.ok && sky.jupiterAltDeg > 15.0 && sky.sunAltDeg < -6.0;
             };
-        const auto lines = TonightLines(jd, 8.0, grsModel(), jupiterDesk.Events(jd - 0.5, jd + 0.5), up);
+        // Phase 225: the Red Spot, the moons and the mutual events, one list.
+        std::vector<std::string> lines;
+        for (const auto& i : Timeline(jd, jd + 8.0 / 24.0, grsModel(), jupiterDesk.Events(jd - 0.5, jd + 0.5),
+                                      phemuDesk.Picks(jd, jd + 8.0 / 24.0, site), up))
+            lines.push_back(TimelineLine(i));
         if (!onJupiter && lines.empty()) return {};
         std::string out = "  Now: ";
         if (up && !up(jd)) {
@@ -10968,22 +10981,25 @@ static int RunApp(bool useEmulator) {
         const Meridians m = CentralMeridians(now);
         Log("[JUPITER] Central meridian now: System I %.1f, II %.1f, III %.1f\n", m.sysI, m.sysII, m.sysIII);
         const GrsModel g = grsModel();
+        // Phase 225: where the longitude comes from, and how old it is.
+        grsDesk.Refresh(false);   // at most weekly; offline, a no-op
+        Log("[JUPITER] Red Spot longitude from %s: System II %.1f now, drift %+.2f deg a month\n",
+            raduk::sky::grs::SourceLine(g).c_str(), g.LongitudeAt(now), g.driftDegPerMonth);
+        if (!grsDesk.Have())
+            Log("[JUPITER] no Red Spot fit from the measurement database yet (%s); using rig.ini's figure\n",
+                grsDesk.Why().c_str());
         if (g.AgeDays(now) > GrsModel::kStaleDays)
-            Log("[JUPITER] Red Spot longitude (GrsLonSys2=%.1f on %s) is %.0f days old: transit times may be "
-                "minutes out; set a recent ALPO, BAA or JUPOS figure in rig.ini\n",
-                g.lonSysII, RigConfig::Get().grsEpoch.c_str(), g.AgeDays(now));
+            Log("[JUPITER] Red Spot longitude is %.0f days old: transit times may be %s out\n", g.AgeDays(now),
+                g.err68.empty() ? "minutes" : PlusMinus(g.Sigma68Min(now)).c_str());
+        // Phase 225: one list in time order -- the Red Spot's passes, the
+        // moons' events and the mutual events -- with what overlaps named.
+        Log("[JUPITER] The next 2 days%s, Red Spot, moons and mutual events together:\n",
+            site.set ? " while Jupiter is up in a dark sky here" : " (no site set, so visibility is not judged)");
         int shown = 0;
-        for (double t : GrsTransits(g, now, now + 2.0)) {
-            if (!up(t)) continue;
-            Log("[JUPITER]   Red Spot on the meridian %s UTC (%s, System II %.0f)\n",
-                raduk::sky::phemu::IsoFromJd(t, 0).substr(5, 11).c_str(), site.set ? "Jupiter up" : "site not set",
-                g.LongitudeAt(t));
-            ++shown;
-        }
-        for (const auto& e : jupiterDesk.Events(now, now + 2.0)) {
-            if (!up(e.startJd) && !up(e.endJd)) continue;
-            Log("[JUPITER]   %s %s\n", raduk::sky::phemu::IsoFromJd(e.startJd, 0).substr(5, 5).c_str(),
-                EventLine(e).c_str());
+        for (const auto& i : Timeline(now, now + 2.0, g, jupiterDesk.Events(now, now + 2.0),
+                                      phemuDesk.Picks(now, now + 2.0, site), up)) {
+            Log("[JUPITER]   %s %s\n", raduk::sky::phemu::IsoFromJd(i.jd, 0).substr(5, 5).c_str(),
+                TimelineLine(i).c_str());
             ++shown;
         }
         if (raduk::core::AgeKnown(jupiterDesk.Age()))   // 223.0
@@ -11010,7 +11026,7 @@ static int RunApp(bool useEmulator) {
             ? L"; " + raduk::core::ToWide(raduk::core::AgeLine(jAge, nowAge, netOffline())) : L"";
         if (jup > 0)
             notifBar.NotifyInfo(L"Jupiter: " + std::to_wstring(jup) +
-                                L" Red Spot and moon events in the next 2 days (listed in the log)" + jAgeText);
+                                L" Red Spot, moon and mutual events in the next 2 days, together in the log" + jAgeText);
         if (phemuDesk.Count() == 0) {
             if (!phemuDesk.Busy() && netOffline())   // 223.0: offline is a state, not a fault
                 notifBar.NotifyInfo(L"Mutual events: none fetched yet (offline). IMCCE's predictions come when online");
@@ -14552,6 +14568,7 @@ static int RunApp(bool useEmulator) {
         // before an event's recording window opens.
         for (const auto& m : phemuDesk.TakeMessages()) Log("%s\n", m.c_str());
         for (const auto& m : jupiterDesk.TakeMessages()) Log("%s\n", m.c_str());
+        for (const auto& m : grsDesk.TakeMessages()) Log("%s\n", m.c_str());   // phase 225
         if (std::chrono::steady_clock::now() - lastPhemuTick > std::chrono::seconds(60)) {
             lastPhemuTick = std::chrono::steady_clock::now();
             phemuDesk.Refresh(false);   // a no-op until the cache is a month old
@@ -14600,6 +14617,31 @@ static int RunApp(bool useEmulator) {
             skyMap2.SetNeoSummary(neoDesk.Fetched(), (float)RigConfig::Get().neoMagLimit);
             skyMap.SetNeos(marks);
             skyMap2.SetNeos(marks);
+        }
+        // Phase 225: on Jupiter, the main view's dock says when the Red Spot
+        // is next on the meridian: the same NextGrs the object panel's RED
+        // SPOT row reads (TargetProfileRows), every 10 s so the countdown
+        // keeps to the minute. Amber when the longitude is over 60 days old.
+        {
+            static auto grsDockAt = std::chrono::steady_clock::time_point{};
+            if (std::chrono::steady_clock::now() - grsDockAt > std::chrono::seconds(10)) {
+                grsDockAt = std::chrono::steady_clock::now();
+                if (_stricmp(targetNow().c_str(), "Jupiter") == 0) {
+                    grsDesk.Refresh(false);   // at most weekly; offline, a no-op
+                    const double jd = raduk::sky::PreciseJdNow();
+                    const auto site = raduk::gui::GoToPanel::SiteObserver();
+                    std::function<bool(double)> up;
+                    if (site.set)
+                        up = [site](double t) {
+                            const auto s = raduk::core::PhemuDesk::SkyAtSite(t, site);
+                            return s.ok && s.jupiterAltDeg > 15.0 && s.sunAltDeg < -6.0;
+                        };
+                    const auto o = raduk::sky::jupiter::NextGrs(grsModel(), jd, up);
+                    preview.SetGrsText(raduk::core::ToWide(raduk::sky::jupiter::GrsDockLine(o, jd)).c_str(), o.stale);
+                } else {
+                    preview.SetGrsText(L"", false);
+                }
+            }
         }
         // Phase 130: satellites every second, only while a map is open.
         if ((skyMap.IsVisible() || skyMap2.IsVisible())
@@ -18830,6 +18872,12 @@ static int SetUpScenario(const wchar_t* scriptPathW, raduk::core::ScenarioRunner
     fs::copy_file(fs::path(exeDir) / "workspace.ini", box / "workspace.ini", ec);
     // Phase 127: the satellite elements, so passes need no download.
     fs::copy_file(fs::path(realRoot) / "satellites.tle", box / "satellites.tle", ec);
+    // Phase 225: the Red Spot table, where there is one; a sandbox never
+    // fetches JUPOS's 37 MB archive (GrsDesk::SetNoFetch), so a CI run,
+    // with no table, uses rig.ini's figure.
+    fs::create_directories(box / "data" / "grs", ec);
+    fs::copy_file(fs::path(realRoot) / "data" / "grs" / "grs_measurements.csv",
+                  box / "data" / "grs" / "grs_measurements.csv", ec);
     const std::string ini = (box / "rig.ini").string();
     for (const auto& kv : sc.Rig())
         WritePrivateProfileStringA("Rig", kv.first.c_str(), kv.second.c_str(), ini.c_str());

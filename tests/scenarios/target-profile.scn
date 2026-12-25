@@ -16,6 +16,16 @@ key    SHIFT+I
 expect 5   [OBJECT] panel on
 wait   3
 shot   jupiter
+# Phase 225: the Red Spot's longitude from the measurement table (or
+# rig.ini's figure with no table, as on CI), never fetched in a sandbox;
+# J lists the Red Spot, the moons and the mutual events as one timeline.
+never  could not reach jupos.org
+never  from jupos.org.
+key    J
+expect 10  [JUPITER] Red Spot longitude from
+expect 5   Red Spot, moons and mutual events together
+wait   2
+shot   jupiter-timeline
 goto   Mars
 expect 120 Slew to 'Mars' complete
 wait   3
