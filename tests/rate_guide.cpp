@@ -32,6 +32,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <thread>
 
@@ -274,6 +275,47 @@ int main() {
         run2.store(false);
         feed2.join();
         t2.Reset();
+    }
+
+    // 2026-12-24 (CI run 51676103913, tracking_transit): Tick saw the dwell
+    // met, a centroid from the feeding thread reset the count, StartLocked
+    // refused, and the auto sequence ended anyway: 87 s centred and never
+    // LOCKED. The log line sits between Tick's check and the lock, so a
+    // hook on it puts the reset exactly there, every time.
+    std::printf("6. a dwell reset between the check and the lock is retried\n");
+    {
+        FakeNexStar e;
+        CentroidTracker t3;
+        t3.SetMount(&e);
+        std::atomic<int> attempts{0};
+        int locks = 0, falseLocks = 0;
+        t3.SetAutoLockedCallback([&] {
+            ++locks;
+            if (t3.Stage() != AcquisitionStage::Locked) ++falseLocks;
+        });
+        CoreLogHook() = [&](const char* line) {
+            std::fputs(line, stdout);
+            if (std::strstr(line, "centred, locking") && attempts.fetch_add(1) == 0)
+                t3.NotifyFrameChanged();      // one of the real resets, any thread
+        };
+        std::string why;
+        CHECK(t3.StartAutoAcquire(why), "auto-acquire refused: %s", why.c_str());
+        for (int i = 0; i < 1500 && t3.Stage() != AcquisitionStage::Locked; ++i) {   // 150 s
+            float px, py; e.Pixel(px, py);
+            t3.SubmitCentroid(px, py, 1280, 960);
+            t3.Tick();
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        std::printf("   stage %s, attempts %d, locked notices %d (false %d)\n",
+                    AcquisitionStageName(t3.Stage()), attempts.load(), locks, falseLocks);
+        CHECK(attempts.load() >= 1, "the lock was never attempted, so the reset was not exercised");
+        CHECK(t3.Stage() == AcquisitionStage::Locked, "a refused lock was not retried (stage %s)",
+              AcquisitionStageName(t3.Stage()));
+        CHECK(falseLocks == 0, "said LOCKED while the stage was not");
+        CHECK(locks == 1, "the locked notice fired %d times", locks);
+        CHECK(!t3.AutoAdvancing(), "the auto sequence did not end at the lock");
+        t3.Reset();
+        CoreLogHook() = nullptr;
     }
 
     if (g_fail) { std::printf("rate_guide: %d FAILED\n", g_fail); return 1; }
