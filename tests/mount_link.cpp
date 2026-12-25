@@ -29,7 +29,7 @@
 // 12. Phase 199.3: the alignment read at connect; a lost reply no longer
 //     reads as "not aligned" and pushes the site onto an aligned mount
 // 13. Phase 199.4: the app first, then Quick Align, the owner's real order
-//     (his hand control takes its time and site from the app): not
+//     (their hand control takes its time and site from the app): not
 //     aligned at connect, the clock pushed once; the app runs, beating,
 //     while Quick Align is done; the poll reads ALIGNED when it finishes,
 //     with no watchdog, no move lock, no second push onto the new

@@ -4070,6 +4070,31 @@ mount, run Quick Align, and watch the row turn green without restarting
 anything. **Explain this** opens the Help section for the first failing row,
 and **Continue** is always available — this is advice, not a gate.
 
+**Re-check now** asks the hand control afresh whether it is aligned and
+waits for its answer. While it waits, the line under the list **pulses
+green**, breathing as autofocus's red edge glow does, and the button reads
+**Checking...**. It ends in one plain line, also written to the log:
+
+```
+[READY] Alignment re-checked: ALIGNED (the hand control answered in 0.4 s).
+[READY] Alignment re-checked: NOT aligned (the hand control answered in 0.5 s). Run Align > Quick Align ...
+[READY] Alignment re-check: the hand control did not answer in 5 s (busy in a menu, or its cable). ...
+```
+
+The answer is the hand control's own, read fresh: the Alignment row above
+waits for three "not aligned" answers in a row before it believes a loss, so
+the two can differ for a second or two. Before phase 199.4 the button only
+repainted what the app already held, with nothing to show it had run, so a
+press looked like nothing happened.
+
+While this dialog is open the app keeps telling the mount it is alive. Its
+own loop holds the screen, and before 199.4 the mount's 8-second watchdog
+was fed only from the main loop, so leaving this dialog open stopped the
+mount and locked moves until STOP. That matters on the owner's rig, where
+the hand control takes its time and site from the app: start the app, then
+run Quick Align with this dialog open if you like, and press **Re-check now**
+when it finishes.
+
 **READY** in the TELESCOPE section reopens it whenever you want — unlike the
 automatic appearance, that always shows the list whatever it says, because
 you asked for it.
@@ -4951,7 +4976,7 @@ are drawn rather than made of controls.
 - `ready.tick` **Tick**: something only you can confirm, such as the dust cap off or the cables dressed. Tick it once done. More: Before you start (readiness check)
 - `ready.adc` **ADC fitted**: tick if an ADC is in the imaging train. It turns on the ADC arrow, the FOCUSER readout and the alignment window, and is remembered. More: Before you start (readiness check)
 - `ready.explain` **Explain this**: opens the Help at the first failing check. More: Before you start (readiness check)
-- `ready.recheck` **Re-check now**: runs the checks again after you fix something. More: Before you start (readiness check)
+- `ready.recheck` **Re-check now**: asks the hand control afresh whether it is aligned, pulsing green until it answers. More: Before you start (readiness check)
 - `ready.continue` **Continue**: closes the check and carries on. More: Before you start (readiness check)
 - `rig.observer` **Observer bearing**: the direction from the mount to where you stand, in degrees true. The align helper uses it. More: Keep-out sector
 - `rig.keepout` **Keep-out sector**: a range of azimuth the scope must not point into, clockwise from start to end. Equal values mean none. More: Keep-out sector

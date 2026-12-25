@@ -198,6 +198,11 @@ public:
 
     // ── Alignment ──────────────────────────────────────────────
     virtual bool IsAligned() = 0;
+    // Phase 199.4: the hand control's own answers to "are you aligned",
+    // unfiltered, for READY's Re-check: a count of them (only its change
+    // matters) and what the last one said. -1 when this backend has no
+    // such answer to count (the re-check then reads IsAligned at once).
+    virtual long long AlignmentAnswers(bool* lastAligned) const { if (lastAligned) *lastAligned = false; return -1; }
 
     // ── Guide pulses (Phase 5 centroid tracking) ───────────────
     // Send a correction pulse in the given direction for durationMs milliseconds.

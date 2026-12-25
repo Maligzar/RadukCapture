@@ -158,7 +158,7 @@ inline constexpr Tip kTips[] = {
     {"ready.continue", "Continue: closes the check and carries on.", "Before you start (readiness check)"},
     {"ready.explain", "Explain this: opens the Help at the first failing check.", "Before you start (readiness check)"},
     {"ready.list", "Checks: what the app checked about the rig, each with its result.", "Before you start (readiness check)"},
-    {"ready.recheck", "Re-check now: runs the checks again after you fix something.", "Before you start (readiness check)"},
+    {"ready.recheck", "Re-check now: asks the hand control afresh whether it is aligned, pulsing green until it answers.", "Before you start (readiness check)"},
     {"ready.tick", "Tick: something only you can confirm, such as the dust cap off or the cables dressed. Tick it once done.", "Before you start (readiness check)"},
     {"report.cancel", "CANCEL: closes without sending.", "Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)"},
     {"report.checklist", "Checklist: features not yet proven under the sky. Click a row to mark it: works in part, works in full, broken.", "Reporting a problem to Claude (REPORT, `Ctrl+Shift+R`, 3.3.49)"},

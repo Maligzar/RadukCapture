@@ -1136,6 +1136,7 @@ bool NexStarMount::QueryAligned(bool* answered) {
     // of step on the link is no answer, not "not aligned".
     const bool ok = SendCommand("J", 1, resp, 2, len) && ParseAlignedReply(resp, len, aligned);
     if (answered) *answered = ok;
+    if (ok) { m_lastAlignAnswer.store(aligned); m_alignAnswers.fetch_add(1); }   // phase 199.4
     return ok && aligned;
 }
 
