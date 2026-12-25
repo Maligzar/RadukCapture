@@ -3,7 +3,7 @@
 // LeobenWeather.h -- weather and sky conditions from Leoben
 //
 // Leoben is the owner's assistant on another PC on the home network
-// (Maligzar/Leoben). It already runs an ensemble weather service for
+// (RadukIRL/Leoben). It already runs an ensemble weather service for
 // the observing site -- Open-Meteo, 7Timer, GFS and NWS, an imaging
 // score, wind stability, dew risk -- and serves the latest snapshot at
 // GET /weather/current. RadukCapture reads that rather than building a
