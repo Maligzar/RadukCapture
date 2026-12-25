@@ -2135,9 +2135,10 @@ soak off on 2026-12-14.
    `app_headless` runs connect, focus and record in groups.
 20. **Phase 151.0 and 151.1 (row 51)**: airplane mode proven. **151.0 written
    2026-11-13 (3.3.8)**: `Offline=1`, the automatic back-off, and "offline"
-   in place of fetch errors. Next: 151.1, each cache's age, after 153.0
-   (agreed 2026-11-13): its age line goes into several screens, and
-   153.0 is about to move that wiring into controllers.
+   in place of fetch errors. **151.1 done as phase 223.0 (2026-12-25)**:
+   each cache's age on every screen that shows it (`core/DataAge.h`), and
+   the `offline-night` scenario runs a whole night plan with `Offline=1`
+   and no fetch error anywhere.
 21. **155.3 to 155.5 (row 55)**: the plate scale from solves, the validation
    mode, the replay camera with real clips in CI.
 22. **153.1 and 153.2 (row 53)**: the autofocus and recording controllers,

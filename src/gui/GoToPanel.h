@@ -1885,12 +1885,24 @@ private:
         FollowTick();
         TransitTick();
         if (m_lblPassState) {
-            const std::string st = m_sat.Busy() ? "Working out passes..."
-                                                : m_sat.Status();
+            std::string st = m_sat.Busy() ? "Working out passes..."
+                                          : m_sat.Status();
+            // Phase 223.0: how old the elements behind the list are.
+            {
+                auto& net = raduk::core::NetPolicy::Get();
+                const bool off = net.Configured() || net.DetectedDown((int64_t)GetTickCount64());
+                const auto ea = raduk::core::SatDesk::ElementsAge();
+                const int64_t nowU = (int64_t)time(nullptr);
+                // In full on its own; beside a status, in short so the line fits.
+                if (st.empty()) st = raduk::core::AgeLine(ea, nowU, off);
+                else st += "  \xC2\xB7  elements " + (raduk::core::AgeKnown(ea)
+                                   ? raduk::core::AgeWords(raduk::core::AgeSec(ea, nowU)) + " old"
+                                   : std::string("not fetched yet"));
+            }
             if (st != m_passStateShown) {
                 m_passStateShown = st;
-                wchar_t w[200];
-                MultiByteToWideChar(CP_UTF8, 0, st.c_str(), -1, w, 200);
+                wchar_t w[400];
+                if (MultiByteToWideChar(CP_UTF8, 0, st.c_str(), -1, w, 400) <= 0) w[0] = 0;
                 SetWindowTextW(m_lblPassState, w);
             }
         }

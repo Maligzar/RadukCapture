@@ -19,6 +19,7 @@
 #include <string>
 
 #include "LinesView.h"
+#include "../core/DataAge.h"      // phase 223.0
 #include "../core/SiteWeather.h"
 #include "../core/TempText.h"
 
@@ -60,6 +61,10 @@ inline LinesView BuildWeatherView(const raduk::core::sky::SiteWeather& w, raduk:
         v.headline = "WEATHER: no fresh reading";
         v.lines.push_back({"Why: " + (w.state.empty() ? std::string("not known") : w.state), T::Warn});
         v.lines.push_back({std::string("Source setting: ") + wx::WeatherModeText(mode), T::Dim});
+        // 223.0: a reading kept from before says how old it is.
+        v.lines.push_back({w.fetchedUnix > 0
+                               ? "Last reading " + raduk::core::AgeWords(now > w.fetchedUnix ? now - w.fetchedUnix : 0) + " old"
+                               : std::string("No reading fetched yet"), T::Dim});
         return v;
     }
 
@@ -82,7 +87,7 @@ inline LinesView BuildWeatherView(const raduk::core::sky::SiteWeather& w, raduk:
 
     std::string src = "From " + (w.source == "internal" ? std::string("this PC (Open-Meteo, 7Timer)")
                                  : w.source == "leoben" ? std::string("Leoben") : w.source);
-    if (w.fetchedUnix > 0 && now >= w.fetchedUnix) src += ", " + std::to_string((now - w.fetchedUnix) / 60) + " min old";
+    if (w.fetchedUnix > 0 && now >= w.fetchedUnix) src += ", " + raduk::core::AgeWords(now - w.fetchedUnix) + " old";   // 223.0
     v.lines.push_back({src, T::Dim});
     return v;
 }

@@ -14,6 +14,7 @@
 // ============================================================
 
 #include "../sky/NeoList.h"
+#include "DataAge.h"   // phase 223.0
 #include "SatDesk.h"   // the shared HTTPS client
 
 #include <atomic>
@@ -80,6 +81,13 @@ public:
     }
 
     int Fetched() const { std::lock_guard<std::mutex> lk(m_mutex); return (int)m_objects.size(); }
+    // Phase 223.0: when the list in hand was fetched; refreshed every six
+    // hours, so past twelve it is stale. Not kept on disk: after a start
+    // offline there is none, and the words say so.
+    DataAge Age() const {
+        std::lock_guard<std::mutex> lk(m_mutex);
+        return { "NEOs", UnixFromJd(m_fetchedJd), 2.0 * kRefreshHours };
+    }
 
 private:
     struct Entry {

@@ -121,6 +121,25 @@ int main() {
         Check(r.Tick(5.6).kind == K::Finish && r.Passed(), "but one from before the last action does not count");
     }
     {
+        // Phase 223.0: never looks at the whole run, not since the last action.
+        ScenarioRunner r;
+        LoadOk(r, "press RECORD\nwait 1\nnever could not reach\n");
+        r.Observe("[JUPITER] could not reach JPL Horizons; keeping what is cached.", 0);
+        bool fin = false;
+        for (double t = 0.1; t < 3.0 && !fin; t += 0.1) fin = r.Tick(t).kind == K::Finish;
+        Check(fin && !r.Passed(), "never: a line from before the last action fails");
+        Check(r.Report().find("must never appear") != std::string::npos, "and says what it saw");
+        ScenarioRunner q;
+        LoadOk(q, "press RECORD\nnever could not reach\n");
+        q.Observe("[NET] skipped celestrak.org: offline", 0);
+        fin = false;
+        for (double t = 0.1; t < 1.0 && !fin; t += 0.1) fin = q.Tick(t).kind == K::Finish;
+        Check(fin && q.Passed(), "never: passes at once when there is none");
+        ScenarioRunner b;
+        std::string why;
+        Check(!b.Load("never\n", why), "never with nothing to match is refused");
+    }
+    {
         ScenarioRunner r;
         LoadOk(r, "press RECORD\nwait 2\nabsent 5 Jupiter_\n");
         r.Tick(0);
