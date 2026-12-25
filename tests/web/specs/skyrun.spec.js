@@ -1,5 +1,5 @@
-// Phase 156.2a: Dash's SKY RUN card. The app runs the night (core/SkyRun.h,
-// app/SkyRunController.h); Dash starts it, shows the plan with each group's
+// Phase 156.2a: Browser mode's SKY RUN card. The app runs the night (core/SkyRun.h,
+// app/SkyRunController.h); Browser mode starts it, shows the plan with each group's
 // status, the step now running and why it stopped, and STOP parks. Needs no
 // RadukCapture running: the page is fed the app's telemetry and its sender is
 // recorded. The live witness of a whole night is a later, @live spec.
@@ -11,7 +11,7 @@ const base = {
   skyrun_phase: 'idle', skyrun_step: '', skyrun_refusals: '', skyrun_rows: '', skyrun_reason: '',
 };
 
-test.describe('Dash: the SKY RUN card', () => {
+test.describe('Browser mode: the SKY RUN card', () => {
   test.beforeEach(async ({ page }) => {
     await blockInternet(page);
     await page.goto(dashUrl(''));

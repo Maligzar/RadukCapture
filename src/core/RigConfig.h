@@ -443,7 +443,7 @@ struct RigConfig {
     // Phase 132.6b: Windows' dark scrollbars on the list views and the
     // app's own scrolling windows. DarkScrollbars=0 keeps the classic ones.
     bool darkScrollbars = true;
-    // Phase 132.10a: [DASH] opens the dashboard as an Edge app window (no
+    // Phase 132.10a: [BRWSR] opens the dashboard as an Edge app window (no
     // address bar). DashboardAppWindow=0 uses the default browser instead.
     bool dashboardAppWindow = true;
     // Phase 134.1: panels snap to each other and to the screen edge while

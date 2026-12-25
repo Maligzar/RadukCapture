@@ -991,6 +991,11 @@ as the operator's phone and tablet mirror and the automated-test surface.
 | Help, wiki, README, messages | Dash | Browser |
 | Code identifiers and file names | `Dash…` | May follow later (B5) |
 
+As built (2026-12-25): `BROWSER` measured 64 px against the rail
+button's 60 (`toolbar_layout`'s fit check), so the button reads `BRWSR`.
+The Help, wiki, README and messages say "Browser mode", which keeps the
+name apart from the web browser it runs in.
+
 Once the presented-image bus exists (backlog 2.1), Browser's preview moves
 onto it and shows what the operator sees, stretch and live stack included
 (architecture plan 5.5).

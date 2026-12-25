@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Phase 166.0: the app first, Dash second (the owner's rule, 2026-11-21).
+"""Phase 166.0: the app first, Browser mode second (the owner's rule, 2026-11-21).
 
-Dash is a remote for an iPhone or iPad and a test harness; it is never used
-in place of the app. So every command Dash can send must have a control in
+Browser mode is a remote for an iPhone or iPad and a test harness; it is never used
+in place of the app. So every command Browser mode can send must have a control in
 the app itself. This check reads every remote command main.cpp accepts
 (`rc.cmd == "..."`) and the parity table in docs/Phase166-Plan-App-First.md,
 and fails when:

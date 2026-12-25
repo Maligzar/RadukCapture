@@ -273,7 +273,8 @@ processing for each, are in the **[Gallery](gallery)**.
 - **Local AI assistant** (Ollama) given the help file and a live session
   snapshot: mount position, camera settings, capture format, display modes
   altering the image, seeing, focus and tonight's imaging windows
-- **WebSocket telemetry and a browser dashboard** for remote monitoring,
+- **WebSocket telemetry and Browser mode** (once called Dash), a page in
+  any web browser for remote monitoring,
   loopback-only by default, token-protected on a LAN
 - **Session statistics** across every night's logs, capture records and
   pointing results

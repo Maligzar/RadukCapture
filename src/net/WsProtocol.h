@@ -381,7 +381,7 @@ inline bool TokenLooksStrong(const std::string& t) {
 //
 // What stays guarded, at no cost to that decision:
 //   - LOOPBACK still needs the token. A page in a browser on the
-//     capture PC itself is the case P5.6 was about, and [DASH] supplies
+//     capture PC itself is the case P5.6 was about, and [BRWSR] supplies
 //     the token there anyway.
 //   - Only PRIVATE addresses are let in: 10/8, 172.16/12, 192.168/16
 //     and link-local 169.254/16. A public address -- the port forwarded
@@ -435,7 +435,7 @@ inline bool CommandAllowedWithoutToken(const std::string& cmd, const std::string
 // 2. A tokenless handshake is refused when a browser says it comes from
 //    a page on the internet. Allowed: no Origin (a script, Leoben, the
 //    bridge -- not a browser), "null" (Dash opened as a file, which is
-//    how [DASH] and the phone open it), and a page served from this
+//    how [BRWSR] and the phone open it), and a page served from this
 //    network: localhost, a private or loopback IPv4 address, or a local
 //    name (no dot, .local, .lan, .home.arpa).
 //
@@ -508,7 +508,7 @@ inline std::string SafeCommandName(const std::string& cmd) {
 // of the button silently doing nothing.
 inline std::string RefusalMessage(const std::string& cmd) {
     return std::string(R"({"type":"refused","cmd":")") + SafeCommandName(cmd) +
-           R"(","why":"token required: this command moves or changes the rig. Enter the access token (WsToken in rig.ini) in Dash"})";
+           R"(","why":"token required: this command moves or changes the rig. Enter the access token (WsToken in rig.ini) in Browser mode"})";
 }
 
 // ── B3: the preview subscription ─────────────────────────────
