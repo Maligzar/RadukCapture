@@ -4802,12 +4802,31 @@ static int RunApp(bool useEmulator) {
     // calls it only when something is wrong; the READY button calls it
     // unconditionally, because someone pressing it has asked to see
     // the list whatever it says.
+    // Phase 199.4: the dialog keeps the mount's heartbeat going (its own
+    // loop holds the UI thread, and the watchdog stopped the mount after
+    // 8 s on this screen), and "Re-check now" asks the hand control.
+    auto readinessHooks = [&]() {
+        raduk::gui::ReadinessHooks h;
+        h.keepAlive = [&]() { if (mount && mount->IsConnected()) mount->Heartbeat(); };
+        h.probe = [&]() {
+            raduk::core::recheck::Probe p;
+            p.connected = mount && mount->IsConnected();
+            if (p.connected) {
+                p.aligned = mount->IsAligned();
+                p.answers = mount->AlignmentAnswers(&p.lastAnswerAligned);
+            }
+            return p;
+        };
+        h.log = [&](const std::string& s) { Log("%s", s.c_str()); };
+        return h;
+    };
     auto showReadiness = [&]() {
         bool allTicked = raduk::gui::ShowReadinessDialog(
             window.Handle(), controls.PanelHwnd(), gatherReadiness,
             [&](const std::string& section) {
                 helpWindow.ShowSection(section);
-            });
+            },
+            readinessHooks());
         if (allTicked) {
             // They confirmed the cables among the rest, so the wrap
             // count should start from here rather than from connect.

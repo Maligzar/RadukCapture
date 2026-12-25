@@ -250,6 +250,12 @@ public:
         IMount* b = Backend();
         return b ? b->IsAligned() : false;
     }
+    long long AlignmentAnswers(bool* lastAligned) const override {   // phase 199.4
+        IMount* b = Backend();
+        if (b) return b->AlignmentAnswers(lastAligned);
+        if (lastAligned) *lastAligned = false;
+        return -1;
+    }
 
     bool PulseGuide(GuideDirection dir, int durationMs) override {
         IMount* b = Backend();

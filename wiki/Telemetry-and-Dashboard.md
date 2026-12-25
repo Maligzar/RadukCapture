@@ -256,7 +256,7 @@ PC, and only the finished 10–50 MB stack transfers.
 
 ## The SER record (phase 203, not yet sky tested)
 
-`telemetry.db` (layout 7) keeps one row per SER in `ser_record`, so what the file held survives deleting it: header (camera, colour, size, depth, time), frame count and whether the recording was closed, frame timing (first and last frame, fps, gaps over 1.5x the median and the longest), sharpness p10/p50/p90 and the best one-second stretch, central meridians, size, mtime and sha256. `stack` and `run_tag` hold stacks made from a run and tags such as `no_stack` or `golden`.
+`telemetry.db` (since layout 7; layout 8 now, `src/core/Telemetry.h`) keeps one row per SER in `ser_record`, so what the file held survives deleting it: header (camera, colour, size, depth, time), frame count and whether the recording was closed, frame timing (first and last frame, fps, gaps over 1.5x the median and the longest), sharpness p10/p50/p90 and the best one-second stretch, central meridians, size, mtime and sha256. `stack` and `run_tag` hold stacks made from a run and tags such as `no_stack` or `golden`.
 
 - Record the SERs on disk (StarMachine): `python tools\ser_record.py --db <TelemetryDir>\telemetry.db --scan D:\RadukCapture\captures`
 - From Elminster, which never writes the database: `--scan E:\captures --export ser_records.jsonl`, then on StarMachine `--load ser_records.jsonl`

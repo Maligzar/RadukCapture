@@ -451,7 +451,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 202 | Keep the planet on the crop through the meridian | Emulator-tested | NEW | gated 2 |
 | 201 | Where the scope points from north and level, and drift since Quick Align | Emulator-tested | NEW | gated 1 |
 | 200 | RIG CHECK: the camera, EAF and mount moved and read back, no sky needed | Emulator-tested | NEW | gated 1 |
-| 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 4 |
+| 199 | HOME: back to where Quick Align left the mount, the way it came | Emulator-tested | NEW | gated 5 |
 | 196 | One telemetry database every feature learns from, kept after the recordings are deleted | Emulator-tested | NEW | gated 3 |
 | 194 | Focus by ear | Emulator-tested |  | gated 1 |
 | 193 | The apparition ledger | Emulator-tested |  | gated 1 |
@@ -681,6 +681,9 @@ app also loads as reference context for the AI assistant.
 - [docs/ARCHITECTURE-PLAN.md](docs/ARCHITECTURE-PLAN.md): how the code
   evolves toward the PRD without breaking the capture engine: the engine's
   contract, the target module boundaries, and the staged migration.
+- [docs/BACKLOG.md](docs/BACKLOG.md): the prioritized development backlog,
+  the PRD's work ranked into phases with dependencies, hardware gates and
+  acceptance criteria.
 - [RadukCapture-Help.md](RadukCapture-Help.md): operator reference and
   first-night walkthrough.
 - [RadukCapture-Architecture.md](RadukCapture-Architecture.md): how it is

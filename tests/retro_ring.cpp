@@ -1,5 +1,7 @@
 // retro_ring: phase 186.0. The last N seconds in a fixed RAM pool, oldest
-// overwritten, committed time-contiguous with their own stamps.
+// overwritten, saved time-contiguous with their own stamps. Phase 224.0
+// (plan A0.3): Commit(), the copy under the lock, is gone; every read
+// here is Freeze() and Thaw(), the path the app uses.
 #include <cstring>
 #include "core/RetroRing.h"
 #include <cmath>
@@ -30,15 +32,17 @@ int main() {
             CHECK(r.Push(f, 4, i * 0.1));
         }
         CHECK(r.Count() == 5);
-        const auto all = r.Commit(1.0, 0.0);
+        const auto all = r.Freeze(1.0, 0.0);
         CHECK(all.size() == 5 && all.front().data[0] == 4 && all.back().data[0] == 8);
         CHECK(all.front().sequence + 4 == all.back().sequence);
         for (size_t i = 1; i < all.size(); ++i) CHECK(all[i].timestamp > all[i - 1].timestamp);
+        r.Thaw();
         CHECK(std::fabs(r.SpanSeconds() - 0.4) < 1e-9);
         // The last 0.25 s before t = 0.8: frames at 0.6, 0.7, 0.8.
-        const auto tail = r.Commit(0.8, 0.25);
+        const auto tail = r.Freeze(0.8, 0.25);
         CHECK(tail.size() == 3 && tail.front().data[0] == 6);
-        // Committing copies: the ring still holds everything.
+        r.Thaw();
+        // Saving reads in place: the ring still holds everything.
         CHECK(r.Count() == 5);
     }
     // 3. A frame of another size clears the ring and is not kept.
@@ -54,11 +58,13 @@ int main() {
     {
         RetroRing r;
         uint8_t f[4] = {};
-        CHECK(!r.Push(f, 4, 1.0) && r.Commit(1.0, 0).empty());
+        CHECK(!r.Push(f, 4, 1.0) && r.Freeze(1.0, 0).empty());
+        r.Thaw();
         CHECK(!r.Configure(0, 4) && r.Capacity() == 0);
     }
-    // 5. Push from one thread while another commits: every commit is
-    // contiguous and in order.
+    // 5. Push from one thread while another freezes and thaws: every view
+    // is contiguous and in order, and the capture thread is never held
+    // longer than one frame's copy (the views are made without copying).
     {
         RetroRing r; r.Configure(64, 16);
         bool ok = true;
@@ -67,9 +73,10 @@ int main() {
             for (int i = 0; i < 20000; ++i) { f[0] = (uint8_t)i; r.Push(f, 16, i * 0.001); }
         });
         for (int k = 0; k < 200; ++k) {
-            const auto c = r.Commit(1e9, 0.0);
+            const auto c = r.Freeze(1e9, 0.0);
             for (size_t i = 1; i < c.size(); ++i)
                 if (c[i].sequence != c[i - 1].sequence + 1) ok = false;
+            r.Thaw();
         }
         cap.join();
         CHECK(ok);

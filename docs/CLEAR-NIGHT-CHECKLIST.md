@@ -2381,7 +2381,11 @@ the bench already showed, so the night only has to confirm it. The plan is
 
 134. **HOME after a Quick Align made before the app starts** (199.2,
     added 2026-12-19, not yet tested on the mount; the owner's report
-    from 2026-12-17: home was never kept). Quick Align on the hand
+    from 2026-12-17: home was never kept). Not the owner's usual order:
+    on their rig the app starts first and Quick Align follows (item 172),
+    and home is then recorded at the Quick Align position as it happens.
+    This item is for a night the app was not running at Quick Align
+    (restarted, or started late). Quick Align on the hand
     control with the tube level and pointing north, slew to a target,
     then start the app. Pass: the readiness list shows Alignment as
     aligned (no "power-cycle" advice), and after the first slews the
@@ -2890,17 +2894,32 @@ the bench already showed, so the night only has to confirm it. The plan is
     inventory printout.
 
 172. **A start with the mount connected: no false stop, alignment kept**
-    (phase 199.3, added 2026-12-24; on the bench by `mount_link` sections
-    11 and 12 and `alignment_filter`, not yet on the mount; triage item 5
-    of 2026-12-05/06). Indoors is fine, as Quick Align needs no stars.
-    Quick Align on the hand control, then start the app. Pass: the log has
-    `[NexStarMount] Mount reports ALIGNED`, then `Watchdog armed by the
-    app's first heartbeat`, and no `WATCHDOG FIRED` or `EMERGENCY STOP`;
-    MOUNT CONTROL jogs at once with no move-lock message. Quit and start
-    the app twice more without touching the hand control. Pass: each
-    start reads ALIGNED and the hand control still says aligned. If a
-    start logs `Alignment NOT READ at connect`, note it: that is the case
-    that used to push the site and could cost the alignment. Send the log
+    (phase 199.3, added 2026-12-24; order corrected by 199.4 on
+    2026-12-25; on the bench by `mount_link` sections 11 to 13,
+    `alignment_filter` and `ready_recheck`, not yet on the mount; triage item 5 of
+    2026-12-05/06). Indoors is fine, as Quick Align needs no stars. **The
+    app first, then Quick Align** (the owner, 2026-12-25: the hand control
+    takes its time and site from the app, so Quick Align needs the app
+    running). Power the mount, start the app, then run Quick Align on the
+    hand control while the app runs. Pass: the log has `[NexStarMount]
+    Mount reports NOT aligned (2 answers) - pushing site and clock`, then
+    `Watchdog armed by the app's first heartbeat`, and when Quick Align
+    finishes `[NexStarMount] Alignment: the hand control now reports
+    ALIGNED`; no `WATCHDOG FIRED`, `EMERGENCY STOP` or `LINK LOST` at any
+    point; READY's Alignment row turns aligned without a restart, and
+    MOUNT CONTROL jogs at once with no move-lock message. Then press
+    READY and **Re-check now** (phase 199.4): the line under the list pulses
+    green, the button reads `Checking...`, and within a second or two it
+    ends `Alignment re-checked: ALIGNED (the hand control answered in ...)`,
+    the same line in the log under `[READY]`. Leave that dialog open for
+    a minute: no `WATCHDOG FIRED` or `EMERGENCY STOP`. If `LINK LOST`
+    appears while you walk through Quick Align, the hand control stopped
+    answering the app during its menus: note how long, and press STOP
+    afterwards to free moves. Then quit and start the app twice more
+    without touching the hand control. Pass: each start reads `Mount
+    reports ALIGNED` and the hand control still says aligned. If a start
+    logs `Alignment NOT READ at connect`, note it: that is the case that
+    used to push the site and could cost the alignment. Send the log
     (`[NexStarMount]` and `[SAFETY]` lines).
 
 173. **The DEW tab drives the Smart DewHeater Controller 2x** (added
