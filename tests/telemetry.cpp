@@ -333,6 +333,16 @@ int main() {
         Check(v1.find("ALTER TABLE eaf_move ADD COLUMN result TEXT") != std::string::npos &&
               v1.rfind("BEGIN;", 0) == 0 && v1.find("COMMIT;") != std::string::npos, "version 1: ALTERs in one transaction");
         Check(MigrationSql(kSchemaVersion).empty() && MigrationSql(kSchemaVersion + 1).empty(), "newest: nothing to do");
+        // 224.0 (src/core/SCHEMA-CHANGES.md): one migration for each version
+        // from 2 to kSchemaVersion, in order, none missing, none past it.
+        {
+            int expect = 2;
+            bool ordered = true;
+            for (const Migration& m : kMigrations) { if (m.to != expect) ordered = false; ++expect; }
+            Check(ordered && expect - 1 == kSchemaVersion,
+                  "a migration for every version 2.." + std::to_string(kSchemaVersion) + ", in order, no gap",
+                  std::to_string(expect - 2) + " migrations");
+        }
         // 197.0: a 196.1 database (version 2) gets the USB tables and nothing else.
         const std::string v2 = MigrationSql(2);
         Check(v2.find("usb_device") != std::string::npos && v2.find("usb_event") != std::string::npos &&

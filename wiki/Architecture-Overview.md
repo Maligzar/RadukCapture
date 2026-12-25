@@ -1,5 +1,8 @@
 # Architecture Overview
 
+How it changes from here, stage by stage: [the technical architecture plan](https://github.com/RadukIRL/RadukCapture/blob/master/docs/ARCHITECTURE-PLAN.md).
+How it is built in more depth: [RadukCapture-Architecture.md](https://github.com/RadukIRL/RadukCapture/blob/master/RadukCapture-Architecture.md).
+
 One process, one `RunApp()` function, six threads, and a strict rule about
 which thread may touch what. Everything else follows from the throughput
 requirement: ~1.5 GB/s off USB3 while displaying a preview, computing
@@ -11,7 +14,7 @@ quality metrics, and writing to disk, without dropping frames.
 
 ```mermaid
 flowchart TD
-    MAIN["main.cpp - RunApp()<br/>4,305 lines: wiring, render loop, callbacks"]
+    MAIN["main.cpp - RunApp()<br/>about 17,720 lines: wiring, render loop, callbacks"]
 
     subgraph GUI["src/gui - presentation"]
         W[Window<br/>Win32 + D2D]
@@ -51,18 +54,25 @@ flowchart TD
 **`main.cpp` is the composition root, deliberately.** All device objects,
 threads, panels, and callbacks are locals of `RunApp()`, wired together by
 lambdas. There is no service locator, no dependency injection container,
-and no global application object (the only file-scope state is the crash
-log handle and a mount pointer the crash handler needs to issue an
-emergency stop). The cost is a 4,305-line function. The benefit is that
+and no global application object. The file-scope state is small but has
+grown past the crash log handle and the mount pointer the crash handler
+needs for an emergency stop: the scenario runner, the retro ring and its
+flags, and a frame counter the capture thread updates (16 statics, phase
+224.0's count). The cost is a function of about 17,720 lines (phase 224.0's
+count; it was 4,305 when this page was written). The benefit is that
 object lifetimes are lexically obvious and shutdown order is the reverse
-of construction order, for free.
+of construction order, for free. How `RunApp` is taken apart, a block at
+a time, is stage 1 of the architecture plan linked at the top.
 
-**Most of `src/core` is header-only.** Only nine translation units compile:
-`main.cpp`, the three device wrappers (hardware build only),
-`CaptureThread`, `CaptureManager`, `SERWriter`, `WriteBuffer`,
-`FrameAnalyzer`, `CentroidTracker`, `USBTrafficManager`, plus
-`Window`/`PreviewRenderer`/`ControlPanel` and the two `net` files.
-Everything else is `#pragma once` headers included into `main.cpp`.
+**Most of `src/core` is header-only.** Twenty translation units compile
+(phase 224.0's count): `main.cpp`; the three device wrappers
+(`ASICamera`, `EAFFocuser`, `NexStarMount`; hardware build only);
+`CaptureThread`, `CaptureManager`, `WriteBuffer`, the three writers
+(`SERWriter`, `FITSWriter`, `AVIWriter`), `FrameAnalyzer`,
+`CentroidTracker`, `USBTrafficManager` and `ADCAlignment`; `Window`,
+`PreviewRenderer` and `ControlPanel`; and the three `net` files
+(`APEXTelemetry`, `PreviewStreamer`, `WebSocketServer`). Everything else
+is `#pragma once` headers included into `main.cpp`.
 
 ---
 

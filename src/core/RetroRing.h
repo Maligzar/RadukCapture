@@ -18,10 +18,15 @@
 // the frame size changes with the ROI and the bit depth:
 //   capacity = min(seconds x fps, budget / frame bytes)
 //
-// Thread model: Push() from the capture thread; Commit() from anywhere
-// copies the selected frames out under the lock, oldest first, so the
-// writer can drain them at disk speed while capture carries on. Push never
-// waits on the disk.
+// Thread model: Push() from the capture thread; Freeze() from the window
+// thread hands a writer a view of the selected frames, oldest first, which
+// it drains at disk speed without the lock while Push counts and skips the
+// frames that arrive; Thaw() resumes. Push never waits on the disk, and no
+// call holds the lock across a copy of more than one frame (contract CE-1,
+// docs/ARCHITECTURE-PLAN.md). Phase 224.0 (plan A0.3) removed Commit(),
+// which copied the whole ring under the lock: nothing called it after
+// 186.1, and one call would have stalled capture for the length of a
+// several-GB copy.
 //
 // Pure: tests/retro_ring.cpp. 186.1 wires it to the capture thread and the
 // SER writer; 186.2 adds the triggers.
@@ -54,12 +59,6 @@ inline RetroSizing SizeRetroRing(double seconds, double fps, size_t frameBytes, 
     s.seconds = s.frames / fps;
     return s;
 }
-
-struct RetroFrame {
-    std::vector<uint8_t> data;
-    double timestamp = 0.0;    // seconds, the capture thread's own clock
-    uint64_t sequence = 0;     // monotonically increasing per Push
-};
 
 class RetroRing {
 public:
@@ -109,26 +108,6 @@ public:
         m_head = (m_head + 1) % m_frames;
         if (m_count < m_frames) ++m_count;
         return true;
-    }
-
-    // Copy out the frames whose timestamps fall in the last `seconds`
-    // before `now` (all of them for seconds <= 0), oldest first.
-    std::vector<RetroFrame> Commit(double now, double seconds) const {
-        std::lock_guard<std::mutex> lk(m_mx);
-        std::vector<RetroFrame> out;
-        if (!m_count) return out;
-        const size_t first = (m_head + m_frames - m_count) % m_frames;
-        out.reserve(m_count);
-        for (size_t i = 0; i < m_count; ++i) {
-            const size_t slot = (first + i) % m_frames;
-            if (seconds > 0.0 && m_stamps[slot] < now - seconds) continue;
-            RetroFrame f;
-            f.data.assign(m_pool.begin() + slot * m_frameBytes, m_pool.begin() + (slot + 1) * m_frameBytes);
-            f.timestamp = m_stamps[slot];
-            f.sequence = m_seq[slot];
-            out.push_back(std::move(f));
-        }
-        return out;
     }
 
     // Phase 186.1: saving without a second copy. Freeze() stops Push from
