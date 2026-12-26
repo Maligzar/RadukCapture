@@ -153,6 +153,7 @@ $Tests = @(
     @{ Name = "ready_recheck"; Sources = @() }   # phase 199.4: READY's Re-check now asks the hand control, pulsing green
     @{ Name = "mount_pos_feed"; Sources = @() }   # phase 227.0: the mount read on its own thread, nothing lost in a flush
     @{ Name = "track_limits"; Sources = @() }   # phase 228.0: tonight's stick-slip, creep and azimuth lag, measured
+    @{ Name = "app_shell"; Sources = @() }   # architecture A1.1a: RunApp's locals as the shell's members, built in place
     @{ Name = "grs_data"; Sources = @() }   # phase 225.0: the Red Spot from JUPOS's measurements, one timeline
     @{ Name = "rig_model_view"; Sources = @() }   # phase 205.0: TOOLS > RIG MODEL
     @{ Name = "database_vault"; Sources = @() }   # phase 206.0: database sizes and checked backups

@@ -1,0 +1,145 @@
+// ============================================================
+//  RunApp's locals as the shell's members (AppShell.h, core/Slot.h)
+//
+//  Architecture stage 1, A1.1a (backlog 1.10). The move must not change
+//  when anything is built or destroyed (docs/ARCHITECTURE-PLAN.md 5.1):
+//    1. a slot builds on emplace, not before, and returns the object;
+//    2. slots die in reverse order of declaration, unbuilt ones skipped
+//       (an early return before their line);
+//    3. emplace forwards its arguments and value-initializes;
+//    4. the shell is built and destroyed empty, and with A1.1a's members
+//       built in RunApp's order, as the headless construct-and-destroy
+//       test the plan asks for;
+//    5. main.cpp makes the shell first and binds each member under its
+//       old name, on its old line, and the shell's order matches RunApp's.
+// ============================================================
+
+#include "AppShell.h"
+
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using raduk::core::Slot;
+
+static int g_fail = 0;
+static void Check(bool ok, const char* what, const std::string& why = "") {
+    printf("  %s %s%s%s\n", ok ? "ok  " : "FAIL", what, why.empty() ? "" : ": ", why.c_str());
+    if (!ok) ++g_fail;
+}
+static std::string ReadSrc(const char* rel) {
+    const char* pre[] = { "", "../", "../../", "../../../", "../../../../" };
+    for (const char* p : pre) {
+        std::ifstream f(std::string(p) + rel, std::ios::binary);
+        if (f) { std::stringstream ss; ss << f.rdbuf(); return ss.str(); }
+    }
+    return "";
+}
+
+static std::vector<std::string> g_log;
+struct Tracer {
+    std::string name;
+    explicit Tracer(std::string n) : name(std::move(n)) { g_log.push_back("+" + name); }
+    ~Tracer() { g_log.push_back("-" + name); }
+};
+struct Three {
+    Slot<Tracer> a, b, c;
+};
+struct Pod { int x; double y; };
+
+static std::string Joined() {
+    std::string s;
+    for (const auto& e : g_log) s += e + " ";
+    return s;
+}
+
+int main() {
+    printf("app_shell: RunApp's locals as the shell's members\n");
+
+    {   // 1
+        g_log.clear();
+        Slot<Tracer> t;
+        Check(!t.built() && g_log.empty(), "1. a slot builds nothing until emplace");
+        Tracer& r = t.emplace("x");
+        Check(t.built() && &r == &t.get() && r.name == "x" && g_log.size() == 1, "1. emplace builds once and returns it");
+    }
+    {   // 2
+        g_log.clear();
+        {
+            Three s;
+            s.a.emplace("a");
+            g_log.push_back("between");     // the code between two locals
+            s.b.emplace("b");
+            s.c.emplace("c");
+        }
+        Check(Joined() == "+a between +b +c -c -b -a ", "2. built in place, destroyed in reverse", Joined());
+        g_log.clear();
+        {
+            Three s;
+            s.a.emplace("a");               // an early return before b's line
+        }
+        Check(Joined() == "+a -a ", "2. an unbuilt slot is not destroyed", Joined());
+    }
+    {   // 3
+        Slot<Pod> p;
+        const Pod& v = p.emplace();
+        Check(v.x == 0 && v.y == 0.0, "3. a plain struct is value-initialized");
+        Slot<std::string> str;
+        Check(str.emplace(3, 'z') == "zzz", "3. arguments forwarded");
+        Slot<std::atomic<bool>> flag;
+        Check(flag.emplace(true).load(), "3. a type that cannot be copied is built in place");
+    }
+    {   // 4
+        { auto empty = std::make_unique<raduk::AppShell>(); }
+        Check(true, "4. the shell is built and destroyed with nothing in it");
+        auto owner = std::make_unique<raduk::AppShell>();
+        raduk::AppShell& s = *owner;
+        s.workers.emplace();
+        s.screenW.emplace(3840);
+        s.screenH.emplace(2160);
+        s.buildFresh.emplace();
+        s.buildFreshEmuDir.emplace(false);
+        s.slewFrameMode.emplace(raduk::core::SlewFrameMode::Full);
+        s.slewHold.emplace();
+        s.slog.emplace();
+        s.telemetryStore.emplace();
+        s.telemetryQuit.emplace(false);
+        s.telemetryBackup.emplace();
+        s.profiles.emplace();
+        Check(s.screenW.get() == 3840 && !s.telemetryStore.get() && !s.telemetryBackup.get().joinable(),
+              "4. A1.1a's members built in RunApp's order, as RunApp builds them");
+        owner.reset();
+        Check(true, "4. and destroyed");
+    }
+    {   // 5
+        const std::string m = ReadSrc("src/main.cpp");
+        const std::string h = ReadSrc("src/AppShell.h");
+        Check(!m.empty() && !h.empty(), "5. sources found");
+        const size_t run = m.find("static int RunApp(bool useEmulator) {");
+        const size_t made = m.find("auto shellOwner = std::make_unique<raduk::AppShell>();", run);
+        const size_t first = m.find("raduk::core::WorkerSet& workers = shell.workers.emplace();", run);
+        Check(run != std::string::npos && made != std::string::npos && first != std::string::npos && made < first,
+              "5. RunApp makes the shell before its first local");
+        const char* order[] = { "workers", "screenW", "screenH", "buildFresh", "buildFreshEmuDir", "slewFrameMode",
+                                "slewHold", "slog", "telemetryStore", "telemetryQuit", "telemetryBackup", "profiles" };
+        size_t mPos = run, hPos = 0;
+        bool inOrder = true;
+        std::string where;
+        for (const char* n : order) {
+            const std::string bind = std::string(" = shell.") + n + ".emplace(";
+            const std::string decl = std::string("> ") + n + ";";
+            const size_t mi = m.find(bind, mPos);
+            const size_t hi = h.find(n + std::string(";"), hPos);
+            if (mi == std::string::npos || hi == std::string::npos) { inOrder = false; where = n; break; }
+            mPos = mi + 1;
+            hPos = hi + 1;
+            (void)decl;
+        }
+        Check(inOrder, "5. each member bound on its old line, in the shell's order", where);
+    }
+
+    printf(g_fail ? "FAILED: %d\n" : "all passed\n", g_fail);
+    return g_fail ? 1 : 0;
+}
