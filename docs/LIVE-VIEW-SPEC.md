@@ -33,7 +33,7 @@ decisions the same day: "LV-1 yes change to remote viewers. Yes limit the
 spend to $15 a month. Yes LV-9 stills only.", then "GIFS are fine. I just
 mean it is OK not to have video". So the PRD is amended in the
 same change as this spec (PO-17, NF-3, section 13, OD-5, and PO-19 to
-PO-26), the Cloud Run spend cap is $15 a month, and past nights show stills the
+PO-27), the Cloud Run spend cap is $15 a month, and past nights show stills the
 owner marks public and his GIFs, with no video. Later that morning he named
 the public address, "RAdukCapture would be the domain" and "Use
 Cloudflare", and registered `radukcapture.com` there (LV-12). He then set
@@ -45,7 +45,11 @@ right." So it is one site, `radukcapture.com/live`, `/gallery` and
 as a short redirect to `/live` (section 7.5). What has been
 set up in his Google Cloud so far is in
 [section 4.6](#46-what-exists-in-google-cloud-and-what-to-check-before-the-first-deploy).
-The other decisions stay open ([section 13](#13-open-decisions)).
+His last word that day set how the app is configured: "the configurations
+will reside under preferences. The default will be off. It must be
+configured. Once configured it saves and only saves local just like any
+other secret" (section 7.7, PO-27, LV-7). The other decisions stay open
+([section 13](#13-open-decisions)).
 
 ## How this document relates to the others
 
@@ -427,7 +431,7 @@ do. The one real effect is shared upload: section 6.
 
 | Where | Holds | Can do | If it leaks |
 |---|---|---|---|
-| StarMachine | One publish token, 32 random bytes (`GenerateWsToken` already makes these), in a file under the user's own app-data folder with a user-only ACL *(proposed)*; never in `rig.ini`, a profile, the repo or a log | Put a frame into this relay | Someone can show their own pictures on the page until the token is rotated. They cannot read anything, reach StarMachine, or touch Google Cloud |
+| StarMachine | One publish token, 32 random bytes made by the setup script, pasted into PREFS and kept in Windows Credential Manager for the signed-in user on this machine only (7.7); never in `rig.ini`, a profile, `telemetry.db`, a log, a report bundle or the repo | Put a frame into this relay | Someone can show their own pictures on the page until the token is rotated. They cannot read anything, reach StarMachine, or touch Google Cloud |
 | Secret Manager | The same token | Read by the relay's runtime account only | As above |
 | The relay's runtime account | Two grants (4.4) | Write to one bucket, read one secret | Writes to that bucket |
 | The owner's Google login | Everything | Setup and teardown | Out of scope here; his account's own protection |
@@ -439,8 +443,8 @@ credential of any kind, and nothing it holds can call a Google API
 ([LV-5](#13-open-decisions)).
 
 Rotating the token is one setup-script command that writes a new secret
-version and a new local file; the old token stops working at the relay's
-next restart *(proposed)*.
+version and prints the new token once; the owner pastes it into PREFS, and
+the old token stops working at the relay's next restart *(proposed)*.
 
 ### 5.3 The relay as a target
 
@@ -632,7 +636,81 @@ much better. Paths are right."
   live upload figure against the budget, frames sent and skipped, and the
   last success.
 - **SHARE starts off every time the app starts** ([LV-7](#13-open-decisions)),
-  so a restart can never put the yard online unasked.
+  so a restart can never put the yard online unasked, and it cannot be
+  turned on at all until the live view is configured in PREFS (7.7).
+
+### 7.7 Configuration under Preferences
+
+The owner, 2026-12-26: "when we build the Live view in RadukCapture the
+configurations will reside under preferences. The default will be off. It
+must be configured. Once configured it saves and only saves local just like
+any other secret. Design this like an OBS would design secret access for
+YouTube streaming."
+
+**Off until configured.** A fresh install, or one where the settings were
+cleared, has no relay and no token. SHARE is greyed with the tooltip "Set
+up the live view in PREFS first", and the publisher has nothing to send to.
+Nothing about the live view runs, and nothing leaves StarMachine.
+
+**The LIVE VIEW section of PREFS** (the existing Settings window, rail
+button PREFS), laid out the way OBS lays out its stream settings *(proposed
+wording)*:
+
+```
+ LIVE VIEW                                              not configured
+ ─────────────────────────────────────────────────────────────────────
+ Server         [ https://live-relay-....run.app                  ]
+ Publish token  [ ●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●●● ]  [SHOW] [PASTE] [CLEAR]
+                The token comes from the setup script in Cloud Shell.
+ Public page    radukcapture.com/live                        (read only)
+ Upload limit   [ 2.0 ] Mbit/s
+ Rig line       [ 8-inch SCT, colour camera                       ]
+                [ TEST CONNECTION ]   last test: OK, 84 ms, 21:02
+```
+
+- **The token field is masked** and stays masked after a restart. SHOW
+  reveals it while held *(proposed)*, PASTE fills it from the clipboard,
+  CLEAR forgets it (and turns SHARE off). There is no COPY: the token is
+  made in Cloud Shell and only ever goes into this field, so the app never
+  needs to put it back on a clipboard *(proposed; OBS has a copy-friendly
+  field, but nothing here needs one)*.
+- **TEST CONNECTION** sends one request to the relay with the token and a
+  test flag; the relay checks the token and answers without publishing
+  anything. The result shows in plain words: OK, "the relay refused the
+  token", "the relay did not answer". It never shows the token or the
+  relay's reply text.
+- **Saved when the owner presses SAVE in PREFS**, as the other settings
+  are. Configured means a server and a token are both saved and the last
+  test passed *(proposed)*.
+
+**What is taken from OBS, and what is not.** OBS's stream settings are the
+model for the screen: a service, a server, and a masked stream key with a
+button to show it. Its storage is not the model: OBS keeps the stream key in
+the profile's `service.json`, under the field `key` (an OBS forum answer
+gives the path, *checked 2026-12-26*), which reads as plain JSON
+*(inferred; not checked in OBS's source)*.
+
+**Where each setting is kept** *(proposed)*:
+
+| Setting | Kept in | Why |
+|---|---|---|
+| Server, upload limit, rig line | `rig.ini`, a `[LiveView]` section, beside the other preferences | Not secret; the wiki check documents the keys like any other |
+| Publish token | **Windows Credential Manager**, one generic credential for the signed-in user, persisted to this machine only (not roaming) | Windows' own store for secrets, encrypted for that user *(recalled: protected with DPAPI)*; nothing in RadukCapture's folders holds it |
+
+**Where the token must never appear**, each one gated by a test
+*(proposed)*:
+
+- `rig.ini`, profiles, `telemetry.db`, sidecars, results files, session
+  logs, the crash log, report and diagnostics bundles (phase 171's REPORT
+  button, `tools/collect_diagnostics`), screenshots and the UI tour;
+- the repository, and any folder that syncs or is copied to `S:`;
+- the publisher's own log lines, which name "the token" but never print it;
+- memory longer than needed: it is read from the store when SHARE turns
+  on, held only by the publisher, and wiped when SHARE turns off.
+
+**The emulator build never reads it.** The emulator build has no code path
+to the credential at all (refused at compile time, checked in CI), so an
+indoor run cannot publish with the real token (LV-10).
 
 ---
 
@@ -774,6 +852,7 @@ their ranks slot into the backlog's existing phases. None is queued until the ow
 | PO-24 | Past nights: gallery stills the operator ticks PUBLIC, and GIFs from a watched folder; no video | P2 |
 | PO-25 | The relay: one Cloud Run instance in its own project, a $15 a month spend cap, a viewer cap, request logs excluded | P1 |
 | PO-26 | The relay's publish endpoint and WebSocket framing fuzzed in CI | P1 |
+| PO-27 | Live view settings in PREFS: off and inert until configured; the token masked, kept only in Windows Credential Manager on this machine, never written to any file, log or bundle, and never read by the emulator build | P0 within remote viewers |
 
 ### 11.2 Phases
 
@@ -781,7 +860,7 @@ their ranks slot into the backlog's existing phases. None is queued until the ow
 |---|---|---|---|---|
 | **LV0** | This spec | — | — | — |
 | **LV1a** | The relay, the viewer page with the LIVE and Nothing-live states, the bucket, and a setup script (`cloud/live-relay/`, [LV-6](#13-open-decisions)), all tested against a fake publisher in CI and a test deployment | 1.11a | LV-3, LV-6, the viewer cap in LV-8 | bench, cloud |
-| **LV1b** | The publisher on the preview streamer's JPEG; SHARE, chip and panel; `PublicCaption` with the LV1 fields (provenance LIVE, target, time); the emulator refusal | 1.11b | 1.11 (the preview streamer's block), LV1a | bench, emu, rig |
+| **LV1b** | The publisher on the preview streamer's JPEG; the LIVE VIEW section of PREFS and the token in Credential Manager (7.7); SHARE, chip and panel; `PublicCaption` with the LV1 fields (provenance LIVE, target, time); the emulator refusal | 1.11b | 1.11 (the preview streamer's block), LV1a | bench, emu, rig |
 | **LV2** | The publisher on `PresentedImageBus`: the operator's stretch, LIVE STACK (n), the stacked frame every 15 s via the bucket; captions from `NightState`; wall states and explanation levels | 2.20 | 2.1, 2.2, 2.3, 2.7 | bench, emu, rig |
 | **LV3** | Past nights: PUBLIC ticks on gallery stills, the GIF folder, and the page's past-nights strip | 2.21 | PO-9's gallery, which has no backlog rank yet | emu, rig |
 | **LV4** | Hardening: fuzzing (PO-26), a load test of 100 simulated viewers against a test relay, a night shared with a game and a work call running on the LAN | 2.22 | LV2 | bench, cloud, sky |
@@ -813,8 +892,12 @@ whatever of 1.12 to 1.14d is still open, unless the owner moves it up.
   fields. A test decodes a sent JPEG and finds no APP1 (EXIF, XMP) or other
   metadata segment. 146.4's throughput test and the drop ledger with SHARE
   on show no unexplained drop and the GUI pass within budget, against the
-  same run with SHARE off. The owner watches his own night on his phone over
-  mobile data.
+  same run with SHARE off. PREFS (PO-27): SHARE cannot turn on until the
+  live view is configured; a test writes a token through PREFS, then
+  searches `rig.ini`, the profiles, `telemetry.db`, the session log, the
+  crash log and a REPORT bundle and finds it in none of them; the emulator
+  build has no path to the credential (a CI check). The owner watches his
+  own night on his phone over mobile data.
 - **LV2.** Every image the page shows carries a provenance, checked by a
   scenario against the presented image's own; the stacked frame matches the
   operator's view; wall states and explanation levels follow the snapshot.
@@ -847,7 +930,7 @@ whatever of 1.12 to 1.14d is still open, unless the owner moves it up.
 ## 13. Open decisions
 
 Each with this document's pick, in the style of the PRD's section 15.
-Four were answered on 2026-12-26 and are marked; the rest are open.
+Five were answered on 2026-12-26 and are marked; the rest are open.
 
 | # | Decision | Options | Pick |
 |---|---|---|---|
@@ -855,9 +938,9 @@ Four were answered on 2026-12-26 and are marked; the rest are open.
 | LV-2 | When the first slice lands | (a) LV1 on today's preview streamer after 1.11, moved to the bus in LV2; (b) wait for phase 2's bus (2.1, 2.2) | **(a).** The night goes online months sooner with honest LIVE labels; the move in LV2 is one file |
 | LV-3 | Relay hosting | (a) Cloud Run, one instance; (b) an e2-micro VM; (c) a bucket polled by the page | **(a).** No server to patch, scales to zero, WebSockets, and the only option a spend cap covers. (c) cannot refresh faster than once a second per object |
 | LV-4 | How StarMachine sends | (a) one HTTPS POST per frame through WinHTTP; (b) an outbound WebSocket | **(a).** Reuses `LeobenClient.h`'s API, nothing long-lived to reconnect at 60 minutes, and nothing to parse but a status code |
-| LV-5 | StarMachine's credential | (a) a publish token checked by the relay; (b) a Google service account key limited to invoking the relay | **(a).** Narrower: no Google credential on StarMachine at all. This revises the chat's first sketch |
+| LV-5 | StarMachine's credential, and where it is kept | (a) a publish token checked by the relay, entered in PREFS and kept in Windows Credential Manager; (b) a Google service account key limited to invoking the relay | **(a).** Narrower: no Google credential on StarMachine at all, and the token is kept the way the owner asked, "only saves local just like any other secret" (7.7). This revises the chat's first sketch |
 | LV-6 | Where the relay's code lives, and its language | (a) this repository, `cloud/live-relay/`, Node; (b) a separate repository; (c) this repository, Go | **(a).** One place for the page, which shares the guest page's design, and Node is already used for the Playwright specs. Go would make a smaller container; nothing here needs it |
-| LV-7 | SHARE at start | (a) off at every start, on per session; (b) remembered; (c) on by itself when READY and a target is locked | **(a).** A restart must never put the yard online unasked. (c) is closest to "live whenever imaging" and could come later as a profile setting |
+| LV-7 *(answered: (a), plus configuration first)* | SHARE at start | (a) off at every start, on per session; (b) remembered; (c) on by itself when READY and a target is locked | **Answered (a)**, 2026-12-26: "The default will be off. It must be configured." SHARE is off at every start and cannot be turned on until the live view is configured in PREFS (7.7). (c) could still come later as a setting |
 | LV-8 *(spend cap answered)* | The spending guards | (a) its own project, a $15 a month Cloud Run spend cap, alerts at 50% and 90%, 100 viewers; (b) the same with other figures; (c) alerts only | **Spend cap answered: $15 a month**, 2026-12-26 ("Yes limit the spend to $15 a month"). Still open, with this document's picks: its own project, alerts at 50% and 90%, and the 100-viewer cap |
 | LV-9 *(answered: (a), no video)* | Past nights and OD-5 | (a) stills the operator ticks PUBLIC and GIFs from a watched folder; (b) no past nights until OD-5 is decided | **Answered (a)**, 2026-12-26: "Yes LV-9 stills only", then "GIFS are fine. I just mean it is OK not to have video". Stills and GIFs, no video. This settles OD-5 for remote viewers; it stays deferred for LAN guests |
 | LV-10 | The emulator build and the public relay | (a) refused, test relay only; (b) allowed with a SIMULATED label (UD-6) | **(a).** Simplest way to keep a demo from passing as the sky |

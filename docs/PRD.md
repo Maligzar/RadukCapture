@@ -292,7 +292,7 @@ remote viewers"), works with or without the other three:
   on the owner's Google Cloud, showing the live image while the operator's
   SHARE switch is on and past nights when it is off. StarMachine publishes
   out and accepts nothing in. [`LIVE-VIEW-SPEC.md`](LIVE-VIEW-SPEC.md) is
-  its specification (PO-19 to PO-26).
+  its specification (PO-19 to PO-27).
 
 ### 11.2 Experience principles
 
@@ -364,6 +364,7 @@ remote viewers"), works with or without the other three:
 | PO-24 | Past nights for remote viewers: gallery stills the operator ticks PUBLIC, and GIFs from a watched folder; no video | P2 | New | — |
 | PO-25 | The relay: one Cloud Run instance in its own project, a $15 a month spend cap, a viewer cap, request logs excluded | P1 | New | — |
 | PO-26 | The relay's publish endpoint and WebSocket framing fuzzed in CI | P1 | New | — |
+| PO-27 | Live view settings in Preferences, off and inert until configured: the publish token masked on screen, kept only in Windows Credential Manager on this machine, never written to any file, log or bundle, and never read by the emulator build (the owner, 2026-12-26: "Once configured it saves and only saves local just like any other secret") | P0 within remote viewers | New | — |
 
 ### 11.5 What makes it work, and what would ruin it *(inferred)*
 
