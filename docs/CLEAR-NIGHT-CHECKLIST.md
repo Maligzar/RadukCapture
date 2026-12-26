@@ -3173,3 +3173,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     second of frames either side. Note how many frames off it was. After
     the next import, `python tools\ser_record.py --db ... --review`
     lists the run as a golden candidate.
+
+191. **The warning comes before the plane does** (phase 204.4, added
+    2026-12-26; on the bench by `flight_watch` and `tone_synth`, not yet
+    against a real plane). Set `AudioCues=1` in `rig.ini` and run item 189
+    first. Outside, with the scope on any target, wait for a plane that
+    the sky map shows heading for the scope's spot. Pass: the notification
+    bar shows `Aircraft: ... crosses the field in N s` in amber and counts
+    down, two quick high notes sound once, then `... in the field now`.
+    Note how many seconds it said at first, and the moment the plane is
+    closest to where the tube points (sight along it): within a few
+    seconds of the countdown reaching the pass. Pass: a plane that only
+    passes near is never warned of, and the same one is not warned twice.
+    Send the log (`[FLIGHTS] Aircraft:` lines).

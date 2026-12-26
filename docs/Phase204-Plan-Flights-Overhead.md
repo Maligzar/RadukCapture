@@ -67,7 +67,10 @@ The map half came with the Sky Map (213.0: the plane, its flight and height, a 9
 - A run where one crossed the field gets the `run_tag` `aircraft`, a candidate for the golden archive (phase 203.3, the owner's criterion: "a transition caught such as a satellight, airplane, NEO").
 - The frames the crossing spans are noted, so 203.4's best-frames clip can keep them.
 
-### 204.4 A warning before a crossing
+### 204.4 A warning before a crossing: BUILT 2026-12-26 (the warning; the auto-recording is not)
+
+`net/FlightWatch.h`'s `CrossingWarner` takes `PassesNearField`'s list once a second: the soonest aircraft whose path goes through the frame in the next 30 s gets a countdown on the notification bar (`NotificationBar::UpdateWarn`, amber, the words changed in place) and one cue (`ToneSynth`'s new `Cue::Aircraft`, two notes at 820 Hz, with `AudioCues=1`); "in the field now" once at the pass; the same aircraft is not warned of again within a minute of its pass; a near miss never. `rig.ini` `FlightWarn` (1 default, 0 off). The optional auto-recording below is **not built**: it would start a capture from the flight feed, which needs its own thought about what it may interrupt, and it waits for the owner's word. Gated by `tests/flight_watch.cpp` section 8 and `tests/tone_synth.cpp`. Not yet tried on the rig (clear-night item 191).
+
 
 - When an aircraft's predicted path crosses the field within the next 30 s, the notification bar says so, with a countdown and an audible cue (AudioCues).
 - Optionally (off by default, rig.ini): start a short recording when one is predicted to cross the target. Same countdown machinery as the transit planner (phase 190).

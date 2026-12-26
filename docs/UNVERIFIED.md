@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-99 constants across 69 checklist items.
+100 constants across 70 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -451,3 +451,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `void Note(const AircraftSighting& s, long long framesNow, double fps) {` |  | `src/core/AircraftRun.h` | a recorded crossing found in the SER at about the frame written down |
+
+## Item 191: The warning comes before the plane does
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `class CrossingWarner {` |  | `src/net/FlightWatch.h` | the countdown's seconds checked against a plane crossing where the tube points |

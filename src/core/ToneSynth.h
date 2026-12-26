@@ -15,6 +15,8 @@
 //   start   two notes rising, 660 then 880 Hz
 //   stop    the same two falling, 880 then 660 Hz
 //   fault   one low note three times, 520 Hz
+//   aircraft two quick notes at 820 Hz, before a plane crosses the
+//           field (phase 204.4)
 //
 // Rising for begin, falling for end, is the convention most people
 // already read without being told (inferred, not tested here). All
@@ -34,7 +36,7 @@
 
 namespace raduk::core::tone {
 
-enum class Cue { Start, Stop, Fault };
+enum class Cue { Start, Stop, Fault, Aircraft };
 
 inline constexpr int    kRate      = 22050;
 inline constexpr double kPeak      = 0.25;     // of full scale
@@ -48,6 +50,8 @@ inline std::vector<Note> NotesFor(Cue c) {
         case Cue::Start: return {{660, 90}, {0, 30}, {880, 120}};
         case Cue::Stop:  return {{880, 90}, {0, 30}, {660, 120}};
         case Cue::Fault: return {{520, 80}, {0, 60}, {520, 80}, {0, 60}, {520, 80}};
+        // Phase 204.4: two quick high notes, "look up", before a crossing.
+        case Cue::Aircraft: return {{820, 60}, {0, 50}, {820, 60}};
     }
     return {};
 }
