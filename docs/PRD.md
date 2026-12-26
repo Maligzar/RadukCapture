@@ -128,7 +128,7 @@ The UI spec lays these out; this section fixes what each one *is*.
 | **Planetary Imaging** | The discipline mode for the Moon, Sun and planets: lock, focus, exposure, seeing, record, stack | Operator | Most of the current app |
 | **NEO Observatory** | The discipline mode for fast and near-Earth targets: what is up and observable, acquire, follow, record, measure | Operator | The Passes tab (116 to 118), Horizons targets (121), image-only tracking (122), NEOs and satellites on the sky map (128, 130, 131), flights overhead (204) |
 | **Deep Sky** | The discipline mode for long-integration targets: frame, focus on stars, sequence, calibrate, integrate | Operator | Outlined only (150); RUN DARKS (173), plate solving (47b, 110, 209) |
-| **Public Observatory** | The audience mode laid over any discipline: an **audience wall** (large screens), a **presenter strip** inside Operator Studio, and **guest viewers** on phones and tablets | Visitors; the presenter strip is the operator's | The share view and its caption (89, 104), Dash on the LAN (166, 154.0a) |
+| **Public Observatory** | The audience mode laid over any discipline: an **audience wall** (large screens), a **presenter strip** inside Operator Studio, **guest viewers** on phones and tablets, and **remote viewers** on the internet through the owner's relay (added 2026-12-26, [`LIVE-VIEW-SPEC.md`](LIVE-VIEW-SPEC.md)) | Visitors; the presenter strip is the operator's | The share view and its caption (89, 104), Dash on the LAN (166, 154.0a) |
 | **Browser mode** (called Dash until B5 renamed it, 2026-12-25) | Secondary mirror for an iPhone or iPad, and the automated-test surface. It stays the operator's; guest viewers are a separate read-only role beside it (OD-4) | Operator | Dash, under D5; the rename is backlog item B5 in the roadmap |
 
 **A discipline is a mode of Operator Studio, not a separate program**
@@ -285,6 +285,15 @@ the patio. It adds three things and changes nothing about the capture:
 - **Guest viewers**: a read-only page on visitors' phones and tablets over
   the local network, joined by a QR code on the wall.
 
+A fourth surface, added by the owner on 2026-12-26 ("LV-1 yes change to
+remote viewers"), works with or without the other three:
+
+- **Remote viewers**: a read-only public page, reached only through a relay
+  on the owner's Google Cloud, showing the live image while the operator's
+  SHARE switch is on and past nights when it is off. StarMachine publishes
+  out and accepts nothing in. [`LIVE-VIEW-SPEC.md`](LIVE-VIEW-SPEC.md) is
+  its specification (PO-19 to PO-26).
+
 ### 11.2 Experience principles
 
 | # | Principle | Why |
@@ -345,8 +354,16 @@ the patio. It adds three things and changes nothing about the capture:
 | PO-14 | Clouds and fault fallback: the wall never blanks or shows an error; it holds the last good image or tonight's captures, labelled (PX4) | P0 | New | — |
 | PO-15 | End-of-night report for the operator: targets, best images, counts, quality, weather, events (R38) | P1 | Partial (124, 143, 171) | — |
 | PO-16 | Daytime solar sessions for the public use the same Sun guard, and the wall states the filter is fitted before any solar image is shown *(proposed)* | P0 when solar is offered | Partial (184) | — |
-| PO-17 | No visitor data stored, and guest access limited to the local network (PX6) | P0 | New | — |
+| PO-17 | No visitor data stored, and guest access limited to the local network (PX6). Remote viewers reach only the owner's relay, never StarMachine (PO-19) | P0 | New | — |
 | PO-18 | Visitor achievements (R37) | — | New (RC12); not planned, low value for one operator | — |
+| PO-19 | Remote viewers: a read-only public page reached only through the owner's relay; nothing about a viewer kept; no path from a viewer to StarMachine (LIVE-VIEW-SPEC) | P1 | New | — |
+| PO-20 | The SHARE switch: off at every start, independent of the Public Observatory being on, with a status chip and viewer count | P1 | New | — |
+| PO-21 | The live publisher: outbound HTTPS only, rate and byte capped, newest wins, off the capture path, reads only status codes | P1 | New | — |
+| PO-22 | Public captions from a fixed field list; images re-encoded without metadata; nothing that locates the site (coordinates, altitude, azimuth, the site's clock, sky renders) leaves StarMachine | P0 within remote viewers | New | — |
+| PO-23 | "Nothing live right now" and CAPTURED states for remote viewers, from the relay's last publish time | P1 | New | — |
+| PO-24 | Past nights for remote viewers: gallery stills the operator ticks PUBLIC, and GIFs from a watched folder; no video | P2 | New | — |
+| PO-25 | The relay: one Cloud Run instance in its own project, a $15 a month spend cap, a viewer cap, request logs excluded | P1 | New | — |
+| PO-26 | The relay's publish endpoint and WebSocket framing fuzzed in CI | P1 | New | — |
 
 ### 11.5 What makes it work, and what would ruin it *(inferred)*
 
@@ -373,7 +390,7 @@ exist to prevent exactly those, which is why they are P0.
 |---|---|---|
 | NF-1 | Throughput: about 1.5 GB/s off USB 3 while displaying, analysing and writing (the architecture's design figure) with no drop | Partial (146.2 owed) |
 | NF-2 | Threading: the capture thread is never blocked by a UI, network or audience surface | Exists (the threading model) |
-| NF-3 | Network: loopback by default; LAN only on the operator's choice; tokens for commands; guests read-only; no internet origin accepted | Partial (P5.6, 154.0a) |
+| NF-3 | Network: loopback by default; LAN only on the operator's choice; tokens for commands; guests read-only; no internet origin accepted. The one outbound path to the internet for an audience is the live publisher (PO-21), off at every start, which reads nothing back but status codes | Partial (P5.6, 154.0a) |
 | NF-4 | Night legibility: every surface usable under night vision; the audience wall dark enough not to spoil dark adaptation *(proposed)* | Partial (96) |
 | NF-5 | Every screen fits what it shows, measured, never guessed (the layout contract's `[VIEW]` evidence) | Exists for the main view |
 | NF-6 | Every feature runs in the emulator build first, with a scenario, before the sky | Exists (94, 125, 127) |
@@ -386,7 +403,9 @@ exist to prevent exactly those, which is why they are P0.
 - Beginner, Advanced and Expert operator levels (decided 2026-11-13; R8).
   The Public Observatory's explanation levels are for visitors, not a
   simplified operator UI.
-- A required community gallery or any cloud service (R63, D7).
+- A required community gallery or any required cloud service (R63, D7).
+  The remote viewers' relay (PO-25) is optional and owner-run; with it off,
+  nothing else changes.
 - Drizzle for this rig (0.203"/px is already finer than Nyquist).
 - Copying GPL code (PlanetarySystemStacker, Siril) into the app.
 - Mechanical fixes (gear preload, azimuth drag): the owner's, at the mount.
@@ -420,7 +439,7 @@ hardware adds until I have a need, 8 second presenter later".
 | OD-2 | A discipline as a mode of one window (OS-1), or its own window set | A mode of Operator Studio. The architecture plan sets the cost |
 | OD-3 | Whether the NEO Observatory includes satellites, rocket bodies and aircraft | Yes, all of them |
 | OD-4 | Whether the guest viewer replaces Dash on the LAN, or sits beside it | Beside it. Dash is renamed **Browser**, for Browser mode (roadmap backlog B5) |
-| OD-5 | How a guest takes images home: on the LAN only, or also a public page | **Deferred**: "we are nowhere close". PO-9's route is decided when the gallery is planned |
+| OD-5 | How a guest takes images home: on the LAN only, or also a public page | **Deferred**: "we are nowhere close". PO-9's route is decided when the gallery is planned. **For remote viewers, settled 2026-12-26** (LV-9): past nights show stills the owner ticks PUBLIC and his GIFs, no video ("GIFS are fine. I just mean it is OK not to have video"). Still deferred for LAN guests |
 | OD-6 | An MPC observatory code, needed before NE-8 means anything | Wait until RadukCapture measures positions (NE-7) |
 | OD-7 | Which hardware comes first, if any | None until there is a need; the gates in section 5 stay as they are |
 | OD-8 | Whether the presenter can be a second person on a tablet | Later; the operator is the presenter for now |
@@ -434,4 +453,6 @@ hardware adds until I have a need, 8 second presenter later".
 - **Operator Studio**: the operator's whole workspace, across all screens.
 - **Presenter strip**: the Public Observatory controls inside Operator Studio.
 - **Provenance label**: LIVE, LIVE STACK, CAPTURED hh:mm or REFERENCE.
+- **Remote viewer**: anyone watching the public page from outside the
+  owner's network, through the relay.
 - **Reference rig**: the 8SE, ASI678MC and EAF used today.

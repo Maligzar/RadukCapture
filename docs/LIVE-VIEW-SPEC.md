@@ -28,6 +28,15 @@ a fourth audience surface beside the wall, the presenter strip and the LAN
 guest viewer, reading the same seams
 ([architecture plan section 6](ARCHITECTURE-PLAN.md#6-the-public-observatory-in-the-architecture)).
 
+**Decisions taken, 2026-12-26.** The owner answered three of the open
+decisions the same day: "LV-1 yes change to remote viewers. Yes limit the
+spend to $15 a month. Yes LV-9 stills only.", then "GIFS are fine. I just
+mean it is OK not to have video". So the PRD is amended in the
+same change as this spec (PO-17, NF-3, section 13, OD-5, and PO-19 to
+PO-26), the Cloud Run spend cap is $15 a month, and past nights show stills the owner marks
+public and his GIFs, with no video. The other decisions stay open
+([section 13](#13-open-decisions)).
+
 ## How this document relates to the others
 
 | Document | Says | Does not say |
@@ -136,17 +145,17 @@ independent *(proposed)*:
 
 ### 3.3 Where the PRD has to change
 
-Five lines in the PRD keep every audience on the LAN or offline. This spec
-does not edit the PRD; it proposes the amendment as decision
-[LV-1](#13-open-decisions), and the owner's word puts it in.
+Five lines in the PRD kept every audience on the LAN or offline. The owner
+answered [LV-1](#13-open-decisions) yes on 2026-12-26, so the PRD carries
+these changes from the same pull request as this spec.
 
-| PRD line | Today | With the remote viewer *(proposed)* |
+| PRD line | Before | With the remote viewer (in the PRD now) |
 |---|---|---|
 | PO-17 | "No visitor data stored, and guest access limited to the local network" | Unchanged for LAN guests. A new PO-19 covers remote viewers: read-only, through the relay only, nothing about them kept |
 | NF-3 | "... no internet origin accepted" | Unchanged and still true: StarMachine accepts no connection from anywhere. Add: "the one outbound path to the internet is the live publisher, off by default" |
 | D7, PX7 | Offline always works; nothing online is required | Unchanged. The remote viewer is optional; with SHARE off or no internet, nothing else changes |
 | Section 13 | Out of scope: "A required community gallery or any cloud service" | Still out of scope as *required*. The relay is optional and owner-run |
-| OD-5 | How a guest takes images home is deferred | Past nights on a public page are a take-home route, since a browser can save any image it shows. This reopens OD-5 for remote viewers ([LV-9](#13-open-decisions)) |
+| OD-5 | How a guest takes images home is deferred | Past nights on a public page are a take-home route, since a browser can save any image it shows. Settled for remote viewers by [LV-9](#13-open-decisions): stills the owner marks public and his GIFs, no video. OD-5 stays deferred for LAN guests |
 
 ### 3.4 How it relates to AD-1 and the other architecture decisions
 
@@ -317,7 +326,7 @@ A new class in `net/` *(proposed name `LivePublisher`)*, built like
 - Public read on objects only, so a viewer can fetch an image by name; no
   listing *(proposed)*. The relay writes the index.
 - Object names carry no paths from StarMachine: `stack/<utc>.jpg`,
-  `nights/<date>/<n>.jpg`, `nights/<date>/redspot.gif` *(proposed)*.
+  `nights/<date>/<n>.jpg`, `nights/<date>/<name>.gif` *(proposed)*.
 - A lifecycle rule removes stacked frames older than 7 days *(proposed)*;
   past nights stay until the owner removes them.
 
@@ -473,20 +482,21 @@ The guest viewer of UI spec 8.6, as a public page:
 | Visitor questions (PO-13) | Later | No |
 | Wall states (moving, resting) | Followed | Followed, from the same caption table |
 | Sky map or "tonight from the site" | Wall W-1 | No: a sky render from the site gives its latitude away |
-| Past nights | View only until OD-5 | View only; saving is whatever a browser allows (LV-9) |
+| Past nights | View only until OD-5 | Stills the owner marked public and his GIFs, to look at; saving is whatever a browser allows (LV-9) |
 | Works offline | Yes (PX7) | No; it is the online surface |
 
 ### 7.3 Past nights
 
-From two sources *(proposed, subject to LV-9)*:
+Stills and GIFs, no video (the owner, 2026-12-26, LV-9). From two sources:
 
 - **Stills the operator marks public**: the gallery's stills (PO-9), each
   with a PUBLIC tick, uploaded at the end of the night or when ticked.
-- **Animations made outside the app**: Red Spot GIFs and the like come
-  from the post-processing pipeline, not RadukCapture (roadmap review row
-  24). The owner drops one into a watched folder on StarMachine
-  *(proposed: `PublicGallery\`)* and the publisher uploads it with its night
-  and target.
+  Nothing reaches past nights without that tick.
+- **GIFs made outside the app**: Red Spot GIFs and the like come from the
+  post-processing pipeline, not RadukCapture (roadmap review row 24). The
+  owner drops one into a watched folder on StarMachine *(proposed:
+  `PublicGallery\`)* and the publisher uploads it with its night and target.
+  A GIF is re-encoded frame by frame; a video file in the folder is refused.
 
 Every image is re-encoded before it leaves StarMachine, so no EXIF, GPS,
 XMP or FITS header can travel with it (section 8).
@@ -592,8 +602,9 @@ inside its free tier (6 secret versions, 10,000 accesses a month, *checked
 
 - **Its own project**, so nothing else in the owner's Google Cloud shares
   its budget or its blast radius *(proposed)*.
-- **A Cloud Run spend cap budget** at $15 a month *(proposed)*, set a little
-  below the real limit because enforcement is not instant. When it trips,
+- **A Cloud Run spend cap budget** at $15 a month (the owner, 2026-12-26).
+  Enforcement is not instant, so a fast-spreading link can run a little past
+  it before the pause takes hold. When it trips,
   the page goes down until the next month or until the owner lifts it; the
   capture is untouched.
 - **An ordinary budget alert** at 50% and 90% of the same figure, by email,
@@ -627,11 +638,11 @@ applied to this surface)*.
 
 ## 11. Phases, mapped to the backlog
 
-Proposed as **Candidates** in the backlog's own word: requirement IDs below
-are new PRD IDs *(proposed)*, and ranks slot into the backlog's existing
-phases. None is queued until the owner gives it a row.
+The requirement IDs below are in the PRD since the owner's LV-1 answer.
+The phases are proposed as **Candidates** in the backlog's own word, and
+their ranks slot into the backlog's existing phases. None is queued until the owner gives it a row.
 
-### 11.1 Proposed requirements (to append to PRD 11.4)
+### 11.1 The requirements (in PRD 11.4 since 2026-12-26)
 
 | ID | Requirement | Pri *(proposed)* |
 |---|---|---|
@@ -640,8 +651,8 @@ phases. None is queued until the owner gives it a row.
 | PO-21 | The live publisher: outbound HTTPS only, rate and byte capped, newest wins, off the capture path, reads only status codes | P1 |
 | PO-22 | Public captions from a fixed field list; images re-encoded without metadata; nothing in section 8.2 ever leaves StarMachine | P0 within the remote viewer |
 | PO-23 | "Nothing live right now" and CAPTURED states, driven by the relay's last publish time | P1 |
-| PO-24 | Past nights: stills marked public and animations from a watched folder | P2 (LV-9) |
-| PO-25 | The relay: one Cloud Run instance in its own project, a spend cap budget, a viewer cap, request logs excluded | P1 |
+| PO-24 | Past nights: gallery stills the operator ticks PUBLIC, and GIFs from a watched folder; no video | P2 |
+| PO-25 | The relay: one Cloud Run instance in its own project, a $15 a month spend cap, a viewer cap, request logs excluded | P1 |
 | PO-26 | The relay's publish endpoint and WebSocket framing fuzzed in CI | P1 |
 
 ### 11.2 Phases
@@ -649,10 +660,10 @@ phases. None is queued until the owner gives it a row.
 | Phase | What | Backlog rank *(proposed)* | Waits on | Venue |
 |---|---|---|---|---|
 | **LV0** | This spec | — | — | — |
-| **LV1a** | The relay, the viewer page with the LIVE and Nothing-live states, the bucket, and a setup script (`cloud/live-relay/`, [LV-6](#13-open-decisions)), all tested against a fake publisher in CI and a test deployment | 1.11a | LV-1, LV-3, LV-6, LV-8 | bench, cloud |
+| **LV1a** | The relay, the viewer page with the LIVE and Nothing-live states, the bucket, and a setup script (`cloud/live-relay/`, [LV-6](#13-open-decisions)), all tested against a fake publisher in CI and a test deployment | 1.11a | LV-3, LV-6, the viewer cap in LV-8 | bench, cloud |
 | **LV1b** | The publisher on the preview streamer's JPEG; SHARE, chip and panel; `PublicCaption` with the LV1 fields (provenance LIVE, target, time); the emulator refusal | 1.11b | 1.11 (the preview streamer's block), LV1a | bench, emu, rig |
 | **LV2** | The publisher on `PresentedImageBus`: the operator's stretch, LIVE STACK (n), the stacked frame every 15 s via the bucket; captions from `NightState`; wall states and explanation levels | 2.19 | 2.1, 2.2, 2.3, 2.7 | bench, emu, rig |
-| **LV3** | Past nights: PUBLIC ticks on gallery stills, the watched folder, the page's past-nights strip | 2.20 | LV-9, and PO-9's gallery, which has no backlog rank yet | emu, rig |
+| **LV3** | Past nights: PUBLIC ticks on gallery stills, the GIF folder, and the page's past-nights strip | 2.20 | PO-9's gallery, which has no backlog rank yet | emu, rig |
 | **LV4** | Hardening: fuzzing (PO-26), a load test of 100 simulated viewers against a test relay, a night shared with a game and a work call running on the LAN | 2.21 | LV2 | bench, cloud, sky |
 
 **Why LV1 before phase 2.** The owner asked for this after 1.11, and the
@@ -687,8 +698,10 @@ whatever of 1.12 to 1.14d is still open, unless the owner moves it up.
   scenario against the presented image's own; the stacked frame matches the
   operator's view; wall states and explanation levels follow the snapshot.
 - **LV3.** A still ticked PUBLIC appears in past nights after upload with no
-  metadata; a GIF dropped into the folder appears with its night; removing a
-  night removes it from the page.
+  metadata; an unticked still never leaves StarMachine; a GIF dropped into
+  the folder appears with its night and no metadata; a video file there is
+  refused; removing a night
+  removes it from the page.
 - **LV4.** The fuzz targets run in CI with no crash or hang over their set
   time; 100 simulated viewers on a test relay hold the frame rate; on a
   shared night with a game and a video call running on the LAN, the owner
@@ -713,18 +726,19 @@ whatever of 1.12 to 1.14d is still open, unless the owner moves it up.
 ## 13. Open decisions
 
 Each with this document's pick, in the style of the PRD's section 15.
+Three were answered on 2026-12-26 and are marked; the rest are open.
 
 | # | Decision | Options | Pick |
 |---|---|---|---|
-| LV-1 | Amend the PRD for an internet surface | (a) add the remote viewer as a fourth Public Observatory surface, with PO-19 to PO-26 and the clarifications in 3.3; (b) keep it outside the PRD as a separate feature | **(a).** The owner said it integrates with the Public Observatory, and it reads the same seams; outside the PRD it would grow its own captions and rules |
+| LV-1 *(answered: (a))* | Amend the PRD for an internet surface | (a) add the remote viewer as a fourth Public Observatory surface, with PO-19 to PO-26 and the clarifications in 3.3; (b) keep it outside the PRD as a separate feature | **Answered (a)**, 2026-12-26: "LV-1 yes change to remote viewers". The PRD is amended in this change |
 | LV-2 | When the first slice lands | (a) LV1 on today's preview streamer after 1.11, moved to the bus in LV2; (b) wait for phase 2's bus (2.1, 2.2) | **(a).** The night goes online months sooner with honest LIVE labels; the move in LV2 is one file |
 | LV-3 | Relay hosting | (a) Cloud Run, one instance; (b) an e2-micro VM; (c) a bucket polled by the page | **(a).** No server to patch, scales to zero, WebSockets, and the only option a spend cap covers. (c) cannot refresh faster than once a second per object |
 | LV-4 | How StarMachine sends | (a) one HTTPS POST per frame through WinHTTP; (b) an outbound WebSocket | **(a).** Reuses `LeobenClient.h`'s API, nothing long-lived to reconnect at 60 minutes, and nothing to parse but a status code |
 | LV-5 | StarMachine's credential | (a) a publish token checked by the relay; (b) a Google service account key limited to invoking the relay | **(a).** Narrower: no Google credential on StarMachine at all. This revises the chat's first sketch |
 | LV-6 | Where the relay's code lives, and its language | (a) this repository, `cloud/live-relay/`, Node; (b) a separate repository; (c) this repository, Go | **(a).** One place for the page, which shares the guest page's design, and Node is already used for the Playwright specs. Go would make a smaller container; nothing here needs it |
 | LV-7 | SHARE at start | (a) off at every start, on per session; (b) remembered; (c) on by itself when READY and a target is locked | **(a).** A restart must never put the yard online unasked. (c) is closest to "live whenever imaging" and could come later as a profile setting |
-| LV-8 | The spending guards | (a) its own project, a $15 a month Cloud Run spend cap, alerts at 50% and 90%, 100 viewers; (b) the same with other figures; (c) alerts only | **(a)**, figures the owner's to set. (c) cannot stop a bill |
-| LV-9 | Past nights and OD-5 | (a) stills the operator ticks PUBLIC and GIFs from a watched folder, which reopens OD-5 for the public page; (b) no past nights until OD-5 is decided | **(a)**, but it is the owner's call because he deferred OD-5. Without past nights, "Nothing live" is a blank page most nights |
+| LV-8 *(spend cap answered)* | The spending guards | (a) its own project, a $15 a month Cloud Run spend cap, alerts at 50% and 90%, 100 viewers; (b) the same with other figures; (c) alerts only | **Spend cap answered: $15 a month**, 2026-12-26 ("Yes limit the spend to $15 a month"). Still open, with this document's picks: its own project, alerts at 50% and 90%, and the 100-viewer cap |
+| LV-9 *(answered: (a), no video)* | Past nights and OD-5 | (a) stills the operator ticks PUBLIC and GIFs from a watched folder; (b) no past nights until OD-5 is decided | **Answered (a)**, 2026-12-26: "Yes LV-9 stills only", then "GIFS are fine. I just mean it is OK not to have video". Stills and GIFs, no video. This settles OD-5 for remote viewers; it stays deferred for LAN guests |
 | LV-10 | The emulator build and the public relay | (a) refused, test relay only; (b) allowed with a SIMULATED label (UD-6) | **(a).** Simplest way to keep a demo from passing as the sky |
 | LV-11 | Viewer request logs | (a) exclude the relay's request logs, keep its error log; (b) keep Google's default logging | **(a).** PX6: nothing about visitors kept |
 | LV-12 | The public address | (a) the `run.app` address first; (b) a custom domain from the start | **(a).** A custom domain can be mapped later without changing the app |
