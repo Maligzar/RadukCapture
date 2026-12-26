@@ -1746,13 +1746,11 @@ static int RunApp(bool useEmulator) {
         slog.Mount("%s", line.c_str());
     };
     raduk::app::HomeController& homeCtl = shell.homeCtl.emplace(homeHooks);
-    // Joined here at the latest, before anything it uses is destroyed.
-    struct HomeRunner {
-        std::mutex thMx;
-        std::thread th;
-        std::atomic<bool> run{false};
-        ~HomeRunner() { run = false; if (th.joinable()) th.join(); }
-    } homeRun;
+    // The drive's thread (raduk::HomeRunner, AppShell.h). Joined here at
+    // the latest, by the guard on the next line, before anything it uses
+    // is destroyed: homeCtl's hooks call homeRead, which stays local.
+    raduk::HomeRunner& homeRun = shell.homeRun.emplace();
+    raduk::JoinHere<raduk::HomeRunner> homeRunJoin{homeRun};
     auto homeSteadyS = [] {
         return std::chrono::duration<double>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -1791,8 +1789,8 @@ static int RunApp(bool useEmulator) {
     // Here, so a jog, a GoTo, STOP and Esc can halt it; its hooks are set
     // beside the sky run's. A halt leaves every device where it is.
     // rigMx: a GoTo can start from any thread, so every use takes it.
-    raduk::app::RigCheckController rigCheck;
-    std::mutex rigMx;
+    raduk::app::RigCheckController& rigCheck = shell.rigCheck.emplace();
+    std::mutex& rigMx = shell.rigMx.emplace();
     auto rigAbort = [&](const char* why) {
         std::lock_guard<std::mutex> lk(rigMx);
         if (rigCheck.phase() == raduk::app::RigCheckController::Phase::Running)
@@ -1969,19 +1967,19 @@ static int RunApp(bool useEmulator) {
     // half the needed size, every frame was rejected as too small, and
     // the app started with a dead preview and a readiness dialog
     // blaming the camera.
-    int frameSizeBytes = FrameSizeBytes(
-        roiWidth, roiHeight, roiBits == 16 ? ImageType::Raw16 : ImageType::Raw8);
+    int& frameSizeBytes = shell.frameSizeBytes.emplace(FrameSizeBytes(
+        roiWidth, roiHeight, roiBits == 16 ? ImageType::Raw16 : ImageType::Raw8));
     auto& ring = core.ring;               // phase 153.0: owned by AppCore
     ring.Allocate(DEFAULT_RING_SIZE, frameSizeBytes);
     auto& capture = core.capture;
     // 2026-11-24: the owner's limit while a recording runs to the
     // derotation window instead (core/RecordingCap.h); put back after.
-    struct { bool active = false; bool byFrames = true; uint32_t frames = 0; double sec = 0.0; } ownLimit;
+    raduk::OwnLimit& ownLimit = shell.ownLimit.emplace();   // AppShell.h
     capture.Start(cam, ring, 8.0);
     Log("[INIT] Capture thread started\n");
 
     // ── USB traffic manager (M7) ───────────────────────────────
-    USBTrafficManager usbMgr;
+    USBTrafficManager& usbMgr = shell.usbMgr.emplace();
     Log("[INIT] USB traffic manager ready\n");
 
     // ── Frame analyzer (M9) ────────────────────────────────────
