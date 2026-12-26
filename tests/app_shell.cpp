@@ -93,6 +93,25 @@ int main() {
             s.a.emplace("a");               // an early return before b's line
         }
         Check(Joined() == "+a -a ", "2. an unbuilt slot is not destroyed", Joined());
+        // A joiner held in the shell joins on its old line, through a local
+        // JoinHere, before a local its thread uses dies; the backstop in its
+        // own destructor then finds nothing left to join.
+        struct Joiner {
+            bool joined = false;
+            void Join() { g_log.push_back(joined ? "join-again" : "join"); joined = true; }
+            ~Joiner() { if (!joined) Join(); }
+        };
+        g_log.clear();
+        {
+            Slot<Joiner> held;
+            {
+                Tracer used("used");        // homeRead, say
+                Joiner& j = held.emplace();
+                raduk::JoinHere<Joiner> guard{j};
+            }
+            g_log.push_back("shell");
+        }
+        Check(Joined() == "+used join -used shell ", "2. JoinHere joins where the local did, before what it uses", Joined());
     }
     {   // 3
         Slot<Pod> p;
@@ -166,6 +185,36 @@ int main() {
         s.homeCtl.emplace(s.homeHooks.get());
         Check(s.mount.get() == &s.core.get().mountProxy && s.homeFeed.get().seq == 0 && !s.homeAfterSample.get(),
               "4. A1.1d's members built after them");
+        s.homeRun.emplace();
+        s.rigCheck.emplace();
+        s.rigMx.emplace();
+        s.frameSizeBytes.emplace(3840 * 2160);
+        s.ownLimit.emplace();
+        s.usbMgr.emplace();
+        Check(!s.homeRun.get().run.load() && !s.ownLimit.get().active && s.frameSizeBytes.get() == 3840 * 2160,
+              "4. A1.1e's members built after them");
+        s.wsServer.emplace();
+        s.telemetry.emplace();
+        s.pendingEvents.emplace();
+        s.eventsMutex.emplace();
+        s.wxModeKnown.emplace(true);
+        s.wxMode.emplace(raduk::core::sky::WeatherMode::Off);
+        s.leoben.emplace();
+        s.skyWx.emplace();
+        s.flights.emplace();
+        s.wxAirLogged.emplace(false);
+        s.wxCmpNext.emplace(0);
+        s.valMu.emplace();
+        s.valLog.emplace();
+        s.valTarget.emplace();
+        s.valPath.emplace();
+        s.previewStreamer.emplace();
+        {   // RunApp's StopHere guards, in its order: the streamer stops first
+            raduk::StopHere<raduk::net::WebSocketServer> a{s.wsServer.get()};
+            raduk::StopHere<raduk::net::PreviewStreamer> b{s.previewStreamer.get()};
+        }
+        Check(s.pendingEvents.get().empty() && s.wxModeKnown.get() && s.valPath.get().empty(),
+              "4. A1.1f's members built after them, and stopped twice without harm");
         owner.reset();
         Check(true, "4. and destroyed");
     }
@@ -189,7 +238,10 @@ int main() {
                                 "focuserBatteryLogged", "focuserBatteryWatch",
                                 "startInRCControl", "mountIsSimulated", "mount", "cordWrap", "homeKeeper",
                                 "homeMoves", "pointDrift", "homeAfterSample", "homeMx", "homeFeed", "homeHooks",
-                                "homeCtl" };
+                                "homeCtl", "homeRun", "rigCheck", "rigMx", "frameSizeBytes", "ownLimit",
+                                "usbMgr", "wsServer", "telemetry", "pendingEvents", "eventsMutex", "wxModeKnown",
+                                "wxMode", "leoben", "skyWx", "flights", "wxAirLogged", "wxCmpNext", "valMu", "valLog",
+                                "valTarget", "valPath", "previewStreamer" };
         size_t mPos = run, hPos = 0;
         bool inOrder = true;
         std::string where;
