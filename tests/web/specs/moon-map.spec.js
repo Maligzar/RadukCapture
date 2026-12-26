@@ -1,4 +1,4 @@
-// Phase 162: the Moon map from Dash. A new project shows its grid, a click
+// Phase 162: the Moon map from Browser mode. A new project shows its grid, a click
 // picks a section, MARK turns it green and counts it, CLEAR takes the green
 // away, and the empty project is discarded so the rig is left as found.
 // Needs the app running (launch_emulator.bat). Tagged @live. The run itself
@@ -6,7 +6,7 @@
 const { test, expect } = require('@playwright/test');
 const { dashUrl, wsToken, blockInternet } = require('./dash');
 
-test.describe('@live Dash: the Moon map', () => {
+test.describe('@live Browser mode: the Moon map', () => {
   test.skip(!wsToken(), 'no WsToken: set RADUK_WS_TOKEN or RADUK_RIG_INI');
 
   test('a new project, a section marked and cleared', async ({ page }) => {

@@ -1,4 +1,4 @@
-// Playwright for Dash (RadukCaptureDashboard.html). See docs/TESTING.md.
+// Playwright for Browser mode (RadukCaptureDashboard.html). See docs/TESTING.md.
 // Two projects: the capture PC's own browser, and a phone held outside.
 const { defineConfig, devices } = require('@playwright/test');
 

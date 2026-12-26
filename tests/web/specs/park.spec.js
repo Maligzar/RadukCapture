@@ -1,5 +1,5 @@
-// Phase 156.2a: Dash's PARK. Park is a slew to rig.ini SkyParkAltAz, then
-// tracking off (app/ParkController.h). Dash shows the control only for an
+// Phase 156.2a: Browser mode's PARK. Park is a slew to rig.ini SkyParkAltAz, then
+// tracking off (app/ParkController.h). Browser mode shows the control only for an
 // app that reports park, disables it when no position is set, takes two taps
 // to send, and shows what the app says the park is doing. Needs no
 // RadukCapture running: the page is fed the app's telemetry and its sender is
@@ -9,7 +9,7 @@ const { dashUrl, blockInternet } = require('./dash');
 
 const base = { rc_running: true, mount_tracking: 'ALT_AZ', park_state: 'idle', park_reason: '', park_set: true };
 
-test.describe('Dash: park', () => {
+test.describe('Browser mode: park', () => {
   test.beforeEach(async ({ page }) => {
     await blockInternet(page);
     await page.goto(dashUrl(''));

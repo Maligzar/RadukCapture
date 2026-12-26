@@ -15,7 +15,8 @@
 //      the horizon; the model's +- read from it, between and past its
 //      points, and in minutes (1.65 a degree).
 //   6. One answer for two screens: the object panel's RED SPOT row and the
-//      main view's dock line read the same transit (NextGrs); near the
+//      main view's dock line read the same NextGrs (215.0: the dock shows
+//      the next moment of a pass, the panel the same under its transit); near the
 //      meridian, both say so; an old fix said on both; the source line.
 //   7. The timeline: the Red Spot, a moon's shadow and a mutual event in
 //      time order, overlaps named; what the site cannot see left out.
@@ -193,12 +194,23 @@ int main() {
         Check(!o.nearNow && o.transitJd > jd0 && std::fabs((o.transitJd - jd0) * 1440.0 - 120.0) < 1.0, "next transit two hours on");
         raduk::core::ProfileInput in; in.target = "Jupiter"; in.jd = jd0; in.grs = g; in.eventsCoverToJd = jd0 + 2;
         const auto rows = raduk::core::TargetProfileRows(in);
-        std::string rs, src;
-        for (size_t i = 0; i < rows.size(); ++i) if (rows[i].label == "RED SPOT") { rs = rows[i].text; if (i + 1 < rows.size()) src = rows[i + 1].text; }
+        std::string rs, nx, src;
+        for (size_t i = 0; i < rows.size(); ++i) {
+            if (rows[i].label == "RED SPOT") rs = rows[i].text;
+            if (rows[i].text.rfind("next: ", 0) == 0) nx = rows[i].text;
+            if (rows[i].text.rfind("from ", 0) == 0) src = rows[i].text;
+        }
         const std::string dock = J::GrsDockLine(o, jd0);
         Check(rs.find("next on the meridian " + J::HhMm(o.transitJd) + " UTC \xC2\xB1" "1 min, in 2 h 00 min") == 0,
               "the panel: NextGrs's time, its +-", rs);
-        Check(dock == "GRS CM 2h00m \xC2\xB1" "1m", "the dock: the same transit, the same +-", dock);
+        // Phase 215.0: two hours before the transit the spot is already on
+        // the disc, so the next moment is "well placed", 70 minutes on;
+        // the dock and the panel's next line name the same one.
+        Check(o.nextSeen && o.next.stage == J::GrsStage::WellPlaced && std::fabs((o.next.jd - jd0) * 1440.0 - 70.0) < 1.0,
+              "215.0: the next moment, well placed 70 min on");
+        Check(dock == "GRS well placed 1h10m \xC2\xB1" "1m", "the dock: that moment, the same +-", dock);
+        Check(nx == "next: well placed " + J::HhMm(o.next.jd) + " UTC \xC2\xB1" "1 min, in 1 h 10 min",
+              "the panel's next line: the same moment", nx);
         Check(src == "from JUPOS, 6,311 measurements, newest " + G::IsoDate(g.epochJd), "the panel names the source", src);
         // At the meridian 12 minutes ago.
         J::GrsModel gn = g;
@@ -209,9 +221,9 @@ int main() {
         for (const auto& r : raduk::core::TargetProfileRows(in)) if (r.label == "RED SPOT") rs2 = r.text;
         Check(on.nearNow && rs2.find("12 min past the meridian") == 0 && J::GrsDockLine(on, jd0).find("GRS CM +12m") == 0,
               "past the meridian: both say 12 minutes", rs2 + " | " + J::GrsDockLine(on, jd0));
-        // Not seen within a day.
+        // Not seen within kGrsLookDays (215.0: three days, not one).
         const auto none = J::NextGrs(g, jd0, [](double) { return false; });
-        Check(!none.seen && J::GrsDockLine(none, jd0) == "GRS CM none seen 24h", "none seen: the dock says so", J::GrsDockLine(none, jd0));
+        Check(!none.seen && !none.nextSeen && J::GrsDockLine(none, jd0) == "GRS none seen 3d", "none seen: the dock says so", J::GrsDockLine(none, jd0));
         // Ninety days old: amber on the panel, "old fix" on the dock.
         J::GrsModel old = g; old.epochJd = jd0 - 90;
         old.lonSysII += G::Wrap180(g.LongitudeAt(jd0) - old.LongitudeAt(jd0));

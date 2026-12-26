@@ -1,4 +1,4 @@
-// Phase 163: the night plan for planets and stars, from Dash. A target
+// Phase 163: the night plan for planets and stars, from Browser mode. A target
 // picked from the list is ticked and shows as a chip, PLAN lists it with
 // its window and minutes, RUN starts the plan and a second press stops it,
 // and the ticks the rig had before are put back.
@@ -7,7 +7,7 @@
 const { test, expect } = require('@playwright/test');
 const { dashUrl, wsToken, blockInternet } = require('./dash');
 
-test.describe('@live Dash: the night plan', () => {
+test.describe('@live Browser mode: the night plan', () => {
   test.skip(!wsToken(), 'no WsToken: set RADUK_WS_TOKEN or RADUK_RIG_INI');
 
   test('tick, plan, run and stop', async ({ page }) => {

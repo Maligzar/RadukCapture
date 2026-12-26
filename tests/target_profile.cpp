@@ -8,6 +8,10 @@
 //   4. Jupiter: the central meridians (Meeus, as 137 computes them); the
 //      Red Spot on the meridian now, or its next transit, the first the
 //      site sees; a stale longitude said in amber.
+//   4b. Phase 215.0: under it, the next moment of a pass the site sees
+//      when that is not the transit (comes into view, well placed, past
+//      its best, goes out of view); none near the meridian; after the
+//      amber note; a transit in daylight skipped.
 //   5. Jupiter's moons: not fetched said in amber; crossing now with when
 //      it ends; the next two, in time order, those the site sees.
 #include "core/TargetProfile.h"
@@ -130,6 +134,61 @@ int main() {
             if (ro[i].amber && ro[i - 1].label == "RED SPOT") st = &ro[i];
         Check(st && st->label.empty() && st->text.find("75 days old") != std::string::npos,
               "a 75-day-old longitude: amber, under the transit row", st ? st->text : "");
+    }
+
+    printf("  4b. the Red Spot's next moment (phase 215.0)\n");
+    {
+        const auto m = J::CentralMeridians(jd0);
+        J::GrsModel g5; g5.epochJd = jd0 - 5; g5.driftDegPerMonth = 0;
+        auto spotAt = [&](double minBefore) {   // the transit minBefore minutes after jd0
+            J::GrsModel x = g5;
+            x.lonSysII = J::Norm360(m.sysII + minBefore * J::kSysIIDegPerMin);
+            return x;
+        };
+        ProfileInput in; in.target = "Jupiter"; in.jd = jd0; in.eventsCoverToJd = jd0 + 2;
+        auto nextRow = [](const std::vector<ProfileRow>& r, size_t* at) -> const ProfileRow* {
+            for (size_t i = 0; i < r.size(); ++i) if (r[i].text.rfind("next: ", 0) == 0) { if (at) *at = i; return &r[i]; }
+            return nullptr;
+        };
+        in.grs = spotAt(200);
+        const double t = jd0 + 200.0 / 1440.0;
+        auto r = TargetProfileRows(in);
+        size_t at = 0;
+        const ProfileRow* n = nextRow(r, &at);
+        Check(n && n->label.empty() && !n->amber && at > 0 && r[at - 1].label == "RED SPOT" &&
+              n->text == "next: comes into view " + J::HhMm(t - J::kGrsOnDiscMin / 1440.0) + " UTC, in 51 min",
+              "200 min out: 'next: comes into view', under the transit", All(r));
+        Check(at + 1 < r.size() && r[at + 1].text.rfind("from ", 0) == 0, "then the source line");
+        in.grs = spotAt(100);
+        r = TargetProfileRows(in); n = nextRow(r, nullptr);
+        Check(n && n->text.rfind("next: well placed " + J::HhMm(jd0 + 50.0 / 1440.0) + " UTC, in 50 min", 0) == 0,
+              "100 min out: well placed next", n ? n->text : "");
+        in.grs = spotAt(-70);   // 70 min past the meridian
+        r = TargetProfileRows(in); n = nextRow(r, nullptr);
+        Check(n && n->text.rfind("next: goes out of view", 0) == 0, "70 min past: goes out of view next", n ? n->text : "");
+        in.grs = spotAt(-20);   // inside the window, past the meridian
+        r = TargetProfileRows(in); n = nextRow(r, nullptr);
+        Check(n && n->text.rfind("next: past its best " + J::HhMm(jd0 + 30.0 / 1440.0), 0) == 0, "20 min past: past its best next",
+              n ? n->text : "");
+        in.grs = spotAt(12);    // 12 min before: the transit is next, already said
+        r = TargetProfileRows(in);
+        Check(nextRow(r, nullptr) == nullptr, "12 min before the meridian: no second line for the transit", All(r));
+        // Stale: the amber note first, then the next moment.
+        J::GrsModel old = spotAt(200); old.epochJd = jd0 - 75;
+        in.grs = old;
+        r = TargetProfileRows(in);
+        n = nextRow(r, &at);
+        Check(n && at >= 2 && r[at - 1].amber && r[at - 2].label == "RED SPOT", "stale: RED SPOT, the amber note, then next", All(r));
+        // Dusk 40 minutes after the transit: the transit row moves on a
+        // pass, and the next moment seen is the spot past its best.
+        in.grs = spotAt(200);
+        in.up = [t](double x) { return x > t + 40.0 / 1440.0; };
+        r = TargetProfileRows(in);
+        const auto* rs = Find(r, "RED SPOT");
+        n = nextRow(g_keep, nullptr);
+        Check(rs && rs->text.find(J::HhMm(t)) == std::string::npos && n && n->text.rfind("next: past its best " + J::HhMm(t + 50.0 / 1440.0), 0) == 0,
+              "a transit in daylight: the next seen pass on the row, past its best under it", All(g_keep));
+        in.up = nullptr;
     }
 
     printf("  5. Jupiter's moons\n");

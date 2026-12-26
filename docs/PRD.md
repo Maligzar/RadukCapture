@@ -129,7 +129,7 @@ The UI spec lays these out; this section fixes what each one *is*.
 | **NEO Observatory** | The discipline mode for fast and near-Earth targets: what is up and observable, acquire, follow, record, measure | Operator | The Passes tab (116 to 118), Horizons targets (121), image-only tracking (122), NEOs and satellites on the sky map (128, 130, 131), flights overhead (204) |
 | **Deep Sky** | The discipline mode for long-integration targets: frame, focus on stars, sequence, calibrate, integrate | Operator | Outlined only (150); RUN DARKS (173), plate solving (47b, 110, 209) |
 | **Public Observatory** | The audience mode laid over any discipline: an **audience wall** (large screens), a **presenter strip** inside Operator Studio, and **guest viewers** on phones and tablets | Visitors; the presenter strip is the operator's | The share view and its caption (89, 104), Dash on the LAN (166, 154.0a) |
-| **Dash**, to be renamed **Browser** (Browser mode) | Secondary mirror for an iPhone or iPad, and the automated-test surface. It stays the operator's; guest viewers are a separate read-only role beside it (OD-4) | Operator | Dash, under D5; the rename is backlog item B5 in the roadmap |
+| **Browser mode** (called Dash until B5 renamed it, 2026-12-25) | Secondary mirror for an iPhone or iPad, and the automated-test surface. It stays the operator's; guest viewers are a separate read-only role beside it (OD-4) | Operator | Dash, under D5; the rename is backlog item B5 in the roadmap |
 
 **A discipline is a mode of Operator Studio, not a separate program**
 (OD-2, decided 2026-12-24). Switching discipline changes the tools, defaults and dock

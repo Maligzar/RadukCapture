@@ -196,7 +196,7 @@ A beginner will reasonably ask whether a number is good. Honest answers:
 |---------|-----------|--------------|
 | `LIVE` / `STACK` | Sharpness of one frame, and of the stacked frames. A gradient measure, corrected for noise and brightness. | **Relative only.** There is no universal good value. Watch whether it rises or falls as you change focus or as the night goes on. Higher is sharper. |
 | `DETAIL` (phase 185) | The finest detail the quick-look stack holds, in arcseconds, beside the finest the aperture can pass at all (`limit`, 0.56" for 203 mm). Shown only while a STACK mode runs; every recording is measured either way, and its best goes in its observation record and FITS header. | **Smaller is finer.** It reads the stack in 16 bits on the colour sensor's 2x2 grid, so at 0.2"/px it cannot read finer than about 0.8" even when the air and the focus are perfect: use it to compare runs, not to chase the limit. Not yet checked against finished images (185.2). |
-| `SEEING` (phase 188) | Seeing in arcseconds, worked out every 5 seconds in the mode `SeeingMode` names: `planet` from the target's own motion (shown with `~` on a planet, where it is rough), or `DIMM` from a printed two-hole mask that splits a star. `SHAKE 6.3 Hz` means something was ringing at that rate and that part was left out; a notice names the likely cause (the mount swaying below 2 Hz, the tube or tripod ringing up to 20 Hz, a fan or motor above), at most once every 10 minutes. The same figure is in the status window's `SEEING` row, on the Dash, in REPORT, and as each recording's median in its observation record. | **Smaller is better**, in the same units as a seeing forecast: under 1" is good for this aperture. An exposure over 10 ms smears the jitter, so the figure is shown as `~` (rough) then too. Not yet checked under the sky. |
+| `SEEING` (phase 188) | Seeing in arcseconds, worked out every 5 seconds in the mode `SeeingMode` names: `planet` from the target's own motion (shown with `~` on a planet, where it is rough), or `DIMM` from a printed two-hole mask that splits a star. `SHAKE 6.3 Hz` means something was ringing at that rate and that part was left out; a notice names the likely cause (the mount swaying below 2 Hz, the tube or tripod ringing up to 20 Hz, a fan or motor above), at most once every 10 minutes. The same figure is in the status window's `SEEING` row, in Browser mode, in REPORT, and as each recording's median in its observation record. | **Smaller is better**, in the same units as a seeing forecast: under 1" is good for this aperture. An exposure over 10 ms smears the jitter, so the figure is shown as `~` (rough) then too. Not yet checked under the sky. |
 | `Seeing n/10` | How this moment compares with the best frame of the last few seconds | **Relative, not absolute (v1.2.2).** It touches 10 whenever a frame is the best seen recently, so it does NOT say whether tonight is a good night - it says whether right now is a good moment. Watch how far it DIPS: steady air stays near 9-10, poor air swings down to 5 or below. |
 | `FPS` | Frames per second being captured | Higher is better — more frames to choose from. Shorter exposures raise it. |
 | `DROPS` | Frames lost before reaching the disk | Should be **0**. Anything else means a USB or disk problem, and those frames are gone. |
@@ -517,7 +517,7 @@ capture format.
 | `[DEROT]` | — | **Derotation limit.** Each recording of a planet or the Sun is told how long it has before rotation blurs detail, from tonight's apparent size and the aperture. Jupiter on this telescope is about three minutes. `WARN` warns when that passes, `STOP` ends the run there. With `STOP` (and always in `[RUNS]`), pressing RECORD changes OUTPUT's limit to what the window allows, so the frame count and the time left are what will really happen: 100000 frames asked, a 2:43 window at 300 fps, and the box reads 48900 while it records (since 3.3.78). A time limit longer than the window becomes the window. Your own figure comes back when the recording ends, and SAVE keeps your figure, not the window's. Saved. The Moon has no limit |
 | `[RUNS]` | — | **A sequence of runs.** Repeats focus, record and a gap, so a night's runs do not each need a press of RECORD. Each run stops at the derotation window whatever `[DEROT]` says; a target with no window uses the frame or time limit. It focuses first and every third run, with AE on. Before each run it checks the target is in frame, above 20° and that the disk has room. Lit, it shows the run under way. Press it again, or RECORD, to stop; the file is closed. Auto-stack is skipped during a sequence. With `AutorunSeeingPct` set (0, off, by default since 2026-12-06), it also waits up to 3 minutes for the seeing to come within that share of the best it has reached tonight, before a focus and before a run, then goes anyway. Whatever it waits for between runs is on the buttons: the toolbar reads `#2 WAIT`, and the OUTPUT tab's button says what for and how long (`STOP #2: SEEING 2:12`, `GAP 0:09`, `WRITING` while the last run goes to disk, `NO TARGET 1:40`), and the log has a line when each wait begins. When it ends it writes `autorun_<date>_<time>.txt` beside the captures, listing the runs best first, so you know which to stack. On Jupiter (phase 144) a focus sweep that falls due while the Red Spot is within 50 minutes of the meridian, or a moon or its shadow is crossing the disc, waits until that ends, 30 minutes at most, while the runs go on; the run list shows what was on the disc for each run, in brackets. Set in `rig.ini`: `AutorunRuns`, `AutorunGapSec`, `AutorunRefocusEvery`, `AutorunMinAltDeg`, `AutorunSeeingPct` (0 never waits), `AutorunSeeingHoldSec`, `AutorunPrimeDeferMin` (0 never waits) |
 | `[STACK]` | `K` | Stack the last finished recording. A SER runs hidden and exits; a FITS file opens in AutoStakkert's window |
-| `[DASH]` | — | **Open the browser dashboard, already signed in.** It connects to this PC by itself; see **The browser dashboard** |
+| `[BRWSR]` | — | **Open Browser mode, already signed in.** Browser mode (called Dash until December 2026) is the page that mirrors the app in a web browser, on this PC, a phone or a tablet. It connects to this PC by itself; see **Browser mode** |
 | `[STATS]` | — | **Every session at once.** Reads all session logs, capture records and the pointing map, and opens one page in the browser: totals, each target, each night, and whether the pointing map helps. Real nights and emulator sessions are shown apart |
 | `FULL` | — | **Whole sensor, 3840x2160** - the widest field, and the way back from any crop |
 | `1920` | — | 1920x1080 |
@@ -1515,7 +1515,7 @@ on; `T` now asks for on whenever the mode is not known.
   connected or not aligned, or with no site set, and nothing moves. A park
   below your horizon profile is allowed, since that is for imaging over the
   trees. A slew that takes over 200 s is cancelled. Jogging or slewing more
-  than a degree away ends the parked state. Dash's PARK (two taps) and the
+  than a degree away ends the parked state. Browser mode's PARK (two taps) and the
   sky run park the same way.
   The button shows the state (3.3.45): **PARKING...** while it slews,
   **PARKED** once tracking is off, **PARK FAILED** (with the reason in a
@@ -1794,7 +1794,7 @@ At the top, in words:
   for 20 minutes it says "tube steady, probably settled" (the focuser's
   probe and the weather station never quite agree). It needs the weather
   on for the air temperature. Every run's observation file keeps the
-  estimate as the run started, and Dash shows it on the EAF FOCUSER card.
+  estimate as the run started, and Browser mode shows it on the EAF FOCUSER card.
   The forecast is a model, not a measurement, until a few nights check it.
 - Under the plots (207.0), a clock: local times on whole steps of 1, 2,
   5, 10, 15 or 30 minutes or whole hours as the night grows, a faint line
@@ -2023,8 +2023,11 @@ rest of what you would look up before recording, one line each:
     System II longitude. If the longitude is more than 60 days old an
     amber line under it says so: the times may be minutes out. Then where
     the longitude comes from: `from JUPOS, 6,311 measurements, newest
-    2026-07-07`, or `from rig.ini GrsLonSys2 (set by hand)`. The main
-    view's `GRS CM` line reads the same transit.
+    2026-07-07`, or `from rig.ini GrsLonSys2 (set by hand)`. Above that
+    source line, when the next thing the spot does is not that transit,
+    a line says what it is and when (phase 215.0): `next: comes into view
+    00:43 UTC ±5 min, in 40 min`, or `well placed`, `past its best`,
+    `goes out of view`. The main view's `GRS` line reads the same answer.
   - **ON THE DISC**: the moons and shadows crossing it now, and when each
     ends; or "no moon or shadow crossing now".
   - **NEXT**: the next two moon events in the coming 12 hours that your
@@ -2637,7 +2640,7 @@ modes because they looked worse, that was why, and it is fixed.
 **Your press fine-tunes, at your exposure.** (2026-12-23, after the
 2026-12-21 night: autofocus "works well during Runs but poorly on a
 manual click".) In REFINE mode (the default), the AUTO FOCUS button, the
-`A` key and Dash's autofocus focus the way Runs keep focus: at the
+`A` key and Browser mode's autofocus focus the way Runs keep focus: at the
 exposure and gain you have on the camera, held, with no standard
 exposure and no wait for auto-exposure. They fine-tune an image that is
 already focused: probes one focus zone (66 steps) either side instead of
@@ -3061,9 +3064,10 @@ missing. It changes no setting.
 
 ---
 
-## The browser dashboard (remote monitoring)
+## Browser mode (remote monitoring)
 
-`RadukCaptureDashboard.html` connects to RadukCapture over a WebSocket on
+Browser mode was called Dash until December 2026; only the name changed. Its page,
+`RadukCaptureDashboard.html`, connects to RadukCapture over a WebSocket on
 port 8765 to show telemetry and send commands, including commands that
 move the mount and focuser.
 
@@ -3073,29 +3077,29 @@ not present one. On first launch it generates a random token and stores it in
 says that a token was generated and where it is, and never shows the token
 itself.
 
-**The quick way, on the capture PC: press `[DASH]`** on the toolbar. It
-opens the dashboard in your default browser with the token already in
+**The quick way, on the capture PC: press `[BRWSR]`** on the toolbar. It
+opens Browser mode in your default browser with the token already in
 it, switches to the RadukCapture tab and connects. Nothing to copy. The
 token travels in the part of the link after `#`, which a browser never
-sends anywhere, and the dashboard clears it from the address bar as
+sends anywhere, and Browser mode clears it from the address bar as
 soon as it has read it.
 
 From another machine, or by hand:
 
 1. Open `rig.ini` on the capture PC and copy the `WsToken` value.
-2. In the dashboard, paste it into the **access token** box under the URL.
+2. In Browser mode, paste it into the **access token** box under the URL.
 3. Press **CONNECT**.
 
-The dashboard keeps the token in that browser only. It is deliberately not
+Browser mode keeps the token in that browser only. It is deliberately not
 saved with the URL, because the URL is also synced to the dashboard's helper
 server, where anything on the same WiFi could read it. Pasting a URL that ends
 in `?token=…` works too: the token is moved into its own box.
 
-**The preview picture.** Once connected, the dashboard's centre panel
+**The preview picture.** Once connected, Browser mode's centre panel
 shows the telescope's view, updated about twice a second. It is a small,
 brightened copy for framing at a glance, not the recorded image: what
 goes into the SER file is untouched. It costs the capture nothing
-measurable, and it pauses when no dashboard is connected.
+measurable, and it pauses when no Browser mode page is connected.
 
 **Why a token, when the server only listens on this PC?** Browsers let any
 web page open a WebSocket to `localhost`. Without a token, a page open in
@@ -3124,7 +3128,7 @@ Behind the scenes, the app:
    - tonight's `autorun_*.txt` ranking files from the capture folder;
    - your `rig.ini`;
    - screenshots of its windows, unless you untick that.
-2. **Removes your site and anything secret before anything leaves the PC:** the site lines in the log and `rig.ini`, the Dash token, keys, passwords and Leoben's address.
+2. **Removes your site and anything secret before anything leaves the PC:** the site lines in the log and `rig.ini`, the Browser mode token, keys, passwords and Leoben's address.
 3. **Sends it to Claude Code on this PC** (`tools\sky_handoff.py`). The report goes on its own branch, `report/<date_time>`, without the screenshots. Claude Code then looks into it, fixes the cause if the evidence is clear, and opens a draft pull request for you to review. It never merges.
 4. **A notice says how it went:** sent; saved but not sent, and why; or kept on the PC if you're running with `Offline=1`.
 5. **A report that did not go is sent again by itself** (since 2026-12-23). Your words are on disk the moment you press SEND, and the folder holds `send.pending` until a send lands, when it becomes `send.done`. The app tries again 1, 2, 5 and 10 minutes later, then every 15 minutes, also after a restart, never while recording. While any report waits, the **REPORT** button reads **UNSENT**; each retry says on screen whether it went and, if not, why and when it tries next. Each step is logged under `[REPORT] outbox`.
@@ -3145,20 +3149,20 @@ Two tools make a night outside a working session with Claude, on master for ever
 ### The weather window (`Shift+W`, 3.3.45)
 
 The whole weather reading the app holds: cloud, temperature, humidity, wind and gusts, dew point and dew risk, sea-level pressure, 7Timer's seeing (1 is best of 8), and, from Leoben, the verdict and imaging score.
-- **Units:** temperatures in the unit chosen in Settings (°F unless you pick °C), wind in mph with m/s, the same as Dash.
+- **Units:** temperatures in the unit chosen in Settings (°F unless you pick °C), wind in mph with m/s, the same as Browser mode.
 - **A missing value** shows as `--`, never a guess.
 - **The last line** says where the reading came from (this PC, or Leoben) and how old it is.
 - **With no reading,** the window says why: offline, not configured, or the last reading is stale.
 - **↻ REFRESH** asks the app's own sources for a new reading. It's off when `WeatherSource` is `leoben` or `off`, or with `Offline=1`, because then the app fetches nothing.
 
-The Status window keeps its one-line WX row, and Dash's weather card mirrors this window.
+The Status window keeps its one-line WX row, and Browser mode's weather card mirrors this window.
 
 ### Settings (PREFS on the rail)
 
 **PREFS** on the left rail (the gear, above REPORT) opens **Settings**: choices that hold for the whole app. There are three: the temperature unit, the recording safety stop and the frame after a slew to a planet.
 
 - **Fahrenheit (°F)** or **Celsius (°C)**. The one in use has a check mark. **Fahrenheit is the default.**
-- Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus and temperature panel at the lower right (its words, the temperature range and each line's reading), the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the weather window, STATUS's AIR row and Dash.
+- Every temperature on screen follows it, one unit at a time: the status bar (CAM and FOC), the focus and temperature panel at the lower right (its words, the temperature range and each line's reading), the focus panel's TEMP, the `Shift+T` window (its header lines, the TEMP lane's range and the focus-against-temperature line), the weather window, STATUS's AIR row and Browser mode.
 - It takes effect at once and is saved in `rig.ini` as `TempUnit` under `[Rig]` (`F` or `C`).
 - Logs, `telemetry.db`, the focus history, sidecars and reports stay in Celsius, so changing it never changes what was recorded.
 - Font, font size and font colour will live here later; they are not here yet.
@@ -3229,7 +3233,7 @@ The Status window keeps its one-line WX row, and Dash's weather card mirrors thi
 - **STOP, Esc or Space** halts every motion where it is, and nothing moves again; the results say "where it stopped". So does a jog from the mount panel, a GoTo, or the mount disconnecting. A failed check still puts its device back where that is safe (never a mount that ran away or kept moving).
 - **Results** go to `field-results\<night>\rigcheck-<time>.json` with each check, its readings and where each device was left, plus how the bench's 232 suites sort (rig, sky, fault, emulator, logic). A rig check is never a sky confirmation and writes nothing to `selftest-outbox`. The log has a `[RIGCHECK]` line for each step. On the emulator build it is the dry run against the simulated devices.
 
-Dash's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
+Browser mode's `skyrun_start` takes `hour`, `night` or `one:<test>` as well as `all`.
 
 ### Pixel samples beside each recording (phase 196.2)
 
@@ -3279,7 +3283,7 @@ TOOLS > **RIG MODEL...** reads `telemetry.db` and shows what the whole history s
 
 ### The SKY RUN window (`Shift+R`, 3.3.45)
 
-The unattended test night runs from the app's own window, not from Dash. Dash's card below mirrors it, for your phone or tablet.
+The unattended test night runs from the app's own window, not from Browser mode. Browser mode's card below mirrors it, for your phone or tablet.
 
 - **The headline** says where the run is: not started, refused, waiting for the dark window, running, holding, parking, or done (and why it ended).
 - **Now:** the step running, for example "autofocus from +700 (items 47, 58)".
@@ -3289,7 +3293,7 @@ The unattended test night runs from the app's own window, not from Dash. Dash's 
 
 The command palette lists it as "Sky run window".
 
-**Sending a night to Claude Code: the bundle and the hand-off (3.3.45).** Any night can go to Claude Code: an unattended sky run, a normal night of imaging like a Saturn session, or a night with Dash's test suite run against the app. Run the command from the RadukCapture folder.
+**Sending a night to Claude Code: the bundle and the hand-off (3.3.45).** Any night can go to Claude Code: an unattended sky run, a normal night of imaging like a Saturn session, or a night with Browser mode's test suite run against the app. Run the command from the RadukCapture folder.
 
 - **After a sky run,** the log's line starting `[SKYRUN] to hand off:` gives the exact command.
 - **For a normal night,** the app writes a line starting `[NIGHT] to hand tonight to Claude:` when it closes. If you've started the app again since, use `raduk_log.prev.txt` as `--log`.
@@ -3298,16 +3302,16 @@ The command palette lists it as "Sky run window".
 python tools\sky_handoff.py "<data root>\field-results\<night>" --night <night> --log "<raduk_log.txt>" --logs "<logs folder>" --captures "<capture folder>" --rig "<rig.ini>"
 ```
 
-**After a Dash test night,** run Dash's tests against the running app first (`cd tests\web` then `npm test`). Then add `--dash tests\web\results\dash-results.json` to the command above.
+**After a Browser mode test night,** run Browser mode's tests against the running app first (`cd tests\web` then `npm test`). Then add `--dash tests\web\results\dash-results.json` to the command above.
 
 What it does:
 1. **Builds the bundle** in `field-results\<night>`:
    - `bundle.json`, saying which kind of night it was;
-   - `summary.md`: a sky run's tests with each item's status; a normal night's recordings, Autorun rankings and validation log; a Dash night's test counts and each failure;
+   - `summary.md`: a sky run's tests with each item's status; a normal night's recordings, Autorun rankings and validation log; a Browser mode night's test counts and each failure;
    - the night's log lines;
    - `recordings.txt` (paths only; no recordings are copied);
    - the night's `autorun_*.txt` rankings, including any written after midnight, and the validation log;
-   - Playwright's report, for a Dash night.
+   - Playwright's report, for a Browser mode night.
 2. **Commits it on its own branch** from `master`, in a separate worktree, so your checkout and its edits aren't touched. The branch is `field/<night>` for a sky run, `field/<night>-imaging` or `field/<night>-dash` for the others. Only a sky run marks the clear-night checklist. Running it again for the same night adds to the branch it pushed before.
 3. **Pushes, and starts Claude Code headless.** Claude reads the evidence, writes `findings.md`, may propose UNVERIFIED changes and small fixes, and opens a **draft** pull request. It can't merge or push to `master`.
 
@@ -3362,7 +3366,7 @@ through it finds the rig without being told.
 on your network can then send the rig commands, including mount moves. That
 was judged acceptable for a trusted home network. Two things stay closed
 regardless: a browser on the capture PC itself still needs the token
-(`[DASH]` supplies it), and an address from outside your network -- the
+(`[BRWSR]` supplies it), and an address from outside your network -- the
 port forwarded by mistake -- still needs it too. Never forward port 8765.
 
 It does not trouble a game on the same network: telemetry is a few hundred
@@ -3423,9 +3427,19 @@ The defaults are 91, 2026-06-01 and 1.75, and no ± is claimed for them.
 
 *On screen.* The object panel's **RED SPOT** row gives the next transit the
 site sees with its ±, and under it where the longitude comes from (`from
-JUPOS, 6,311 measurements, newest 2026-07-07`). On Jupiter the main view's
-readout line always shows the same transit, from the same calculation, in
-short: `GRS CM 1h12m ±5m`, or `GRS CM +12m` just past it. When the newest
+JUPOS, 6,311 measurements, newest 2026-07-07`). Since phase 215.0, each pass
+has five moments: the spot **comes into view** at the limb 2h29m before the
+transit, is **well placed** from 50 minutes before, crosses the **meridian**,
+is **past its best** 50 minutes after, and **goes out of view** 2h29m after.
+On Jupiter the main view's readout line always shows the next of these that
+your site sees (Jupiter above 15° and the Sun 6° down), from the same
+calculation: `GRS into view 0h40m ±5m`, `GRS well placed 1h10m`, `GRS CM
+1h12m ±5m`, `GRS past best 0h38m`, `GRS out of view 2h17m`, and near the
+meridian where it is now, `GRS CM +12m`. A transit in daylight, or with
+Jupiter low, is skipped for the next moment the site sees, looking three
+days ahead; only if none is seen in that time does it say `GRS none seen
+3d`. The object panel shows the same moment under its transit row when it
+is not the transit itself. When the newest
 measurement is over 60 days old both say so: an amber note on the panel, `old
 fix` and amber on the main view. JUPOS's archive is published every few
 months, so between archives this is normal and the ± says how much it matters.
@@ -3607,7 +3621,7 @@ After 30 minutes without a fresh reading, the ADC goes back to the standard
 atmosphere and the record leaves the weather out rather than write a stale
 sky.
 
-**In the browser dashboard.** The SKY CONDITIONS panel shows the app's
+**In Browser mode.** The SKY CONDITIONS panel shows the app's
 weather when the dashboard is connected, and says where it came from. Not
 connected, the dashboard asks Open-Meteo itself, but only once a location is
 set in it. When the app has `Offline=1`, the dashboard asks the internet for
@@ -4641,7 +4655,7 @@ profile's frame, centred on the target, once it is locked. It also goes back
 when the sequence ends any other way (RESET, a failure), and right before any
 recording starts, so a wide frame is never recorded. Changing the frame by hand
 while it is wide leaves your frame as it is. The log says each switch
-(`[ACQUIRE]`), and Dash's ROI row reads `WIDE` while it lasts. rig.ini
+(`[ACQUIRE]`), and Browser mode's ROI row reads `WIDE` while it lasts. rig.ini
 `AcquireWide=0` turns it off; `AcquireWideMaxW`/`AcquireWideMaxH` cap the wide
 frame (0, the default, is the whole sensor).
 
@@ -4852,7 +4866,7 @@ are drawn rather than made of controls.
 - `tb.runs` **RUNS**: a sequence of runs: focus, record and a gap, repeated, each stopping at the derotation window. Press again to stop. More: Toolbar (top strip)
 - `tb.stack` **STACK**: stacks the last finished recording in AutoStakkert. Key K. More: Stacking a finished capture
 - `tb.stats` **STATS**: every session at once, on one page in the browser. More: Toolbar (top strip)
-- `tb.dash` **DASH**: opens the browser dashboard, already signed in. More: The browser dashboard (remote monitoring)
+- `tb.dash` **BRWSR**: opens Browser mode (once called Dash; BROWSER is too wide for the rail), already signed in. More: Browser mode (remote monitoring)
 - `tb.ai` **AI**: shows or hides the AI assistant. More: Advice from the AI (`W`)
 - `tb.hw` **HW**: connects or disconnects all the hardware without restarting the app. More: Connecting hardware without restarting
 - `tb.tools` **TOOLS**: runs the analysis and conversion tools inside the app, such as FITS to SER and the SER drop audit. More: Toolbar (top strip)
@@ -5212,7 +5226,7 @@ job.
   Sun was and how much of the Moon was lit, and the section.
   `moon_pointing_source = mount` says the place is the mount's, not
   measured from the picture.
-- **REBUILD** (top of the map, or `moonmap rebuild <folder>` from Dash)
+- **REBUILD** (top of the map, or `moonmap rebuild <folder>` from Browser mode)
   reads every `_observation.txt` under the capture folder and saves a new
   map named `Rebuilt <date>` in the archive, coloured from those files
   alone. Use it to get a map back, or to make one from recordings you made
@@ -5248,7 +5262,7 @@ job.
   on it, and **BACK** (or closing the map) returns to the one you are
   working on. A project made every month or two is how you see the Moon
   change in your own pictures.
-- **Dash** has the same map and buttons under MOON MAP; its NEW PROJECT asks
+- **Browser mode** has the same map and buttons under MOON MAP; its NEW PROJECT asks
   before it sets a map with captures aside.
 - **rig.ini:** `MoonMapSectionsPerSide` (0 sizes it for the frame),
   `MoonMapLock`, `MoonMapRefocusEvery` (sections between focus sweeps, 10)
@@ -5294,7 +5308,7 @@ locked; and from the slew on, retro-record keeps at least the last 20 seconds
 (more if `RetroSeconds` asks for more). Five seconds after the crossing it
 saves them, as Ctrl+Shift+K would, and puts auto-exposure back. ARM again
 disarms. Set the exposure short before you arm: a transit lasts about a second.
-The slew is made the way a GoTo from Dash is, so anything that would ask you
+The slew is made the way a GoTo from Browser mode is, so anything that would ask you
 something (the Sun guard, the keep-out sector, cord wrap) refuses instead, and
 the target must clear the altitude floor. A Sun transit can be armed only
 inside a solar session, and a planet or the Moon only if it is more than 20
@@ -5335,7 +5349,7 @@ PAUSE, plan that target for that long again (inside its window); while paused,
 SET only keeps the length for CONTINUE. CLEAR forgets them. Editing is refused
 while the plan runs: PAUSE it, or STOP it. RUNS during a visit now go on for
 the whole visit, however long, rather than stopping after `AutorunRuns` runs;
-`NightPlanRunsFill=0` puts the old count back. Dash has the same: a length box
+`NightPlanRunsFill=0` puts the old count back. Browser mode has the same: a length box
 beside PLAN, and a box with SET and a remove button on each planned visit.
 
 RUN TONIGHT takes the visits in time order: GoTo, which loads the target's own
@@ -5363,7 +5377,7 @@ set `NightPlanSunMaxDeg` to -12, say, for dark sky only. Whatever that is set
 to, a target is never visited while the Sun is up and within 30 degrees of it
 (`NightPlanSunAvoidDeg`, 10 at the least). Other rig.ini keys:
 `NightPlanVisitMin` (0 is ALL), `NightPlanMinVisitMin`, `NightPlanSettleSec`,
-`NightPlanLockSec`, `NightPlanFocusSec`, `NightPlanPassMarginSec`, `NightPlanRunsFill`. Dash has the
+`NightPlanLockSec`, `NightPlanFocusSec`, `NightPlanPassMarginSec`, `NightPlanRunsFill`. Browser mode has the
 same controls under NIGHT PLAN. Not yet tried on the sky: it is checked on the
 bench and on two stars in the emulator.
 
@@ -5447,7 +5461,7 @@ written as found.
 | `LastRoiWidth` / `LastRoiHeight` / `LastBitDepth` | Capture format to restore at launch. See **What is remembered between sessions**. |
 | `LastGain` / `LastExposureMs` / `LastGamma` / `LastWbRed` / `LastWbBlue` / `LastUsb` | Camera state to restore. Each is ignored individually if out of range. |
 | `Tooltips` | `0` turns off the tooltips (phase 181). Default `1`. |
-| `WsToken` | The browser dashboard's access token. Generated on first launch; see **The browser dashboard**. Delete the line to have a new one made. Never paste it anywhere public. |
+| `WsToken` | Browser mode's access token. Generated on first launch; see **Browser mode**. Delete the line to have a new one made. Never paste it anywhere public. |
 | `WsLan` | `1` = the dashboard server listens on the home network too, not only this PC. Off by default. See **From another device on your home network**. |
 | `WsLanOpen` | `1` = a device on the home network (a private address) needs no token. Only with `WsLan=1`. This PC and outside addresses still need it. |
 | `LeobenUrl` | Where Leoben is, as `http://name:port` -- for example `http://elminster:5000`. Empty = no weather from Leoben. See **Weather**. |
@@ -5464,7 +5478,7 @@ written as found.
 | `SkySlewAz` | The azimuth range the sky run may use, as `min..max`, for example `0..360` for no limit (set on purpose) or `300..60` for a range that wraps through north. No default. |
 | `SkyStars` | The sky run's star-field group uses these stars, in your order of preference, for example `Vega,Arcturus,Capella`: the first inside the limits with a field around it. Empty: that group is not available. |
 | `SkyDarkSunAltDeg` | The sky run works while the Sun is below this altitude, waits for it before starting, and parks when the Sun rises past it. Default `-10`. |
-| `SkyParkAltAz` | Where PARK, Dash's park and the sky run send the tube, as `az:alt` in degrees (azimuth from north through east), for example `180:20`. It must sit inside the slew bounds. No default: unset, PARK refuses and the sky run will not start. |
+| `SkyParkAltAz` | Where PARK, Browser mode's park and the sky run send the tube, as `az:alt` in degrees (azimuth from north through east), for example `180:20`. It must sit inside the slew bounds. No default: unset, PARK refuses and the sky run will not start. |
 | `CaptureFormat` | `ser` or `fits`, as the toolbar's selector leaves it. |
 | `FocuserBacklashSteps` | The focuser's backlash in steps. `-1` (the default) uses the EAF's own figure, else 200. Set it once several autofocus runs' `Backlash measured` lines agree. |
 | `FocuserOneSidedMoves` | `1` (default): every focuser move ends travelling one way by at least the backlash. `0` off. |

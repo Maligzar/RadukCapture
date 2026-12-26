@@ -99,7 +99,7 @@ static constexpr ToolbarItem kRailItems[] = {
     { ID_TB_RUNS,  L"RUNS",   L"RUNS",   L'\xE8EE' },
     { ID_TB_STACK, L"STACK",  L"STACK",  L'\xE81E' },
     { ID_TB_STATS, L"STATS",  L"STATS",  L'\xE9D2' },
-    { ID_TB_DASH,  L"DASH",   L"DASH",   L'\xE9D9' },
+    { ID_TB_DASH,  L"BRWSR",  L"BRWSR",  L'\xE9D9' },   // B5: Browser mode, once DASH. BROWSER is too wide for 64 px; the UI spec names BRWSR
     { ID_TB_AI,    L"AI",     L"AI",     L'\xE8BD' },
     { ID_TB_HW,    L"HW OFF", L"HW OFF", L'\xE950' },
     { ID_TB_TOOLS, L"TOOLS",  L"TOOLS",  L'\xE90F' },   // the Repair glyph

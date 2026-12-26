@@ -1,0 +1,6 @@
+# Architecture stage 0 (A0.4): today's upward includes, one per line.
+# tools/layer_check.py fails on a new one, and on a line here that is gone
+# (rewrite with --baseline). The list only shrinks.
+src/core/PhemuSheet.h -> src/net/Sntp.h
+src/core/SiteWeather.h -> src/net/LeobenWeather.h
+src/core/SkyExtrasDesk.h -> src/net/LaunchFeed.h

@@ -213,7 +213,7 @@ inline constexpr Tip kTips[] = {
     {"tb.centroid", "CENTROID: acquire the planet: find it, calibrate, centre and lock. Press again to cancel.", "Toolbar (top strip)"},
     {"tb.clip", "CLIP: flashes saturated pixels red on the preview. Key C.", "Clipping Warning (`C` key)"},
     {"tb.color", "COLOR: switches the preview between colour and the raw greyscale sensor data, which is handy for judging focus.", "Toolbar (top strip)"},
-    {"tb.dash", "DASH: opens the browser dashboard, already signed in.", "The browser dashboard (remote monitoring)"},
+    {"tb.dash", "BRWSR: opens Browser mode (once called Dash; BROWSER is too wide for the rail), already signed in.", "Browser mode (remote monitoring)"},
     {"tb.db", "DB: opens Databases, drawn: a size gauge against the warning, a bar per database, a backup card with the time since the last backup, backups to a drive or a share, auto backup (off by default) and the size warning.", "Databases (DB on the rail)"},
     {"tb.derot", "DEROT: what happens at the derotation window, the time before rotation blurs detail: WARN warns, STOP ends the recording.", "Toolbar (top strip)"},
     {"tb.exit", "EXIT: closes the app safely; asks first if a recording is running.", "Toolbar (top strip)"},

@@ -116,7 +116,7 @@ private:
         m_head = label(L"TEMPERATURE", ID_TEMP_HEAD);
         m_f = flat::Button(m_hwnd, L"Fahrenheit (°F)", 0, 0, 10, 10, ID_TEMP_F);
         m_c = flat::Button(m_hwnd, L"Celsius (°C)", 0, 0, 10, 10, ID_TEMP_C);
-        m_note = label(L"Every temperature on screen and in the Dash uses this. "
+        m_note = label(L"Every temperature on screen and in Browser mode uses this. "
                        L"Logs and recorded data stay in Celsius.", ID_NOTE);
         // Phase 210.0: RECORDING SAFETY STOP.
         m_cacheHead = label(L"RECORDING SAFETY STOP", ID_CACHE_HEAD);

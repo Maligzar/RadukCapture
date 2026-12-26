@@ -58,7 +58,7 @@ anywhere on that network can send mount commands. Two things stay closed
 at no cost to the decision:
 
 - **Loopback still needs the token.** A page in a browser on the capture PC
-  is the case P5.6 was about, and `[DASH]` supplies the token there.
+  is the case P5.6 was about, and `[BRWSR]` supplies the token there.
 - **Public addresses still need it.** If the port were ever forwarded, a
   connection from outside meets the same 401 as before.
 
@@ -84,9 +84,9 @@ dispatched. The rules fail closed: an empty or hand-weakened token (under
 
 The dashboard keeps the token in its own field, in that browser's
 `localStorage` only, and adds it at connect time. It is deliberately kept
-out of the saved URL. (Dash once also synced its saved settings to a
+out of the saved URL. (Browser mode once also synced its saved settings to a
 helper server's unauthenticated `/api/store`; roadmap C.0 took that out,
-and everything Dash saves now stays in that browser's `localStorage`.)
+and everything Browser mode saves now stays in that browser's `localStorage`.)
 
 ### The parser, tested on its own
 
@@ -147,7 +147,7 @@ library.**
 | Status | `rc_running`, `fps` |
 | Camera | `exposure_ms`, `gain`, `gamma`, `wb_red`, `wb_blue`, `usb_bw`, `sensor_temp`, `width`, `height`, `bit_depth` |
 | Focuser | `eaf_position`, `eaf_temp`, `eaf_moving` |
-| Thermal readiness (189.1) | `thermal_state`, `thermal_tube_air_c`, `thermal_mirror_air_c`, `thermal_ready_min`, `thermal_air_rate_cph`, `thermal_trail_c` (Celsius; Dash's MIRROR row) |
+| Thermal readiness (189.1) | `thermal_state`, `thermal_tube_air_c`, `thermal_mirror_air_c`, `thermal_ready_min`, `thermal_air_rate_cph`, `thermal_trail_c` (Celsius; Browser mode's MIRROR row) |
 | Mount | `mount_ra`, `mount_dec`, `mount_tracking` |
 | Recording | `recording`, `frames_recorded`, `frames_dropped`, `limit_frames`, `elapsed_sec`, `bytes_written`, `write_rate_mbs` |
 | Buffers | `ram_used_slots`, `ram_total_slots`, `disk_free_gb` |
@@ -189,13 +189,14 @@ does not bend.
 
 ---
 
-## The dashboard
+## Browser mode (the dashboard page)
 
-[`RadukCaptureDashboard.html`](https://github.com/RadukIRL/RadukCapture/blob/master/RadukCaptureDashboard.html)
+Browser mode was called Dash until December 2026 (backlog B5); only the
+name changed. Its page, [`RadukCaptureDashboard.html`](https://github.com/RadukIRL/RadukCapture/blob/master/RadukCaptureDashboard.html)
 is a single-file browser dashboard in the repository root (~286 KB,
 self-contained). It connects directly to the WebSocket server.
 
-**`[DASH]` on the toolbar opens it already signed in.** The app looks
+**`[BRWSR]` on the toolbar opens it already signed in.** The app looks
 for the page beside the exe and up to four folders above it (the
 repository root, from `build\Release`), asks Windows which browser
 handles `http`, and hands it `file:///…/RadukCaptureDashboard.html#token=<WsToken>`.
