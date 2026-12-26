@@ -22,7 +22,8 @@
 // RunApp declares before AppCore; A1.1b, AppCore to the Moon anchor;
 // A1.1c, the camera's format to the focuser's battery watch; A1.1d, the
 // mount's state to HOME's controller; A1.1e, HOME's drive thread to the
-// USB traffic manager. The rest follow in RunApp's order;
+// USB traffic manager; A1.1f, the WebSocket server to the preview
+// streamer. The rest follow in RunApp's order;
 // lambdas, references and function statics stay in RunApp, since a
 // lambda's type has no name and a reference or static has no lifetime
 // for the shell to keep.
@@ -38,6 +39,10 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
+
+// First: it brings winsock2.h, which must come before windows.h.
+#include "net/WebSocketServer.h"
 
 #include "app/AppCore.h"
 #include "app/HomeController.h"
@@ -55,11 +60,18 @@
 #include "core/PointingDrift.h"
 #include "core/RelockPolicy.h"
 #include "core/RoiFollower.h"
+#include "core/SiteWeather.h"
+#include "core/SkyWeatherClient.h"
 #include "core/SessionLog.h"
 #include "core/SlewFrame.h"
 #include "core/Slot.h"
 #include "core/TelemetryStore.h"
 #include "core/USBTrafficManager.h"
+#include "core/ValidationLog.h"
+#include "net/APEXTelemetry.h"
+#include "net/FlightClient.h"
+#include "net/LeobenClient.h"
+#include "net/PreviewStreamer.h"
 #include "core/WorkerSet.h"
 #include "profiles/ProfileManager.h"
 #include "sky/LunarFootprint.h"
@@ -124,6 +136,19 @@ struct JoinHere {
     JoinHere(const JoinHere&) = delete;
     JoinHere& operator=(const JoinHere&) = delete;
     ~JoinHere() { t.Join(); }
+};
+
+// The same for an object whose thread ends with Stop() (the WebSocket
+// server, the preview streamer, the weather and flight clients). Their
+// Stop() may be called twice; the second, from their destructor, does
+// nothing.
+template <class T>
+struct StopHere {
+    T& t;
+    explicit StopHere(T& stoppable) : t(stoppable) {}
+    StopHere(const StopHere&) = delete;
+    StopHere& operator=(const StopHere&) = delete;
+    ~StopHere() { t.Stop(); }
 };
 
 // 2026-11-24: the owner's limit while a recording runs to the derotation
@@ -212,6 +237,26 @@ struct AppShell {
     Slot<int>                          frameSizeBytes;
     Slot<OwnLimit>                     ownLimit;
     Slot<core::USBTrafficManager>      usbMgr;
+
+    // ── A1.1f: the WebSocket server to the preview streamer, in order ──
+    // Each threaded one is stopped in RunApp on its old line (StopHere),
+    // the preview streamer before the server it sends through.
+    Slot<net::WebSocketServer>         wsServer;
+    Slot<net::APEXTelemetry>           telemetry;
+    Slot<std::vector<net::SessionEvent>> pendingEvents;
+    Slot<std::mutex>                   eventsMutex;
+    Slot<bool>                         wxModeKnown;
+    Slot<core::sky::WeatherMode>       wxMode;
+    Slot<net::LeobenClient>            leoben;
+    Slot<core::sky::SkyWeatherClient>  skyWx;
+    Slot<net::FlightClient>            flights;
+    Slot<bool>                         wxAirLogged;
+    Slot<int64_t>                      wxCmpNext;
+    Slot<std::mutex>                   valMu;
+    Slot<core::validation::Recorder>   valLog;
+    Slot<std::string>                  valTarget;
+    Slot<std::string>                  valPath;
+    Slot<net::PreviewStreamer>         previewStreamer;
 };
 
 }  // namespace raduk
