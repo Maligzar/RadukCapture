@@ -496,7 +496,7 @@ private:
                    std::chrono::steady_clock::time_point& t);
     void _DriveAxes(IMount* mount, float azRate, float altRate);
     void _HandBack(IMount* mount, const char* why);
-    void _HoldRates(IMount* mount);
+    void _HoldRates(IMount* mount, float altCatchupAs = 0.0f);
     std::atomic<bool> m_frameChanged{false};
 
     void Run();
