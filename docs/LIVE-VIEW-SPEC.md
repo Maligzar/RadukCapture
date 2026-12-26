@@ -348,19 +348,22 @@ organization; the Cloud Run, Artifact Registry, Cloud Build and Secret
 Manager APIs enabled; a Cloud Run spend cap budget and an alert budget (the
 figures prepared in chat were a $14 spend cap on Cloud Run, a little under
 the $15 he set because enforcement is not instant, and a $15 alerts-only
-budget on the project). Nothing else exists yet; no service, bucket or
+budget on the project). Firebase Hosting is on in the same project (site
+ID `radukcapture`), serving a placeholder landing page at
+`radukcapture.com`, deployed from Cloud Shell (7.5). Nothing for the live
+view exists yet; no service, bucket or
 secret.
 
 **Check before the first deploy (LV1a's first step):**
 
-- **The organization's sharing policy.** Viewers reach the relay
-  unauthenticated, which means granting the invoker role to `allUsers`. An
-  organization that restricts sharing to its own domains
-  (`iam.allowedPolicyMemberDomains`) refuses that grant. The setup script
-  reads the effective policy on the project first and stops with a plain
-  message if it would refuse, rather than failing halfway. The fix is the
-  owner's: an exception for this one project, set by him as the
-  organization's administrator *(proposed)*.
+- **The organization's sharing policy: checked, clear.** Viewers reach the
+  relay unauthenticated, which means granting the invoker role to
+  `allUsers`, and an organization that restricts sharing to its own domains
+  (`iam.allowedPolicyMemberDomains`) refuses that grant. The owner ran the
+  check in Cloud Shell on 2026-12-26; the effective policy on project
+  `radukcapture` is `listPolicy: allValues: ALLOW`, so the grant is not
+  blocked. The setup script still reads it first and stops with a plain
+  message if it has changed since.
 - **The spend cap's coverage.** Whether Cloud Run's internet egress counts
   toward the Cloud Run spend cap (section 9.1); read in the billing console.
 - **No service account keys** anywhere: the relay's runtime account needs
@@ -609,6 +612,11 @@ much better. Paths are right."
 - **Designed first.** The owner asked for the site to be "something that we
   need to design", so it is backlog item 2.19, a design to approve, before
   LV5 builds it.
+- **A placeholder is already live** (the owner, 2026-12-26): a static
+  landing page on Firebase Hosting (site ID `radukcapture`) at
+  `radukcapture.com`, deployed from Cloud Shell. Its source is not in this
+  repository yet; it is committed when 2.19 starts, so the site has one
+  source of truth from then on (the owner agreed, 2026-12-26).
 - **Phase LV5**, the landing page, `/gallery` and `/software`, is
   independent of the app: it can be built any time, since it needs neither
   StarMachine nor 1.11.

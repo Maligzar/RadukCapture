@@ -430,6 +430,10 @@ rehearsal improve a public night; they do not make it honest.
   from (LV-15), and the live view's privacy rule applied to every page (no
   site coordinates, no image metadata). It decides nothing about the app;
   the remote viewer's requirements stay in the PRD (PO-19 to PO-26).
+  Starting point: a placeholder landing page is live at `radukcapture.com`
+  (Firebase Hosting, site ID `radukcapture`, deployed from Cloud Shell on
+  2026-12-26). Its source is committed to this repository as 2.19's first
+  step, as the owner agreed, so the site has one source from then on.
 
 ---
 
