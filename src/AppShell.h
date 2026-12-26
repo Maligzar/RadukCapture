@@ -21,7 +21,8 @@
 // The move is staged. A1.1a (this file's first version) holds the locals
 // RunApp declares before AppCore; A1.1b, AppCore to the Moon anchor;
 // A1.1c, the camera's format to the focuser's battery watch; A1.1d, the
-// mount's state to HOME's controller. The rest follow in RunApp's order;
+// mount's state to HOME's controller; A1.1e, HOME's drive thread to the
+// USB traffic manager. The rest follow in RunApp's order;
 // lambdas, references and function statics stay in RunApp, since a
 // lambda's type has no name and a reference or static has no lifetime
 // for the shell to keep.
@@ -40,6 +41,7 @@
 
 #include "app/AppCore.h"
 #include "app/HomeController.h"
+#include "app/RigCheckController.h"
 #include "app/MoonAnchor.h"
 #include "app/MoonMapController.h"
 #include "app/NightPlanController.h"
@@ -57,6 +59,7 @@
 #include "core/SlewFrame.h"
 #include "core/Slot.h"
 #include "core/TelemetryStore.h"
+#include "core/USBTrafficManager.h"
 #include "core/WorkerSet.h"
 #include "profiles/ProfileManager.h"
 #include "sky/LunarFootprint.h"
@@ -100,6 +103,33 @@ struct HomeFeed {
     bool eOk = false, zOk = false;
     double eAz = 0, eAlt = 0, zAlt = 0, zAz = 0;
 };
+
+// HOME's drive thread. Its destructor joins as a backstop; RunApp joins it
+// earlier, where the local stood, through JoinHere.
+struct HomeRunner {
+    std::mutex thMx;
+    std::thread th;
+    std::atomic<bool> run{false};
+    void Join() { run = false; if (th.joinable()) th.join(); }
+    ~HomeRunner() { Join(); }
+};
+
+// A joiner's state can live in the shell while its join stays on its old
+// line: this local's destructor joins where the old local's did, before
+// the locals its thread uses die. A second Join (the backstop) is a no-op.
+template <class T>
+struct JoinHere {
+    T& t;
+    explicit JoinHere(T& joiner) : t(joiner) {}
+    JoinHere(const JoinHere&) = delete;
+    JoinHere& operator=(const JoinHere&) = delete;
+    ~JoinHere() { t.Join(); }
+};
+
+// 2026-11-24: the owner's limit while a recording runs to the derotation
+// window instead (core/RecordingCap.h); put back after. Was an unnamed
+// struct in RunApp.
+struct OwnLimit { bool active = false; bool byFrames = true; uint32_t frames = 0; double sec = 0.0; };
 
 struct AppShell {
     template <class T> using Slot = core::Slot<T>;
@@ -172,6 +202,16 @@ struct AppShell {
     Slot<HomeFeed>                     homeFeed;
     Slot<app::HomeHooks>               homeHooks;
     Slot<app::HomeController>          homeCtl;
+
+    // ── A1.1e: HOME's drive thread to the USB traffic manager, in order ──
+    // homeRun's join stays in RunApp (JoinHere). emuSunGuardOff, emulator
+    // builds only, stays a local.
+    Slot<HomeRunner>                   homeRun;
+    Slot<app::RigCheckController>      rigCheck;
+    Slot<std::mutex>                   rigMx;
+    Slot<int>                          frameSizeBytes;
+    Slot<OwnLimit>                     ownLimit;
+    Slot<core::USBTrafficManager>      usbMgr;
 };
 
 }  // namespace raduk
