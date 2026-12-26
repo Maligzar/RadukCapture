@@ -234,11 +234,11 @@ it rather than repeat it *(inferred)*. 1.6 and 1.7 are cheap P0 items. Stage
 without them, but they wait on the owner's answer to AD-1.
 
 **The owner's order, 2026-12-25.** "Yes, lets fix the architecture before we
-make any other changes": 1.9, 1.10, 1.11, 1.12 and 1.14 next, in that order,
+make any other changes": items 1.9 to 1.12, then 1.14, next in that order,
 then four items the owner raised that day, 1.14a to 1.14d ("I want the new
-work included in the backlog and to start after number 5"). Putting 1.10
-(`AppShell`) next is taken as AD-1's answer (a), this plan's own pick
-*(inferred from the order; the owner may say otherwise)*. Sky items 1.1 to
+work included in the backlog and to start after number 5"). AD-1's answer
+is (a), 1.10 (`AppShell`) next, this plan's own pick (the owner,
+2026-12-25: "AD-1 is fine"). Sky items 1.1 to
 1.4 still lead on a clear night.
 
 ### Acceptance criteria
