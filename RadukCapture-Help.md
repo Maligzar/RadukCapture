@@ -3633,12 +3633,14 @@ beside the source asks the app for a fresh reading.
 
 ## Flights overhead
 
-Phase 204, first stage. RadukCapture fetches the live
+Phase 204. RadukCapture fetches the live
 aircraft near your site itself, straight from the capture PC and never
 through Elminster, so that a plane crossing the field can be known for a
-flight. This first stage brings the data in and shows whether it is
-arriving; drawing the aircraft on the sky map, labelling one in the frame,
-tagging recordings and warning before a crossing are the later stages
+flight. Built so far: the data and its indicator (204.0), the aircraft on
+the sky map (213.0), and each aircraft's path through your sky over the
+next 30 seconds, with how close it passes the scope (204.1). Labelling one
+in the frame, tagging recordings and warning before a crossing are the
+later stages
 ([`docs/Phase204-Plan-Flights-Overhead.md`](docs/Phase204-Plan-Flights-Overhead.md)).
 
 **The indicator.** The status strip across the top of the main view has a
@@ -3652,6 +3654,23 @@ tagging recordings and warning before a crossing are the later stages
 
 Down is fine: nothing else waits on it, and capture, focus and tracking
 carry on as before.
+
+**On the sky map, and the pass near the scope (204.1, not yet tried on the
+rig).** Each aircraft above the horizon is a small plane on the map with
+its flight and height and a fading trail. RadukCapture works out where it
+will be for the next 30 seconds from its speed, track and climb, as seen
+from your site. An aircraft that is within 3 degrees of where the scope
+points, or whose path passes within 3 degrees of it in that time, is
+ringed amber. Hover over it for its flight, type, height, distance,
+altitude, how fast it is crossing the sky (degrees a second), and, when it
+is coming, "passes 0.8 deg from the scope in 12 s". The height is the
+aircraft's GPS height when it sends one. Otherwise it is its altimeter's
+pressure altitude corrected with the day's sea-level pressure from the
+weather, about 27 ft for every hPa away from standard, as a pilot's
+altimeter reads when set to it. The prediction is only as good as the
+feed: from the internet a fix can be 10 seconds old, about 0.6 deg out for
+a plane 10 km away, so it can say "near the field" but not "in the field".
+A local receiver's fresher fixes would do better. Clear-night item 188.
 
 **Where the data comes from.** Not the FAA: aircraft broadcast their own
 position (ADS-B), and volunteer receivers pool what they hear. Leoben

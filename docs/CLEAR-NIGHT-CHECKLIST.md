@@ -3134,3 +3134,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     foreshortened and hard to place. Note the time you saw against the
     time shown, and whether the line moved on to the next moment when it
     passed.
+
+188. **A plane passing near the scope is ringed before it gets there**
+    (phase 204.1, added 2026-12-26; on the bench by `flight_watch`, not
+    yet against a real plane). Run item 137 first. Outside, with the scope
+    on any target and the sky map open (MAP), wait for an aircraft whose
+    lights you can see heading toward where the scope points. Pass: it is
+    ringed amber on the map before it reaches the scope's spot, and its
+    hover reads "passes N deg from the scope in N s". Note the hover's
+    seconds, then the moment the plane is closest to where the tube points
+    (sight along the tube, or watch the finder). Pass: within about 5 s of
+    the hover's time from the internet feed. Note the flight, the seconds
+    off, and the hover's "deg/s" figure. Send the log.

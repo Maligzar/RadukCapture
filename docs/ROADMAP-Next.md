@@ -1792,10 +1792,12 @@ evidence ahead of new features:
    and color green if active and red if down". Plan:
    [Phase 204](Phase204-Plan-Flights-Overhead.md). **204.0 built
    2026-12-19** (the adsb.fi feed and the `FLIGHTS` indicator; clear-night
-   item 137, indoors first). Next: 204.1 (where each aircraft is in the sky
-   from the site), then 204.2 (the map and an on-field label, after #414),
-   204.3 (the recording's tag, for the golden archive) and 204.4 (a warning
-   before a crossing).
+   item 137, indoors first). The map's aircraft came with the Sky Map
+   (213.0). **204.1 finished 2026-12-26**: the pressure altitude corrected
+   by the day's pressure, each aircraft's 30 s path from the site, and the
+   closest pass to the scope with its time and rate (clear-night item 188).
+   Next: 204.2 (the on-field label in the preview), 204.3 (the recording's
+   tag, for the golden archive) and 204.4 (a warning before a crossing).
 
 6. **Phase 207: the view layout contract (the owner, 2026-12-19).** "be
    intent driven with the redesign. We have lots of other features that

@@ -284,9 +284,17 @@ log line, says why), and grey `FLIGHTS OFF` with `FlightSource=off`. The
 data comes straight to the imaging PC from adsb.fi's open ADS-B data, under
 `Offline` like every internet fetch, or from a local receiver's
 `aircraft.json`; never from Leoben. `net/FlightFeed.h` is gated by
-`tests/flight_feed.cpp`. The rest of the phase (sky position, the map, a tag
-on the recording and a warning before a crossing) is in
-`docs/Phase204-Plan-Flights-Overhead.md`. Clear-night item 137, indoors.
+`tests/flight_feed.cpp`. Clear-night item 137, indoors.
+
+The sky map draws each aircraft above the horizon (phase 213.0). Phase
+204.1 (2026-12-26) adds each aircraft's path through the site's sky over the
+next 30 s (`net/FlightWatch.h`, `tests/flight_watch.cpp`), with its pressure
+altitude corrected by the day's sea-level pressure when it sends no GPS
+height. One within 3 deg of where the scope points, now or on that path, is
+ringed amber, and its hover says when and how close it passes and how fast it
+crosses the sky. Clear-night item 188. The rest of the phase (a label in the
+frame, a tag on the recording and a warning before a crossing) is in
+`docs/Phase204-Plan-Flights-Overhead.md`.
 
 ## The rig model (phase 205.0)
 

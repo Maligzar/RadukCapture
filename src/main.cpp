@@ -134,6 +134,7 @@
 #include "core/NeoDesk.h"         // phase 128: near-Earth objects on the map
 #include "core/SkyExtrasDesk.h"   // phase 213.0: launches and the Roadster on the wall map
 #include "sky/AircraftSky.h"      // phase 213.0: aircraft as seen from the site
+#include "net/FlightWatch.h"       // phase 204.1: each aircraft's path through this sky
 #include "core/PhemuDesk.h"       // phase 141.0: Galilean mutual events
 #include "core/JupiterDesk.h"     // phase 137: moon and shadow transits, the Red Spot
 #include "sky/JupiterPlan.h"      // phase 144: what is on the disc, for Autorun and the assistant
@@ -14741,22 +14742,24 @@ static int RunApp(bool useEmulator) {
             const bool flightsOn = fsrc != raduk::net::FlightSource::Off && raduk::net::FlightFeedActive(fs, nowU);
             std::vector<raduk::gui::SkyMapWindow::PlaneMark> planes;
             if (flightsOn && rig.SiteIsSet()) {
+                // Phase 204.1: each aircraft's path over the next 30 s from
+                // the site (net/FlightWatch.h), a pressure altitude corrected
+                // by the day's sea-level pressure when the weather has one.
+                const wx::SiteWeather fwx = weatherNow((int64_t)nowU);
+                const double slp = fwx.fresh && fwx.pressureMslHpa ? *fwx.pressureMslHpa
+                                                                    : std::numeric_limits<double>::quiet_NaN();
+                const raduk::net::FlightSite site{ rig.siteLatDeg, rig.siteLonDeg, rig.siteElevationM };
                 for (const auto& a : fs.aircraft) {
-                    if (a.onGround || !a.HasAlt()) continue;
-                    const auto p = raduk::net::PredictAircraft(a, nowU);
-                    if (!p.ok) continue;
-                    const double ft = std::isfinite(p.altFt) ? p.altFt : a.BestAltFt();
-                    const auto l = raduk::sky::AircraftLookAt(rig.siteLatDeg, rig.siteLonDeg, rig.siteElevationM,
-                                                              p.latDeg, p.lonDeg, ft);
-                    const auto q = raduk::net::PredictAircraft(a, nowU + 15.0);
-                    const auto ln = q.ok ? raduk::sky::AircraftLookAt(rig.siteLatDeg, rig.siteLonDeg, rig.siteElevationM,
-                                                                      q.latDeg, q.lonDeg, std::isfinite(q.altFt) ? q.altFt : ft)
-                                         : l;
+                    auto path = raduk::net::AircraftSkyTrack(a, nowU, site, slp);
+                    if (path.empty()) continue;
+                    const auto& ln = path.size() > 15 ? path[15] : path.back();
                     raduk::gui::SkyMapWindow::PlaneMark m;
                     m.hex = a.hex; m.label = a.Label(); m.type = a.type;
-                    m.altDeg = l.altDeg; m.azDeg = l.azDeg; m.altNext = ln.altDeg; m.azNext = ln.azDeg;
-                    m.altFt = ft; m.rangeKm = l.rangeKm;
-                    planes.push_back(m);
+                    m.altDeg = path[0].altDeg; m.azDeg = path[0].azDeg; m.altNext = ln.altDeg; m.azNext = ln.azDeg;
+                    m.altFt = raduk::net::PredictedHeightFt(a, raduk::net::PredictAircraft(a, nowU), slp);
+                    m.rangeKm = path[0].rangeKm;
+                    m.path = std::move(path);
+                    planes.push_back(std::move(m));
                 }
             }
             const std::string credit = fsrc == raduk::net::FlightSource::Off ? std::string()
