@@ -3120,3 +3120,17 @@ the bench already showed, so the night only has to confirm it. The plan is
     arcsec a pixel). On a later night, move the controller to the other
     place and compare the two summaries. That comparison goes in
     docs/HARDWARE-LIMITS.md.
+
+187. **The Red Spot comes into view and leaves when the screen says**
+    (phase 215.0, added 2026-12-26; on the bench by `jupiter_plan`,
+    `target_profile` and `grs_data`, not yet against the sky). On Jupiter,
+    with the object panel open (Shift+I), note the main view's `GRS` line
+    and the panel's `next:` line under RED SPOT: they must name the same
+    moment and minute. Watch the preview through one of them: "into view"
+    is the spot just reaching the following (east) limb, "out of view" it
+    just leaving the preceding (west) limb (either may be flipped in the camera's view), "well placed" and "past best" the
+    spot about a third of the way from the centre to the limb. Pass: within
+    the ± shown, plus a few minutes at the limb, where the spot is
+    foreshortened and hard to place. Note the time you saw against the
+    time shown, and whether the line moved on to the next moment when it
+    passed.

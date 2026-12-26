@@ -233,7 +233,7 @@ The owner's own review of the three nights, on 2026-12-05, says more:
 | **Confirmed under the sky** | SER recording; FITS recording with frame times; NexStar control, GoTo, and tracking kept across stops; the area-flux target finder; PLANET LOCK guiding (1 to 2" on 11-07, 1.5" mean on a hazy 11-21); the app's jog during a lock |
 | **Partly** | Auto-exposure: it ran, but held 25 ms at gain 230 where shorter would have given more frames |
 | **Failed, fixes written but unproven** | STOP during a recording; PLANET LOCK through the meridian; the lock after ALIGN or a long centering; autofocus; manual focus; the seeing score; the CENTROID acquisition view |
-| **Unconfirmed either way** | The AutoStakkert handoff at night; click to recentre, ROI following, surface lock; plate solving and the plate scale check; RUNS and Autorun; the night plan, sky map, and Jupiter planning; Dash |
+| **Unconfirmed either way** | The AutoStakkert handoff at night; click to recentre, ROI following, surface lock; plate solving and the plate scale check; RUNS and Autorun; the night plan, sky map, and Jupiter planning; Browser mode |
 
 Six confirmed against seven failed is an honest picture for an alpha, and it
 says where the next clear night is best spent: autofocus and the meridian

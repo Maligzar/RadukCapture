@@ -1,11 +1,11 @@
-// Phase 157.0c: an auto-acquire started from Dash widens the frame, Dash's
+// Phase 157.0c: an auto-acquire started from Browser mode widens the frame, Browser mode's
 // ROI cell says WIDE while it is, and RESET puts the profile's frame back.
 // Needs the emulator running (launch_emulator.bat) on a frame smaller than
 // the sensor, and rig.ini AcquireWide on (the default). Tagged @live.
 const { test, expect } = require('@playwright/test');
 const { dashUrl, wsToken, blockInternet } = require('./dash');
 
-test.describe('@live Dash: acquisition on a wide frame', () => {
+test.describe('@live Browser mode: acquisition on a wide frame', () => {
   test.skip(!wsToken(), 'no WsToken: set RADUK_WS_TOKEN or RADUK_RIG_INI');
 
   test('CENTROID widens the frame, RESET restores it', async ({ page }) => {
@@ -18,9 +18,9 @@ test.describe('@live Dash: acquisition on a wide frame', () => {
     // A stage left over from an earlier test would make CENTROID do nothing.
     await page.locator('button.rc-ctrl-btn', { hasText: /^RESET$/ }).click();
     // The emulator starts on the whole sensor, where there is nothing to
-    // widen: the Star profile's 640x480 first. Dash's profile picker does
-    // not reach the app (it relabels Dash only), so this goes through
-    // Dash's own command channel.
+    // widen: the Star profile's 640x480 first. Browser mode's profile picker does
+    // not reach the app (it relabels Browser mode only), so this goes through
+    // Browser mode's own command channel.
     await page.evaluate(() => rcSendCmd('load_profile', 'Star'));
     await expect(roi).toHaveText('640×480', { timeout: 20_000 });
     const before = '640×480';

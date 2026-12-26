@@ -1,9 +1,9 @@
-// Dash against a running RadukCapture (the emulator build, or the rig).
+// Browser mode against a running RadukCapture (the emulator build, or the rig).
 // Start it first: launch_emulator.bat. Tagged @live.
 const { test, expect } = require('@playwright/test');
 const { dashUrl, wsToken, blockInternet } = require('./dash');
 
-test.describe('@live Dash drives RadukCapture', () => {
+test.describe('@live Browser mode drives RadukCapture', () => {
   test.skip(!wsToken(), 'no WsToken: set RADUK_WS_TOKEN or RADUK_RIG_INI');
 
   test('connects with the token and shows live telemetry', async ({ page }) => {

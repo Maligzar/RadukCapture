@@ -1,9 +1,10 @@
-// Shared helpers: where Dash is, the token, and opening it as [DASH] does.
+// Shared helpers: where Browser mode is, the token, and opening it as [BRWSR] does.
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
-const DASH = process.env.RADUK_DASH || path.join(ROOT, 'RadukCaptureDashboard.html');
+const DASH = process.env.RADUK_BROWSER || process.env.RADUK_DASH ||   // RADUK_DASH: the name before B5
+  path.join(ROOT, 'RadukCaptureDashboard.html');
 
 // WsToken: RADUK_WS_TOKEN, else the emulator build's rig.ini, else none.
 function wsToken() {

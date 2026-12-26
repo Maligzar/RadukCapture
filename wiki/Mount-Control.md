@@ -82,7 +82,7 @@ UI.
 
 That emergency stop belongs to the watchdog and the crash handler. The
 operator's stops (Space, Esc, the mount window's STOP, the panel's mount
-STOP, the GoTo panel's STOP SLEW and Dash's `mount_stop`) all call
+STOP, the GoTo panel's STOP SLEW and Browser mode's `mount_stop`) all call
 `IMount::StopAll()`: a stop for each axis this app is driving, then
 Cancel GoTo (`M`). The NexStar driver sends no rate-0 stop for an axis the app did
 not start, because that turns the axis's tracking off; a GoTo is run by the

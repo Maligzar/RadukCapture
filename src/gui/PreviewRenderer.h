@@ -605,7 +605,9 @@ public:
     // Phase 188.1: the seeing figure line, empty to hide.
     void SetSeeingText(const wchar_t* s) { m_seeingText = s ? s : L""; }
     // Phase 225: the Red Spot's next transit, "GRS CM 1h12m +-5m", on
-    // Jupiter; amber when its longitude is stale. Empty to hide.
+    // Jupiter; amber when its longitude is stale. Empty to hide. Phase
+    // 215.0: the next moment of a pass the site sees ("GRS into view
+    // 0h40m"), from the same jupiter::GrsDockLine.
     void SetGrsText(const wchar_t* s, bool stale) { m_grsText = s ? s : L""; m_grsStale = stale; }
     // Phase 174.7, moved by 174.10: the Focus and temperature window's figures,
     // drawn in the lower-right panel.
