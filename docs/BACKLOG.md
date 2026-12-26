@@ -344,6 +344,7 @@ is not live. The order below builds the protections for those three first.
 | 2.16 | PO-16 | Daytime solar sessions for the public: the wall states the filter is fitted first | 184 | P0 when solar is offered | 2.3 | — | emu | S |
 | 2.17 | PL-9 | Raw frame, live stack and final image side by side | RC3 | P2 | 2.1 | — | emu | S |
 | 2.18 | PO-13 | Visitor questions routed to the presenter; assistant drafts only after approval | RC11 | P2 | 2.5, 2.9 | — | bench, emu | M |
+| 2.19 | PO-19, PO-24 | **Design the site `radukcapture.com`**: the owner's landing page, with software details, the gallery and the live view as sub pages ([`LIVE-VIEW-SPEC.md`](LIVE-VIEW-SPEC.md) 7.5, LV-14, LV-15). A design item; building it is the spec's phase LV5 | **Candidate**; the owner, 2026-12-26: "add this to the Backlog as something that we need to design" | P1 *(proposed)* | — | — | written | S |
 
 **Why this order.** 2.1 and 2.2 are the two seams every audience surface
 reads, so they come first. The wall (2.3) follows, with its fallback built
@@ -422,6 +423,17 @@ rehearsal improve a public night; they do not make it honest.
 - **PO-13 (2.18).** A guest's question is size-capped and rate-limited,
   lands only in the strip's queue, and an assistant draft appears on the
   wall only after the presenter approves it (bench test on the route).
+- **Site design (2.19).** A written design the owner approves: the page map
+  (`radukcapture.com`, `/live`, `/gallery`, `/software`, and the
+  `live.radukcapture.com` redirect; paths, as the owner decided 2026-12-26),
+  what each page holds, where it is hosted (LV-14), where past nights come
+  from (LV-15), and the live view's privacy rule applied to every page (no
+  site coordinates, no image metadata). It decides nothing about the app;
+  the remote viewer's requirements stay in the PRD (PO-19 to PO-27).
+  Starting point: a placeholder landing page is live at `radukcapture.com`
+  (Firebase Hosting, site ID `radukcapture`, deployed from Cloud Shell on
+  2026-12-26). Its source is committed to this repository as 2.19's first
+  step, as the owner agreed, so the site has one source from then on.
 
 ---
 
