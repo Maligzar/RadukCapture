@@ -3640,9 +3640,10 @@ through Elminster, so that a plane crossing the field can be known for a
 flight. Built so far: the data and its indicator (204.0), the aircraft on
 the sky map (213.0), and each aircraft's path through your sky over the
 next 30 seconds, with how close it passes the scope (204.1), a line on the
-preview naming one in or near the camera's field (204.2), and the
-recording's record of every aircraft that came near (204.3). A warning
-before a crossing is the last stage
+preview naming one in or near the camera's field (204.2), the recording's
+record of every aircraft that came near (204.3), and a warning before one
+crosses the field (204.4). Starting a recording by itself for a crossing,
+in the plan as an option off by default, is not built
 ([`docs/Phase204-Plan-Flights-Overhead.md`](docs/Phase204-Plan-Flights-Overhead.md)).
 
 **The indicator.** The status strip across the top of the main view has a
@@ -3714,6 +3715,18 @@ either side for the streak. It needs the same things as the preview line,
 and the same caution: from the internet feed, a crossing can be off by a
 few seconds. Clear-night item 190.
 
+**A warning before a crossing (204.4, not yet tried on the rig).** When an
+aircraft's path goes through the camera's field in the next 30 seconds, the
+notification bar under the preview says so in amber and counts down once a
+second: `Aircraft: AAL1234 B738 at 31,000 ft crosses the field in 12 s`,
+then `... in the field now`. With `AudioCues=1` two quick high notes sound
+once, at the first warning, so you can look up from the screen. A plane
+only passing near the field is never warned of, and the same aircraft is
+not warned of again for a minute after its pass. `FlightWarn=0` in
+`rig.ini` turns it off. From the internet feed the countdown can be a few
+seconds early or late; a local receiver would tighten it. Clear-night item
+191.
+
 **Where the data comes from.** Not the FAA: aircraft broadcast their own
 position (ADS-B), and volunteer receivers pool what they hear. Leoben
 reads the same kind of pool (adsb.lol); RadukCapture asks
@@ -3740,6 +3753,7 @@ instead, with no internet at all.
 | `FlightSource` | `internet` | `internet` (adsb.fi), `receiver` or `off` |
 | `FlightReceiverUrl` | empty | `http://host:port/path` of a local receiver's `aircraft.json`, for `FlightSource=receiver`, for example `http://raspberrypi:8080/data/aircraft.json` |
 | `FlightRadiusKm` | `40` | The circle round the site that is kept, 1 to 400 km |
+| `FlightWarn` | `1` | Warn before an aircraft crosses the camera's field (phase 204.4); `0` for no warning |
 
 ## Hardware Reference
 
@@ -5532,6 +5546,7 @@ written as found.
 | `FlightSource` | Phase 204.0. Where live aircraft come from: `internet` (adsb.fi, the default, through `Offline`), `receiver` (a local ADS-B receiver at `FlightReceiverUrl`) or `off`. Never Leoben. See **Flights overhead**. |
 | `FlightReceiverUrl` | `http://host:port/path` of a local ADS-B receiver's `aircraft.json`, for `FlightSource=receiver`. |
 | `FlightRadiusKm` | The circle round the site whose aircraft are kept, 1 to 400 km. Default `40`. |
+| `FlightWarn` | Phase 204.4. `1` (default): a countdown on the notification bar before an aircraft crosses the camera's field, and a cue with `AudioCues=1`. `0`: no warning. See **Flights overhead**. |
 | `LeobenToken` | Leoben's API token (its `LEOBEN_API_TOKEN`). Never logged. |
 | `WeatherSource` | Where the weather comes from: `internal` (RadukCapture fetches it), `leoben`, `both` (internal, Leoben standing in, and a `WXCMP` comparison in the session log) or `off`. Unset: `both` with a `LeobenUrl`, otherwise `internal`. See **Weather**. |
 | `SkyHorizon` | For the unattended sky run (phase 156): the lowest altitude it may use, by azimuth, as `az:alt` pairs, for example `0:15,90:25,180:20,270:15` for trees to the east. Interpolated between points; one point is a flat horizon. No default: the run refuses to start until it is set. |

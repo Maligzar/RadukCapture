@@ -300,7 +300,9 @@ Clear-night item 189. Phase 204.3 writes every aircraft that came within
 2 deg of where the scope pointed during a run into its observation record
 (`aircraft`) and `run_tag` (`aircraft`, and `golden_candidate` when one
 crossed the field; `core/AircraftRun.h`, `tests/aircraft_run.cpp`).
-Clear-night item 190. The last stage (a warning before a crossing) is in
+Clear-night item 190. Phase 204.4 warns before a crossing: a countdown on
+the notification bar and one cue with `AudioCues=1` (`FlightWarn=0` turns
+it off; clear-night item 191). The plan is
 `docs/Phase204-Plan-Flights-Overhead.md`.
 
 ## The rig model (phase 205.0)

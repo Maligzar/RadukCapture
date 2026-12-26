@@ -37,7 +37,9 @@ inline const std::vector<uint8_t>& Buffer(core::tone::Cue c) {
     static const std::vector<uint8_t> start = core::tone::Wav(core::tone::Cue::Start);
     static const std::vector<uint8_t> stop  = core::tone::Wav(core::tone::Cue::Stop);
     static const std::vector<uint8_t> fault = core::tone::Wav(core::tone::Cue::Fault);
-    return c == core::tone::Cue::Start ? start : c == core::tone::Cue::Stop ? stop : fault;
+    static const std::vector<uint8_t> plane = core::tone::Wav(core::tone::Cue::Aircraft);   // 204.4
+    return c == core::tone::Cue::Start ? start : c == core::tone::Cue::Stop ? stop
+         : c == core::tone::Cue::Aircraft ? plane : fault;
 }
 }
 

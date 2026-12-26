@@ -1801,7 +1801,10 @@ evidence ahead of new features:
    (clear-night item 189). **204.3 finished 2026-12-26**: every aircraft
    within 2 deg of the field during a run goes into its record and
    `run_tag`, and a crossing tags it `golden_candidate` (clear-night item
-   190). Next: 204.4 (a warning before a crossing).
+   190). **204.4 finished 2026-12-26**: a countdown on the notification bar
+   and one cue before a plane crosses the field (clear-night item 191). The
+   plan's optional auto-recording for a crossing is not built. Every stage
+   now waits on the sky (items 137, 188 to 191).
 
 6. **Phase 207: the view layout contract (the owner, 2026-12-19).** "be
    intent driven with the redesign. We have lots of other features that

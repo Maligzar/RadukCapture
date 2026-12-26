@@ -14740,6 +14740,7 @@ static int RunApp(bool useEmulator) {
                 const float fAlt = mposAlt.load(), fAz = mposAz.load();
                 std::string text;
                 bool crossing = false;
+                std::vector<raduk::net::FieldPass> passes;
                 if (fsrc != raduk::net::FlightSource::Off && rig.SiteIsSet() && fAz >= 0.0f) {
                     const auto fs = flights.Get();
                     if (raduk::net::FlightFeedActive(fs, nowU) && !fs.aircraft.empty()) {
@@ -14749,7 +14750,7 @@ static int RunApp(bool useEmulator) {
                         const raduk::net::FlightSite site{ rig.siteLatDeg, rig.siteLonDeg, rig.siteElevationM };
                         const auto field = raduk::net::FieldFromOptics(fAlt, fAz, rig.plateScaleArcsecPx,
                                                                        roiWidth, roiHeight);
-                        const auto passes = raduk::net::PassesNearField(fs.aircraft, nowU, site, slp, field);
+                        passes = raduk::net::PassesNearField(fs.aircraft, nowU, site, slp, field);
                         if (!passes.empty()) {
                             text = raduk::net::FieldPassText(passes[0]);
                             crossing = passes[0].inFieldNow || passes[0].crossesField;
@@ -14766,6 +14767,15 @@ static int RunApp(bool useEmulator) {
                 if (!text.empty() && !fieldAirWas) Log("[FLIGHTS] near the field: %s\n", text.c_str());
                 fieldAirWas = !text.empty();
                 preview.SetAircraftText(raduk::core::ToWide(text).c_str(), crossing);
+                // Phase 204.4: a warning before a crossing, a countdown on the
+                // notification bar and one cue (rig.ini FlightWarn, AudioCues).
+                static raduk::net::CrossingWarner crossWarn;
+                const auto say = crossWarn.Tick(rig.flightWarn ? passes : std::vector<raduk::net::FieldPass>{}, nowU);
+                using CW = raduk::net::CrossingWarner::Kind;
+                if (say.kind == CW::First || say.kind == CW::Update || say.kind == CW::Now)
+                    notifBar.UpdateWarn(raduk::core::ToWide(say.text));
+                if (say.kind == CW::First || say.kind == CW::Now) Log("[FLIGHTS] %s\n", say.text.c_str());
+                if (say.cue) raduk::gui::audio::Play(raduk::core::tone::Cue::Aircraft);
             }
         }
         // Phase 213.0: aircraft, launches and the Roadster on the maps, once

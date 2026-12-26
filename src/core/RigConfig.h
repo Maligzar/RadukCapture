@@ -652,9 +652,11 @@ struct RigConfig {
     //   FlightSource=off          none
     //   FlightReceiverUrl=http://raspberrypi:8080/data/aircraft.json
     //   FlightRadiusKm=40         the circle round the site that is kept
+    //   FlightWarn=1              phase 204.4: warn before a plane crosses the field (0 = off)
     std::string flightSource;
     std::string flightReceiverUrl;
     double      flightRadiusKm = 40.0;
+    int         flightWarn = 1;
 
     // Phase 209.1: POINT SOLVE's own frame (the owner, 2026-12-20: "Build
     // it now"). A press takes one frame on the full sensor at this exposure
@@ -1303,6 +1305,7 @@ private:
         cfg.flightReceiverUrl = rs("FlightReceiverUrl", "");
         cfg.flightRadiusKm    = rf("FlightRadiusKm", cfg.flightRadiusKm);
         if (!(cfg.flightRadiusKm >= 1.0 && cfg.flightRadiusKm <= 400.0)) cfg.flightRadiusKm = 40.0;
+        cfg.flightWarn        = (int)rf("FlightWarn", cfg.flightWarn) != 0 ? 1 : 0;
         cfg.solveExposureMs   = rf("SolveExposureMs", cfg.solveExposureMs);
         if (!(cfg.solveExposureMs >= 0.0 && cfg.solveExposureMs <= 30000.0)) cfg.solveExposureMs = 2000.0;
         cfg.solveGain         = rf("SolveGain", cfg.solveGain);

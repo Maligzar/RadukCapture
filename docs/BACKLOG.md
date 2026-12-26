@@ -213,7 +213,7 @@ helps 3.5 rather than competing with it (architecture plan, section 8).
 | 1.11 | A1.2 onward | The first feature blocks out of `RunApp`: share view, WebSocket wiring, preview streamer, object panel | Architecture stage 1 | P0 for phase 2 | 1.10 | — | emu | S each |
 | 1.12 | OS-4 | The panel's tabs and the other windows under the layout contract | 207.1 | P1 | — | — | emu | M |
 | 1.13 | B5 | Dash renamed Browser, for Browser mode | B5 (written 2026-12-25; the Playwright run is owed on StarMachine) | P1 *(proposed)* | — | — | bench, emu | S |
-| 1.14 | NE-5 | Flights overhead, continued | 204.1 to 204.4 | P1 | 204.0 (merged) | — | bench, emu | M |
+| 1.14 | NE-5 | Flights overhead, continued *(built 2026-12-26: 204.1 to 204.4, the map and look angles by 213.0; the optional auto-recording not built; sky checks items 188 to 191)* | 204.1 to 204.4 | P1 | 204.0 (merged) | — | bench, emu | M |
 | 1.14a | — | The AI panel pulses red while it waits for the model's answer, and Send reads "Thinking..." | the owner's REPORT 2026-12-25 19:43 | P1 | 1.14 | — | bench, emu | S |
 | 1.14b | — | The USB panel names what is plugged in: one line per device (a combined keyboard and mouse receiver, the mouse named), the PC's built-in Bluetooth not shown as plugged in, and no "Stand-ins only" over a real scan in the emulator | the owner's REPORT 2026-12-25 19:40 | P1 | 1.14a | — | bench, emu | S |
 | 1.14c | — | The sky map's NEXT LAUNCH box and the observing-site box moved off the sky disc, so the disc, its compass labels and altitude rings are never covered (1080p, 4K, night vision) | the owner, 2026-12-25 | P1 | 1.14b | — | emu | S |

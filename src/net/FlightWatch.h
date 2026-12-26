@@ -33,12 +33,20 @@
 // more than the second between looks, so no moment falls between two),
 // handed to core/AircraftRun.h when it is within kAircraftRunNearDeg.
 //
+// Phase 204.4 adds the warning before a crossing: when an aircraft's path
+// goes through the frame in the next 30 s, the notification bar says so
+// with a countdown, once a second, and an audible cue sounds once (with
+// rig.ini AudioCues=1). One warning a pass: the same aircraft is not
+// warned of again for a minute after its pass ends.
+//
 // Pure: no Windows. tests/flight_watch.cpp gates it.
 // ============================================================
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -206,5 +214,72 @@ inline std::vector<raduk::core::AircraftSighting> RunSightings(const std::vector
     }
     return out;
 }
+
+// ── Phase 204.4: a warning before a crossing ────────────────
+
+// UNVERIFIED(item 191): the countdown's seconds checked against a plane crossing where the tube points
+class CrossingWarner {
+public:
+    enum class Kind { None, First, Update, Now, Clear };
+    struct Say {
+        Kind kind = Kind::None;
+        std::string text;      // the notification bar's words
+        bool cue = false;      // sound the cue (only on First)
+    };
+    static constexpr double kRewarnSec = 60.0;   // the same aircraft, after its pass
+
+    // Once a second with PassesNearField's list (empty when there is no
+    // feed, no field or nothing near).
+    Say Tick(const std::vector<FieldPass>& passes, double nowUnix) {
+        for (auto it = m_done.begin(); it != m_done.end();)
+            it = nowUnix - it->second > kRewarnSec ? m_done.erase(it) : std::next(it);
+        Say s;
+        const FieldPass* ahead = nullptr;     // the soonest crossing still to come
+        const FieldPass* inNow = nullptr;     // the one warned of, in the frame now
+        for (const auto& p : passes) {
+            if (!ahead && p.crossesField && !p.inFieldNow && p.pass.tMinSec >= 0.5) ahead = &p;
+            if (!m_hex.empty() && p.hex == m_hex && p.inFieldNow) inNow = &p;
+        }
+        if (ahead && ahead->hex != m_hex && m_done.count(ahead->hex)) ahead = nullptr;
+        if (ahead) {
+            const bool fresh = ahead->hex != m_hex;
+            if (fresh && !m_hex.empty()) m_done[m_hex] = nowUnix;
+            m_hex = ahead->hex;
+            m_saidNow = false;
+            s.kind = fresh ? Kind::First : Kind::Update;
+            s.cue = fresh;
+            char b[64];
+            std::snprintf(b, sizeof(b), " crosses the field in %d s", (int)std::lround(ahead->pass.tMinSec));
+            s.text = "Aircraft: " + Who(*ahead) + b;
+            return s;
+        }
+        if (inNow) {
+            if (m_saidNow) return s;
+            m_saidNow = true;
+            s.kind = Kind::Now;
+            s.text = "Aircraft: " + Who(*inNow) + " in the field now";
+            return s;
+        }
+        if (!m_hex.empty()) {
+            m_done[m_hex] = nowUnix;
+            m_hex.clear();
+            m_saidNow = false;
+            s.kind = Kind::Clear;
+        }
+        return s;
+    }
+
+private:
+    static std::string Who(const FieldPass& p) {
+        std::string w = p.label;
+        if (!p.type.empty()) w += " " + p.type;
+        const std::string ft = raduk::sky::FeetText(p.heightFt);
+        if (!ft.empty()) w += " at " + ft;
+        return w;
+    }
+    std::string m_hex;                          // the aircraft being warned of
+    bool m_saidNow = false;
+    std::map<std::string, double> m_done;       // warned of, and when its pass ended
+};
 
 } // namespace raduk::net

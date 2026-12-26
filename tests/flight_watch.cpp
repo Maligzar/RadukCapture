@@ -19,6 +19,9 @@
 //    7. Phase 204.3, what a recording keeps: each aircraft within 2 deg
 //       of the field over the next moment, its closest, when, and
 //       whether inside the frame; caught between two looks.
+//    8. Phase 204.4, the warning before a crossing: a countdown each
+//       second and one cue; "in the field now" once; the same aircraft
+//       not warned of again within a minute of its pass.
 // ============================================================
 
 #include "net/FlightWatch.h"
@@ -220,14 +223,55 @@ static void TestRunSightings() {
           "the scope below the horizon: nothing");
 }
 
+static void TestWarner() {
+    printf("\n8. The warning before a crossing (204.4)\n");
+    using K = CrossingWarner::Kind;
+    CrossingWarner w;
+    const ScopeField zen = FieldFromOptics(90.0, 0.0, 0.5, 1920, 1080);
+    const std::vector<Aircraft> one{ Jet(kNow + 12.0) };   // overhead at kNow + 12 s
+    auto at = [&](double t) { return w.Tick(PassesNearField(one, kNow + t, kSite, NAN, zen), kNow + t); };
+    auto s = at(0.0);
+    Check(s.kind == K::First && s.cue && s.text == "Aircraft: TST123 B738 at 35,000 ft crosses the field in 12 s",
+          "12 s out: the first warning, with the cue", s.text);
+    s = at(1.0);
+    Check(s.kind == K::Update && !s.cue && s.text.find("in 11 s") != std::string::npos,
+          "a second later: the countdown, no cue", s.text);
+    s = at(12.0);
+    Check(s.kind == K::Now && s.text == "Aircraft: TST123 B738 at 35,000 ft in the field now", "at the pass: in the field now", s.text);
+    s = at(12.05);
+    Check(s.kind == K::None, "said once");
+    s = at(20.0);
+    Check(s.kind == K::Clear, "past and gone: cleared");
+    s = at(21.0);
+    Check(s.kind == K::None, "then quiet");
+
+    // The same aircraft back on another pass inside a minute: not again.
+    const std::vector<Aircraft> again{ Jet(kNow + 50.0) };
+    s = w.Tick(PassesNearField(again, kNow + 40.0, kSite, NAN, zen), kNow + 40.0);
+    Check(s.kind == K::None, "the same aircraft within a minute of its pass: not warned again");
+    const std::vector<Aircraft> later{ Jet(kNow + 100.0) };
+    s = w.Tick(PassesNearField(later, kNow + 90.0, kSite, NAN, zen), kNow + 90.0);
+    Check(s.kind == K::First && s.cue, "over a minute later: warned again", s.text);
+    CrossingWarner w2;
+    s = w2.Tick({}, kNow);
+    Check(s.kind == K::None, "nothing near, nothing warned of: quiet");
+    // A near miss is never warned of.
+    const auto at10 = AircraftSkyTrack(Jet(kNow), kNow, kSite, NAN)[10];
+    const double c = std::cos(at10.altDeg * 3.14159265358979 / 180.0);
+    const ScopeField off = FieldFromOptics(at10.altDeg, at10.azDeg + 0.30 / c, 0.5, 1920, 1080);
+    s = w2.Tick(PassesNearField({ Jet(kNow) }, kNow, kSite, NAN, off), kNow);
+    Check(s.kind == K::None, "a near miss, 0.3 deg off: no warning");
+}
+
 int main() {
-    printf("Flight watch (phases 204.1 to 204.3)\n");
+    printf("Flight watch (phases 204.1 to 204.4)\n");
     TestPressure();
     TestSep();
     TestApproach();
     TestTrack();
     TestField();
     TestRunSightings();
+    TestWarner();
     printf("\n%s\n", g_fail ? "FAILED" : "All flight watch checks passed");
     return g_fail ? 1 : 0;
 }

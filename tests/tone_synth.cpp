@@ -39,10 +39,10 @@ static double Hz(const std::vector<int16_t>& s, size_t from, size_t len) {
 
 int main() {
     printf("\n=== Phase 132.8: tone synth ===\n");
-    const char* names[] = {"start", "stop", "fault"};
-    const Cue cues[] = {Cue::Start, Cue::Stop, Cue::Fault};
+    const char* names[] = {"start", "stop", "fault", "aircraft (phase 204.4)"};
+    const Cue cues[] = {Cue::Start, Cue::Stop, Cue::Fault, Cue::Aircraft};
 
-    for (int k = 0; k < 3; ++k) {
+    for (int k = 0; k < 4; ++k) {
         printf("\n%s\n", names[k]);
         const std::vector<uint8_t> w = Wav(cues[k]);
         const std::vector<int16_t> s = Samples(cues[k]);
@@ -89,7 +89,7 @@ int main() {
         Check(band, "every tone where it was designed, inside 500-900 Hz");
     }
 
-    printf("\nThe three are told apart\n");
+    printf("\nThe four are told apart\n");
     {
         const auto a = NotesFor(Cue::Start), b = NotesFor(Cue::Stop), f = NotesFor(Cue::Fault);
         Check(a.front().hz < a.back().hz, "start rises");
@@ -97,6 +97,10 @@ int main() {
         int pulses = 0;
         for (const Note& n : f) if (n.hz > 0) { ++pulses; if (n.hz >= a.front().hz) pulses = -99; }
         Check(pulses == 3, "fault is three pulses, lower than either");
+        const auto p = NotesFor(Cue::Aircraft);
+        int hi = 0;
+        for (const Note& n : p) if (n.hz > 0) { ++hi; if (n.hz <= b.front().hz - 100) hi = -99; }
+        Check(hi == 2 && p.front().hz == p.back().hz, "aircraft is two pulses, near the top of the band");
     }
 
     printf("\n%s\n", g_fail ? "SOME CHECKS FAILED" : "ALL CHECKS PASSED");
