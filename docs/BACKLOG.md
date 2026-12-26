@@ -204,7 +204,7 @@ helps 3.5 rather than competing with it (architecture plan, section 8).
 | 1.2 | PL-5 | Seeing in arcseconds checked against the eye | items 1, 37, 55, 57, 58; 188 | P0 | — | UC | sky | — |
 | 1.3 | PL-3 | Focus kept through the night | 158 | P0 | 1.1 | EAF | bench, sky | M |
 | 1.4 | PL-8 | Gate G1: RadukCapture's stack scored against AutoStakkert | 183.3's harness, item 109 (indoors) | P1 | — | — | rig | — |
-| 1.5 | PL-13 | The Red Spot's next event, always on screen | 215.0 | P2, season-bound | 0.2 (reuses `TargetProfile.h`) | — | bench, emu | S |
+| 1.5 | PL-13 | The Red Spot's next event, always on screen *(built 2026-12-26: the next transit by 225.0, each pass's other moments by 215.0; sky check item 187)* | 215.0 | P2, season-bound | 0.2 (reuses `TargetProfile.h`) | — | bench, emu | S |
 | 1.6 | FD-6 | Every cache's age shown; offline proven | 151.1 | P0 | — | — | bench, emu | S |
 | 1.7 | NE-10 | Element sets current through OMM: the live check | 136's owed live CelesTrak fetch | P0 | — | — | rig | — |
 | 1.8 | A0.1 to A0.3 | The capture engine's contract written and gated | Architecture stage 0 | P0 | — | — | bench | S each |

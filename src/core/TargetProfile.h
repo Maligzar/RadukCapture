@@ -22,8 +22,11 @@
 //   LIT            the phase, for Mercury, Venus and Mars
 //   CENTRAL MERIDIAN   Jupiter's Systems I, II and III
 //   RED SPOT       on the disc now, or its next meridian time with its
-//                  +- (phase 225), where the longitude comes from, and an
-//                  amber note when it is over 60 days old
+//                  +- (phase 225), an amber note when it is over 60 days
+//                  old, the next moment of a pass the site sees when that
+//                  is not the transit (phase 215.0: into view, well
+//                  placed, past its best, out of view), and where the
+//                  longitude comes from
 //   ON THE DISC    the moons and shadows crossing now
 //   NEXT           the next moon or shadow events
 //   FETCHED        how old those events are (phase 223.0, core/DataAge.h)
@@ -148,7 +151,7 @@ inline std::vector<ProfileRow> TargetProfileRows(const ProfileInput& in) {
         } else if (o.transitJd > 0.0 && o.seen) {
             t = "next on the meridian " + J::HhMm(o.transitJd) + " UTC, " + InHowLong(in.jd, o.transitJd);
         } else if (o.transitJd > 0.0) {
-            t = "next on the meridian " + J::HhMm(o.transitJd) + " UTC, with Jupiter not up here; none seen in the next day";
+            t = "next on the meridian " + J::HhMm(o.transitJd) + " UTC, with Jupiter not up here; none seen in the next 3 days";
         }
         if (!t.empty()) {
             const std::string pm = J::PlusMinus(o.sigmaMin);
@@ -162,6 +165,15 @@ inline std::vector<ProfileRow> TargetProfileRows(const ProfileInput& in) {
         if (o.stale) {
             std::snprintf(b, sizeof(b), "its longitude is %.0f days old: times may be minutes out", o.ageDays);
             rows.push_back({ t.empty() ? "RED SPOT" : "", b, true });   // under the transit row, no second label
+        }
+        // Phase 215.0: the next moment of a pass the site sees, the one the
+        // dock line shows, when it is not the transit the row above names:
+        // "next: comes into view 00:43 UTC +-5 min, in 40 min".
+        if (o.next.jd > 0.0 && o.nextSeen && o.next.stage != J::GrsStage::Meridian) {
+            std::string n = std::string("next: ") + J::GrsStageWords(o.next.stage) + " " + J::HhMm(o.next.jd) + " UTC";
+            const std::string pm = J::PlusMinus(o.nextSigmaMin);
+            if (!pm.empty()) n += " " + pm;
+            rows.push_back({ t.empty() && !o.stale ? "RED SPOT" : "", n + ", " + InHowLong(in.jd, o.next.jd) });
         }
         // Where the longitude comes from: the database, or the owner's figure.
         rows.push_back({ "", "from " + raduk::sky::grs::SourceLine(in.grs) });

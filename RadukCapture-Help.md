@@ -2023,8 +2023,11 @@ rest of what you would look up before recording, one line each:
     System II longitude. If the longitude is more than 60 days old an
     amber line under it says so: the times may be minutes out. Then where
     the longitude comes from: `from JUPOS, 6,311 measurements, newest
-    2026-07-07`, or `from rig.ini GrsLonSys2 (set by hand)`. The main
-    view's `GRS CM` line reads the same transit.
+    2026-07-07`, or `from rig.ini GrsLonSys2 (set by hand)`. Above that
+    source line, when the next thing the spot does is not that transit,
+    a line says what it is and when (phase 215.0): `next: comes into view
+    00:43 UTC ±5 min, in 40 min`, or `well placed`, `past its best`,
+    `goes out of view`. The main view's `GRS` line reads the same answer.
   - **ON THE DISC**: the moons and shadows crossing it now, and when each
     ends; or "no moon or shadow crossing now".
   - **NEXT**: the next two moon events in the coming 12 hours that your
@@ -3424,9 +3427,19 @@ The defaults are 91, 2026-06-01 and 1.75, and no ± is claimed for them.
 
 *On screen.* The object panel's **RED SPOT** row gives the next transit the
 site sees with its ±, and under it where the longitude comes from (`from
-JUPOS, 6,311 measurements, newest 2026-07-07`). On Jupiter the main view's
-readout line always shows the same transit, from the same calculation, in
-short: `GRS CM 1h12m ±5m`, or `GRS CM +12m` just past it. When the newest
+JUPOS, 6,311 measurements, newest 2026-07-07`). Since phase 215.0, each pass
+has five moments: the spot **comes into view** at the limb 2h29m before the
+transit, is **well placed** from 50 minutes before, crosses the **meridian**,
+is **past its best** 50 minutes after, and **goes out of view** 2h29m after.
+On Jupiter the main view's readout line always shows the next of these that
+your site sees (Jupiter above 15° and the Sun 6° down), from the same
+calculation: `GRS into view 0h40m ±5m`, `GRS well placed 1h10m`, `GRS CM
+1h12m ±5m`, `GRS past best 0h38m`, `GRS out of view 2h17m`, and near the
+meridian where it is now, `GRS CM +12m`. A transit in daylight, or with
+Jupiter low, is skipped for the next moment the site sees, looking three
+days ahead; only if none is seen in that time does it say `GRS none seen
+3d`. The object panel shows the same moment under its transit row when it
+is not the transit itself. When the newest
 measurement is over 60 days old both say so: an amber note on the panel, `old
 fix` and amber on the main view. JUPOS's archive is published every few
 months, so between archives this is normal and the ± says how much it matters.
