@@ -1,11 +1,11 @@
-// Phase 165.4: Dash's weather. Needs no RadukCapture running: the app's
+// Phase 165.4: Browser mode's weather. Needs no RadukCapture running: the app's
 // telemetry is fed to the page, and any request to Open-Meteo is answered by
 // the test, never the internet.
 //   - No location, no app: no request, and the panel says what is missing.
-//   - A location, no app: Dash asks Open-Meteo itself; a value the reply does
+//   - A location, no app: Browser mode asks Open-Meteo itself; a value the reply does
 //     not give shows "--", never a guess.
 //   - The app connected with a fresh reading: the panel shows the app's, and
-//     Dash asks for nothing.
+//     Browser mode asks for nothing.
 //   - The app offline (rig.ini Offline=1): nothing is asked; the refresh
 //     button sends weather_refresh to the app. (C.0 took the 10-day forecast
 //     tab out, so there is no second place that could ask.)
@@ -29,7 +29,7 @@ async function network(page, reply) {
   return tried;
 }
 
-// Dash's saved location, as its location dialog writes it. A public place.
+// Browser mode's saved location, as its location dialog writes it. A public place.
 async function withLocation(page) {
   await page.addInitScript(() => {
     localStorage.setItem('raduk_location_v1', JSON.stringify(
@@ -37,7 +37,7 @@ async function withLocation(page) {
   });
 }
 
-// Open-Meteo's reply as Dash asks for it (Fahrenheit, mph).
+// Open-Meteo's reply as Browser mode asks for it (Fahrenheit, mph).
 const current = over => ({
   timezone: 'Europe/London',
   current: Object.assign({
@@ -58,7 +58,7 @@ const appWx = over => Object.assign({
   wx_verdict: '', wx_score: -1, net_offline: false,
 }, over || {});
 
-test.describe('Dash: the weather (165.4)', () => {
+test.describe('Browser mode: the weather (165.4)', () => {
   test('no location and no app: nothing asked, and the panel says why', async ({ page }) => {
     const tried = await network(page);
     const errors = [];
@@ -73,7 +73,7 @@ test.describe('Dash: the weather (165.4)', () => {
     expect(errors, 'script errors').toEqual([]);
   });
 
-  test('a location: Dash asks Open-Meteo, and shows what it gave', async ({ page }) => {
+  test('a location: Browser mode asks Open-Meteo, and shows what it gave', async ({ page }) => {
     await withLocation(page);
     const tried = await network(page, () => current());
     const errors = [];
@@ -120,7 +120,7 @@ test.describe('Dash: the weather (165.4)', () => {
     await withLocation(page);
     const tried = await network(page, () => current());
     await page.goto(dashUrl(''));
-    await expect(page.locator('#val-cloud')).toHaveText('100%');   // before the app: Dash's own
+    await expect(page.locator('#val-cloud')).toHaveText('100%');   // before the app: Browser mode's own
     tried.length = 0;
     await page.evaluate(d => rcHandleData(d), appWx({ wx_fresh: false, wx_state: 'offline', net_offline: true }));
     await page.evaluate(() => {

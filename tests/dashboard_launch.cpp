@@ -1,5 +1,5 @@
 // ============================================================
-//  The [DASH] button: finding the dashboard and building its link
+//  The [BRWSR] button: finding the dashboard and building its link
 //
 //  Opening a browser cannot be tested on the bench; what it is handed
 //  can. Three things would break the button quietly:
@@ -29,7 +29,7 @@ static void Check(bool ok, const std::string& what, const std::string& detail = 
 static std::string Narrow(const std::wstring& w) { return std::string(w.begin(), w.end()); }
 
 int main() {
-    printf("\n=== [DASH]: the dashboard link ===\n");
+    printf("\n=== [BRWSR]: the dashboard link ===\n");
 
     printf("\n1. Where it looks\n");
     {

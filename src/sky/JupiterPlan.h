@@ -23,6 +23,15 @@
 //  pass: on the disc from 2h29m before (90 degrees of System II), well
 //  placed within 50 minutes, off the disc 2h29m after.
 //
+//  Phase 215.0: the owner, 2026-12-20, "So when Jupiter shows it's always
+//  telling the viewer when the next GRS event is". GrsEvents splits each
+//  pass into its five moments (into view, well placed, on the meridian,
+//  past its best, out of view), and NextGrs also finds the next of those
+//  the site sees: the dock line shows it, and the object panel shows it
+//  under the transit when it is not the transit itself. Both look three
+//  days ahead (kGrsLookDays), so a daylight transit or a Jupiter below the
+//  horizon is skipped to the next one seen rather than ending in "none".
+//
 //  The Red Spot window is +-50 minutes of its transit: about +-30 deg
 //  of longitude at System II's rate. That is the usual amateur reckoning
 //  for "well placed" (inferred from common practice, not a measured
@@ -48,6 +57,58 @@ inline constexpr double kSysIIDegPerMin = 360.0 / 595.677;
 inline constexpr double kGrsWindowMin   = 50.0;
 // From the limb to the meridian: a quarter turn of System II, 2h29m.
 inline constexpr double kGrsOnDiscMin   = 90.0 / kSysIIDegPerMin;
+// Phase 215.0: how far ahead NextGrs looks for a pass the site sees.
+// Jupiter is up some part of every night for most of the year, and a pass
+// comes every 9h56m, so three days always finds one in season; out of
+// season (Jupiter near the Sun) the screens say none is seen.
+inline constexpr double kGrsLookDays    = 3.0;
+
+// ── Phase 215.0: the five moments of a pass ──
+enum class GrsStage { IntoView, WellPlaced, Meridian, PastBest, OutOfView };
+
+// The object panel's words: "comes into view", "well placed", "on the
+// meridian", "past its best", "goes out of view".
+inline const char* GrsStageWords(GrsStage s) {
+    switch (s) {
+        case GrsStage::IntoView:   return "comes into view";
+        case GrsStage::WellPlaced: return "well placed";
+        case GrsStage::Meridian:   return "on the meridian";
+        case GrsStage::PastBest:   return "past its best";
+        case GrsStage::OutOfView:  return "goes out of view";
+    }
+    return "";
+}
+// The dock's short words: "into view", "well placed", "CM", "past best",
+// "out of view".
+inline const char* GrsStageShort(GrsStage s) {
+    switch (s) {
+        case GrsStage::IntoView:   return "into view";
+        case GrsStage::WellPlaced: return "well placed";
+        case GrsStage::Meridian:   return "CM";
+        case GrsStage::PastBest:   return "past best";
+        case GrsStage::OutOfView:  return "out of view";
+    }
+    return "";
+}
+// Minutes from the transit to each moment: the limb is a quarter turn of
+// System II away (2h29m), "well placed" is +-kGrsWindowMin.
+// UNVERIFIED(item 187): the spot seen coming onto and leaving the disc at these times
+inline double GrsStageOffsetMin(GrsStage s) {
+    switch (s) {
+        case GrsStage::IntoView:   return -kGrsOnDiscMin;
+        case GrsStage::WellPlaced: return -kGrsWindowMin;
+        case GrsStage::Meridian:   return 0.0;
+        case GrsStage::PastBest:   return  kGrsWindowMin;
+        case GrsStage::OutOfView:  return  kGrsOnDiscMin;
+    }
+    return 0.0;
+}
+
+struct GrsEvent {
+    GrsStage stage = GrsStage::Meridian;
+    double   jd = 0;          // UT of the moment
+    double   transitJd = 0;   // the pass it belongs to
+};
 
 // Minutes from the Red Spot's transit: negative before it, positive
 // after, within half a rotation.
@@ -119,19 +180,41 @@ inline std::string PlusMinus(double sigmaMin) {
     return b;
 }
 
+// Phase 215.0: every moment of the passes that falls in [fromJd, toJd],
+// in time order. A pass whose transit lies just outside still gives the
+// moments that fall inside (its limb crossings are 2h29m away).
+inline std::vector<GrsEvent> GrsEvents(const GrsModel& g, double fromJd, double toJd) {
+    std::vector<GrsEvent> out;
+    const double pad = kGrsOnDiscMin / 1440.0 + 1e-6;
+    for (double t : GrsTransits(g, fromJd - pad, toJd + pad))
+        for (GrsStage s : { GrsStage::IntoView, GrsStage::WellPlaced, GrsStage::Meridian,
+                            GrsStage::PastBest, GrsStage::OutOfView }) {
+            const double x = t + GrsStageOffsetMin(s) / 1440.0;
+            if (x >= fromJd && x <= toJd) out.push_back({ s, x, t });
+        }
+    std::stable_sort(out.begin(), out.end(), [](const GrsEvent& a, const GrsEvent& b) { return a.jd < b.jd; });
+    return out;
+}
+
 struct GrsOutlook {
     bool   nearNow = false;     // within kGrsWindowMin of the meridian at jd
     double minFromMeridian = 0; // GrsMinutesFromMeridian at jd
-    double transitJd = 0;       // the transit under way when nearNow, else the next; 0 if none in a day
+    double transitJd = 0;       // the transit under way when nearNow, else the next; 0 if none in kGrsLookDays
     bool   seen = false;        // `up` holds at transitJd (true when there is no `up`)
     double sigmaMin = 0;        // GrsModel::Sigma68Min at transitJd; 0 when not known
     double ageDays = 0;         // GrsModel::AgeDays at jd
     bool   stale = false;       // past GrsModel::kStaleDays
+    // Phase 215.0: the next moment of any pass after jd that the site
+    // sees, else the next at all with nextSeen false; next.jd 0 if none.
+    GrsEvent next;
+    bool   nextSeen = false;
+    double nextSigmaMin = 0;    // GrsModel::Sigma68Min at next.jd
 };
 
 // The transit to show at jd: the one under way, else the next the site
-// sees within a day (`up`: Jupiter up and the sky dark), else the next at
-// all with seen false.
+// sees within kGrsLookDays (`up`: Jupiter up and the sky dark), else the
+// next at all with seen false. Beside it, the next moment of any pass the
+// site sees (215.0), found the same way.
 inline GrsOutlook NextGrs(const GrsModel& g, double jd, const std::function<bool(double)>& up) {
     GrsOutlook o;
     o.minFromMeridian = GrsMinutesFromMeridian(g, jd);
@@ -143,33 +226,48 @@ inline GrsOutlook NextGrs(const GrsModel& g, double jd, const std::function<bool
         o.seen = !up || up(jd);
     } else {
         double any = 0.0;
-        for (double x : GrsTransits(g, jd, jd + 1.0)) {
+        for (double x : GrsTransits(g, jd, jd + kGrsLookDays)) {
             if (any == 0.0) any = x;
             if (!up || up(x)) { o.transitJd = x; o.seen = true; break; }
         }
         if (o.transitJd == 0.0) o.transitJd = any;
     }
     if (o.transitJd > 0.0) o.sigmaMin = g.Sigma68Min(o.transitJd);
+    // Strictly after jd: a moment under way now is not "next".
+    const double after = jd + 0.5 / 86400.0;
+    GrsEvent any;
+    for (const GrsEvent& e : GrsEvents(g, after, jd + kGrsLookDays)) {
+        if (any.jd == 0.0) any = e;
+        if (!up || up(e.jd)) { o.next = e; o.nextSeen = true; break; }
+    }
+    if (!o.nextSeen) o.next = any;
+    if (o.next.jd > 0.0) o.nextSigmaMin = g.Sigma68Min(o.next.jd);
     return o;
 }
 
-// The main view's short line: "GRS CM 1h12m +-5m", "GRS CM +12m" (past it
-// now), "GRS CM none seen 24h"; " old fix" when the longitude is stale.
+// The main view's short line, the next moment the site sees (215.0):
+// "GRS into view 0h40m +-5m", "GRS well placed 1h10m", "GRS CM 1h12m +-5m",
+// "GRS past best 0h38m", "GRS out of view 2h17m"; near the meridian, where
+// it is now: "GRS CM +12m"; "GRS none seen 3d" when no moment is; " old
+// fix" when the longitude is stale.
 inline std::string GrsDockLine(const GrsOutlook& o, double jd) {
     char b[64];
+    double sigma = 0.0;
     if (o.nearNow) {
         const long m = std::lround(o.minFromMeridian);
         if (m == 0) std::snprintf(b, sizeof(b), "GRS on CM");
         else        std::snprintf(b, sizeof(b), "GRS CM %+ldm", m);
-    } else if (o.transitJd > 0.0 && o.seen) {
-        const long m = (std::max)(0L, std::lround((o.transitJd - jd) * 1440.0));
-        std::snprintf(b, sizeof(b), "GRS CM %ldh%02ldm", m / 60, m % 60);
+        sigma = o.sigmaMin;
+    } else if (o.next.jd > 0.0 && o.nextSeen) {
+        const long m = (std::max)(0L, std::lround((o.next.jd - jd) * 1440.0));
+        std::snprintf(b, sizeof(b), "GRS %s %ldh%02ldm", GrsStageShort(o.next.stage), m / 60, m % 60);
+        sigma = o.nextSigmaMin;
     } else {
-        std::snprintf(b, sizeof(b), "GRS CM none seen 24h");
+        std::snprintf(b, sizeof(b), "GRS none seen %.0fd", kGrsLookDays);
     }
     std::string s = b;
-    if (o.sigmaMin > 0.0 && (o.nearNow || o.seen)) {
-        char e[24]; std::snprintf(e, sizeof(e), " \xC2\xB1%ldm", (std::max)(1L, std::lround(o.sigmaMin)));
+    if (sigma > 0.0) {
+        char e[24]; std::snprintf(e, sizeof(e), " \xC2\xB1%ldm", (std::max)(1L, std::lround(sigma)));
         s += e;
     }
     if (o.stale) s += " old fix";

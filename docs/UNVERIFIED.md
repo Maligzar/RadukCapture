@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-95 constants across 65 checklist items.
+96 constants across 66 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -427,3 +427,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 |---|---|---|---|
 | `bool BleConnect(const BleSeen& dev, int& id, std::string& why) override {` |  | `src/core/EAFFocuser.cpp` | pairing asked for only when the EAF does not |
 | `enum class EafLinkKind { None, Usb, Bluetooth };` |  | `src/core/EafLink.h` | written from the SDK header alone; no EAF has yet |
+
+## Item 187: The Red Spot comes into view and leaves when the screen says
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `inline double GrsStageOffsetMin(GrsStage s) {` |  | `src/sky/JupiterPlan.h` | the spot seen coming onto and leaving the disc at these times |

@@ -5,7 +5,7 @@ Three kinds of night, the same way (the owner, 2026-11-21):
 
   A sky run (the folder holds the app's results.json):
     python tools/sky_handoff.py <data root>/field-results/<night> [options]
-  A normal imaging night, or one with Dash's Playwright suite run (--dash):
+  A normal imaging night, or one with Browser mode's Playwright suite run (--dash):
     python tools/sky_handoff.py <data root>/field-results/<night> --night <YYYYMMDD>
         --captures <capture folder> [--dash tests/web/results/dash-results.json] [options]
 
@@ -18,7 +18,7 @@ Three kinds of night, the same way (the owner, 2026-11-21):
 What it does, in order:
   1. Builds the bundle beside results.json (tools/sky_bundle.py).
   2. Refuses to go further for an emulator sky run: only the sky settles a
-     checklist item. An imaging or Dash night marks no checklist item at
+     checklist item. An imaging or Browser mode night marks no checklist item at
      all; Claude reads its evidence and says what it shows.
   3. In a separate git worktree (your own checkout and its local edits are
      never touched), makes the branch field/<night> from origin/master,
@@ -147,7 +147,7 @@ def handoff(night_dir, repo, log=None, logs=None, rig=None, use_claude=True, dry
         msg = f"Sky run {night}: the bundle, and the checklist marked from it"
     else:
         say("[HANDOFF] checklist: not marked (only a sky run's results mark it)")
-        msg = ({"dash-test": "Dash test night", "report": "Problem report"}.get(kind, "Imaging night") +
+        msg = ({"dash-test": "Browser mode test night", "report": "Problem report"}.get(kind, "Imaging night") +
                f" {stamp or night}: the bundle")
     git(work, "add", "-A")
 

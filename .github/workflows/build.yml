@@ -160,6 +160,13 @@ jobs:
           python tools/control_style_check.py --self-test
           python tools/control_style_check.py
 
+      # Architecture stage 0, A0.4: a layer includes only the layers below
+      # it (docs/ARCHITECTURE-PLAN.md 4.1), a ratchet on docs/layer_baseline.txt.
+      - name: Layer check
+        run: |
+          python tools/layer_check.py --self-test
+          python tools/layer_check.py
+
       # Phase 181: tooltips come from the Help's "Every control, in one
       # line"; the header is current and every registered key has a tip.
       - name: Tooltips from the Help

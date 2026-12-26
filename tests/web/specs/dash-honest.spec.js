@@ -1,5 +1,5 @@
-// Phase 166.3: Dash shows only what the app knows (the owner's rule,
-// 2026-11-21: the app is the instrument, Dash a remote). Dash once carried
+// Phase 166.3: Browser mode shows only what the app knows (the owner's rule,
+// 2026-11-21: the app is the instrument, Browser mode a remote). Browser mode once carried
 // fixed lists made up in the page (an ISS pass "tonight", "no active TFRs",
 // a nearby airfield's strobes), status lights for sources nothing asked,
 // and a wind score with deductions written for one telescope. None of that
@@ -7,7 +7,7 @@
 const { test, expect } = require('@playwright/test');
 const { dashUrl, blockInternet } = require('./dash');
 
-test.describe('Dash: nothing made up in the page', () => {
+test.describe('Browser mode: nothing made up in the page', () => {
   test('no invented panels, status lights or one-telescope wording', async ({ page }) => {
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
@@ -22,7 +22,7 @@ test.describe('Dash: nothing made up in the page', () => {
     expect(errors, 'script errors').toEqual([]);
   });
 
-  // Roadmap C.0: Dash opens with no console errors, and the made-up parts
+  // Roadmap C.0: Browser mode opens with no console errors, and the made-up parts
   // it took out stay out (the 10-day forecast, the sky map, the deep-sky
   // list, the Bortle panel, the four frame-bar buttons the app refused).
   test('opens with no console errors and none of the removed parts', async ({ page }) => {

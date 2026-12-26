@@ -10,9 +10,9 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | Partly sky-proven | 3 |
 | Failed on the sky | 4 |
 | Rig-tested | 1 |
-| Emulator-tested | 70 |
+| Emulator-tested | 71 |
 | Written, untested | 29 |
-| Planned | 12 |
+| Planned | 11 |
 
 **NEW** means changed since the last sky night's build (3.3.197).
 
@@ -28,6 +28,7 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
 | 220 | One checklist before REC (roadmap row 13 of the platform review) | Emulator-tested | NEW | gated 1 |
 | 216 | The Moon map as the reference: where a frame is, its angle, a place held | Emulator-tested | NEW | gated 1 |
+| 215 | Jupiter turning on the object panel, from the owner's own images, and the Red Spot's next event always on screen | Emulator-tested | NEW | gated 1 |
 | 211 | PLANET LOCK holds the Moon, at the Moon's own rate | Emulator-tested | NEW | gated 2 |
 | 209 | POINT SOLVE: the live frame, and an answer you can see | Emulator-tested | NEW | gated 2 |
 | 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
@@ -125,7 +126,6 @@ What has been proven under a real sky, what only in the emulator, and what is wr
 | 135 | Recording that survives the disk and the process | Written, untested |  | written 5 |
 | 134 | Panels that dock together | Written, untested |  | written 7 |
 | 133 | Field proof for the 2026-11-07 night | Written, untested |  | written 4 |
-| 215 | Jupiter turning on the object panel, from the owner's own images, and the Red Spot's next event always on screen | Planned |  | - |
 | 164 | Does the night choose the exposure? | Planned |  | - |
 | 160 | Player One cameras | Planned |  | - |
 | 158 | Focus through the night | Planned |  | - |

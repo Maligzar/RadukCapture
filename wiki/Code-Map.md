@@ -149,7 +149,7 @@ See [Tracking and Guiding](Tracking-and-Guiding), [Autofocus](Autofocus).
 | [`core/LightLadder.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/LightLadder.h) | 107 | Phase 112. The one path auto-exposure takes along exposure and gain, with gain in dB |
 | [`core/ExposureScale.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/ExposureScale.h) | 111 | Phase 98. The exposure slider's log mapping |
 | [`core/CameraEntry.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/CameraEntry.h) | 57 | Phase 112. What a typed camera value means, and how it clamps |
-| [`core/DashboardLaunch.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/DashboardLaunch.h) | 98 | `[DASH]`. Opens the dashboard with the token in the URL fragment |
+| [`core/DashboardLaunch.h`](https://github.com/RadukIRL/RadukCapture/blob/master/src/core/DashboardLaunch.h) | 98 | `[BRWSR]`. Opens the dashboard with the token in the URL fragment |
 
 See [Advisors](Advisors), [AI Assistant](AI-Assistant).
 
