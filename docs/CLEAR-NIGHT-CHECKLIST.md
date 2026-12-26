@@ -3104,3 +3104,19 @@ the bench already showed, so the night only has to confirm it. The plan is
     line appears, note its length and whether it says flushing: that is
     the hand control's own limit, and it goes in docs/HARDWARE-LIMITS.md.
 
+186. **Tonight's tracking limits, measured, with the controller's place
+    recorded** (phase 228.0, added 2026-12-25; on the bench by
+    `track_limits`, not yet against the sky). Before the night, set
+    `HeaterControllerOn=tube` or `=tripod` under `[Rig]` in rig.ini, to say
+    where the dew heater controller is mounted. The startup log should
+    say `[LIMITS] heater controller on the tube's front` (or on the tripod).
+    Lock on a planet for at least 30 minutes. Each altitude let-go logs
+    `[LIMITS] altitude stick-slip N: let go ..."`. When guiding stops, the summary
+    gives the locked hours, the let-go count, the rate per hour, the median
+    and worst size, the creep in arcsec a minute on each axis and the
+    worst azimuth lag at calibration, in seconds. Pass: the summary appears, names the mounting, and its
+    count matches the let-go lines above it. Check one let-go by eye in the
+    preview: the size logged should be close to the jump seen (0.203
+    arcsec a pixel). On a later night, move the controller to the other
+    place and compare the two summaries. That comparison goes in
+    docs/HARDWARE-LIMITS.md.

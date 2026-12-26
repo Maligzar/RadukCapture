@@ -962,6 +962,7 @@ void CentroidTracker::_RunCalibration(IMount* mount) {
     cal.altDeg = (float)alt1;
     cal.altLagSec = altLag;   // 2026-12-06, second look: move-and-wait if non-zero
     cal.azLagSec  = azLag;    // phase 219.1: said on screen (AzLagWarning.h)
+    { std::lock_guard<std::mutex> lk(m_limMx); m_limits.AddAzLag(azLag); }   // phase 228.0
     {
         std::lock_guard<std::mutex> lk(m_mutex);
         cal.frameW = m_frameW; cal.frameH = m_frameH;          // finding 11
@@ -1440,6 +1441,7 @@ void CentroidTracker::Run() {
         if (!g.valid) continue;
         float aAz  = g.eastMs  * GUIDE_OFFSET_AS / 1000.0f;   // axis arcsec to centre
         float aAlt = g.northMs * GUIDE_OFFSET_AS / 1000.0f;
+        const float aAzRaw = aAz, aAltRaw = aAlt;   // phase 228.0: before the dead band
         if (errAs <= deadband) { aAz = 0.0f; aAlt = 0.0f; }
         // Phase 175.3: near the zenith the azimuth an image error needs
         // grows without bound; the model's rates carry the mount through and
@@ -1555,6 +1557,14 @@ void CentroidTracker::Run() {
             corr[0] = GuideAxisStep(aAz,  base[0], dtc, gp, sa);
             corr[1] = GuideAxisStep(aAlt, base[1], dtc, gpAlt, sb);
             m_integAs[0] = sa.integ; m_integAs[1] = sb.integ;
+            // Phase 228.0 (TrackLimits.h): tonight's limits, while LOCKED.
+            if (stage == AcquisitionStage::Locked && !zenith) {
+                const double tS = std::chrono::duration<double>(tNow.time_since_epoch()).count();
+                std::lock_guard<std::mutex> ll(m_limMx);
+                if (m_limits.Feed(tS, aAltRaw, aAzRaw, sa.integ, sb.integ))
+                    CoreLog("%s\n", tracklimits::SlipLine(m_limits.LastSlip(), m_limits.Slips(),
+                                                          RigConfig::Get().heaterControllerOn).c_str());
+            }
             for (int ax = 0; ax < 2; ++ax) {
                 const GuideAxisState& a = axSt[ax];
                 if (a.swingCaught && !caughtBefore[ax])
@@ -1597,6 +1607,9 @@ void CentroidTracker::Run() {
         }
     }
 
+    // Phase 228.0: tonight's limits so far, each time guiding stops.
+    if (LimitsLockedHours() > 0.0)
+        for (const auto& line : LimitsSummary()) CoreLog("%s\n", line.c_str());
     CoreLog("[CentroidTracker] Correction thread stopped\n");
 }
 

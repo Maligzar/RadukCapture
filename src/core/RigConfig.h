@@ -800,6 +800,14 @@ struct RigConfig {
     //   GrsOwnMeaFolder=D:\WinJUPOS\Measurements
     std::string grsOwnMeaFolder;
 
+    // Phase 228.0: where the dew-heater controller is mounted tonight,
+    // "tube" (on the tube's front, which moves the balance forward) or
+    // "tripod". Named in each night's [LIMITS] lines (core/TrackLimits.h)
+    // so the altitude stick-slip of nights with each can be compared.
+    // Empty: not said.
+    //   HeaterControllerOn=tube
+    std::string heaterControllerOn;
+
     // Singleton — loads rig.ini on first access
     static RigConfig& Get() {
         static RigConfig cfg = LoadFromDisk();
@@ -936,6 +944,7 @@ struct RigConfig {
         wf("GrsLonSys2", grsLonSys2);
         ws("GrsEpoch", grsEpoch);
         ws("GrsOwnMeaFolder", grsOwnMeaFolder);
+        ws("HeaterControllerOn", heaterControllerOn);   // phase 228.0
         wf("GrsDriftDegPerMonth", grsDriftDegPerMonth);
         wf("NeoMagLimit", neoMagLimit);
         wf("ApertureMm", apertureMm);
@@ -1238,6 +1247,7 @@ private:
         cfg.grsLonSys2            = rf("GrsLonSys2", cfg.grsLonSys2);
         cfg.grsEpoch              = rs("GrsEpoch", cfg.grsEpoch);
         cfg.grsOwnMeaFolder       = rs("GrsOwnMeaFolder", cfg.grsOwnMeaFolder);
+        cfg.heaterControllerOn    = rs("HeaterControllerOn", cfg.heaterControllerOn);   // phase 228.0
         cfg.grsDriftDegPerMonth   = rf("GrsDriftDegPerMonth", cfg.grsDriftDegPerMonth);
         cfg.neoMagLimit           = (float)rf("NeoMagLimit", cfg.neoMagLimit);
         cfg.apertureMm            = (float)rf("ApertureMm", cfg.apertureMm);
