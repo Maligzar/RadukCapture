@@ -152,6 +152,20 @@ int main() {
         s.focuserBatteryWatch.emplace();
         Check(!s.boxCentre.get().valid && s.relockGoToStart.get().load() == 0.0 && s.focuserBatteryLogged.get() == -1,
               "4. A1.1c's members built after them");
+        s.startInRCControl.emplace(false);
+        s.mountIsSimulated.emplace(false);
+        s.mount.emplace(&s.core.get().mountProxy);
+        s.cordWrap.emplace();
+        s.homeKeeper.emplace();
+        s.homeMoves.emplace();
+        s.pointDrift.emplace();
+        s.homeAfterSample.emplace();
+        s.homeMx.emplace();
+        s.homeFeed.emplace();
+        s.homeHooks.emplace();
+        s.homeCtl.emplace(s.homeHooks.get());
+        Check(s.mount.get() == &s.core.get().mountProxy && s.homeFeed.get().seq == 0 && !s.homeAfterSample.get(),
+              "4. A1.1d's members built after them");
         owner.reset();
         Check(true, "4. and destroyed");
     }
@@ -172,7 +186,10 @@ int main() {
                                 "boxCentre", "followEdge", "followHandoff", "followMode", "relock",
                                 "relockGoToStart", "relockGoToArrive", "roiStartX", "roiStartY",
                                 "focuserRecovery", "focuserLost", "focuserBatteryAt", "focuserBatteryLogAt",
-                                "focuserBatteryLogged", "focuserBatteryWatch" };
+                                "focuserBatteryLogged", "focuserBatteryWatch",
+                                "startInRCControl", "mountIsSimulated", "mount", "cordWrap", "homeKeeper",
+                                "homeMoves", "pointDrift", "homeAfterSample", "homeMx", "homeFeed", "homeHooks",
+                                "homeCtl" };
         size_t mPos = run, hPos = 0;
         bool inOrder = true;
         std::string where;

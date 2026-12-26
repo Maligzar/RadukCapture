@@ -20,7 +20,8 @@
 //
 // The move is staged. A1.1a (this file's first version) holds the locals
 // RunApp declares before AppCore; A1.1b, AppCore to the Moon anchor;
-// A1.1c, the camera's format to the focuser's battery watch. The rest follow in RunApp's order;
+// A1.1c, the camera's format to the focuser's battery watch; A1.1d, the
+// mount's state to HOME's controller. The rest follow in RunApp's order;
 // lambdas, references and function statics stay in RunApp, since a
 // lambda's type has no name and a reference or static has no lifetime
 // for the shell to keep.
@@ -38,13 +39,18 @@
 #include <thread>
 
 #include "app/AppCore.h"
+#include "app/HomeController.h"
 #include "app/MoonAnchor.h"
 #include "app/MoonMapController.h"
 #include "app/NightPlanController.h"
 
 #include "core/BuildFreshness.h"
+#include "core/CordWrap.h"
 #include "core/EafLink.h"
 #include "core/FocuserTrust.h"
+#include "core/IMount.h"
+#include "core/MountHome.h"
+#include "core/PointingDrift.h"
 #include "core/RelockPolicy.h"
 #include "core/RoiFollower.h"
 #include "core/SessionLog.h"
@@ -85,6 +91,15 @@ struct MoonFp {
 // 2026-12-12: where the target sits inside a box waiting to be applied
 // (frame pixels). Was an unnamed struct in RunApp.
 struct BoxCentre { bool valid = false; float x = 0.f, y = 0.f; };
+
+// The mount poll thread's latest readings: motor counts and the hand
+// control's alt/az.
+struct HomeFeed {
+    std::mutex mx;
+    unsigned seq = 0;
+    bool eOk = false, zOk = false;
+    double eAz = 0, eAlt = 0, zAlt = 0, zAz = 0;
+};
 
 struct AppShell {
     template <class T> using Slot = core::Slot<T>;
@@ -139,6 +154,24 @@ struct AppShell {
     Slot<double>                       focuserBatteryLogAt;
     Slot<int>                          focuserBatteryLogged;
     Slot<core::EafBatteryWatch>        focuserBatteryWatch;
+
+    // ── A1.1d: the mount's state and HOME's controller, in order ──
+    // Stops before RunApp's HomeRunner: its destructor joins a thread that
+    // calls lambdas still local to RunApp, so it must die before them, and
+    // moves only once they do. A joiner never comes here ahead of what its
+    // thread uses.
+    Slot<bool>                         startInRCControl;
+    Slot<bool>                         mountIsSimulated;
+    Slot<core::IMount*>                mount;
+    Slot<core::CordWrapTracker>        cordWrap;
+    Slot<core::HomeKeeper>             homeKeeper;
+    Slot<core::MoveLog>                homeMoves;
+    Slot<core::PointingDrift>          pointDrift;
+    Slot<std::function<void(double)>>  homeAfterSample;
+    Slot<std::mutex>                   homeMx;
+    Slot<HomeFeed>                     homeFeed;
+    Slot<app::HomeHooks>               homeHooks;
+    Slot<app::HomeController>          homeCtl;
 };
 
 }  // namespace raduk
