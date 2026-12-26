@@ -1050,6 +1050,13 @@ static void ApplyProfile(const TargetProfile& p,
     if (hooks.syncUi) hooks.syncUi(p);
 }
 
+// Architecture A1.2 (backlog 1.11): feature blocks moved out of RunApp,
+// each a WireX(AppShell&) called where the block stood. Included here,
+// after Log and the file statics they use, so they compile in this
+// translation unit (src/wiring/WireWebSocket.h says why).
+#include "wiring/WireWebSocket.h"
+#include "wiring/WirePreviewStreamer.h"
+
 // ── Application core ───────────────────────────────────────────
 static int RunApp(bool useEmulator) {
     // Architecture A1.1 (AppShell.h): RunApp's locals become the shell's
@@ -2059,50 +2066,8 @@ static int RunApp(bool useEmulator) {
     std::vector<SessionEvent>& pendingEvents = shell.pendingEvents.emplace(); // accumulates between broadcasts
     std::mutex& eventsMutex = shell.eventsMutex.emplace();
 
-    // Phase 57 (review S1): loopback-only by default. Set RADUK_WS_LAN=1 to
-    // expose it on the LAN for the APEX dashboard machine (trusted WiFi only).
-    //
-    // P5.6: and a token either way. Loopback did not keep out a hostile
-    // web page in the observer's own browser -- browsers let any page open
-    // a WebSocket to localhost. The token lives in rig.ini (untracked) and
-    // is NEVER logged: this log feeds the AI assistant's corpus. Only its
-    // location is.
-    {
-        auto& rc = RigConfig::Get();
-        if (rc.wsToken.empty()) {
-            rc.wsToken = GenerateWsToken();
-            if (!rc.wsToken.empty()) {
-                rc.SaveWsToken();
-                Log("[INIT] WebSocket: generated a new access token (rig.ini, [Rig] WsToken)\n");
-            }
-        }
-        if (raduk::net::ws::TokenLooksStrong(rc.wsToken)) {
-            wsServer.SetRequiredToken(rc.wsToken);
-        } else {
-            // Not replaced: overwriting a value somebody typed would hide
-            // the mistake. Refusing everyone makes it visible instead.
-            Log("[INIT] WebSocket: WsToken in rig.ini is not at least %zu hex characters - "
-                "refusing ALL dashboard connections. Delete the line to have a new one generated.\n",
-                raduk::net::ws::kMinTokenHex);
-        }
-    }
-    {
-        char wsEnv[8] = {};
-        const auto& rc = RigConfig::Get();
-        bool wsLan = (GetEnvironmentVariableA("RADUK_WS_LAN", wsEnv, 8) > 0
-                      && wsEnv[0] == '1') || rc.wsLan;
-        // WsLanOpen means nothing while the server only listens on this PC.
-        const bool lanOpen = wsLan && rc.wsLanOpen;
-        wsServer.SetLanOpen(lanOpen);
-        // Phase 125: a scenario must never take the port from a copy the
-        // owner has open, and nothing remote belongs in a test.
-        if (g_scenario) Log("[INIT] WebSocket server off: scenario run\n");
-        else wsServer.Start(8765, wsLan);
-        Log("[INIT] WebSocket server on %s:8765%s%s\n",
-            wsLan ? "0.0.0.0" : "127.0.0.1",
-            wsLan ? " (home network: WsLan / RADUK_WS_LAN)" : "",
-            lanOpen ? " - private-network clients need no token (WsLanOpen)" : "");
-    }
+    // Phase 57 / P5.6: loopback by default, and a token either way.
+    WireWebSocketServer(shell);   // A1.2a, wiring/WireWebSocket.h
 
     // Phase 165.2: the weather. rig.ini WeatherSource= picks RadukCapture's
     // own fetch (core/SkyWeatherClient.h), Leoben (LeobenUrl / LeobenToken),
@@ -2225,9 +2190,7 @@ static int RunApp(bool useEmulator) {
     // second, and only while a client has asked for it.
     raduk::net::PreviewStreamer& previewStreamer = shell.previewStreamer.emplace();
     raduk::StopHere<raduk::net::PreviewStreamer> previewStreamerStop{previewStreamer};   // before wsServer's
-    previewStreamer.Start([&wsServer](const std::vector<uint8_t>& jpeg) {
-        wsServer.BroadcastPreview(jpeg);
-    });
+    WirePreviewStreamer(shell);   // A1.2b, wiring/WirePreviewStreamer.h
     constexpr auto kPreviewInterval = std::chrono::milliseconds(500);
     auto lastPreview = std::chrono::steady_clock::now();
 
