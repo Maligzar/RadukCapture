@@ -1821,10 +1821,12 @@ evidence ahead of new features:
    comes from JUPOS's measurement archive, kept on this PC, fitted and
    backtested for a ±; `J` and the assistant list the Red Spot, the moons
    and the mutual events as one timeline; the object panel and the main
-   view's `GRS CM` line read the same transit. The rest is planned, not
-   built: 215.0 (the Red Spot's
-   events and the always-on line, reusing 137 and 144, no images needed),
-   215.1 (the spot measured from his stacks), then the globe: 215.2 one
+   view's `GRS CM` line read the same transit. **215.0 finished
+   2026-12-26**: each pass's five moments (into view, well placed,
+   meridian, past its best, out of view), the next one the site sees on
+   the main view's `GRS` line and under the panel's RED SPOT row, three
+   days' look-ahead; clear-night item 187. The rest is planned, not
+   built: 215.1 (the spot measured from his stacks), then the globe: 215.2 one
    stack, 215.3 the map from a window of nights (checked against WinJUPOS),
    215.4 lighting and speeds. The globe's layout waits for #442 (facts) to
    merge; its cost follows #438's `DeckBudget`. Season-bound: opposition

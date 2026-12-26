@@ -14674,6 +14674,8 @@ static int RunApp(bool useEmulator) {
         // is next on the meridian: the same NextGrs the object panel's RED
         // SPOT row reads (TargetProfileRows), every 10 s so the countdown
         // keeps to the minute. Amber when the longitude is over 60 days old.
+        // Phase 215.0: GrsDockLine now names the next moment of a pass the
+        // site sees (into view, well placed, CM, past best, out of view).
         {
             static auto grsDockAt = std::chrono::steady_clock::time_point{};
             if (std::chrono::steady_clock::now() - grsDockAt > std::chrono::seconds(10)) {
