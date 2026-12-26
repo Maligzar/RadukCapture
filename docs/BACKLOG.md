@@ -208,7 +208,7 @@ helps 3.5 rather than competing with it (architecture plan, section 8).
 | 1.6 | FD-6 | Every cache's age shown; offline proven | 151.1 | P0 | — | — | bench, emu | S |
 | 1.7 | NE-10 | Element sets current through OMM: the live check | 136's owed live CelesTrak fetch | P0 | — | — | rig | — |
 | 1.8 | A0.1 to A0.3 | The capture engine's contract written and gated | Architecture stage 0 | P0 | — | — | bench | S each |
-| 1.9 | A0.4 | The layer check as a CI ratchet | Architecture stage 0 | P1 | AD-7 | — | bench | S |
+| 1.9 | A0.4 | The layer check as a CI ratchet *(built 2026-12-25 as 229.0; AD-7 decided 2026-12-26)* | Architecture stage 0 | P1 | AD-7 | — | bench | S |
 | 1.10 | A1.1 | `AppShell`: `RunApp`'s locals as members, same order | Architecture stage 1 | P0 for phase 2 | AD-1 | — | bench, emu | M |
 | 1.11 | A1.2 onward | The first feature blocks out of `RunApp`: share view, WebSocket wiring, preview streamer, object panel | Architecture stage 1 | P0 for phase 2 | 1.10 | — | emu | S each |
 | 1.12 | OS-4 | The panel's tabs and the other windows under the layout contract | 207.1 | P1 | — | — | emu | M |
@@ -602,7 +602,7 @@ hardware's own limits.
 
 ## 11. What waits on the open architecture decisions
 
-The architecture plan's eight decisions (its section 9) are unanswered. This
+The architecture plan's eight decisions are in its section 9; AD-7 was answered 2026-12-26 (a CI ratchet), and the rest are unanswered. This
 backlog does not pick for them. Each item that depends on one is marked
 above; nothing in phase 0 waits on any of them, and nothing in phase 1 above
 rank 1.10 does.
@@ -615,7 +615,7 @@ rank 1.10 does.
 | AD-4 | Where the audience wall renders | 2.3 |
 | AD-5 | When `ModeHost` lands | 4.1 |
 | AD-6 | The QR encoder for the guest link | 2.9 |
-| AD-7 | The layer check as a ratchet or advisory | 1.9 |
+| AD-7 | The layer check as a ratchet or advisory | None: answered 2026-12-26 (a), and 1.9 is built |
 | AD-8 | The existing architecture file kept beside the plan | None in this backlog (a documentation choice; A0.1 follows it) |
 
 **AD-1 is the one that matters most for the order.** Phase 2 cannot start
