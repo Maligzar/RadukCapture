@@ -3638,9 +3638,9 @@ aircraft near your site itself, straight from the capture PC and never
 through Elminster, so that a plane crossing the field can be known for a
 flight. Built so far: the data and its indicator (204.0), the aircraft on
 the sky map (213.0), and each aircraft's path through your sky over the
-next 30 seconds, with how close it passes the scope (204.1). Labelling one
-in the frame, tagging recordings and warning before a crossing are the
-later stages
+next 30 seconds, with how close it passes the scope (204.1), and a line on
+the preview naming one in or near the camera's field (204.2). Tagging
+recordings and warning before a crossing are the later stages
 ([`docs/Phase204-Plan-Flights-Overhead.md`](docs/Phase204-Plan-Flights-Overhead.md)).
 
 **The indicator.** The status strip across the top of the main view has a
@@ -3671,6 +3671,25 @@ altimeter reads when set to it. The prediction is only as good as the
 feed: from the internet a fix can be 10 seconds old, about 0.6 deg out for
 a plane 10 km away, so it can say "near the field" but not "in the field".
 A local receiver's fresher fixes would do better. Clear-night item 188.
+
+**On the preview (204.2, not yet tried on the rig).** When an aircraft is
+in the camera's field, or will cross it or pass within one field of it in
+the next 30 seconds, the information band beside the image names it:
+
+| Shows | Means |
+|---|---|
+| `AAL1234 B738 31,000 ft, 12 km - in the field` in amber | Its predicted position is inside the frame now. |
+| `AAL1234 B738 31,000 ft, 12 km - crosses in 8 s` in amber | Its path goes through the frame in 8 seconds. |
+| `N123AB 4,500 ft, 3 km - passes 0.6 deg off in 14 s` | It comes within one field of the frame but misses it. |
+
+The first of them is shown: one in the frame before one about to cross,
+then the soonest. The field's size comes from `PlateScaleArcsecPx` and the
+frame's size in pixels; where the scope points comes from the mount. The
+line sits in the band, never over the image, so it never covers the
+planet. It needs the feed, the site, the mount's position and a plate
+scale; without any of them there is no line. The log notes
+`[FLIGHTS] near the field: ...` when one first comes near. Clear-night item
+189.
 
 **Where the data comes from.** Not the FAA: aircraft broadcast their own
 position (ADS-B), and volunteer receivers pool what they hear. Leoben

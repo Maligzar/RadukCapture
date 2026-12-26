@@ -3146,3 +3146,16 @@ the bench already showed, so the night only has to confirm it. The plan is
     (sight along the tube, or watch the finder). Pass: within about 5 s of
     the hover's time from the internet feed. Note the flight, the seconds
     off, and the hover's "deg/s" figure. Send the log.
+
+189. **A plane in the camera's field is named beside the preview**
+    (phase 204.2, added 2026-12-26; on the bench by `flight_watch`, not
+    yet against a real plane). Run item 137 first, and have
+    `PlateScaleArcsecPx` set in `rig.ini`. Outside, with the scope on any
+    target, wait for an aircraft whose path will cross near where the scope
+    points (item 188's amber ring on the sky map says when one is coming).
+    Pass: the information band beside the preview shows its flight, type,
+    height and distance with "crosses in N s" in amber before it arrives,
+    and "in the field" while it is predicted inside the frame. If a streak
+    crosses the live image, note the time against what the line said.
+    From the internet feed, expect it to be early or late by a few
+    seconds; note by how much. Send the log (`[FLIGHTS] near the field`).

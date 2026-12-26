@@ -14724,6 +14724,44 @@ static int RunApp(bool useEmulator) {
             skyMap.SetSats(sats);
             skyMap2.SetSats(sats);
         }
+        // Phase 204.2: an aircraft in the camera's field, or crossing it or
+        // passing within one field of it in the next 30 s, named on the
+        // preview's information band. Once a second whenever the feed is on,
+        // the mount reports where it points and the site is set; nothing
+        // here waits on the feed (net/FlightWatch.h).
+        {
+            static auto fieldAirAt = std::chrono::steady_clock::time_point{};
+            if (std::chrono::steady_clock::now() - fieldAirAt > std::chrono::seconds(1)) {
+                fieldAirAt = std::chrono::steady_clock::now();
+                const auto& rig = RigConfig::Get();
+                const double nowU = raduk::net::FlightClient::NowUnix();
+                const auto fsrc = raduk::net::ParseFlightSource(rig.flightSource);
+                const float fAlt = mposAlt.load(), fAz = mposAz.load();
+                std::string text;
+                bool crossing = false;
+                if (fsrc != raduk::net::FlightSource::Off && rig.SiteIsSet() && fAz >= 0.0f) {
+                    const auto fs = flights.Get();
+                    if (raduk::net::FlightFeedActive(fs, nowU) && !fs.aircraft.empty()) {
+                        const wx::SiteWeather fwx = weatherNow((int64_t)nowU);
+                        const double slp = fwx.fresh && fwx.pressureMslHpa ? *fwx.pressureMslHpa
+                                                                            : std::numeric_limits<double>::quiet_NaN();
+                        const raduk::net::FlightSite site{ rig.siteLatDeg, rig.siteLonDeg, rig.siteElevationM };
+                        const auto field = raduk::net::FieldFromOptics(fAlt, fAz, rig.plateScaleArcsecPx,
+                                                                       roiWidth, roiHeight);
+                        const auto passes = raduk::net::PassesNearField(fs.aircraft, nowU, site, slp, field);
+                        if (!passes.empty()) {
+                            text = raduk::net::FieldPassText(passes[0]);
+                            crossing = passes[0].inFieldNow || passes[0].crossesField;
+                        }
+                    }
+                }
+                // Logged when one first comes near, not every second.
+                static bool fieldAirWas = false;
+                if (!text.empty() && !fieldAirWas) Log("[FLIGHTS] near the field: %s\n", text.c_str());
+                fieldAirWas = !text.empty();
+                preview.SetAircraftText(raduk::core::ToWide(text).c_str(), crossing);
+            }
+        }
         // Phase 213.0: aircraft, launches and the Roadster on the maps, once
         // a second while either is open (nothing is asked while both are
         // shut). Aircraft come from phase 204's feed, straight from this PC.

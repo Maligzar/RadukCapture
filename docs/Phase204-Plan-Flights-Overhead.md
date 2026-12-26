@@ -48,7 +48,10 @@ Phase 213.0 (the Sky Map, 2026-12-21) built the look angles first, in `src/sky/A
 - Gated by a test against hand-worked cases: an aircraft at 35,000 ft directly overhead is at 90 deg; one 10 km north at 10,000 ft is at about 16.9 deg altitude, azimuth 0.
 - **Accuracy budget**, to be measured: a 10 s old fix dead-reckoned is good to about 100 m along track; at 10 km range that is about 0.6 deg, a few fields of view at the 8SE's plate scale. So 204.1 can say "near the field", and only a fresh fix (a receiver) can say "in the field".
 
-### 204.2 On the map and in the frame
+### 204.2 On the map and in the frame: BUILT 2026-12-26
+
+The map half came with the Sky Map (213.0: the plane, its flight and height, a 90 s trail, "Aircraft n" while the feed answers). 204.2 finished the frame half on 2026-12-26: `net/FlightWatch.h`'s `FieldFromOptics` (the field from `PlateScaleArcsecPx` and the frame in pixels, centre to corner) and `PassesNearField` (every aircraft in the field now, crossing it, or passing within one field of it in the next 30 s, in that order); the preview's information band names the first ("AAL1234 B738 31,000 ft, 12 km - crosses in 8 s"), amber when it is in the field or will cross it. One change from the plan below: the line sits in the band beside the image, not at the edge of the frame, because phase 207's layout contract keeps indicators off the image and the camera's rotation on the sky is not known without a solve. `tests/flight_watch.cpp` section 6. Not yet tried on the rig (clear-night item 189).
+
 
 - The sky map plots each aircraft above the horizon as a small plane symbol on its track, with its flight and altitude, refreshed with the feed; a tail of the last minute.
 - The preview labels an aircraft predicted inside the camera's field, or within one field of it: "AAL1234 B738 31,000 ft, 12 km". It never covers the planet; it sits at the edge the aircraft is crossing from.

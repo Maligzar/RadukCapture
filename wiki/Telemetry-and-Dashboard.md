@@ -292,8 +292,12 @@ next 30 s (`net/FlightWatch.h`, `tests/flight_watch.cpp`), with its pressure
 altitude corrected by the day's sea-level pressure when it sends no GPS
 height. One within 3 deg of where the scope points, now or on that path, is
 ringed amber, and its hover says when and how close it passes and how fast it
-crosses the sky. Clear-night item 188. The rest of the phase (a label in the
-frame, a tag on the recording and a warning before a crossing) is in
+crosses the sky. Clear-night item 188. Phase 204.2 names an aircraft in the
+camera's field, crossing it or passing within one field of it in the next
+30 s on the preview's information band ("AAL1234 B738 31,000 ft, 12 km -
+crosses in 8 s"), the field taken from `PlateScaleArcsecPx` and the frame.
+Clear-night item 189. The rest of the phase (a tag on the recording and a
+warning before a crossing) is in
 `docs/Phase204-Plan-Flights-Overhead.md`.
 
 ## The rig model (phase 205.0)
