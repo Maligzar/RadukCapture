@@ -2051,10 +2051,13 @@ static int RunApp(bool useEmulator) {
     Log("[INIT] Centroid tracker ready\n");
 
     // ── WebSocket telemetry server (M12) ───────────────────────
-    WebSocketServer wsServer;
-    APEXTelemetry   telemetry;
-    std::vector<SessionEvent> pendingEvents; // accumulates between broadcasts
-    std::mutex eventsMutex;
+    // The server's thread calls handlers that capture RunApp's locals, so
+    // it is stopped here at the latest, as before (raduk::StopHere).
+    WebSocketServer& wsServer = shell.wsServer.emplace();
+    raduk::StopHere<WebSocketServer> wsServerStop{wsServer};
+    APEXTelemetry& telemetry = shell.telemetry.emplace();
+    std::vector<SessionEvent>& pendingEvents = shell.pendingEvents.emplace(); // accumulates between broadcasts
+    std::mutex& eventsMutex = shell.eventsMutex.emplace();
 
     // Phase 57 (review S1): loopback-only by default. Set RADUK_WS_LAN=1 to
     // expose it on the LAN for the APEX dashboard machine (trusted WiFi only).
@@ -2106,16 +2109,18 @@ static int RunApp(bool useEmulator) {
     // both, or neither (core/SiteWeather.h). Each client has its own
     // thread; everything below reads one SiteWeather from weatherNow().
     namespace wx = raduk::core::sky;
-    bool wxModeKnown = true;
-    const wx::WeatherMode wxMode = wx::ParseWeatherSource(
-        RigConfig::Get().weatherSource, !RigConfig::Get().leobenUrl.empty(), &wxModeKnown);
+    bool& wxModeKnown = shell.wxModeKnown.emplace(true);
+    const wx::WeatherMode& wxMode = shell.wxMode.emplace(wx::ParseWeatherSource(
+        RigConfig::Get().weatherSource, !RigConfig::Get().leobenUrl.empty(), &wxModeKnown));
     Log("[WX] Weather source: %s%s\n", wx::WeatherModeText(wxMode),
         wxModeKnown ? "" : " (WeatherSource in rig.ini not understood; using the default)");
-    raduk::net::LeobenClient leoben;
+    raduk::net::LeobenClient& leoben = shell.leoben.emplace();
+    raduk::StopHere<raduk::net::LeobenClient> leobenStop{leoben};
     if (wx::ModeUsesLeoben(wxMode))
         leoben.Start(RigConfig::Get().leobenUrl, RigConfig::Get().leobenToken,
                      [](const std::string& s) { Log("%s\n", s.c_str()); });
-    wx::SkyWeatherClient skyWx;
+    wx::SkyWeatherClient& skyWx = shell.skyWx.emplace();
+    raduk::StopHere<wx::SkyWeatherClient> skyWxStop{skyWx};
     if (wx::ModeUsesInternal(wxMode)) {
         wx::SkyWeatherClient::Options o;
         o.siteSet   = RigConfig::Get().SiteIsSet();
@@ -2136,7 +2141,8 @@ static int RunApp(bool useEmulator) {
     // Phase 204.0: live aircraft near the site, straight from this PC
     // (the owner, 2026-12-19: "never from Elminster"). Red / green FLIGHTS
     // on the status strip; nothing else waits on it.
-    raduk::net::FlightClient flights;
+    raduk::net::FlightClient& flights = shell.flights.emplace();
+    raduk::StopHere<raduk::net::FlightClient> flightsStop{flights};
     {
         bool known = true;
         raduk::net::FlightClient::Options o;
@@ -2168,8 +2174,8 @@ static int RunApp(bool useEmulator) {
                                wx::ModeUsesInternal(wxMode) ? wxInternal(now) : wx::SiteWeather{},
                                wx::ModeUsesLeoben(wxMode) ? wxLeoben(now) : wx::SiteWeather{});
     };
-    bool wxAirLogged = false;
-    int64_t wxCmpNext = 0;   // "both": the next WXCMP line
+    bool& wxAirLogged = shell.wxAirLogged.emplace(false);
+    int64_t& wxCmpNext = shell.wxCmpNext.emplace(0);   // "both": the next WXCMP line
 
     // Phase 155.4: the validation log. Through the night it keeps what the
     // UNVERIFIED constants' clear-night items need (solves, sharpness,
@@ -2178,10 +2184,10 @@ static int RunApp(bool useEmulator) {
     // tools/validation_report.py. Fed from the render loop, the solve
     // callback and the autofocus thread, so behind a mutex.
     namespace val = raduk::core::validation;
-    std::mutex valMu;
-    val::Recorder valLog;
-    std::string valTarget;   // the render loop's target, for the autofocus thread
-    std::string valPath;
+    std::mutex& valMu = shell.valMu.emplace();
+    val::Recorder& valLog = shell.valLog.emplace();
+    std::string& valTarget = shell.valTarget.emplace();   // the render loop's target, for the autofocus thread
+    std::string& valPath = shell.valPath.emplace();
     {
         SYSTEMTIME lt; GetLocalTime(&lt);
         const std::string night = val::NightOf(lt.wYear, lt.wMonth, lt.wDay, lt.wHour);
@@ -2217,7 +2223,8 @@ static int RunApp(bool useEmulator) {
     // B3: the dashboard's preview picture. Decimated, encoded and sent on
     // its own thread; the render loop only copies the frame, twice a
     // second, and only while a client has asked for it.
-    raduk::net::PreviewStreamer previewStreamer;
+    raduk::net::PreviewStreamer& previewStreamer = shell.previewStreamer.emplace();
+    raduk::StopHere<raduk::net::PreviewStreamer> previewStreamerStop{previewStreamer};   // before wsServer's
     previewStreamer.Start([&wsServer](const std::vector<uint8_t>& jpeg) {
         wsServer.BroadcastPreview(jpeg);
     });
