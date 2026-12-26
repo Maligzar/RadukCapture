@@ -28,6 +28,11 @@
 // - crosses in 8 s"). The line sits in the view's information band, off
 // the image (phase 207's layout contract), so it never covers the planet.
 //
+// Phase 204.3 adds the looks a recording keeps: for each aircraft, the
+// closest it comes to the field's centre over the next moment (a little
+// more than the second between looks, so no moment falls between two),
+// handed to core/AircraftRun.h when it is within kAircraftRunNearDeg.
+//
 // Pure: no Windows. tests/flight_watch.cpp gates it.
 // ============================================================
 
@@ -38,6 +43,7 @@
 #include <vector>
 
 #include "FlightFeed.h"
+#include "../core/AircraftRun.h"
 #include "../sky/AircraftSky.h"
 
 namespace raduk::net {
@@ -163,6 +169,42 @@ inline std::string FieldPassText(const FieldPass& f) {
     else                       std::snprintf(b, sizeof(b), " - passes %.1f deg off in %d s", f.pass.minSepDeg, t);
     s += b;
     return s;
+}
+
+// ── Phase 204.3: what a recording keeps ─────────────────────
+
+// Each aircraft's closest approach to the field's centre between now and
+// windowSec on, when that is within nearDeg and above the horizon. Looks
+// taken about once a second with a window a little longer overlap, so a
+// crossing between two looks is still caught at its closest.
+inline std::vector<raduk::core::AircraftSighting> RunSightings(const std::vector<Aircraft>& aircraft, double nowUnix,
+                                                               const FlightSite& site, double seaLevelHpa,
+                                                               const ScopeField& field, double windowSec = 1.5,
+                                                               double nearDeg = raduk::core::kAircraftRunNearDeg) {
+    std::vector<raduk::core::AircraftSighting> out;
+    if (!field.valid || field.altDeg <= 0.0) return out;
+    for (const auto& a : aircraft) {
+        const auto path = AircraftSkyTrack(a, nowUnix, site, seaLevelHpa, windowSec, windowSec);
+        if (path.empty()) continue;
+        raduk::sky::AirApproach ap;
+        if (path.size() >= 2) ap = raduk::sky::ClosestApproach(path, field.altDeg, field.azDeg);
+        else {
+            ap.ok = true;
+            ap.sepNowDeg = ap.minSepDeg = raduk::sky::SkySepDeg(path[0].altDeg, path[0].azDeg, field.altDeg, field.azDeg);
+            ap.altAtMinDeg = path[0].altDeg; ap.rangeAtMinKm = path[0].rangeKm;
+        }
+        if (!ap.ok || ap.minSepDeg > nearDeg || ap.altAtMinDeg <= 0.0) continue;
+        raduk::core::AircraftSighting s;
+        s.hex = a.hex; s.label = a.Label(); s.type = a.type;
+        s.heightFt = PredictedHeightFt(a, PredictAircraft(a, nowUnix + ap.tMinSec), seaLevelHpa);
+        s.rangeKm = ap.rangeAtMinKm;
+        s.sepDeg = ap.minSepDeg;
+        s.atUnix = nowUnix + ap.tMinSec;
+        s.nowUnix = nowUnix;
+        s.inField = ap.minSepDeg <= field.radiusDeg;
+        out.push_back(std::move(s));
+    }
+    return out;
 }
 
 } // namespace raduk::net

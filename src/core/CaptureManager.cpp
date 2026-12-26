@@ -142,6 +142,7 @@ bool CaptureManager::StartRecording(int width, int height, int bitDepth) {
     if (m_obsSource) m_obsSource(m_obs);
     { std::lock_guard<std::mutex> lk(m_detailMu); m_detailBest.Begin(); }   // phase 185.1b
     { std::lock_guard<std::mutex> lk(m_seeingMu); m_seeingRun.Begin(); }   // phase 188.1b
+    { std::lock_guard<std::mutex> lk(m_aircraftMu); m_aircraftRun.Begin(); }   // phase 204.3
 
     m_writer = m_writerOverride ? m_writerOverride
              : (m_config.format == CaptureFormat::FITS) ? static_cast<ICaptureWriter*>(&m_fits)
@@ -394,6 +395,16 @@ void CaptureManager::FinishStop(bool normal, uint64_t pending0, double drainSecs
         }
     }
 
+    // Phase 204.3: the aircraft that came near where the scope pointed.
+    {
+        std::lock_guard<std::mutex> lk(m_aircraftMu);
+        m_obs.aircraft = m_aircraftRun.Text();
+        if (m_aircraftRun.Any() && m_logFn)
+            m_logFn(std::string("[FLIGHTS] this run: ") +
+                    (m_aircraftRun.Crossed() ? "an aircraft crossed the field: " : "aircraft near the field: ") +
+                    m_obs.aircraft);
+    }
+
     // Phase 188.1b: the run's seeing, the median of the figures worked
     // out while it recorded, into the record and one line in the log.
     {
@@ -643,6 +654,13 @@ bool CaptureManager::WriteObservationRecord(bool fileComplete) {
         DropReport dr;
         { std::lock_guard<std::mutex> lk(m_mutex); dr = m_lastDrops; }
         telemetry::Emit(telemetry::RunRow(m_obs, text, telemetry::SessionId()));
+        // Phase 204.3: run_tag aircraft, and golden_candidate when one
+        // crossed the field (core/AircraftRun.h).
+        {
+            std::lock_guard<std::mutex> lk(m_aircraftMu);
+            const long long nowMs = (long long)std::time(nullptr) * 1000;
+            for (auto& tag : AircraftRunTags(m_obs.file, m_aircraftRun, nowMs)) telemetry::Emit(std::move(tag));
+        }
         telemetry::Emit(telemetry::DropRow(m_obs.file, m_obs.camera, dr, telemetry::SessionId()));
         // Phase 196.1: every frame's sharpness, read from the sidecar on the
         // telemetry thread (the name after any WinJUPOS rename).

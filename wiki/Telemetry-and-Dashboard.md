@@ -296,8 +296,11 @@ crosses the sky. Clear-night item 188. Phase 204.2 names an aircraft in the
 camera's field, crossing it or passing within one field of it in the next
 30 s on the preview's information band ("AAL1234 B738 31,000 ft, 12 km -
 crosses in 8 s"), the field taken from `PlateScaleArcsecPx` and the frame.
-Clear-night item 189. The rest of the phase (a tag on the recording and a
-warning before a crossing) is in
+Clear-night item 189. Phase 204.3 writes every aircraft that came within
+2 deg of where the scope pointed during a run into its observation record
+(`aircraft`) and `run_tag` (`aircraft`, and `golden_candidate` when one
+crossed the field; `core/AircraftRun.h`, `tests/aircraft_run.cpp`).
+Clear-night item 190. The last stage (a warning before a crossing) is in
 `docs/Phase204-Plan-Flights-Overhead.md`.
 
 ## The rig model (phase 205.0)

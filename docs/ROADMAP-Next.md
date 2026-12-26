@@ -1798,8 +1798,10 @@ evidence ahead of new features:
    closest pass to the scope with its time and rate (clear-night item 188).
    **204.2 finished 2026-12-26**: the preview's information band names an
    aircraft in the camera's field, crossing it or within one field of it
-   (clear-night item 189). Next: 204.3 (the recording's tag, for the golden
-   archive) and 204.4 (a warning before a crossing).
+   (clear-night item 189). **204.3 finished 2026-12-26**: every aircraft
+   within 2 deg of the field during a run goes into its record and
+   `run_tag`, and a crossing tags it `golden_candidate` (clear-night item
+   190). Next: 204.4 (a warning before a crossing).
 
 6. **Phase 207: the view layout contract (the owner, 2026-12-19).** "be
    intent driven with the redesign. We have lots of other features that

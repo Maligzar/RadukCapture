@@ -24,6 +24,7 @@
 #include "ObservationRecord.h"
 #include "DetailMeter.h"
 #include "SeeingRun.h"   // phase 188.1b
+#include "AircraftRun.h" // phase 204.3
 #include "DropLedger.h"
 #include "CacheGuard.h"   // phase 210.0
 #include "Paths.h"
@@ -376,6 +377,20 @@ public:
         return m_detailBest;
     }
 
+    // Phase 204.3: an aircraft near where the scope points while this run
+    // records (main.cpp, about once a second, net/FlightWatch.h). The run
+    // keeps each one's closest approach and its time in the field; the stop
+    // writes them into the observation record and telemetry.db's run_tag.
+    // Any thread. Ignored when nothing is recording.
+    void NoteAircraft(const AircraftSighting& s) {
+        if (!m_status.recording.load()) return;
+        const long long frames = (long long)m_status.framesRecorded.load();
+        const double secs = ElapsedSec();
+        const double fps = secs > 0.5 && frames > 0 ? (double)frames / secs : 0.0;
+        std::lock_guard<std::mutex> lk(m_aircraftMu);
+        m_aircraftRun.Note(s, frames, fps);
+    }
+
     // ── Status ─────────────────────────────────────────────────
 
     bool IsRecording()      const { return m_status.recording.load(); }
@@ -457,6 +472,8 @@ private:
     ObservationRecord m_obs;         // this run's record, filled at start
     mutable std::mutex m_detailMu;   // phase 185.1b: guards m_detailBest only
     DetailRunBest   m_detailBest;    // this run's best Detail meter reading
+    mutable std::mutex m_aircraftMu; // phase 204.3: guards m_aircraftRun only
+    AircraftRunTally   m_aircraftRun;
     mutable std::mutex m_seeingMu;   // phase 188.1b: guards m_seeingRun only
     SeeingRun       m_seeingRun;     // this run's seeing figures
     std::string     m_lastObsPath;

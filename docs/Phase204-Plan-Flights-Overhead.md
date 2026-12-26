@@ -58,7 +58,10 @@ The map half came with the Sky Map (213.0: the plane, its flight and height, a 9
 - The `FLIGHTS` indicator is unchanged; the map says the same thing when the feed is down, so an empty map is never read as an empty sky.
 - After PR #414 (the map's East right) merges, so the two do not edit the map at once.
 
-### 204.3 Tagged in the recording
+### 204.3 Tagged in the recording: BUILT 2026-12-26
+
+`core/AircraftRun.h` keeps, while a run records, each aircraft that came within 2 deg of where the scope pointed (`kAircraftRunNearDeg`; a constant, not a rig.ini key yet): its closest approach, when, about which frame (from the frame count and the run's rate at each look), and its first and last moment inside the field. main.cpp looks once a second through `net/FlightWatch.h`'s `RunSightings` (each aircraft's closest over the next 1.5 s, so looks overlap and a crossing between two is caught at its closest) and hands them to `CaptureManager::NoteAircraft`. The stop writes the observation record's `aircraft` line, the `run_tag` `aircraft` row, and `golden_candidate` when one crossed the field. `tools/ser_record.py` treats `aircraft` alone as releasing; the candidate mark is what holds the SER. Gated by `tests/aircraft_run.cpp`, `tests/flight_watch.cpp` section 7 and `tests/observation_record.cpp`. Not yet tried on the rig (clear-night item 190).
+
 
 - Every aircraft that came within a set angle of the field during a run (default 2 deg) goes into the run's sidecar and its `telemetry.db` record: flight, type, closest approach and when, altitude, range.
 - A run where one crossed the field gets the `run_tag` `aircraft`, a candidate for the golden archive (phase 203.3, the owner's criterion: "a transition caught such as a satellight, airplane, NEO").

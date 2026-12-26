@@ -76,7 +76,9 @@ GAP_FACTOR = 1.5          # an interval over 1.5x the median is a gap (core/Drop
 STAMP_YEARS = (2000, 2100)
 # Tags that do not hold a SER back. Every other tag does, except golden once
 # its archive copy is verified (archived).
-RELEASING_TAGS = ("no_stack", "scanned", "not_golden", "archived")
+# "aircraft" (phase 204.3, set by the app) only records what came near the
+# field; a crossing also sets golden_candidate, which is what holds the SER.
+RELEASING_TAGS = ("no_stack", "scanned", "not_golden", "archived", "aircraft")
 STACK_EXT = (".tif", ".tiff", ".png", ".fit", ".fits", ".jpg", ".jpeg")
 SIDECAR_SKIP = ("_quality.txt", "_observation.txt")
 

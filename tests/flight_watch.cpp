@@ -16,6 +16,9 @@
 //    6. Phase 204.2, the camera's field: its size from the plate scale
 //       and the frame; which aircraft are in it, will cross it, or pass
 //       within one field of it, in that order; the preview's line.
+//    7. Phase 204.3, what a recording keeps: each aircraft within 2 deg
+//       of the field over the next moment, its closest, when, and
+//       whether inside the frame; caught between two looks.
 // ============================================================
 
 #include "net/FlightWatch.h"
@@ -195,13 +198,36 @@ static void TestField() {
           r.empty() ? "none" : r[0].label + " of " + std::to_string(r.size()));
 }
 
+static void TestRunSightings() {
+    printf("\n7. What a recording keeps (204.3)\n");
+    const std::vector<Aircraft> one{ Jet(kNow) };
+    // Overhead at kNow + 10.7 s, between two looks a second apart.
+    const std::vector<Aircraft> later{ Jet(kNow + 10.7) };
+    const ScopeField zen = FieldFromOptics(90.0, 0.0, 0.5, 1920, 1080);
+    auto s = RunSightings(later, kNow + 10.0, kSite, NAN, zen);
+    Check(s.size() == 1 && s[0].inField && s[0].sepDeg < 0.02 && std::fabs(s[0].atUnix - (kNow + 10.7)) < 0.05,
+          "a crossing 0.7 s after a look is caught at its closest, inside the frame",
+          s.empty() ? "none" : D(s[0].sepDeg) + " at +" + D(s[0].atUnix - kNow));
+    if (!s.empty())
+        Check(s[0].label == "TST123" && s[0].type == "B738" && std::fabs(s[0].heightFt - 35000.0) < 1e-6
+              && s[0].nowUnix == kNow + 10.0, "with its name, type, height and the look's time");
+    s = RunSightings(later, kNow + 8.0, kSite, NAN, zen);
+    Check(s.size() == 1 && !s[0].inField && s[0].sepDeg < 2.0, "2.7 s before: near, not yet in the frame",
+          s.empty() ? "none" : D(s[0].sepDeg));
+    s = RunSightings(later, kNow + 4.0, kSite, NAN, zen);
+    Check(s.empty(), "6.7 s before, over 2 deg away: not kept");
+    Check(RunSightings(one, kNow, kSite, NAN, FieldFromOptics(-3, 90, 0.5, 1920, 1080)).empty(),
+          "the scope below the horizon: nothing");
+}
+
 int main() {
-    printf("Flight watch (phases 204.1, 204.2)\n");
+    printf("Flight watch (phases 204.1 to 204.3)\n");
     TestPressure();
     TestSep();
     TestApproach();
     TestTrack();
     TestField();
+    TestRunSightings();
     printf("\n%s\n", g_fail ? "FAILED" : "All flight watch checks passed");
     return g_fail ? 1 : 0;
 }

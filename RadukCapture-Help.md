@@ -2959,6 +2959,7 @@ If the full-sensor RAW8 rate is above what the disk can write (this PC's disk me
   - Jupiter's central meridians at mid-run (`cm_sys1_deg` to `cm_sys3_deg`, `CMSYS1` to `CMSYS3`);
   - whether the PC clock was checked (`clock_confirmed`, `clock_offset_ms`, `CLOCKOK`, `CLOCKOFF`), from the check the app makes at start and every 30 minutes (a mutual event checks just before it too);
   - what was on the disc as the run started (`jupiter_disc`, `JUPDISC`).
+- **The aircraft it caught** (phase 204.3, any target, record and telemetry only): `aircraft`, each aircraft that came within 2 deg of where the scope pointed while it recorded, closest first, with when, about which frame, and how long it was in the field. See **Flights overhead**. Not yet tried on the rig.
 - **The run's seeing** (phase 188.1b, record only): the median of the seeing figures worked out while it recorded (`seeing_arcsec`), how many (`seeing_figures`), the mode (`seeing_mode`, `planet` or `dimm`), whether any was rough (`seeing_rough`, 1 or 0), and the last shake left out (`seeing_shake_hz`). A run too short for a figure has none of these lines. The log has a `[SEEING] run:` line at every stop. Not yet sky tested.
 - **AstroBin acquisition details.** `python tools/astrobin_csv.py <capture folder> --rig <rig.ini>` writes `<name>_astrobin.csv` beside each Light run's observation record: date and time (the run's start, local), frames, fps, exposure per frame, focal length, gain and Jupiter's three central meridians, in AstroBin's video-based columns. A Saturn run gets Saturn's System III meridian at mid-run in the third column (worked out by the script, good to about 0.2 degrees); its first two stay blank. A Saturn CSV written before this has none: run it again with `--force`. Paste it into the acquisition section of the image on AstroBin. For an image stacked from several runs, `--join image.csv` with those runs' records gives one row per run. Seeing and transparency are left for you to set on AstroBin. The time format AstroBin wants is not yet confirmed: if the time does not take, run it again with `--time-format HH-MM --force`.
 - **`detect_jupiter_<date>.txt`** in the capture folder lists each Jupiter Light run, with its start and length, for DeTeCt's impact-flash search. Run DeTeCt over the folder yourself. The log keeps the night's Jupiter minutes: empty hours count toward the impact statistics too.
@@ -3638,9 +3639,10 @@ aircraft near your site itself, straight from the capture PC and never
 through Elminster, so that a plane crossing the field can be known for a
 flight. Built so far: the data and its indicator (204.0), the aircraft on
 the sky map (213.0), and each aircraft's path through your sky over the
-next 30 seconds, with how close it passes the scope (204.1), and a line on
-the preview naming one in or near the camera's field (204.2). Tagging
-recordings and warning before a crossing are the later stages
+next 30 seconds, with how close it passes the scope (204.1), a line on the
+preview naming one in or near the camera's field (204.2), and the
+recording's record of every aircraft that came near (204.3). A warning
+before a crossing is the last stage
 ([`docs/Phase204-Plan-Flights-Overhead.md`](docs/Phase204-Plan-Flights-Overhead.md)).
 
 **The indicator.** The status strip across the top of the main view has a
@@ -3690,6 +3692,27 @@ planet. It needs the feed, the site, the mount's position and a plate
 scale; without any of them there is no line. The log notes
 `[FLIGHTS] near the field: ...` when one first comes near. Clear-night item
 189.
+
+**In the recording (204.3, not yet tried on the rig).** While a run records,
+RadukCapture looks once a second at where each aircraft will be over the
+next moment, and keeps every one that comes within 2 degrees of where the
+scope points: its closest approach, when, about which frame, and the
+stretch it spent inside the field. At the stop:
+
+- the observation record gets an `aircraft` line, closest first, for
+  example `aircraft = AAL1234 B738 0.05 deg at 04:12:35Z, about frame 520,
+  in the field 1.8 s (about frames 520 to 700), 31,000 ft, 12 km`;
+- `telemetry.db` gets the run tag `aircraft` with the same words;
+- if one crossed the field, the run is also tagged `golden_candidate`, so
+  the SER waits for your word (`--golden` or `--not-golden` in
+  `tools\ser_record.py`) before it can be listed as safe to delete. A plane
+  only near the field does not hold the file.
+
+The log has a `[FLIGHTS] this run:` line. The frame numbers are worked out
+from the run's frame rate, so they are "about" a frame: look a little
+either side for the streak. It needs the same things as the preview line,
+and the same caution: from the internet feed, a crossing can be off by a
+few seconds. Clear-night item 190.
 
 **Where the data comes from.** Not the FAA: aircraft broadcast their own
 position (ADS-B), and volunteer receivers pool what they hear. Leoben
