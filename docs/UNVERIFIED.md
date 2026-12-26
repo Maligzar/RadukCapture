@@ -6,7 +6,7 @@ Line numbers are left out on purpose, so an edit elsewhere in a file does not ma
 
 A tag is removed when its clear-night item has been run and the value confirmed or replaced, with the night noted in the checklist.
 
-96 constants across 66 checklist items.
+97 constants across 67 checklist items.
 
 ## Item 1: SHARP_CEIL = 1000
 
@@ -433,3 +433,9 @@ A tag is removed when its clear-night item has been run and the value confirmed 
 | Constant | Value | File | What verifies it |
 |---|---|---|---|
 | `inline double GrsStageOffsetMin(GrsStage s) {` |  | `src/sky/JupiterPlan.h` | the spot seen coming onto and leaving the disc at these times |
+
+## Item 188: A plane passing near the scope is ringed before it gets there
+
+| Constant | Value | File | What verifies it |
+|---|---|---|---|
+| `inline std::vector<raduk::sky::AirTrackPt> AircraftSkyTrack(const Aircraft& a, double nowUnix,` |  | `src/net/FlightWatch.h` | a predicted pass matched against a plane seen crossing near the scope |

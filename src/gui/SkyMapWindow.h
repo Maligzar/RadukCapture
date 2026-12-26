@@ -140,6 +140,9 @@ public:
         std::string hex, label, type;
         double altDeg = 0, azDeg = 0, altNext = 0, azNext = 0;
         double altFt = NAN, rangeKm = 0;
+        // Phase 204.1: where it will be over the next 30 s, one point a
+        // second (net/FlightWatch.h), for the pass near the scope.
+        std::vector<raduk::sky::AirTrackPt> path;
     };
     void SetAircraft(std::vector<PlaneMark> planes, bool feedOn, std::string credit) {
         const double t = (double)GetTickCount64() / 1000.0;
@@ -623,9 +626,11 @@ private:
         return f;
     }
 
-    // An aircraft within this of where the scope points is ringed amber:
-    // about the reach of a crossing over a planet's field in the time it
-    // takes to notice (phase 204.1 will warn of crossings properly).
+    // An aircraft within this of where the scope points, now or on its
+    // path over the next 30 s (phase 204.1), is ringed amber: about the
+    // reach of a crossing over a planet's field in the time it takes to
+    // notice, and wider than the internet feed's accuracy (about 0.6 deg
+    // at 10 km for a fix 10 s old, inferred).
     static constexpr double kPlaneNearScopeDeg = 3.0;
 
     void BuildOverScene(const raduk::sky::scene::Frame& f, raduk::sky::scene::Scene& sc) {
@@ -647,11 +652,6 @@ private:
         // Where the scope points, for an aircraft crossing near it.
         double mAlt = -90, mAz = 0;
         if (m_mountValid) RADecToAltAz(m_mountRA, m_mountDec, LST(), OBS_LAT, mAlt, mAz);
-        auto sepDeg = [](double a1, double z1, double a2, double z2) {
-            const double k = M_PI / 180.0;
-            const double c = sin(a1 * k) * sin(a2 * k) + cos(a1 * k) * cos(a2 * k) * cos((z1 - z2) * k);
-            return acos(c > 1.0 ? 1.0 : c < -1.0 ? -1.0 : c) / k;
-        };
 
         std::vector<raduk::sky::scene::PlaneMark> planes;   // not this class's PlaneMark
         for (const auto& p : m_planes) {
@@ -670,13 +670,32 @@ private:
                     glyph::P2 s2; AltAzToXY(q.altDeg, q.azDeg, s2.x, s2.y);
                     m.trail.push_back(s2);
                 }
-            m.nearScope = m_mountValid && mAlt > 0.0 && sepDeg(p.altDeg, p.azDeg, mAlt, mAz) < kPlaneNearScopeDeg;
+            // The pass: the closest its path comes to where the scope points.
+            raduk::sky::AirApproach pass;
+            if (m_mountValid && mAlt > 0.0) pass = raduk::sky::ClosestApproach(p.path, mAlt, mAz);
+            const bool nowNear = m_mountValid && mAlt > 0.0
+                              && raduk::sky::SkySepDeg(p.altDeg, p.azDeg, mAlt, mAz) < kPlaneNearScopeDeg;
+            const bool passNear = pass.ok && pass.minSepDeg < kPlaneNearScopeDeg && pass.altAtMinDeg > 0.0;
+            m.nearScope = nowNear || passNear;
             planes.push_back(m);
-            char b[200];
+            char b[300];
             std::snprintf(b, sizeof(b), "%s%s%s  %s  \xC2\xB7  %.0f km away, %.0f\xC2\xB0 up", p.label.c_str(),
                           p.type.empty() ? "" : "  ", p.type.c_str(), raduk::sky::FeetText(p.altFt).c_str(),
                           p.rangeKm, p.altDeg);
-            m_extraHits.push_back({ m.x, m.y, Wide(b) });
+            std::string tip = b;
+            if (p.path.size() >= 2 && p.path[1].t > p.path[0].t) {
+                const double rate = raduk::sky::SkySepDeg(p.path[0].altDeg, p.path[0].azDeg,
+                                                          p.path[1].altDeg, p.path[1].azDeg)
+                                  / (p.path[1].t - p.path[0].t);
+                std::snprintf(b, sizeof(b), ", %.1f\xC2\xB0/s", rate);
+                tip += b;
+            }
+            if (passNear && pass.tMinSec >= 1.0) {
+                std::snprintf(b, sizeof(b), "  \xC2\xB7  passes %.1f\xC2\xB0 from the scope in %.0f s",
+                              pass.minSepDeg, pass.tMinSec);
+                tip += b;
+            }
+            m_extraHits.push_back({ m.x, m.y, Wide(tip) });
         }
 
         CarMark car;

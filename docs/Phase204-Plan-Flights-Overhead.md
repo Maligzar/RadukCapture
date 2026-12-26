@@ -38,7 +38,10 @@ A plane crossing the field, or passing close to it, should be named on screen an
 - `rig.ini`: `FlightSource` (`internet` default, `receiver`, `off`), `FlightReceiverUrl`, `FlightRadiusKm`.
 - **Not proven:** the live adsb.fi reply. The parser follows the documented v2 format and was checked against samples; the cloud this was built in may not reach adsb.fi. Clear-night item 137 checks it on StarMachine, indoors.
 
-### 204.1 Where each aircraft is in the sky
+### 204.1 Where each aircraft is in the sky: BUILT 2026-12-26
+
+Phase 213.0 (the Sky Map, 2026-12-21) built the look angles first, in `src/sky/AircraftSky.h` (WGS84 to east-north-up, range, the map's trail; `tests/sky_scene.cpp` holds the two hand-worked cases below). 204.1 finished it on 2026-12-26: `PressureAltToTrueFt` corrects a pressure altitude by the day's sea-level pressure (the ISA formula, as an altimeter set to that pressure reads); `src/net/FlightWatch.h` builds each aircraft's dead-reckoned path through the site's sky over the next 30 s, a point a second; `ClosestApproach` finds the closest it comes to where the scope points, searched between the points, with when, how fast it crosses, and its altitude and range then. The map rings an aircraft amber when it is within 3 deg of the scope now or on that path, and its hover says "passes 0.8 deg from the scope in 12 s". `tests/flight_watch.cpp` gates it. Not yet tried on the rig (clear-night item 188).
+
 
 - Topocentric altitude, azimuth and slant range from the site (rig.ini latitude, longitude and elevation) on WGS84: geodetic to ECEF to the local east-north-up frame. Uses geometric altitude when the feed has it; pressure altitude otherwise, corrected by the day's sea-level pressure from the weather (phase 165) where there is one.
 - Angular rate across the sky, and the closest approach to a given RA/Dec (the target, or where the scope points) over the next 30 s, from the dead-reckoned track.
