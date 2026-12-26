@@ -13,6 +13,9 @@
 //       deg; 450 kt east at 35,000 ft is at 75.7 deg after 10 s; the
 //       path stops where the fix can no longer be dead-reckoned; a
 //       pressure-only aircraft is placed higher on a high-pressure day.
+//    6. Phase 204.2, the camera's field: its size from the plate scale
+//       and the frame; which aircraft are in it, will cross it, or pass
+//       within one field of it, in that order; the preview's line.
 // ============================================================
 
 #include "net/FlightWatch.h"
@@ -140,12 +143,65 @@ static void TestTrack() {
           "a GNSS height is never pressure-corrected");
 }
 
+static void TestField() {
+    printf("\n6. The camera's field (204.2)\n");
+    const ScopeField f0 = FieldFromOptics(40.0, 120.0, 0.5, 1920, 1080);
+    Check(f0.valid && Near(f0.radiusDeg, 0.15297, 1e-4) && Near(f0.widthDeg, 0.26667, 1e-4),
+          "0.5\"/px over 1920x1080: 0.153 deg centre to corner, 0.267 deg wide",
+          D(f0.radiusDeg) + " " + D(f0.widthDeg));
+    Check(!FieldFromOptics(40, 120, 0.0, 1920, 1080).valid && !FieldFromOptics(40, 120, 0.5, 0, 1080).valid &&
+          !FieldFromOptics(NAN, 120, 0.5, 640, 480).valid, "no plate scale, no frame or no pointing: no field");
+
+    const std::vector<Aircraft> one{ Jet(kNow) };
+    const auto at10 = AircraftSkyTrack(Jet(kNow), kNow, kSite, NAN)[10];
+    const ScopeField ahead = FieldFromOptics(at10.altDeg, at10.azDeg, 0.5, 1920, 1080);
+    auto r = PassesNearField(one, kNow, kSite, NAN, ahead);
+    Check(r.size() == 1 && r[0].crossesField && !r[0].inFieldNow && Near(r[0].pass.tMinSec, 10.0, 0.1),
+          "where it will be in 10 s: crosses the field in 10 s",
+          r.empty() ? "none" : D(r[0].pass.tMinSec));
+    if (!r.empty()) {
+        Check(FieldPassText(r[0]) == "TST123 B738 35,000 ft, 9 km - crosses in 10 s", "the preview's line", FieldPassText(r[0]));
+        Check(Near(r[0].heightFt, 35000.0, 1e-6) && r[0].label == "TST123", "its height and name");
+    }
+
+    const ScopeField zen = FieldFromOptics(90.0, 0.0, 0.5, 1920, 1080);
+    r = PassesNearField(one, kNow, kSite, NAN, zen);
+    Check(r.size() == 1 && r[0].inFieldNow && FieldPassText(r[0]).find(" - in the field") != std::string::npos,
+          "straight up with the scope at the zenith: in the field now", r.empty() ? "none" : FieldPassText(r[0]));
+
+    // Its path runs down the azimuth-90 line, so a step in azimuth is beside it.
+    const double perDegAz = std::cos(at10.altDeg * 3.14159265358979 / 180.0);
+    const ScopeField off = FieldFromOptics(at10.altDeg, at10.azDeg + 0.30 / perDegAz, 0.5, 1920, 1080);
+    r = PassesNearField(one, kNow, kSite, NAN, off);
+    Check(r.size() == 1 && !r[0].crossesField && Near(r[0].pass.minSepDeg, 0.30, 0.03)
+          && FieldPassText(r[0]).find("passes 0.3 deg off in") != std::string::npos,
+          "0.3 deg beside its path: within one field, a near miss", r.empty() ? "none" : FieldPassText(r[0]));
+
+    const ScopeField far = FieldFromOptics(at10.altDeg, at10.azDeg + 1.0 / perDegAz, 0.5, 1920, 1080);
+    Check(PassesNearField(one, kNow, kSite, NAN, far).empty(), "1 deg beside it, more than a field away: not listed");
+    Check(PassesNearField(one, kNow, kSite, NAN, FieldFromOptics(30, 270, 0.5, 1920, 1080)).empty(),
+          "the other side of the sky: not listed");
+    Check(PassesNearField(one, kNow, kSite, NAN, FieldFromOptics(-5, 90, 0.5, 1920, 1080)).empty(),
+          "the scope below the horizon: nothing");
+    Check(PassesNearField(one, kNow, kSite, NAN, ScopeField{}).empty(), "no field: nothing");
+
+    // Order: the one in the field now before the one that will cross.
+    Aircraft other = Jet(kNow + 5.0); other.hex = "c0ffee"; other.callsign = "LATE1";   // overhead in 5 s
+    std::vector<Aircraft> two{ other, Jet(kNow) };
+    r = PassesNearField(two, kNow, kSite, NAN, zen);
+    Check(r.size() == 2 && r[0].label == "TST123" && r[0].inFieldNow && r[1].label == "LATE1" && r[1].crossesField
+          && Near(r[1].pass.tMinSec, 5.0, 0.1),
+          "the one in the field now comes first, then the one crossing in 5 s",
+          r.empty() ? "none" : r[0].label + " of " + std::to_string(r.size()));
+}
+
 int main() {
-    printf("Flight watch (phase 204.1)\n");
+    printf("Flight watch (phases 204.1, 204.2)\n");
     TestPressure();
     TestSep();
     TestApproach();
     TestTrack();
+    TestField();
     printf("\n%s\n", g_fail ? "FAILED" : "All flight watch checks passed");
     return g_fail ? 1 : 0;
 }

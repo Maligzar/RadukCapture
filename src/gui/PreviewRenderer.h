@@ -609,6 +609,12 @@ public:
     // 215.0: the next moment of a pass the site sees ("GRS into view
     // 0h40m"), from the same jupiter::GrsDockLine.
     void SetGrsText(const wchar_t* s, bool stale) { m_grsText = s ? s : L""; m_grsStale = stale; }
+    // Phase 204.2: the aircraft in the camera's field, or crossing it or
+    // passing within one field of it in the next 30 s ("AAL1234 B738
+    // 31,000 ft, 12 km - crosses in 8 s", net/FlightWatch.h). Amber while
+    // it is in the field or will cross it, plain for a near miss. Empty to
+    // hide. First of the measurements, so it is the last to give way.
+    void SetAircraftText(const wchar_t* s, bool crossing) { m_aircraftText = s ? s : L""; m_aircraftCrossing = crossing; }
     // Phase 174.7, moved by 174.10: the Focus and temperature window's figures,
     // drawn in the lower-right panel.
     // Measured here, at the readout's 2 Hz, not on every frame.
@@ -854,6 +860,8 @@ private:
     bool                    m_runDetailWanted = false;      // phase 185.1b: a run is recording
     std::wstring            m_seeingText;                   // phase 188.1
     std::wstring            m_grsText;                      // phase 225
+    std::wstring            m_aircraftText;                 // phase 204.2
+    bool                    m_aircraftCrossing = false;
     bool                    m_grsStale = false;
     raduk::core::focushud::Readout m_focusHud;              // phase 174.7, 174.10
     // Phase 174.10: widths measured once per update, not once per frame.

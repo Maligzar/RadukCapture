@@ -22,10 +22,19 @@
 // So from the internet feed this can say "near the field"; only a fresh
 // fix from a receiver can say "in the field".
 //
+// Phase 204.2 adds the camera's field: which aircraft are in it, or will
+// cross it or pass within one field of it in the next 30 s, and the line
+// the preview shows for the first of them ("AAL1234 B738 31,000 ft, 12 km
+// - crosses in 8 s"). The line sits in the view's information band, off
+// the image (phase 207's layout contract), so it never covers the planet.
+//
 // Pure: no Windows. tests/flight_watch.cpp gates it.
 // ============================================================
 
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <string>
 #include <vector>
 
 #include "FlightFeed.h"
@@ -69,6 +78,91 @@ inline std::vector<raduk::sky::AirTrackPt> AircraftSkyTrack(const Aircraft& a, d
         out.push_back(q);
     }
     return out;
+}
+
+// ── Phase 204.2: the camera's field ─────────────────────────
+
+// Where the scope points and how big the camera's field is.
+struct ScopeField {
+    bool   valid = false;
+    double altDeg = 0.0, azDeg = 0.0;
+    double radiusDeg = 0.0;     // centre to corner: inside this is in the frame
+    double widthDeg = 0.0;      // the field's long side: "within one field"
+};
+
+// The field from the plate scale and the frame (ROI) in pixels.
+// UNVERIFIED(item 189): a plane predicted in the field matched against a streak crossing the frame
+inline ScopeField FieldFromOptics(double altDeg, double azDeg, double arcsecPerPx, int widthPx, int heightPx) {
+    ScopeField f;
+    if (!(arcsecPerPx > 0.0) || widthPx <= 0 || heightPx <= 0 || !std::isfinite(altDeg) || !std::isfinite(azDeg))
+        return f;
+    f.valid = true;
+    f.altDeg = altDeg; f.azDeg = azDeg;
+    f.radiusDeg = arcsecPerPx * std::hypot((double)widthPx, (double)heightPx) / 2.0 / 3600.0;
+    f.widthDeg = arcsecPerPx * (double)(std::max)(widthPx, heightPx) / 3600.0;
+    return f;
+}
+
+struct FieldPass {
+    std::string hex, label, type;
+    double heightFt = NAN, rangeKm = 0.0;
+    raduk::sky::AirApproach pass;    // the closest it comes to the field's centre
+    bool inFieldNow = false;         // inside the frame now
+    bool crossesField = false;       // inside the frame at its closest, within the look-ahead
+};
+
+// Every aircraft in the field, or passing within one field of it, above
+// the horizon, in the next aheadSec: those in the frame now first, then
+// those crossing it soonest, then the near misses soonest.
+inline std::vector<FieldPass> PassesNearField(const std::vector<Aircraft>& aircraft, double nowUnix,
+                                              const FlightSite& site, double seaLevelHpa,
+                                              const ScopeField& field, double aheadSec = 30.0) {
+    std::vector<FieldPass> out;
+    if (!field.valid || field.altDeg <= 0.0) return out;
+    const double nearDeg = field.radiusDeg + field.widthDeg;
+    for (const auto& a : aircraft) {
+        const auto path = AircraftSkyTrack(a, nowUnix, site, seaLevelHpa, aheadSec);
+        if (path.empty()) continue;
+        const auto ap = raduk::sky::ClosestApproach(path, field.altDeg, field.azDeg);
+        if (!ap.ok) continue;
+        const bool nowIn = path[0].altDeg > 0.0 && ap.sepNowDeg <= field.radiusDeg;
+        if (!nowIn && (ap.minSepDeg > nearDeg || ap.altAtMinDeg <= 0.0)) continue;
+        FieldPass f;
+        f.hex = a.hex; f.label = a.Label(); f.type = a.type;
+        const auto p0 = PredictAircraft(a, nowUnix);
+        f.heightFt = PredictedHeightFt(a, p0, seaLevelHpa);
+        f.rangeKm = path[0].rangeKm;
+        f.pass = ap;
+        f.inFieldNow = nowIn;
+        f.crossesField = ap.minSepDeg <= field.radiusDeg;
+        out.push_back(std::move(f));
+    }
+    auto rank = [](const FieldPass& f) { return f.inFieldNow ? 0 : f.crossesField ? 1 : 2; };
+    std::stable_sort(out.begin(), out.end(), [&](const FieldPass& x, const FieldPass& y) {
+        if (rank(x) != rank(y)) return rank(x) < rank(y);
+        return x.pass.tMinSec < y.pass.tMinSec;
+    });
+    return out;
+}
+
+// The preview's line for one pass: who, how high, how far, and when.
+// "AAL1234 B738 31,000 ft, 12 km - in the field"
+// "AAL1234 B738 31,000 ft, 12 km - crosses in 8 s"
+// "N123AB 4,500 ft, 3 km - passes 0.6 deg off in 14 s"
+inline std::string FieldPassText(const FieldPass& f) {
+    std::string s = f.label;
+    if (!f.type.empty()) s += " " + f.type;
+    const std::string ft = raduk::sky::FeetText(f.heightFt);
+    if (!ft.empty()) s += " " + ft;
+    char b[96];
+    std::snprintf(b, sizeof(b), ", %.0f km", f.rangeKm);
+    s += b;
+    const int t = (int)std::lround(f.pass.tMinSec);
+    if (f.inFieldNow)          std::snprintf(b, sizeof(b), " - in the field");
+    else if (f.crossesField)   std::snprintf(b, sizeof(b), " - crosses in %d s", t);
+    else                       std::snprintf(b, sizeof(b), " - passes %.1f deg off in %d s", f.pass.minSepDeg, t);
+    s += b;
+    return s;
 }
 
 } // namespace raduk::net

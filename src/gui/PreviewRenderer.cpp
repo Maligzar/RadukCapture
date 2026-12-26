@@ -1896,6 +1896,10 @@ void PreviewRenderer::DrawViewReadouts(float px, float pw) {
     if (m_displayFX != DisplayFX::Normal && m_amberBrush) chips.push_back({ DisplayFXLabel(), DisplayFXLabel(), m_amberBrush });
 
     // The measurements.
+    // Phase 204.2: an aircraft in or near the field, first so it is kept
+    // longest; in the band, off the image, so it never covers the planet.
+    if (!m_aircraftText.empty() && m_amberBrush && m_dimBrush)
+        measures.push_back({ m_aircraftText, m_aircraftText, m_aircraftCrossing ? m_amberBrush : m_dimBrush });
     if (!m_seeingText.empty() && m_amberBrush)   // phase 188.1
         measures.push_back({ m_seeingText, m_seeingText, m_amberBrush });
     // Phase 225: the Red Spot's next transit; plain unless its fix is stale.

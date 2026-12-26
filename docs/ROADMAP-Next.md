@@ -1796,8 +1796,10 @@ evidence ahead of new features:
    (213.0). **204.1 finished 2026-12-26**: the pressure altitude corrected
    by the day's pressure, each aircraft's 30 s path from the site, and the
    closest pass to the scope with its time and rate (clear-night item 188).
-   Next: 204.2 (the on-field label in the preview), 204.3 (the recording's
-   tag, for the golden archive) and 204.4 (a warning before a crossing).
+   **204.2 finished 2026-12-26**: the preview's information band names an
+   aircraft in the camera's field, crossing it or within one field of it
+   (clear-night item 189). Next: 204.3 (the recording's tag, for the golden
+   archive) and 204.4 (a warning before a crossing).
 
 6. **Phase 207: the view layout contract (the owner, 2026-12-19).** "be
    intent driven with the redesign. We have lots of other features that
