@@ -1545,7 +1545,7 @@ static int RunApp(bool useEmulator) {
     // what everything else holds, so a new backend does not strand the
     // tracker, the GoTo panel, the sky maps or the mount controller.
     auto& mountProxy = core.mountProxy;   // phase 153.0: owned by AppCore
-    bool startInRCControl = false;
+    bool& startInRCControl = shell.startInRCControl.emplace(false);
     // Phase P5.3: set when a simulator is standing in for a real
     // mount on the HARDWARE path, which is the case worth warning
     // about -- an emulator build says what it is everywhere else, so
@@ -1554,7 +1554,7 @@ static int RunApp(bool useEmulator) {
     // Lives out here because connectMountBackend runs once before the
     // notification bar exists and again on every reconnect, long
     // after it does.
-    bool mountIsSimulated = false;
+    bool& mountIsSimulated = shell.mountIsSimulated.emplace(false);
 
     auto connectMountBackend = [&]() -> std::unique_ptr<IMount> {
         std::unique_ptr<IMount> mountPtr;
@@ -1684,14 +1684,14 @@ static int RunApp(bool useEmulator) {
 
     // The pointer handed to everything else, for the whole session. It
     // is the proxy, never a backend: backends come and go.
-    IMount* mount = &mountProxy;
+    IMount*& mount = shell.mount.emplace(&mountProxy);
 
     // Phase 67: cord wrap. Measured as cumulative azimuth travel since
     // the cables were last dressed, not as absolute azimuth -- 350 and
     // 10 degrees are adjacent on a compass but 340 apart in travel.
     // Valid without alignment, which matters because the slewing that
     // wraps a cable usually happens while hunting for a target.
-    raduk::core::CordWrapTracker cordWrap;
+    raduk::core::CordWrapTracker& cordWrap = shell.cordWrap.emplace();
     cordWrap.SetLimit(raduk::core::RigConfig::Get().wrapLimitDeg);
     // Connecting is when the rig was set up, so treat it as dressed.
     cordWrap.CablesDressed();
@@ -1701,32 +1701,27 @@ static int RunApp(bool useEmulator) {
     // The count is fed by the position poll, and by the drive itself while
     // it runs; homeMx guards both. The drive runs on its own thread so its
     // five-a-second position reads never stall the window.
-    raduk::core::HomeKeeper homeKeeper;
+    raduk::core::HomeKeeper& homeKeeper = shell.homeKeeper.emplace();
     // Phase 199.1: the same readings cut into moves, each written to
     // telemetry.db's mount_move table (the owner: "log each step after
     // alignment so we know exactly where to return"). Under homeMx.
-    raduk::core::MoveLog homeMoves;
+    raduk::core::MoveLog& homeMoves = shell.homeMoves.emplace();
     // Phase 201: where it points from north and level, and how far that has
     // drifted, against the hand control and against the sky. Under homeMx.
-    raduk::core::PointingDrift pointDrift;
+    raduk::core::PointingDrift& pointDrift = shell.pointDrift.emplace();
     // Called with homeMx held after every reading the count takes; set
     // once the logging is wired, below the mount window's callbacks.
-    std::function<void(double)> homeAfterSample;   // phase 227.0: with the reading's time
-    std::mutex homeMx;
+    std::function<void(double)>& homeAfterSample = shell.homeAfterSample.emplace();   // phase 227.0: with the reading's time
+    std::mutex& homeMx = shell.homeMx.emplace();
     // The poll thread's latest readings: motor counts and the hand control's alt/az.
-    struct HomeFeed {
-        std::mutex mx;
-        unsigned seq = 0;
-        bool eOk = false, zOk = false;
-        double eAz = 0, eAlt = 0, zAlt = 0, zAz = 0;
-    } homeFeed;
+    raduk::HomeFeed& homeFeed = shell.homeFeed.emplace();   // AppShell.h
     // One position read in the keeper's frame. Called with homeMx held.
     auto homeRead = [&](double& az, double& alt) -> bool {
         if (!mount || !mount->IsConnected()) return false;
         if (homeKeeper.Frame() == "encoder") return mount->GetAxisPositions(az, alt);
         return mount->GetAltAz(alt, az);
     };
-    raduk::app::HomeHooks homeHooks;
+    raduk::app::HomeHooks& homeHooks = shell.homeHooks.emplace();
     homeHooks.toGo = [&](double& az, double& alt) {
         double ra = 0, rl = 0;
         if (!homeRead(ra, rl) || !homeKeeper.Sample(ra, rl)) return false;
@@ -1750,7 +1745,7 @@ static int RunApp(bool useEmulator) {
         Log("%s\n", line.c_str());
         slog.Mount("%s", line.c_str());
     };
-    raduk::app::HomeController homeCtl(homeHooks);
+    raduk::app::HomeController& homeCtl = shell.homeCtl.emplace(homeHooks);
     // Joined here at the latest, before anything it uses is destroyed.
     struct HomeRunner {
         std::mutex thMx;
