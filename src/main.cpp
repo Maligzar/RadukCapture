@@ -14731,7 +14731,8 @@ static int RunApp(bool useEmulator) {
         }
         // Phase 204.2: an aircraft in the camera's field, or crossing it or
         // passing within one field of it in the next 30 s, named on the
-        // preview's information band. Once a second whenever the feed is on,
+        // preview's information band; 204.3: and, while a run records, the
+        // ones near the field kept for its record. Once a second whenever the feed is on,
         // the mount reports where it points and the site is set; nothing
         // here waits on the feed (net/FlightWatch.h).
         {
@@ -14758,6 +14759,11 @@ static int RunApp(bool useEmulator) {
                             text = raduk::net::FieldPassText(passes[0]);
                             crossing = passes[0].inFieldNow || passes[0].crossesField;
                         }
+                        // Phase 204.3: while a run records, each aircraft near
+                        // where the scope points goes into the run's record.
+                        if (capturer.IsRecording())
+                            for (const auto& sg : raduk::net::RunSightings(fs.aircraft, nowU, site, slp, field))
+                                capturer.NoteAircraft(sg);
                     }
                 }
                 // Logged when one first comes near, not every second.

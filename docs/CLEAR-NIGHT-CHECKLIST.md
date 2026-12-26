@@ -3159,3 +3159,17 @@ the bench already showed, so the night only has to confirm it. The plan is
     crosses the live image, note the time against what the line said.
     From the internet feed, expect it to be early or late by a few
     seconds; note by how much. Send the log (`[FLIGHTS] near the field`).
+
+190. **A plane that crossed during a recording is in its record and SER**
+    (phase 204.3, added 2026-12-26; on the bench by `aircraft_run`
+    and `flight_watch`, not yet against a real plane). Run items 137 and
+    189 first. Outside, record any target, and keep recording while an
+    aircraft crosses near where the scope points (the preview line says
+    "crosses in N s"). After the stop, open the run's
+    `_observation.txt`. Pass: it has an `aircraft = ...` line naming that
+    flight, with "in the field" and about which frames, and the log has
+    `[FLIGHTS] this run: an aircraft crossed the field`. Then play the SER
+    (PLAY) and go to that frame. Pass: the streak is there, within about a
+    second of frames either side. Note how many frames off it was. After
+    the next import, `python tools\ser_record.py --db ... --review`
+    lists the run as a golden candidate.

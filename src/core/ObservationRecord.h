@@ -154,6 +154,10 @@ struct ObservationRecord {
     // Spot 12 min past the meridian; Io shadow transit"), from the Red
     // Spot model and Horizons' moon events. Empty: not Jupiter, or nothing.
     std::string jupiterDisc;
+    // Phase 204.3: each aircraft that came within 2 deg of where the scope
+    // pointed while the run recorded, closest first, with when, about which
+    // frame and its time in the field (core/AircraftRun.h). Empty: none.
+    std::string aircraft;
     // Phase 162h: which part of the Moon the frame was on, as moon_*
     // "key = value" lines (sky/LunarFootprint.h writes and reads them).
     // Empty: not the Moon, or the mount's place was not known.
@@ -376,6 +380,7 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     o += "#       air_temp_c=AMBTEMP humidity_pct=HUMIDITY pressure_hpa=PRESSURE\n";
     o += "#       filter=FILTER cm_sys1/2/3_deg=CMSYS1/2/3 clock_confirmed=CLOCKOK\n";
     o += "#       jupiter_disc=JUPDISC\n";
+    o += "# aircraft: what came within 2 deg of the field while it recorded (phase 204.3)\n";
     o += "# moon_*: where on the Moon the frame was (Moon map, phase 162h)\n";
     o += "# capture = retro: the last seconds kept in RAM, saved on a key\n";
     o += "#   (phase 186); its settings are those at the save\n";
@@ -455,6 +460,7 @@ inline std::string SerializeObservation(const ObservationRecord& r) {
     Num(o, "clock_offset_ms", r.clockOffsetMs, 1);
     Str(o, "detect",          r.detect);
     Str(o, "jupiter_disc",    r.jupiterDisc);
+    Str(o, "aircraft",        r.aircraft);
     MoonLines(o, r.moonFootprint);
     Str(o, "camera",             r.camera);
     Int(o, "dropped_sdk",        r.droppedSdk,        r.droppedSdk >= 0);
@@ -695,6 +701,7 @@ inline bool ParseObservation(const std::string& text, ObservationRecord& r,
         else if (k == "clock_offset_ms") ToDouble(v, r.clockOffsetMs);
         else if (k == "detect")          r.detect = v;
         else if (k == "jupiter_disc")    r.jupiterDisc = v;
+        else if (k == "aircraft")        r.aircraft = v;
         else if (k.rfind("moon_", 0) == 0) r.moonFootprint += k + " = " + v + "\n";
         else if (k == "camera")              r.camera = v;
         else if (k == "dropped_sdk")         ToInt(v, r.droppedSdk);

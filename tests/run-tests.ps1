@@ -59,6 +59,7 @@ $Tests = @(
     @{ Name = "net_policy";        Sources = @() }
     @{ Name = "flight_feed";       Sources = @(); Asan = $true }   # phase 204.0: parses bytes from the internet
     @{ Name = "flight_watch";      Sources = @() }                 # phase 204.1: each aircraft's path through this sky
+    @{ Name = "aircraft_run";      Sources = @() }                 # phase 204.3: the aircraft a recording caught
     @{ Name = "sky_scene";         Sources = @(); Asan = $true }   # phase 213.0: parses launch schedules from the internet
     @{ Name = "app_feed";          Sources = @() }
     @{ Name = "af_controller";     Sources = @() }

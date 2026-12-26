@@ -346,6 +346,11 @@ int main() {
         ObservationRecord jb;
         Check(ParseObservation(SerializeObservation(jd), jb, &why) && jb.jupiterDisc == jd.jupiterDisc,
               "phase 144.1: what was on Jupiter's disc round-trips", jb.jupiterDisc);
+        ObservationRecord ad = r, ab;
+        ad.aircraft = "AAL1234 B738 0.05 deg at 04:12:35Z, about frame 520, in the field 1.8 s, 31,000 ft, 12 km";
+        Check(ParseObservation(SerializeObservation(ad), ab, &why) && ab.aircraft == ad.aircraft &&
+              SerializeObservation(r).find("aircraft =") == std::string::npos,
+              "phase 204.3: the aircraft a run caught round-trip; none, no line", ab.aircraft);
         Check(SerializeObservation(r).find("jupiter_disc =") == std::string::npos,
               "and is absent when nothing was there");
         // Phase 162h: where on the Moon the frame was.
