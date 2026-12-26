@@ -553,7 +553,7 @@ real camera, with no unexplained drop.
 
 | Step | Change | Proves it | Risk |
 |---|---|---|---|
-| A1.1 | `AppShell` declared with every `RunApp` local as a member, in the same order; `RunApp` builds one and binds references under the old names (the move 153.0 made for `AppCore`) | Scenario parity; a headless construct-and-destroy test | Medium: lifetimes. Mitigated by identical order and the destroy test |
+| A1.1 | `AppShell` declared with every `RunApp` local as a member, in the same order; `RunApp` builds one and binds references under the old names (the move 153.0 made for `AppCore`) | Scenario parity; a headless construct-and-destroy test | Medium: lifetimes. Mitigated by identical order and the destroy test **Staged, 2026-12-25:** each member is a `core::Slot` built on the local's old line (`core/Slot.h`), so construction order is unchanged as well as destruction; A1.1a (230.0) moves the 12 locals before `AppCore`. Lambdas, references and function statics stay in `RunApp` |
 | A1.2 to A1.n | One feature block per PR moves to `app/wiring/<Feature>.cpp` as `Wire<Feature>(AppShell&)`, body unchanged but for `s.` | Scenario parity for the feature's scenarios; `move_check.py` | Low per PR; the count is large *(inferred: 30 to 40 PRs)* |
 | A1.x | Controllers move from the shell to `AppCore` as their hooks stop capturing shell locals | That controller's bench test; `app_headless` | Low |
 | A1.t | `FrameTaps` replaces the sink lambda; the retro globals move into `AppCore` | A0.3's budget test; throughput | **The one stage-1 step on the capture path.** Its own PR, nothing else in it, and throughput on StarMachine before merge (a code PR waits for fresh CI as always) |

@@ -206,6 +206,7 @@
 #include "profiles/TargetProfile.h"
 #include "profiles/FocusPreset.h"     // 2026-12-12: autofocus exposure presets
 #include "profiles/ProfileManager.h"
+#include "AppShell.h"             // architecture A1.1: RunApp's locals as members
 #include "core/AutofocusRoutine.h"
 #include "core/FadeWatch.h"
 #include "core/ADCAssistant.h"
@@ -1051,16 +1052,22 @@ static void ApplyProfile(const TargetProfile& p,
 
 // ── Application core ───────────────────────────────────────────
 static int RunApp(bool useEmulator) {
+    // Architecture A1.1 (AppShell.h): RunApp's locals become the shell's
+    // members, each built on its old line through a Slot and bound under
+    // its old name. Made first, so it dies last, as `workers` did.
+    auto shellOwner = std::make_unique<raduk::AppShell>();
+    raduk::AppShell& shell = *shellOwner;
+
     // Debt C4 (core/WorkerSet.h): every side job of the window runs here
     // and is joined in Cleanup before any device closes. Declared first,
     // so its destructor (a backstop) runs last.
-    raduk::core::WorkerSet workers;
+    raduk::core::WorkerSet& workers = shell.workers.emplace();
 
     // Window covers the full screen. The control panel is a WS_CHILD
     // positioned at the right edge (clientW - PANEL_WIDTH).
     // Preview renders to (0, 0, clientW - PANEL_WIDTH, clientH).
-    const int screenW  = GetSystemMetrics(SM_CXSCREEN);
-    const int screenH  = GetSystemMetrics(SM_CYSCREEN);
+    const int& screenW  = shell.screenW.emplace(GetSystemMetrics(SM_CXSCREEN));
+    const int& screenH  = shell.screenH.emplace(GetSystemMetrics(SM_CYSCREEN));
 
     Log("==============================================\n");
     Log("  RADUKCAPTURE v%s%s %s  (commit %s, built %s %s) %s\n",
@@ -1071,8 +1078,8 @@ static int RunApp(bool useEmulator) {
     // 2026-12-12: an exe older than its checkout says so (core/BuildFreshness.h).
     // The owner saw "newer panels in the emulator": both builds compile the same
     // panels, but nothing rebuilt the hardware exe after a pull.
-    raduk::core::freshness::Result buildFresh;
-    bool buildFreshEmuDir = false;
+    raduk::core::freshness::Result& buildFresh = shell.buildFresh.emplace();
+    bool& buildFreshEmuDir = shell.buildFreshEmuDir.emplace(false);
     {
         wchar_t exePath[MAX_PATH] = {};
         GetModuleFileNameW(nullptr, exePath, MAX_PATH);
@@ -1099,7 +1106,7 @@ static int RunApp(bool useEmulator) {
     }
     // Phase 217.0: the frame after a slew to a planet. Full unless rig.ini
     // [Rig] SlewFrame says ProfileROI (core/SlewFrame.h).
-    raduk::core::SlewFrameMode slewFrameMode = raduk::core::SlewFrameMode::Full;
+    raduk::core::SlewFrameMode& slewFrameMode = shell.slewFrameMode.emplace(raduk::core::SlewFrameMode::Full);
     {
         char sf[32] = {};
         GetPrivateProfileStringA("Rig", "SlewFrame", "Full", sf, sizeof(sf),
@@ -1108,9 +1115,9 @@ static int RunApp(bool useEmulator) {
         Log("[SETTINGS] frame after a slew to a planet: %s\n",
             raduk::core::SlewFrameKey(slewFrameMode));
     }
-    raduk::core::SlewFrameHold slewHold;
+    raduk::core::SlewFrameHold& slewHold = shell.slewHold.emplace();
 
-    SessionLog slog;
+    SessionLog& slog = shell.slog.emplace();
     slog.Open();
     slog.System("Started -- %s", useEmulator ? "EMULATOR" : "HARDWARE");
 
@@ -1121,9 +1128,9 @@ static int RunApp(bool useEmulator) {
     // owner, 2026-12-05): nothing is opened and no sink installed, so every
     // Emit in core code is a no-op. A missing drive spools to the data root.
     namespace tel = raduk::core::telemetry;
-    std::unique_ptr<tel::Store> telemetryStore;
-    std::atomic<bool> telemetryQuit{false};
-    std::thread telemetryBackup;
+    std::unique_ptr<tel::Store>& telemetryStore = shell.telemetryStore.emplace();
+    std::atomic<bool>& telemetryQuit = shell.telemetryQuit.emplace(false);
+    std::thread& telemetryBackup = shell.telemetryBackup.emplace();
     if (!useEmulator) {
         const long long sid = tel::UtcMsNow();
         tel::SessionIdRef() = sid;
@@ -1161,7 +1168,7 @@ static int RunApp(bool useEmulator) {
     }
 
     // ── Profiles ───────────────────────────────────────────────
-    ProfileManager profiles;
+    ProfileManager& profiles = shell.profiles.emplace();
     profiles.Init();
     Log("[INIT] %d profiles loaded\n", (int)profiles.Profiles().size());
 
