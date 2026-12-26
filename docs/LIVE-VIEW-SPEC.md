@@ -34,8 +34,12 @@ spend to $15 a month. Yes LV-9 stills only.", then "GIFS are fine. I just
 mean it is OK not to have video". So the PRD is amended in the
 same change as this spec (PO-17, NF-3, section 13, OD-5, and PO-19 to
 PO-26), the Cloud Run spend cap is $15 a month, and past nights show stills the owner marks
-public and his GIFs, with no video. The other decisions stay open
-([section 13](#13-open-decisions)).
+public and his GIFs, with no video. Later that morning he named the public
+address, "RAdukCapture would be the domain" and "Use Cloudflare": the
+viewer goes at `live.radukcapture.com`, registered and served by DNS at
+Cloudflare (LV-12). What has been set up in his Google Cloud so far is in
+[section 4.6](#46-what-exists-in-google-cloud-and-what-to-check-before-the-first-deploy).
+The other decisions stay open ([section 13](#13-open-decisions)).
 
 ## How this document relates to the others
 
@@ -330,6 +334,57 @@ A new class in `net/` *(proposed name `LivePublisher`)*, built like
 - A lifecycle rule removes stacked frames older than 7 days *(proposed)*;
   past nights stay until the owner removes them.
 
+### 4.6 What exists in Google Cloud, and what to check before the first deploy
+
+**Set up by the owner, 2026-12-26** (his word in chat; not read from Google
+Cloud by this spec): a project with the ID `radukcapture` under his
+organization; the Cloud Run, Artifact Registry, Cloud Build and Secret
+Manager APIs enabled; a Cloud Run spend cap budget and an alert budget (the
+figures prepared in chat were a $14 spend cap on Cloud Run, a little under
+the $15 he set because enforcement is not instant, and a $15 alerts-only
+budget on the project). Nothing else exists yet; no service, bucket or
+secret.
+
+**Check before the first deploy (LV1a's first step):**
+
+- **The organization's sharing policy.** Viewers reach the relay
+  unauthenticated, which means granting the invoker role to `allUsers`. An
+  organization that restricts sharing to its own domains
+  (`iam.allowedPolicyMemberDomains`) refuses that grant. The setup script
+  reads the effective policy on the project first and stops with a plain
+  message if it would refuse, rather than failing halfway. The fix is the
+  owner's: an exception for this one project, set by him as the
+  organization's administrator *(proposed)*.
+- **The spend cap's coverage.** Whether Cloud Run's internet egress counts
+  toward the Cloud Run spend cap (section 9.1); read in the billing console.
+- **No service account keys** anywhere: the relay's runtime account needs
+  none, and StarMachine holds only the publish token (5.2). If the
+  organization blocks key creation, nothing here is affected.
+
+**The address.** `live.radukcapture.com`, with DNS at Cloudflare. How it
+reaches the relay, *(checked 2026-12-26)* against Google's pages:
+
+| Route | Fits | Does not fit |
+|---|---|---|
+| **Firebase Hosting** with a rewrite to the Cloud Run service *(the route suggested in chat)* | The page, `status.json` and past nights: low cost, a custom domain with its own certificate, static files beside the service | The viewer WebSocket: Firebase Hosting has "a 60-second request timeout", returning 504 past it, and its docs say nothing about WebSockets through a rewrite. A live socket would be cut every minute at best |
+| Cloud Run domain mapping | A hostname straight onto the service, sockets included; us-west1 is a supported region | Google calls it Preview and "not recommended for production services", citing latency; certificates take up to 24 hours |
+| Global external Application Load Balancer | Everything, Google's recommended route | A standing monthly charge for a hobby page *(recalled, not priced here)* |
+
+**This spec's pick** *(proposed, [LV-13](#13-open-decisions))*: the page,
+status and past nights through Firebase Hosting at `live.radukcapture.com`;
+the viewer WebSocket straight to the service's own `run.app` address, which
+the page opens and which accepts only `live.radukcapture.com` as its
+origin. Viewers see one address in the browser; the socket's address is in
+the page's script. A second hostname on domain mapping
+(`stream.radukcapture.com`) is the fallback if the `run.app` address ever
+has to stay hidden.
+
+**Cloudflare and Google's certificates** *(checked 2026-12-26)*: Google
+notes that some third-party CDNs block its certificate validation, and that
+CAA records must allow `pki.goog` and `letsencrypt.org`. So the
+`live` record at Cloudflare is DNS only (not proxied) *(proposed)*, and if
+the domain carries CAA records they name both.
+
 ---
 
 ## 5. Security and the owner's machines
@@ -602,13 +657,13 @@ inside its free tier (6 secret versions, 10,000 accesses a month, *checked
 
 - **Its own project**, so nothing else in the owner's Google Cloud shares
   its budget or its blast radius *(proposed)*.
-- **A Cloud Run spend cap budget** at $15 a month (the owner, 2026-12-26).
-  Enforcement is not instant, so a fast-spreading link can run a little past
-  it before the pause takes hold. When it trips,
+- **A Cloud Run spend cap budget**: the owner set the limit at $15 a month
+  on 2026-12-26, and the cap prepared in chat sits a dollar under it ($14)
+  because enforcement is not instant (4.6). When it trips,
   the page goes down until the next month or until the owner lifts it; the
   capture is untouched.
-- **An ordinary budget alert** at 50% and 90% of the same figure, by email,
-  so the owner hears before the cap trips.
+- **An ordinary budget alert** on the project ($15 as prepared in chat), by
+  email, so the owner hears before the cap trips.
 - `max-instances = 1` and the viewer cap bound compute and egress per hour.
 
 ---
@@ -726,7 +781,7 @@ whatever of 1.12 to 1.14d is still open, unless the owner moves it up.
 ## 13. Open decisions
 
 Each with this document's pick, in the style of the PRD's section 15.
-Three were answered on 2026-12-26 and are marked; the rest are open.
+Four were answered on 2026-12-26 and are marked; the rest are open.
 
 | # | Decision | Options | Pick |
 |---|---|---|---|
@@ -741,7 +796,8 @@ Three were answered on 2026-12-26 and are marked; the rest are open.
 | LV-9 *(answered: (a), no video)* | Past nights and OD-5 | (a) stills the operator ticks PUBLIC and GIFs from a watched folder; (b) no past nights until OD-5 is decided | **Answered (a)**, 2026-12-26: "Yes LV-9 stills only", then "GIFS are fine. I just mean it is OK not to have video". Stills and GIFs, no video. This settles OD-5 for remote viewers; it stays deferred for LAN guests |
 | LV-10 | The emulator build and the public relay | (a) refused, test relay only; (b) allowed with a SIMULATED label (UD-6) | **(a).** Simplest way to keep a demo from passing as the sky |
 | LV-11 | Viewer request logs | (a) exclude the relay's request logs, keep its error log; (b) keep Google's default logging | **(a).** PX6: nothing about visitors kept |
-| LV-12 | The public address | (a) the `run.app` address first; (b) a custom domain from the start | **(a).** A custom domain can be mapped later without changing the app |
+| LV-12 *(answered: (b))* | The public address | (a) the `run.app` address first; (b) a custom domain from the start | **Answered (b)**, 2026-12-26: "RAdukCapture would be the domain", "Use Cloudflare". `live.radukcapture.com`, DNS at Cloudflare (4.6) |
+| LV-13 | How `live.radukcapture.com` reaches the relay | (a) Firebase Hosting for the page, status and past nights, with the WebSocket straight to the `run.app` address; (b) Cloud Run domain mapping for everything; (c) a global load balancer | **(a).** Firebase Hosting's 60-second request limit rules it out for the socket, domain mapping is Preview, and a load balancer is a standing charge (4.6) |
 
 ---
 
