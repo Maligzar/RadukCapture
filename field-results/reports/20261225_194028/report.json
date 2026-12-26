@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261225_194028","night":"20261225","app":"3.4.50","stage":"alpha","emulator":true,
+"description":"USB panel is incorrect.  There currently are 3 things plugged into USB.  The Mouise, the Keyboard, and a mass storage 2TB device.  ",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"0.74 ms, gain 253",
+ "frame":"480x360 8-bit",
+ "capture":"20.0 fps, 0 dropped",
+ "seeing":"planet: seeing about 0.51\" (r0 21.6 cm, jitter 0.22\" rms); shake at 1.5 Hz, 0.15\" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"167996",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"6"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","rig_model.md"]
+}

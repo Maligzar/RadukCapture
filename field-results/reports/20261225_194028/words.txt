@@ -1,0 +1,1 @@
+USB panel is incorrect.  There currently are 3 things plugged into USB.  The Mouise, the Keyboard, and a mass storage 2TB device.  
