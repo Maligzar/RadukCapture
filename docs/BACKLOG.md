@@ -212,7 +212,7 @@ helps 3.5 rather than competing with it (architecture plan, section 8).
 | 1.10 | A1.1 | `AppShell`: `RunApp`'s locals as members, same order | Architecture stage 1 | P0 for phase 2 | AD-1 | — | bench, emu | M |
 | 1.11 | A1.2 onward | The first feature blocks out of `RunApp`: share view, WebSocket wiring, preview streamer, object panel | Architecture stage 1 | P0 for phase 2 | 1.10 | — | emu | S each |
 | 1.12 | OS-4 | The panel's tabs and the other windows under the layout contract | 207.1 | P1 | — | — | emu | M |
-| 1.13 | B5 | Dash renamed Browser, for Browser mode | B5 | P1 *(proposed)* | — | — | bench, emu | S |
+| 1.13 | B5 | Dash renamed Browser, for Browser mode | B5 (written 2026-12-25; the Playwright run is owed on StarMachine) | P1 *(proposed)* | — | — | bench, emu | S |
 | 1.14 | NE-5 | Flights overhead, continued | 204.1 to 204.4 | P1 | 204.0 (merged) | — | bench, emu | M |
 | 1.15 | PL-10 | Lunar explorer: tonight's suggestion and the journal; the sky map and the Moon map tied together | 162f, 162g | P1 | — | — | emu, sky | M |
 | 1.16 | A1.t | Frame taps replace the sink lambda | Architecture stage 1 | P1 | A0.3, AD-1 | — | rig | S |
@@ -279,6 +279,13 @@ without them, but they wait on the owner's answer to AD-1.
   labels and messages, the served page's title, `docs/TESTING.md`,
   `tests/web`, the README, the Help and the wiki; the Playwright suite
   passes under the new name. Code identifiers may follow later.
+  *As written (2026-12-25):* the rail button reads `BRWSR`, the UI spec's
+  short form, because `BROWSER` fails `toolbar_layout`'s fit check (64 px
+  needed, 60 px of button); prose says "Browser mode", so it is not read as
+  any web browser; the page's title is "RadukCapture Browser"; the Help's
+  section is "Browser mode (remote monitoring)". No setting or saved key had
+  the old name (`DashboardAppWindow` and `WsToken` are unchanged), and
+  `RADUK_DASH` still works for the Playwright specs beside `RADUK_BROWSER`.
 - **NE-5 (1.14).** As 204's plan: each aircraft's altitude and azimuth from
   the site (204.1), on the map and labelled on the field (204.2), tagged in
   the recording's record (204.3), and a warning before a predicted crossing

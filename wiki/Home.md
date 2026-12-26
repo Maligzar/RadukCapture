@@ -16,7 +16,7 @@ says when it failed, and can be read and changed.
   under the sky, on the rig, in the emulator, or not yet at all. The labels
   come from a script, never from prose. See [Feature Status](Feature-Status).
 - **One program for the whole rig**: camera, focuser, mount, plate solving,
-  planet tracking, seeing and dispersion advice, and a phone dashboard.
+  planet tracking, seeing and dispersion advice, and Browser mode for a phone.
 - **It runs without hardware.** Device emulators follow the real ZWO SDK and
   NexStar behaviour, so all of it can be tried, and tested, on a laptop.
 - **No internet required, and no cloud.** Online data is an optional extra

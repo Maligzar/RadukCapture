@@ -1,6 +1,6 @@
 #pragma once
 // ============================================================
-// DashboardLaunch.h -- the [DASH] button
+// DashboardLaunch.h -- the [BRWSR] button
 //
 // Opens RadukCaptureDashboard.html in the browser already holding the
 // WebSocket access token, so connecting no longer means opening
@@ -21,7 +21,7 @@
 // ── Phase 132.10a: the app writes the page ──────────────────
 //
 // The page is carried in the exe (RadukCapture.rc, resource 305) and
-// written to <data root>\data\dashboard.html on every [DASH], so the
+// written to <data root>\data\dashboard.html on every [BRWSR], so the
 // dashboard always matches the build that opened it and no longer has to
 // be found on disk. What the app adds on the way out
 // (PrepareDashboardHtml): the bundled fonts as @font-face, which the page
@@ -103,7 +103,7 @@ inline std::string FileUrlFromPath(const std::wstring& path) {
     return url;
 }
 
-// The link [DASH] opens. A token that is not plain hex is left out
+// The link [BRWSR] opens. A token that is not plain hex is left out
 // rather than escaped: the server would refuse it anyway, and the
 // dashboard then falls back to whatever token it already holds.
 inline std::string DashboardUrl(const std::wstring& dashboardPath, const std::string& token) {

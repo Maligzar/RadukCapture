@@ -1,4 +1,5 @@
 <meta charset="utf-8">
+<title>RadukCapture Browser</title>
 <style>
 :where(:root) {
   /* 132.10b. The app's roles (WebTheme.h): the app injects its palette,
@@ -666,7 +667,7 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
       <!-- Wind Stability Score (Dash's rule of thumb; phase 166.3 took out the one-telescope deductions) -->
       <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--d-border)">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-          <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--d-text-dim)" title="RadukCapture's score and verdict when it has one; otherwise Dash's own rule of thumb from wind and gusts">WIND STABILITY SCORE</div>
+          <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--d-text-dim)" title="RadukCapture's score and verdict when it has one; otherwise Browser mode's own rule of thumb from wind and gusts">WIND STABILITY SCORE</div>
           <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--d-text-dim)" id="wind-score-tier"></div>
         </div>
         <div style="display:flex;align-items:center;gap:10px">
@@ -692,7 +693,7 @@ body { background:var(--d-void); color:var(--d-text); font-family:'Barlow Conden
     <div class="panel" style="flex:0 0 auto">
       <div class="panel-title">🔗 OUTSIDE FORECASTS</div>
       <div style="display:flex;flex-direction:column;gap:8px;font-family:'Space Mono',monospace;font-size:12px">
-        <a id="coLink" href="https://clearoutside.com/" target="_blank" rel="noopener" style="color:var(--d-accent);text-decoration:none" title="Clear Outside's forecast for the location set in Dash">↗ CLEAR OUTSIDE</a>
+        <a id="coLink" href="https://clearoutside.com/" target="_blank" rel="noopener" style="color:var(--d-accent);text-decoration:none" title="Clear Outside's forecast for the location set in Browser mode">↗ CLEAR OUTSIDE</a>
         <a id="cdsLink" href="https://www.cleardarksky.com/csk/" target="_blank" rel="noopener" style="color:var(--d-accent);text-decoration:none" title="Clear Dark Sky's chart list">↗ CLEAR DARK SKY</a>
       </div>
     </div>
@@ -2141,7 +2142,7 @@ function rcConnect() {
         // answers anything else with this, not with telemetry.
         if (d && d.type === 'refused') {
           const why = 'Not sent: ' + (d.cmd || 'that command') +
-            ' needs the access token. Enter WsToken from rig.ini in the token box. Without it Dash can watch and STOP.';
+            ' needs the access token. Enter WsToken from rig.ini in the token box. Without it Browser mode can watch and STOP.';
           rcSetSyncMsg(why, 'err');
           rcLogSession('[RC] ' + why, 'err');
           return;

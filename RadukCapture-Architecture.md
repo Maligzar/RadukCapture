@@ -287,7 +287,7 @@ ASCOM is live, not superseded.
   by default. `WsLan` opens it to the network. Every connection needs
   `WsToken`, and `WsLanOpen` exempts private addresses only. The parser,
   `WsProtocol.h`, is fuzzed.
-- **Dashboard:** `RadukCaptureDashboard.html`, opened by `[DASH]`, with the
+- **Dashboard:** `RadukCaptureDashboard.html`, opened by `[BRWSR]`, with the
   token in the URL fragment so it never reaches a server.
 - **Leoben:** weather and sky into the ADC, status window, observation record
   and assistant.

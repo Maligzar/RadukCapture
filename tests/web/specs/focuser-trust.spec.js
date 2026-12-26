@@ -1,4 +1,4 @@
-// Phase 157.0e: Dash's focuser-trust card. When the focuser comes back with a
+// Phase 157.0e: Browser mode's focuser-trust card. When the focuser comes back with a
 // number that disagrees with the saved one, the card shows both and sends the
 // owner's answer (focuser_trust restore|accept). Needs no RadukCapture running:
 // the page is fed the app's telemetry and its sender is recorded, because a
@@ -17,7 +17,7 @@ const doubt = {
   eaf_trust_problem: 'the focuser reports 4761 but was last at 166700: accept its number or put 166700 back before any automatic move',
 };
 
-test.describe('Dash: the focuser-trust card', () => {
+test.describe('Browser mode: the focuser-trust card', () => {
   test.beforeEach(async ({ page }) => {
     await blockInternet(page);
     await page.goto(dashUrl(''));

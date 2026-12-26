@@ -117,7 +117,7 @@
 #include "core/SkyRates.h"
 #include "core/AcquireFrame.h"   // phase 157.0c
 #include "core/SlewFrame.h"      // phase 217.0: the frame after a slew to a planet
-#include "core/DashboardLaunch.h" // [DASH]: open the dashboard with its token
+#include "core/DashboardLaunch.h" // [BRWSR]: open the dashboard with its token
 #include "core/Scenario.h"        // Phase 125: --scenario, the app tests itself
 #include "core/TestProbe.h"
 #include "core/CoreLog.h"         // mount/tracker messages into the log
@@ -147,9 +147,9 @@
 #ifdef RADUK_EMULATOR
 #include "net/SntpStandIn.h"      // 2026-12-15: the mutual-event scenario's time server
 #endif
-#include <shlwapi.h>               // AssocQueryStringW: which browser [DASH] uses
+#include <shlwapi.h>               // AssocQueryStringW: which browser [BRWSR] uses
 #pragma comment(lib, "shlwapi.lib")
-#pragma comment(lib, "advapi32.lib")   // RegGetValueW: finding Edge for [DASH]
+#pragma comment(lib, "advapi32.lib")   // RegGetValueW: finding Edge for [BRWSR]
 #include "gui/ShareView.h"
 #include "gui/ObjectPanel.h"
 #include "gui/WorkspaceLayout.h"
@@ -11793,7 +11793,7 @@ static int RunApp(bool useEmulator) {
     toolbar.SetClipCallback([&]()    { preview.ToggleClip(); });
     toolbar.SetHardwareCallback([&]() { doHardwareButton(); });
 
-    // [DASH]: open the browser dashboard already holding the access token.
+    // [BRWSR]: open the browser dashboard already holding the access token.
     // The browser is asked for by name rather than by opening the file:
     // handing a file:// URL to its file association can drop the
     // #fragment, and the fragment is where the token rides (see
@@ -11831,7 +11831,7 @@ static int RunApp(bool useEmulator) {
                 std::ofstream f(path, std::ios::binary | std::ios::trunc);
                 f << out;
                 if (f) page = toWide(path);
-                else Log("[DASH] Could not write %s; looking for the page on disk\n", path.c_str());
+                else Log("[BRWSR] Could not write %s; looking for the page on disk\n", path.c_str());
             }
         }
         // Fallback, as before 132.10a: the file on disk, beside the exe or above.
@@ -11842,8 +11842,8 @@ static int RunApp(bool useEmulator) {
             }
         }
         if (page.empty()) {
-            Log("[DASH] No dashboard: not in the exe, and RadukCaptureDashboard.html not found\n");
-            notifBar.NotifyWarn(L"Dashboard not found - RadukCaptureDashboard.html "
+            Log("[BRWSR] No Browser mode page: not in the exe, and RadukCaptureDashboard.html not found\n");
+            notifBar.NotifyWarn(L"Browser mode not found - RadukCaptureDashboard.html "
                                 L"should be beside the exe or in a folder above it");
             return;
         }
@@ -11884,7 +11884,7 @@ static int RunApp(bool useEmulator) {
             const std::wstring args = dl::EdgeAppArguments(url);
             r = ShellExecuteW(nullptr, L"open", edge.c_str(), args.c_str(), nullptr, SW_SHOWNORMAL);
             appWindow = (INT_PTR)r > 32;
-            if (!appWindow) Log("[DASH] Edge did not start (ShellExecute %d); trying the default browser\n",
+            if (!appWindow) Log("[BRWSR] Edge did not start (ShellExecute %d); trying the default browser\n",
                                 (int)(INT_PTR)r);
         }
         if (!appWindow) {
@@ -11902,16 +11902,16 @@ static int RunApp(bool useEmulator) {
             }
         }
         if ((INT_PTR)r <= 32) {
-            Log("[DASH] Could not open the browser (ShellExecute %d)\n", (int)(INT_PTR)r);
-            notifBar.NotifyWarn(L"Could not open the browser for the dashboard");
+            Log("[BRWSR] Could not open the browser (ShellExecute %d)\n", (int)(INT_PTR)r);
+            notifBar.NotifyWarn(L"Could not open the web browser for Browser mode");
             return;
         }
         // Neither the token nor the URL is logged: this log is the
         // assistant's corpus.
-        Log("[DASH] Dashboard opened %s%s\n", appWindow ? "as an Edge app window" : "in the browser",
+        Log("[BRWSR] Browser mode opened %s%s\n", appWindow ? "as an Edge app window" : "in the browser",
             withToken ? ", signed in" : " WITHOUT a token - WsToken in rig.ini is missing or too weak");
-        if (withToken) notifBar.NotifyInfo(L"Dashboard opened - it connects by itself");
-        else           notifBar.NotifyWarn(L"Dashboard opened, but there is no usable WsToken to give it");
+        if (withToken) notifBar.NotifyInfo(L"Browser mode opened - it connects by itself");
+        else           notifBar.NotifyWarn(L"Browser mode opened, but there is no usable WsToken to give it");
     };
     toolbar.SetDashCallback([&]() { doDashboard(); });
 
@@ -14011,11 +14011,11 @@ static int RunApp(bool useEmulator) {
                 Log("[WS] Remote skyrun_stop\n");
             } else if (rc.cmd == "park") {
                 // Phase 156.2a: the same park as the mount window's PARK.
-                requestPark("Dash");
+                requestPark("Browser mode");
             } else if (rc.cmd == "weather_refresh") {
                 // Phase 165.4, and since 166.1 the same refresh as the app's
                 // weather window: Dash mirrors it.
-                refreshWeather("Dash");
+                refreshWeather("Browser mode");
             } else if (rc.cmd == "autofocus_abort") {
                 if (core.afCtl.Busy()) {
                     abortAutofocus();

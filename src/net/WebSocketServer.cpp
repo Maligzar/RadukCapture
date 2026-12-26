@@ -461,7 +461,7 @@ void WebSocketServer::HandleHandshake(WsClient& c, std::vector<std::string>& com
         // 154.0a: a page from the internet, in a browser on this
         // network. The origin is not echoed: it is the peer's own text.
         printf("[WSServer] Refused a tokenless client from a web page that is not on this "
-               "network (WsLanOpen admits only Dash and local pages without the token)\n");
+               "network (WsLanOpen admits only Browser mode and local pages without the token)\n");
         Refuse(c.sock, 403);
         c.closed = true;
         return;

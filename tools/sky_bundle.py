@@ -6,7 +6,7 @@ Three kinds of night go through it the same way (the owner, 2026-11-21):
   sky-run    an unattended sky run: the app wrote results.json there
   imaging    a normal night of imaging: no results.json, the evidence is
              the recordings, Autorun's rankings and the validation log
-  dash-test  a night with Dash's Playwright suite run against the app: as
+  dash-test  a night with Browser mode's Playwright suite run against the app: as
              imaging, plus Playwright's report
   report     the troubleshooting button (phase 171): the owner's words and
              the app's state in report.json, written by the app with the
@@ -166,18 +166,18 @@ def write_text(path, text):
 
 
 def night_summary(kind, night, recs, autoruns, validations, dash):
-    title = {"imaging": "Imaging night", "dash-test": "Dash test night"}.get(kind, "Night")
+    title = {"imaging": "Imaging night", "dash-test": "Browser mode test night"}.get(kind, "Night")
     out = [f"# {title} {night}", ""]
     out.append(f"- {len(recs)} recording(s); paths in `recordings.txt` (on the capture PC)")
     out.append(f"- Autorun rankings: {', '.join(autoruns) if autoruns else 'none'}")
     out.append(f"- Validation log: {', '.join(validations) if validations else 'none found for this night'}")
     if dash is not None:
         st, failed = dash
-        out.append(f"- Dash's Playwright suite: {st.get('expected', 0)} passed, {st.get('unexpected', 0)} failed, "
+        out.append(f"- Browser mode's Playwright suite: {st.get('expected', 0)} passed, {st.get('unexpected', 0)} failed, "
                    f"{st.get('skipped', 0)} skipped, {st.get('flaky', 0)} flaky")
         if failed:
             out.append("")
-            out.append("## Dash tests that did not pass")
+            out.append("## Browser mode tests that did not pass")
             out.append("")
             out.extend(f"- {f}" for f in failed)
     out.append("")
@@ -248,7 +248,7 @@ def bundle(results_path, log_path=None, logs_dir=None, captures_dir=None, dash_p
 
 
 def bundle_night(night, out_root, log_path=None, logs_dir=None, captures_dir=None, dash_path=None):
-    """An imaging night's bundle (or, with Playwright's report, a Dash test night's),
+    """An imaging night's bundle (or, with Playwright's report, a Browser mode test night's),
     in out_root/<night>/. Returns (folder, files written)."""
     if not (len(night) == 8 and night.isdigit()):
         raise ValueError(f"night must be YYYYMMDD, not {night!r}")
@@ -286,7 +286,7 @@ def bundle_report(report_dir):
         out.append("")
     files = sorted(n for n in os.listdir(report_dir) if n not in ("bundle.json", "summary.md"))
     out += ["## In this folder", ""] + [f"- `{n}`" for n in files]
-    out += ["", "The site, the Dash token and any key, secret or password were removed by the app before this was written."]
+    out += ["", "The site, the Browser mode token and any key, secret or password were removed by the app before this was written."]
     write_text(os.path.join(report_dir, "summary.md"), "\n".join(out) + "\n")
     write_text(os.path.join(report_dir, "bundle.json"),
                json.dumps({"format": "raduk-night-bundle", "version": 1, "kind": "report", "night": rep.get("night", ""),
@@ -365,7 +365,7 @@ def self_test():
             ok(False, "a file that is not results.json is refused")
         except ValueError:
             ok(True, "a file that is not results.json is refused")
-    # 2026-11-21: a normal imaging night, and a Dash test night.
+    # 2026-11-21: a normal imaging night, and a Browser mode test night.
     with tempfile.TemporaryDirectory() as d:
         log = """[ACQ] PLANET LOCK: locked
 [SHARP] 40
@@ -393,7 +393,7 @@ def self_test():
         ex = open(os.path.join(out, "log_excerpt.txt")).read()
         ok("[ACQ] PLANET LOCK: locked" in ex and "[SHARP]" not in ex, "the whole log's story lines, without a sky run's markers")
         rep = {"stats": {"expected": 38, "unexpected": 1, "skipped": 10, "flaky": 0}, "suites": [
-            {"title": "park.spec.js", "specs": [], "suites": [{"title": "Dash: park", "specs": [
+            {"title": "park.spec.js", "specs": [], "suites": [{"title": "Browser mode: park", "specs": [
                 {"title": "two taps send park", "tests": [{"projectName": "phone", "status": "unexpected",
                  "results": [{"status": "failed", "error": {"message": "expected PARK\nmore"}}]}]},
                 {"title": "fine", "tests": [{"projectName": "desktop", "status": "expected", "results": [{"status": "passed"}]}]}]}]}]}
@@ -401,9 +401,9 @@ def self_test():
         json.dump(rep, open(rp, "w"))
         out2, w2 = bundle_night("20261121", os.path.join(d, "fr2"), lp, logs, caps, rp)
         ok(json.load(open(os.path.join(out2, "bundle.json")))["kind"] == "dash-test" and "dash-results.json" in w2,
-           "with Playwright's report: a Dash test night, the report kept")
+           "with Playwright's report: a Browser mode test night, the report kept")
         sm2 = open(os.path.join(out2, "summary.md")).read()
-        ok("38 passed, 1 failed, 10 skipped" in sm2 and "park.spec.js > Dash: park > two taps send park [phone]: expected PARK" in sm2,
+        ok("38 passed, 1 failed, 10 skipped" in sm2 and "park.spec.js > Browser mode: park > two taps send park [phone]: expected PARK" in sm2,
            "the counts, and each failed test with its first error line", sm2)
         try:
             bundle_night("tonight", d)
