@@ -60,7 +60,8 @@
 #include "core/SerialPortScan.h"
 #include "core/SiteLocator.h"
 #include "core/CordWrap.h"
-#include "core/MountHome.h"       // phase 199.0: where home is, and the turn count since
+#include "core/MountHome.h"
+#include "core/MountPosFeed.h"   // phase 227.0       // phase 199.0: where home is, and the turn count since
 #include "core/LocateSearch.h"   // phase 176.5
 #include "core/ChaseSolve.h"     // phase 208.0
 #include "core/ProbeCentre.h"    // phase 208.2
@@ -1713,7 +1714,7 @@ static int RunApp(bool useEmulator) {
     raduk::core::PointingDrift pointDrift;
     // Called with homeMx held after every reading the count takes; set
     // once the logging is wired, below the mount window's callbacks.
-    std::function<void()> homeAfterSample;
+    std::function<void(double)> homeAfterSample;   // phase 227.0: with the reading's time
     std::mutex homeMx;
     // The poll thread's latest readings: motor counts and the hand control's alt/az.
     struct HomeFeed {
@@ -1732,7 +1733,8 @@ static int RunApp(bool useEmulator) {
     homeHooks.toGo = [&](double& az, double& alt) {
         double ra = 0, rl = 0;
         if (!homeRead(ra, rl) || !homeKeeper.Sample(ra, rl)) return false;
-        if (homeAfterSample) homeAfterSample();
+        if (homeAfterSample) homeAfterSample(std::chrono::duration<double>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
         az = homeKeeper.AzToHomeDeg();
         alt = homeKeeper.AltToHomeDeg();
         return true;
@@ -2368,6 +2370,53 @@ static int RunApp(bool useEmulator) {
         } else if (!savedTitle.empty()) {
             SetWindowTextW(hw, savedTitle.c_str());
             savedTitle.clear();
+        }
+    });
+
+    // Phase 227.0 (core/MountPosFeed.h): the mount's position read on a
+    // thread of its own, every 2 s, recording or not, flushing or not. It
+    // was started from the window's loop, which a stop that waits for the
+    // flush holds: on 2026-12-19 the app read no position for about 67 s,
+    // twice, while a 4K run's cache flushed. Each reading keeps its time;
+    // the window drains them (homePoll) and the count and the move log
+    // take every one, however late.
+    raduk::core::mountpos::Feed mposFeed;
+    std::atomic<float> mposAlt{-1.0f}, mposAz{-1.0f};
+    struct MountPosReader {
+        std::atomic<bool> run{true};
+        std::thread th;
+        ~MountPosReader() { run = false; if (th.joinable()) th.join(); }
+    } mposReader;
+    mposReader.th = std::thread([&]() {
+        raduk::core::mountpos::GapWatch gaps;
+        while (mposReader.run.load()) {
+            if (mount && mount->IsConnected()) {
+                raduk::core::mountpos::Sample s;
+                double alt = 0, az = 0;
+                s.zOk = mount->GetAltAz(alt, az);
+                if (s.zOk) { s.zAlt = alt; s.zAz = az; mposAlt.store((float)alt); mposAz.store((float)az); }
+                double eAz = 0, eAlt = 0;
+                s.eOk = mount->IsConnected() && mount->GetAxisPositions(eAz, eAlt);
+                if (s.eOk) { s.eAz = eAz; s.eAlt = eAlt; }
+                s.tS = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                {
+                    std::lock_guard<std::mutex> lk(homeFeed.mx);
+                    homeFeed.seq++;
+                    homeFeed.zOk = s.zOk; homeFeed.zAlt = s.zAlt; homeFeed.zAz = s.zAz;
+                    homeFeed.eOk = s.eOk; homeFeed.eAz = s.eAz; homeFeed.eAlt = s.eAlt;
+                }
+                mposFeed.Push(s);
+                if (s.zOk || s.eOk) {
+                    const double g = gaps.Ok(s.tS);
+                    if (g > 0.0) {
+                        const std::string line = raduk::core::mountpos::GapLine(
+                            g, capturer.IsRecording(), capturer.FlushPending());
+                        Log("%s\n", line.c_str());
+                    }
+                }
+            }
+            for (int i = 0; i < raduk::core::mountpos::kReadMs / 100 && mposReader.run.load(); ++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     });
     wchar_t title[192];
@@ -8553,25 +8602,15 @@ static int RunApp(bool useEmulator) {
             Log("[HOME] %s%s%s\n", kind, detail.empty() ? "" : ": ", detail.c_str());
         }
     };
-    homeAfterSample = [&]() {
+    homeAfterSample = [&](double tS) {
         raduk::core::MoveLog::Move m;
-        if (homeMoves.Feed(homeSteadyS(), homeKeeper.UnwrappedAz(), homeKeeper.LastAlt(), m))
+        if (homeMoves.Feed(tS, homeKeeper.UnwrappedAz(), homeKeeper.LastAlt(), m))
             homeRow(m.kind.c_str(), "", &m);
     };
 
-    // From the 2 s mount poll, on this thread.
-    auto homePoll = [&]() {
-        HomeFeed s;   // a copy of the readings
-        {
-            std::lock_guard<std::mutex> lk(homeFeed.mx);
-            s.seq = homeFeed.seq; s.eOk = homeFeed.eOk; s.zOk = homeFeed.zOk;
-            s.eAz = homeFeed.eAz; s.eAlt = homeFeed.eAlt; s.zAlt = homeFeed.zAlt; s.zAz = homeFeed.zAz;
-        }
-        if (s.seq == homeWatch.seen) return;
-        // The drive holds the lock while it reads, and feeds the count itself.
-        std::unique_lock<std::mutex> lk(homeMx, std::try_to_lock);
-        if (!lk.owns_lock() || homeCtl.moving()) return;
-        homeWatch.seen = s.seq;
+    // One reading from the position reader, on this thread, with homeMx
+    // held. Phase 227.0: each queued reading in turn, at its own time.
+    auto homeTake = [&](const raduk::core::mountpos::Sample& s) {
         // Disconnected is not unaligned: the watch waits, and judges the
         // alignment again when the mount is back.
         if (!mount || !mount->IsConnected()) return;
@@ -8602,7 +8641,7 @@ static int RunApp(bool useEmulator) {
         const bool enc = homeKeeper.Frame() == "encoder";
         if (!(enc ? s.eOk : s.zOk)) return;
         if (!homeKeeper.Sample(enc ? s.eAz : s.zAz, enc ? s.eAlt : s.zAlt)) return;
-        homeAfterSample();
+        homeAfterSample(s.tS);
         if (!homeKeeper.Dropped().empty() && homeKeeper.Dropped() != homeWatch.droppedSaid) {
             homeWatch.droppedSaid = homeKeeper.Dropped();
             homeWatch.inferSaid = false;
@@ -8706,6 +8745,17 @@ static int RunApp(bool useEmulator) {
             homeWatch.savedUnw = homeKeeper.UnwrappedAz();
             homeWatch.savedAt = now;
         }
+    };
+    // From the window's loop: every reading the position reader queued
+    // since the last call, oldest first. While HOME drives (it feeds the
+    // count itself) the queue is emptied unused; while another holder has
+    // homeMx it waits for the next call.
+    auto homePoll = [&]() {
+        std::unique_lock<std::mutex> lk(homeMx, std::try_to_lock);
+        if (!lk.owns_lock()) return;
+        const auto samples = mposFeed.Drain();
+        if (homeCtl.moving()) return;
+        for (const auto& s : samples) homeTake(s);
     };
 
     auto requestHome = [&](const char* from) {
@@ -8840,7 +8890,7 @@ static int RunApp(bool useEmulator) {
         {
             std::lock_guard<std::mutex> lk(homeMx);
             double ra = 0, rl = 0;   // a fresh reading, not the poll's
-            if (homeRead(ra, rl) && homeKeeper.Sample(ra, rl)) homeAfterSample();
+            if (homeRead(ra, rl) && homeKeeper.Sample(ra, rl)) homeAfterSample(homeSteadyS());
             homeKeeper.SetHome(raduk::core::HomeKeeper::Source::SetByHand, zOk, zAlt, zAz);
             homeRow("home_set", "SET HOME", nullptr);
             homeSave();
@@ -17526,38 +17576,12 @@ static int RunApp(bool useEmulator) {
                                 : std::string("UNKNOWN"),
                             true);
                     }
-                    // GetAltAz is a serial round-trip — run it on a dedicated thread
-                    // so it never stalls the render loop. Cached result read back here.
-                    static std::atomic<float> cachedAlt{-1.0f};
-                    // Phase 67: azimuth was fetched here and thrown away.
-                    // It is what cord wrap is measured from, and without
-                    // it the Az readout could never be anything but "--".
-                    static std::atomic<float> cachedAz{-1.0f};
-                    static std::atomic<bool>  altPending{false};
-                    if (!altPending.load()) {
-                        altPending.store(true);
-                        const bool started = workers.Spawn([&]() {
-                            double alt = 0, az = 0;
-                            const bool zOk = mount && mount->IsConnected() && mount->GetAltAz(alt, az);
-                            if (zOk) {
-                                cachedAlt.store((float)alt);
-                                cachedAz.store((float)az);
-                            }
-                            // Phase 199.0: the motor counts HOME keeps, in the same round.
-                            double eAz = 0, eAlt = 0;
-                            const bool eOk = mount && mount->IsConnected() && mount->GetAxisPositions(eAz, eAlt);
-                            {
-                                std::lock_guard<std::mutex> lk(homeFeed.mx);
-                                homeFeed.seq++;
-                                homeFeed.zOk = zOk; homeFeed.zAlt = alt; homeFeed.zAz = az;
-                                homeFeed.eOk = eOk; homeFeed.eAz = eAz; homeFeed.eAlt = eAlt;
-                            }
-                            altPending.store(false);
-                        });
-                        if (!started) altPending.store(false);
-                    }
-                    float alt = cachedAlt.load();
-                    float az  = cachedAz.load();
+                    // Phase 227.0: the alt/az and the motor counts come from
+                    // the position reader's own thread (mposReader, every
+                    // 2 s); here only its latest values are read back.
+                    // Phase 67: azimuth is what cord wrap is measured from.
+                    float alt = mposAlt.load();
+                    float az  = mposAz.load();
                     homePoll();   // phase 199.0: feed the count, watch the alignment
                     // Phase 75: mount source for the motion plot. This is
                     // the 500ms poll (2s while capturing), so it is the

@@ -416,12 +416,18 @@ void CentroidTracker::_DriveAxes(IMount* mount, float azRate, float altRate) {
 
 // Keep the mount tracking at the measured rates plus the integral (no
 // proportional correction): what to do while the image cannot be trusted.
-void CentroidTracker::_HoldRates(IMount* mount) {
+//
+// 2026-12-25: plus the altitude catch-up (AltCatchup.h), when the motor has
+// been found running behind its command. Left out, the hold ran the motor
+// that much slow for the whole loss: 1.16 "/s for 30 s put the Moon 35"
+// (171 px) off when the image came back, and its pull-in overshot
+// (tests/tracking_moon.cpp section 3, failing on the rig at its site).
+void CentroidTracker::_HoldRates(IMount* mount, float altCatchupAs) {
     float a, b;
     {
         std::lock_guard<std::mutex> lk(m_mutex);
         a = m_baseRateAs[0] + m_integAs[0];
-        b = m_baseRateAs[1] + m_integAs[1];
+        b = m_baseRateAs[1] + m_integAs[1] + altCatchupAs;
     }
     _DriveAxes(mount, a, b);
 }
@@ -1172,7 +1178,7 @@ void CentroidTracker::Run() {
             wasSuspended = false;
             cuForget();
             if (m_appDriving.load() && stage != AcquisitionStage::Calibrating) {
-                _HoldRates(s.mount);
+                _HoldRates(s.mount, cu.ff);
                 { std::lock_guard<std::mutex> lk(m_mutex); m_samples.clear(); }
                 watchStage = AcquisitionStage::Off;
                 CoreLog("[GUIDE] hand jog ended: rates restored, centring from the new position\n");
@@ -1209,7 +1215,7 @@ void CentroidTracker::Run() {
                     s.fw, s.fh);
             { std::lock_guard<std::mutex> lk(m_mutex); m_samples.clear(); }
             watchStage = AcquisitionStage::Off;   // runaway reference restarts
-            if (m_appDriving.load()) _HoldRates(s.mount);
+            if (m_appDriving.load()) _HoldRates(s.mount, cu.ff);
             cuForget();
             continue;
         }
@@ -1221,7 +1227,7 @@ void CentroidTracker::Run() {
                 CoreLog("[CentroidTracker] Centroid lost%s\n",
                         m_appDriving.load() ? " - holding the tracking rates" : "");
                 TelLock("lost", m_appDriving.load() ? "holding the tracking rates" : "");
-                if (m_appDriving.load()) _HoldRates(s.mount);
+                if (m_appDriving.load()) _HoldRates(s.mount, cu.ff);
             }
             const bool graceOver = std::chrono::duration_cast<std::chrono::milliseconds>(
                 nowL - lostSince).count() >= m_lostGraceMs.load();
