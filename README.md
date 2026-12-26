@@ -442,7 +442,7 @@ the real rig indoors, only in the emulator and bench tests, or not run at all.
 | 77 | AutoStakkert handoff | Rig-tested |  | measured rig 1 |
 | 220 | One checklist before REC (roadmap row 13 of the platform review) | Emulator-tested | NEW | gated 1 |
 | 216 | The Moon map as the reference: where a frame is, its angle, a place held | Emulator-tested | NEW | gated 1 |
-| 211 | PLANET LOCK holds the Moon, at the Moon's own rate | Emulator-tested | NEW | gated 1 |
+| 211 | PLANET LOCK holds the Moon, at the Moon's own rate | Emulator-tested | NEW | gated 2 |
 | 209 | POINT SOLVE: the live frame, and an answer you can see | Emulator-tested | NEW | gated 2 |
 | 208 | CHASE: the planet followed back after it leaves the frame, and LOCATE refined | Emulator-tested | NEW | gated 2 |
 | 205 | The rig model: what telemetry.db says about this scope, fitted ahead of time | Emulator-tested | NEW | gated 1 |
@@ -684,6 +684,9 @@ app also loads as reference context for the AI assistant.
 - [docs/BACKLOG.md](docs/BACKLOG.md): the prioritized development backlog,
   the PRD's work ranked into phases with dependencies, hardware gates and
   acceptance criteria.
+- [docs/UI-UX-Spec.md](docs/UI-UX-Spec.md): the UI/UX design specification,
+  the screen layouts and flows for Operator Studio, Planetary Imaging, the NEO
+  Observatory, Deep Sky and the Public Observatory.
 - [docs/HARDWARE-LIMITS.md](docs/HARDWARE-LIMITS.md): the limits found in
   the 8SE mount, its hand control, the EAF and the ASI678MC, how each was
   measured, and what the app does about it, for other owners and the makers.
