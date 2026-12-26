@@ -113,7 +113,7 @@ inline ScopeField FieldFromOptics(double altDeg, double azDeg, double arcsecPerP
     f.valid = true;
     f.altDeg = altDeg; f.azDeg = azDeg;
     f.radiusDeg = arcsecPerPx * std::hypot((double)widthPx, (double)heightPx) / 2.0 / 3600.0;
-    f.widthDeg = arcsecPerPx * (double)std::max(widthPx, heightPx) / 3600.0;
+    f.widthDeg = arcsecPerPx * (double)(std::max)(widthPx, heightPx) / 3600.0;
     return f;
 }
 

@@ -130,7 +130,7 @@ public:
         s += b;
         if (e.atFrame >= 0) { std::snprintf(b, sizeof(b), ", about frame %lld", e.atFrame); s += b; }
         if (e.crossed) {
-            std::snprintf(b, sizeof(b), ", in the field %.1f s", std::max(0.0, e.inLastUnix - e.inFirstUnix));
+            std::snprintf(b, sizeof(b), ", in the field %.1f s", (std::max)(0.0, e.inLastUnix - e.inFirstUnix));
             s += b;
             if (e.inFirstFrame >= 0 && e.inLastFrame >= 0) {
                 std::snprintf(b, sizeof(b), " (about frames %lld to %lld)", e.inFirstFrame, e.inLastFrame);
