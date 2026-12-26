@@ -1,0 +1,24 @@
+{
+"format":"raduk-problem-report","version":1,
+"stamp":"20261225_194303","night":"20261225","app":"3.4.50","stage":"alpha","emulator":true,
+"description":"When waiting on an answerr from the AI.  The panel should pulse red so that we know that it is working on an answer ",
+"state":{
+ "target":"Saturn",
+ "profile":"Saturn",
+ "camera":"open",
+ "exposure":"0.74 ms, gain 253",
+ "frame":"480x360 8-bit",
+ "capture":"20.0 fps, 0 dropped",
+ "seeing":"planet: seeing about 0.50\" (r0 22.0 cm, jitter 0.22\" rms); shake at 1.5 Hz, 0.15\" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it",
+ "recording":"no",
+ "auto exposure":"manual",
+ "focuser":"167996",
+ "autofocus":"idle",
+ "mount":"connected",
+ "tracker":"LOCKED",
+ "sky run":"idle",
+ "park":"idle",
+ "screenshots":"7"
+},
+"files":["log_tail.txt","rig_redacted.ini","sequence.txt","runs_quality.md","rig_model.md"]
+}

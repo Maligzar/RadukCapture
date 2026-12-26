@@ -1,0 +1,1 @@
+When waiting on an answerr from the AI.  The panel should pulse red so that we know that it is working on an answer 

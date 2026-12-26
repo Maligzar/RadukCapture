@@ -1,0 +1,429 @@
+19:32:00.427 [FOCUS] one command may travel 12000 steps (FocuserMaxTravelSteps)
+19:32:00.428 [FOCUS] REFINE walks toward focus when its probes slope with no peak: 8000 steps at most (AutofocusWalkSteps)
+19:32:00.428 [FOCUS] fine pass frames in 4 batch(es) 250 ms apart (AutofocusFineBatches); REFINE fit parabola (AutofocusRefineFit); verify after every sweep OFF (AutofocusVerifyAlways); focuser repeatability not measured (FocuserRepeatSteps)
+19:32:00.428 [FOCUS] fine pass scores luminance, all four sites (AutofocusChannel)
+19:32:00.429 [FOCUS] AUTO FOCUS runs REFINE, for a planet already in focus (AutofocusMode); critical focus zone 55 steps at f/9.2 (225 um, mechanical estimate)
+19:32:00.429 [FOCUS] every move ends outward, rising numbers (FocuserFinalDirection); fine pass ON (AutofocusFineStage)
+19:32:00.429 [FOCUS] overshoot 1500 steps, from 3 x the backlash figure, at least 1500, not measured
+19:32:00.429 [FOCUS] backlash 200 steps, from the default 200, not measured; EAF firmware had 0; one-sided moves ON
+19:32:00.444 [CAPTURE] recording cache safety stop at 95%
+19:32:00.757 [ALIGN] The mount was already aligned when the app started (Quick Align on the hand control before launch)
+19:32:02.634 [READY] 8 ok, 0 warn, 0 fail, 0 unknown, 4 to check by hand
+19:32:02.678 [GUIDE] base rates: from the sky model (LockFeedForward=1)
+19:32:03.110 [SEEING] planet: too few frames (need 128)
+19:32:13.114 [SEEING] planet: seeing about 0.33" (r0 33.6 cm, jitter 0.15" rms); shake at 1.6 Hz, 0.20" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:13.114 [SEEING] shake 1.6 Hz: the mount or tripod is swaying (0.20" rms, left out of the figure)
+19:32:18.120 [SEEING] planet: seeing about 3.87" (r0 2.9 cm, jitter 1.17" rms); shake at 2.6 Hz, 0.50" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:22.635 [CaptureThread] Stopped — 445 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:32:23.136 [SEEING] planet: seeing about 412.31" (r0 0.0 cm, jitter 57.51" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:28.181 [SEEING] planet: seeing about 895.26" (r0 0.0 cm, jitter 109.74" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:28.690 [GRS] from JUPOS, 6,311 measurements, newest 2026-07-07: System II 90.5 on 2026-07-07, drift +1.62 deg a month (114 of 114 days in 240 days agree, scatter 0.7 deg); 68% error 1.2 deg 30 days out, 1.7 at 90.
+19:32:33.211 [SEEING] planet: seeing about 906.04" (r0 0.0 cm, jitter 110.84" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:35.475 [FACTS] a line was refused (its negations differ from its source); its source goes up word for word
+19:32:35.903 [FACTS] queued a fact verbatim: refused: its negations differ from its source
+19:32:38.218 [SEEING] planet: seeing about 930.79" (r0 0.0 cm, jitter 113.36" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:43.240 [SEEING] planet: seeing about 709.12" (r0 0.0 cm, jitter 90.37" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:48.248 [SEEING] planet: seeing about 604.98" (r0 0.0 cm, jitter 79.17" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:50.544 [MountEmulator] GoTo complete (sim pointing error 45"/25")
+19:32:53.266 [SEEING] planet: seeing about 81.49" (r0 0.1 cm, jitter 14.89" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:32:58.298 [SEEING] planet: seeing about 828.00" (r0 0.0 cm, jitter 102.83" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:03.344 [SEEING] planet: seeing about 732.42" (r0 0.0 cm, jitter 92.84" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:08.364 [SEEING] planet: seeing about 759.71" (r0 0.0 cm, jitter 95.71" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:12.213 [CaptureThread] Stopped — 992 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:33:12.478 [ACQ] Centroid lost — resetting to Off
+19:33:13.385 [SEEING] planet: seeing about 732.27" (r0 0.0 cm, jitter 92.82" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:18.411 [SEEING] planet: seeing about 450.53" (r0 0.0 cm, jitter 61.92" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:22.631 [FACTS] a line was refused ("earth" is out of its source's order); its source goes up word for word
+19:33:22.966 [FACTS] queued a fact verbatim: refused: "earth" is out of its source's order
+19:33:23.459 [SEEING] planet: seeing about 430.30" (r0 0.0 cm, jitter 59.60" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:28.463 [SEEING] planet: seeing about 465.04" (r0 0.0 cm, jitter 63.58" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:33.511 [SEEING] planet: seeing about 548.70" (r0 0.0 cm, jitter 72.98" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:38.552 [SEEING] planet: seeing about 598.37" (r0 0.0 cm, jitter 78.44" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:43.566 [SEEING] planet: seeing about 582.21" (r0 0.0 cm, jitter 76.67" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:48.568 [SEEING] planet: seeing about 491.23" (r0 0.0 cm, jitter 66.55" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:53.609 [SEEING] planet: seeing about 1043.73" (r0 0.0 cm, jitter 124.71" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:33:58.654 [SEEING] planet: seeing about 1090.04" (r0 0.0 cm, jitter 129.31" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:03.670 [SEEING] planet: seeing about 1032.54" (r0 0.0 cm, jitter 123.60" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:08.697 [SEEING] planet: seeing about 681.93" (r0 0.0 cm, jitter 87.47" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:13.701 [SEEING] planet: seeing about 581.26" (r0 0.0 cm, jitter 76.57" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:18.718 [SEEING] planet: seeing about 545.27" (r0 0.0 cm, jitter 72.60" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:23.766 [SEEING] planet: seeing about 501.73" (r0 0.0 cm, jitter 67.73" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:27.135 [MountEmulator] GoTo complete (sim pointing error 45"/25")
+19:34:28.795 [SEEING] planet: seeing about 507.63" (r0 0.0 cm, jitter 68.40" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:33.819 [SEEING] planet: seeing about 541.98" (r0 0.0 cm, jitter 72.23" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:38.824 [SEEING] planet: seeing about 533.21" (r0 0.0 cm, jitter 71.26" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:43.868 [SEEING] planet: seeing about 540.41" (r0 0.0 cm, jitter 72.06" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:48.913 [SEEING] planet: seeing about 553.84" (r0 0.0 cm, jitter 73.55" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:53.954 [SEEING] planet: seeing about 526.87" (r0 0.0 cm, jitter 70.55" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:34:58.967 [SEEING] planet: seeing about 390.39" (r0 0.0 cm, jitter 54.95" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:03.994 [SEEING] planet: seeing about 422.26" (r0 0.0 cm, jitter 58.67" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:09.021 [SEEING] planet: seeing about 454.15" (r0 0.0 cm, jitter 62.34" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:14.044 [SEEING] planet: seeing about 478.55" (r0 0.0 cm, jitter 65.12" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:19.069 [SEEING] planet: seeing about 490.25" (r0 0.0 cm, jitter 66.44" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:22.679 [GUIDE] the frame changed (3840x2160): holding the rates and re-referencing
+19:35:23.181 [GUIDE] rates worked out at alt 54.96 az 202.82, where the tube points (the GoTo target, or the pointing model); the hand control says alt 54.39 az 204.35
+19:35:23.181 [GUIDE] base rates from the sky model: az 24.80 alt -4.84 "/s at az 202.8 alt 55.0 (calibration had az 24.40 alt -5.18)
+19:35:23.182 [GUIDE] CENTERING err 30.4" (119, 68 px)  axis err az -33.6 alt 23.6"  rates az 24.80-17.65 alt -4.84+11.93+0.00 "/s  alt motor nan "/s
+19:35:24.106 [SEEING] planet: seeing about 487.28" (r0 0.0 cm, jitter 66.11" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:25.188 [GUIDE] CENTERING err 10.4" (40, 24 px)  axis err az -11.3 alt 8.1"  rates az 24.79-8.79 alt -4.85+4.61+0.00 "/s  alt motor 5.36 "/s
+19:35:26.693 [GUIDE] centred: the altitude correction now stays within 50% of its rate, as when LOCKED, until the lock starts again
+19:35:27.194 [GUIDE] CENTERING err 3.6" (-16, -3 px)  axis err az 5.2 alt -2.0"  rates az 24.79-0.41 alt -4.85-0.43+0.00 "/s  alt motor -2.85 "/s
+19:35:29.145 [SEEING] planet: seeing about 469.69" (r0 0.0 cm, jitter 64.11" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:29.200 [GUIDE] CENTERING err 4.0" (-17, -4 px)  axis err az 5.8 alt -2.2"  rates az 24.79+0.48 alt -4.85-0.59+0.00 "/s  alt motor -5.44 "/s
+19:35:31.206 [GUIDE] CENTERING err 2.9" (-13, -3 px)  axis err az 4.2 alt -1.7"  rates az 24.78+0.19 alt -4.86-0.39+0.00 "/s  alt motor -5.33 "/s
+19:35:33.210 [GUIDE] CENTERING err 2.3" (-10, -4 px)  axis err az 3.0 alt -1.6"  rates az 24.78-0.06 alt -4.86-0.37+0.00 "/s  alt motor -5.22 "/s
+19:35:34.181 [SEEING] planet: seeing about 446.75" (r0 0.0 cm, jitter 61.49" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:34.692 [CaptureThread] Stopped — 2840 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:35:34.713 [GUIDE] the frame changed (3840x2160): holding the rates and re-referencing
+19:35:34.964 [GUIDE] the frame changed (640x480): holding the rates and re-referencing
+19:35:35.216 [GUIDE] LOCKED err 1.4" (6, 1 px)  axis err az -2.2 alt 0.6"  rates az 24.78-2.21 alt -4.86+0.39+0.00 "/s  alt motor -5.22 "/s
+19:35:37.162 [CaptureThread] Stopped — 50 frames captured, 0 timeouts, 0 SDK drops, 0 overruns
+19:35:37.225 [GUIDE] the frame changed (640x480): holding the rates and re-referencing
+19:35:37.476 [GUIDE] the frame changed (480x360): holding the rates and re-referencing
+19:35:37.728 [GUIDE] LOCKED err 1.7" (-6, -4 px)  axis err az 1.8 alt -1.3"  rates az 24.77-1.02 alt -4.86+0.39+0.00 "/s  alt motor -5.22 "/s
+19:35:39.183 [SEEING] planet: seeing about 586.33" (r0 0.0 cm, jitter 77.13" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:39.737 [GUIDE] LOCKED err 2.7" (-10, -7 px)  axis err az 2.5 alt -2.3"  rates az 24.77-0.60 alt -4.87+0.39+0.00 "/s  alt motor -4.45 "/s
+19:35:41.746 [GUIDE] LOCKED err 3.9" (-13, -12 px)  axis err az 2.9 alt -3.5"  rates az 24.77-0.22 alt -4.87-0.69+0.00 "/s  alt motor -4.80 "/s
+19:35:43.755 [GUIDE] LOCKED err 3.3" (-11, -10 px)  axis err az 2.6 alt -3.0"  rates az 24.76-0.05 alt -4.87+0.30+0.00 "/s  alt motor -5.26 "/s
+19:35:44.186 [SEEING] planet: seeing about 643.98" (r0 0.0 cm, jitter 83.40" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:45.763 [GUIDE] LOCKED err 3.2" (-9, -11 px)  axis err az 1.9 alt -2.9"  rates az 24.76-0.03 alt -4.88+0.23+0.00 "/s  alt motor -5.39 "/s
+19:35:47.772 [GUIDE] LOCKED err 3.2" (-8, -12 px)  axis err az 1.2 alt -3.1"  rates az 24.76-0.08 alt -4.88-0.76+0.00 "/s  alt motor -5.11 "/s
+19:35:49.186 [SEEING] planet: seeing about 653.11" (r0 0.0 cm, jitter 84.38" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:49.781 [GUIDE] LOCKED err 3.2" (-6, -13 px)  axis err az 0.6 alt -3.2"  rates az 24.75-0.18 alt -4.88-0.80+0.00 "/s  alt motor -5.01 "/s
+19:35:51.790 [GUIDE] LOCKED err 2.8" (-5, -12 px)  axis err az 0.2 alt -2.8"  rates az 24.75-0.25 alt -4.88+0.11+0.00 "/s  alt motor -5.35 "/s
+19:35:53.799 [GUIDE] LOCKED err 3.0" (-4, -13 px)  axis err az -0.1 alt -2.9"  rates az 24.75-0.33 alt -4.89+0.06+0.00 "/s  alt motor -5.33 "/s
+19:35:54.188 [SEEING] planet: seeing about 651.98" (r0 0.0 cm, jitter 84.26" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:55.809 [GUIDE] LOCKED err 3.2" (-5, -14 px)  axis err az -0.2 alt -3.1"  rates az 24.74-0.36 alt -4.89-0.91+0.00 "/s  alt motor -5.04 "/s
+19:35:57.818 [GUIDE] LOCKED err 3.1" (-5, -13 px)  axis err az -0.2 alt -3.1"  rates az 24.74-0.37 alt -4.89-0.92+0.00 "/s  alt motor -5.08 "/s
+19:35:59.191 [SEEING] planet: seeing about 652.98" (r0 0.0 cm, jitter 84.37" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:35:59.827 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.0 alt -2.8"  rates az 24.74-0.35 alt -4.90-0.02+0.00 "/s  alt motor -5.35 "/s
+19:36:01.836 [GUIDE] LOCKED err 2.8" (-4, -12 px)  axis err az 0.0 alt -2.8"  rates az 24.73-0.35 alt -4.90-0.05+0.00 "/s  alt motor -5.37 "/s
+19:36:03.845 [GUIDE] LOCKED err 3.1" (-5, -13 px)  axis err az 0.0 alt -3.1"  rates az 24.73-0.34 alt -4.90-1.00+0.00 "/s  alt motor -5.07 "/s
+19:36:04.193 [SEEING] planet: seeing about 648.68" (r0 0.0 cm, jitter 83.90" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:05.855 [GUIDE] LOCKED err 2.9" (-5, -12 px)  axis err az -0.0 alt -2.9"  rates az 24.73-0.36 alt -4.90-0.08+0.00 "/s  alt motor -5.19 "/s
+19:36:07.869 [GUIDE] LOCKED err 2.8" (-4, -12 px)  axis err az -0.2 alt -2.8"  rates az 24.72-0.41 alt -4.91-0.11+0.00 "/s  alt motor -5.29 "/s
+19:36:09.194 [SEEING] planet: seeing about 611.93" (r0 0.0 cm, jitter 79.92" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:09.878 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.9"  rates az 24.72-0.39 alt -4.91-0.14+0.00 "/s  alt motor -5.36 "/s
+19:36:11.887 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.9"  rates az 24.72-0.38 alt -4.91-0.14+0.00 "/s  alt motor -5.03 "/s
+19:36:13.897 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.8"  rates az 24.71-0.39 alt -4.91-0.16+0.00 "/s  alt motor -5.27 "/s
+19:36:14.198 [SEEING] planet: seeing about 561.10" (r0 0.0 cm, jitter 74.35" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:15.906 [GUIDE] LOCKED err 2.9" (-4, -13 px)  axis err az -0.1 alt -2.9"  rates az 24.71-0.39 alt -4.92-0.18+0.00 "/s  alt motor -5.28 "/s
+19:36:17.916 [GUIDE] LOCKED err 3.1" (-5, -13 px)  axis err az 0.0 alt -3.0"  rates az 24.71-0.37 alt -4.92-1.10+0.00 "/s  alt motor -5.07 "/s
+19:36:19.199 [SEEING] planet: seeing about 563.74" (r0 0.0 cm, jitter 74.64" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:19.923 [GUIDE] LOCKED err 2.7" (-5, -11 px)  axis err az 0.1 alt -2.7"  rates az 24.70-0.33 alt -4.92-0.21+0.00 "/s  alt motor -5.42 "/s
+19:36:21.932 [GUIDE] LOCKED err 3.0" (-5, -12 px)  axis err az 0.2 alt -3.0"  rates az 24.70-0.30 alt -4.93-0.21+0.00 "/s  alt motor -5.11 "/s
+19:36:23.941 [GUIDE] LOCKED err 2.8" (-5, -12 px)  axis err az 0.1 alt -2.8"  rates az 24.70-0.33 alt -4.93-0.23+0.00 "/s  alt motor -5.09 "/s
+19:36:24.201 [SEEING] planet: seeing about 587.92" (r0 0.0 cm, jitter 77.30" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:25.953 [GUIDE] LOCKED err 3.0" (-5, -13 px)  axis err az 0.0 alt -2.9"  rates az 24.69-0.34 alt -4.93-0.23+0.00 "/s  alt motor -5.13 "/s
+19:36:27.964 [GUIDE] LOCKED err 2.7" (-4, -12 px)  axis err az -0.1 alt -2.7"  rates az 24.69-0.39 alt -4.93-0.24+0.00 "/s  alt motor -5.36 "/s
+19:36:29.204 [SEEING] planet: seeing about 587.93" (r0 0.0 cm, jitter 77.30" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:29.974 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.9"  rates az 24.69-0.39 alt -4.94-0.24+0.00 "/s  alt motor -5.15 "/s
+19:36:31.984 [GUIDE] LOCKED err 3.0" (-4, -13 px)  axis err az -0.1 alt -2.9"  rates az 24.68-0.40 alt -4.94-0.26+0.00 "/s  alt motor -5.34 "/s
+19:36:33.992 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.9"  rates az 24.68-0.41 alt -4.94-0.26+0.00 "/s  alt motor -5.18 "/s
+19:36:34.206 [SEEING] planet: seeing about 566.38" (r0 0.0 cm, jitter 74.93" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:36.002 [GUIDE] LOCKED err 3.0" (-5, -13 px)  axis err az -0.1 alt -3.0"  rates az 24.68-0.40 alt -4.95-0.26+0.00 "/s  alt motor -5.18 "/s
+19:36:38.010 [GUIDE] LOCKED err 3.0" (-5, -13 px)  axis err az 0.0 alt -3.0"  rates az 24.67-0.38 alt -4.95-0.27+0.00 "/s  alt motor -5.29 "/s
+19:36:39.206 [SEEING] planet: seeing about 525.42" (r0 0.0 cm, jitter 70.39" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:40.020 [GUIDE] LOCKED err 3.0" (-5, -13 px)  axis err az 0.1 alt -3.0"  rates az 24.67-0.36 alt -4.95-0.28+0.00 "/s  alt motor -5.33 "/s
+19:36:42.027 [GUIDE] LOCKED err 2.9" (-5, -12 px)  axis err az 0.2 alt -2.9"  rates az 24.67-0.32 alt -4.95-0.28+0.00 "/s  alt motor -5.21 "/s
+19:36:44.035 [GUIDE] LOCKED err 3.1" (-5, -13 px)  axis err az 0.1 alt -3.0"  rates az 24.66-0.35 alt -4.96-1.20+0.00 "/s  alt motor -5.21 "/s
+19:36:44.207 [SEEING] planet: seeing about 474.60" (r0 0.0 cm, jitter 64.67" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:46.045 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az 0.0 alt -2.8"  rates az 24.66-0.37 alt -4.96-0.29+0.00 "/s  alt motor -5.36 "/s
+19:36:48.055 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.9"  rates az 24.66-0.39 alt -4.96-0.29+0.00 "/s  alt motor -5.22 "/s
+19:36:49.208 [SEEING] planet: seeing about 430.52" (r0 0.0 cm, jitter 59.62" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:50.065 [GUIDE] LOCKED err 3.0" (-4, -13 px)  axis err az -0.1 alt -3.0"  rates az 24.65-0.40 alt -4.96-0.29+0.00 "/s  alt motor -5.23 "/s
+19:36:52.074 [GUIDE] LOCKED err 2.8" (-4, -12 px)  axis err az -0.2 alt -2.7"  rates az 24.65-0.43 alt -4.97-0.30+0.00 "/s  alt motor -5.37 "/s
+19:36:54.083 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.9"  rates az 24.65-0.41 alt -4.97-0.30+0.00 "/s  alt motor -5.25 "/s
+19:36:54.211 [SEEING] planet: seeing about 402.70" (r0 0.0 cm, jitter 56.39" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:36:56.093 [GUIDE] LOCKED err 3.0" (-5, -12 px)  axis err az -0.0 alt -2.9"  rates az 24.64-0.39 alt -4.97-0.30+0.00 "/s  alt motor -5.25 "/s
+19:36:58.101 [GUIDE] LOCKED err 3.0" (-5, -13 px)  axis err az 0.1 alt -3.0"  rates az 24.64-0.35 alt -4.98-0.30+0.00 "/s  alt motor -5.25 "/s
+19:36:59.213 [SEEING] planet: seeing about 407.45" (r0 0.0 cm, jitter 56.95" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:00.110 [GUIDE] LOCKED err 2.9" (-5, -12 px)  axis err az 0.1 alt -2.9"  rates az 24.64-0.36 alt -4.98-0.31+0.00 "/s  alt motor -5.39 "/s
+19:37:02.119 [GUIDE] LOCKED err 2.8" (-5, -12 px)  axis err az 0.1 alt -2.8"  rates az 24.63-0.35 alt -4.98-0.31+0.00 "/s  alt motor -5.27 "/s
+19:37:04.126 [GUIDE] LOCKED err 2.9" (-5, -12 px)  axis err az 0.0 alt -2.8"  rates az 24.63-0.37 alt -4.98-0.31+0.00 "/s  alt motor -5.27 "/s
+19:37:04.214 [SEEING] planet: seeing about 421.38" (r0 0.0 cm, jitter 58.57" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:06.085 [AF] Not ready (the target is clipped: lower exposure or gain): asked for a second press
+19:37:06.133 [GUIDE] LOCKED err 2.9" (-5, -12 px)  axis err az 0.0 alt -2.9"  rates az 24.63-0.37 alt -4.99-0.31+0.00 "/s  alt motor -5.28 "/s
+19:37:08.142 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.9"  rates az 24.62-0.40 alt -4.99-0.31+0.00 "/s  alt motor -5.27 "/s
+19:37:09.216 [SEEING] planet: seeing about 408.13" (r0 0.0 cm, jitter 57.03" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:10.151 [GUIDE] LOCKED err 3.0" (-4, -13 px)  axis err az -0.1 alt -3.0"  rates az 24.62-0.42 alt -4.99-0.31+0.00 "/s  alt motor -5.28 "/s
+19:37:12.159 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.8"  rates az 24.62-0.40 alt -4.99-0.32+0.00 "/s  alt motor -5.38 "/s
+19:37:14.167 [GUIDE] LOCKED err 2.9" (-4, -12 px)  axis err az -0.1 alt -2.9"  rates az 24.61-0.43 alt -5.00-0.32+0.00 "/s  alt motor -5.30 "/s
+19:37:14.217 [SEEING] planet: seeing about 308.94" (r0 0.0 cm, jitter 45.22" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:16.175 [GUIDE] LOCKED err 2.9" (-5, -12 px)  axis err az -0.0 alt -2.9"  rates az 24.61-0.39 alt -5.00-1.23+0.00 "/s  alt motor -5.30 "/s
+19:37:18.184 [GUIDE] LOCKED err 1.6" (-3, -7 px)  axis err az 0.0 alt -1.6"  rates az 24.61-0.39 alt -5.00-1.07+0.00 "/s  alt motor -6.18 "/s
+19:37:19.220 [SEEING] planet: seeing about 4.35" (r0 2.6 cm, jitter 1.30" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:20.194 [GUIDE] LOCKED err 0.3" (-1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.60-0.39 alt -5.01-0.65+0.00 "/s  alt motor -5.86 "/s
+19:37:20.970 [AF] Not ready (the target is clipped: lower exposure or gain): asked for a second press
+19:37:22.203 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.60-0.39 alt -5.01-0.65+0.00 "/s  alt motor -5.63 "/s
+19:37:24.212 [GUIDE] LOCKED err 0.9" (1, 4 px)  axis err az 0.2 alt 0.9"  rates az 24.60-0.33 alt -5.01-0.34+0.00 "/s  alt motor -5.23 "/s
+19:37:24.223 [SEEING] planet: seeing about 1.42" (r0 7.8 cm, jitter 0.51" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:26.221 [GUIDE] LOCKED err 0.9" (1, 4 px)  axis err az 0.0 alt 0.9"  rates az 24.59-0.36 alt -5.01-0.26+0.00 "/s  alt motor -5.29 "/s
+19:37:28.230 [GUIDE] LOCKED err 0.8" (1, 3 px)  axis err az -0.1 alt 0.7"  rates az 24.59-0.41 alt -5.02-0.21+0.00 "/s  alt motor -5.23 "/s
+19:37:29.226 [SEEING] planet: seeing about 1.53" (r0 7.3 cm, jitter 0.54" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:30.238 [GUIDE] LOCKED err 0.5" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.59-0.38 alt -5.02-0.40+0.00 "/s  alt motor -5.26 "/s
+19:37:32.246 [GUIDE] LOCKED err 0.6" (1, 2 px)  axis err az -0.1 alt 0.6"  rates az 24.58-0.41 alt -5.02-0.20+0.00 "/s  alt motor -5.37 "/s
+19:37:34.228 [SEEING] planet: seeing about 1.48" (r0 7.5 cm, jitter 0.53" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:34.255 [GUIDE] LOCKED err 0.6" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.58-0.38 alt -5.02-0.37+0.00 "/s  alt motor -5.32 "/s
+19:37:36.102 [AF] fine-tune pressed at pos=167996: exposure 0.738 ms, gain 253 as set, held; no standard exposure, no AE settle
+19:37:36.111 [AF] Autofocus starting...
+19:37:36.111 [AF] fine-tune from pos=167996: probes one zone (55 steps) each side, a correction of at most 55 steps, no walk; exposure and gain as the camera has them
+19:37:36.112 [REFINE] start pos=167996, zone 55 steps (mechanical estimate), probes 1 each side one zone apart, reached outward after 1500 steps of take-up, correction capped at 55, 20 frames a point, exposure held
+19:37:36.112 [AF] REFINE: measuring where focus is now
+19:37:36.264 [GUIDE] LOCKED err 0.5" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.58-0.38 alt -5.03-0.35+0.00 "/s  alt motor -5.30 "/s
+19:37:36.719 [AF] fine pass region: 105 px each side of the target
+19:37:37.676 [REFINE] baseline pos=167996 score=6.83725 spread=0.04393 snr=696.1 peak=167 (5 frames used, 0 spikes)
+19:37:37.676 [AF] REFINE 1/3  pos=167941
+19:37:38.021 [CentroidTracker] Centroid lost - holding the tracking rates
+19:37:38.274 [GUIDE] LOCKED err 0.5" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.57-0.38 alt -5.03-0.35+0.00 "/s  alt motor -5.35 "/s
+19:37:39.230 [SEEING] planet: seeing about 1.44" (r0 7.7 cm, jitter 0.51" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:39.936 [REFINE] probe pos=167941 offset=-55 outward score=3.20655 spread=0.00675 snr=2124.3 weight=4.39e+05 peak=164 frames=5 spikes=0 kept
+19:37:39.936 [AF] REFINE 2/3  pos=167996
+19:37:40.283 [GUIDE] LOCKED err 0.5" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.57-0.38 alt -5.03-0.34+0.00 "/s  alt motor -5.32 "/s
+19:37:41.583 [REFINE] probe pos=167996 offset=+0 outward score=6.83082 spread=0.03426 snr=891.5 weight=1.7e+04 peak=167 frames=5 spikes=0 kept
+19:37:41.584 [AF] REFINE 3/3  pos=168051
+19:37:42.293 [GUIDE] LOCKED err 0.5" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.57-0.38 alt -5.04-0.34+0.00 "/s  alt motor -5.35 "/s
+19:37:43.232 [REFINE] probe pos=168051 offset=+55 outward score=3.51663 spread=0.00770 snr=2043.6 weight=3.38e+05 peak=164 frames=5 spikes=0 kept
+19:37:43.233 [REFINE] the start reached outward scores 6.83082 against 6.83725 as found: the same picture
+19:37:43.233 [REFINE] fit: focus at 167998 +/- 0 steps
+19:37:43.548 [CentroidTracker] Centroid lost - holding the tracking rates
+19:37:43.894 [REFINE] kept: not moving: focus is +2 steps +/- 0 away, inside half a zone (27 of 55 steps, mechanical estimate)
+19:37:43.894 [AF] Focus: pos=167996  sharp=6.8%  +0.0%
+19:37:43.895 [AF] SUCCESS: pos=167996  sharp=6.8%  improvement=+0.0%
+19:37:43.895 [AF] Run fit: no curve
+19:37:43.907 [FOCUSHIST] sweep 1798252663-167996 written (ok, 167996 -> 167996)
+19:37:43.915 [AF] Complete: pos=167996  sharp=6.8%  improvement=+0.0% — refine: not moving: focus is +2 steps +/- 0 away, inside half a zone (27 of 55 steps, mechanical estimate)
+19:37:43.915 [FOCUS] autofocus succeeded: the next 10 readings are the reference
+19:37:44.230 [SEEING] planet: seeing about 1.45" (r0 7.6 cm, jitter 0.52" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:44.303 [GUIDE] LOCKED err 0.5" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.56-0.38 alt -5.04-0.34+0.00 "/s  alt motor -5.35 "/s
+19:37:44.374 [FOCUS] reference 100.0% for Saturn
+19:37:46.312 [GUIDE] LOCKED err 0.6" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.56-0.38 alt -5.04-0.34+0.00 "/s  alt motor -5.36 "/s
+19:37:48.323 [GUIDE] LOCKED err 0.6" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.55-0.38 alt -5.04-0.33+0.00 "/s  alt motor -5.31 "/s
+19:37:49.232 [SEEING] planet: seeing about 1.54" (r0 7.2 cm, jitter 0.55" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:50.334 [GUIDE] LOCKED err 0.6" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.55-0.38 alt -5.05-0.33+0.00 "/s  alt motor -5.34 "/s
+19:37:52.342 [GUIDE] LOCKED err 0.5" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.55-0.38 alt -5.05-0.33+0.00 "/s  alt motor -5.35 "/s
+19:37:54.234 [SEEING] planet: seeing about 1.67" (r0 6.7 cm, jitter 0.58" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:37:54.351 [GUIDE] LOCKED err 0.5" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.54-0.38 alt -5.05-0.33+0.00 "/s  alt motor -5.35 "/s
+19:37:56.362 [GUIDE] LOCKED err 0.5" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.54-0.38 alt -5.05-0.33+0.00 "/s  alt motor -5.35 "/s
+19:37:58.371 [GUIDE] LOCKED err 0.5" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.54-0.38 alt -5.06-0.33+0.00 "/s  alt motor -5.36 "/s
+19:37:59.236 [SEEING] planet: seeing about 1.79" (r0 6.2 cm, jitter 0.62" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:00.381 [GUIDE] LOCKED err 0.5" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.53-0.38 alt -5.06-0.33+0.00 "/s  alt motor -5.36 "/s
+19:38:02.391 [GUIDE] LOCKED err 0.5" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.53-0.38 alt -5.06-0.33+0.00 "/s  alt motor -5.36 "/s
+19:38:04.238 [SEEING] planet: seeing about 1.87" (r0 5.9 cm, jitter 0.64" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:04.399 [GUIDE] LOCKED err 0.5" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.53-0.38 alt -5.07-0.33+0.00 "/s  alt motor -5.37 "/s
+19:38:06.407 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.52-0.38 alt -5.07-0.33+0.00 "/s  alt motor -5.37 "/s
+19:38:08.412 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.52-0.38 alt -5.07-0.33+0.00 "/s  alt motor -5.38 "/s
+19:38:09.238 [SEEING] planet: seeing about 1.91" (r0 5.8 cm, jitter 0.65" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:10.422 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.52-0.38 alt -5.07-0.33+0.00 "/s  alt motor -5.37 "/s
+19:38:12.432 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.51-0.38 alt -5.08-0.33+0.00 "/s  alt motor -5.38 "/s
+19:38:14.241 [SEEING] planet: seeing about 1.88" (r0 5.9 cm, jitter 0.64" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:14.441 [GUIDE] LOCKED err 0.4" (-0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.51-0.38 alt -5.08-0.33+0.00 "/s  alt motor -5.38 "/s
+19:38:16.451 [GUIDE] LOCKED err 0.4" (-0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.51-0.38 alt -5.08-0.33+0.00 "/s  alt motor -5.38 "/s
+19:38:18.461 [GUIDE] LOCKED err 0.4" (-0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.50-0.38 alt -5.08-0.33+0.00 "/s  alt motor -5.38 "/s
+19:38:19.242 [SEEING] planet: seeing about 1.79" (r0 6.2 cm, jitter 0.62" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:20.469 [GUIDE] LOCKED err 0.4" (-0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.50-0.38 alt -5.09-0.33+0.00 "/s  alt motor -5.39 "/s
+19:38:21.530 [REPORT] opened from the REPORT button
+19:38:21.538 [REPORT] window shown at 640,220 (640x640)
+19:38:22.481 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.50-0.38 alt -5.09-0.33+0.00 "/s  alt motor -5.38 "/s
+19:38:24.248 [SEEING] planet: seeing about 1.68" (r0 6.6 cm, jitter 0.59" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:24.490 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.49-0.38 alt -5.09-0.33+0.00 "/s  alt motor -5.39 "/s
+19:38:26.501 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.49-0.38 alt -5.10-0.33+0.00 "/s  alt motor -5.39 "/s
+19:38:28.510 [GUIDE] LOCKED err 0.4" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.49-0.38 alt -5.10-0.33+0.00 "/s  alt motor -5.40 "/s
+19:38:29.249 [SEEING] planet: seeing about 1.56" (r0 7.1 cm, jitter 0.55" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:30.520 [GUIDE] LOCKED err 0.4" (1, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.48-0.38 alt -5.10-0.33+0.00 "/s  alt motor -5.40 "/s
+19:38:32.528 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.48-0.38 alt -5.10-0.33+0.00 "/s  alt motor -5.14 "/s
+19:38:34.250 [SEEING] planet: seeing about 1.48" (r0 7.5 cm, jitter 0.53" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:34.536 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.48-0.38 alt -5.11-0.33+0.00 "/s  alt motor -5.41 "/s
+19:38:36.544 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.47-0.38 alt -5.11-0.33+0.00 "/s  alt motor -5.41 "/s
+19:38:38.553 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.47-0.38 alt -5.11-0.33+0.00 "/s  alt motor -5.41 "/s
+19:38:39.251 [SEEING] planet: seeing about 1.44" (r0 7.7 cm, jitter 0.52" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:40.561 [GUIDE] LOCKED err 0.4" (-0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.47-0.38 alt -5.11-0.33+0.00 "/s  alt motor -5.42 "/s
+19:38:42.570 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.46-0.38 alt -5.12-0.33+0.00 "/s  alt motor -5.42 "/s
+19:38:44.254 [SEEING] planet: seeing about 1.47" (r0 7.6 cm, jitter 0.52" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:44.577 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.46-0.38 alt -5.12-0.33+0.00 "/s  alt motor -5.42 "/s
+19:38:46.587 [GUIDE] LOCKED err 0.4" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.46-0.38 alt -5.12-0.33+0.00 "/s  alt motor -5.42 "/s
+19:38:48.597 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.45-0.38 alt -5.13-0.33+0.00 "/s  alt motor -5.42 "/s
+19:38:49.254 [SEEING] planet: seeing about 1.51" (r0 7.4 cm, jitter 0.54" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:50.606 [GUIDE] LOCKED err 0.3" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.45-0.38 alt -5.13-0.33+0.00 "/s  alt motor -5.43 "/s
+19:38:52.614 [GUIDE] LOCKED err 0.3" (0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.45-0.38 alt -5.13-0.33+0.00 "/s  alt motor -5.43 "/s
+19:38:54.255 [SEEING] planet: seeing about 1.41" (r0 7.9 cm, jitter 0.51" rms); measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:38:54.622 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.44-0.38 alt -5.13-0.33+0.00 "/s  alt motor -5.44 "/s
+19:38:56.633 [GUIDE] LOCKED err 0.4" (-0, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.44-0.38 alt -5.14-0.33+0.00 "/s  alt motor -5.43 "/s
+19:38:58.643 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.44-0.38 alt -5.14-0.33+0.00 "/s  alt motor -5.43 "/s
+19:38:59.258 [SEEING] planet: seeing about 0.84" (r0 13.3 cm, jitter 0.33" rms); shake at 1.6 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:00.652 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.43-0.38 alt -5.14-0.33+0.00 "/s  alt motor -5.44 "/s
+19:39:02.661 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.43-0.38 alt -5.14-0.33+0.00 "/s  alt motor -5.44 "/s
+19:39:04.261 [SEEING] planet: seeing about 0.51" (r0 21.9 cm, jitter 0.22" rms); shake at 1.6 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:04.671 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.43-0.38 alt -5.15-0.33+0.00 "/s  alt motor -5.45 "/s
+19:39:06.678 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.42-0.38 alt -5.15-0.33+0.00 "/s  alt motor -5.45 "/s
+19:39:08.688 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.42-0.38 alt -5.15-0.33+0.00 "/s  alt motor -5.45 "/s
+19:39:09.261 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:10.698 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.41-0.38 alt -5.16-0.33+0.00 "/s  alt motor -5.45 "/s
+19:39:12.707 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.41-0.38 alt -5.16-0.33+0.00 "/s  alt motor -5.46 "/s
+19:39:14.262 [SEEING] planet: seeing about 0.51" (r0 21.9 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:14.716 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.41-0.38 alt -5.16-0.33+0.00 "/s  alt motor -5.46 "/s
+19:39:16.724 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.40-0.38 alt -5.16-0.33+0.00 "/s  alt motor -5.47 "/s
+19:39:18.734 [GUIDE] LOCKED err 0.3" (-1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.40-0.38 alt -5.17-0.33+0.00 "/s  alt motor -5.46 "/s
+19:39:19.262 [SEEING] planet: seeing about 0.50" (r0 22.1 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:20.744 [GUIDE] LOCKED err 0.3" (-1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.40-0.38 alt -5.17-0.33+0.00 "/s  alt motor -5.47 "/s
+19:39:22.754 [GUIDE] LOCKED err 0.4" (-1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.39-0.38 alt -5.17-0.33+0.00 "/s  alt motor -5.47 "/s
+19:39:24.264 [SEEING] planet: seeing about 0.50" (r0 22.4 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:24.763 [GUIDE] LOCKED err 0.3" (-1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.39-0.38 alt -5.17-0.33+0.00 "/s  alt motor -5.20 "/s
+19:39:26.773 [GUIDE] LOCKED err 0.4" (-1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.39-0.38 alt -5.18-0.33+0.00 "/s  alt motor -5.47 "/s
+19:39:28.782 [GUIDE] LOCKED err 0.4" (-1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.38-0.38 alt -5.18-0.33+0.00 "/s  alt motor -5.48 "/s
+19:39:29.264 [SEEING] planet: seeing about 0.50" (r0 22.4 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:30.791 [GUIDE] LOCKED err 0.4" (-1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.38-0.38 alt -5.18-0.33+0.00 "/s  alt motor -5.48 "/s
+19:39:32.799 [GUIDE] LOCKED err 0.5" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.38-0.38 alt -5.19-0.33+0.00 "/s  alt motor -5.49 "/s
+19:39:34.266 [SEEING] planet: seeing about 0.50" (r0 22.3 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:34.808 [GUIDE] LOCKED err 0.5" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.37-0.38 alt -5.19-0.33+0.00 "/s  alt motor -5.49 "/s
+19:39:36.818 [GUIDE] LOCKED err 0.6" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.37-0.38 alt -5.19-0.33+0.00 "/s  alt motor -5.49 "/s
+19:39:38.828 [GUIDE] LOCKED err 0.6" (-2, 1 px)  axis err az 1.0 alt 0.1"  rates az 24.37-0.06 alt -5.19-0.30+0.00 "/s  alt motor -5.49 "/s
+19:39:39.268 [SEEING] planet: seeing about 0.50" (r0 22.3 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:40.836 [GUIDE] LOCKED err 0.6" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.36-0.37 alt -5.20-0.33+0.00 "/s  alt motor -5.49 "/s
+19:39:42.844 [GUIDE] LOCKED err 0.5" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.36-0.36 alt -5.20-0.33+0.00 "/s  alt motor -5.50 "/s
+19:39:44.268 [SEEING] planet: seeing about 0.50" (r0 22.4 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:44.854 [GUIDE] LOCKED err 0.5" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.36-0.36 alt -5.20-0.33+0.00 "/s  alt motor -5.50 "/s
+19:39:46.864 [GUIDE] LOCKED err 0.5" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.35-0.36 alt -5.20-0.33+0.00 "/s  alt motor -5.50 "/s
+19:39:48.873 [GUIDE] LOCKED err 0.5" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.35-0.36 alt -5.21-0.33+0.00 "/s  alt motor -5.51 "/s
+19:39:49.269 [SEEING] planet: seeing about 0.50" (r0 22.4 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:50.883 [GUIDE] LOCKED err 0.5" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.35-0.33 alt -5.21-0.33+0.00 "/s  alt motor -5.51 "/s
+19:39:52.890 [GUIDE] LOCKED err 0.5" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.34-0.33 alt -5.21-0.33+0.00 "/s  alt motor -5.52 "/s
+19:39:54.269 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:39:54.903 [GUIDE] LOCKED err 0.4" (-2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.34-0.33 alt -5.21-0.33+0.00 "/s  alt motor -5.50 "/s
+19:39:56.912 [GUIDE] LOCKED err 0.5" (-2, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.34-0.33 alt -5.22-0.33+0.00 "/s  alt motor -5.52 "/s
+19:39:58.920 [GUIDE] LOCKED err 0.4" (-2, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.33-0.33 alt -5.22-0.33+0.00 "/s  alt motor -5.25 "/s
+19:39:59.270 [SEEING] planet: seeing about 0.51" (r0 21.9 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:00.929 [GUIDE] LOCKED err 0.4" (-2, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.33-0.33 alt -5.22-0.33+0.00 "/s  alt motor -5.52 "/s
+19:40:02.939 [GUIDE] LOCKED err 0.4" (-2, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.33-0.33 alt -5.23-0.33+0.00 "/s  alt motor -5.52 "/s
+19:40:04.273 [SEEING] planet: seeing about 0.51" (r0 21.8 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:04.948 [GUIDE] LOCKED err 0.3" (-1, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.32-0.33 alt -5.23-0.33+0.00 "/s  alt motor -5.53 "/s
+19:40:06.956 [GUIDE] LOCKED err 0.3" (-1, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.32-0.33 alt -5.23-0.33+0.00 "/s  alt motor -5.53 "/s
+19:40:08.966 [GUIDE] LOCKED err 0.3" (-1, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.31-0.33 alt -5.23-0.33+0.00 "/s  alt motor -5.53 "/s
+19:40:09.276 [SEEING] planet: seeing about 0.52" (r0 21.6 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:10.975 [GUIDE] LOCKED err 0.3" (-1, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.31-0.33 alt -5.24-0.33+0.00 "/s  alt motor -5.54 "/s
+19:40:12.982 [GUIDE] LOCKED err 0.3" (-1, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.31-0.33 alt -5.24-0.33+0.00 "/s  alt motor -5.54 "/s
+19:40:14.278 [SEEING] planet: seeing about 0.52" (r0 21.4 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:14.992 [GUIDE] LOCKED err 0.3" (-1, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.30-0.33 alt -5.24-0.33+0.00 "/s  alt motor -5.54 "/s
+19:40:17.002 [GUIDE] LOCKED err 0.4" (-2, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.30-0.33 alt -5.24-0.33+0.00 "/s  alt motor -5.54 "/s
+19:40:19.010 [GUIDE] LOCKED err 0.4" (-2, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.30-0.33 alt -5.25-0.33+0.00 "/s  alt motor -5.55 "/s
+19:40:19.283 [SEEING] planet: seeing about 0.52" (r0 21.4 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:21.020 [GUIDE] LOCKED err 0.3" (-1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.29-0.33 alt -5.25-0.33+0.00 "/s  alt motor -5.55 "/s
+19:40:23.029 [GUIDE] LOCKED err 0.4" (-1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.29-0.33 alt -5.25-0.33+0.00 "/s  alt motor -5.55 "/s
+19:40:24.283 [SEEING] planet: seeing about 0.51" (r0 21.6 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:25.037 [GUIDE] LOCKED err 0.3" (-1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.29-0.33 alt -5.26-0.33+0.00 "/s  alt motor -5.56 "/s
+19:40:27.048 [GUIDE] LOCKED err 0.3" (-1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.28-0.33 alt -5.26-0.33+0.00 "/s  alt motor -5.55 "/s
+19:40:29.057 [GUIDE] LOCKED err 0.4" (-1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.28-0.33 alt -5.26-0.33+0.00 "/s  alt motor -5.28 "/s
+19:40:29.100 [REPORT] 20261225_194028: saved to D:\RadukCapture\reports\20261225_194028 (0 feature mark(s)); pushing to GitHub as report/20261225_194028
+19:40:29.285 [SEEING] planet: seeing about 0.51" (r0 21.7 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:31.067 [GUIDE] LOCKED err 0.3" (-0, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.28-0.33 alt -5.26-0.33+0.00 "/s  alt motor -5.56 "/s
+19:40:33.077 [GUIDE] LOCKED err 0.4" (-1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.27-0.33 alt -5.27-0.33+0.00 "/s  alt motor -5.56 "/s
+19:40:34.287 [SEEING] planet: seeing about 0.51" (r0 21.8 cm, jitter 0.22" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:35.087 [GUIDE] LOCKED err 0.3" (-1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.27-0.33 alt -5.27-0.33+0.00 "/s  alt motor -5.57 "/s
+19:40:37.096 [GUIDE] LOCKED err 0.4" (-1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.27-0.33 alt -5.27-0.33+0.00 "/s  alt motor -5.57 "/s
+19:40:39.104 [GUIDE] LOCKED err 0.4" (-1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.26-0.33 alt -5.27-0.33+0.00 "/s  alt motor -5.57 "/s
+19:40:39.287 [SEEING] planet: seeing about 0.51" (r0 22.0 cm, jitter 0.22" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:41.113 [GUIDE] LOCKED err 0.4" (-0, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.26-0.33 alt -5.28-0.33+0.00 "/s  alt motor -5.58 "/s
+19:40:42.694 [REPORT] Report on GitHub: [HANDOFF] Claude Code not run (--no-claude): the bundle is pushed; the analysis is owed
+19:40:43.122 [GUIDE] LOCKED err 0.4" (0, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.26-0.33 alt -5.28-0.33+0.00 "/s  alt motor -5.58 "/s
+19:40:44.289 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:45.132 [GUIDE] LOCKED err 0.4" (0, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.25-0.33 alt -5.28-0.33+0.00 "/s  alt motor -5.58 "/s
+19:40:47.140 [GUIDE] LOCKED err 0.4" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.25-0.33 alt -5.28-0.33+0.00 "/s  alt motor -5.58 "/s
+19:40:49.150 [GUIDE] LOCKED err 0.5" (0, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.25-0.33 alt -5.29-0.33+0.00 "/s  alt motor -5.59 "/s
+19:40:49.290 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:51.160 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.24-0.33 alt -5.29-0.33+0.00 "/s  alt motor -5.59 "/s
+19:40:53.169 [GUIDE] LOCKED err 0.5" (0, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.24-0.33 alt -5.29-0.33+0.00 "/s  alt motor -5.59 "/s
+19:40:54.293 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:40:55.178 [GUIDE] LOCKED err 0.5" (0, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.24-0.33 alt -5.30-0.33+0.00 "/s  alt motor -5.59 "/s
+19:40:57.187 [GUIDE] LOCKED err 0.6" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.23-0.34 alt -5.30-0.33+0.00 "/s  alt motor -5.62 "/s
+19:40:59.197 [GUIDE] LOCKED err 0.5" (0, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.23-0.35 alt -5.30-0.34+0.00 "/s  alt motor -5.63 "/s
+19:40:59.295 [SEEING] planet: seeing about 0.51" (r0 21.9 cm, jitter 0.22" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:01.205 [GUIDE] LOCKED err 0.4" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.22-0.35 alt -5.30-0.34+0.00 "/s  alt motor -5.61 "/s
+19:41:03.212 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.22-0.35 alt -5.31-0.34+0.00 "/s  alt motor -5.62 "/s
+19:41:04.299 [SEEING] planet: seeing about 0.52" (r0 21.5 cm, jitter 0.22" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:05.221 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.22-0.35 alt -5.31-0.34+0.00 "/s  alt motor -5.34 "/s
+19:41:07.230 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.21-0.35 alt -5.31-0.34+0.00 "/s  alt motor -5.62 "/s
+19:41:09.238 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.21-0.35 alt -5.31-0.34+0.00 "/s  alt motor -5.62 "/s
+19:41:09.301 [SEEING] planet: seeing about 0.52" (r0 21.6 cm, jitter 0.22" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:11.248 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.21-0.35 alt -5.32-0.34+0.00 "/s  alt motor -5.62 "/s
+19:41:13.258 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.20-0.35 alt -5.32-0.34+0.00 "/s  alt motor -5.62 "/s
+19:41:14.303 [SEEING] planet: seeing about 0.51" (r0 21.8 cm, jitter 0.22" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:15.267 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.20-0.35 alt -5.32-0.34+0.00 "/s  alt motor -5.63 "/s
+19:41:17.276 [GUIDE] LOCKED err 0.4" (1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.20-0.35 alt -5.32-0.34+0.00 "/s  alt motor -5.63 "/s
+19:41:19.285 [GUIDE] LOCKED err 0.5" (1, -2 px)  axis err az 0.0 alt 0.0"  rates az 24.19-0.35 alt -5.33-0.34+0.00 "/s  alt motor -5.64 "/s
+19:41:19.303 [SEEING] planet: seeing about 0.50" (r0 22.0 cm, jitter 0.22" rms); shake at 1.8 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:21.295 [GUIDE] LOCKED err 0.5" (2, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.19-0.35 alt -5.33-0.34+0.00 "/s  alt motor -5.64 "/s
+19:41:23.305 [GUIDE] LOCKED err 0.5" (2, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.19-0.35 alt -5.33-0.34+0.00 "/s  alt motor -5.64 "/s
+19:41:24.305 [SEEING] planet: seeing about 0.50" (r0 22.3 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:25.315 [GUIDE] LOCKED err 0.6" (2, -2 px)  axis err az -1.0 alt -0.1"  rates az 24.18-0.67 alt -5.34-0.38+0.00 "/s  alt motor -5.64 "/s
+19:41:27.326 [GUIDE] LOCKED err 0.5" (2, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.18-0.36 alt -5.34-0.34+0.00 "/s  alt motor -5.65 "/s
+19:41:29.310 [SEEING] planet: seeing about 0.50" (r0 22.3 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:29.337 [GUIDE] LOCKED err 0.5" (2, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.18-0.36 alt -5.34-0.34+0.00 "/s  alt motor -5.64 "/s
+19:41:31.348 [GUIDE] LOCKED err 0.5" (2, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.17-0.36 alt -5.34-0.34+0.00 "/s  alt motor -5.65 "/s
+19:41:33.359 [GUIDE] LOCKED err 0.4" (2, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.17-0.36 alt -5.35-0.34+0.00 "/s  alt motor -5.65 "/s
+19:41:34.317 [SEEING] planet: seeing about 0.50" (r0 22.3 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:35.372 [GUIDE] LOCKED err 0.4" (1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.17-0.36 alt -5.35-0.34+0.00 "/s  alt motor -5.65 "/s
+19:41:37.383 [GUIDE] LOCKED err 0.4" (1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.16-0.36 alt -5.35-0.34+0.00 "/s  alt motor -5.65 "/s
+19:41:39.319 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:39.395 [GUIDE] LOCKED err 0.3" (1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.16-0.36 alt -5.35-0.34+0.00 "/s  alt motor -5.66 "/s
+19:41:41.407 [GUIDE] LOCKED err 0.4" (1, -1 px)  axis err az 0.0 alt 0.0"  rates az 24.15-0.36 alt -5.36-0.34+0.00 "/s  alt motor -5.66 "/s
+19:41:43.419 [GUIDE] LOCKED err 0.4" (2, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.15-0.36 alt -5.36-0.34+0.00 "/s  alt motor -5.66 "/s
+19:41:44.321 [SEEING] planet: seeing about 0.50" (r0 22.1 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:45.430 [GUIDE] LOCKED err 0.4" (2, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.15-0.36 alt -5.36-0.34+0.00 "/s  alt motor -5.67 "/s
+19:41:47.442 [GUIDE] LOCKED err 0.4" (2, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.14-0.36 alt -5.36-0.34+0.00 "/s  alt motor -5.67 "/s
+19:41:49.325 [SEEING] planet: seeing about 0.50" (r0 22.1 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:49.452 [GUIDE] LOCKED err 0.4" (2, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.14-0.36 alt -5.37-0.34+0.00 "/s  alt motor -5.67 "/s
+19:41:51.465 [GUIDE] LOCKED err 0.3" (1, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.14-0.36 alt -5.37-0.34+0.00 "/s  alt motor -5.67 "/s
+19:41:53.476 [GUIDE] LOCKED err 0.3" (1, -0 px)  axis err az 0.0 alt 0.0"  rates az 24.13-0.36 alt -5.37-0.34+0.00 "/s  alt motor -5.39 "/s
+19:41:54.331 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:55.488 [GUIDE] LOCKED err 0.3" (1, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.13-0.36 alt -5.38-0.34+0.00 "/s  alt motor -5.68 "/s
+19:41:57.499 [GUIDE] LOCKED err 0.3" (1, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.13-0.36 alt -5.38-0.34+0.00 "/s  alt motor -5.68 "/s
+19:41:59.333 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:41:59.509 [GUIDE] LOCKED err 0.4" (2, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.12-0.36 alt -5.38-0.34+0.00 "/s  alt motor -5.69 "/s
+19:42:01.517 [GUIDE] LOCKED err 0.4" (2, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.12-0.36 alt -5.38-0.34+0.00 "/s  alt motor -5.70 "/s
+19:42:03.525 [GUIDE] LOCKED err 0.5" (2, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.12-0.36 alt -5.39-0.34+0.00 "/s  alt motor -5.70 "/s
+19:42:04.341 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:05.534 [GUIDE] LOCKED err 0.5" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.11-0.36 alt -5.39-0.34+0.00 "/s  alt motor -5.70 "/s
+19:42:07.544 [GUIDE] LOCKED err 0.5" (2, 0 px)  axis err az 0.0 alt 0.0"  rates az 24.11-0.36 alt -5.39-0.34+0.00 "/s  alt motor -5.70 "/s
+19:42:09.347 [SEEING] planet: seeing about 0.50" (r0 22.1 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:09.552 [GUIDE] LOCKED err 0.5" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.11-0.36 alt -5.39-0.34+0.00 "/s  alt motor -5.71 "/s
+19:42:11.561 [GUIDE] LOCKED err 0.5" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.10-0.36 alt -5.40-0.34+0.00 "/s  alt motor -5.71 "/s
+19:42:13.571 [GUIDE] LOCKED err 0.4" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.10-0.36 alt -5.40-0.34+0.00 "/s  alt motor -5.71 "/s
+19:42:14.366 [SEEING] planet: seeing about 0.51" (r0 21.9 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:14.366 [SEEING] shake 1.5 Hz: the mount or tripod is swaying (0.14" rms, left out of the figure)
+19:42:15.580 [GUIDE] LOCKED err 0.5" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.10-0.36 alt -5.40-0.34+0.00 "/s  alt motor -5.71 "/s
+19:42:17.589 [GUIDE] LOCKED err 0.5" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.09-0.36 alt -5.40-0.34+0.00 "/s  alt motor -5.71 "/s
+19:42:19.357 [REPORT] opened from the REPORT button
+19:42:19.364 [REPORT] window shown at 640,220 (640x640)
+19:42:19.374 [SEEING] planet: seeing about 0.51" (r0 21.8 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:19.599 [GUIDE] LOCKED err 0.5" (2, 2 px)  axis err az 0.0 alt 0.0"  rates az 24.09-0.36 alt -5.41-0.34+0.00 "/s  alt motor -5.72 "/s
+19:42:21.607 [GUIDE] LOCKED err 0.5" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.08-0.36 alt -5.41-0.34+0.00 "/s  alt motor -5.72 "/s
+19:42:23.618 [GUIDE] LOCKED err 0.6" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.08-0.36 alt -5.41-0.34+0.00 "/s  alt motor -5.72 "/s
+19:42:24.375 [SEEING] planet: seeing about 0.51" (r0 21.6 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.13" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:25.626 [GUIDE] LOCKED err 0.6" (2, 2 px)  axis err az -0.6 alt 0.5"  rates az 24.08-0.56 alt -5.41-0.18+0.00 "/s  alt motor -5.73 "/s
+19:42:27.636 [GUIDE] LOCKED err 0.6" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.07-0.37 alt -5.42-0.33+0.00 "/s  alt motor -5.71 "/s
+19:42:29.374 [SEEING] planet: seeing about 0.51" (r0 21.7 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.13" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:29.644 [GUIDE] LOCKED err 0.6" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.07-0.39 alt -5.42-0.32+0.00 "/s  alt motor -5.68 "/s
+19:42:31.652 [GUIDE] LOCKED err 0.5" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.07-0.39 alt -5.42-0.32+0.00 "/s  alt motor -5.72 "/s
+19:42:33.660 [GUIDE] LOCKED err 0.4" (2, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.06-0.39 alt -5.43-0.32+0.00 "/s  alt motor -5.44 "/s
+19:42:34.374 [SEEING] planet: seeing about 0.51" (r0 21.9 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:35.668 [GUIDE] LOCKED err 0.5" (1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.06-0.39 alt -5.43-0.32+0.00 "/s  alt motor -5.72 "/s
+19:42:37.677 [GUIDE] LOCKED err 0.4" (1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.06-0.39 alt -5.43-0.32+0.00 "/s  alt motor -5.72 "/s
+19:42:39.377 [SEEING] planet: seeing about 0.50" (r0 22.3 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.14" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:39.689 [GUIDE] LOCKED err 0.4" (1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.05-0.39 alt -5.43-0.32+0.00 "/s  alt motor -5.72 "/s
+19:42:41.697 [GUIDE] LOCKED err 0.4" (1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.05-0.39 alt -5.44-0.32+0.00 "/s  alt motor -5.73 "/s
+19:42:43.705 [GUIDE] LOCKED err 0.4" (1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.05-0.39 alt -5.44-0.32+0.00 "/s  alt motor -5.73 "/s
+19:42:44.380 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:45.714 [GUIDE] LOCKED err 0.4" (1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.04-0.39 alt -5.44-0.32+0.00 "/s  alt motor -5.73 "/s
+19:42:47.722 [GUIDE] LOCKED err 0.3" (1, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.04-0.39 alt -5.44-0.32+0.00 "/s  alt motor -5.74 "/s
+19:42:49.380 [SEEING] planet: seeing about 0.50" (r0 22.2 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:49.732 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.04-0.39 alt -5.45-0.32+0.00 "/s  alt motor -5.74 "/s
+19:42:51.742 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.03-0.39 alt -5.45-0.32+0.00 "/s  alt motor -5.74 "/s
+19:42:53.750 [GUIDE] LOCKED err 0.2" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.03-0.39 alt -5.45-0.32+0.00 "/s  alt motor -5.74 "/s
+19:42:54.382 [SEEING] planet: seeing about 0.50" (r0 22.1 cm, jitter 0.21" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:55.758 [GUIDE] LOCKED err 0.3" (0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.02-0.39 alt -5.45-0.32+0.00 "/s  alt motor -5.75 "/s
+19:42:57.766 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.02-0.39 alt -5.46-0.32+0.00 "/s  alt motor -5.75 "/s
+19:42:59.383 [SEEING] planet: seeing about 0.50" (r0 22.0 cm, jitter 0.22" rms); shake at 1.5 Hz, 0.15" rms, left out; measured on a disc: rough, the disc averages the air out but any mount motion left in adds to it
+19:42:59.777 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.02-0.39 alt -5.46-0.32+0.00 "/s  alt motor -5.75 "/s
+19:43:01.785 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.01-0.39 alt -5.46-0.32+0.00 "/s  alt motor -5.76 "/s
+19:43:03.794 [GUIDE] LOCKED err 0.3" (-0, 1 px)  axis err az 0.0 alt 0.0"  rates az 24.01-0.39 alt -5.46-0.32+0.00 "/s  alt motor -5.76 "/s
+19:43:04.119 [REPORT] 20261225_194303: saved to D:\RadukCapture\reports\20261225_194303 (0 feature mark(s)); pushing to GitHub as report/20261225_194303
