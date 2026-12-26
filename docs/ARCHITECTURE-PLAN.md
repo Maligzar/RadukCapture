@@ -634,7 +634,7 @@ Each with this document's pick. None blocks stage 0.
 | AD-4 | Where the audience wall renders | (a) the GUI thread, rate-capped, as the share view does; (b) its own render thread | **(a)**, measured in A2.3. Direct2D is bound to the GUI thread's windows; a second render thread adds a device and a lock for a cost that a rate cap already bounds |
 | AD-5 | When `ModeHost` lands | (a) at 4.0 with OS-1, carrying the discipline in the snapshot from stage 2; (b) earlier, before Public Observatory 1 | **(a).** Follows the PRD's milestones; the audience only needs to know the discipline, not switch it |
 | AD-6 | The QR encoder for the guest link | (a) vendor a small single-header encoder under a permissive licence, pinned in `external/`; (b) write one | **(a)**, with the licence checked when it is vendored (an MIT-licensed one exists, *recalled*, not checked here). No GPL code (PRD section 13) |
-| AD-7 | The layer check | (a) a CI ratchet from day one; (b) advisory until stage 1 ends | **(a).** It costs nothing on existing code and stops the next upward include |
+| AD-7 | The layer check | (a) a CI ratchet from day one; (b) advisory until stage 1 ends | **(a). Decided by the owner 2026-12-26** ("Go with your pick"). It costs nothing on existing code and stops the next upward include. Built as 229.0 (A0.4) |
 | AD-8 | The existing architecture file | (a) keep it as the as-built reference, refreshed in A0.1, with this plan beside it; (b) fold it into this plan | **(a).** They answer different questions: how it is built, and how it changes |
 
 ---
