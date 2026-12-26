@@ -167,6 +167,15 @@ jobs:
           python tools/layer_check.py --self-test
           python tools/layer_check.py
 
+      # Architecture stage 1, A1.2 (backlog 1.11): a block moved out of
+      # RunApp into src/wiring/ is word for word what RunApp had, and is
+      # gone from main.cpp. HEAD^1 is the base branch on a pull request
+      # (GitHub's merge commit) and the previous master on a push.
+      - name: Move check
+        run: |
+          python tools/move_check.py --self-test
+          python tools/move_check.py --base "HEAD^1"
+
       # Phase 181: tooltips come from the Help's "Every control, in one
       # line"; the header is current and every registered key has a tip.
       - name: Tooltips from the Help

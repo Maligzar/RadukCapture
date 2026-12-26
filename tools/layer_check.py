@@ -6,6 +6,8 @@ below it. The capture engine and the devices include nothing from gui/,
 net/ or app/. Directories stay where they are, so the layers are read from
 the top directory under src/:
 
+  rank 3  composition  wiring/   (architecture A1.2: RunApp's feature
+                                  blocks, built on AppShell)
   rank 2  surfaces     gui/  net/
   rank 1  controllers  app/
   rank 0  services, capture engine and devices
@@ -13,8 +15,9 @@ the top directory under src/:
 
 An include is upward when the file it names sits in a higher rank than the
 file that includes it (core/ including net/, app/ including gui/). Files at
-the top of src/ (main.cpp, Version.h) are the composition root and are not
-checked. Only quoted includes that resolve to a file under src/ count;
+the top of src/ (main.cpp, Version.h, AppShell.h) are the composition root
+and are not checked; wiring/ is its extension, so it may include any layer
+and no other layer may include it. Only quoted includes that resolve to a file under src/ count;
 system and SDK headers (<...>) never do.
 
 It is a ratchet, like docs/control_style_baseline.txt: today's upward
@@ -39,8 +42,9 @@ RANK = {
     "core": 0, "sky": 0, "gpu": 0, "profiles": 0,
     "app": 1,
     "gui": 2, "net": 2,
+    "wiring": 3,
 }
-LAYER_NAME = {0: "services/engine/devices", 1: "controllers", 2: "surfaces"}
+LAYER_NAME = {0: "services/engine/devices", 1: "controllers", 2: "surfaces", 3: "composition root"}
 SOURCE_EXT = (".h", ".hpp", ".cpp", ".c", ".inl")
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.M)
 

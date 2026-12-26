@@ -14,6 +14,7 @@ inline constexpr Row kRows[] = {
     {"176", "GoTo that is still right two hours later (pointing over time)", "Failed on the sky", true},
     {"175", "PLANET LOCK through the meridian (feed-forward sky rates)", "Failed on the sky", true},
     {"77", "AutoStakkert handoff", "Rig-tested", false},
+    {"231", "Feature blocks out of `RunApp` (architecture A1.2, backlog 1.11)", "Emulator-tested", true},
     {"220", "One checklist before REC (roadmap row 13 of the platform review)", "Emulator-tested", true},
     {"216", "The Moon map as the reference: where a frame is, its angle, a place held", "Emulator-tested", true},
     {"215", "Jupiter turning on the object panel, from the owner's own images, and the Red Spot's next event always on screen", "Emulator-tested", true},
