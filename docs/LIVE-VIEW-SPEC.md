@@ -39,11 +39,10 @@ the public address, "RAdukCapture would be the domain" and "Use
 Cloudflare", and registered `radukcapture.com` there (LV-12). He then set
 the site's shape: "RadukCapture will be maintained as the home landing page
 for the site. Anything we add... Software details, Gallery, live, all are
-sub pages". This spec reads that as one site with paths,
-`radukcapture.com/live`, `/gallery` and `/software`, with
-`live.radukcapture.com` (the address he named first) kept as a short
-redirect to `/live` (section 7.5). That reading is an assumption; if he
-meant subdomains, only the addresses change, not the design. What has been
+sub pages", and confirmed paths: "yes that is much better. Paths are
+right." So it is one site, `radukcapture.com/live`, `/gallery` and
+`/software`, with `live.radukcapture.com` (the address he named first) kept
+as a short redirect to `/live` (section 7.5). What has been
 set up in his Google Cloud so far is in
 [section 4.6](#46-what-exists-in-google-cloud-and-what-to-check-before-the-first-deploy).
 The other decisions stay open ([section 13](#13-open-decisions)).
@@ -587,10 +586,8 @@ Software details, Gallery, live, all are sub pages".
 | `radukcapture.com/software` | Details of the app, from the README and wiki | LV5 |
 | `live.radukcapture.com` | A redirect to `/live`, so the short address he named first keeps working | LV1a |
 
-**Paths, not subdomains, is this spec's reading** of "sub pages"
-*(assumed, not confirmed by the owner)*. If he meant subdomains, each row
-becomes its own hostname on the same hosting, and only DNS and the
-WebSocket's allowed origin change.
+**Paths, not subdomains**: the owner's decision, 2026-12-26, "yes that is
+much better. Paths are right."
 
 - **Static files only** *(proposed)*: no server code, no accounts, no
   forms, so the site adds nothing to defend. The only dynamic piece is

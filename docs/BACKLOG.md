@@ -425,7 +425,7 @@ rehearsal improve a public night; they do not make it honest.
   wall only after the presenter approves it (bench test on the route).
 - **Site design (2.19).** A written design the owner approves: the page map
   (`radukcapture.com`, `/live`, `/gallery`, `/software`, and the
-  `live.radukcapture.com` redirect, or subdomains if the owner prefers),
+  `live.radukcapture.com` redirect; paths, as the owner decided 2026-12-26),
   what each page holds, where it is hosted (LV-14), where past nights come
   from (LV-15), and the live view's privacy rule applied to every page (no
   site coordinates, no image metadata). It decides nothing about the app;
