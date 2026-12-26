@@ -19,7 +19,7 @@
 // it sends through, for one).
 //
 // The move is staged. A1.1a (this file's first version) holds the locals
-// RunApp declares before AppCore. The rest follow in RunApp's order;
+// RunApp declares before AppCore; A1.1b, AppCore to the Moon anchor. The rest follow in RunApp's order;
 // lambdas, references and function statics stay in RunApp, since a
 // lambda's type has no name and a reference or static has no lifetime
 // for the shell to keep.
@@ -30,8 +30,16 @@
 // ============================================================
 
 #include <atomic>
+#include <functional>
 #include <memory>
+#include <mutex>
+#include <string>
 #include <thread>
+
+#include "app/AppCore.h"
+#include "app/MoonAnchor.h"
+#include "app/MoonMapController.h"
+#include "app/NightPlanController.h"
 
 #include "core/BuildFreshness.h"
 #include "core/SessionLog.h"
@@ -40,8 +48,34 @@
 #include "core/TelemetryStore.h"
 #include "core/WorkerSet.h"
 #include "profiles/ProfileManager.h"
+#include "sky/LunarFootprint.h"
 
 namespace raduk {
+
+// RunApp's local types, named here so the shell can hold them (A1.1b).
+
+// A recording made for a section of the Moon is filed under the section:
+// by a run, or by a person who went to one with the map's GOTO.
+struct MoonRec {
+    bool        on = false;       // the next recording is a section's
+    std::string prefix, dir;
+    std::string armed;            // GOTO went here; RECORD files it
+    std::string manual;           // the section a hand recording is of
+    bool        donePending = false, doneNormal = false;
+    std::string donePath;
+};
+
+// Phase 162h: where on the Moon the recording in hand was pointed, worked
+// out as it starts (the observation record carries it), and handed to the
+// map when the writer says it is done. The completion arrives on the
+// writer's thread, hence the lock.
+struct MoonFp {
+    std::mutex  mx;
+    bool        have = false;
+    sky::LunarFootprint fp;
+    bool        donePending = false, doneNormal = false;
+    std::string donePath;
+};
 
 struct AppShell {
     template <class T> using Slot = core::Slot<T>;
@@ -59,6 +93,18 @@ struct AppShell {
     Slot<std::atomic<bool>>            telemetryQuit;
     Slot<std::thread>                  telemetryBackup;
     Slot<profiles::ProfileManager>     profiles;
+
+    // ── A1.1b: AppCore to the Moon anchor, in order ──
+    // (RunApp's `static MainUiSink mainUi` sits between core and moonMap;
+    // a function static outlives the shell, as it outlived the locals.)
+    Slot<app::AppCore>                 core;
+    Slot<app::MoonMapController>       moonMap;
+    Slot<app::NightPlanController>     nightPlan;
+    Slot<MoonRec>                      moonRec;
+    Slot<MoonFp>                       moonFp;
+    Slot<std::function<sky::LunarFootprint(double, double, int, int, int)>> moonFootprintNow;
+    Slot<app::MoonAnchor>              moonAnchor;
+    Slot<bool>                         moonAnchorOn;
 };
 
 }  // namespace raduk

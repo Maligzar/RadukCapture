@@ -1231,7 +1231,7 @@ static int RunApp(bool useEmulator) {
     // Phase 153.0: the devices and the frame pipeline live in AppCore, the
     // composition root a headless test also builds. The references below
     // keep their old names, so the rest of RunApp is unchanged.
-    raduk::app::AppCore core;
+    raduk::app::AppCore& core = shell.core.emplace();
     // What the core says goes to the log; status and toasts follow once
     // the panel and the notification bar exist.
     struct MainUiSink final : raduk::app::IUiSink {
@@ -1248,39 +1248,25 @@ static int RunApp(bool useEmulator) {
     // GoTo panel's callbacks have to know about it, as RECORD knows about
     // a sequence; its hooks are set where the lock, autofocus and RECORD
     // it drives all exist.
-    raduk::app::MoonMapController moonMap(mainUi);
+    raduk::app::MoonMapController& moonMap = shell.moonMap.emplace(mainUi);
     // Phase 163: the Tonight tab's night plan for planets and stars. Its
     // hooks are set beside the Moon map's, for the same reason.
-    raduk::app::NightPlanController nightPlan(mainUi);
+    raduk::app::NightPlanController& nightPlan = shell.nightPlan.emplace(mainUi);
     // A recording made for a section is filed under the section: by a
-    // run, or by a person who went to one with the map's GOTO.
-    struct MoonRec {
-        bool        on = false;       // the next recording is a section's
-        std::string prefix, dir;
-        std::string armed;            // GOTO went here; RECORD files it
-        std::string manual;           // the section a hand recording is of
-        bool        donePending = false, doneNormal = false;
-        std::string donePath;
-    } moonRec;
+    // run, or by a person who went to one with the map's GOTO
+    // (raduk::MoonRec, AppShell.h).
+    raduk::MoonRec& moonRec = shell.moonRec.emplace();
     // Phase 162h: where on the Moon the recording in hand was pointed,
-    // worked out as it starts (the observation record carries it), and
-    // handed to the map when the writer says it is done. The completion
-    // arrives on the writer's thread, hence the lock.
-    struct MoonFp {
-        std::mutex  mx;
-        bool        have = false;
-        raduk::sky::LunarFootprint fp;
-        bool        donePending = false, doneNormal = false;
-        std::string donePath;
-    } moonFp;
+    // worked out as it starts (raduk::MoonFp, AppShell.h).
+    raduk::MoonFp& moonFp = shell.moonFp.emplace();
     // A frame of w x h at this binning, pointed at ra/dec (J2000) now.
     // Set beside the Moon map's hooks, which own the Moon's geometry.
-    std::function<raduk::sky::LunarFootprint(double, double, int, int, int)> moonFootprintNow;
+    auto& moonFootprintNow = shell.moonFootprintNow.emplace();   // std::function<LunarFootprint(ra, dec, w, h, bin)>
     // Phase 216: frames matched against the WAC map every MoonAnchorEverySec,
     // for measured footprints and a hold on a place (app/MoonAnchor.h).
-    raduk::app::MoonAnchor moonAnchor;
-    const bool moonAnchorOn = GetPrivateProfileIntA("Rig", "MoonAnchor", 1,
-                                  raduk::core::RigConfig::PublicIniPath().c_str()) != 0;
+    raduk::app::MoonAnchor& moonAnchor = shell.moonAnchor.emplace();
+    const bool& moonAnchorOn = shell.moonAnchorOn.emplace(GetPrivateProfileIntA("Rig", "MoonAnchor", 1,
+                                  raduk::core::RigConfig::PublicIniPath().c_str()) != 0);
     {
         auto iniD = [](const char* key, double def) {
             char b[32] = {};

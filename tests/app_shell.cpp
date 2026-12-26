@@ -1,20 +1,26 @@
 // ============================================================
 //  RunApp's locals as the shell's members (AppShell.h, core/Slot.h)
 //
-//  Architecture stage 1, A1.1a (backlog 1.10). The move must not change
+//  Architecture stage 1, A1.1a and A1.1b (backlog 1.10). The move must not change
 //  when anything is built or destroyed (docs/ARCHITECTURE-PLAN.md 5.1):
 //    1. a slot builds on emplace, not before, and returns the object;
 //    2. slots die in reverse order of declaration, unbuilt ones skipped
 //       (an early return before their line);
 //    3. emplace forwards its arguments and value-initializes;
-//    4. the shell is built and destroyed empty, and with A1.1a's members
-//       built in RunApp's order, as the headless construct-and-destroy
+//    4. the shell is built and destroyed empty, and with A1.1a's and
+//       A1.1b's members (AppCore among them) built in RunApp's order, as the headless construct-and-destroy
 //       test the plan asks for;
 //    5. main.cpp makes the shell first and binds each member under its
 //       old name, on its old line, and the shell's order matches RunApp's.
 // ============================================================
 
+// AppCore on the emulated devices, as app_headless builds it.
+#define RADUK_EMULATOR 1
 #include "AppShell.h"
+// AppCore's pipeline, as app_headless builds it.
+#include "core/CaptureThread.cpp"
+#include "core/FrameAnalyzer.cpp"
+#include "core/CentroidTracker.cpp"
 
 #include <cstdio>
 #include <fstream>
@@ -23,6 +29,12 @@
 #include <vector>
 
 using raduk::core::Slot;
+
+struct NullUi final : raduk::app::IUiSink {
+    void Status(const std::string&, const std::string&) override {}
+    void Toast(raduk::app::ToastLevel, const std::string&) override {}
+    void Line(const std::string&) override {}
+};
 
 static int g_fail = 0;
 static void Check(bool ok, const char* what, const std::string& why = "") {
@@ -110,6 +122,17 @@ int main() {
         s.profiles.emplace();
         Check(s.screenW.get() == 3840 && !s.telemetryStore.get() && !s.telemetryBackup.get().joinable(),
               "4. A1.1a's members built in RunApp's order, as RunApp builds them");
+        static NullUi ui;                    // RunApp's function-static sink
+        s.core.emplace().SetUi(&ui);
+        s.moonMap.emplace(ui);
+        s.nightPlan.emplace(ui);
+        s.moonRec.emplace();
+        s.moonFp.emplace();
+        s.moonFootprintNow.emplace();
+        s.moonAnchor.emplace();
+        s.moonAnchorOn.emplace(true);
+        Check(!s.moonRec.get().on && !s.moonFp.get().have && !s.moonFootprintNow.get() && s.moonAnchorOn.get(),
+              "4. A1.1b's members built after them, AppCore first");
         owner.reset();
         Check(true, "4. and destroyed");
     }
@@ -123,7 +146,9 @@ int main() {
         Check(run != std::string::npos && made != std::string::npos && first != std::string::npos && made < first,
               "5. RunApp makes the shell before its first local");
         const char* order[] = { "workers", "screenW", "screenH", "buildFresh", "buildFreshEmuDir", "slewFrameMode",
-                                "slewHold", "slog", "telemetryStore", "telemetryQuit", "telemetryBackup", "profiles" };
+                                "slewHold", "slog", "telemetryStore", "telemetryQuit", "telemetryBackup", "profiles",
+                                "core", "moonMap", "nightPlan", "moonRec", "moonFp", "moonFootprintNow",
+                                "moonAnchor", "moonAnchorOn" };
         size_t mPos = run, hPos = 0;
         bool inOrder = true;
         std::string where;
