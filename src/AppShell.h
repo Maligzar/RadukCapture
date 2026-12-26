@@ -19,7 +19,8 @@
 // it sends through, for one).
 //
 // The move is staged. A1.1a (this file's first version) holds the locals
-// RunApp declares before AppCore; A1.1b, AppCore to the Moon anchor. The rest follow in RunApp's order;
+// RunApp declares before AppCore; A1.1b, AppCore to the Moon anchor;
+// A1.1c, the camera's format to the focuser's battery watch. The rest follow in RunApp's order;
 // lambdas, references and function statics stay in RunApp, since a
 // lambda's type has no name and a reference or static has no lifetime
 // for the shell to keep.
@@ -42,6 +43,10 @@
 #include "app/NightPlanController.h"
 
 #include "core/BuildFreshness.h"
+#include "core/EafLink.h"
+#include "core/FocuserTrust.h"
+#include "core/RelockPolicy.h"
+#include "core/RoiFollower.h"
 #include "core/SessionLog.h"
 #include "core/SlewFrame.h"
 #include "core/Slot.h"
@@ -77,6 +82,10 @@ struct MoonFp {
     std::string donePath;
 };
 
+// 2026-12-12: where the target sits inside a box waiting to be applied
+// (frame pixels). Was an unnamed struct in RunApp.
+struct BoxCentre { bool valid = false; float x = 0.f, y = 0.f; };
+
 struct AppShell {
     template <class T> using Slot = core::Slot<T>;
 
@@ -105,6 +114,31 @@ struct AppShell {
     Slot<std::function<sky::LunarFootprint(double, double, int, int, int)>> moonFootprintNow;
     Slot<app::MoonAnchor>              moonAnchor;
     Slot<bool>                         moonAnchorOn;
+
+    // ── A1.1c: the camera's format, the ROI follow and the focuser's
+    // state, in order (the references to AppCore's devices stay in RunApp) ──
+    Slot<int>                          roiWidth;
+    Slot<int>                          roiHeight;
+    Slot<int>                          roiBits;
+    Slot<int>                          reqW;
+    Slot<int>                          reqH;
+    Slot<int>                          reqBits;
+    Slot<bool>                         followGaveUp;
+    Slot<BoxCentre>                    boxCentre;
+    Slot<core::RoiEdgeWatch>           followEdge;
+    Slot<core::FollowHandoff>          followHandoff;
+    Slot<core::RoiFollowLink::Mode>    followMode;
+    Slot<core::RelockState>            relock;
+    Slot<std::atomic<double>>          relockGoToStart;
+    Slot<std::atomic<double>>          relockGoToArrive;
+    Slot<int>                          roiStartX;
+    Slot<int>                          roiStartY;
+    Slot<core::FocuserRecovery>        focuserRecovery;
+    Slot<bool>                         focuserLost;
+    Slot<double>                       focuserBatteryAt;
+    Slot<double>                       focuserBatteryLogAt;
+    Slot<int>                          focuserBatteryLogged;
+    Slot<core::EafBatteryWatch>        focuserBatteryWatch;
 };
 
 }  // namespace raduk

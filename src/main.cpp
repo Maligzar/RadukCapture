@@ -1317,9 +1317,9 @@ static int RunApp(bool useEmulator) {
     // Phase 88: come back where we left off. Full frame 8-bit remains
     // the fallback for a first run or an upgrade, so nothing changes for
     // a rig that has never stored a session.
-    int roiWidth  = raduk::core::RigConfig::Get().cameraWidth;    // phase 149.0: the camera's
-    int roiHeight = raduk::core::RigConfig::Get().cameraHeight;   // full sensor
-    int roiBits = 8;
+    int& roiWidth  = shell.roiWidth.emplace(raduk::core::RigConfig::Get().cameraWidth);    // phase 149.0: the camera's
+    int& roiHeight = shell.roiHeight.emplace(raduk::core::RigConfig::Get().cameraHeight);  // full sensor
+    int& roiBits = shell.roiBits.emplace(8);
     {
         const auto& rgs = raduk::core::RigConfig::Get();
         if (rgs.HasLastFormat()) {
@@ -1328,7 +1328,9 @@ static int RunApp(bool useEmulator) {
             roiBits   = (rgs.lastBitDepth == 16) ? 16 : 8;
         }
     }
-    const int reqW = roiWidth, reqH = roiHeight, reqBits = roiBits;
+    const int& reqW = shell.reqW.emplace(roiWidth);
+    const int& reqH = shell.reqH.emplace(roiHeight);
+    const int& reqBits = shell.reqBits.emplace(roiBits);
     cam.SetRegion(roiWidth, roiHeight, 1,
                   roiBits == 16 ? ImageType::Raw16 : ImageType::Raw8);
     // Read back what the camera accepted rather than trusting the request.
@@ -1347,18 +1349,19 @@ static int RunApp(bool useEmulator) {
     // without it, a second acquisition cycle (ROI still cropped from the
     // first) placed the new crop at the wrong sensor position.
     // The ASI SDK centres a ROI when no start position is set; seed to match.
-    bool followGaveUp = false;   // Phase 107: until the button is pressed again
+    bool& followGaveUp = shell.followGaveUp.emplace(false);   // Phase 107: until the button is pressed again
     // 2026-12-12: where the target sits inside a box waiting to be
     // applied (frame pixels), and which sensor edges have been said.
-    struct { bool valid = false; float x = 0.f, y = 0.f; } boxCentre;
-    raduk::core::RoiEdgeWatch followEdge;
-    raduk::core::FollowHandoff followHandoff;   // 2026-12-12: the warm handoff
-    raduk::core::RoiFollowLink::Mode followMode =
-        raduk::core::RoiFollowLink::Mode::Unknown;   // Phase 109: what was last logged
-    raduk::core::RelockState relock;                                     // Phase 202.2: lock again after a hand-back
-    std::atomic<double> relockGoToStart{0.0}, relockGoToArrive{0.0};     // Phase 202.2: no relock mid-GoTo
-    int roiStartX = ((cam.MaxWidth()  - roiWidth)  / 2 / 8) * 8;
-    int roiStartY = ((cam.MaxHeight() - roiHeight) / 2 / 2) * 2;
+    raduk::BoxCentre& boxCentre = shell.boxCentre.emplace();   // AppShell.h
+    raduk::core::RoiEdgeWatch& followEdge = shell.followEdge.emplace();
+    raduk::core::FollowHandoff& followHandoff = shell.followHandoff.emplace();   // 2026-12-12: the warm handoff
+    raduk::core::RoiFollowLink::Mode& followMode = shell.followMode.emplace(
+        raduk::core::RoiFollowLink::Mode::Unknown);   // Phase 109: what was last logged
+    raduk::core::RelockState& relock = shell.relock.emplace();                         // Phase 202.2: lock again after a hand-back
+    std::atomic<double>& relockGoToStart = shell.relockGoToStart.emplace(0.0);         // Phase 202.2: no relock mid-GoTo
+    std::atomic<double>& relockGoToArrive = shell.relockGoToArrive.emplace(0.0);
+    int& roiStartX = shell.roiStartX.emplace(((cam.MaxWidth()  - roiWidth)  / 2 / 8) * 8);
+    int& roiStartY = shell.roiStartY.emplace(((cam.MaxHeight() - roiHeight) / 2 / 2) * 2);
     // Phase 88: last session's values, falling back to the old
     // hardcoded defaults when nothing has been stored yet. These used to
     // overwrite the rig unconditionally, so a night of tuning was lost on
@@ -1392,12 +1395,13 @@ static int RunApp(bool useEmulator) {
     // Phase 222: its Bluetooth name, read over USB, for when the cable is out.
     focuser.SetBluetooth(raduk::core::RigConfig::Get().eafBluetooth,
                          raduk::core::Paths::Data() + "\\eaf_bluetooth.ini");
-    raduk::core::FocuserRecovery focuserRecovery;   // when to re-open after an unplug
-    bool focuserLost = false;                        // reads failed; re-opening
+    raduk::core::FocuserRecovery& focuserRecovery = shell.focuserRecovery.emplace();   // when to re-open after an unplug
+    bool& focuserLost = shell.focuserLost.emplace(false);                        // reads failed; re-opening
     // Phase 222: the EAF's battery, read once a minute.
-    double focuserBatteryAt = -1e9, focuserBatteryLogAt = -1e9;
-    int    focuserBatteryLogged = -1;
-    raduk::core::EafBatteryWatch focuserBatteryWatch;
+    double& focuserBatteryAt = shell.focuserBatteryAt.emplace(-1e9);
+    double& focuserBatteryLogAt = shell.focuserBatteryLogAt.emplace(-1e9);
+    int&    focuserBatteryLogged = shell.focuserBatteryLogged.emplace(-1);
+    raduk::core::EafBatteryWatch& focuserBatteryWatch = shell.focuserBatteryWatch.emplace();
     auto& autofocus = core.autofocus;
     // Up here because the observation record states its mode.
     auto& ae        = core.ae;

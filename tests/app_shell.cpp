@@ -133,6 +133,25 @@ int main() {
         s.moonAnchorOn.emplace(true);
         Check(!s.moonRec.get().on && !s.moonFp.get().have && !s.moonFootprintNow.get() && s.moonAnchorOn.get(),
               "4. A1.1b's members built after them, AppCore first");
+        s.roiWidth.emplace(3840);  s.roiHeight.emplace(2160);  s.roiBits.emplace(8);
+        s.reqW.emplace(3840);      s.reqH.emplace(2160);       s.reqBits.emplace(8);
+        s.followGaveUp.emplace(false);
+        s.boxCentre.emplace();
+        s.followEdge.emplace();
+        s.followHandoff.emplace();
+        s.followMode.emplace(raduk::core::RoiFollowLink::Mode::Unknown);
+        s.relock.emplace();
+        s.relockGoToStart.emplace(0.0);
+        s.relockGoToArrive.emplace(0.0);
+        s.roiStartX.emplace(0);    s.roiStartY.emplace(0);
+        s.focuserRecovery.emplace();
+        s.focuserLost.emplace(false);
+        s.focuserBatteryAt.emplace(-1e9);
+        s.focuserBatteryLogAt.emplace(-1e9);
+        s.focuserBatteryLogged.emplace(-1);
+        s.focuserBatteryWatch.emplace();
+        Check(!s.boxCentre.get().valid && s.relockGoToStart.get().load() == 0.0 && s.focuserBatteryLogged.get() == -1,
+              "4. A1.1c's members built after them");
         owner.reset();
         Check(true, "4. and destroyed");
     }
@@ -148,7 +167,12 @@ int main() {
         const char* order[] = { "workers", "screenW", "screenH", "buildFresh", "buildFreshEmuDir", "slewFrameMode",
                                 "slewHold", "slog", "telemetryStore", "telemetryQuit", "telemetryBackup", "profiles",
                                 "core", "moonMap", "nightPlan", "moonRec", "moonFp", "moonFootprintNow",
-                                "moonAnchor", "moonAnchorOn" };
+                                "moonAnchor", "moonAnchorOn",
+                                "roiWidth", "roiHeight", "roiBits", "reqW", "reqH", "reqBits", "followGaveUp",
+                                "boxCentre", "followEdge", "followHandoff", "followMode", "relock",
+                                "relockGoToStart", "relockGoToArrive", "roiStartX", "roiStartY",
+                                "focuserRecovery", "focuserLost", "focuserBatteryAt", "focuserBatteryLogAt",
+                                "focuserBatteryLogged", "focuserBatteryWatch" };
         size_t mPos = run, hPos = 0;
         bool inOrder = true;
         std::string where;
