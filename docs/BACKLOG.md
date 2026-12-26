@@ -214,6 +214,10 @@ helps 3.5 rather than competing with it (architecture plan, section 8).
 | 1.12 | OS-4 | The panel's tabs and the other windows under the layout contract | 207.1 | P1 | — | — | emu | M |
 | 1.13 | B5 | Dash renamed Browser, for Browser mode | B5 (written 2026-12-25; the Playwright run is owed on StarMachine) | P1 *(proposed)* | — | — | bench, emu | S |
 | 1.14 | NE-5 | Flights overhead, continued | 204.1 to 204.4 | P1 | 204.0 (merged) | — | bench, emu | M |
+| 1.14a | — | The AI panel pulses red while it waits for the model's answer, and Send reads "Thinking..." | the owner's REPORT 2026-12-25 19:43 | P1 | 1.14 | — | bench, emu | S |
+| 1.14b | — | The USB panel names what is plugged in: one line per device (a combined keyboard and mouse receiver, the mouse named), the PC's built-in Bluetooth not shown as plugged in, and no "Stand-ins only" over a real scan in the emulator | the owner's REPORT 2026-12-25 19:40 | P1 | 1.14a | — | bench, emu | S |
+| 1.14c | — | The sky map's NEXT LAUNCH box and the observing-site box moved off the sky disc, so the disc, its compass labels and altitude rings are never covered (1080p, 4K, night vision) | the owner, 2026-12-25 | P1 | 1.14b | — | emu | S |
+| 1.14d | — | The README and every wiki page brought up to date with `master`, then the wiki published (no site coordinates in any screenshot) | the owner, 2026-12-25 | P1 | 1.14c | — | bench | M |
 | 1.15 | PL-10 | Lunar explorer: tonight's suggestion and the journal; the sky map and the Moon map tied together | 162f, 162g | P1 | — | — | emu, sky | M |
 | 1.16 | A1.t | Frame taps replace the sink lambda | Architecture stage 1 | P1 | A0.3, AD-1 | — | rig | S |
 | 1.17 | A1.k | The tick list replaces the render-loop lambda | Architecture stage 1 | P1 | 1.10, AD-1 | — | emu | S |
@@ -228,6 +232,14 @@ it rather than repeat it *(inferred)*. 1.6 and 1.7 are cheap P0 items. Stage
 0 (1.8, 1.9) is docs and tests and blocks nothing. Stage 1's first steps
 (1.10 and 1.11) rank above the remaining features because phase 2 cannot start
 without them, but they wait on the owner's answer to AD-1.
+
+**The owner's order, 2026-12-25.** "Yes, lets fix the architecture before we
+make any other changes": items 1.9 to 1.12, then 1.14, next in that order,
+then four items the owner raised that day, 1.14a to 1.14d ("I want the new
+work included in the backlog and to start after number 5"). AD-1's answer
+is (a), 1.10 (`AppShell`) next, this plan's own pick (the owner,
+2026-12-25: "AD-1 is fine"). Sky items 1.1 to
+1.4 still lead on a clear night.
 
 ### Acceptance criteria
 

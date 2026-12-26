@@ -241,7 +241,7 @@ following the target on the sensor), and it stays at that.
 
 **A layer includes only the layers below it.** The capture engine and the
 devices include nothing from `gui/`, `net/` or `app/`. A new check in CI
-(`tools/layer_check.py`, *proposed*, A0.4) reads `#include` lines and fails a
+(`tools/layer_check.py`, A0.4, built 2026-12-25 as phase 229.0) reads `#include` lines and fails a
 pull request that adds an upward include. It starts as a ratchet over today's
 exceptions, like `docs/control_style_baseline.txt`, so it never blocks work
 already merged.
@@ -547,7 +547,7 @@ real camera, with no unexplained drop.
 | A0.1 | Refresh the stale figures (section 2.6) and point the architecture file and the wiki at this plan. **Done in 224.0** | `wiki_check.py --check` | None |
 | A0.2 | A schema and format change checklist beside `Telemetry.h`: bump `kSchemaVersion`, write the migration, add a migration test from the previous version, update the importer and the wiki. **Done in 224.0**: [`src/core/SCHEMA-CHANGES.md`](../src/core/SCHEMA-CHANGES.md), and `telemetry` checks every version has its migration | Review; `telemetry` | None |
 | A0.3 | A bench test for CE-1's budget: run the frame sink's consumers on full-sensor RAW16 and RAW8 frames and record the worst time; retire `RetroRing::Commit` (or move its copy outside the lock). **Done in 224.0**: `frame_sink_budget`; `Commit` removed | The test, and `retro_ring` | Low: a measurement, and one unused method |
-| A0.4 | `tools/layer_check.py` as a ratchet over today's includes | Its self-test, in CI | None at first; it only stops new upward includes |
+| A0.4 | `tools/layer_check.py` as a ratchet over today's includes | Its self-test, in CI | None at first; it only stops new upward includes. **Built 2026-12-25 (229.0):** three exceptions in `docs/layer_baseline.txt`, all `core/` including `net/` (`Sntp.h`, `LeobenWeather.h`, `LaunchFeed.h`) |
 
 ### Stage 1: `RunApp` taken apart (alongside release 3.5; no behaviour change)
 
