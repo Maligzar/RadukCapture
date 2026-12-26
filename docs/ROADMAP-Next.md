@@ -132,12 +132,12 @@ the owner shares it, as a fourth Public Observatory surface: StarMachine
 publishes one capped stream outbound only, a single Cloud Run relay in the
 owner's Google Cloud fans it out, SHARE is off at every start, and nothing
 that locates the site leaves StarMachine. It proposes PO-19 to PO-27 and
-phases LV1 (after 1.11) to LV4, queues nothing, and asks the owner fifteen
-decisions (LV-1 to LV-15); he answered five the same day (remote viewers in
+phases LV1 (after 1.11) to LV4, queues nothing, and asks the owner sixteen
+decisions (LV-1 to LV-16); he answered five and parked one the same day (remote viewers in
 the PRD, a $15 a month spend cap, past nights as stills and GIFs with no
 video, `radukcapture.com` at Cloudflare as his landing page with the live
 view, gallery and software details as its sub pages, and the live view off
-until configured in Preferences, its token kept only on StarMachine).
+until configured in Preferences, its token kept only on StarMachine); YouTube and Twitch are parked.
 
 ---
 
