@@ -135,8 +135,8 @@ that locates the site leaves StarMachine. It proposes PO-19 to PO-26 and
 phases LV1 (after 1.11) to LV4, queues nothing, and asks the owner fifteen
 decisions (LV-1 to LV-15); he answered four the same day (remote viewers in
 the PRD, a $15 a month spend cap, past nights as stills and GIFs with no
-video, and `live.radukcapture.com` at Cloudflare, with `radukcapture.com`
-as his home page).
+video, and `radukcapture.com` at Cloudflare as his landing page, with the
+live view, gallery and software details as its sub pages).
 
 ---
 
