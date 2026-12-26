@@ -37,7 +37,10 @@ PO-26), the Cloud Run spend cap is $15 a month, and past nights show stills the 
 public and his GIFs, with no video. Later that morning he named the public
 address, "RAdukCapture would be the domain" and "Use Cloudflare": the
 viewer goes at `live.radukcapture.com`, registered and served by DNS at
-Cloudflare (LV-12). What has been set up in his Google Cloud so far is in
+Cloudflare (LV-12). He then set the layout: "we will use RadukCapture as a
+home page where I can host my own gallery and details for the app", so the
+bare `radukcapture.com` becomes his home page (section 7.5). What has been
+set up in his Google Cloud so far is in
 [section 4.6](#46-what-exists-in-google-cloud-and-what-to-check-before-the-first-deploy).
 The other decisions stay open ([section 13](#13-open-decisions)).
 
@@ -361,7 +364,9 @@ secret.
   none, and StarMachine holds only the publish token (5.2). If the
   organization blocks key creation, nothing here is affected.
 
-**The address.** `live.radukcapture.com`, with DNS at Cloudflare. How it
+**The address.** `live.radukcapture.com`, with DNS at Cloudflare (the
+domain registered there by the owner, 2026-12-26). The bare
+`radukcapture.com` is the home page (7.5), not the live view. How it
 reaches the relay, *(checked 2026-12-26)* against Google's pages:
 
 | Route | Fits | Does not fit |
@@ -556,7 +561,40 @@ Stills and GIFs, no video (the owner, 2026-12-26, LV-9). From two sources:
 Every image is re-encoded before it leaves StarMachine, so no EXIF, GPS,
 XMP or FITS header can travel with it (section 8).
 
-### 7.4 What the operator sees
+Past nights have one source, the bucket's index, so the live page and the
+home page (7.5) show the same nights and nothing is published twice
+*(proposed, [LV-15](#13-open-decisions))*. The live page shows the last few
+nights and links to the home page's gallery for the rest.
+
+### 7.5 The home page, `radukcapture.com`
+
+The owner, 2026-12-26: "we will use RadukCapture as a home page where I can
+host my own gallery and details for the app". A related surface, not part
+of the live view itself:
+
+- **What it holds**: his gallery, what RadukCapture is, and a link to
+  `live.radukcapture.com` that says whether the telescope is live now (from
+  `status.json`).
+- **Static files only** *(proposed)*: no server code, no accounts, no
+  forms, so it adds nothing to defend. It reads the bucket's past-nights
+  index for the gallery, and the owner can add his own pictures beside it.
+- **The same privacy rule** as the live view (section 8): no site
+  coordinates in any image or caption, every image without metadata. App
+  details come from the README and wiki, which already follow the
+  no-coordinates rule for screenshots (backlog 1.14d).
+- **Hosting** *(proposed, [LV-14](#13-open-decisions))*: a second Firebase
+  Hosting site in the same `radukcapture` project, so the home page and the
+  live page are deployed by one tool with one budget. Cloudflare Pages
+  would also serve it, at the registrar, and is the alternative.
+- **Cost note** *(inferred)*: the Cloud Run spend cap does not cover
+  Firebase Hosting or the bucket; the project's alert budget does. A
+  gallery link that spreads costs Hosting or bucket egress, which the alert
+  reports but nothing pauses. Firebase Hosting's own free allowance was not
+  checked for this spec and is read before LV5.
+- **Phase LV5**, independent of the app: it can be built any time, since it
+  needs neither StarMachine nor 1.11.
+
+### 7.6 What the operator sees
 
 - **`SHARE`** in the rail and the command palette, and on the presenter
   strip while the Public Observatory is on *(proposed)*. It never sits near
@@ -720,6 +758,7 @@ their ranks slot into the backlog's existing phases. None is queued until the ow
 | **LV2** | The publisher on `PresentedImageBus`: the operator's stretch, LIVE STACK (n), the stacked frame every 15 s via the bucket; captions from `NightState`; wall states and explanation levels | 2.19 | 2.1, 2.2, 2.3, 2.7 | bench, emu, rig |
 | **LV3** | Past nights: PUBLIC ticks on gallery stills, the GIF folder, and the page's past-nights strip | 2.20 | PO-9's gallery, which has no backlog rank yet | emu, rig |
 | **LV4** | Hardening: fuzzing (PO-26), a load test of 100 simulated viewers against a test relay, a night shared with a game and a work call running on the LAN | 2.21 | LV2 | bench, cloud, sky |
+| **LV5** | The home page at `radukcapture.com`: gallery from the bucket's index, app details, a live-now link (7.5) | — (outside the app; no rank) | LV-14 | cloud |
 
 **Why LV1 before phase 2.** The owner asked for this after 1.11, and the
 preview streamer already makes a live JPEG; LV1 puts the night online with
@@ -797,6 +836,8 @@ Four were answered on 2026-12-26 and are marked; the rest are open.
 | LV-10 | The emulator build and the public relay | (a) refused, test relay only; (b) allowed with a SIMULATED label (UD-6) | **(a).** Simplest way to keep a demo from passing as the sky |
 | LV-11 | Viewer request logs | (a) exclude the relay's request logs, keep its error log; (b) keep Google's default logging | **(a).** PX6: nothing about visitors kept |
 | LV-12 *(answered: (b))* | The public address | (a) the `run.app` address first; (b) a custom domain from the start | **Answered (b)**, 2026-12-26: "RAdukCapture would be the domain", "Use Cloudflare". `live.radukcapture.com`, DNS at Cloudflare (4.6) |
+| LV-14 | Where the home page `radukcapture.com` is hosted | (a) a second Firebase Hosting site in the `radukcapture` project; (b) Cloudflare Pages, at the registrar; (c) GitHub Pages from a repository | **(a).** One project, one deploy tool and one alert budget for both pages; (b) is a fine alternative if he would rather keep the home page beside its DNS |
+| LV-15 | Where past nights are shown | (a) one index in the bucket, read by both pages: the last few nights on the live page, the full gallery on the home page; (b) only on the home page; (c) only on the live page | **(a).** "Nothing live" still has something to show, the gallery has one home, and nothing is uploaded twice |
 | LV-13 | How `live.radukcapture.com` reaches the relay | (a) Firebase Hosting for the page, status and past nights, with the WebSocket straight to the `run.app` address; (b) Cloud Run domain mapping for everything; (c) a global load balancer | **(a).** Firebase Hosting's 60-second request limit rules it out for the socket, domain mapping is Preview, and a load balancer is a standing charge (4.6) |
 
 ---
