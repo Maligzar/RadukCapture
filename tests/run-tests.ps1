@@ -151,6 +151,7 @@ $Tests = @(
     @{ Name = "data_age"; Sources = @() }   # phase 223.0: every fetched layer says how old it is
     @{ Name = "frame_sink_budget"; Sources = @("src\core\CaptureManager.cpp", "src\core\WriteBuffer.cpp", "src\core\SERWriter.cpp", "src\core\FITSWriter.cpp", "src\core\AVIWriter.cpp") }   # phase 224.0: the frame sink's consumers on full-sensor frames
     @{ Name = "ready_recheck"; Sources = @() }   # phase 199.4: READY's Re-check now asks the hand control, pulsing green
+    @{ Name = "mount_pos_feed"; Sources = @() }   # phase 227.0: the mount read on its own thread, nothing lost in a flush
     @{ Name = "grs_data"; Sources = @() }   # phase 225.0: the Red Spot from JUPOS's measurements, one timeline
     @{ Name = "rig_model_view"; Sources = @() }   # phase 205.0: TOOLS > RIG MODEL
     @{ Name = "database_vault"; Sources = @() }   # phase 206.0: database sizes and checked backups

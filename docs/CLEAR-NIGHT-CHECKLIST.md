@@ -3092,3 +3092,15 @@ the bench already showed, so the night only has to confirm it. The plan is
     most). If you measure that night's images in WinJUPOS, put the `.mea`
     file in `GrsOwnMeaFolder`, restart, and check that the panel's source
     line now says "and own WinJUPOS measurements". Note how far out it was.
+
+185. **The mount's position keeps coming while a recording flushes** (phase
+    227.0, added 2026-12-25; on the bench by `mount_pos_feed`, not yet on
+    the mount). On any target, record a 4K run long enough to fill the
+    recording cache (the bar's CACHE reaches the safety stop), and while
+    it says FLUSHING, jog the mount a little with the hand control. Pass:
+    the log has no `[MOUNT] no position read` line, or one naming only a
+    few seconds; `[HOME]` names the jog as a move with its size, timed
+    during the flush, not after it. If a `[MOUNT] no position read ...`
+    line appears, note its length and whether it says flushing: that is
+    the hand control's own limit, and it goes in docs/HARDWARE-LIMITS.md.
+
