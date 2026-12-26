@@ -126,6 +126,15 @@ eleven audience wall states, its caption table, the presenter strip, the
 guest page and the tour. Like the three before it, it queues nothing. It asks
 the owner nine decisions (UD-1 to UD-9).
 
+**The public live view specification, 2026-12-26.** [`LIVE-VIEW-SPEC.md`](LIVE-VIEW-SPEC.md)
+specifies a public page where anyone with the link watches the night while
+the owner shares it, as a fourth Public Observatory surface: StarMachine
+publishes one capped stream outbound only, a single Cloud Run relay in the
+owner's Google Cloud fans it out, SHARE is off at every start, and nothing
+that locates the site leaves StarMachine. It proposes PO-19 to PO-26 and
+phases LV1 (after 1.11) to LV4, queues nothing, and asks the owner twelve
+decisions (LV-1 to LV-12).
+
 ---
 
 ## How this is ranked
