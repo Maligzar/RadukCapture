@@ -22,7 +22,7 @@
 // So from the internet feed this can say "near the field"; only a fresh
 // fix from a receiver can say "in the field".
 //
-// Pure: no Windows. tests/flight_feed.cpp gates it.
+// Pure: no Windows. tests/flight_watch.cpp gates it.
 // ============================================================
 
 #include <cmath>
